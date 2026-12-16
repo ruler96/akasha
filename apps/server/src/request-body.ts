@@ -40,7 +40,8 @@ async function readChunks({
     await reader.cancel();
     return null;
   }
-  return readChunks({ reader, maxBytes, received: total, chunks: [...chunks, chunk.value] });
+  chunks.push(chunk.value);
+  return readChunks({ reader, maxBytes, received: total, chunks });
 }
 
 function declaresLengthAboveCap({ request, maxBytes }: { request: Request; maxBytes: number }): boolean {

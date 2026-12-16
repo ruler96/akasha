@@ -10,6 +10,6 @@ declare namespace Cloudflare {
     TYPESAFE_API_KEY?: string;
     PUBLIC_ORIGIN: string;
     JEV_LANGUAGE: string;
-    TRUSTED_REDIRECT_HOSTS: string;
+    TRUSTED_REDIRECT_URIS: string;
   }
 }

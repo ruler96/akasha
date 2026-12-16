@@ -6,6 +6,7 @@ import {
   factIndexText,
   FactStatus,
   forgetSourceStatements,
+  reviewFactStatement,
   roleFactStatement,
   roleSourceStatement,
   Tool,
@@ -103,6 +104,37 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
         }),
       ]);
       return simpleResult({ content: { oldFactId: factId, effectiveFrom: validFrom } });
+    },
+  );
+
+  server.registerTool(
+    Tool.ReviewFact,
+    {
+      description: "Accepts or rejects a proposed fact within the role's scope.",
+      inputSchema: z.object({
+        factId: z.number().int().positive(),
+        verdict: z.enum([FactStatus.Accepted, FactStatus.Rejected]),
+      }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ factId, verdict }) => {
+      const fact = await database.first<FactRow>(roleFactStatement({ role, factId }));
+      if (fact === null) throw new Error('Fact not found in this scope');
+      if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
+      await database.transaction([
+        reviewFactStatement({ factId, status: verdict }),
+        auditStatement({
+          role,
+          action: Tool.ReviewFact,
+          table: AuditedTable.Facts,
+          target: String(factId),
+          detail: verdict,
+          domain: fact.domain,
+          sensitivity: fact.sensitivity,
+          at: nowInstant(),
+        }),
+      ]);
+      return simpleResult({ content: { factId, status: verdict } });
     },
   );
 }

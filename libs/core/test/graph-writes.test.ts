@@ -102,23 +102,23 @@ describe('intakeStatements', () => {
 });
 
 describe('entities', () => {
-  it('creates a person with the name and aliases normalized, once per scope', async () => {
+  it('creates a person with the name and aliases normalized, once per scope, and reuses it when created again', async () => {
     const id = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     const aliases = await database.all<Row>({
       sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE entity_id = ? ORDER BY alias',
       params: [id],
     });
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
-    await expect(
-      database.transaction(
-        createEntityStatements({
-          request: { name: 'Maria Souza', aliases: [] },
-          domain: Domain.Work,
-          sensitivity: Sensitivity.Personal,
-          originSourceId: WORK_SOURCE.id,
-        }),
-      ),
-    ).rejects.toThrow();
+    await database.transaction(
+      createEntityStatements({
+        request: { name: 'Maria Souza', aliases: ['Mari'] },
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        originSourceId: WORK_SOURCE.id,
+      }),
+    );
+    expect(await count({ table: 'entities', where: "canonical_name = 'Maria Souza'" })).toBe(1);
+    expect(await count({ table: 'entity_aliases', where: `entity_id = ${id}` })).toBe(3);
   });
 
   it('creates the same name in two scopes as two entities', async () => {

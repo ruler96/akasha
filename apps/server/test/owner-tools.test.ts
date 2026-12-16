@@ -1,7 +1,10 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Tool } from '@akasha/core';
+import { AgentRole, FactStatus, Tool } from '@akasha/core';
+import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { describe, expect, it } from 'vitest';
-import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
+import { AccountCapability, PasskeyRevocation } from '../src/account-capability';
+import { CREDENTIAL_ID_PREFIX_LENGTH, RESOURCE_ROUTE } from '../src/constants';
+import { createAuthorizationOptions } from '../src';
 import { callProtocol, callTool, listTools, obtainToken, refreshToken, toolContent, toolError, toolText } from './client';
 import { queryBrain } from './brain';
 import { enroll, seedOpenInvite } from './invite-client';
@@ -26,8 +29,10 @@ const OWNER_ONLY_TOOLS = [
   Tool.MergeEntities,
   Tool.Forget,
   Tool.CorrectFact,
+  Tool.ReviewFact,
 ];
 const STATUS_UNAUTHORIZED = 401;
+const REVOKE_FAILURE = 'revoke failed';
 const UNKNOWN_GRANT = 'grant-that-does-not-exist';
 
 async function ownerToken(): Promise<{ accessToken: string; clientId: string; refresh: string }> {
@@ -85,6 +90,19 @@ describe('forget and correct_fact', () => {
     const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT valid_to AS validTo FROM facts WHERE id = 1', params: [] });
     expect(sources).toHaveLength(1);
     expect(facts).toEqual([{ validTo: null }]);
+  });
+});
+
+describe('review_fact', () => {
+  it('is refused to every other role and changes nothing', async () => {
+    const others = Object.values(AgentRole).filter((role) => role !== AgentRole.Owner);
+    for (const role of others) {
+      const token = (await obtainToken({ owner: primaryOwner(), role })).access_token;
+      const reviewed = await callTool({ token, name: Tool.ReviewFact, args: { factId: 1, verdict: FactStatus.Rejected } });
+      expect(JSON.stringify(reviewed)).toContain('not found');
+    }
+    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT status FROM facts WHERE id = 1', params: [] });
+    expect(facts).toEqual([{ status: FactStatus.Accepted }]);
   });
 });
 
@@ -235,5 +253,45 @@ describe('list_passkeys and revoke_passkey', () => {
     const owner = await ownerToken();
     const response = await callTool({ token: owner.accessToken, name: Tool.RevokePasskey, args: { credentialIdPrefix: 'a' } });
     expect(JSON.stringify(response)).toContain('credentialIdPrefix');
+  });
+});
+
+describe('revoke_passkey when the grants cannot be revoked', () => {
+  async function passkeyCount({ ownerId }: { ownerId: string }): Promise<number> {
+    const row = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
+      .bind(ownerId)
+      .first<{ total: number }>();
+    return row === null ? 0 : row.total;
+  }
+
+  it('keeps the passkey, so the same call works again once revoking works', async () => {
+    const existing = await createOwner();
+    const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
+    const { owner: added } = await enroll({ token, flaws: {} });
+    await obtainToken({ owner: existing, role: AgentRole.Mentor });
+    const origin = new URL(env.PUBLIC_ORIGIN).origin;
+    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
+    const failingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
+      revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)),
+    });
+    const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    const directory = env.DIRECTORY;
+    const broken = new AccountCapability({ ownerId: existing.ownerId, directory, helpers: failingHelpers });
+    await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
+    expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
+    const working = new AccountCapability({ ownerId: existing.ownerId, directory, helpers });
+    expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
+  });
+
+  it('revokes no grant when the passkey is the last one', async () => {
+    const owner = await createOwner();
+    const session = await obtainToken({ owner, role: AgentRole.Owner });
+    const origin = new URL(env.PUBLIC_ORIGIN).origin;
+    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
+    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers });
+    const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 });

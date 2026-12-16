@@ -359,7 +359,7 @@ export function createEntityStatements({
   originSourceId: string;
 }): SqlStatement[] {
   const entity: SqlStatement = {
-    sql: 'INSERT INTO entities (canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?)',
+    sql: 'INSERT OR IGNORE INTO entities (canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?)',
     params: [request.name, EntityKind.Person, domain, sensitivity, originSourceId],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({

@@ -19,6 +19,15 @@ export function entityByAliasStatement({ role, normalizedAlias }: { role: AgentR
   };
 }
 
+export function entitiesInScopeStatement({ role }: { role: AgentRole }): SqlStatement {
+  const scope = scopeCondition({ role, prefix: 'e.' });
+  return {
+    sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity
+      FROM entities e WHERE ${scope.sql}`,
+    params: scope.params,
+  };
+}
+
 export function roleTimelineStatement({ role, entityId, limit }: { role: AgentRole; entityId: number; limit: number }): SqlStatement {
   const scope = scopeClause({ role, prefix: 'f.' });
   return {

@@ -45,7 +45,7 @@ form.addEventListener('submit', async (event) => {
         },
       },
     });
-    document.getElementById('registration').hidden = true;
+    document.getElementById('registration').remove();
     document.getElementById('done').hidden = false;
   } catch (error) {
     status.textContent = 'The passkey could not be created. Check the link and try again.';

@@ -20,7 +20,7 @@ import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
 import { isOwnerRateLimited } from './request-guards';
-import { textResponse } from './responses';
+import { textResponse, withHardenedHeaders } from './responses';
 
 const UNAUTHORIZED_TEXT = 'Unauthorized';
 const BEARER_CHALLENGE = 'Bearer';
@@ -121,11 +121,12 @@ export default {
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
     const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
     const application = new OAuthProvider(options);
-    return serveWithRefreshGuard({
+    const response = await serveWithRefreshGuard({
       request: bounded,
       env,
       helpers: getOAuthApi(options, env),
       serve: (guarded) => application.fetch(guarded, env, executionContext),
     });
+    return withHardenedHeaders({ response });
   },
 };

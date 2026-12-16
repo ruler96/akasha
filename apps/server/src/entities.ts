@@ -2,6 +2,7 @@ import {
   auditStatement,
   AuditedTable,
   createEntityStatements,
+  entitiesInScopeStatement,
   entityByAliasStatement,
   normalizeText,
   pickEntity,
@@ -30,8 +31,12 @@ export async function resolveEntity({
   name: string;
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
-  const candidates = await database.all<EntityCandidate>(entityByAliasStatement({ role, normalizedAlias: normalizeText({ text: name }) }));
-  return pickEntity({ candidates, scope });
+  const normalizedName = normalizeText({ text: name });
+  const aliased = await database.all<EntityCandidate>(entityByAliasStatement({ role, normalizedAlias: normalizedName }));
+  const aliasMatch = pickEntity({ candidates: aliased, scope });
+  if (aliasMatch !== null) return aliasMatch;
+  const visible = await database.all<EntityCandidate>(entitiesInScopeStatement({ role }));
+  return pickEntity({ candidates: visible.filter((candidate) => normalizeText({ text: candidate.name }) === normalizedName), scope });
 }
 
 function namesOf({ request }: { request: EntityRequest }): string[] {

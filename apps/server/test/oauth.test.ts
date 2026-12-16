@@ -46,7 +46,7 @@ describe('owner authorization', () => {
     expect(token.refresh_token.length).toBeGreaterThan(0);
     const names = (await listTools({ token: token.access_token })).map((tool) => tool.name);
     expect(names).toContain('search');
-    expect(names).toContain('review_fact');
+    expect(names).not.toContain('review_fact');
   });
 
   it('refuses an authorization request without PKCE S256 and issues no code', async () => {

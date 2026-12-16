@@ -24,6 +24,7 @@ export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; la
 
 type AccountContext = { ownerId: string; directory: D1Database; helpers: OAuthHelpers };
 
+const SOLE_PASSKEY_COUNT = 1;
 const grantMetadataSchema = z.object({ role: z.enum(AgentRole) });
 
 function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): string | null {
@@ -31,7 +32,7 @@ function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): s
   return new URL(redirectUri).hostname;
 }
 
-// NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner.
+// NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner first and deletes the passkey last, so a failure leaves it in place to retry.
 export class AccountCapability extends RpcTarget {
   readonly #context: AccountContext;
 
@@ -100,9 +101,10 @@ export class AccountCapability extends RpcTarget {
     const matches = passkeys.filter((passkey) => passkey.credentialId.startsWith(credentialIdPrefix));
     const [match] = matches;
     if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
+    if (passkeys.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
+    await this.#revokeGrantsFrom({ cursor: undefined });
     const isDeleted = await deletePasskey({ directory, ownerId, credentialId: match.credentialId });
     if (!isDeleted) return PasskeyRevocation.LastPasskey;
-    await this.#revokeGrantsFrom({ cursor: undefined });
     return PasskeyRevocation.Revoked;
   }
 }

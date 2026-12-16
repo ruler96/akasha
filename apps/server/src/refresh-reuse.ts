@@ -11,9 +11,11 @@ const GRANT_TYPE_FIELD = 'grant_type';
 const REFRESH_TOKEN_FIELD = 'refresh_token';
 const TOKEN_PART_SEPARATOR = ':';
 const TOKEN_PART_COUNT = 3;
+const GRANT_KEY_PREFIX = 'grant';
 const REUSE_BODY = { error: 'invalid_grant', error_description: 'Refresh token already used' };
 
 type PresentedToken = { tokenHash: string; ownerId: string; grantId: string };
+type StoredGrant = { refreshTokenId?: string; previousRefreshTokenId?: string };
 
 async function formOf({ request }: { request: Request }): Promise<FormData | null> {
   try {
@@ -38,7 +40,14 @@ async function presentedTokenOf({ request }: { request: Request }): Promise<Pres
   return { tokenHash: await sha256Hex({ text: token }), ownerId, grantId };
 }
 
-// NB ADR 0006: a refresh token is accepted once; presenting it again revokes the whole grant, whatever generation the library would still tolerate.
+async function isIssuedToken({ env, presented }: { env: Cloudflare.Env; presented: PresentedToken }): Promise<boolean> {
+  const grantKey = [GRANT_KEY_PREFIX, presented.ownerId, presented.grantId].join(TOKEN_PART_SEPARATOR);
+  const grant = await env.OAUTH_KV.get<StoredGrant>(grantKey, { type: 'json' });
+  if (grant === null) return false;
+  return grant.refreshTokenId === presented.tokenHash || grant.previousRefreshTokenId === presented.tokenHash;
+}
+
+// NB ADR 0006: a refresh token is accepted once; presenting it again revokes the grant only when the token is one the grant issued, so a forged token cannot revoke anyone's grant.
 export async function serveWithRefreshGuard({
   request,
   env,
@@ -61,10 +70,14 @@ export async function serveWithRefreshGuard({
     spentBefore: new Date(Date.now() - REFRESH_TOKEN_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
   });
   if (!isFirstUse) {
-    await helpers.revokeGrant(presented.grantId, presented.ownerId);
+    if (await isIssuedToken({ env, presented })) await helpers.revokeGrant(presented.grantId, presented.ownerId);
     return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
   }
-  const response = await serve(request);
-  if (!response.ok) await releaseRefreshToken({ directory: env.DIRECTORY, tokenHash: presented.tokenHash });
+  const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: env.DIRECTORY, tokenHash: presented.tokenHash });
+  const response = await serve(request).catch(async (error: unknown) => {
+    await releaseClaim();
+    throw error;
+  });
+  if (!response.ok) await releaseClaim();
   return response;
 }

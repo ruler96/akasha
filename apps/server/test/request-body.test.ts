@@ -19,6 +19,7 @@ const STATUS_PAYLOAD_TOO_LARGE = 413;
 const CHUNK_COUNT = 1000;
 const CHUNK_BYTES = 1024;
 const DECLARED_BYTES = 10;
+const BYTE_VALUES = 256;
 const OVERSIZED_BODY = 'x'.repeat(REQUEST_BODY_MAX_BYTES + 1);
 const LIMIT_BODY = 'x'.repeat(REQUEST_BODY_MAX_BYTES);
 
@@ -84,6 +85,23 @@ describe('bodies of the public routes are size capped', () => {
 });
 
 describe('boundedRequestOf', () => {
+  it('rebuilds a body at the cap delivered one byte at a time, byte for byte', async () => {
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(new Uint8Array([sent % BYTE_VALUES]));
+        sent += 1;
+        if (sent === REQUEST_BODY_MAX_BYTES) controller.close();
+      },
+    });
+    const request = new Request(ORIGIN_ADDRESS, { method: 'POST', body: stream, duplex: 'half' } as RequestInit);
+    const bounded = await boundedRequestOf({ request, maxBytes: REQUEST_BODY_MAX_BYTES });
+    if (bounded === null) throw new Error('Body within the cap was refused');
+    const received = new Uint8Array(await bounded.arrayBuffer());
+    expect(received).toHaveLength(REQUEST_BODY_MAX_BYTES);
+    expect(received.every((byte, index) => byte === index % BYTE_VALUES)).toBe(true);
+  });
+
   it('stops reading a body that is larger than the length it declared', async () => {
     let pulls = 0;
     const request = new Request(ORIGIN_ADDRESS, {

@@ -85,14 +85,14 @@ describe('invite redemption', () => {
     expect(page).toContain("navigator.clipboard.writeText(document.getElementById('mcp-url').textContent)");
   });
 
-  it('replaces the whole registration card on success so no stale heading stays', async () => {
+  it('removes the whole registration card from the page on success so no stale heading stays', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
     const page = await (await fetchInvitePage({ token })).text();
     const registration = /<section id="registration">([\s\S]*?)<\/section>/.exec(page)?.[1];
     expect(registration).toContain('<h1>Create your passkey</h1>');
     expect(registration).toContain('id="status"');
     expect(page.match(/<h1>Create your passkey<\/h1>/g)).toHaveLength(1);
-    expect(page).toContain("document.getElementById('registration').hidden = true;");
+    expect(page).toContain("document.getElementById('registration').remove();");
     expect(page).toContain("document.getElementById('done').hidden = false;");
     expect(page).not.toContain('form.hidden = true');
   });

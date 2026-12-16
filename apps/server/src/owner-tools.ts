@@ -19,6 +19,7 @@ import { nowInstant } from './time';
 type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity };
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
+const DIFFERENT_SCOPE_MESSAGE = 'Entities in different domains or sensitivities cannot be merged';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';
 const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
 const CONNECTION_NOT_FOUND_MESSAGE = 'Connection not found';
@@ -54,6 +55,8 @@ export function registerOwnerTools({
       const from = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: fromEntityId }));
       const into = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: intoEntityId }));
       if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
+      const isSameScope = from.domain === into.domain && from.sensitivity === into.sensitivity;
+      if (!isSameScope) return errorResult({ message: DIFFERENT_SCOPE_MESSAGE });
       await database.transaction([
         ...mergeEntitiesStatements({ fromEntityId, intoEntityId }),
         auditStatement({

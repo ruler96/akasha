@@ -15,7 +15,7 @@ import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './en
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
-import { isRedirectConfirmed, isTrustedRedirectHost } from './redirect-confirmation';
+import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
@@ -108,7 +108,7 @@ async function signInPage({
   const client = await helpers.lookupClient(authRequest.clientId);
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const consent = await helpers.describeConsent(authRequest);
-  const isTrustedHost = isTrustedRedirectHost({ env, redirectHost: consent.redirectHost });
+  const isTrustedHost = isTrustedRedirectUri({ env, redirectUri: authRequest.redirectUri });
   const hostConfirmation = isTrustedHost ? '' : hostConfirmationOf({ redirectHost: consent.redirectHost });
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';

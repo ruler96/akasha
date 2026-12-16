@@ -1,8 +1,11 @@
 import { env } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_TTL_SECONDS } from '../src/constants';
-import { callProtocol, obtainToken, refreshToken, type IssuedToken } from './client';
+import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_TTL_SECONDS, TOKEN_ROUTE } from '../src/constants';
+import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
+import { createAuthorizationOptions } from '../src';
+import { serveWithRefreshGuard } from '../src/refresh-reuse';
+import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
 
 type Rotation = { access_token: string; refresh_token: string };
@@ -11,6 +14,10 @@ const STATUS_BAD_REQUEST = 400;
 const STATUS_UNAUTHORIZED = 401;
 const GENERATIONS = 4;
 const JUNK_SECRET = 'not-a-real-secret';
+const CONCURRENT_FORGERIES = 2;
+const THROWN_OWNER = 'owner-of-thrown-token';
+const THROWN_GRANT = 'grant-of-thrown-token';
+const PROVIDER_FAILURE = 'provider failed';
 
 async function rotate({ clientId, refresh }: { clientId: string; refresh: string }): Promise<Rotation> {
   const response = await refreshToken({ clientId, refreshToken: refresh });
@@ -56,8 +63,8 @@ describe('refresh token rotation', () => {
 });
 
 describe('reuse of a spent refresh token', () => {
-  it.each([0, 1, 2])(
-    'replaying generation %i revokes the grant and answers invalid_grant, so the newest tokens stop working',
+  it.each([2])(
+    'replaying the previous generation %i revokes the grant and answers invalid_grant, so the newest tokens stop working',
     async (spentGeneration) => {
       const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
       const chain = await rotations({ issued, count: 3 });
@@ -69,6 +76,20 @@ describe('reuse of a spent refresh token', () => {
       const newestRefresh = await refreshToken({ clientId: issued.clientId, refreshToken: newest.refresh_token });
       expect(newestRefresh.status).toBe(STATUS_BAD_REQUEST);
       expect(await statusOf({ accessToken: newest.access_token })).toBe(STATUS_UNAUTHORIZED);
+    },
+  );
+
+  it.each([0, 1])(
+    'replaying generation %i, which the grant no longer holds, answers invalid_grant and keeps the grant',
+    async (spentGeneration) => {
+      const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+      const chain = await rotations({ issued, count: 3 });
+      const replay = await refreshToken({
+        clientId: issued.clientId,
+        refreshToken: generationOf({ chain, index: spentGeneration }).refresh_token,
+      });
+      expect(replay.status).toBe(STATUS_BAD_REQUEST);
+      expect(await statusOf({ accessToken: generationOf({ chain, index: -1 }).access_token })).toBe(200);
     },
   );
 
@@ -107,6 +128,44 @@ describe('what the guard records', () => {
     expect(await spentCount()).toBe(before);
     expect(await statusOf({ accessToken: issued.access_token })).toBe(200);
     await rotate({ clientId: issued.clientId, refresh: issued.refresh_token });
+  });
+
+  it('never lets two concurrent forged tokens revoke the grant they name', async () => {
+    const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const [ownerId, grantId] = issued.refresh_token.split(':');
+    const forged = `${ownerId}:${grantId}:${JUNK_SECRET}`;
+    const responses = await Promise.all(
+      Array.from({ length: CONCURRENT_FORGERIES }, () => refreshToken({ clientId: issued.clientId, refreshToken: forged })),
+    );
+    expect(responses.map((response) => response.status)).toEqual(responses.map(() => STATUS_BAD_REQUEST));
+    expect(await statusOf({ accessToken: issued.access_token })).toBe(200);
+    await rotate({ clientId: issued.clientId, refresh: issued.refresh_token });
+  });
+
+  it('releases the claim when the provider throws, so the same token can be presented again', async () => {
+    const before = await spentCount();
+    const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS });
+    const helpers = getOAuthApi(options, env);
+    const tokenRequest = (): Request =>
+      new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
+      });
+    const failing = serveWithRefreshGuard({
+      request: tokenRequest(),
+      env,
+      helpers,
+      serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
+    });
+    await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
+    expect(await spentCount()).toBe(before);
+    const retried = await serveWithRefreshGuard({
+      request: tokenRequest(),
+      env,
+      helpers,
+      serve: () => Promise.resolve(new Response('ok')),
+    });
+    expect(retried.status).toBe(200);
   });
 
   it('prunes the tokens spent longer ago than a refresh token lives', async () => {

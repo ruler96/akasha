@@ -148,8 +148,7 @@ describe('ambiguous mentions resolve deterministically', () => {
 });
 
 describe('merge_entities', () => {
-  async function seedMergePair(): Promise<void> {
-    await ambiguousPair();
+  async function seedMergeData(): Promise<void> {
     await withBrain({
       owner: primaryOwner(),
       work: (database) =>
@@ -164,6 +163,12 @@ describe('merge_entities', () => {
           },
         ]),
     });
+  }
+
+  async function seedMergePair(): Promise<void> {
+    await insertEntity({ id: LOW_ID, name: 'Ana Costa', domain: Domain.Work, sensitivity: Sensitivity.Personal, alias: 'ana' });
+    await insertEntity({ id: HIGH_ID, name: 'Ana Dias', domain: Domain.Work, sensitivity: Sensitivity.Personal, alias: 'ana dias' });
+    await seedMergeData();
   }
 
   it('moves aliases, facts and commitments in one step and audits it without content', async () => {
@@ -193,6 +198,21 @@ describe('merge_entities', () => {
       'Entity not found',
     );
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE id = ?', [LOW_ID])).toEqual([{ total: 1 }]);
+  });
+
+  it('refuses to merge entities of different domains or sensitivities and changes nothing', async () => {
+    await ambiguousPair();
+    await seedMergeData();
+    const response = await callTool({
+      token: await ownerToken(),
+      name: Tool.MergeEntities,
+      args: { fromEntityId: LOW_ID, intoEntityId: HIGH_ID },
+    });
+    expect(toolError(response)).toBe('Entities in different domains or sensitivities cannot be merged');
+    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE id IN (?, ?)', [LOW_ID, HIGH_ID])).toEqual([{ total: 2 }]);
+    expect(await queryDatabase('SELECT subject_entity_id AS entity FROM facts WHERE predicate = ?', ['likes'])).toEqual([
+      { entity: LOW_ID },
+    ]);
   });
 
   it('is not offered to another role', async () => {
@@ -307,6 +327,28 @@ describe('forget erases the entities its intake created', () => {
     const second = await remember({ token, text: 'Mari still lives in Recife', person: 'Mari' });
     return { token, first, second };
   }
+
+  it('remembers a person again after the source that created it was forgotten while another source still references it', async () => {
+    const { token, first } = await sharedEntity();
+    await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
+    const again = await callTool({
+      token,
+      name: Tool.Remember,
+      args: { ...BASIC_INTAKE, text: 'Maria Lopes called from Olinda', ...HOME_SCOPE, classification: classification('Maria Lopes') },
+    });
+    expect(toolContent(again)).toMatchObject({ alreadyRegistered: false });
+    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE canonical_name = ?', ['Maria Lopes'])).toEqual([{ total: 1 }]);
+    expect(await queryDatabase("SELECT COUNT(*) AS total FROM facts WHERE predicate = 'lives_in' AND source_id <> ?", [first])).toEqual([
+      { total: 2 },
+    ]);
+  });
+
+  it('matches a surviving entity by its normalized canonical name', async () => {
+    const { token, first } = await sharedEntity();
+    await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
+    await remember({ token, text: 'MARIA LOPES visited Olinda', person: 'MÁRIA LOPES' });
+    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entities WHERE canonical_name LIKE 'M%RIA LOPES'")).toEqual([{ total: 1 }]);
+  });
 
   it('deletes every alias of the forgotten source even when the entity is still referenced', async () => {
     const { token, first } = await sharedEntity();

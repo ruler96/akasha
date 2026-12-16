@@ -7,14 +7,11 @@ import {
   DEFAULT_LIMIT,
   Domain,
   EnrichmentStatus,
-  FactStatus,
   intakeStatements,
   MediaType,
   proposedFactsStatements,
-  reviewFactStatement,
   rolePendingStatement,
   roleCanSee,
-  roleFactStatement,
   roleQueueItemStatement,
   segmentsOf,
   Sensitivity,
@@ -33,7 +30,6 @@ import { MAX_RESULTS_LIMIT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH,
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import type { FactRow } from './fact-row';
 import { classificationStatements } from './intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
 import { nowInstant } from './time';
@@ -170,37 +166,6 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
         }),
       ]);
       return simpleResult({ content: { itemId, proposedFacts: classification.facts.length } });
-    },
-  );
-
-  server.registerTool(
-    Tool.ReviewFact,
-    {
-      description: "Accepts or rejects a proposed fact within the role's scope.",
-      inputSchema: z.object({
-        factId: z.number().int().positive(),
-        verdict: z.enum([FactStatus.Accepted, FactStatus.Rejected]),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ factId, verdict }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ role, factId }));
-      if (fact === null) throw new Error('Fact not found in this scope');
-      if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
-      await database.transaction([
-        reviewFactStatement({ factId, status: verdict }),
-        auditStatement({
-          role,
-          action: Tool.ReviewFact,
-          table: AuditedTable.Facts,
-          target: String(factId),
-          detail: verdict,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          at: nowInstant(),
-        }),
-      ]);
-      return simpleResult({ content: { factId, status: verdict } });
     },
   );
 }

@@ -3,12 +3,17 @@ import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import {
   authorizationUrl,
+  callProtocol,
   fetchFromNewAddress,
   generateVerifierPair,
+  obtainToken,
+  postRegistration,
+  refreshToken,
   registerClient,
   requestSignInOptions,
   RESOURCE_ADDRESS,
 } from './client';
+import { primaryOwner } from './owners';
 import { fetchInvitePage, requestRegistrationOptions, seedOpenInvite } from './invite-client';
 
 const NONCE_IN_POLICY = /script-src 'nonce-([^']+)'/;
@@ -71,6 +76,25 @@ describe.each(HTML_ROUTES)('hardening of the $name', ({ fetchPage }) => {
     const second = await fetchPage();
     expectHardenedHeaders({ response: first });
     expect(NONCE_IN_POLICY.exec(policyOf({ response: first }))?.[1]).not.toBe(NONCE_IN_POLICY.exec(policyOf({ response: second }))?.[1]);
+  });
+});
+
+describe('hardening of the protocol answers', () => {
+  function expectNoSniffNoReferrer({ response }: { response: Response }): void {
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+  }
+
+  it('/register, /token and /mcp send nosniff and no-referrer on their JSON answers', async () => {
+    const registration = await postRegistration({});
+    expect(registration.headers.get('content-type')).toContain('application/json');
+    expectNoSniffNoReferrer({ response: registration });
+    const refused = await refreshToken({ clientId: 'unknown-client', refreshToken: 'a:b:c' });
+    expect(refused.headers.get('content-type')).toContain('application/json');
+    expectNoSniffNoReferrer({ response: refused });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const listed = await callProtocol({ token: token.access_token, method: 'tools/list', params: {} });
+    expectNoSniffNoReferrer({ response: listed });
   });
 });
 

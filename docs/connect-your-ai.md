@@ -6,8 +6,8 @@ akasha does not pull anything by itself. Every input arrives through a client AI
 
 1. The operator sends you an invite link. Open it, type your name and create a passkey (Touch ID, Face ID, a security key or your password manager). The page then shows the MCP address of your akasha with a copy button.
 2. In your AI app add a custom connector (MCP server) with that address.
-3. The app opens a sign-in page. The app name there is whatever the app declared about itself, so only continue if you started this from your own AI app, and check the address after "Returns to". If that address is not one of the known AI apps, the page asks you to type it before the passkey button works. Sign in with your passkey and pick the role this app gets (no role is preselected; the page describes each one):
-   - `owner` reads and writes every domain up to `secret`, and is the only role that can use the owner tools below (the account tools plus `forget`, `correct_fact` and `merge_entities`).
+3. The app opens a sign-in page. The app name there is whatever the app declared about itself, so only continue if you started this from your own AI app, and check the address after "Returns to". If that address is not one of the known AI apps (the exact Claude callback, or an app on this device such as Claude Code), the page asks you to type its host before the passkey button works. Sign in with your passkey and pick the role this app gets (no role is preselected; the page describes each one):
+   - `owner` reads and writes every domain up to `secret`, and is the only role that can use the owner tools below (the account tools plus `review_fact`, `forget`, `correct_fact` and `merge_entities`).
    - `mentor`, `legal`, `finance`, `health`, `content` and `chief_of_staff` see only their own slice of domains and sensitivities.
      Give each app the narrowest role it needs; the role is fixed for that connection and the app cannot widen it.
 4. Access tokens last 15 minutes and refresh for 7 days. To cut an app off, use an owner connection and call `list_connections`, then `revoke_connection` with the `grantId`. To cut off everything, ask the operator to suspend your account. A refresh token works once: if one is ever presented a second time, that whole connection is cut off and the app signs in again.
@@ -49,7 +49,6 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 | `open_commitments`   | `entity?`, `until?`, `limit?`       | Open commitments due from 30 days ago                     |
 | `pending_enrichment` | `limit?`                            | Items still waiting for a classification                  |
 | `submit_enrichment`  | `itemId`, `classification`, `model` | Sends proposed facts for a queue item                     |
-| `review_fact`        | `factId`, `verdict`                 | Accepts or rejects a proposed fact                        |
 
 Owner role only:
 
@@ -59,9 +58,10 @@ Owner role only:
 | `revoke_connection` | `grantId`                              | Cuts one app off; its tokens stop working                                       |
 | `list_passkeys`     | none                                   | Passkeys: credential id prefix, creation and last use                           |
 | `revoke_passkey`    | `credentialIdPrefix`                   | Removes a passkey; the last one is refused                                      |
-| `merge_entities`    | `fromEntityId`, `intoEntityId`         | Moves aliases, facts, commitments, evidence and edges into one entity           |
+| `merge_entities`    | `fromEntityId`, `intoEntityId`         | Moves aliases, facts, commitments, evidence and edges into one entity of the same domain and sensitivity |
 | `forget`            | `sourceId`                             | Deletes a source and everything derived from it                                 |
 | `correct_fact`      | `factId`, `newObject`, `validFrom`     | Replaces an accepted, current fact from a date                                  |
+| `review_fact`       | `factId`, `verdict`                    | Accepts or rejects a proposed fact                                              |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 

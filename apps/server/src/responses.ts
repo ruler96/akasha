@@ -65,6 +65,13 @@ ${body}
   });
 }
 
+export function withHardenedHeaders({ response }: { response: Response }): Response {
+  const hardened = new Response(response.body, response);
+  hardened.headers.set(HttpHeader.ContentTypeOptions, NO_SNIFF);
+  hardened.headers.set(HttpHeader.ReferrerPolicy, NO_REFERRER);
+  return hardened;
+}
+
 export function jsonResponse({ body, status }: { body: unknown; status: HttpStatus }): Response {
   return new Response(JSON.stringify(body), { status, headers: baseHeaders({ contentType: ContentType.Json }) });
 }

@@ -160,9 +160,9 @@ describe('owner writes within scope', () => {
   });
 
   it('review_fact accepts a proposed fact and refuses to review an accepted one', async () => {
-    const token = await mentorToken();
+    const token = await ownerToken();
     await callTool({
-      token,
+      token: await mentorToken(),
       name: Tool.SubmitEnrichment,
       args: {
         itemId: SOURCES.rafaelWork.id,

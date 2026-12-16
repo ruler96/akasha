@@ -5,6 +5,7 @@ import {
   HIDDEN_OWNER_NAME,
   Sensitivity,
   commitmentByIdStatement,
+  entitiesInScopeStatement,
   entityByAliasStatement,
   entityNameStatement,
   FactStatus,
@@ -190,6 +191,13 @@ describe('entities, evidence and sources', () => {
     const asMentor = await database.all<Row>(entityByAliasStatement({ role: AgentRole.Mentor, normalizedAlias: 'dra. carla' }));
     expect(asLegal).toEqual([{ entityId: carlaId, name: 'Carla Mendes', kind: 'person', domain: 'legal', sensitivity: 'secret' }]);
     expect(asMentor).toEqual([]);
+  });
+
+  it('lists the entities inside the role scope only', async () => {
+    const asLegal = await database.all<Row>(entitiesInScopeStatement({ role: AgentRole.Legal }));
+    const asMentor = await database.all<Row>(entitiesInScopeStatement({ role: AgentRole.Mentor }));
+    expect(asLegal.map((entity) => entity.entityId)).toContain(carlaId);
+    expect(asMentor.map((entity) => entity.entityId)).not.toContain(carlaId);
   });
 
   it('reads the canonical name of an entity', async () => {
