@@ -2,10 +2,16 @@ import { DATABASE_FALSE, DATABASE_TRUE, PREDICATE_SEPARATOR, STORAGE_PREFIX } fr
 import type { Domain, MediaType, Sensitivity } from './contract';
 import { CommitmentStatus, Divergence, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, SearchKind } from './graph-enums';
 import type { Excerpt } from './segments';
-import type { SqlStatement } from './sql-database';
+import type { SqlParameter, SqlStatement } from './sql-database';
 import { normalizeText } from './text';
 
 export type EntityRequest = { name: string; aliases: string[] };
+
+export type EntityLocator = { name: string; domain: Domain; sensitivity: Sensitivity };
+
+export type EntityReference = { entityId: number } | EntityLocator;
+
+export type EntityTarget = { name: string; reference: EntityReference };
 
 export type ResolvedEntity = { entityId: number; name: string; kind: string };
 
@@ -13,6 +19,23 @@ export type ProposedFact = { predicate: string; object: string; validFrom: strin
 
 const EVIDENCE_COLUMNS = 'source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity';
 const INDEX_COLUMNS = 'text, kind, reference, source_id, domain, sensitivity';
+const ENTITY_BY_LOCATOR_SQL = '(SELECT id FROM entities WHERE canonical_name = ? AND domain = ? AND sensitivity = ?)';
+
+function unreferencedEntityCondition({ entityColumn }: { entityColumn: string }): string {
+  return `NOT EXISTS (SELECT 1 FROM facts WHERE subject_entity_id = ${entityColumn} OR object_entity_id = ${entityColumn})
+          AND NOT EXISTS (SELECT 1 FROM commitments WHERE owner_entity_id = ${entityColumn})
+          AND NOT EXISTS (SELECT 1 FROM evidence WHERE entity_id = ${entityColumn})
+          AND NOT EXISTS (SELECT 1 FROM edges WHERE from_entity_id = ${entityColumn} OR to_entity_id = ${entityColumn})`;
+}
+
+function entityOperand({ reference }: { reference: EntityReference }): { sql: string; params: SqlParameter[] } {
+  if ('entityId' in reference) return { sql: '?', params: [reference.entityId] };
+  return { sql: ENTITY_BY_LOCATOR_SQL, params: [reference.name, reference.domain, reference.sensitivity] };
+}
+
+export function targetOfEntity({ entity }: { entity: ResolvedEntity }): EntityTarget {
+  return { name: entity.name, reference: { entityId: entity.entityId } };
+}
 
 export function factIndexText({ subjectName, predicate, object }: { subjectName: string; predicate: string; object: string }): string {
   return `${subjectName} ${predicate.replace(PREDICATE_SEPARATOR, ' ')} ${object}`;
@@ -84,7 +107,7 @@ export function intakeStatements({
 }
 
 function insertFactStatement({
-  entityId,
+  entity,
   predicate,
   object,
   validFrom,
@@ -95,7 +118,7 @@ function insertFactStatement({
   domain,
   sensitivity,
 }: {
-  entityId: number;
+  entity: EntityReference;
   predicate: string;
   object: string;
   validFrom: string;
@@ -106,10 +129,11 @@ function insertFactStatement({
   domain: Domain;
   sensitivity: Sensitivity;
 }): SqlStatement {
+  const subject = entityOperand({ reference: entity });
   return {
     sql: `INSERT INTO facts (subject_entity_id, predicate, object_text, object_entity_id, valid_from, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity)
-      VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?, ?)`,
-    params: [entityId, predicate, object, validFrom, confidence, originModel, status, sourceId, domain, sensitivity],
+      VALUES (${subject.sql}, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+    params: [...subject.params, predicate, object, validFrom, confidence, originModel, status, sourceId, domain, sensitivity],
   };
 }
 
@@ -131,7 +155,7 @@ function indexFactStatement({
 }
 
 export function insertFactStatements(parameters: {
-  entityId: number;
+  entity: EntityReference;
   predicate: string;
   object: string;
   validFrom: string;
@@ -173,7 +197,7 @@ export function correctFactStatements({
 }): SqlStatement[] {
   return [
     insertFactStatement({
-      entityId,
+      entity: { entityId },
       predicate,
       object: newObject,
       validFrom,
@@ -205,6 +229,36 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM evidence WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
+    {
+      sql: `DELETE FROM entity_aliases
+        WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entity_aliases.origin_source_id)
+          AND ${unreferencedEntityCondition({ entityColumn: 'entity_aliases.entity_id' })}`,
+      params: [],
+    },
+    {
+      sql: `DELETE FROM entities
+        WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
+          AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}
+          AND NOT EXISTS (SELECT 1 FROM entity_aliases WHERE entity_aliases.entity_id = entities.id)`,
+      params: [],
+    },
+  ];
+}
+
+export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEntityId: number; intoEntityId: number }): SqlStatement[] {
+  const move: SqlParameter[] = [intoEntityId, fromEntityId];
+  return [
+    { sql: 'UPDATE OR IGNORE entity_aliases SET entity_id = ? WHERE entity_id = ?', params: move },
+    { sql: 'DELETE FROM entity_aliases WHERE entity_id = ?', params: [fromEntityId] },
+    { sql: 'UPDATE facts SET subject_entity_id = ? WHERE subject_entity_id = ?', params: move },
+    { sql: 'UPDATE facts SET object_entity_id = ? WHERE object_entity_id = ?', params: move },
+    { sql: 'UPDATE commitments SET owner_entity_id = ? WHERE owner_entity_id = ?', params: move },
+    { sql: 'UPDATE evidence SET entity_id = ? WHERE entity_id = ?', params: move },
+    { sql: 'UPDATE OR IGNORE edges SET from_entity_id = ? WHERE from_entity_id = ?', params: move },
+    { sql: 'UPDATE OR IGNORE edges SET to_entity_id = ? WHERE to_entity_id = ?', params: move },
+    { sql: 'DELETE FROM edges WHERE from_entity_id = ? OR to_entity_id = ?', params: [fromEntityId, fromEntityId] },
+    { sql: 'DELETE FROM edges WHERE from_entity_id = ? AND to_entity_id = ?', params: [intoEntityId, intoEntityId] },
+    { sql: 'DELETE FROM entities WHERE id = ?', params: [fromEntityId] },
   ];
 }
 
@@ -217,7 +271,7 @@ export function proposedFactsStatements({
   sensitivity,
 }: {
   facts: ProposedFact[];
-  entities: ResolvedEntity[];
+  entities: EntityTarget[];
   model: string;
   sourceId: string;
   domain: Domain;
@@ -227,7 +281,7 @@ export function proposedFactsStatements({
     const entity = entities[index];
     if (entity === undefined) throw new Error(`Fact without resolved entity at position ${index}`);
     return insertFactStatements({
-      entityId: entity.entityId,
+      entity: entity.reference,
       predicate: fact.predicate,
       object: fact.object,
       validFrom: fact.validFrom,
@@ -261,20 +315,22 @@ export function informedDateStatement({
 
 export function informedCommitmentStatement({
   sourceId,
-  ownerId,
+  owner,
   commitment,
   domain,
   sensitivity,
 }: {
   sourceId: string;
-  ownerId: number;
+  owner: EntityReference;
   commitment: { what: string; due: string };
   domain: Domain;
   sensitivity: Sensitivity;
 }): SqlStatement {
+  const ownerOperand = entityOperand({ reference: owner });
   return {
-    sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
-    params: [ownerId, commitment.what, commitment.due, CommitmentStatus.Open, sourceId, domain, sensitivity],
+    sql: `INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity)
+      VALUES (${ownerOperand.sql}, ?, ?, ?, ?, NULL, ?, ?)`,
+    params: [...ownerOperand.params, commitment.what, commitment.due, CommitmentStatus.Open, sourceId, domain, sensitivity],
   };
 }
 
@@ -282,19 +338,21 @@ export function createEntityStatements({
   request,
   domain,
   sensitivity,
+  originSourceId,
 }: {
   request: EntityRequest;
   domain: Domain;
   sensitivity: Sensitivity;
+  originSourceId: string;
 }): SqlStatement[] {
   const entity: SqlStatement = {
-    sql: 'INSERT INTO entities (canonical_name, kind, domain, sensitivity) VALUES (?, ?, ?, ?)',
-    params: [request.name, EntityKind.Person, domain, sensitivity],
+    sql: 'INSERT INTO entities (canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?)',
+    params: [request.name, EntityKind.Person, domain, sensitivity, originSourceId],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({
-    sql: `INSERT OR IGNORE INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity)
-      SELECT ?, ?, id, ?, ? FROM entities WHERE canonical_name = ? AND domain = ? AND sensitivity = ?`,
-    params: [normalizeText({ text: alias }), alias, domain, sensitivity, request.name, domain, sensitivity],
+    sql: `INSERT OR IGNORE INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id)
+      SELECT ?, ?, id, ?, ?, ? FROM entities WHERE canonical_name = ? AND domain = ? AND sensitivity = ?`,
+    params: [normalizeText({ text: alias }), alias, domain, sensitivity, originSourceId, request.name, domain, sensitivity],
   }));
   return [entity, ...aliases];
 }

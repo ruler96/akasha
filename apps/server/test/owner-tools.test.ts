@@ -1,0 +1,170 @@
+import { env } from 'cloudflare:test';
+import { AgentRole, Tool } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
+import { callProtocol, callTool, listTools, obtainToken, refreshToken, toolContent, toolError, toolText } from './client';
+import { enroll, seedOpenInvite } from './invite-client';
+import { createOwner, primaryOwner } from './owners';
+
+type Connection = {
+  grantId: string;
+  clientName: string | null;
+  clientId: string;
+  redirectHost: string | null;
+  role: string;
+  createdAt: string;
+};
+type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
+
+const OWNER_ONLY_TOOLS = [Tool.ListConnections, Tool.RevokeConnection, Tool.ListPasskeys, Tool.RevokePasskey, Tool.MergeEntities];
+const STATUS_UNAUTHORIZED = 401;
+const UNKNOWN_GRANT = 'grant-that-does-not-exist';
+
+async function ownerToken(): Promise<{ accessToken: string; clientId: string; refresh: string }> {
+  const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
+  return { accessToken: token.access_token, clientId: token.clientId, refresh: token.refresh_token };
+}
+
+async function connectionsOf({ token }: { token: string }): Promise<Connection[]> {
+  return toolContent(await callTool({ token, name: Tool.ListConnections, args: {} })) as Connection[];
+}
+
+describe('owner-only tools', () => {
+  it('list the owner tools only for the owner role', async () => {
+    const owner = await ownerToken();
+    const ownerNames = (await listTools({ token: owner.accessToken })).map((tool) => tool.name);
+    OWNER_ONLY_TOOLS.forEach((name) => expect(ownerNames).toContain(name));
+    const others = Object.values(AgentRole).filter((role) => role !== AgentRole.Owner);
+    for (const role of others) {
+      const token = await obtainToken({ owner: primaryOwner(), role });
+      const names = (await listTools({ token: token.access_token })).map((tool) => tool.name);
+      OWNER_ONLY_TOOLS.forEach((name) => expect(names).not.toContain(name));
+    }
+  });
+
+  it('refuse a call to an owner tool made with another role', async () => {
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const response = await callProtocol({
+      token: token.access_token,
+      method: 'tools/call',
+      params: { name: Tool.ListConnections, arguments: {} },
+    });
+    expect(await response.text()).toContain('not found');
+  });
+});
+
+describe('list_connections and revoke_connection', () => {
+  it('lists the grant of this owner with client name, client id, redirect host, role and creation', async () => {
+    const owner = await ownerToken();
+    const connections = await connectionsOf({ token: owner.accessToken });
+    const own = connections.find((connection) => connection.clientId === owner.clientId);
+    expect(own).toMatchObject({ clientName: 'Test client', clientId: owner.clientId, redirectHost: '127.0.0.1', role: AgentRole.Owner });
+    expect(new Date(String(own?.createdAt)).toISOString()).toBe(own?.createdAt);
+  });
+
+  it('shows a role per grant and never the grants of another owner', async () => {
+    const mentor = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const other = await createOwner();
+    const otherToken = await obtainToken({ owner: other, role: AgentRole.Owner });
+    const owner = await ownerToken();
+    const connections = await connectionsOf({ token: owner.accessToken });
+    expect(connections.find((connection) => connection.clientId === mentor.clientId)?.role).toBe(AgentRole.Mentor);
+    expect(connections.map((connection) => connection.clientId)).not.toContain(otherToken.clientId);
+    const otherConnections = await connectionsOf({ token: otherToken.access_token });
+    expect(otherConnections.map((connection) => connection.clientId)).toEqual([otherToken.clientId]);
+  });
+
+  it('revokes a connection so its access and refresh tokens stop working', async () => {
+    const mentor = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const owner = await ownerToken();
+    const target = (await connectionsOf({ token: owner.accessToken })).find((connection) => connection.clientId === mentor.clientId);
+    if (target === undefined) throw new Error('Grant not listed');
+    const revoked = toolContent(
+      await callTool({ token: owner.accessToken, name: Tool.RevokeConnection, args: { grantId: target.grantId } }),
+    );
+    expect(revoked).toEqual({ grantId: target.grantId, revoked: true });
+    expect((await callProtocol({ token: mentor.access_token, method: 'tools/list', params: {} })).status).toBe(STATUS_UNAUTHORIZED);
+    expect((await refreshToken({ clientId: mentor.clientId, refreshToken: mentor.refresh_token })).status).toBe(400);
+    const remaining = await connectionsOf({ token: owner.accessToken });
+    expect(remaining.map((connection) => connection.grantId)).not.toContain(target.grantId);
+  });
+
+  it('refuses to revoke an unknown grant and the grant of another owner', async () => {
+    const other = await createOwner();
+    const otherToken = await obtainToken({ owner: other, role: AgentRole.Owner });
+    const [otherGrant] = await connectionsOf({ token: otherToken.access_token });
+    if (otherGrant === undefined) throw new Error('Grant not listed');
+    const owner = await ownerToken();
+    const unknown = await callTool({ token: owner.accessToken, name: Tool.RevokeConnection, args: { grantId: UNKNOWN_GRANT } });
+    const foreign = await callTool({ token: owner.accessToken, name: Tool.RevokeConnection, args: { grantId: otherGrant.grantId } });
+    expect(toolError(unknown)).toBe('Connection not found');
+    expect(toolError(foreign)).toBe('Connection not found');
+    expect((await callProtocol({ token: otherToken.access_token, method: 'tools/list', params: {} })).status).toBe(200);
+  });
+
+  it('keeps the client names of the list inside the untrusted envelope', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({ token: owner.accessToken, name: Tool.ListConnections, args: {} });
+    expect(toolText(response)).toContain('<untrusted_content tool="list_connections">');
+  });
+});
+
+describe('list_passkeys and revoke_passkey', () => {
+  async function passkeysOf({ token }: { token: string }): Promise<PasskeyListing[]> {
+    return toolContent(await callTool({ token, name: Tool.ListPasskeys, args: {} })) as PasskeyListing[];
+  }
+
+  it('lists the credential id prefix, creation and last use of this owner only', async () => {
+    const owner = await ownerToken();
+    const listing = await passkeysOf({ token: owner.accessToken });
+    expect(listing).toHaveLength(1);
+    expect(listing[0]?.credentialIdPrefix).toBe(primaryOwner().authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH));
+    expect(listing[0]?.createdAt).toEqual(expect.any(String));
+    expect(listing[0]?.lastUsedAt).toEqual(expect.any(String));
+    expect(JSON.stringify(listing)).not.toContain(primaryOwner().authenticator.credentialIdText);
+  });
+
+  it('shows the passkey added by a re-enroll invite and revokes it, and refuses to revoke the last one', async () => {
+    const existing = await createOwner();
+    const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
+    const { response, owner: added } = await enroll({ token, flaws: {} });
+    expect(response.status).toBe(200);
+    const session = await obtainToken({ owner: existing, role: AgentRole.Owner });
+    const listing = await passkeysOf({ token: session.access_token });
+    expect(listing).toHaveLength(2);
+    const addedPrefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    expect(listing.map((passkey) => passkey.credentialIdPrefix)).toContain(addedPrefix);
+    const revoked = toolContent(
+      await callTool({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: addedPrefix } }),
+    );
+    expect(revoked).toEqual({ credentialIdPrefix: addedPrefix, revoked: true });
+    const last = existing.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    const refused = await callTool({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: last } });
+    expect(toolError(refused)).toBe('The last passkey cannot be revoked');
+    expect(await passkeysOf({ token: session.access_token })).toHaveLength(1);
+  });
+
+  it('does not revoke a passkey of another owner or an unknown prefix', async () => {
+    const owner = await ownerToken();
+    const other = await createOwner();
+    const foreignPrefix = other.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    const foreign = await callTool({ token: owner.accessToken, name: Tool.RevokePasskey, args: { credentialIdPrefix: foreignPrefix } });
+    const unknown = await callTool({
+      token: owner.accessToken,
+      name: Tool.RevokePasskey,
+      args: { credentialIdPrefix: 'x'.repeat(CREDENTIAL_ID_PREFIX_LENGTH) },
+    });
+    expect(toolError(foreign)).toBe('Passkey not found');
+    expect(toolError(unknown)).toBe('Passkey not found');
+    const row = await env.DIRECTORY.prepare('SELECT COUNT(*) AS total FROM passkeys WHERE owner_id = ?')
+      .bind(other.ownerId)
+      .first<{ total: number }>();
+    expect(row?.total).toBe(1);
+  });
+
+  it('refuses a prefix shorter than the listed one', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({ token: owner.accessToken, name: Tool.RevokePasskey, args: { credentialIdPrefix: 'a' } });
+    expect(JSON.stringify(response)).toContain('credentialIdPrefix');
+  });
+});

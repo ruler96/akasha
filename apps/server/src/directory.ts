@@ -11,6 +11,8 @@ export type PasskeyRecord = {
   ownerSuspendedAt: string | null;
 };
 
+export type PasskeySummary = { credentialId: string; createdAt: string; lastUsedAt: string | null };
+
 export type InviteRecord = { tokenHash: string; label: string; ownerId: string | null };
 
 type OwnerRow = { id: string; display_name: string; suspended_at: string | null };
@@ -23,6 +25,8 @@ type PasskeyRow = {
   transports: string;
   suspended_at: string | null;
 };
+
+type PasskeySummaryRow = { credential_id: string; created_at: string; last_used_at: string | null };
 
 type InviteRow = { token_hash: string; label: string; owner_id: string | null };
 
@@ -67,12 +71,28 @@ export async function findPasskey({
   };
 }
 
-export async function listPasskeyIds({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<string[]> {
+export async function listPasskeys({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<PasskeySummary[]> {
   const { results } = await directory
-    .prepare('SELECT credential_id FROM passkeys WHERE owner_id = ? ORDER BY created_at')
+    .prepare('SELECT credential_id, created_at, last_used_at FROM passkeys WHERE owner_id = ? ORDER BY created_at, credential_id')
     .bind(ownerId)
-    .all<{ credential_id: string }>();
-  return results.map((row) => row.credential_id);
+    .all<PasskeySummaryRow>();
+  return results.map((row) => ({ credentialId: row.credential_id, createdAt: row.created_at, lastUsedAt: row.last_used_at }));
+}
+
+export async function deletePasskey({
+  directory,
+  ownerId,
+  credentialId,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  credentialId: string;
+}): Promise<boolean> {
+  const result = await directory
+    .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
+    .bind(credentialId, ownerId, ownerId)
+    .run();
+  return result.meta.changes === SINGLE_CHANGE;
 }
 
 export async function recordPasskeyUse({

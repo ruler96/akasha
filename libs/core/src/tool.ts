@@ -9,4 +9,9 @@ export enum Tool {
   PendingEnrichment = 'pending_enrichment',
   SubmitEnrichment = 'submit_enrichment',
   ReviewFact = 'review_fact',
+  MergeEntities = 'merge_entities',
+  ListConnections = 'list_connections',
+  RevokeConnection = 'revoke_connection',
+  ListPasskeys = 'list_passkeys',
+  RevokePasskey = 'revoke_passkey',
 }

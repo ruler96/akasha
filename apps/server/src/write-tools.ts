@@ -20,10 +20,11 @@ import {
   roleCanSee,
   roleFactStatement,
   roleQueueItemStatement,
-  roleSourceByHashStatement,
   roleSourceStatement,
   segmentsOf,
   Sensitivity,
+  sourceByHashStatement,
+  targetOfEntity,
   Tool,
   verifierDivergences,
   verifyWithJev,
@@ -33,7 +34,16 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
-import { MAX_RESULTS_LIMIT, OWNER_CORRECTION_ORIGIN } from './constants';
+import {
+  IDENTIFIER_MAX_LENGTH,
+  MAX_RESULTS_LIMIT,
+  MODEL_MAX_LENGTH,
+  OWNER_CORRECTION_ORIGIN,
+  STATEMENT_MAX_LENGTH,
+  TEXT_MAX_LENGTH,
+  TITLE_MAX_LENGTH,
+  URL_MAX_LENGTH,
+} from './constants';
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
@@ -42,6 +52,9 @@ import { classificationSchema, intakeClassificationSchema } from './schemas';
 import { nowInstant } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
+const identifierSchema = z.string().min(1).max(IDENTIFIER_MAX_LENGTH);
+const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
+const FACT_CORRECTED_DETAIL = 'fact corrected';
 
 type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity };
 type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity };
@@ -68,12 +81,12 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       description:
         'Registers in akasha the text the client AI read, with the classification it proposes. The server validates, deduplicates, only raises the sensitivity and stores facts as proposed.',
       inputSchema: z.object({
-        text: z.string().min(1),
+        text: z.string().min(1).max(TEXT_MAX_LENGTH),
         sourceType: z.enum(MediaType),
-        title: z.string().min(1),
+        title: z.string().min(1).max(TITLE_MAX_LENGTH),
         occurredAt: z.iso.date().optional(),
-        url: z.url().optional(),
-        model: z.string().min(1),
+        url: z.url().max(URL_MAX_LENGTH).optional(),
+        model: modelSchema,
         domain: z.enum(Domain),
         sensitivity: z.enum(Sensitivity),
         classification: intakeClassificationSchema.optional(),
@@ -85,9 +98,8 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const { sensitivity } = assessment;
       if (!roleCanSee({ role, domain, sensitivity })) return errorResult({ message: 'Out of scope for this role' });
       const contentHash = createHash('sha256').update(text).digest('hex');
-      const existing = await database.all<{ id: string }>(roleSourceByHashStatement({ role, contentHash }));
-      const [duplicate] = existing;
-      if (duplicate !== undefined) return simpleResult({ content: { sourceId: duplicate.id, alreadyRegistered: true } });
+      const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, domain, sensitivity }));
+      if (duplicate !== null) return simpleResult({ content: { sourceId: duplicate.id, alreadyRegistered: true } });
       const decision = await verifyWithJev({ text, key: context.typesafeKey, language: context.jevLanguage });
       const injectionByVerifier = decision !== null && decision.injection;
       const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
@@ -134,7 +146,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
     Tool.Forget,
     {
       description: "Deletes a source and everything derived from it (facts, commitments, excerpts, queue), if it is in the role's scope.",
-      inputSchema: z.object({ sourceId: z.string().min(1) }),
+      inputSchema: z.object({ sourceId: identifierSchema }),
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ sourceId }) => {
@@ -163,7 +175,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       description: 'Replaces an accepted, current fact with a new value from a date. The old fact keeps its validity closed.',
       inputSchema: z.object({
         factId: z.number().int().positive(),
-        newObject: z.string().min(1),
+        newObject: z.string().min(1).max(STATEMENT_MAX_LENGTH),
         validFrom: z.iso.date(),
       }),
       annotations: WRITE_ANNOTATIONS,
@@ -196,7 +208,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
           action: Tool.CorrectFact,
           table: AuditedTable.Facts,
           target: String(factId),
-          detail: newObject,
+          detail: FACT_CORRECTED_DETAIL,
           domain: fact.domain,
           sensitivity: fact.sensitivity,
           at: nowInstant(),
@@ -215,7 +227,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
     },
     async ({ limit }) => {
       const records = await database.all(rolePendingStatement({ role, limit }));
-      await recordRead({ context, tool: Tool.PendingEnrichment, args: { limit }, count: records.length });
+      await recordRead({ context, tool: Tool.PendingEnrichment, count: records.length });
       return resultWithSource({ tool: Tool.PendingEnrichment, content: records });
     },
   );
@@ -226,21 +238,23 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       description:
         'Submits the classification of a queue item. Facts enter as proposed, with the model of origin. Never changes accepted facts.',
       inputSchema: z.object({
-        itemId: z.string().min(1),
+        itemId: identifierSchema,
         classification: classificationSchema,
-        model: z.string().min(1),
+        model: modelSchema,
       }),
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ itemId, classification, model }) => {
       const item = await database.first<QueueRow>(roleQueueItemStatement({ role, sourceId: itemId }));
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
-      const entities = await Promise.all(classification.facts.map((fact) => resolveEntity({ database, role, name: fact.subject })));
+      const entities = await Promise.all(
+        classification.facts.map((fact) => resolveEntity({ database, role, name: fact.subject, scope: item })),
+      );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
       if (withoutEntity.length > 0) throw new Error(`Subject without entity in this scope: ${withoutEntity.join(', ')}`);
       const factStatements = proposedFactsStatements({
         facts: classification.facts,
-        entities: entities.filter((entity) => entity !== null),
+        entities: entities.filter((entity) => entity !== null).map((entity) => targetOfEntity({ entity })),
         model,
         sourceId: itemId,
         domain: item.domain,

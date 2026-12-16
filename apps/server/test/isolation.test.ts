@@ -2,7 +2,7 @@ import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { env } from 'cloudflare:test';
-import { BASIC_INTAKE, callProtocol, callTool, obtainToken, toolContent, toolError } from './client';
+import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthHelpers, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
@@ -210,10 +210,14 @@ describe('routing refuses owners that are suspended or gone', () => {
 
   it('openBrain refuses props without a valid owner id and props of an unknown owner', async () => {
     const role = AgentRole.Owner;
-    expect(await openBrain({ env, props: { role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, props: { ownerId: 'not-a-uuid', role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, props: { ownerId: crypto.randomUUID(), role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, props: { ownerId: primaryOwner().ownerId, role: 'invented', clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, props: { ownerId: primaryOwner().ownerId, role, clientId: 'client' } })).not.toBeNull();
+    expect(await openBrain({ env, helpers: oauthHelpers(), props: { role, clientId: 'client' } })).toBeNull();
+    expect(await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: 'not-a-uuid', role, clientId: 'client' } })).toBeNull();
+    expect(await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: crypto.randomUUID(), role, clientId: 'client' } })).toBeNull();
+    expect(
+      await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role: 'invented', clientId: 'client' } }),
+    ).toBeNull();
+    expect(
+      await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role, clientId: 'client' } }),
+    ).not.toBeNull();
   });
 });

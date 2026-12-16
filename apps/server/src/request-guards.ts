@@ -10,3 +10,8 @@ export async function isRateLimited({ limiter, request }: { limiter: RateLimit; 
   const { success } = await limiter.limit({ key: address });
   return !success;
 }
+
+export async function isOwnerRateLimited({ limiter, ownerId }: { limiter: RateLimit; ownerId: string }): Promise<boolean> {
+  const { success } = await limiter.limit({ key: ownerId });
+  return !success;
+}

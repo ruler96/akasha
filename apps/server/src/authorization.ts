@@ -1,4 +1,4 @@
-import { AgentRole } from '@akasha/core';
+import { AgentRole, roleDescription } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -23,14 +23,17 @@ import { nowInstant } from './time';
 import type { TokenProps } from './token-props';
 
 const SIGN_IN_BODY_SCHEMA = z.object({ role: z.enum(AgentRole), response: authenticationResponseSchema });
-const EMPTY_BODY_SCHEMA = z.object({});
+const OPTIONS_BODY_SCHEMA = z.object({ role: z.enum(AgentRole) });
 const REFUSED_BODY = { error: 'refused' };
 const INVALID_REQUEST_TEXT = 'Invalid request: requires PKCE S256 and the resource of this server.';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const FORBIDDEN_TEXT = 'Forbidden';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const NOT_FOUND_TEXT = 'Not found';
-const PRESELECTED_ROLE = AgentRole.Owner;
+const NO_ROLE_VALUE = '';
+const NO_ROLE_SUMMARY = 'Choose a role to see what this app can read and write.';
+const UNVERIFIED_APP_WARNING = 'Unverified app — only continue if you started this from your own AI app.';
+const LOOPBACK_WARNING = 'This address is an app on this device. Any program on this device could be listening there.';
 
 type AuthorizationContext = {
   request: Request;
@@ -53,25 +56,51 @@ function parsableRequestOf({ request }: { request: Request }): Request {
   return new Request(url, { method: HttpMethod.Get });
 }
 
-function bindingOf({ authRequest }: { authRequest: AuthRequest }): Promise<string> {
+function bindingOf({ authRequest, role }: { authRequest: AuthRequest; role: AgentRole }): Promise<string> {
   const { clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope } = authRequest;
-  return sha256Hex({ text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope]) });
+  return sha256Hex({ text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope, role]) });
 }
 
-async function signInPage({ helpers, authRequest }: Pick<AuthorizationContext, 'helpers' | 'authRequest'>): Promise<Response> {
+function roleSummaryOf({ role }: { role: AgentRole }): string {
+  return `As ${role}, this app can read and write ${roleDescription({ role })}.`;
+}
+
+function roleOptionsOf(): string {
+  const placeholder = `<option value="${NO_ROLE_VALUE}" selected disabled data-summary="${NO_ROLE_SUMMARY}">Choose a role</option>`;
+  const options = Object.values(AgentRole).map(
+    (role) =>
+      `<option value="${role}" data-summary="${escapeHtml({ text: roleSummaryOf({ role }) })}">${role}: ${roleDescription({ role })}</option>`,
+  );
+  return [placeholder, ...options].join('');
+}
+
+async function signInPage({
+  helpers,
+  authRequest,
+  resource,
+}: Pick<AuthorizationContext, 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
   const client = await helpers.lookupClient(authRequest.clientId);
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
-  const clientLabel = client.clientName === undefined ? client.clientId : client.clientName;
-  const roleOptions = Object.values(AgentRole)
-    .map((role) => `<option value="${role}"${role === PRESELECTED_ROLE ? ' selected' : ''}>${role}</option>`)
-    .join('');
+  const consent = await helpers.describeConsent(authRequest);
+  const verifiedDomainRow =
+    consent.clientDomain === undefined ? '' : `<dt>Verified domain</dt><dd>${escapeHtml({ text: consent.clientDomain })}</dd>`;
+  const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
   return pageResponse({
     title: 'Sign in to akasha',
     body: `<h1>Sign in with your passkey</h1>
-<p><strong>${escapeHtml({ text: clientLabel })}</strong> wants to read and write your akasha.</p>
+<p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
+<dl>
+<dt>App name (self-declared)</dt><dd>${escapeHtml({ text: consent.clientName })}</dd>
+<dt>Client ID</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
+${verifiedDomainRow}
+<dt>Resource</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
+</dl>
+<p>After you approve, akasha sends access to: <strong class="redirect-host">${escapeHtml({ text: consent.redirectHost })}</strong></p>
+${loopbackNotice}
 <form id="passkey-form" data-options-url="${AUTHORIZE_OPTIONS_ROUTE}" data-submit-url="${AUTHORIZE_ROUTE}">
 <label for="role">Role for this app</label>
-<select id="role" name="role">${roleOptions}</select>
+<select id="role" name="role" required>${roleOptionsOf()}</select>
+<p id="role-summary">${NO_ROLE_SUMMARY}</p>
 <button type="submit">Sign in with your passkey</button>
 </form>
 <p id="status" role="alert"></p>`,
@@ -81,24 +110,34 @@ async function signInPage({ helpers, authRequest }: Pick<AuthorizationContext, '
 }
 
 async function respondWithOptions({ request, env, authRequest }: AuthorizationContext): Promise<Response> {
-  const body = await readJsonBody({ request, schema: EMPTY_BODY_SCHEMA });
+  const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const options = await createAuthenticationOptions({ env });
   await saveChallenge({
     env,
     challenge: options.challenge,
-    details: { kind: ChallengeKind.Authentication, binding: await bindingOf({ authRequest }), ownerId: null, displayName: null },
+    details: {
+      kind: ChallengeKind.Authentication,
+      binding: await bindingOf({ authRequest, role: body.role }),
+      ownerId: null,
+      displayName: null,
+    },
   });
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
-// NB ADR 0006: the sign-in challenge is single use and bound to this exact authorization request, so an assertion for one request cannot complete another.
+// NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request and the chosen role, so an assertion for one request or role cannot complete another.
 async function respondWithSignIn({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return refusal();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Authentication, binding: await bindingOf({ authRequest }) });
+  const record = await consumeChallenge({
+    env,
+    challenge,
+    kind: ChallengeKind.Authentication,
+    binding: await bindingOf({ authRequest, role: body.role }),
+  });
   if (record === null) return refusal();
   const passkey = await findPasskey({ directory: env.DIRECTORY, credentialId: body.response.id });
   if (passkey === null) return refusal();
@@ -120,7 +159,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
   const { redirectTo } = await helpers.completeAuthorization({
     request: authRequest,
     userId: props.ownerId,
-    metadata: {},
+    metadata: { role: props.role },
     scope: [],
     props,
   });

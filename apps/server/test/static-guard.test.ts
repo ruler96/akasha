@@ -7,6 +7,11 @@ const BRAIN_BINDING = /\bBRAIN\b/;
 const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|getExisting)\b/;
 const NAMESPACE_TYPE = /\bDurableObjectNamespace\b/;
 const REMOVED_SECRET = /OWNER_SECRET/;
+const ACCOUNT_CAPABILITY_CONSTRUCTION = /new AccountCapability\b/;
+const ACCOUNT_RESOURCES = /\b(DIRECTORY|OAUTH_KV|OAUTH_PROVIDER|getOAuthApi|OAuthHelpers)\b/;
+const BRAIN_SIDE_MODULES = ['write-tools', 'read-tools', 'owner-tools', 'brain-store', 'server', 'entities', 'intake', 'audit'].map(
+  (name) => `../src/${name}.ts`,
+);
 
 function filesMatching({ pattern, allowed }: { pattern: RegExp; allowed: string[] }): string[] {
   return Object.entries(sources)
@@ -37,6 +42,21 @@ describe('static guard on the server source', () => {
     if (routing === undefined) throw new Error('Routing module missing');
     expect(BRAIN_BINDING.test(routing)).toBe(true);
     expect(OBJECT_ID_FACTORIES.test(routing)).toBe(true);
+  });
+
+  it('only the routing module builds the account capability', () => {
+    expect(filesMatching({ pattern: ACCOUNT_CAPABILITY_CONSTRUCTION, allowed: [ROUTING_MODULE] })).toEqual([]);
+    const routing = sources[ROUTING_MODULE];
+    if (routing === undefined) throw new Error('Routing module missing');
+    expect(ACCOUNT_CAPABILITY_CONSTRUCTION.test(routing)).toBe(true);
+  });
+
+  it('the tool and brain side modules never reach the directory, the OAuth store or the OAuth helpers', () => {
+    BRAIN_SIDE_MODULES.forEach((path) => {
+      const text = sources[path];
+      if (text === undefined) throw new Error(`Module missing: ${path}`);
+      expect(ACCOUNT_RESOURCES.test(text)).toBe(false);
+    });
   });
 
   it('no module mentions the removed owner secret', () => {

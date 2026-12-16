@@ -1,6 +1,6 @@
 # 0004. One Durable Object SQLite database per owner behind a D1 directory
 
-- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-challenges-in-kv-and-reenroll-by-invite.md)
+- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md)
 - Date: 2026-12-16
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: todz ADR on one store per project; the PoC's single D1 graph

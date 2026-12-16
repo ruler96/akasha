@@ -1,7 +1,7 @@
 name = "akasha-local"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [vars]
 PUBLIC_ORIGIN = "http://localhost:8787"
@@ -35,8 +35,19 @@ name = "AUTHORIZE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 20, period = 60 }
 
+[[ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "MCP_LIMITER"
+namespace_id = "1004"
+simple = { limit = 120, period = 60 }
+
 [env.production]
 name = "akasha"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 workers_dev = false
 routes = [{ pattern = "akasha.dhyegocalota.com.br", custom_domain = true }]
 
@@ -71,3 +82,13 @@ simple = { limit = 10, period = 60 }
 name = "AUTHORIZE_LIMITER"
 namespace_id = "1002"
 simple = { limit = 20, period = 60 }
+
+[[env.production.ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[[env.production.ratelimits]]
+name = "MCP_LIMITER"
+namespace_id = "1004"
+simple = { limit = 120, period = 60 }

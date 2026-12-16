@@ -45,7 +45,7 @@ form.addEventListener('submit', async (event) => {
         },
       },
     });
-    form.hidden = true;
+    document.getElementById('registration').hidden = true;
     document.getElementById('done').hidden = false;
   } catch (error) {
     status.textContent = 'The passkey could not be created. Check the link and try again.';
@@ -53,16 +53,33 @@ form.addEventListener('submit', async (event) => {
 });
 `;
 
+const COPY_SCRIPT = String.raw`
+const copyButton = document.getElementById('copy-url');
+copyButton.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(document.getElementById('mcp-url').textContent);
+    copyButton.textContent = 'Copied';
+  } catch (error) {
+    copyButton.textContent = 'Select the address and copy it';
+  }
+});
+`;
+
 const SIGN_IN_SCRIPT = String.raw`
+const roleSelect = form.elements.role;
+const roleSummary = document.getElementById('role-summary');
+roleSelect.addEventListener('change', () => {
+  roleSummary.textContent = roleSelect.selectedOptions[0].dataset.summary;
+});
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   status.textContent = '';
   try {
-    const options = await postJson(form.dataset.optionsUrl + window.location.search, {});
+    const options = await postJson(form.dataset.optionsUrl + window.location.search, { role: roleSelect.value });
     options.challenge = decode(options.challenge);
     const asserted = await navigator.credentials.get({ publicKey: options });
     const result = await postJson(form.dataset.submitUrl + window.location.search, {
-      role: form.elements.role.value,
+      role: roleSelect.value,
       response: {
         id: asserted.id,
         rawId: encode(asserted.rawId),
@@ -84,6 +101,6 @@ form.addEventListener('submit', async (event) => {
 });
 `;
 
-export const REGISTRATION_PAGE_SCRIPT = `${SHARED_SCRIPT}${REGISTRATION_SCRIPT}`;
+export const REGISTRATION_PAGE_SCRIPT = `${SHARED_SCRIPT}${REGISTRATION_SCRIPT}${COPY_SCRIPT}`;
 export const SIGN_IN_PAGE_SCRIPT = `${SHARED_SCRIPT}${SIGN_IN_SCRIPT}`;
 export const NO_SCRIPT = '';

@@ -66,7 +66,7 @@ describe('brain schema inside the Durable Object', () => {
       owner: first,
       work: (database) =>
         database.run({
-          sql: "INSERT INTO entities (canonical_name, kind, domain, sensitivity) VALUES ('Only here', 'person', 'work', 'personal')",
+          sql: "INSERT INTO entities (canonical_name, kind, domain, sensitivity, origin_source_id) VALUES ('Only here', 'person', 'work', 'personal', 'origin')",
           params: [],
         }),
     });

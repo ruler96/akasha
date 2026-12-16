@@ -21,3 +21,39 @@ export async function readJsonBody<Schema extends z.ZodType>({
     return null;
   }
 }
+
+async function readChunks({
+  reader,
+  maxBytes,
+  received,
+  chunks,
+}: {
+  reader: ReadableStreamDefaultReader<Uint8Array>;
+  maxBytes: number;
+  received: number;
+  chunks: Uint8Array[];
+}): Promise<Uint8Array[] | null> {
+  const chunk = await reader.read();
+  if (chunk.done) return chunks;
+  const total = received + chunk.value.byteLength;
+  if (total > maxBytes) {
+    await reader.cancel();
+    return null;
+  }
+  return readChunks({ reader, maxBytes, received: total, chunks: [...chunks, chunk.value] });
+}
+
+export async function boundedRequestOf({ request, maxBytes }: { request: Request; maxBytes: number }): Promise<Request | null> {
+  const declaredLength = Number(request.headers.get(HttpHeader.ContentLength));
+  if (declaredLength > maxBytes) return null;
+  if (request.body === null) return request;
+  const chunks = await readChunks({ reader: request.body.getReader(), maxBytes, received: 0, chunks: [] });
+  if (chunks === null) return null;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      chunks.forEach((chunk) => controller.enqueue(chunk));
+      controller.close();
+    },
+  });
+  return new Request(request, { body });
+}

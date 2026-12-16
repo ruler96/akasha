@@ -22,10 +22,11 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `PUBLIC_ORIGIN` | var | the origin users see; the passkey relying party id is its hostname and the expected origin of every ceremony |
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
-| `DIRECTORY` | D1 | owners, passkeys, invites (`migrations/`) |
-| `OAUTH_KV` | KV | OAuth state and WebAuthn challenges |
+| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges (`migrations/`) |
+| `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
-| `INVITE_LIMITER`, `AUTHORIZE_LIMITER` | rate limit | per client address, on the invite and authorize POSTs |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER` | rate limit | per client address, on the invite and authorize POSTs and on `POST /register` |
+| `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
 
 The production ids (`database_id`, KV `id`) are all-zero placeholders until the operator fills them.
 
@@ -33,10 +34,12 @@ The production ids (`database_id`, KV `id`) are all-zero placeholders until the 
 
 1. Local: `pnpm --filter @akasha/server migrate`, then `pnpm --filter @akasha/server invite -- --label "Mom"`.
 2. Production: `pnpm --filter @akasha/server invite -- --label "Mom" --remote` (needs Cloudflare access; the lead runs this).
-3. Send the printed link `PUBLIC_ORIGIN/invite/<token>` to the person over a channel you trust. It works once and expires in 7 days.
+3. Send the printed link `PUBLIC_ORIGIN/invite/<token>` to the person over a channel you trust. It works once and expires in 7 days (15 minutes for `--owner`).
 4. To give an existing owner another passkey, add `--owner <ownerId>`: redeeming the link adds a passkey to that owner and creates no new one.
 
 Only the SHA-256 of the token is stored. The token is printed once to the terminal and never logged.
+
+The compatibility flag `global_fetch_strictly_public` is set so the OAuth provider can fetch client metadata documents.
 
 ## Suspend or remove an owner
 

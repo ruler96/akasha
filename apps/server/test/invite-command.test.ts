@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
+import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf, wranglerExecuteArguments } from '../scripts/invite-command';
 
@@ -59,6 +59,14 @@ describe('invite statement', () => {
       `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES ('abc123', 'O''Brien', NULL, '2026-12-16T12:00:00.000Z', '${expiresAt}')`,
     );
     expect(expiresAt).toBe('2026-12-23T12:00:00.000Z');
+  });
+
+  it('expires a re-enroll invite after fifteen minutes and a normal one after seven days', () => {
+    const reEnroll = inviteStatement({ tokenHash: 'abc123', label: 'Mom', ownerId: OWNER_ID, createdAt: CREATED_AT });
+    const normal = inviteStatement({ tokenHash: 'abc123', label: 'Mom', ownerId: null, createdAt: CREATED_AT });
+    expect(OWNER_INVITE_TTL_SECONDS).toBe(15 * 60);
+    expect(reEnroll.endsWith(`'2026-12-16T12:15:00.000Z')`)).toBe(true);
+    expect(normal.endsWith(`'2026-12-23T12:00:00.000Z')`)).toBe(true);
   });
 
   it('carries the owner id of a re-enroll invite', () => {

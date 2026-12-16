@@ -5,6 +5,8 @@ declare namespace Cloudflare {
     OAUTH_KV: KVNamespace;
     INVITE_LIMITER: RateLimit;
     AUTHORIZE_LIMITER: RateLimit;
+    REGISTER_LIMITER: RateLimit;
+    MCP_LIMITER: RateLimit;
     TYPESAFE_API_KEY: string;
     PUBLIC_ORIGIN: string;
     JEV_LANGUAGE: string;

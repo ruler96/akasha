@@ -4,22 +4,22 @@ akasha does not pull anything by itself. Every input arrives through a client AI
 
 ## Get access
 
-1. The operator sends you an invite link. Open it, type your name and create a passkey (Touch ID, Face ID, a security key or your password manager). The page then shows the MCP address of your akasha.
+1. The operator sends you an invite link. Open it, type your name and create a passkey (Touch ID, Face ID, a security key or your password manager). The page then shows the MCP address of your akasha with a copy button.
 2. In your AI app add a custom connector (MCP server) with that address.
-3. The app opens a sign-in page that names the app. Sign in with your passkey and pick the role this app gets:
-   - `owner` (the default) reads and writes every domain up to `secret`.
+3. The app opens a sign-in page. The app name there is whatever the app declared about itself, so only continue if you started this from your own AI app, and check the address after "akasha sends access to". Sign in with your passkey and pick the role this app gets (no role is preselected; the page describes each one):
+   - `owner` reads and writes every domain up to `secret`, and is the only role that can use the account tools below.
    - `mentor`, `legal`, `finance`, `health`, `content` and `chief_of_staff` see only their own slice of domains and sensitivities.
      Give each app the narrowest role it needs; the role is fixed for that connection and the app cannot widen it.
-4. Access tokens last 15 minutes and refresh for 30 days. To cut an app off, ask the operator to suspend your account or to issue new access.
+4. Access tokens last 15 minutes and refresh for 7 days. To cut an app off, use an owner connection and call `list_connections`, then `revoke_connection` with the `grantId`. To cut off everything, ask the operator to suspend your account.
 
-If you lose every passkey, ask the operator for a re-enroll invite. There is no password and no e-mail reset.
+To add a passkey, or if you lose every one, ask the operator for a re-enroll invite; it expires in 15 minutes. There is no password and no e-mail reset. `list_passkeys` and `revoke_passkey` manage them, and the last passkey cannot be revoked.
 
 ## Flow
 
 1. The AI receives the material from the owner and reads all of it.
 2. One `remember` call per item.
-3. The server raises the sensitivity when the text calls for it (never lowers it), flags suspected injection and deduplicates by text hash inside the role scope.
-4. With `classification`: facts enter as `proposed` with `origin_model = model`, unknown people become new entities (the mention becomes an alias), dates become evidence, commitments enter open and the item leaves the queue. Without `classification`: the item stays pending in the queue.
+3. The server raises the sensitivity when the text calls for it (never lowers it), flags suspected injection and deduplicates by text hash inside the exact domain and sensitivity (the same text in another scope is a separate source).
+4. With `classification`: facts enter as `proposed` with `origin_model = model`, unknown people become new entities in the same transaction (the mention becomes an alias; an ambiguous mention resolves to the entity of the same scope, then the highest visible sensitivity, then the lowest id), dates become evidence, commitments enter open and the item leaves the queue. Without `classification`: the item stays pending in the queue.
 5. The Jev verifier compares the proposed domain and sensitivity with its own reading and records only the disagreements (`domain_mismatch`, `higher_sensitivity`, `verifier_unavailable`).
 6. The owner reviews proposed facts with `review_fact`.
 
@@ -52,6 +52,18 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 | `pending_enrichment` | `limit?`                            | Items still waiting for a classification                  |
 | `submit_enrichment`  | `itemId`, `classification`, `model` | Sends proposed facts for a queue item                     |
 | `review_fact`        | `factId`, `verdict`                 | Accepts or rejects a proposed fact                        |
+
+Owner role only:
+
+| Tool                | Input                                  | What it does                                                                    |
+| ------------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
+| `list_connections`  | none                                   | Apps with access: name, client id, redirect host, role, creation date           |
+| `revoke_connection` | `grantId`                              | Cuts one app off; its tokens stop working                                       |
+| `list_passkeys`     | none                                   | Passkeys: credential id prefix, creation and last use                           |
+| `revoke_passkey`    | `credentialIdPrefix`                   | Removes a passkey; the last one is refused                                      |
+| `merge_entities`    | `fromEntityId`, `intoEntityId`         | Moves aliases, facts, commitments, evidence and edges into one entity           |
+
+`forget` also deletes the people and aliases that only that source introduced. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 
 Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction.
 

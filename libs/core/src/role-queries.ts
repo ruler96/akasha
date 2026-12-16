@@ -1,6 +1,7 @@
+import { HIDDEN_OWNER_NAME } from './constants';
 import type { AgentRole, Domain, Sensitivity } from './contract';
 import { CommitmentStatus, EnrichmentStatus, FactStatus, type AuditedTable } from './graph-enums';
-import { scopeClause } from './graph-queries';
+import { scopeClause, scopeCondition } from './graph-queries';
 import type { SqlParameter, SqlStatement } from './sql-database';
 import type { Tool } from './tool';
 
@@ -11,7 +12,7 @@ export function entityByAliasStatement({ role, normalizedAlias }: { role: AgentR
   const aliasScope = scopeClause({ role, prefix: 'a.' });
   const entityScope = scopeClause({ role, prefix: 'e.' });
   return {
-    sql: `SELECT DISTINCT e.id AS entityId, e.canonical_name AS name, e.kind AS kind
+    sql: `SELECT DISTINCT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity
       FROM entity_aliases a JOIN entities e ON e.id = a.entity_id
       WHERE a.normalized_alias = ?${aliasScope.sql}${entityScope.sql}`,
     params: [normalizedAlias, ...aliasScope.params, ...entityScope.params],
@@ -52,15 +53,16 @@ export function roleOpenCommitmentsStatement({
   limit: number;
 }): SqlStatement {
   const scope = scopeClause({ role, prefix: 'c.' });
+  const ownerScope = scopeCondition({ role, prefix: 'o.' });
   const ownerFilter: { sql: string; params: SqlParameter[] } =
     entityId === undefined ? { sql: '', params: [] } : { sql: ' AND c.owner_entity_id = ?', params: [entityId] };
   return {
-    sql: `SELECT c.id AS id, o.canonical_name AS owner, c.description AS description, c.due_date AS dueDate,
+    sql: `SELECT c.id AS id, CASE WHEN ${ownerScope.sql} THEN o.canonical_name ELSE ? END AS owner, c.description AS description, c.due_date AS dueDate,
         c.status AS status, c.source_id AS sourceId, c.domain AS domain, c.sensitivity AS sensitivity
       FROM commitments c JOIN entities o ON o.id = c.owner_entity_id
       WHERE c.status = ? AND c.due_date >= ? AND c.due_date <= ?${ownerFilter.sql}${scope.sql}
       ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [CommitmentStatus.Open, from, until, ...ownerFilter.params, ...scope.params, limit],
+    params: [...ownerScope.params, HIDDEN_OWNER_NAME, CommitmentStatus.Open, from, until, ...ownerFilter.params, ...scope.params, limit],
   };
 }
 
@@ -73,11 +75,18 @@ export function roleSourceStatement({ role, sourceId }: { role: AgentRole; sourc
   };
 }
 
-export function roleSourceByHashStatement({ role, contentHash }: { role: AgentRole; contentHash: string }): SqlStatement {
-  const scope = scopeClause({ role, prefix: 's.' });
+export function sourceByHashStatement({
+  contentHash,
+  domain,
+  sensitivity,
+}: {
+  contentHash: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+}): SqlStatement {
   return {
-    sql: `SELECT s.id AS id FROM sources s WHERE s.content_hash = ?${scope.sql}`,
-    params: [contentHash, ...scope.params],
+    sql: 'SELECT id FROM sources WHERE content_hash = ? AND domain = ? AND sensitivity = ?',
+    params: [contentHash, domain, sensitivity],
   };
 }
 
@@ -115,20 +124,18 @@ export function readAuditStatement({
   role,
   clientId,
   tool,
-  argumentsJson,
   count,
   at,
 }: {
   role: AgentRole;
   clientId: string;
   tool: Tool;
-  argumentsJson: string;
   count: number;
   at: string;
 }): SqlStatement {
   return {
-    sql: 'INSERT INTO read_audit (happened_at, role, client_id, tool, arguments, count) VALUES (?, ?, ?, ?, ?, ?)',
-    params: [at, role, clientId, tool, argumentsJson, count],
+    sql: 'INSERT INTO read_audit (happened_at, role, client_id, tool, count) VALUES (?, ?, ?, ?, ?)',
+    params: [at, role, clientId, tool, count],
   };
 }
 

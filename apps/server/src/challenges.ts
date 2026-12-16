@@ -1,25 +1,19 @@
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
-import { CHALLENGE_KEY_PREFIX, CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
+import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
+import { nowInstant } from './time';
 
-const challengeRecordSchema = z.object({
+const challengeRowSchema = z.object({
   kind: z.enum(ChallengeKind),
   binding: z.string().min(1),
-  ownerId: z.uuid().nullable(),
-  displayName: z.string().nullable(),
-  expiresAt: z.number(),
+  owner_id: z.uuid().nullable(),
+  display_name: z.string().nullable(),
 });
 
 const clientDataSchema = z.object({ challenge: z.string().min(1) });
 
-export type ChallengeRecord = z.infer<typeof challengeRecordSchema>;
-
-export type ChallengeDetails = Pick<ChallengeRecord, 'kind' | 'binding' | 'ownerId' | 'displayName'>;
-
-function keyOf({ challenge }: { challenge: string }): string {
-  return `${CHALLENGE_KEY_PREFIX}${challenge}`;
-}
+export type ChallengeRecord = { kind: ChallengeKind; binding: string; ownerId: string | null; displayName: string | null };
 
 export async function saveChallenge({
   env,
@@ -28,13 +22,18 @@ export async function saveChallenge({
 }: {
   env: Cloudflare.Env;
   challenge: string;
-  details: ChallengeDetails;
+  details: ChallengeRecord;
 }): Promise<void> {
-  const record: ChallengeRecord = { ...details, expiresAt: Date.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND };
-  await env.OAUTH_KV.put(keyOf({ challenge }), JSON.stringify(record), { expirationTtl: CHALLENGE_TTL_SECONDS });
+  const expiresAt = new Date(Date.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
+  await env.DIRECTORY.batch([
+    env.DIRECTORY.prepare('DELETE FROM challenges WHERE expires_at <= ?').bind(nowInstant()),
+    env.DIRECTORY.prepare(
+      'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(challenge, details.kind, details.binding, details.ownerId, details.displayName, expiresAt),
+  ]);
 }
 
-// NB ADR 0005: a challenge is single use; it is deleted the first time it is presented, whatever the outcome.
+// NB ADR 0007: a challenge is single use; the delete that reads it is atomic, so two concurrent presentations cannot both succeed.
 export async function consumeChallenge({
   env,
   challenge,
@@ -46,15 +45,23 @@ export async function consumeChallenge({
   kind: ChallengeKind;
   binding: string;
 }): Promise<ChallengeRecord | null> {
-  const key = keyOf({ challenge });
-  const stored = await env.OAUTH_KV.get(key);
-  if (stored === null) return null;
-  await env.OAUTH_KV.delete(key);
-  const record = challengeRecordSchema.safeParse(JSON.parse(stored));
-  if (!record.success) return null;
-  const isUsable = record.data.kind === kind && record.data.binding === binding && record.data.expiresAt > Date.now();
+  const row = await env.DIRECTORY.prepare(
+    'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',
+  )
+    .bind(challenge, nowInstant())
+    .first();
+  if (row === null) return null;
+  const parsed = challengeRowSchema.safeParse(row);
+  if (!parsed.success) return null;
+  const record: ChallengeRecord = {
+    kind: parsed.data.kind,
+    binding: parsed.data.binding,
+    ownerId: parsed.data.owner_id,
+    displayName: parsed.data.display_name,
+  };
+  const isUsable = record.kind === kind && record.binding === binding;
   if (!isUsable) return null;
-  return record.data;
+  return record;
 }
 
 export function challengeOfClientData({ clientDataJson }: { clientDataJson: string }): string | null {

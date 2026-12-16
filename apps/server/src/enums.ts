@@ -4,6 +4,7 @@ export enum CodeChallengeMethod {
 
 export enum HttpMethod {
   Get = 'GET',
+  Head = 'HEAD',
   Post = 'POST',
 }
 
@@ -23,6 +24,7 @@ export enum HttpHeader {
   CacheControl = 'cache-control',
   ClientAddress = 'cf-connecting-ip',
   ContentSecurityPolicy = 'content-security-policy',
+  ContentLength = 'content-length',
   ContentType = 'content-type',
   ContentTypeOptions = 'x-content-type-options',
   Origin = 'origin',

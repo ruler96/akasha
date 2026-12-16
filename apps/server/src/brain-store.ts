@@ -1,6 +1,7 @@
 import type { AgentRole } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
+import type { AccountCapability } from './account-capability';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
@@ -15,7 +16,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
 
-  serveMcp({ request, grant }: { request: Request; grant: BrainGrant }): Promise<Response> {
+  serveMcp({ request, grant, account }: { request: Request; grant: BrainGrant; account: AccountCapability | null }): Promise<Response> {
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -26,6 +27,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             typesafeKey: this.env.TYPESAFE_API_KEY,
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
           },
+          account,
         }),
       { route: RESOURCE_ROUTE },
     );

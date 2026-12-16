@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 
-const INSERT_ENTITY = 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity) VALUES (?, ?, ?, ?, ?)';
+const INSERT_ENTITY = 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)';
 
 describe('Durable Object adapter of the SQL database port', () => {
   it('all returns every row, first returns the first row or null and run executes one statement', async () => {
@@ -10,8 +10,8 @@ describe('Durable Object adapter of the SQL database port', () => {
     const result = await withBrain({
       owner,
       work: async (database) => {
-        await database.run({ sql: INSERT_ENTITY, params: [1, 'Carla Mendes', 'person', 'legal', 'secret'] });
-        await database.run({ sql: INSERT_ENTITY, params: [2, 'Rafael Lima', 'person', 'work', 'personal'] });
+        await database.run({ sql: INSERT_ENTITY, params: [1, 'Carla Mendes', 'person', 'legal', 'secret', 'origin'] });
+        await database.run({ sql: INSERT_ENTITY, params: [2, 'Rafael Lima', 'person', 'work', 'personal', 'origin'] });
         return {
           all: await database.all({ sql: 'SELECT canonical_name FROM entities ORDER BY id', params: [] }),
           found: await database.first({ sql: 'SELECT id FROM entities WHERE canonical_name = ?', params: ['Carla Mendes'] }),
@@ -29,10 +29,10 @@ describe('Durable Object adapter of the SQL database port', () => {
     const result = await withBrain({
       owner,
       work: async (database) => {
-        await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal'] });
+        await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal', 'origin'] });
         const failing = database.transaction([
-          { sql: INSERT_ENTITY, params: [2, 'Rolled back', 'person', 'work', 'personal'] },
-          { sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal'] },
+          { sql: INSERT_ENTITY, params: [2, 'Rolled back', 'person', 'work', 'personal', 'origin'] },
+          { sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal', 'origin'] },
         ]);
         const failed = await failing.then(
           () => false,
@@ -43,5 +43,33 @@ describe('Durable Object adapter of the SQL database port', () => {
     });
     expect(result.failed).toBe(true);
     expect(result.rows).toEqual([{ id: 1 }]);
+  });
+
+  it('turns every storage failure into one generic error without the raw message', async () => {
+    const owner = await createOwner();
+    const messages = await withBrain({
+      owner,
+      work: async (database) => {
+        await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal', 'origin'] });
+        const failures = [
+          database.run({ sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal', 'origin'] }),
+          database.all({ sql: 'SELECT * FROM table_that_does_not_exist', params: [] }),
+          database.first({ sql: 'SELEC nothing', params: [] }),
+          database.transaction([
+            { sql: INSERT_ENTITY, params: [2, 'Existing', 'person', 'work', 'personal', 'origin'] },
+            { sql: INSERT_ENTITY, params: [2, 'Existing', 'person', 'work', 'personal', 'origin'] },
+          ]),
+        ];
+        return Promise.all(
+          failures.map((failure) =>
+            failure.then(
+              () => 'no failure',
+              (error: Error) => error.message,
+            ),
+          ),
+        );
+      },
+    });
+    expect(messages).toEqual(['Storage error', 'Storage error', 'Storage error', 'Storage error']);
   });
 });

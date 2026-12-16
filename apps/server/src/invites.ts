@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RESOURCE_ROUTE } from './constants';
-import { findOpenInvite, findOwner, listPasskeyIds, redeemInvite, type InviteRecord } from './directory';
+import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
+import { findOpenInvite, redeemInvite, type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
@@ -54,18 +54,25 @@ function registrationPage({ token, env }: { token: string; env: Cloudflare.Env }
   const mcpUrl = escapeHtml({ text: `${env.PUBLIC_ORIGIN}${RESOURCE_ROUTE}` });
   return pageResponse({
     title: 'Create your passkey',
-    body: `<h1>Create your passkey</h1>
+    body: `<section id="registration">
+<h1>Create your passkey</h1>
 <form id="passkey-form" data-options-url="${base}/${InviteStep.Options}" data-verify-url="${base}/${InviteStep.Verify}">
 <label for="displayName">Your name</label>
 <input id="displayName" name="displayName" maxlength="${DISPLAY_NAME_MAX_LENGTH}" autocomplete="name" required>
 <button type="submit">Create passkey</button>
 </form>
 <p id="status" role="alert"></p>
+</section>
 <section id="done" hidden>
 <h1>Your passkey is ready</h1>
-<p>Add this address as a custom connector (MCP server) in your AI app:</p>
-<p><code>${mcpUrl}</code></p>
-<p>When the app asks you to sign in, use the passkey you just created and pick the role this app should have.</p>
+<p>Your akasha address:</p>
+<p><code id="mcp-url">${mcpUrl}</code></p>
+<button type="button" id="copy-url">Copy address</button>
+<ol>
+<li>In your AI app, add a custom connector (MCP server) with this address.</li>
+<li>When the app opens a sign-in page, check the app name and where it sends access, then use your passkey.</li>
+<li>Pick the narrowest role the app needs. You can list and revoke connections later as owner.</li>
+</ol>
 </section>`,
     script: REGISTRATION_PAGE_SCRIPT,
     status: HttpStatus.Ok,
@@ -77,29 +84,18 @@ function ownerIdOf({ invite }: { invite: InviteRecord }): string {
   return invite.ownerId;
 }
 
-async function displayNameOf({
-  env,
-  invite,
-  requested,
-}: {
-  env: Cloudflare.Env;
-  invite: InviteRecord;
-  requested: string;
-}): Promise<string | null> {
+// NB ADR 0007: a re-enroll invite never echoes the owner's name or credentials back to whoever holds the link.
+function displayNameOf({ invite, requested }: { invite: InviteRecord; requested: string }): string {
   if (invite.ownerId === null) return requested;
-  const owner = await findOwner({ directory: env.DIRECTORY, ownerId: invite.ownerId });
-  if (owner === null) return null;
-  return owner.displayName;
+  return RE_ENROLL_USER_NAME;
 }
 
 async function respondWithOptions({ request, env, invite }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
-  const displayName = await displayNameOf({ env, invite, requested: body.displayName });
-  if (displayName === null) return invalidInviteJson();
+  const displayName = displayNameOf({ invite, requested: body.displayName });
   const ownerId = ownerIdOf({ invite });
-  const existingCredentialIds = invite.ownerId === null ? [] : await listPasskeyIds({ directory: env.DIRECTORY, ownerId });
-  const options = await createRegistrationOptions({ env, ownerId, displayName, existingCredentialIds });
+  const options = await createRegistrationOptions({ env, ownerId, displayName });
   await saveChallenge({
     env,
     challenge: options.challenge,

@@ -32,12 +32,10 @@ export function createRegistrationOptions({
   env,
   ownerId,
   displayName,
-  existingCredentialIds,
 }: {
   env: Cloudflare.Env;
   ownerId: string;
   displayName: string;
-  existingCredentialIds: string[];
 }): Promise<PublicKeyCredentialCreationOptionsJSON> {
   return generateRegistrationOptions({
     rpName: RELYING_PARTY_NAME,
@@ -46,7 +44,6 @@ export function createRegistrationOptions({
     userDisplayName: displayName,
     userID: new TextEncoder().encode(ownerId),
     attestationType: NO_ATTESTATION,
-    excludeCredentials: existingCredentialIds.map((id) => ({ id })),
     authenticatorSelection: { residentKey: RESIDENT_KEY, userVerification: USER_VERIFICATION },
   });
 }

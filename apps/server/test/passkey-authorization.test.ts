@@ -1,5 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, roleDescription } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import {
@@ -8,7 +8,9 @@ import {
   generateVerifierPair,
   nextClientAddress,
   ORIGIN_ADDRESS,
+  postRegistration,
   registerClient,
+  RELYING_PARTY_ID,
   requestSignInOptions,
   RESOURCE_ADDRESS,
   routeOf,
@@ -43,19 +45,93 @@ describe('passkey sign-in at /authorize', () => {
     vi.useRealTimers();
   });
 
-  it('shows the client name and a role select with owner preselected', async () => {
-    const response = await SELF.fetch(await freshUrl());
+  it('shows the self-declared client name, the client id, the resource, the redirect host and an unverified warning', async () => {
+    const clientId = await registerClient();
+    const { challenge } = await generateVerifierPair();
+    const response = await SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }));
     const page = await response.text();
     expect(response.status).toBe(200);
     expect(page).toContain('Sign in with your passkey');
+    expect(page).toContain('App name (self-declared)');
     expect(page).toContain('Test client');
-    expect(page).toContain('<option value="owner" selected>');
+    expect(page).toContain(`<code>${clientId}</code>`);
+    expect(page).toContain(`<code>${RESOURCE_ADDRESS}</code>`);
+    expect(page).toContain('After you approve, akasha sends access to: <strong class="redirect-host">127.0.0.1</strong>');
+    expect(page).toContain('Unverified app — only continue if you started this from your own AI app.');
+  });
+
+  it('escapes a hostile client name', async () => {
+    const registration = await postRegistration({ overrides: { client_name: '<img src=x onerror=alert(1)>' } });
+    const { client_id: clientId } = await registration.json<{ client_id: string }>();
+    const { challenge } = await generateVerifierPair();
+    const page = await (await SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }))).text();
+    expect(page).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(page).not.toContain('<img src=x');
+  });
+
+  it('starts with no role chosen and describes every role from the policy table', async () => {
+    const page = await (await SELF.fetch(await freshUrl())).text();
+    expect(page).toContain('<option value="" selected disabled');
+    expect(page).not.toMatch(/<option value="[a-z_]+"[^>]* selected/);
+    Object.values(AgentRole).forEach((role) => {
+      expect(page).toContain(
+        `<option value="${role}" data-summary="As ${role}, this app can read and write ${roleDescription({ role })}.">`,
+      );
+      expect(page).toContain(`${role}: ${roleDescription({ role })}</option>`);
+    });
+    expect(page).toContain('<option value="owner" data-summary="As owner, this app can read and write all domains, up to secret.">');
+    expect(page).toContain('<select id="role" name="role" required>');
+  });
+
+  it('the page script rewrites the wording from the chosen role and posts the role with the options request', async () => {
+    const page = await (await SELF.fetch(await freshUrl())).text();
+    expect(page).toContain('roleSelect.selectedOptions[0].dataset.summary');
+    expect(page).toContain('{ role: roleSelect.value }');
+  });
+
+  it('refuses a sign-in whose body carries no role and issues no challenge without one', async () => {
+    const url = await freshUrl();
+    const owner = primaryOwner();
+    const noRoleOptions = await SELF.fetch(routeOf({ url, route: '/authorize/options' }), {
+      method: 'POST',
+      headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
+      body: '{}',
+    });
+    expect(noRoleOptions.status).toBe(STATUS_BAD_REQUEST);
+    const options = await requestSignInOptions({ url, role: AgentRole.Owner });
+    const assertion = await owner.authenticator.assert({
+      challenge: options.challenge,
+      relyingPartyId: RELYING_PARTY_ID,
+      origin: ORIGIN_ADDRESS,
+      flaws: {},
+    });
+    const noRoleSubmit = await SELF.fetch(routeOf({ url, route: '/authorize' }), {
+      method: 'POST',
+      headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
+      body: JSON.stringify({ response: assertion }),
+    });
+    expect(noRoleSubmit.status).toBe(STATUS_FORBIDDEN);
+    const emptyRole = await submitSignIn({ url, owner, role: '', options, flaws: {} });
+    expect(emptyRole.status).toBe(STATUS_FORBIDDEN);
+  });
+
+  it('binds the chosen role into the challenge: options issued for one role cannot sign in as another', async () => {
+    const owner = await createOwner();
+    const url = await freshUrl();
+    const options = await requestSignInOptions({ url, role: AgentRole.Content });
+    const escalated = await submitSignIn({ url, owner, role: AgentRole.Owner, options, flaws: {} });
+    expect(escalated.status).toBe(STATUS_FORBIDDEN);
+    const retried = await submitSignIn({ url, owner, role: AgentRole.Content, options, flaws: {} });
+    expect(retried.status).toBe(STATUS_FORBIDDEN);
+    const fresh = await requestSignInOptions({ url, role: AgentRole.Content });
+    const accepted = await submitSignIn({ url, owner, role: AgentRole.Content, options: fresh, flaws: {} });
+    expect(accepted.status).toBe(200);
   });
 
   it('options require user verification, are bound to the relying party and the challenge differs every time', async () => {
     const url = await freshUrl();
-    const first = await requestSignInOptions({ url });
-    const second = await requestSignInOptions({ url });
+    const first = await requestSignInOptions({ url, role: AgentRole.Owner });
+    const second = await requestSignInOptions({ url, role: AgentRole.Owner });
     expect(first.userVerification).toBe('required');
     expect(first.rpId).toBe('localhost');
     expect(first.allowCredentials).toBeUndefined();
@@ -95,7 +171,7 @@ describe('passkey sign-in at /authorize', () => {
   it('refuses a challenge used twice', async () => {
     const owner = await createOwner();
     const url = await freshUrl();
-    const options = await requestSignInOptions({ url });
+    const options = await requestSignInOptions({ url, role: AgentRole.Owner });
     const first = await submitSignIn({ url, owner, role: AgentRole.Owner, options, flaws: {} });
     const second = await submitSignIn({ url, owner, role: AgentRole.Owner, options, flaws: {} });
     expect(first.status).toBe(200);
@@ -105,7 +181,7 @@ describe('passkey sign-in at /authorize', () => {
   it('refuses an expired challenge', async () => {
     const owner = await createOwner();
     const url = await freshUrl();
-    const options = await requestSignInOptions({ url });
+    const options = await requestSignInOptions({ url, role: AgentRole.Owner });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + (CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS));
     const response = await submitSignIn({ url, owner, role: AgentRole.Owner, options, flaws: {} });
@@ -154,7 +230,7 @@ describe('passkey sign-in at /authorize', () => {
     });
     expect(crossOptions.status).toBe(STATUS_FORBIDDEN);
     const owner = primaryOwner();
-    const options = await requestSignInOptions({ url });
+    const options = await requestSignInOptions({ url, role: AgentRole.Owner });
     const crossSubmit = await submitSignIn({ url, owner, role: AgentRole.Owner, options, flaws: {}, origin: EVIL_ORIGIN });
     expect(crossSubmit.status).toBe(STATUS_FORBIDDEN);
     const originless = await SELF.fetch(routeOf({ url, route: '/authorize' }), {
@@ -169,7 +245,7 @@ describe('passkey sign-in at /authorize', () => {
     const owner = await createOwner();
     const urlOfFirst = await freshUrl();
     const urlOfSecond = await freshUrl();
-    const options = await requestSignInOptions({ url: urlOfFirst });
+    const options = await requestSignInOptions({ url: urlOfFirst, role: AgentRole.Owner });
     const response = await submitSignIn({ url: urlOfSecond, owner, role: AgentRole.Owner, options, flaws: {} });
     expect(response.status).toBe(STATUS_FORBIDDEN);
     const afterwards = await submitSignIn({ url: urlOfFirst, owner, role: AgentRole.Owner, options, flaws: {} });
@@ -200,7 +276,7 @@ describe('passkey sign-in at /authorize', () => {
         const response = await SELF.fetch(routeOf({ url, route: '/authorize/options' }), {
           method: 'POST',
           headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': address },
-          body: '{}',
+          body: JSON.stringify({ role: AgentRole.Owner }),
         });
         return response.status;
       }),

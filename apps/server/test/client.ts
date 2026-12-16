@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { SELF } from 'cloudflare:test';
+import { env, SELF } from 'cloudflare:test';
 import { MediaType, type AgentRole } from '@akasha/core';
+import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import { createAuthorizationOptions } from '../src/index';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
 
@@ -39,18 +41,38 @@ export async function generateVerifierPair(): Promise<VerifierPair> {
   return { verifier, challenge: Buffer.from(digest).toString('base64url') };
 }
 
-export async function registerClient(): Promise<string> {
-  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${REGISTER_ROUTE}`, {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({
-      client_name: 'Test client',
-      redirect_uris: [CALLBACK_ADDRESS],
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
-      token_endpoint_auth_method: 'none',
-    }),
+export function oauthHelpers(): OAuthHelpers {
+  return getOAuthApi(createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS }), env);
+}
+
+export function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
+  return JSON.stringify({
+    client_name: 'Test client',
+    redirect_uris: [CALLBACK_ADDRESS],
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+    ...overrides,
   });
+}
+
+export function postRegistration({
+  overrides = {},
+  address = nextClientAddress(),
+}: {
+  overrides?: Record<string, unknown>;
+  address?: string | null;
+}): Promise<Response> {
+  const addressHeaders: Record<string, string> = address === null ? {} : { 'cf-connecting-ip': address };
+  return SELF.fetch(`${ORIGIN_ADDRESS}${REGISTER_ROUTE}`, {
+    method: 'POST',
+    headers: { ...JSON_HEADERS, ...addressHeaders },
+    body: registrationBody({ overrides }),
+  });
+}
+
+export async function registerClient(): Promise<string> {
+  const response = await postRegistration({});
   const body = await response.json<{ client_id: string }>();
   return body.client_id;
 }
@@ -95,15 +117,17 @@ export function routeOf({ url, route }: { url: string; route: string }): string 
 
 export async function requestSignInOptions({
   url,
+  role,
   origin = ORIGIN_ADDRESS,
 }: {
   url: string;
+  role: AgentRole | string;
   origin?: string;
 }): Promise<PublicKeyCredentialRequestOptionsJSON> {
   const response = await SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
-    body: '{}',
+    body: JSON.stringify({ role }),
   });
   if (!response.ok) throw new Error(`Sign-in options refused: ${response.status}`);
   return response.json<PublicKeyCredentialRequestOptionsJSON>();
@@ -148,7 +172,7 @@ export async function signIn({
   role: AgentRole | string;
   flaws?: AuthenticatorFlaws;
 }): Promise<Response> {
-  const options = await requestSignInOptions({ url });
+  const options = await requestSignInOptions({ url, role });
   return submitSignIn({ url, owner, role, options, flaws });
 }
 

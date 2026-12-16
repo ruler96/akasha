@@ -43,6 +43,38 @@ describe('owner writes within scope', () => {
     expect(second).toEqual({ sourceId: first.sourceId, alreadyRegistered: true });
   });
 
+  it('the same text filed in another scope is another source and reveals nothing about the first', async () => {
+    const owner = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
+    const mentor = await mentorToken();
+    const text = 'One sentence filed in two places';
+    const secret = toolContent(
+      await callTool({
+        token: owner.access_token,
+        name: Tool.Remember,
+        args: { ...BASIC_INTAKE, text, domain: Domain.Legal, sensitivity: Sensitivity.Secret },
+      }),
+    ) as Registration;
+    const response = await callTool({
+      token: mentor,
+      name: Tool.Remember,
+      args: { ...BASIC_INTAKE, text, domain: Domain.Home, sensitivity: Sensitivity.Personal },
+    });
+    expect(toolError(response)).toBeNull();
+    const second = toolContent(response) as Registration;
+    expect(second.alreadyRegistered).toBe(false);
+    expect(second.sourceId).not.toBe(secret.sourceId);
+    const again = toolContent(
+      await callTool({
+        token: mentor,
+        name: Tool.Remember,
+        args: { ...BASIC_INTAKE, text, domain: Domain.Home, sensitivity: Sensitivity.Personal },
+      }),
+    ) as Registration;
+    expect(again).toEqual({ sourceId: second.sourceId, alreadyRegistered: true });
+    const stored = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE title = ?', [BASIC_INTAKE.title]);
+    expect(stored).toEqual([{ total: 2 }]);
+  });
+
   it('remember outside the role scope is refused', async () => {
     const response = await callTool({
       token: await mentorToken(),

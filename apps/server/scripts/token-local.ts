@@ -75,7 +75,7 @@ function createLocalOwner({ authenticator, ownerId }: { authenticator: SoftwareA
 async function registerClient({ origin }: { origin: string }): Promise<string> {
   const response = await fetch(`${origin}${REGISTER_ROUTE}`, {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: { ...JSON_HEADERS, 'cf-connecting-ip': LOCAL_ADDRESS },
     body: JSON.stringify({
       client_name: LOCAL_CLIENT_NAME,
       redirect_uris: [CALLBACK_ADDRESS],
@@ -115,7 +115,7 @@ async function requestAuthorizationCode({
   const optionsResponse = await fetch(`${origin}${AUTHORIZE_OPTIONS_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
     headers,
-    body: '{}',
+    body: JSON.stringify({ role }),
   });
   const options = await readJsonOrFail<SignInOptions>({ response: optionsResponse });
   const assertion = await authenticator.assert({

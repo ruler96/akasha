@@ -13,3 +13,4 @@ coverage/
 .claude/scheduled_tasks.lock
 .codex/config.local.toml
 .claude/worktrees/
+.playwright-mcp/

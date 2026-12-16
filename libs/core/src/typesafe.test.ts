@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TYPESAFE_SYSTEM_ONE_URL } from './constants';
 import { buildJevBody } from './jev';
 import { JevLanguage, JevQuestion } from './jev-enums';
-import { estimateJevCostUsd, jevCostUsd, parseJevResponse, runJev } from './typesafe';
+import { estimateJevCostUsd, jevCostUsd, parseJevResponse, runJev, TypeSafeStatusError } from './typesafe';
 
 const JEV_RESPONSE = JSON.stringify({
   model: 'jev-1.14.0',
@@ -52,8 +52,11 @@ describe('runJev with an injected fetch', () => {
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual(JSON.parse(JSON.stringify(body)));
   });
 
-  it('propagates the HTTP error with status and body', async () => {
-    const fetcher: typeof fetch = async () => new Response('{"error":"rate"}', { status: 429 });
-    await expect(runJev({ body, key: 'k', fetcher })).rejects.toThrow('429');
+  it('propagates the HTTP status and never the response body', async () => {
+    const fetcher: typeof fetch = async () => new Response('{"error":"echo of the memory"}', { status: 429 });
+    const failure = await runJev({ body, key: 'k', fetcher }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(TypeSafeStatusError);
+    expect((failure as TypeSafeStatusError).status).toBe(429);
+    expect((failure as TypeSafeStatusError).message).toBe('TypeSafe responded 429');
   });
 });

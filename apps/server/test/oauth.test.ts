@@ -1,21 +1,30 @@
 import { createExecutionContext, env, SELF, waitOnExecutionContext } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ACCESS_TOKEN_TTL_SECONDS } from '../src/constants';
+import {
+  ACCESS_TOKEN_TTL_SECONDS,
+  AUTHORIZE_OPTIONS_ROUTE,
+  MILLISECONDS_PER_SECOND,
+  REFRESH_TOKEN_TTL_SECONDS,
+  SECONDS_PER_DAY,
+} from '../src/constants';
 import { createApplication } from '../src/index';
 import {
   authorizationCode,
   authorizationUrl,
   callProtocol,
   exchangeCode,
+  browserHeaders,
   generateVerifierPair,
   listTools,
   obtainToken,
   ORIGIN_ADDRESS,
   refreshToken,
   registerClient,
+  requestSignInOptions,
   RESOURCE_ADDRESS,
-  signIn,
+  routeOf,
+  submitSignIn,
 } from './client';
 import { primaryOwner } from './owners';
 
@@ -54,14 +63,18 @@ describe('owner authorization', () => {
     expect(response.headers.get('Location')).toContain('error=invalid_target');
   });
 
-  it('a role outside the list issues no code', async () => {
+  it('a role outside the list issues no challenge and no code', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
-    const response = await signIn({
-      url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }),
-      owner: primaryOwner(),
-      role: 'invented_role',
+    const url = authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS });
+    const options = await SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
+      method: 'POST',
+      headers: browserHeaders({ origin: ORIGIN_ADDRESS }),
+      body: JSON.stringify({ role: 'invented_role' }),
     });
+    expect(options.status).toBe(STATUS_BAD_REQUEST);
+    const valid = await requestSignInOptions({ url, role: AgentRole.Mentor });
+    const response = await submitSignIn({ url, owner: primaryOwner(), role: 'invented_role', options: valid, flaws: {} });
     expect(response.status).toBe(STATUS_FORBIDDEN);
     expect(await response.text()).not.toContain('redirectTo');
   });
@@ -106,6 +119,22 @@ describe('owner authorization', () => {
     const old = await refreshToken({ clientId: initial.clientId, refreshToken: initial.refresh_token });
     expect(old.status).toBe(STATUS_BAD_REQUEST);
     expect(await old.text()).toContain('Invalid refresh token');
+  });
+
+  it('the grant of a connection lives for seven days', async () => {
+    await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const { keys } = await env.OAUTH_KV.list({ prefix: 'grant:' });
+    const nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
+    const lifetimes = keys.map(({ expiration }) => {
+      if (expiration === undefined) throw new Error('Grant without expiration');
+      return expiration - nowSeconds;
+    });
+    expect(REFRESH_TOKEN_TTL_SECONDS).toBe(7 * SECONDS_PER_DAY);
+    expect(lifetimes.length).toBeGreaterThan(0);
+    lifetimes.forEach((lifetime) => {
+      expect(lifetime).toBeGreaterThan(REFRESH_TOKEN_TTL_SECONDS - MINUTE_MS / MILLISECONDS_PER_SECOND);
+      expect(lifetime).toBeLessThanOrEqual(REFRESH_TOKEN_TTL_SECONDS);
+    });
   });
 
   it('an authorization code does not exchange with the wrong verifier', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from './contract';
-import { domainsAllowedFor, roleCanSee, sensitivitiesAllowedFor } from './policy';
+import { domainsAllowedFor, roleCanSee, roleDescription, sensitivitiesAllowedFor } from './policy';
 
 describe('role policy', () => {
   it('owner sees every domain up to secret', () => {
@@ -27,5 +27,11 @@ describe('role policy', () => {
   it('finance and chief of staff stop at personal', () => {
     expect(sensitivitiesAllowedFor({ role: AgentRole.Finance })).toEqual([Sensitivity.Public, Sensitivity.Personal]);
     expect(roleCanSee({ role: AgentRole.ChiefOfStaff, domain: Domain.Relationships, sensitivity: Sensitivity.Intimate })).toBe(false);
+  });
+
+  it('describes every role from the policy table', () => {
+    expect(roleDescription({ role: AgentRole.Owner })).toBe('all domains, up to secret');
+    expect(roleDescription({ role: AgentRole.Content })).toBe('ideas, up to public');
+    expect(roleDescription({ role: AgentRole.Legal })).toBe('legal, work, money, up to secret');
   });
 });

@@ -1,6 +1,6 @@
 # 0005. Invite-only sign-up with passkeys, no email and no passwords
 
-- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-challenges-in-kv-and-reenroll-by-invite.md)
+- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md)
 - Date: 2026-12-16
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: the single-tenant PoC; the intimate nature of the data
@@ -14,7 +14,8 @@ akasha is open source and self-hostable, and its data is intimate. Open sign-up 
 - Sign-up needs an invite: a one-time, expiring link created by the operator from the CLI, never from a public form.
 - Authentication is WebAuthn passkeys only. There are no passwords and no email address anywhere in the data model, so there is no reset-by-mail path.
 - Redeeming an invite creates the owner, registers the first passkey and consumes the invite in one step. A replayed or expired invite is refused with the same answer as an unknown one.
-- Further passkeys are added from a signed-in session; recovery is another registered passkey or the operator issuing a new invite after identity checks outside the system.
+- There is no browser session, so further passkeys and recovery come from a re-enroll invite issued by the operator (`--owner <ownerId>`) after identity checks outside the system. A re-enroll invite expires in 15 minutes (`OWNER_INVITE_TTL_SECONDS`); a normal invite lasts 7 days. Its registration options use a neutral user name and no `excludeCredentials`, so the page leaks neither the display name nor the credential ids of the owner.
+- The owner lists and removes passkeys with the owner-only tools `list_passkeys` and `revoke_passkey`. The last passkey cannot be revoked. A passkey added by a re-enroll invite shows up in `list_passkeys`.
 
 ## Alternatives considered
 
@@ -27,7 +28,7 @@ akasha is open source and self-hostable, and its data is intimate. Open sign-up 
 
 ## Consequences
 
-- The operator CLI is the only invite creator; invites are hashed at rest and audited.
+- The operator CLI is the only invite creator; invites are hashed at rest and recorded by the row's timestamps.
 - Passkeys are origin-bound: the relying party id is configuration, tested.
 - A change to sign-up or credentials is 🔴 and needs an ADR.
 

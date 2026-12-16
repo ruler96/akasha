@@ -67,7 +67,12 @@ export async function seedEntity({
   source: SeedSource;
 }): Promise<number> {
   await database.transaction(
-    createEntityStatements({ request: { name, aliases }, domain: source.domain, sensitivity: source.sensitivity }),
+    createEntityStatements({
+      request: { name, aliases },
+      domain: source.domain,
+      sensitivity: source.sensitivity,
+      originSourceId: source.id,
+    }),
   );
   const row = await database.first<{ id: number }>({
     sql: 'SELECT id FROM entities WHERE canonical_name = ? AND domain = ? AND sensitivity = ?',
@@ -96,7 +101,7 @@ export async function seedFact({
 }): Promise<void> {
   await database.transaction(
     insertFactStatements({
-      entityId,
+      entity: { entityId },
       predicate,
       object,
       validFrom,

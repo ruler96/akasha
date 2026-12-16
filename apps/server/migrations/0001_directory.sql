@@ -25,3 +25,14 @@ CREATE TABLE IF NOT EXISTS invites (
   expires_at TEXT NOT NULL,
   used_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS challenges (
+  challenge TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  binding TEXT NOT NULL,
+  owner_id TEXT,
+  display_name TEXT,
+  expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS challenges_by_expiry ON challenges (expires_at);

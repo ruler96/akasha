@@ -1,4 +1,10 @@
-import { INVITE_LABEL_MAX_LENGTH, INVITE_ROUTE_PREFIX, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
+import {
+  INVITE_LABEL_MAX_LENGTH,
+  INVITE_ROUTE_PREFIX,
+  INVITE_TTL_SECONDS,
+  MILLISECONDS_PER_SECOND,
+  OWNER_INVITE_TTL_SECONDS,
+} from '../src/constants';
 
 const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
@@ -53,7 +59,8 @@ export function parseInviteArguments({ args }: { args: string[] }): InviteArgume
 }
 
 export function inviteStatement({ tokenHash, label, ownerId, createdAt }: InviteRecordInput): string {
-  const expiresAt = new Date(createdAt.getTime() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND);
+  const ttlSeconds = ownerId === null ? INVITE_TTL_SECONDS : OWNER_INVITE_TTL_SECONDS;
+  const expiresAt = new Date(createdAt.getTime() + ttlSeconds * MILLISECONDS_PER_SECOND);
   const values = [tokenHash, label, ownerId, createdAt.toISOString(), expiresAt.toISOString()].map((value) => sqlLiteral({ value }));
   return `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (${values.join(', ')})`;
 }

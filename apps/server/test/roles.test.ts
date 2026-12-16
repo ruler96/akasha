@@ -1,6 +1,7 @@
-import { AgentRole, Tool } from '@akasha/core';
+import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent } from './client';
+import { withBrain } from './brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
@@ -72,6 +73,29 @@ describe('scope per role at query time', () => {
     expect(descriptions).toContain('Send the Vento Sul report');
     expect(descriptions).toContain('Return appointment');
     expect(descriptions).not.toContain('Review the lease agreement');
+  });
+
+  it('names no owner entity outside the scope of the role', async () => {
+    await withBrain({
+      owner: primaryOwner(),
+      work: (database) =>
+        database.run({
+          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal')",
+          params: [new Date(Date.now() + 86400000).toISOString().slice(0, 10), SOURCES.rafaelWork.id],
+        }),
+    });
+    const asMentor = (await callAs({ role: AgentRole.Mentor, name: Tool.OpenCommitments, args: {} })) as {
+      description: string;
+      owner: string;
+    }[];
+    const asOwner = (await callAs({ role: AgentRole.Owner, name: Tool.OpenCommitments, args: {} })) as {
+      description: string;
+      owner: string;
+    }[];
+    expect(asMentor.find((commitment) => commitment.description === 'Water the plants')?.owner).toBe(HIDDEN_OWNER_NAME);
+    expect(asMentor.find((commitment) => commitment.description === 'Send the Vento Sul report')?.owner).toBe('Rafael Lima');
+    expect(asOwner.find((commitment) => commitment.description === 'Water the plants')?.owner).toBe('Carla Mendes');
+    expect(JSON.stringify(asMentor)).not.toContain('Carla');
   });
 
   it('chief of staff receives neither the health nor the legal commitment', async () => {

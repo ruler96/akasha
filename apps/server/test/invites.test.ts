@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
+import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, RE_ENROLL_USER_NAME } from '../src/constants';
 import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, toolContent } from './client';
 import {
   countRows,
@@ -76,9 +76,25 @@ describe('invite redemption', () => {
     expect(found).toEqual([]);
   });
 
-  it('the success section names the MCP address', async () => {
+  it('the success section names the MCP address with a copy button and the three-line hint', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
-    expect(await (await fetchInvitePage({ token })).text()).toContain(`${ORIGIN_ADDRESS}/mcp`);
+    const page = await (await fetchInvitePage({ token })).text();
+    expect(page).toContain(`<code id="mcp-url">${ORIGIN_ADDRESS}/mcp</code>`);
+    expect(page).toContain('<button type="button" id="copy-url">Copy address</button>');
+    expect(page.match(/<li>/g)).toHaveLength(3);
+    expect(page).toContain("navigator.clipboard.writeText(document.getElementById('mcp-url').textContent)");
+  });
+
+  it('replaces the whole registration card on success so no stale heading stays', async () => {
+    const { token } = await seedOpenInvite({ ownerId: null });
+    const page = await (await fetchInvitePage({ token })).text();
+    const registration = /<section id="registration">([\s\S]*?)<\/section>/.exec(page)?.[1];
+    expect(registration).toContain('<h1>Create your passkey</h1>');
+    expect(registration).toContain('id="status"');
+    expect(page.match(/<h1>Create your passkey<\/h1>/g)).toHaveLength(1);
+    expect(page).toContain("document.getElementById('registration').hidden = true;");
+    expect(page).toContain("document.getElementById('done').hidden = false;");
+    expect(page).not.toContain('form.hidden = true');
   });
 
   it('an invite works once: a second registration with the same link is refused and creates nothing', async () => {
@@ -167,11 +183,16 @@ describe('invite redemption', () => {
     expect(accessToken.access_token.startsWith(`${existing.ownerId}:`)).toBe(true);
   });
 
-  it('a re-enroll registration excludes the passkeys the owner already holds', async () => {
+  it('a re-enroll registration reveals neither the owner name nor the credentials the owner already holds', async () => {
     const existing = await createOwner();
+    await env.DIRECTORY.prepare('UPDATE owners SET display_name = ? WHERE id = ?').bind('Dhyego Private Name', existing.ownerId).run();
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { options } = await openRegistration({ token });
-    expect(options.excludeCredentials?.map((credential) => credential.id)).toEqual([existing.authenticator.credentialIdText]);
+    expect(options.excludeCredentials).toEqual([]);
+    expect(options.user.name).toBe(RE_ENROLL_USER_NAME);
+    expect(options.user.displayName).toBe(RE_ENROLL_USER_NAME);
+    expect(JSON.stringify(options)).not.toContain('Dhyego Private Name');
+    expect(JSON.stringify(options)).not.toContain(existing.authenticator.credentialIdText);
   });
 
   it('a registration with a flaw is refused, creates nothing and leaves the invite usable', async () => {

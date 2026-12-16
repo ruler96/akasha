@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS read_audit (
   role TEXT NOT NULL,
   client_id TEXT NOT NULL,
   tool TEXT NOT NULL,
-  arguments TEXT NOT NULL,
   count INTEGER NOT NULL
 );
 `;

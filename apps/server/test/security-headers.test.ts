@@ -1,4 +1,5 @@
 import { SELF } from 'cloudflare:test';
+import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOptions, RESOURCE_ADDRESS } from './client';
 import { fetchInvitePage, requestRegistrationOptions, seedOpenInvite } from './invite-client';
@@ -73,7 +74,7 @@ describe('hardening of the JSON and text answers', () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
     const url = authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS });
-    const options = await requestSignInOptions({ url });
+    const options = await requestSignInOptions({ url, role: AgentRole.Owner });
     expect(options.challenge.length).toBeGreaterThan(0);
   });
 
