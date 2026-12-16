@@ -1,0 +1,21 @@
+name: ✨ Feature request
+description: Propose a change. Describe the problem first.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: How akasha could solve it. Alternatives you considered are welcome.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Your agents, your setup, anything else that helps.

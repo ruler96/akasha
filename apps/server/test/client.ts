@@ -1,0 +1,219 @@
+import { randomBytes } from 'node:crypto';
+import { SELF } from 'cloudflare:test';
+import { MediaType, type AgentRole } from '@akasha/core';
+import { AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+
+export const ORIGIN_ADDRESS = 'http://localhost:8787';
+export const RESOURCE_ADDRESS = `${ORIGIN_ADDRESS}${RESOURCE_ROUTE}`;
+export const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
+export const TEST_SECRET = 'test-secret';
+const LOCAL_HOST = 'localhost:8787';
+const JSON_HEADERS = { 'content-type': 'application/json' };
+const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
+const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', host: LOCAL_HOST };
+const EVENT_STREAM_TYPE = 'text/event-stream';
+const EVENT_DATA_PREFIX = 'data:';
+const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
+const UNTRUSTED_CLOSING = `\n</${UNTRUSTED_TAG}>`;
+const TAG_END = '>\n';
+
+export type VerifierPair = { verifier: string; challenge: string };
+
+export type IssuedToken = { access_token: string; refresh_token: string; expires_in: number; clientId: string };
+
+export type ToolDescription = { name: string; annotations: Record<string, unknown> };
+
+export type ProtocolResponse = {
+  result?: { content: { type: string; text: string }[]; isError?: boolean; tools?: ToolDescription[]; instructions?: string };
+  error?: { code: number; message: string };
+};
+
+export async function generateVerifierPair(): Promise<VerifierPair> {
+  const verifier = randomBytes(32).toString('base64url');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return { verifier, challenge: Buffer.from(digest).toString('base64url') };
+}
+
+export async function registerClient(): Promise<string> {
+  const response = await SELF.fetch(`${ORIGIN_ADDRESS}${REGISTER_ROUTE}`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({
+      client_name: 'Test client',
+      redirect_uris: [CALLBACK_ADDRESS],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  const body = await response.json<{ client_id: string }>();
+  return body.client_id;
+}
+
+export function authorizationUrl({
+  clientId,
+  challenge,
+  resource,
+}: {
+  clientId: string;
+  challenge: string | null;
+  resource: string | null;
+}): string {
+  const parameters = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: CALLBACK_ADDRESS,
+    state: 'test-state',
+    scope: '',
+  });
+  if (challenge !== null) {
+    parameters.set('code_challenge', challenge);
+    parameters.set('code_challenge_method', 'S256');
+  }
+  if (resource !== null) parameters.set('resource', resource);
+  return `${ORIGIN_ADDRESS}${AUTHORIZE_ROUTE}?${parameters.toString()}`;
+}
+
+export async function submitAuthorization({
+  url,
+  secret,
+  role,
+}: {
+  url: string;
+  secret: string;
+  role: AgentRole | string;
+}): Promise<Response> {
+  return SELF.fetch(url, {
+    method: 'POST',
+    headers: FORM_HEADERS,
+    body: new URLSearchParams({ secret, role }).toString(),
+    redirect: 'manual',
+  });
+}
+
+export async function exchangeCode({
+  clientId,
+  code,
+  verifier,
+  resource,
+}: {
+  clientId: string;
+  code: string;
+  verifier: string;
+  resource: string;
+}): Promise<Response> {
+  return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+    method: 'POST',
+    headers: FORM_HEADERS,
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: CALLBACK_ADDRESS,
+      client_id: clientId,
+      code_verifier: verifier,
+      resource,
+    }).toString(),
+  });
+}
+
+export async function refreshToken({ clientId, refreshToken: token }: { clientId: string; refreshToken: string }): Promise<Response> {
+  return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+    method: 'POST',
+    headers: FORM_HEADERS,
+    body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token, client_id: clientId }).toString(),
+  });
+}
+
+export async function authorizationCode({
+  clientId,
+  challenge,
+  role,
+}: {
+  clientId: string;
+  challenge: string;
+  role: AgentRole;
+}): Promise<string> {
+  const response = await submitAuthorization({
+    url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }),
+    secret: TEST_SECRET,
+    role,
+  });
+  const location = response.headers.get('Location');
+  if (location === null) throw new Error(`Authorization without redirect: ${response.status}`);
+  const code = new URL(location).searchParams.get('code');
+  if (code === null) throw new Error('Redirect without code');
+  return code;
+}
+
+export async function obtainToken({ role }: { role: AgentRole }): Promise<IssuedToken> {
+  const clientId = await registerClient();
+  const { verifier, challenge } = await generateVerifierPair();
+  const code = await authorizationCode({ clientId, challenge, role });
+  const response = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
+  const body = await response.json<Omit<IssuedToken, 'clientId'>>();
+  return { ...body, clientId };
+}
+
+export async function callProtocol({
+  token,
+  method,
+  params,
+}: {
+  token: string;
+  method: string;
+  params: Record<string, unknown>;
+}): Promise<Response> {
+  return SELF.fetch(RESOURCE_ADDRESS, {
+    method: 'POST',
+    headers: { ...PROTOCOL_HEADERS, authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+}
+
+export async function readProtocolBody(response: Response): Promise<ProtocolResponse> {
+  const text = await response.text();
+  const contentType = response.headers.get('content-type');
+  if (contentType === null || !contentType.includes(EVENT_STREAM_TYPE)) return JSON.parse(text) as ProtocolResponse;
+  const dataLine = text.split('\n').find((line) => line.startsWith(EVENT_DATA_PREFIX));
+  if (dataLine === undefined) throw new Error(`Event stream without data: ${text}`);
+  return JSON.parse(dataLine.slice(EVENT_DATA_PREFIX.length)) as ProtocolResponse;
+}
+
+export async function listTools({ token }: { token: string }): Promise<ToolDescription[]> {
+  const response = await readProtocolBody(await callProtocol({ token, method: 'tools/list', params: {} }));
+  if (response.result?.tools === undefined) throw new Error(`Listing without tools: ${JSON.stringify(response)}`);
+  return response.result.tools;
+}
+
+export async function callTool({
+  token,
+  name,
+  args,
+}: {
+  token: string;
+  name: string;
+  args: Record<string, unknown>;
+}): Promise<ProtocolResponse> {
+  return readProtocolBody(await callProtocol({ token, method: 'tools/call', params: { name, arguments: args } }));
+}
+
+export function toolText(response: ProtocolResponse): string {
+  const first = response.result?.content[0];
+  if (first === undefined) throw new Error(`MCP response without content: ${JSON.stringify(response)}`);
+  return first.text;
+}
+
+export function toolContent(response: ProtocolResponse): unknown {
+  const text = toolText(response);
+  if (!text.includes(UNTRUSTED_OPENING)) return JSON.parse(text);
+  const start = text.indexOf(TAG_END, text.indexOf(UNTRUSTED_OPENING)) + TAG_END.length;
+  const end = text.lastIndexOf(UNTRUSTED_CLOSING);
+  return JSON.parse(text.slice(start, end));
+}
+
+export function toolError(response: ProtocolResponse): string | null {
+  if (response.result?.isError !== true) return null;
+  return toolText(response);
+}
+
+export const BASIC_INTAKE = { sourceType: MediaType.Note, title: 'Test', model: 'test' };

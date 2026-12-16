@@ -1,0 +1,9 @@
+import { ISO_DATE_LENGTH } from './constants';
+
+export function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+export function nowInstant(): string {
+  return new Date().toISOString();
+}

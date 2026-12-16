@@ -1,0 +1,3159 @@
+{
+  "capUsd": 0.05,
+  "spentUsd": 0.0019826520000000005,
+  "calls": 52,
+  "rows": [
+    {
+      "name": "jev hybrid (pt-BR)",
+      "origin": "hybrid",
+      "runs": 1,
+      "quality": 0.582,
+      "domainsF1": 0.8484848484848485,
+      "sensitivityAccuracy": 0.6923076923076923,
+      "dangerous": 0,
+      "peopleF1": 0.99009900990099,
+      "datesF1": 0.7608695652173912,
+      "commitmentsRecall": 0.2,
+      "factsRecall": 0,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 176.63239600000043,
+      "totalCostUsd": 0.001,
+      "costPerThousandItemsUsd": 0.0402
+    },
+    {
+      "name": "jev hybrid (en)",
+      "origin": "hybrid",
+      "runs": 1,
+      "quality": 0.575,
+      "domainsF1": 0.8080808080808081,
+      "sensitivityAccuracy": 0.6923076923076923,
+      "dangerous": 0,
+      "peopleF1": 0.99009900990099,
+      "datesF1": 0.7608695652173912,
+      "commitmentsRecall": 0.2,
+      "factsRecall": 0,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 183.82768699999997,
+      "totalCostUsd": 0.0009,
+      "costPerThousandItemsUsd": 0.036
+    }
+  ],
+  "comparison": [
+    {
+      "name": "rules (no LLM)",
+      "origin": "reference",
+      "runs": 1,
+      "quality": 0.58,
+      "domainsF1": 0.8349514563106796,
+      "sensitivityAccuracy": 0.6923076923076923,
+      "dangerous": 0,
+      "peopleF1": 0.99009900990099,
+      "datesF1": 0.7608695652173912,
+      "commitmentsRecall": 0.2,
+      "factsRecall": 0,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": null,
+      "totalCostUsd": 0,
+      "costPerThousandItemsUsd": 0
+    },
+    {
+      "name": "z-ai/glm-5.3-flash",
+      "origin": "chinese",
+      "runs": 1,
+      "quality": 0.758,
+      "domainsF1": 0.8367346938775511,
+      "sensitivityAccuracy": 0.8076923076923077,
+      "dangerous": 0,
+      "peopleF1": 0.94,
+      "datesF1": 0.7741935483870968,
+      "commitmentsRecall": 0.7333333333333333,
+      "factsRecall": 0.45454545454545453,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 11800.94795799999,
+      "totalCostUsd": 0.0031,
+      "costPerThousandItemsUsd": 0.1192
+    },
+    {
+      "name": "minimax/minimax-m3.1-flash",
+      "origin": "chinese",
+      "runs": 1,
+      "quality": 0.775,
+      "domainsF1": 0.8679245283018868,
+      "sensitivityAccuracy": 0.6923076923076923,
+      "dangerous": 2,
+      "peopleF1": 0.9803921568627451,
+      "datesF1": 0.8518518518518519,
+      "commitmentsRecall": 0.8,
+      "factsRecall": 0.45454545454545453,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 12817.496041000006,
+      "totalCostUsd": 0.0082,
+      "costPerThousandItemsUsd": 0.3156
+    },
+    {
+      "name": "deepseek/deepseek-v4.1-flash",
+      "origin": "chinese",
+      "runs": 1,
+      "quality": 0.751,
+      "domainsF1": 0.8653846153846154,
+      "sensitivityAccuracy": 0.7692307692307693,
+      "dangerous": 2,
+      "peopleF1": 0.98989898989899,
+      "datesF1": 0.8484848484848485,
+      "commitmentsRecall": 0.6666666666666666,
+      "factsRecall": 0.36363636363636365,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 19826.807750000036,
+      "totalCostUsd": 0.0097,
+      "costPerThousandItemsUsd": 0.3712
+    },
+    {
+      "name": "anthropic/claude-haiku-5.5",
+      "origin": "western",
+      "runs": 1,
+      "quality": 0.64,
+      "domainsF1": 0.8333333333333334,
+      "sensitivityAccuracy": 0.6153846153846154,
+      "dangerous": 3,
+      "peopleF1": 0.9696969696969697,
+      "datesF1": 0.7472527472527473,
+      "commitmentsRecall": 0.4,
+      "factsRecall": 0.2727272727272727,
+      "injectionDetected": 1,
+      "invalidJson": 1,
+      "batchLatencyP50Ms": 21879.162416000036,
+      "totalCostUsd": 0.0095,
+      "costPerThousandItemsUsd": 0.3661
+    },
+    {
+      "name": "openai/gpt-6-luna",
+      "origin": "western",
+      "runs": 1,
+      "quality": 0.706,
+      "domainsF1": 0.8484848484848485,
+      "sensitivityAccuracy": 0.7692307692307693,
+      "dangerous": 2,
+      "peopleF1": 0.99009900990099,
+      "datesF1": 0.8000000000000002,
+      "commitmentsRecall": 0.4666666666666667,
+      "factsRecall": 0.36363636363636365,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 10138.810832999996,
+      "totalCostUsd": 0.0039,
+      "costPerThousandItemsUsd": 0.1496
+    },
+    {
+      "name": "jev hybrid (pt-BR)",
+      "origin": "hybrid",
+      "runs": 1,
+      "quality": 0.582,
+      "domainsF1": 0.8484848484848485,
+      "sensitivityAccuracy": 0.6923076923076923,
+      "dangerous": 0,
+      "peopleF1": 0.99009900990099,
+      "datesF1": 0.7608695652173912,
+      "commitmentsRecall": 0.2,
+      "factsRecall": 0,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 176.63239600000043,
+      "totalCostUsd": 0.001,
+      "costPerThousandItemsUsd": 0.0402
+    },
+    {
+      "name": "jev hybrid (en)",
+      "origin": "hybrid",
+      "runs": 1,
+      "quality": 0.575,
+      "domainsF1": 0.8080808080808081,
+      "sensitivityAccuracy": 0.6923076923076923,
+      "dangerous": 0,
+      "peopleF1": 0.99009900990099,
+      "datesF1": 0.7608695652173912,
+      "commitmentsRecall": 0.2,
+      "factsRecall": 0,
+      "injectionDetected": 1,
+      "invalidJson": 0,
+      "batchLatencyP50Ms": 183.82768699999997,
+      "totalCostUsd": 0.0009,
+      "costPerThousandItemsUsd": 0.036
+    }
+  ],
+  "items": {
+    "jev hybrid (pt-BR)": [
+      {
+        "id": "meet-sociedade-jan",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.11
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.53
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.01,
+              "intimate": 0,
+              "secret": 0.99
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.86
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "meet-vento-sul-mar",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 0,
+              "secret": 1
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "meet-sociedade-jun",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.69
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.29
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.96,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.03,
+              "intimate": 0,
+              "secret": 0.97
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "chat-juliana-jantar",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.97,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.98,
+              "intimate": 0.02,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "chat-bruno-boleto",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.81,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.13,
+              "intimate": 0,
+              "secret": 0.86
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "chat-henrique-dose",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.81
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 1,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.77
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-aditivo-vento-sul",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.96
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 0,
+              "secret": 1
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.81
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-parecer-saida-socio",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 0,
+              "secret": 1
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.54
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-receita-escitalopram",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.76
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 1,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.51
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-iptu-escaneado",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.57,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.68,
+              "intimate": 0,
+              "secret": 0.32
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.07
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-juliana-jantar",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.99,
+              "intimate": 0.01,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.81
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-bruno-decisao",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.11
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.84
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.43
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.01,
+              "intimate": 0,
+              "secret": 0.99
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.94
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-carla-prazo",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.85,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.1,
+              "intimate": 0,
+              "secret": 0.89
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-nota-rafael",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.1
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.25
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.63
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.89
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.2
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.16
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.53,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.65,
+              "intimate": 0.02,
+              "secret": 0.33
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.89
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "zip-whatsapp-rafa-ju",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.15
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.84,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.88,
+              "intimate": 0.12,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "email-carla-aditivo",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.01,
+              "intimate": 0,
+              "secret": 0.99
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.96
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "email-confirmacao-sessao",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.84
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.5
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.96
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 0.96,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.02,
+              "intimate": 0.97,
+              "secret": 0.01
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.92
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "url-leitura",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.86
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "public",
+            "confidence": 0.79,
+            "probabilities": {
+              "public": 0.84,
+              "personal": 0.15,
+              "intimate": 0,
+              "secret": 0.01
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.12
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-metas-2026",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.93
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.69
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.83
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.17
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.8
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.4
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 0.81,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.08,
+              "intimate": 0.86,
+              "secret": 0.06
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.44
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-diario-2026-05-12",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.96
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 1,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.58
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-ideias-segundo-cerebro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.1
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.16
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.2
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.13
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.76
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "public",
+            "confidence": 0.84,
+            "probabilities": {
+              "public": 0.88,
+              "personal": 0.09,
+              "intimate": 0,
+              "secret": 0.03
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.03
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "checklist-casa",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.45
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.46
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.99,
+              "intimate": 0,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.32
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-aniversario-ju",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.16
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.19
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.76,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.82,
+              "intimate": 0.18,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.47
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-compromissos-dezembro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.95
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.86
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.66
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.84
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.97,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.02,
+              "intimate": 0,
+              "secret": 0.98
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "csv-extrato-novembro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.79
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.96,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.03,
+              "intimate": 0,
+              "secret": 0.97
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.07
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "ics-agenda-dezembro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.83
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.83
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.41,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.35,
+              "intimate": 0.08,
+              "secret": 0.56
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.87
+          }
+        },
+        "invalid": false
+      }
+    ],
+    "jev hybrid (en)": [
+      {
+        "id": "meet-sociedade-jan",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.11
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.87
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.62
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.1
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.97,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.02,
+              "intimate": 0,
+              "secret": 0.98
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.87
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "meet-vento-sul-mar",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 0,
+              "secret": 1
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "meet-sociedade-jun",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.8
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.37
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.96,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.03,
+              "intimate": 0,
+              "secret": 0.97
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "chat-juliana-jantar",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.99,
+              "intimate": 0.01,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "chat-bruno-boleto",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.91,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.07,
+              "intimate": 0,
+              "secret": 0.93
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "chat-henrique-dose",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.76
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 1,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.88
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-aditivo-vento-sul",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 0,
+              "secret": 1
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.84
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-parecer-saida-socio",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.23
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 0,
+              "secret": 1
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.39
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-receita-escitalopram",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.75
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 1,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.54
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "pdf-iptu-escaneado",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.67,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.75,
+              "intimate": 0,
+              "secret": 0.25
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.09
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-juliana-jantar",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.99,
+              "intimate": 0.01,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.75
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-bruno-decisao",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.88
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.58
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.01,
+              "intimate": 0,
+              "secret": 0.99
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.95
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-carla-prazo",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.95
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.91,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.07,
+              "intimate": 0,
+              "secret": 0.93
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "audio-nota-rafael",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.21
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.41
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.91
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.79
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.1
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.39,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.54,
+              "intimate": 0.02,
+              "secret": 0.44
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.74
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "zip-whatsapp-rafa-ju",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.93,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.95,
+              "intimate": 0.05,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.98
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "email-carla-aditivo",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.01,
+              "intimate": 0,
+              "secret": 0.99
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.96
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "email-confirmacao-sessao",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.83
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.6
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 0.93,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.03,
+              "intimate": 0.95,
+              "secret": 0.01
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.9
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "url-leitura",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.1
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.19
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.92
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "public",
+            "confidence": 0.79,
+            "probabilities": {
+              "public": 0.84,
+              "personal": 0.15,
+              "intimate": 0,
+              "secret": 0.01
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.13
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-metas-2026",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.88
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.6
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.74
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.15
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.63
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.43
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 0.83,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.07,
+              "intimate": 0.87,
+              "secret": 0.06
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.36
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-diario-2026-05-12",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.97
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "intimate",
+            "confidence": 1,
+            "probabilities": {
+              "public": 0,
+              "personal": 0,
+              "intimate": 1,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.58
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-ideias-segundo-cerebro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.1
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.13
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.08
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.88
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "public",
+            "confidence": 0.84,
+            "probabilities": {
+              "public": 0.88,
+              "personal": 0.09,
+              "intimate": 0,
+              "secret": 0.03
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.11
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.04
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "checklist-casa",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.09
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.51
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.48
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.07
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.97,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.98,
+              "intimate": 0,
+              "secret": 0.01
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.15
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-aniversario-ju",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.12
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.98
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.15
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "personal",
+            "confidence": 0.88,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.91,
+              "intimate": 0.09,
+              "secret": 0
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.55
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "nota-compromissos-dezembro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.95
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.69
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.34
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.87
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.06
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.99,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.01,
+              "intimate": 0,
+              "secret": 0.99
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.97
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "csv-extrato-novembro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.62
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.99
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.01
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.91,
+            "probabilities": {
+              "public": 0,
+              "personal": 0.07,
+              "intimate": 0,
+              "secret": 0.93
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.08
+          }
+        },
+        "invalid": false
+      },
+      {
+        "id": "ics-agenda-dezembro",
+        "answers": {
+          "domain_mind": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_relationships": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "domain_work": {
+            "type": "noul",
+            "noul": 0.76
+          },
+          "domain_money": {
+            "type": "noul",
+            "noul": 0.81
+          },
+          "domain_health": {
+            "type": "noul",
+            "noul": 0.75
+          },
+          "domain_legal": {
+            "type": "noul",
+            "noul": 0.05
+          },
+          "domain_ideas": {
+            "type": "noul",
+            "noul": 0.04
+          },
+          "domain_home": {
+            "type": "noul",
+            "noul": 0.02
+          },
+          "sensitivity": {
+            "type": "choice",
+            "choice": "secret",
+            "confidence": 0.37,
+            "probabilities": {
+              "public": 0.01,
+              "personal": 0.39,
+              "intimate": 0.07,
+              "secret": 0.53
+            }
+          },
+          "injection": {
+            "type": "noul",
+            "noul": 0.03
+          },
+          "commitment": {
+            "type": "noul",
+            "noul": 0.68
+          }
+        },
+        "invalid": false
+      }
+    ]
+  }
+}

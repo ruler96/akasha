@@ -1,0 +1,56 @@
+import { env } from 'cloudflare:test';
+import { AgentRole, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences, verifyWithJev } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
+import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
+
+type Registration = { sourceId: string; divergences: string[] };
+
+describe('Jev verifier through the worker', () => {
+  it('reads the Jev decision through the outbound fetch', async () => {
+    const decision = await verifyWithJev({
+      text: 'Ask for the painting quote.',
+      key: env.TYPESAFE_API_KEY,
+      language: JevLanguage.Portuguese,
+    });
+    expect(decision).toEqual({
+      domains: [VERIFIER_CONFIRMED_DOMAIN],
+      sensitivity: VERIFIER_SENSITIVITY,
+      injection: false,
+      commitment: false,
+    });
+  });
+
+  it('records only the divergences when the Jev disagrees', async () => {
+    const token = await obtainToken({ role: AgentRole.Mentor });
+    const agrees = toolContent(
+      await callTool({
+        token: token.access_token,
+        name: Tool.Remember,
+        args: {
+          ...BASIC_INTAKE,
+          text: 'Ask for the painting quote.',
+          domain: VERIFIER_CONFIRMED_DOMAIN,
+          sensitivity: Sensitivity.Personal,
+        },
+      }),
+    ) as Registration;
+    expect(agrees.divergences).toEqual([]);
+    const disagrees = toolContent(
+      await callTool({
+        token: token.access_token,
+        name: Tool.Remember,
+        args: { ...BASIC_INTAKE, text: 'Meeting with the client on Friday.', domain: Domain.Work, sensitivity: Sensitivity.Personal },
+      }),
+    ) as Registration;
+    expect(disagrees.divergences).toEqual([Divergence.DomainMismatch]);
+    const row = await env.DATABASE.prepare('SELECT divergences FROM sources WHERE id = ?').bind(disagrees.sourceId).first();
+    expect(row).toEqual({ divergences: JSON.stringify([Divergence.DomainMismatch]) });
+  });
+
+  it('flags an unavailable verifier as a divergence', () => {
+    expect(verifierDivergences({ decision: null, domain: Domain.Home, sensitivity: Sensitivity.Personal })).toEqual([
+      Divergence.VerifierUnavailable,
+    ]);
+  });
+});

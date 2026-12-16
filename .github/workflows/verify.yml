@@ -1,0 +1,104 @@
+name: verify
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      product: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.shared == 'true' || steps.filter.outputs.product == 'true' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        with:
+          filters: |
+            shared:
+              - .github/**
+              - scripts/**
+              - package.json
+              - pnpm-lock.yaml
+            product:
+              - apps/**
+              - libs/**
+              - tools/**
+              - docs/**
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - run: pnpm format:check
+      - run: pnpm -r typecheck
+      - run: pnpm test:hooks
+      - run: bash scripts/verify.test.sh
+      - run: .agents/hooks/doctor.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  unit:
+    needs: changes
+    if: needs.changes.outputs.product == 'true' && github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - run: pnpm -r test
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks at a pinned version, verified by checksum
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --output gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar --extract --gzip --file gitleaks.tar.gz gitleaks
+      - name: The secret rules fire on a near miss and stay silent on a shipped placeholder
+        run: .github/scripts/secret-rules-probe.sh ./gitleaks
+      - name: Every commit on every branch and tag is free of secrets
+        run: ./gitleaks git --no-banner --redact --exit-code 1 .
+      - name: The checked-out tree is free of secrets, merge commits included
+        run: ./gitleaks dir --no-banner --redact --exit-code 1 .
+      - uses: ./.github/actions/install
+      - run: pnpm audit --prod --audit-level high
+
+  ci-ok:
+    if: always()
+    needs:
+      - changes
+      - checks
+      - unit
+      - security
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'
+        env:
+          NEEDS: ${{ toJSON(needs) }}

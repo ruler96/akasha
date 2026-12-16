@@ -1,0 +1,69 @@
+# akasha — agent guide
+
+Read by Claude Code (`CLAUDE.md`), Codex (`AGENTS.md`) and Gemini (`GEMINI.md`): the three names are the same file.
+
+**Process lives in `.claude/HARNESS.md`. Read it before any feature, fix or review.**
+Decisions live in `docs/adr/`. Traps live in `docs/learnings/`.
+
+## What this is
+
+akasha is an open-source, invite-only, multi-tenant "first brain": a private memory that a person and their AI agents share. Client AIs read what the person drops in and call the `remember` MCP tool; the server validates, applies a sensitivity floor, and stores a graph of entities, facts, dates and commitments that role agents read through their own slice. It runs on Cloudflare Workers.
+
+## Privacy is the top invariant
+
+akasha stores intimate data. Isolation between owners comes before every feature and every deadline. A change to authentication, owner isolation or storage is 🔴: it needs an ADR, a security review and a human checklist. Memory content, tokens and secrets never appear in logs, errors, fixtures or prompts beyond what a question needs. Only the routing module turns an owner id into a Durable Object stub ([ADR 0004](docs/adr/0004-one-durable-object-sqlite-database-per-owner.md)); the sensitivity floor only ever rises ([ADR 0003](docs/adr/0003-jev-flags-never-changes-data-the-floor-only-rises.md)).
+
+## Layout
+
+```
+apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, the MCP tools and the Brain Durable Object
+libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, Jev question builder and decision parser, TypeSafe client; no I/O
+tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
+docs/adr            architecture decision records
+docs/learnings      dated traps, with what inspired them and when they were revisited
+docs/features       one folder per feature: spec.md + plan.md + test-plan.md
+docs/runbooks       step-by-step procedures followed by hand, each step with an expected result and an `If it fails` line
+.agents/skills      skills (single source; `.claude/skills` links here)
+.agents/roles       agent role bodies shared by `.claude/agents` and `.codex/agents`
+.agents/hooks       hook scripts shared by `.claude/settings.json` and `.codex/hooks.json`
+scripts             the local gate and its tests
+```
+
+Applications go under `apps/`, shared libraries under `libs/`, tooling under `tools/`; a feature that adds one adds its line here. Every workspace package has a `README.md` that states purpose only: no commands, configuration, file paths or symbols. Update it in the same change as the code it describes.
+
+Nothing in `apps/server` or `libs/core` may import a Node-only module (`node:fs`, `import.meta.url` file paths): the Worker bundle would crash. Paths live only in `tools/`.
+
+## Language
+
+Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, commits, PR titles and bodies. Conversation with the owner may be in Portuguese; files never are. The one exception is the Jev question sets, which keep a pt-BR variant beside the English one, selected by `JEV_LANGUAGE` (`en` | `pt-BR`).
+
+## Code conventions
+
+- No comments; names carry the meaning. The one exception is a pointer to a decision: one line, `// NB ADR NNNN: <the rule in one sentence>`, on the constant or function that embodies it. No acronyms in identifiers.
+- Flat `if`s, early returns, no `else`. A compound condition gets a name (`isExpiredInvite`) before the `if` that uses it.
+- Never `?? defaultValue` to mask a missing value. Model absence explicitly: throw, return early, type it `T | null`, or make the field required upstream.
+- Enums over string literals. Constants over magic literals, in the module's `constants.ts`.
+- Function declarations. Named parameters (one object) whenever a function takes more than one.
+- Array methods over loops. Short files with one purpose. Type everything.
+- No `.js` extensions in imports.
+- Recurring mechanics have one shared helper. Search before adding a local copy; a new one goes under `libs/core` or the owning module.
+- Read neighbouring code first and match it; the repo must read as if one engineer wrote it.
+- Never print or commit secrets. `.env*` and `.dev.vars` are gitignored and agents never edit them; `.env.example` documents the variables.
+
+## Commits and branches
+
+- Branches: `feat/<slug>`, `fix/<slug>`, `docs/<slug>`, `chore/<slug>`.
+- Commits: Conventional Commits, `type(scope): summary`, en-US. Never `git add -A`, `git add .` or `--no-verify`.
+- Commit and push only when the owner asks. Never commit from `main`; branch first.
+- Attribution lines required by the agent harness go at the end of the commit body.
+- Never run `wrangler deploy`, `--remote` or anything else against Cloudflare; the lead deploys.
+
+## Tests are mandatory
+
+A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
+
+## Tooling
+
+- `.mcp.json` (Claude, Cursor) and `.codex/config.toml` (Codex) declare the same MCP server: `context7`.
+- One source per agent surface, thin adapters per tool ([ADR 0001](docs/adr/0001-harness-single-source-in-agents.md)).
+- `pnpm verify` is the local gate; `scripts/verify-gates.tsv` maps paths to gates.

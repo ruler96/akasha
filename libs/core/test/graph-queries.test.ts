@@ -1,0 +1,262 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  AgentRole,
+  commitmentByIdStatement,
+  entityByAliasStatement,
+  entityNameStatement,
+  FactStatus,
+  factByIdStatement,
+  mentionsStatement,
+  openCommitmentsStatement,
+  ownerCommitmentsStatement,
+  pathsStatement,
+  predicateVersionsStatement,
+  roleCurrentFactsStatement,
+  roleFactStatement,
+  roleOpenCommitmentsStatement,
+  rolePendingStatement,
+  roleQueueItemStatement,
+  roleSourceByHashStatement,
+  roleSourceStatement,
+  roleTimelineStatement,
+  scopeClause,
+  SearchKind,
+  searchStatement,
+  sourceDatesStatement,
+  sourcesWithDateStatement,
+  TermMatch,
+  timelineStatement,
+  truthAtStatement,
+} from '../src';
+import { HEALTH_SOURCE, LEGAL_SOURCE, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
+import { NodeSqliteDatabase } from './node-sqlite-database';
+
+type Row = Record<string, unknown>;
+
+const LIMIT = 50;
+const LONG_AGO = '0001-01-01';
+const FAR_AWAY = '9999-12-31';
+
+let database: NodeSqliteDatabase;
+let rafaelId: number;
+let carlaId: number;
+let henriqueId: number;
+
+beforeEach(async () => {
+  database = new NodeSqliteDatabase();
+  await seedSources({ database, sources: [WORK_SOURCE, LEGAL_SOURCE, HEALTH_SOURCE] });
+  rafaelId = await seedEntity({ database, name: 'Rafael Lima', aliases: ['Rafael'], source: WORK_SOURCE });
+  carlaId = await seedEntity({ database, name: 'Carla Mendes', aliases: ['Dra. Carla'], source: LEGAL_SOURCE });
+  henriqueId = await seedEntity({ database, name: 'Henrique Ferraz', aliases: ['Dr. Henrique'], source: HEALTH_SOURCE });
+  await seedFact({ database, entityId: rafaelId, predicate: 'owner_of', object: 'Acme', validFrom: '2025-01-01', source: WORK_SOURCE });
+  await seedFact({
+    database,
+    entityId: carlaId,
+    predicate: 'lawyer_of',
+    object: 'Rafael Lima',
+    validFrom: '2025-03-01',
+    source: LEGAL_SOURCE,
+  });
+  await seedFact({ database, entityId: henriqueId, predicate: 'dose', object: '10 mg', validFrom: '2026-02-03', source: HEALTH_SOURCE });
+  await database.run({ sql: "UPDATE facts SET valid_to = '2026-05-12' WHERE object_text = '10 mg'", params: [] });
+  await seedFact({ database, entityId: henriqueId, predicate: 'dose', object: '15 mg', validFrom: '2026-05-12', source: HEALTH_SOURCE });
+  await seedFact({
+    database,
+    entityId: henriqueId,
+    predicate: 'dose',
+    object: '20 mg',
+    validFrom: '2026-09-01',
+    source: HEALTH_SOURCE,
+    status: FactStatus.Proposed,
+  });
+  await seedCommitment({ database, ownerId: rafaelId, description: 'Send the report', dueDate: '2026-12-20', source: WORK_SOURCE });
+  await seedCommitment({ database, ownerId: carlaId, description: 'Review the lease', dueDate: '2026-12-10', source: LEGAL_SOURCE });
+});
+
+describe('scopeClause', () => {
+  it('lists the domains and sensitivities the role may see', () => {
+    const clause = scopeClause({ role: AgentRole.Content, prefix: 'f.' });
+    expect(clause.sql).toBe(' AND f.domain IN (?) AND f.sensitivity IN (?)');
+    expect(clause.params).toEqual(['ideas', 'public']);
+  });
+});
+
+describe('search', () => {
+  it('matches all terms with AND and any term with OR', async () => {
+    const all = await database.all<Row>(searchStatement({ terms: ['rafael', 'acme'], match: TermMatch.All, limit: LIMIT }));
+    const any = await database.all<Row>(searchStatement({ terms: ['acme', 'lease'], match: TermMatch.Any, limit: LIMIT }));
+    expect(all.length).toBeGreaterThan(0);
+    expect(new Set(any.map((row) => row.sourceId))).toEqual(new Set([WORK_SOURCE.id, LEGAL_SOURCE.id]));
+  });
+
+  it('filters by kind', async () => {
+    const facts = await database.all<Row>(searchStatement({ terms: ['acme'], match: TermMatch.All, kind: SearchKind.Fact, limit: LIMIT }));
+    expect(facts.map((row) => row.kind)).toEqual([SearchKind.Fact]);
+  });
+
+  it('never leaks a domain or sensitivity the role cannot see', async () => {
+    const terms = ['lease'];
+    const asMentor = await database.all<Row>(searchStatement({ terms, match: TermMatch.All, role: AgentRole.Mentor, limit: LIMIT }));
+    const asLegal = await database.all<Row>(searchStatement({ terms, match: TermMatch.All, role: AgentRole.Legal, limit: LIMIT }));
+    const asOwner = await database.all<Row>(searchStatement({ terms, match: TermMatch.All, role: AgentRole.Owner, limit: LIMIT }));
+    expect(asMentor).toEqual([]);
+    expect(asLegal.length).toBeGreaterThan(0);
+    expect(asOwner.length).toBe(asLegal.length);
+  });
+
+  it('refuses a search without terms', () => {
+    expect(() => searchStatement({ terms: [], match: TermMatch.All, limit: LIMIT })).toThrow('Search without terms');
+  });
+});
+
+describe('facts over time', () => {
+  it('orders the timeline by start and includes closed and proposed facts', async () => {
+    const rows = await database.all<Row>(timelineStatement({ entityId: henriqueId, limit: LIMIT }));
+    expect(rows.map((row) => row.objectText)).toEqual(['10 mg', '15 mg', '20 mg']);
+  });
+
+  it('truth at a date ignores proposed facts and respects closed intervals', async () => {
+    const before = await database.first<Row>(truthAtStatement({ entityId: henriqueId, predicate: 'dose', date: '2026-04-01' }));
+    const after = await database.first<Row>(truthAtStatement({ entityId: henriqueId, predicate: 'dose', date: '2026-12-16' }));
+    expect(before?.objectText).toBe('10 mg');
+    expect(after?.objectText).toBe('15 mg');
+  });
+
+  it('lists the versions of a predicate and finds a fact by id', async () => {
+    const versions = await database.all<Row>(predicateVersionsStatement({ entityId: henriqueId, predicate: 'dose', limit: LIMIT }));
+    expect(versions).toHaveLength(3);
+    const fact = await database.first<Row>(factByIdStatement({ factId: Number(versions[0]?.id) }));
+    expect(fact?.objectText).toBe('10 mg');
+  });
+
+  it('role timeline hides rejected facts and facts outside the scope', async () => {
+    await database.run({ sql: "UPDATE facts SET status = 'rejected' WHERE object_text = '20 mg'", params: [] });
+    const asMentor = await database.all<Row>(roleTimelineStatement({ role: AgentRole.Mentor, entityId: henriqueId, limit: LIMIT }));
+    const asFinance = await database.all<Row>(roleTimelineStatement({ role: AgentRole.Finance, entityId: henriqueId, limit: LIMIT }));
+    expect(asMentor.map((row) => row.object)).toEqual(['10 mg', '15 mg']);
+    expect(asFinance).toEqual([]);
+  });
+
+  it('role current facts keep only accepted open-ended facts', async () => {
+    const rows = await database.all<Row>(roleCurrentFactsStatement({ role: AgentRole.Mentor, entityId: henriqueId, limit: LIMIT }));
+    expect(rows.map((row) => row.object)).toEqual(['15 mg']);
+  });
+
+  it('role fact lookup is scoped and exposes the entity and the replacement', async () => {
+    const [first] = await database.all<Row>(timelineStatement({ entityId: carlaId, limit: LIMIT }));
+    const visible = await database.first<Row>(roleFactStatement({ role: AgentRole.Legal, factId: Number(first?.id) }));
+    const hidden = await database.first<Row>(roleFactStatement({ role: AgentRole.Mentor, factId: Number(first?.id) }));
+    expect(visible).toMatchObject({ entityId: carlaId, supersededBy: null });
+    expect(hidden).toBeNull();
+  });
+});
+
+describe('commitments', () => {
+  it('open commitments respect the due window and the owner', async () => {
+    const all = await database.all<Row>(openCommitmentsStatement({ dueFrom: LONG_AGO, dueUntil: FAR_AWAY, limit: LIMIT }));
+    const window = await database.all<Row>(openCommitmentsStatement({ dueFrom: '2026-12-15', dueUntil: FAR_AWAY, limit: LIMIT }));
+    const owned = await database.all<Row>(
+      ownerCommitmentsStatement({ entityId: carlaId, dueFrom: LONG_AGO, dueUntil: FAR_AWAY, limit: LIMIT }),
+    );
+    expect(all.map((row) => row.description)).toEqual(['Review the lease', 'Send the report']);
+    expect(window.map((row) => row.description)).toEqual(['Send the report']);
+    expect(owned.map((row) => row.owner)).toEqual(['Carla Mendes']);
+  });
+
+  it('role open commitments never include what the role cannot see', async () => {
+    const asMentor = await database.all<Row>(
+      roleOpenCommitmentsStatement({ role: AgentRole.Mentor, entityId: undefined, from: LONG_AGO, until: FAR_AWAY, limit: LIMIT }),
+    );
+    const ownedByCarla = await database.all<Row>(
+      roleOpenCommitmentsStatement({ role: AgentRole.Legal, entityId: carlaId, from: LONG_AGO, until: FAR_AWAY, limit: LIMIT }),
+    );
+    expect(asMentor.map((row) => row.description)).toEqual(['Send the report']);
+    expect(ownedByCarla.map((row) => row.description)).toEqual(['Review the lease']);
+  });
+
+  it('finds a commitment by id', async () => {
+    const [first] = await database.all<Row>(openCommitmentsStatement({ dueFrom: LONG_AGO, dueUntil: FAR_AWAY, limit: LIMIT }));
+    const found = await database.first<Row>(commitmentByIdStatement({ commitmentId: Number(first?.id) }));
+    expect(found?.description).toBe('Review the lease');
+  });
+});
+
+describe('entities, evidence and sources', () => {
+  it('resolves an alias only inside the role scope', async () => {
+    const asLegal = await database.all<Row>(entityByAliasStatement({ role: AgentRole.Legal, normalizedAlias: 'dra. carla' }));
+    const asMentor = await database.all<Row>(entityByAliasStatement({ role: AgentRole.Mentor, normalizedAlias: 'dra. carla' }));
+    expect(asLegal).toEqual([{ entityId: carlaId, name: 'Carla Mendes', kind: 'person' }]);
+    expect(asMentor).toEqual([]);
+  });
+
+  it('reads the canonical name of an entity', async () => {
+    expect(await database.first(entityNameStatement({ entityId: rafaelId }))).toEqual({ canonicalName: 'Rafael Lima' });
+  });
+
+  it('finds mentions and dates of evidence', async () => {
+    await database.run({
+      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity) VALUES (?, 'mention', 'Rafael', 0, 6, ?, NULL, 'work', 'personal')",
+      params: [WORK_SOURCE.id, rafaelId],
+    });
+    await database.run({
+      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity) VALUES (?, 'date', 'Saturday', NULL, NULL, NULL, '2026-12-19', 'work', 'personal')",
+      params: [WORK_SOURCE.id],
+    });
+    expect(await database.all(mentionsStatement({ entityId: rafaelId, limit: LIMIT }))).toEqual([
+      { sourceId: WORK_SOURCE.id, quote: 'Rafael', domain: 'work', sensitivity: 'personal' },
+    ]);
+    expect(await database.all(sourcesWithDateStatement({ isoDate: '2026-12-19' }))).toEqual([{ sourceId: WORK_SOURCE.id }]);
+    expect(await database.all(sourceDatesStatement({ sourceId: WORK_SOURCE.id }))).toEqual([{ quote: 'Saturday', isoDate: '2026-12-19' }]);
+  });
+
+  it('scopes source and queue lookups by role', async () => {
+    const visible = await database.first(roleSourceStatement({ role: AgentRole.Legal, sourceId: LEGAL_SOURCE.id }));
+    const hidden = await database.first(roleSourceStatement({ role: AgentRole.Mentor, sourceId: LEGAL_SOURCE.id }));
+    const queued = await database.first(roleQueueItemStatement({ role: AgentRole.Mentor, sourceId: WORK_SOURCE.id }));
+    const pending = await database.all<Row>(rolePendingStatement({ role: AgentRole.Mentor, limit: LIMIT }));
+    expect(visible).toMatchObject({ id: LEGAL_SOURCE.id, mediaType: 'note' });
+    expect(hidden).toBeNull();
+    expect(queued).toMatchObject({ itemId: WORK_SOURCE.id, status: 'pending' });
+    expect(pending.map((row) => row.itemId)).toEqual([WORK_SOURCE.id, HEALTH_SOURCE.id].sort());
+  });
+
+  it('finds a source by content hash inside the scope', async () => {
+    const row = await database.first<{ contentHash: string }>({
+      sql: 'SELECT content_hash AS contentHash FROM sources WHERE id = ?',
+      params: [LEGAL_SOURCE.id],
+    });
+    const hash = row?.contentHash as string;
+    expect(await database.first(roleSourceByHashStatement({ role: AgentRole.Legal, contentHash: hash }))).toEqual({ id: LEGAL_SOURCE.id });
+    expect(await database.first(roleSourceByHashStatement({ role: AgentRole.Mentor, contentHash: hash }))).toBeNull();
+  });
+});
+
+describe('paths', () => {
+  beforeEach(async () => {
+    const edge = (from: number, to: number, domain: string, sensitivity: string) =>
+      database.run({
+        sql: "INSERT INTO edges (from_entity_id, to_entity_id, relation, weight, first_seen, last_seen, domain, sensitivity) VALUES (?, ?, 'mentioned_together', 1, '2026-12-01', '2026-12-01', ?, ?)",
+        params: [from, to, domain, sensitivity],
+      });
+    await edge(rafaelId, carlaId, 'legal', 'secret');
+    await edge(carlaId, henriqueId, 'health', 'intimate');
+    await edge(henriqueId, rafaelId, 'health', 'intimate');
+  });
+
+  it('walks multiple hops, honours the depth and never returns to the origin', async () => {
+    const twoHops = await database.all<Row>(pathsStatement({ entityId: rafaelId, depth: 2, limit: LIMIT }));
+    const oneHop = await database.all<Row>(pathsStatement({ entityId: rafaelId, depth: 1, limit: LIMIT }));
+    expect(twoHops).toEqual([
+      { entityId: carlaId, depth: 1 },
+      { entityId: henriqueId, depth: 2 },
+    ]);
+    expect(oneHop).toEqual([{ entityId: carlaId, depth: 1 }]);
+  });
+
+  it('stops at edges the role cannot see', async () => {
+    const asMentor = await database.all<Row>(pathsStatement({ entityId: rafaelId, depth: 3, limit: LIMIT, role: AgentRole.Mentor }));
+    const asOwner = await database.all<Row>(pathsStatement({ entityId: rafaelId, depth: 3, limit: LIMIT, role: AgentRole.Owner }));
+    expect(asMentor).toEqual([]);
+    expect(asOwner).toHaveLength(2);
+  });
+});

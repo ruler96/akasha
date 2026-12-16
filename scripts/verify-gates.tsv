@@ -1,0 +1,36 @@
+scripts/verify*	product	all
+package.json	product	all
+pnpm-lock.yaml	product	all
+pnpm-workspace.yaml	product	all
+.nvmrc	product	all
+.npmrc	product	all
+tsconfig*.json	product	all
+.prettierrc*	product	all
+.prettierignore	product	all
+apps/*/package.json	product	all
+libs/*/package.json	product	all
+tools/*/package.json	product	all
+apps/README.md	docs	-
+libs/README.md	docs	-
+tools/README.md	docs	-
+apps/*/README.md	docs	-
+libs/*/README.md	docs	-
+tools/*/README.md	docs	-
+.env.example	product	unit	apps/server
+apps/*	product	typecheck unit
+libs/*	product	typecheck unit
+tools/*	product	typecheck unit
+.agents/hooks/*	tooling	hooks
+.agents/*	tooling	hooks
+.claude/*	tooling	hooks
+.codex/*	tooling	hooks
+.mcp.json	tooling	hooks
+.github/workflows/*	tooling	-
+.github/*	tooling	-
+.gitleaks.toml	tooling	-
+AGENTS.md	tooling	-
+CLAUDE.md	tooling	-
+GEMINI.md	tooling	-
+docs/*.md	docs	-
+docs/media/*	docs	-
+*.md	docs	-

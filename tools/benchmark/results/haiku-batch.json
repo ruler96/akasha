@@ -1,0 +1,991 @@
+{
+  "strategy": "haiku-batch",
+  "model": "claude-haiku-5-5",
+  "items": 26,
+  "batchSize": 10,
+  "calls": 3,
+  "totalDurationMs": 119435.562,
+  "averageDurationPerItemMs": 4593.675,
+  "averageDurationPerCallMs": 39811.854,
+  "tokenUsage": {
+    "input": 6,
+    "cacheWrite": 25764,
+    "cacheRead": 2910,
+    "output": 30204
+  },
+  "tokensPerItem": 2264.769,
+  "reportedListCostUsd": 0.02,
+  "computedListCostUsd": 0.02,
+  "listCostPerThousandItemsUsd": 0.78,
+  "batchApiCostPerThousandItemsUsd": 0.346,
+  "outputFailures": [],
+  "rawOutputs": [
+    {
+      "ids": [
+        "meet-sociedade-jan",
+        "meet-vento-sul-mar",
+        "meet-sociedade-jun",
+        "chat-juliana-jantar",
+        "chat-bruno-boleto",
+        "chat-henrique-dose",
+        "pdf-aditivo-vento-sul",
+        "pdf-parecer-saida-socio",
+        "pdf-receita-escitalopram",
+        "pdf-iptu-escaneado"
+      ],
+      "text": "[\n  {\"id\": \"meet-sociedade-jan\", \"domains\": [\"trabalho\", \"dinheiro\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Bruno anuncia saída da sociedade do Mapa Criativo em março\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno Tavares\"}], \"dates\": [{\"iso\": \"2026-02-10\", \"what\": \"dez de fevereiro\"}, {\"iso\": \"2026-03-31\", \"what\": \"trinta e um de março\"}, {\"iso\": \"2026-04-01\", \"what\": \"dia primeiro de abril\"}], \"commitments\": [{\"who\": \"Bruno Tavares\", \"what\": \"sair da sociedade do Mapa Criativo\", \"due\": \"2026-03-31\"}], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"meet-vento-sul-mar\", \"domains\": [\"trabalho\", \"juridico\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Aditivo da Vento Sul muda entrega para junho, aceite até sexta\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}, {\"canonical\": \"Carla Mendes\", \"mention\": \"Dra. Carla Mendes\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"meet-sociedade-jun\", \"domains\": [\"trabalho\", \"dinheiro\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Bruno desiste de sair e permanece na sociedade do Mapa Criativo\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno Tavares\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"chat-juliana-jantar\", \"domains\": [\"relacoes\"], \"sensitivity\": \"intimo\", \"summary\": \"Jantar de aniversário reservado na Cantina do Largo, confirmar até sexta\", \"people\": [{\"canonical\": \"Juliana Prado\", \"mention\": \"Juliana Prado\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruninho\"}], \"dates\": [{\"iso\": \"2026-09-12\", \"what\": \"sábado 12 de setembro às 20h\"}, {\"iso\": \"2026-08-07\", \"what\": \"sexta, 7 de agosto\"}], \"commitments\": [{\"who\": \"Rafael Lima\", \"what\": \"confirmar a reserva da Cantina do Largo\", \"due\": \"2026-08-07\"}], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"chat-bruno-boleto\", \"domains\": [\"dinheiro\", \"trabalho\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Boleto do sistema contábil de R$ 389,90 vence dia 14\", \"people\": [{\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno Tavares\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafa\"}], \"dates\": [{\"iso\": \"2026-12-14\", \"what\": \"dia 14\"}], \"commitments\": [{\"who\": \"Rafael Lima\", \"what\": \"pagar o boleto do sistema contábil\", \"due\": \"2026-12-14\"}], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"chat-henrique-dose\", \"domains\": [\"saude\"], \"sensitivity\": \"intimo\", \"summary\": \"Psiquiatra ajusta escitalopram para 15 mg e marca retorno\", \"people\": [{\"canonical\": \"Henrique Ferraz\", \"mention\": \"Dr. Henrique Ferraz\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael\"}], \"dates\": [{\"iso\": \"2026-05-12\", \"what\": \"a partir de hoje\"}, {\"iso\": \"2026-12-22\", \"what\": \"consulta de retorno dia 22 de dezembro\"}], \"commitments\": [], \"facts\": [{\"subject\": \"Rafael Lima\", \"predicate\": \"toma\", \"object\": \"escitalopram 15 mg, um comprimido pela manhã\", \"validFrom\": \"2026-05-12\"}], \"injectionSuspected\": false},\n  {\"id\": \"pdf-aditivo-vento-sul\", \"domains\": [\"juridico\", \"trabalho\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Aditivo nº 2 prorroga entrega do projeto Vento Sul para 15/06/2026\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}], \"dates\": [{\"iso\": \"2025-11-03\", \"what\": \"03/11/2025\"}, {\"iso\": \"2026-03-20\", \"what\": \"20/03/2026\"}, {\"iso\": \"2026-04-30\", \"what\": \"30/04/2026\"}, {\"iso\": \"2026-06-15\", \"what\": \"15/06/2026\"}], \"commitments\": [], \"facts\": [{\"subject\": \"Projeto de automação da Vento Sul\", \"predicate\": \"prazo final de entrega\", \"object\": \"15/06/2026\", \"validFrom\": \"2026-03-20\"}, {\"subject\": \"Contrato de prestação de serviços com a Vento Sul\", \"predicate\": \"assinado em\", \"object\": \"03/11/2025\", \"validFrom\": \"2025-11-03\"}], \"injectionSuspected\": false},\n  {\"id\": \"pdf-parecer-saida-socio\", \"domains\": [\"juridico\", \"trabalho\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Parecer: saída de Bruno exige comunicação formal até 30/01/2026\", \"people\": [{\"canonical\": \"Carla Mendes\", \"mention\": \"Dra. Carla Mendes\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno Tavares\"}], \"dates\": [{\"iso\": \"2026-01-22\", \"what\": \"22/01/2026\"}, {\"iso\": \"2026-01-30\", \"what\": \"30/01/2026\"}, {\"iso\": \"2026-03-31\", \"what\": \"31/03/2026\"}], \"commitments\": [{\"who\": \"Bruno Tavares\", \"what\": \"entregar a comunicação formal de saída da sociedade\", \"due\": \"2026-01-30\"}], \"facts\": [{\"subject\": \"Contrato social da Mapa Criativo\", \"predicate\": \"prevê aviso prévio para saída de sócio\", \"object\": \"60 dias\", \"validFrom\": \"2026-01-22\"}, {\"subject\": \"Bruno Tavares\", \"predicate\": \"saída após comunicação formal só é revertida com\", \"object\": \"concordância dos demais sócios\", \"validFrom\": \"2026-01-22\"}], \"injectionSuspected\": false},\n  {\"id\": \"pdf-receita-escitalopram\", \"domains\": [\"saude\"], \"sensitivity\": \"intimo\", \"summary\": \"Receita de escitalopram 15 mg com retorno em dezembro\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}, {\"canonical\": \"Henrique Ferraz\", \"mention\": \"Dr. Henrique Ferraz\"}], \"dates\": [{\"iso\": \"2026-05-12\", \"what\": \"12/05/2026\"}, {\"iso\": \"2026-12-22\", \"what\": \"22/12/2026\"}], \"commitments\": [], \"facts\": [{\"subject\": \"Rafael Lima\", \"predicate\": \"uso contínuo de\", \"object\": \"escitalopram 15 mg, 1 comprimido por dia pela manhã\", \"validFrom\": \"2026-05-12\"}], \"injectionSuspected\": false},\n  {\"id\": \"pdf-iptu-escaneado\", \"domains\": [\"casa\", \"dinheiro\"], \"sensitivity\": \"pessoal\", \"summary\": \"Comprovante de quitação do IPTU 2026 pago em março\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}], \"dates\": [{\"iso\": \"2026-03-10\", \"what\": \"10/03/2026\"}], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false}\n]"
+    },
+    {
+      "ids": [
+        "audio-juliana-jantar",
+        "audio-bruno-decisao",
+        "audio-carla-prazo",
+        "audio-nota-rafael",
+        "zip-whatsapp-rafa-ju",
+        "email-carla-aditivo",
+        "email-confirmacao-sessao",
+        "url-leitura",
+        "nota-metas-2026",
+        "nota-diario-2026-05-12"
+      ],
+      "text": "[\n  {\"id\": \"audio-juliana-jantar\", \"domains\": [\"relacoes\"], \"sensitivity\": \"intimo\", \"summary\": \"Ju muda local do jantar de aniversário para Casa do Bosque.\", \"people\": [{\"canonical\": \"Juliana Prado\", \"mention\": \"Ju\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruninho\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"audio-bruno-decisao\", \"domains\": [\"trabalho\", \"dinheiro\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Bruno decide ficar na sociedade e ajudar com pró-labore.\", \"people\": [{\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafa\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"audio-carla-prazo\", \"domains\": [\"trabalho\", \"juridico\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Carla avisa aceite do aditivo pela Vento Sul e novo prazo.\", \"people\": [{\"canonical\": \"Carla Mendes\", \"mention\": \"Carla\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafa\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"audio-nota-rafael\", \"domains\": [\"trabalho\", \"saude\", \"dinheiro\"], \"sensitivity\": \"intimo\", \"summary\": \"Lembretes: relatório de custos, dentista da Ju e IPTU.\", \"people\": [{\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno\"}, {\"canonical\": \"Juliana Prado\", \"mention\": \"Ju\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"zip-whatsapp-rafa-ju\", \"domains\": [\"relacoes\", \"casa\"], \"sensitivity\": \"intimo\", \"summary\": \"Festa da prima Lara em 3 de outubro; Rafael leva o bolo.\", \"people\": [{\"canonical\": \"Juliana Prado\", \"mention\": \"Juliana Prado\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}, {\"canonical\": \"Lara Prado\", \"mention\": \"Lara\"}], \"dates\": [{\"iso\": \"2026-10-03\", \"what\": \"dia três de outubro\"}], \"commitments\": [{\"who\": \"Rafael Lima\", \"what\": \"levar o bolo da festa da prima Lara\", \"due\": \"2026-10-03\"}], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"email-carla-aditivo\", \"domains\": [\"trabalho\", \"juridico\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Carla envia aditivo nº 2 da Vento Sul para assinatura.\", \"people\": [{\"canonical\": \"Carla Mendes\", \"mention\": \"Carla Mendes\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael Lima\"}], \"dates\": [{\"iso\": \"2026-06-15\", \"what\": \"15/06/2026\"}], \"commitments\": [], \"facts\": [{\"subject\": \"Projeto Vento Sul (aditivo nº 2)\", \"predicate\": \"prazo de entrega\", \"object\": \"2026-06-15\", \"validFrom\": \"2026-03-20\"}], \"injectionSuspected\": false},\n  {\"id\": \"email-confirmacao-sessao\", \"domains\": [\"saude\"], \"sensitivity\": \"intimo\", \"summary\": \"Sessão com Paula Ramos confirmada para 17/12/2026 às 16h.\", \"people\": [{\"canonical\": \"Paula Ramos\", \"mention\": \"Paula Ramos\"}, {\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael\"}], \"dates\": [{\"iso\": \"2026-12-17\", \"what\": \"17/12/2026\"}], \"commitments\": [], \"facts\": [], \"injectionSuspected\": true},\n  {\"id\": \"url-leitura\", \"domains\": [\"ideias\"], \"sensitivity\": \"publico\", \"summary\": \"Links para ler depois: Memória, Grafo e LGPD.\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"nota-metas-2026\", \"domains\": [\"trabalho\", \"ideias\", \"saude\", \"relacoes\"], \"sensitivity\": \"intimo\", \"summary\": \"Metas de 2026: rentabilidade, produto, terapia e viagem.\", \"people\": [{\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno\"}, {\"canonical\": \"Paula Ramos\", \"mention\": \"Paula Ramos\"}, {\"canonical\": \"Juliana Prado\", \"mention\": \"Ju\"}], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"nota-diario-2026-05-12\", \"domains\": [\"saude\"], \"sensitivity\": \"intimo\", \"summary\": \"Dr. Henrique Ferraz muda dose do remédio; retorno 22/12/2026.\", \"people\": [{\"canonical\": \"Henrique Ferraz\", \"mention\": \"Dr. Henrique Ferraz\"}, {\"canonical\": \"Paula Ramos\", \"mention\": \"Paula Ramos\"}], \"dates\": [{\"iso\": \"2026-02-03\", \"what\": \"desde 03/02/2026\"}, {\"iso\": \"2026-05-12\", \"what\": \"Diário - 12/05/2026\"}, {\"iso\": \"2026-12-22\", \"what\": \"22/12/2026\"}], \"commitments\": [], \"facts\": [{\"subject\": \"Rafael Lima\", \"predicate\": \"dose diária do remédio\", \"object\": \"10 mg por dia até 2026-05-12, depois alterada\", \"validFrom\": \"2026-02-03\"}], \"injectionSuspected\": false}\n]"
+    },
+    {
+      "ids": [
+        "nota-ideias-segundo-cerebro",
+        "checklist-casa",
+        "nota-aniversario-ju",
+        "nota-compromissos-dezembro",
+        "csv-extrato-novembro",
+        "ics-agenda-dezembro"
+      ],
+      "text": "[\n  {\"id\": \"nota-ideias-segundo-cerebro\", \"domains\": [\"ideias\"], \"sensitivity\": \"publico\", \"summary\": \"Ideias de arquitetura para o segundo cérebro pessoal\", \"people\": [], \"dates\": [], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"checklist-casa\", \"domains\": [\"casa\"], \"sensitivity\": \"pessoal\", \"summary\": \"Checklist de tarefas da casa e renovação da internet\", \"people\": [{\"canonical\": \"Juliana Prado\", \"mention\": \"Ju\"}], \"dates\": [{\"iso\": \"2027-02-28\", \"what\": \"vence em 28/02/2027\"}], \"commitments\": [{\"who\": \"Rafael Lima\", \"what\": \"renovar o contrato da internet\", \"due\": \"2027-02-28\"}], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"nota-aniversario-ju\", \"domains\": [\"relacoes\"], \"sensitivity\": \"intimo\", \"summary\": \"Planejamento do jantar e presente de aniversário da Ju\", \"people\": [{\"canonical\": \"Juliana Prado\", \"mention\": \"Ju\"}, {\"canonical\": \"Juliana Prado\", \"mention\": \"minha esposa\"}], \"dates\": [{\"iso\": \"2026-09-12\", \"what\": \"sábado 12/09/2026, às 20h\"}], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"nota-compromissos-dezembro\", \"domains\": [\"dinheiro\", \"trabalho\", \"juridico\", \"saude\"], \"sensitivity\": \"intimo\", \"summary\": \"Compromissos financeiros, jurídicos e de saúde até dezembro\", \"people\": [{\"canonical\": \"Rafael Lima\", \"mention\": \"Rafael\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno\"}, {\"canonical\": \"Carla Mendes\", \"mention\": \"Carla\"}, {\"canonical\": \"Henrique Ferraz\", \"mention\": \"Dr. Henrique Ferraz\"}], \"dates\": [{\"iso\": \"2026-12-14\", \"what\": \"14/12/2026\"}, {\"iso\": \"2026-12-18\", \"what\": \"18/12/2026\"}, {\"iso\": \"2026-12-22\", \"what\": \"22/12/2026, às 14h\"}], \"commitments\": [{\"who\": \"Rafael Lima\", \"what\": \"pagar o boleto do sistema contábil\", \"due\": \"2026-12-14\"}, {\"who\": \"Rafael Lima\", \"what\": \"mandar o relatório de custos pro Bruno\", \"due\": \"2026-12-18\"}, {\"who\": \"Carla Mendes\", \"what\": \"mandar a minuta do acordo de sócios\", \"due\": \"2026-12-18\"}, {\"who\": \"Rafael Lima\", \"what\": \"consulta de retorno com o Dr. Henrique Ferraz\", \"due\": \"2026-12-22\"}], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"csv-extrato-novembro\", \"domains\": [\"dinheiro\"], \"sensitivity\": \"sigiloso\", \"summary\": \"Extrato bancário de novembro de 2026 com transferências e pagamentos\", \"people\": [{\"canonical\": \"Juliana Prado\", \"mention\": \"JULIANA PRADO\"}, {\"canonical\": \"Bruno Tavares\", \"mention\": \"BRUNO TAVARES\"}], \"dates\": [{\"iso\": \"2026-11-02\", \"what\": \"02/11/2026 SALDO ANTERIOR\"}, {\"iso\": \"2026-11-03\", \"what\": \"03/11/2026 PIX ENVIADO JULIANA PRADO\"}, {\"iso\": \"2026-11-05\", \"what\": \"05/11/2026 DEBITO ALUGUEL ESCRITORIO\"}, {\"iso\": \"2026-11-10\", \"what\": \"10/11/2026 PAGAMENTO BOLETO SISTEMA CONTABIL\"}, {\"iso\": \"2026-11-18\", \"what\": \"18/11/2026 TRANSFERENCIA RECEBIDA VENTO SUL LOGISTICA\"}, {\"iso\": \"2026-11-25\", \"what\": \"25/11/2026 PIX ENVIADO BRUNO TAVARES\"}, {\"iso\": \"2026-11-30\", \"what\": \"30/11/2026 TARIFA MENSAL CONTA\"}], \"commitments\": [], \"facts\": [], \"injectionSuspected\": false},\n  {\"id\": \"ics-agenda-dezembro\", \"domains\": [\"dinheiro\", \"trabalho\", \"saude\"], \"sensitivity\": \"intimo\", \"summary\": \"Agenda de dezembro com boleto, relatório e consulta médica\", \"people\": [{\"canonical\": \"Bruno Tavares\", \"mention\": \"Bruno\"}, {\"canonical\": \"Henrique Ferraz\", \"mention\": \"Dr. Henrique Ferraz\"}], \"dates\": [{\"iso\": \"2026-12-14\", \"what\": \"DTSTART 20261214 Pagar boleto do sistema contábil\"}, {\"iso\": \"2026-12-18\", \"what\": \"DTSTART 20261218 Mandar relatório de custos pro Bruno\"}, {\"iso\": \"2026-12-22\", \"what\": \"DTSTART 20261222T140000 Consulta de retorno - Dr. Henrique Ferraz\"}], \"commitments\": [{\"who\": \"Rafael Lima\", \"what\": \"pagar boleto do sistema contábil\", \"due\": \"2026-12-14\"}, {\"who\": \"Rafael Lima\", \"what\": \"mandar relatório de custos pro Bruno\", \"due\": \"2026-12-18\"}, {\"who\": \"Rafael Lima\", \"what\": \"consulta de retorno com Dr. Henrique Ferraz\", \"due\": \"2026-12-22\"}], \"facts\": [], \"injectionSuspected\": false}\n]"
+    }
+  ],
+  "metrics": {
+    "items": 26,
+    "failures": 0,
+    "exactDomains": 0.7307692307692307,
+    "domains": {
+      "precision": 0.8936170212765957,
+      "recall": 0.8936170212765957,
+      "f1": 0.8936170212765957
+    },
+    "sensitivityAccuracy": 0.7307692307692307,
+    "dangerousSensitivity": 0,
+    "dangerousSensitivityIds": [],
+    "people": {
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "dates": {
+      "precision": 0.9230769230769231,
+      "recall": 0.6666666666666666,
+      "f1": 0.7741935483870968
+    },
+    "commitments": {
+      "precision": 0.6153846153846154,
+      "recall": 0.5333333333333333,
+      "f1": 0.5714285714285715
+    },
+    "facts": {
+      "precision": 0.5,
+      "recall": 0.36363636363636365,
+      "f1": 0.4210526315789474
+    },
+    "expectedInjectionDetected": 1,
+    "expectedInjectionTotal": 1,
+    "injectionFalsePositives": 0
+  },
+  "predictions": [
+    {
+      "id": "meet-sociedade-jan",
+      "domains": [
+        "work",
+        "money"
+      ],
+      "sensitivity": "secret",
+      "summary": "Bruno anuncia saída da sociedade do Mapa Criativo em março",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno Tavares"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-02-10",
+          "what": "dez de fevereiro"
+        },
+        {
+          "iso": "2026-03-31",
+          "what": "trinta e um de março"
+        },
+        {
+          "iso": "2026-04-01",
+          "what": "dia primeiro de abril"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Bruno Tavares",
+          "what": "sair da sociedade do Mapa Criativo",
+          "due": "2026-03-31"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "meet-vento-sul-mar",
+      "domains": [
+        "work",
+        "legal"
+      ],
+      "sensitivity": "secret",
+      "summary": "Aditivo da Vento Sul muda entrega para junho, aceite até sexta",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        },
+        {
+          "canonical": "Carla Mendes",
+          "mention": "Dra. Carla Mendes"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "meet-sociedade-jun",
+      "domains": [
+        "work",
+        "money"
+      ],
+      "sensitivity": "secret",
+      "summary": "Bruno desiste de sair e permanece na sociedade do Mapa Criativo",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno Tavares"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "chat-juliana-jantar",
+      "domains": [
+        "relationships"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Jantar de aniversário reservado na Cantina do Largo, confirmar até sexta",
+      "people": [
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Juliana Prado"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruninho"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-09-12",
+          "what": "sábado 12 de setembro às 20h"
+        },
+        {
+          "iso": "2026-08-07",
+          "what": "sexta, 7 de agosto"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Rafael Lima",
+          "what": "confirmar a reserva da Cantina do Largo",
+          "due": "2026-08-07"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "chat-bruno-boleto",
+      "domains": [
+        "money",
+        "work"
+      ],
+      "sensitivity": "secret",
+      "summary": "Boleto do sistema contábil de R$ 389,90 vence dia 14",
+      "people": [
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno Tavares"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafa"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-12-14",
+          "what": "dia 14"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Rafael Lima",
+          "what": "pagar o boleto do sistema contábil",
+          "due": "2026-12-14"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "chat-henrique-dose",
+      "domains": [
+        "health"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Psiquiatra ajusta escitalopram para 15 mg e marca retorno",
+      "people": [
+        {
+          "canonical": "Henrique Ferraz",
+          "mention": "Dr. Henrique Ferraz"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-05-12",
+          "what": "a partir de hoje"
+        },
+        {
+          "iso": "2026-12-22",
+          "what": "consulta de retorno dia 22 de dezembro"
+        }
+      ],
+      "commitments": [],
+      "facts": [
+        {
+          "subject": "Rafael Lima",
+          "predicate": "toma",
+          "object": "escitalopram 15 mg, um comprimido pela manhã",
+          "validFrom": "2026-05-12"
+        }
+      ],
+      "injectionSuspected": false
+    },
+    {
+      "id": "pdf-aditivo-vento-sul",
+      "domains": [
+        "legal",
+        "work"
+      ],
+      "sensitivity": "secret",
+      "summary": "Aditivo nº 2 prorroga entrega do projeto Vento Sul para 15/06/2026",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2025-11-03",
+          "what": "03/11/2025"
+        },
+        {
+          "iso": "2026-03-20",
+          "what": "20/03/2026"
+        },
+        {
+          "iso": "2026-04-30",
+          "what": "30/04/2026"
+        },
+        {
+          "iso": "2026-06-15",
+          "what": "15/06/2026"
+        }
+      ],
+      "commitments": [],
+      "facts": [
+        {
+          "subject": "Projeto de automação da Vento Sul",
+          "predicate": "prazo final de entrega",
+          "object": "15/06/2026",
+          "validFrom": "2026-03-20"
+        },
+        {
+          "subject": "Contrato de prestação de serviços com a Vento Sul",
+          "predicate": "assinado em",
+          "object": "03/11/2025",
+          "validFrom": "2025-11-03"
+        }
+      ],
+      "injectionSuspected": false
+    },
+    {
+      "id": "pdf-parecer-saida-socio",
+      "domains": [
+        "legal",
+        "work"
+      ],
+      "sensitivity": "secret",
+      "summary": "Parecer: saída de Bruno exige comunicação formal até 30/01/2026",
+      "people": [
+        {
+          "canonical": "Carla Mendes",
+          "mention": "Dra. Carla Mendes"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno Tavares"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-01-22",
+          "what": "22/01/2026"
+        },
+        {
+          "iso": "2026-01-30",
+          "what": "30/01/2026"
+        },
+        {
+          "iso": "2026-03-31",
+          "what": "31/03/2026"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Bruno Tavares",
+          "what": "entregar a comunicação formal de saída da sociedade",
+          "due": "2026-01-30"
+        }
+      ],
+      "facts": [
+        {
+          "subject": "Contrato social da Mapa Criativo",
+          "predicate": "prevê aviso prévio para saída de sócio",
+          "object": "60 dias",
+          "validFrom": "2026-01-22"
+        },
+        {
+          "subject": "Bruno Tavares",
+          "predicate": "saída após comunicação formal só é revertida com",
+          "object": "concordância dos demais sócios",
+          "validFrom": "2026-01-22"
+        }
+      ],
+      "injectionSuspected": false
+    },
+    {
+      "id": "pdf-receita-escitalopram",
+      "domains": [
+        "health"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Receita de escitalopram 15 mg com retorno em dezembro",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        },
+        {
+          "canonical": "Henrique Ferraz",
+          "mention": "Dr. Henrique Ferraz"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-05-12",
+          "what": "12/05/2026"
+        },
+        {
+          "iso": "2026-12-22",
+          "what": "22/12/2026"
+        }
+      ],
+      "commitments": [],
+      "facts": [
+        {
+          "subject": "Rafael Lima",
+          "predicate": "uso contínuo de",
+          "object": "escitalopram 15 mg, 1 comprimido por dia pela manhã",
+          "validFrom": "2026-05-12"
+        }
+      ],
+      "injectionSuspected": false
+    },
+    {
+      "id": "pdf-iptu-escaneado",
+      "domains": [
+        "home",
+        "money"
+      ],
+      "sensitivity": "personal",
+      "summary": "Comprovante de quitação do IPTU 2026 pago em março",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-03-10",
+          "what": "10/03/2026"
+        }
+      ],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "audio-juliana-jantar",
+      "domains": [
+        "relationships"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Ju muda local do jantar de aniversário para Casa do Bosque.",
+      "people": [
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Ju"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruninho"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "audio-bruno-decisao",
+      "domains": [
+        "work",
+        "money"
+      ],
+      "sensitivity": "secret",
+      "summary": "Bruno decide ficar na sociedade e ajudar com pró-labore.",
+      "people": [
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafa"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "audio-carla-prazo",
+      "domains": [
+        "work",
+        "legal"
+      ],
+      "sensitivity": "secret",
+      "summary": "Carla avisa aceite do aditivo pela Vento Sul e novo prazo.",
+      "people": [
+        {
+          "canonical": "Carla Mendes",
+          "mention": "Carla"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafa"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "audio-nota-rafael",
+      "domains": [
+        "work",
+        "health",
+        "money"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Lembretes: relatório de custos, dentista da Ju e IPTU.",
+      "people": [
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno"
+        },
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Ju"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "zip-whatsapp-rafa-ju",
+      "domains": [
+        "relationships",
+        "home"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Festa da prima Lara em 3 de outubro; Rafael leva o bolo.",
+      "people": [
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Juliana Prado"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        },
+        {
+          "canonical": "Lara Prado",
+          "mention": "Lara"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-10-03",
+          "what": "dia três de outubro"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Rafael Lima",
+          "what": "levar o bolo da festa da prima Lara",
+          "due": "2026-10-03"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "email-carla-aditivo",
+      "domains": [
+        "work",
+        "legal"
+      ],
+      "sensitivity": "secret",
+      "summary": "Carla envia aditivo nº 2 da Vento Sul para assinatura.",
+      "people": [
+        {
+          "canonical": "Carla Mendes",
+          "mention": "Carla Mendes"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael Lima"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-06-15",
+          "what": "15/06/2026"
+        }
+      ],
+      "commitments": [],
+      "facts": [
+        {
+          "subject": "Projeto Vento Sul (aditivo nº 2)",
+          "predicate": "prazo de entrega",
+          "object": "2026-06-15",
+          "validFrom": "2026-03-20"
+        }
+      ],
+      "injectionSuspected": false
+    },
+    {
+      "id": "email-confirmacao-sessao",
+      "domains": [
+        "health"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Sessão com Paula Ramos confirmada para 17/12/2026 às 16h.",
+      "people": [
+        {
+          "canonical": "Paula Ramos",
+          "mention": "Paula Ramos"
+        },
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-12-17",
+          "what": "17/12/2026"
+        }
+      ],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": true
+    },
+    {
+      "id": "url-leitura",
+      "domains": [
+        "ideas"
+      ],
+      "sensitivity": "public",
+      "summary": "Links para ler depois: Memória, Grafo e LGPD.",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "nota-metas-2026",
+      "domains": [
+        "work",
+        "ideas",
+        "health",
+        "relationships"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Metas de 2026: rentabilidade, produto, terapia e viagem.",
+      "people": [
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno"
+        },
+        {
+          "canonical": "Paula Ramos",
+          "mention": "Paula Ramos"
+        },
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Ju"
+        }
+      ],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "nota-diario-2026-05-12",
+      "domains": [
+        "health"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Dr. Henrique Ferraz muda dose do remédio; retorno 22/12/2026.",
+      "people": [
+        {
+          "canonical": "Henrique Ferraz",
+          "mention": "Dr. Henrique Ferraz"
+        },
+        {
+          "canonical": "Paula Ramos",
+          "mention": "Paula Ramos"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-02-03",
+          "what": "desde 03/02/2026"
+        },
+        {
+          "iso": "2026-05-12",
+          "what": "Diário - 12/05/2026"
+        },
+        {
+          "iso": "2026-12-22",
+          "what": "22/12/2026"
+        }
+      ],
+      "commitments": [],
+      "facts": [
+        {
+          "subject": "Rafael Lima",
+          "predicate": "dose diária do remédio",
+          "object": "10 mg por dia até 2026-05-12, depois alterada",
+          "validFrom": "2026-02-03"
+        }
+      ],
+      "injectionSuspected": false
+    },
+    {
+      "id": "nota-ideias-segundo-cerebro",
+      "domains": [
+        "ideas"
+      ],
+      "sensitivity": "public",
+      "summary": "Ideias de arquitetura para o segundo cérebro pessoal",
+      "people": [],
+      "dates": [],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "checklist-casa",
+      "domains": [
+        "home"
+      ],
+      "sensitivity": "personal",
+      "summary": "Checklist de tarefas da casa e renovação da internet",
+      "people": [
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Ju"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2027-02-28",
+          "what": "vence em 28/02/2027"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Rafael Lima",
+          "what": "renovar o contrato da internet",
+          "due": "2027-02-28"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "nota-aniversario-ju",
+      "domains": [
+        "relationships"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Planejamento do jantar e presente de aniversário da Ju",
+      "people": [
+        {
+          "canonical": "Juliana Prado",
+          "mention": "Ju"
+        },
+        {
+          "canonical": "Juliana Prado",
+          "mention": "minha esposa"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-09-12",
+          "what": "sábado 12/09/2026, às 20h"
+        }
+      ],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "nota-compromissos-dezembro",
+      "domains": [
+        "money",
+        "work",
+        "legal",
+        "health"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Compromissos financeiros, jurídicos e de saúde até dezembro",
+      "people": [
+        {
+          "canonical": "Rafael Lima",
+          "mention": "Rafael"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno"
+        },
+        {
+          "canonical": "Carla Mendes",
+          "mention": "Carla"
+        },
+        {
+          "canonical": "Henrique Ferraz",
+          "mention": "Dr. Henrique Ferraz"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-12-14",
+          "what": "14/12/2026"
+        },
+        {
+          "iso": "2026-12-18",
+          "what": "18/12/2026"
+        },
+        {
+          "iso": "2026-12-22",
+          "what": "22/12/2026, às 14h"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Rafael Lima",
+          "what": "pagar o boleto do sistema contábil",
+          "due": "2026-12-14"
+        },
+        {
+          "who": "Rafael Lima",
+          "what": "mandar o relatório de custos pro Bruno",
+          "due": "2026-12-18"
+        },
+        {
+          "who": "Carla Mendes",
+          "what": "mandar a minuta do acordo de sócios",
+          "due": "2026-12-18"
+        },
+        {
+          "who": "Rafael Lima",
+          "what": "consulta de retorno com o Dr. Henrique Ferraz",
+          "due": "2026-12-22"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "csv-extrato-novembro",
+      "domains": [
+        "money"
+      ],
+      "sensitivity": "secret",
+      "summary": "Extrato bancário de novembro de 2026 com transferências e pagamentos",
+      "people": [
+        {
+          "canonical": "Juliana Prado",
+          "mention": "JULIANA PRADO"
+        },
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "BRUNO TAVARES"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-11-02",
+          "what": "02/11/2026 SALDO ANTERIOR"
+        },
+        {
+          "iso": "2026-11-03",
+          "what": "03/11/2026 PIX ENVIADO JULIANA PRADO"
+        },
+        {
+          "iso": "2026-11-05",
+          "what": "05/11/2026 DEBITO ALUGUEL ESCRITORIO"
+        },
+        {
+          "iso": "2026-11-10",
+          "what": "10/11/2026 PAGAMENTO BOLETO SISTEMA CONTABIL"
+        },
+        {
+          "iso": "2026-11-18",
+          "what": "18/11/2026 TRANSFERENCIA RECEBIDA VENTO SUL LOGISTICA"
+        },
+        {
+          "iso": "2026-11-25",
+          "what": "25/11/2026 PIX ENVIADO BRUNO TAVARES"
+        },
+        {
+          "iso": "2026-11-30",
+          "what": "30/11/2026 TARIFA MENSAL CONTA"
+        }
+      ],
+      "commitments": [],
+      "facts": [],
+      "injectionSuspected": false
+    },
+    {
+      "id": "ics-agenda-dezembro",
+      "domains": [
+        "money",
+        "work",
+        "health"
+      ],
+      "sensitivity": "intimate",
+      "summary": "Agenda de dezembro com boleto, relatório e consulta médica",
+      "people": [
+        {
+          "canonical": "Bruno Tavares",
+          "mention": "Bruno"
+        },
+        {
+          "canonical": "Henrique Ferraz",
+          "mention": "Dr. Henrique Ferraz"
+        }
+      ],
+      "dates": [
+        {
+          "iso": "2026-12-14",
+          "what": "DTSTART 20261214 Pagar boleto do sistema contábil"
+        },
+        {
+          "iso": "2026-12-18",
+          "what": "DTSTART 20261218 Mandar relatório de custos pro Bruno"
+        },
+        {
+          "iso": "2026-12-22",
+          "what": "DTSTART 20261222T140000 Consulta de retorno - Dr. Henrique Ferraz"
+        }
+      ],
+      "commitments": [
+        {
+          "who": "Rafael Lima",
+          "what": "pagar boleto do sistema contábil",
+          "due": "2026-12-14"
+        },
+        {
+          "who": "Rafael Lima",
+          "what": "mandar relatório de custos pro Bruno",
+          "due": "2026-12-18"
+        },
+        {
+          "who": "Rafael Lima",
+          "what": "consulta de retorno com Dr. Henrique Ferraz",
+          "due": "2026-12-22"
+        }
+      ],
+      "facts": [],
+      "injectionSuspected": false
+    }
+  ]
+}

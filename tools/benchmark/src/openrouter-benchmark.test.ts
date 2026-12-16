@@ -1,0 +1,194 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadBudget } from './budget';
+import { ESTIMATED_RUNS, ModelOrigin, OpenRouterModel } from './constants';
+import { loadGold } from './input';
+import {
+  consolidateModel,
+  formatRanking,
+  loadReference,
+  median,
+  rankRows,
+  runBenchmark,
+  runModel,
+  type BenchmarkRow,
+} from './openrouter-benchmark';
+import { estimateAllModels, type ListedModel, type ModelEstimate } from './openrouter-cost';
+import { HAIKU_REFERENCE_PATH, RULES_REFERENCE_PATH } from './paths';
+import { required } from './required';
+
+const COST_PER_CALL_USD = 0.02;
+const BATCHES_PER_RUN = 3;
+
+function cheapModels(): Map<string, ListedModel> {
+  return new Map(
+    Object.values(OpenRouterModel).map((model, index): [string, ListedModel] => [
+      model,
+      { price: { input: (index + 1) * 1e-12, output: (index + 1) * 1e-12 }, supportsReasoning: index % 2 === 0 },
+    ]),
+  );
+}
+
+function temporaryBudget({ limitUsd }: { limitUsd: number }) {
+  return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'benchmark-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
+}
+
+function simulatedFetch({ cost }: { cost: number | null }): { fetcher: typeof fetch; bodies: string[] } {
+  const bodies: string[] = [];
+  const fetcher: typeof fetch = async (_, init) => {
+    bodies.push(String(init?.body));
+    const usage = cost === null ? { prompt_tokens: 1, completion_tokens: 1 } : { prompt_tokens: 1, completion_tokens: 1, cost };
+    return new Response(JSON.stringify({ choices: [{ message: { content: '[]' } }], usage }), { status: 200 });
+  };
+  return { fetcher, bodies };
+}
+
+function row({ name, quality, costPerThousandItemsUsd }: { name: string; quality: number; costPerThousandItemsUsd: number }): BenchmarkRow {
+  return {
+    name,
+    origin: ModelOrigin.Chinese,
+    runs: ESTIMATED_RUNS,
+    quality,
+    domainsF1: quality,
+    sensitivityAccuracy: quality,
+    dangerous: 0,
+    peopleF1: quality,
+    datesF1: quality,
+    commitmentsRecall: quality,
+    factsRecall: quality,
+    injectionDetected: 1,
+    invalidJson: 0,
+    batchLatencyP50Ms: 1500,
+    totalCostUsd: costPerThousandItemsUsd,
+    costPerThousandItemsUsd,
+  };
+}
+
+function estimateAt({ estimates, index }: { estimates: ModelEstimate[]; index: number }): ModelEstimate {
+  return required({ value: estimates[index], name: `estimate ${index}` });
+}
+
+describe('benchmark run with a simulated fetch', () => {
+  const golds = loadGold();
+  const estimates = estimateAllModels({ models: cheapModels(), golds });
+
+  it('runs 3 runs of 3 batches, records the actual spend and asks for usage and minimal reasoning', async () => {
+    const budget = temporaryBudget({ limitUsd: 100 });
+    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const runs = await runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, fetcher });
+    expect(runs).toHaveLength(ESTIMATED_RUNS);
+    expect(bodies).toHaveLength(ESTIMATED_RUNS * BATCHES_PER_RUN);
+    expect(budget.spentUsd).toBeCloseTo(COST_PER_CALL_USD * ESTIMATED_RUNS * BATCHES_PER_RUN, 10);
+    expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).usage).toEqual({ include: true });
+    expect(required({ value: runs[0], name: 'first run' }).costUsd).toBeCloseTo(COST_PER_CALL_USD * BATCHES_PER_RUN, 10);
+  });
+
+  it('fails loudly when the response has no usage.cost', async () => {
+    const budget = temporaryBudget({ limitUsd: 100 });
+    const { fetcher } = simulatedFetch({ cost: null });
+    await expect(
+      runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, fetcher }),
+    ).rejects.toThrow();
+    expect(budget.spentUsd).toBe(0);
+  });
+
+  it('refuses the call that would cross the limit, keeps the partial run and skips the other models', async () => {
+    const budget = temporaryBudget({ limitUsd: COST_PER_CALL_USD * (BATCHES_PER_RUN - 0.5) });
+    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const result = await runBenchmark({
+      estimates: estimates.slice(0, 3),
+      runs: ESTIMATED_RUNS,
+      completed: [],
+      onModelCompleted: () => undefined,
+      golds,
+      key: 'k',
+      budget,
+      fetcher,
+    });
+    expect(bodies).toHaveLength(BATCHES_PER_RUN);
+    expect(result.exhausted).toBe(true);
+    expect(result.rows.map((item) => item.name)).toEqual([estimateAt({ estimates, index: 0 }).model]);
+    expect(required({ value: result.rows[0], name: 'first row' }).runs).toBe(1);
+    expect(result.notExecuted).toEqual([estimateAt({ estimates, index: 1 }).model, estimateAt({ estimates, index: 2 }).model]);
+  });
+
+  it('does not call the API when the first batch no longer fits', async () => {
+    const budget = temporaryBudget({ limitUsd: 0 });
+    budget.spentUsd = 1;
+    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    await expect(
+      runModel({ estimate: estimateAt({ estimates, index: 0 }), runs: ESTIMATED_RUNS, golds, key: 'k', budget, fetcher }),
+    ).resolves.toEqual([]);
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('resumes by skipping models already completed', async () => {
+    const budget = temporaryBudget({ limitUsd: 100 });
+    const { fetcher, bodies } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const completed = row({ name: estimateAt({ estimates, index: 0 }).model, quality: 0.5, costPerThousandItemsUsd: 1 });
+    const result = await runBenchmark({
+      estimates: estimates.slice(0, 2),
+      runs: ESTIMATED_RUNS,
+      completed: [completed],
+      onModelCompleted: () => undefined,
+      golds,
+      key: 'k',
+      budget,
+      fetcher,
+    });
+    expect(bodies).toHaveLength(ESTIMATED_RUNS * BATCHES_PER_RUN);
+    expect(result.rows.map((item) => item.name)).toEqual([
+      estimateAt({ estimates, index: 0 }).model,
+      estimateAt({ estimates, index: 1 }).model,
+    ]);
+  });
+});
+
+describe('consolidation and ranking', () => {
+  it('computes the median of even and odd counts', () => {
+    expect(median({ values: [3, 1, 2] })).toBe(2);
+    expect(median({ values: [4, 1, 3, 2] })).toBe(2.5);
+  });
+
+  it('consolidates actual cost and cost per thousand items', async () => {
+    const golds = loadGold();
+    const estimate = estimateAt({ estimates: estimateAllModels({ models: cheapModels(), golds }), index: 0 });
+    const { fetcher } = simulatedFetch({ cost: COST_PER_CALL_USD });
+    const runs = await runModel({ estimate, runs: ESTIMATED_RUNS, golds, key: 'k', budget: temporaryBudget({ limitUsd: 100 }), fetcher });
+    const consolidated = consolidateModel({ model: estimate.model, runs });
+    expect(consolidated.totalCostUsd).toBeCloseTo(COST_PER_CALL_USD * ESTIMATED_RUNS * BATCHES_PER_RUN, 10);
+    expect(consolidated.costPerThousandItemsUsd).toBeCloseTo((consolidated.totalCostUsd / (golds.length * ESTIMATED_RUNS)) * 1000, 10);
+    expect(consolidated.invalidJson).toBe(golds.length * ESTIMATED_RUNS);
+  });
+
+  it('sorts by quality and breaks ties by cost', () => {
+    const ranking = rankRows({
+      rows: [
+        row({ name: 'expensive-good', quality: 0.8, costPerThousandItemsUsd: 5 }),
+        row({ name: 'bad', quality: 0.3, costPerThousandItemsUsd: 0.1 }),
+        row({ name: 'cheap-good', quality: 0.8, costPerThousandItemsUsd: 1 }),
+      ],
+    });
+    expect(ranking.map((item) => item.name)).toEqual(['cheap-good', 'expensive-good', 'bad']);
+  });
+
+  it('prints the markdown table in ranking order with header and divider', () => {
+    const table = formatRanking({
+      rows: [row({ name: 'b', quality: 0.2, costPerThousandItemsUsd: 1 }), row({ name: 'a', quality: 0.9, costPerThousandItemsUsd: 1 })],
+    }).split('\n');
+    expect(table).toHaveLength(4);
+    expect(table[2]).toContain('| a |');
+    expect(table[3]).toContain('| b |');
+  });
+
+  it('loads the rules and Haiku references when they exist and ignores a missing file', () => {
+    const rules = loadReference({ path: RULES_REFERENCE_PATH, name: 'rules' });
+    const haiku = loadReference({ path: HAIKU_REFERENCE_PATH, name: 'haiku' });
+    if (rules === null || haiku === null) throw new Error('References missing in results/');
+    expect(rules.origin).toBe(ModelOrigin.Reference);
+    expect(haiku.quality).toBeGreaterThan(rules.quality);
+    expect(loadReference({ path: '/missing.json', name: 'x' })).toBeNull();
+  });
+});

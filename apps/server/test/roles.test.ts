@@ -1,0 +1,98 @@
+import { AgentRole, Tool } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { callTool, obtainToken, toolContent } from './client';
+import { SOURCES } from './seed';
+
+async function callAs({ role, name, args }: { role: AgentRole; name: string; args: Record<string, unknown> }): Promise<unknown> {
+  const token = await obtainToken({ role });
+  return toolContent(await callTool({ token: token.access_token, name, args }));
+}
+
+type Entity = { name: string } | null;
+type Profile = { entity: Entity; currentFacts: { object: string }[]; openCommitments: { description: string }[] };
+type Commitment = { description: string };
+type Fact = { id: number; object: string; validTo: string | null };
+type PendingItem = { itemId: string };
+
+describe('scope per role at query time', () => {
+  it('mentor does not read a fact from a secret legal source', async () => {
+    const result = await callAs({ role: AgentRole.Mentor, name: Tool.Search, args: { terms: ['lawyer'] } });
+    expect(result).toEqual([]);
+  });
+
+  it('legal reads the secret fact of its own domain', async () => {
+    const result = (await callAs({ role: AgentRole.Legal, name: Tool.Search, args: { terms: ['lawyer'] } })) as {
+      sourceId: string;
+      text: string;
+    }[];
+    expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id && row.text.includes('lawyer'))).toBe(true);
+  });
+
+  it('owner reads the secret fact of any domain', async () => {
+    const result = (await callAs({ role: AgentRole.Owner, name: Tool.Search, args: { terms: ['lawyer'] } })) as { sourceId: string }[];
+    expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id)).toBe(true);
+  });
+
+  it('mentor does not see a secret entity and the profile comes back empty', async () => {
+    const profile = (await callAs({ role: AgentRole.Mentor, name: Tool.Person, args: { name: 'Carla Mendes' } })) as Profile;
+    expect(profile).toEqual({ entity: null, currentFacts: [], openCommitments: [] });
+  });
+
+  it('legal sees the lawyer profile with a current fact and an open commitment', async () => {
+    const profile = (await callAs({ role: AgentRole.Legal, name: Tool.Person, args: { name: 'Carla Mendes' } })) as Profile;
+    expect(profile.entity?.name).toBe('Carla Mendes');
+    expect(profile.currentFacts.map((fact) => fact.object)).toEqual(['Rafael Lima']);
+    expect(profile.openCommitments.map((commitment) => commitment.description)).toEqual(['Review the lease agreement']);
+  });
+
+  it('legal does not see a health entity', async () => {
+    const profile = (await callAs({ role: AgentRole.Legal, name: Tool.Person, args: { name: 'Henrique Ferraz' } })) as Profile;
+    expect(profile.entity).toBeNull();
+  });
+
+  it('mentor does not see a secret partner entity', async () => {
+    const profile = (await callAs({ role: AgentRole.Mentor, name: Tool.Person, args: { name: 'Bruno Tavares' } })) as Profile;
+    expect(profile.entity).toBeNull();
+  });
+
+  it('mentor sees the health timeline, with the old dose closed', async () => {
+    const timeline = (await callAs({ role: AgentRole.Mentor, name: Tool.Timeline, args: { entity: 'Henrique Ferraz' } })) as {
+      facts: Fact[];
+    };
+    expect(timeline.facts.map((fact) => ({ id: fact.id, object: fact.object, validTo: fact.validTo }))).toEqual([
+      { id: 3, object: '10 mg', validTo: '2026-05-12' },
+      { id: 4, object: '15 mg', validTo: null },
+    ]);
+  });
+
+  it('mentor does not receive the secret legal commitment among the open ones', async () => {
+    const commitments = (await callAs({ role: AgentRole.Mentor, name: Tool.OpenCommitments, args: {} })) as Commitment[];
+    const descriptions = commitments.map((commitment) => commitment.description);
+    expect(descriptions).toContain('Send the Vento Sul report');
+    expect(descriptions).toContain('Return appointment');
+    expect(descriptions).not.toContain('Review the lease agreement');
+  });
+
+  it('chief of staff receives neither the health nor the legal commitment', async () => {
+    const commitments = (await callAs({ role: AgentRole.ChiefOfStaff, name: Tool.OpenCommitments, args: {} })) as Commitment[];
+    expect(commitments.map((commitment) => commitment.description)).toEqual(['Send the Vento Sul report']);
+  });
+
+  it('mentor does not receive the secret legal source from the queue', async () => {
+    const pending = (await callAs({ role: AgentRole.Mentor, name: Tool.PendingEnrichment, args: {} })) as PendingItem[];
+    const items = pending.map((item) => item.itemId);
+    expect(items).toContain(SOURCES.rafaelWork.id);
+    expect(items).not.toContain(SOURCES.carlaLegal.id);
+  });
+
+  it('content role sees no source of the seed', async () => {
+    const result = await callAs({ role: AgentRole.Content, name: Tool.Search, args: { terms: ['Rafael'] } });
+    expect(result).toEqual([]);
+  });
+
+  it('mentor cannot forget a secret legal source', async () => {
+    const token = await obtainToken({ role: AgentRole.Mentor });
+    const response = await callTool({ token: token.access_token, name: Tool.Forget, args: { sourceId: SOURCES.carlaLegal.id } });
+    expect(response.result?.isError).toBe(true);
+  });
+});

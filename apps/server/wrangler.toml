@@ -1,0 +1,19 @@
+name = "akasha-local"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+RESOURCE_URL = "http://localhost:8787/mcp"
+ISSUER_ORIGIN = "http://localhost:8787"
+JEV_LANGUAGE = "pt-BR"
+
+[[d1_databases]]
+binding = "DATABASE"
+database_name = "akasha-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "00000000000000000000000000000000"

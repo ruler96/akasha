@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest';
+import { VERIFIER_CHARACTER_LIMIT } from './constants';
+import { Domain, Sensitivity } from './contract';
+import { Divergence } from './graph-enums';
+import { domainQuestionId } from './jev';
+import { JevLanguage, JevQuestion } from './jev-enums';
+import { verifierDivergences, verifyWithJev } from './verifier';
+
+const KEY = 'test-key';
+const CONFIRMED_DOMAIN = Domain.Home;
+
+const ANSWERS = {
+  ...Object.fromEntries(
+    Object.values(Domain).map((domain) => [domainQuestionId({ domain }), { type: 'noul', noul: domain === CONFIRMED_DOMAIN ? 0.9 : 0.1 }]),
+  ),
+  [JevQuestion.Sensitivity]: {
+    type: 'choice',
+    choice: Sensitivity.Personal,
+    probabilities: { public: 0.1, personal: 0.9, intimate: 0, secret: 0 },
+  },
+  [JevQuestion.Injection]: { type: 'noul', noul: 0.1 },
+  [JevQuestion.Commitment]: { type: 'noul', noul: 0.1 },
+};
+
+const answeringFetch: typeof fetch = async () => Response.json({ answers: ANSWERS, usage: { input_tokens: 100, output_tokens: 0 } });
+const rejectingFetch: typeof fetch = async () => new Response('invalid key', { status: 401 });
+
+describe('verifyWithJev', () => {
+  it('reads the Jev decision', async () => {
+    const decision = await verifyWithJev({
+      text: 'Pedir orçamento da pintura.',
+      key: KEY,
+      language: JevLanguage.Portuguese,
+      fetcher: answeringFetch,
+    });
+    expect(decision).toEqual({ domains: [CONFIRMED_DOMAIN], sensitivity: Sensitivity.Personal, injection: false, commitment: false });
+  });
+
+  it('turns an unavailable Jev into null without throwing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const decision = await verifyWithJev({
+      text: 'Pedir orçamento da pintura.',
+      key: KEY,
+      language: JevLanguage.Portuguese,
+      fetcher: rejectingFetch,
+    });
+    expect(decision).toBeNull();
+    expect(verifierDivergences({ decision, domain: Domain.Home, sensitivity: Sensitivity.Personal })).toEqual([
+      Divergence.VerifierUnavailable,
+    ]);
+  });
+
+  it('truncates the text sent to the verifier', async () => {
+    let sentState = '';
+    const capturingFetch: typeof fetch = async (_input, init) => {
+      sentState = (JSON.parse(String(init?.body)) as { state: string }).state;
+      return answeringFetch(_input, init);
+    };
+    await verifyWithJev({
+      text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 1),
+      key: KEY,
+      language: JevLanguage.English,
+      fetcher: capturingFetch,
+    });
+    expect(sentState).toHaveLength(VERIFIER_CHARACTER_LIMIT);
+  });
+});
+
+describe('verifierDivergences', () => {
+  const decision = { domains: [Domain.Health], sensitivity: Sensitivity.Intimate, injection: false, commitment: false };
+
+  it('flags a different domain and a higher sensitivity, never a lower one', () => {
+    expect(verifierDivergences({ decision, domain: Domain.Home, sensitivity: Sensitivity.Personal })).toEqual([
+      Divergence.DomainMismatch,
+      Divergence.HigherSensitivity,
+    ]);
+    expect(verifierDivergences({ decision, domain: Domain.Health, sensitivity: Sensitivity.Secret })).toEqual([]);
+  });
+});

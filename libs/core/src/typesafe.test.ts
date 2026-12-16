@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { TYPESAFE_SYSTEM_ONE_URL } from './constants';
+import { buildJevBody } from './jev';
+import { JevLanguage, JevQuestion } from './jev-enums';
+import { estimateJevCostUsd, jevCostUsd, parseJevResponse, runJev } from './typesafe';
+
+const JEV_RESPONSE = JSON.stringify({
+  model: 'jev-1.14.0',
+  answers: { [JevQuestion.Injection]: { type: 'noul', noul: 0.02 } },
+  usage: { input_tokens: 1_000_000, output_tokens: 40 },
+});
+
+describe('Jev cost', () => {
+  it('charges input only, at US$ 0.042 per million', () => {
+    expect(jevCostUsd({ inputTokens: 1_000_000 })).toBeCloseTo(0.042, 10);
+    expect(jevCostUsd({ inputTokens: 2000 })).toBeCloseTo(0.000084, 10);
+  });
+
+  it('estimates a positive cost from the body', () => {
+    expect(estimateJevCostUsd({ body: buildJevBody({ text: 'oi', language: JevLanguage.Portuguese }) })).toBeGreaterThan(0);
+  });
+});
+
+describe('parseJevResponse', () => {
+  it('extracts answers, input tokens and the computed cost', () => {
+    const response = parseJevResponse({ json: JEV_RESPONSE, durationMs: 12 });
+    expect(response.answers[JevQuestion.Injection]).toEqual({ type: 'noul', noul: 0.02 });
+    expect(response.inputTokens).toBe(1_000_000);
+    expect(response.costUsd).toBeCloseTo(0.042, 10);
+    expect(response.durationMs).toBe(12);
+  });
+
+  it('fails loudly without usage', () => {
+    expect(() => parseJevResponse({ json: JSON.stringify({ answers: {} }), durationMs: 1 })).toThrow();
+  });
+});
+
+describe('runJev with an injected fetch', () => {
+  const body = buildJevBody({ text: 'text', language: JevLanguage.English });
+
+  it('posts the body with the bearer key to the System One endpoint', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      calls.push({ url: String(input), init: init as RequestInit });
+      return new Response(JEV_RESPONSE, { status: 200 });
+    };
+    await runJev({ body, key: 'ts-test', fetcher });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe('Bearer ts-test');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(JSON.parse(JSON.stringify(body)));
+  });
+
+  it('propagates the HTTP error with status and body', async () => {
+    const fetcher: typeof fetch = async () => new Response('{"error":"rate"}', { status: 429 });
+    await expect(runJev({ body, key: 'k', fetcher })).rejects.toThrow('429');
+  });
+});

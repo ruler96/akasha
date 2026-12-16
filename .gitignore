@@ -1,0 +1,15 @@
+node_modules/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars
+*.sqlite
+*.db
+coverage/
+.DS_Store
+.superpowers/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.codex/config.local.toml
+.claude/worktrees/

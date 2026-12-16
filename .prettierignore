@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+.superpowers
+*.md
+*.mdx
+*.yml
+*.yaml
+*.sql
+.agents/skills
+.claude/worktrees
+tools/benchmark/results
+tools/benchmark/fixtures

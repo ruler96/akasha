@@ -1,0 +1,29 @@
+# Architecture Decision Records
+
+An ADR records one architecturally significant decision: the context that forced it, the option chosen, the options rejected and why, and the conditions under which it should be reopened. ADRs are short, immutable once accepted, and written from [`_template.md`](_template.md).
+
+## Numbering
+
+- File name: `NNNN-kebab-slug.md`, four digits, assigned in order of creation.
+- Numbers are never reused and never renumbered.
+- The index lists every record in number order, with the title, status and date the record states.
+- A decision is changed by writing a new ADR and marking the old one `Superseded by [NNNN](NNNN-slug.md)`. The old file stays in place.
+
+## Status lifecycle
+
+- `Proposed`: written, not yet confirmed by the owner or pending a spike.
+- `Accepted`: confirmed; the code follows it.
+- `Superseded by [NNNN](NNNN-slug.md)`: replaced; kept for history.
+
+A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any other change of substance requires a new ADR. A change to authentication, owner isolation or storage always needs one.
+
+## Index
+
+| Number | Title | Status | Date |
+|--------|-------|--------|------|
+| [0001](0001-harness-single-source-in-agents.md) | The harness has one source under .agents and a thin adapter per tool | Accepted | 2026-12-16 |
+| [0002](0002-client-ais-classify-the-server-validates.md) | Client AIs classify, the server validates | Accepted | 2026-12-16 |
+| [0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md) | The Jev verifier only flags, and rules hold a raise-only sensitivity floor | Accepted | 2026-12-16 |
+| [0004](0004-one-durable-object-sqlite-database-per-owner.md) | One Durable Object SQLite database per owner behind a D1 directory | Accepted | 2026-12-16 |
+| [0005](0005-invite-only-sign-up-with-passkeys-and-no-email.md) | Invite-only sign-up with passkeys, no email and no passwords | Accepted | 2026-12-16 |
+| [0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md) | OAuth 2.1 with PKCE S256, resource binding and rotating tokens | Accepted | 2026-12-16 |

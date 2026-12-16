@@ -1,0 +1,27 @@
+{
+  "name": "@akasha/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "migrate": "wrangler d1 migrations apply akasha-local --local",
+    "typecheck": "tsc --noEmit",
+    "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
+    "token:local": "tsx scripts/token-local.ts"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*",
+    "@cloudflare/workers-oauth-provider": "1.4.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.37.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.9.0",
+    "@cloudflare/workers-types": "5.20261214.1",
+    "@types/node": "24.19.2",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5",
+    "wrangler": "4.175.0"
+  }
+}
