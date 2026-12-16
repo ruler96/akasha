@@ -215,7 +215,7 @@ export async function exchangeCode({
 }): Promise<Response> {
   return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
     method: 'POST',
-    headers: FORM_HEADERS,
+    headers: { ...FORM_HEADERS, 'cf-connecting-ip': nextClientAddress() },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
       code,
@@ -230,7 +230,7 @@ export async function exchangeCode({
 export async function refreshToken({ clientId, refreshToken: token }: { clientId: string; refreshToken: string }): Promise<Response> {
   return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
     method: 'POST',
-    headers: FORM_HEADERS,
+    headers: { ...FORM_HEADERS, 'cf-connecting-ip': nextClientAddress() },
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token, client_id: clientId }).toString(),
   });
 }
@@ -326,3 +326,12 @@ export function toolError(response: ProtocolResponse): string | null {
 }
 
 export const BASIC_INTAKE = { sourceType: MediaType.Note, title: 'Test', model: 'test' };
+
+export function postTokenForm({ address, form }: { address: string | null; form: Record<string, string> }): Promise<Response> {
+  const addressHeader: Record<string, string> = address === null ? {} : { 'cf-connecting-ip': address };
+  return SELF.fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+    method: 'POST',
+    headers: { ...FORM_HEADERS, ...addressHeader },
+    body: new URLSearchParams(form).toString(),
+  });
+}

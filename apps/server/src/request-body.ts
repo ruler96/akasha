@@ -25,23 +25,21 @@ export async function readJsonBody<Schema extends z.ZodType>({
 async function readChunks({
   reader,
   maxBytes,
-  received,
-  chunks,
 }: {
   reader: ReadableStreamDefaultReader<Uint8Array>;
   maxBytes: number;
-  received: number;
-  chunks: Uint8Array[];
 }): Promise<Uint8Array[] | null> {
-  const chunk = await reader.read();
-  if (chunk.done) return chunks;
-  const total = received + chunk.value.byteLength;
-  if (total > maxBytes) {
-    await reader.cancel();
-    return null;
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+    received += chunk.value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(chunk.value);
   }
-  chunks.push(chunk.value);
-  return readChunks({ reader, maxBytes, received: total, chunks });
+  return chunks;
 }
 
 function declaresLengthAboveCap({ request, maxBytes }: { request: Request; maxBytes: number }): boolean {
@@ -54,7 +52,7 @@ function declaresLengthAboveCap({ request, maxBytes }: { request: Request; maxBy
 export async function boundedRequestOf({ request, maxBytes }: { request: Request; maxBytes: number }): Promise<Request | null> {
   if (request.body === null) return request;
   if (declaresLengthAboveCap({ request, maxBytes })) return null;
-  const chunks = await readChunks({ reader: request.body.getReader(), maxBytes, received: 0, chunks: [] });
+  const chunks = await readChunks({ reader: request.body.getReader(), maxBytes });
   if (chunks === null) return null;
   const body = new ReadableStream<Uint8Array>({
     start(controller) {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CLIENT_NAME_MAX_LENGTH, REDIRECT_URIS_MAX_COUNT } from '../src/constants';
-import { CALLBACK_ADDRESS, nextClientAddress, postRegistration } from './client';
+import { CALLBACK_ADDRESS, nextClientAddress, postRegistration, postTokenForm } from './client';
 
 const STATUS_CREATED = 201;
 const STATUS_BAD_REQUEST = 400;
 const STATUS_TOO_MANY_REQUESTS = 429;
 const RATE_LIMIT_ATTEMPTS = 40;
+const TOKEN_RATE_LIMIT_ATTEMPTS = 140;
 
 describe('dynamic client registration limits', () => {
   it('limits the registrations of one address and leaves other addresses alone', async () => {
@@ -37,5 +38,22 @@ describe('dynamic client registration limits', () => {
     const refused = await postRegistration({ overrides: { redirect_uris: uris(REDIRECT_URIS_MAX_COUNT + 1) } });
     expect(accepted.status).toBe(STATUS_CREATED);
     expect(refused.status).toBe(STATUS_BAD_REQUEST);
+  });
+});
+
+describe('token endpoint limits', () => {
+  const bogusRefresh = { grant_type: 'refresh_token', refresh_token: 'owner:grant:forged', client_id: 'nobody' };
+
+  it('limits the token requests of one address and leaves other addresses alone', async () => {
+    const address = nextClientAddress();
+    const statuses = await Promise.all(
+      Array.from({ length: TOKEN_RATE_LIMIT_ATTEMPTS }, async () => (await postTokenForm({ address, form: bogusRefresh })).status),
+    );
+    expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
+    expect((await postTokenForm({ address: nextClientAddress(), form: bogusRefresh })).status).not.toBe(STATUS_TOO_MANY_REQUESTS);
+  });
+
+  it('refuses a token request without a client address', async () => {
+    expect((await postTokenForm({ address: null, form: bogusRefresh })).status).toBe(STATUS_TOO_MANY_REQUESTS);
   });
 });

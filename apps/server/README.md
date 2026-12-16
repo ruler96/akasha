@@ -26,7 +26,7 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
-| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` request and on `POST /register` |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` request, on `POST /register` and on `POST /token` |
 | `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
 
 The production ids (`database_id`, KV `id`) are all-zero placeholders until the operator fills them.

@@ -14,6 +14,7 @@ import {
 import { primaryOwner } from './owners';
 
 const STATUS_FORBIDDEN = 403;
+const STATUS_BAD_REQUEST = 400;
 const STRANGER_HOST = 'stranger.example';
 const STRANGER_REDIRECT = `https://${STRANGER_HOST}/callback`;
 const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -21,6 +22,7 @@ const CLAUDE_OTHER_PATH = 'https://claude.ai/some/other/path';
 const CLAUDE_CALLBACK_WITH_QUERY = `${CLAUDE_CALLBACK}?next=elsewhere`;
 const LOOPBACK_REDIRECTS = ['http://[::1]:53682/any/path', 'http://localhost:8123/cb', 'http://127.0.0.1:9/'];
 const INSECURE_LOOPBACK_LOOK_ALIKE = 'https://localhost/cb';
+const CLAUDE_CALLBACK_WITH_USER_INFO = 'https://someone@claude.ai/api/mcp/auth_callback';
 
 async function urlFor({ redirectUri }: { redirectUri: string }): Promise<string> {
   const registration = await postRegistration({ overrides: { redirect_uris: [redirectUri] } });
@@ -86,6 +88,13 @@ describe('a host alone is not trust', () => {
       expect(confirmed.status).toBe(200);
     },
   );
+});
+
+describe('user info in a redirect URI', () => {
+  it('cannot even be registered, so it never reaches the trusted list', async () => {
+    const registration = await postRegistration({ overrides: { redirect_uris: [CLAUDE_CALLBACK_WITH_USER_INFO] } });
+    expect(registration.status).toBe(STATUS_BAD_REQUEST);
+  });
 });
 
 describe('consent for a redirect URI that is not trusted', () => {

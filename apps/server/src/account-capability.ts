@@ -105,6 +105,7 @@ export class AccountCapability extends RpcTarget {
     await this.#revokeGrantsFrom({ cursor: undefined });
     const isDeleted = await deletePasskey({ directory, ownerId, credentialId: match.credentialId });
     if (!isDeleted) return PasskeyRevocation.LastPasskey;
+    await this.#revokeGrantsFrom({ cursor: undefined });
     return PasskeyRevocation.Revoked;
   }
 }

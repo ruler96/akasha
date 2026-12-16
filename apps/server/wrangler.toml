@@ -42,6 +42,11 @@ namespace_id = "1003"
 simple = { limit = 10, period = 60 }
 
 [[ratelimits]]
+name = "TOKEN_LIMITER"
+namespace_id = "1005"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
 name = "MCP_LIMITER"
 namespace_id = "1004"
 simple = { limit = 120, period = 60 }
@@ -59,13 +64,13 @@ TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.
 
 [[env.production.d1_databases]]
 binding = "DIRECTORY"
-database_name = "akasha"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_name = "akasha-directory"
+database_id = "da2b2c74-b01d-48f3-8cdd-f43e15a87b83"
 migrations_dir = "migrations"
 
 [[env.production.kv_namespaces]]
 binding = "OAUTH_KV"
-id = "00000000000000000000000000000000"
+id = "96877220b8344d3c9c9a1c9b769c0973"
 
 [[env.production.durable_objects.bindings]]
 name = "BRAIN"
@@ -77,20 +82,25 @@ new_sqlite_classes = ["BrainStore"]
 
 [[env.production.ratelimits]]
 name = "INVITE_LIMITER"
-namespace_id = "1001"
+namespace_id = "7301"
 simple = { limit = 10, period = 60 }
 
 [[env.production.ratelimits]]
 name = "AUTHORIZE_LIMITER"
-namespace_id = "1002"
+namespace_id = "7302"
 simple = { limit = 20, period = 60 }
 
 [[env.production.ratelimits]]
 name = "REGISTER_LIMITER"
-namespace_id = "1003"
+namespace_id = "7303"
 simple = { limit = 10, period = 60 }
 
 [[env.production.ratelimits]]
+name = "TOKEN_LIMITER"
+namespace_id = "7305"
+simple = { limit = 60, period = 60 }
+
+[[env.production.ratelimits]]
 name = "MCP_LIMITER"
-namespace_id = "1004"
+namespace_id = "7304"
 simple = { limit = 120, period = 60 }

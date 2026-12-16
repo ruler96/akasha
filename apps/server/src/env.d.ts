@@ -6,6 +6,7 @@ declare namespace Cloudflare {
     INVITE_LIMITER: RateLimit;
     AUTHORIZE_LIMITER: RateLimit;
     REGISTER_LIMITER: RateLimit;
+    TOKEN_LIMITER: RateLimit;
     MCP_LIMITER: RateLimit;
     TYPESAFE_API_KEY?: string;
     PUBLIC_ORIGIN: string;

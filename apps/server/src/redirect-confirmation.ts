@@ -13,7 +13,10 @@ function addressOf({ redirectUri }: { redirectUri: URL }): string {
 }
 
 function trustedAddressesOf({ env }: { env: Cloudflare.Env }): string[] {
-  return env.TRUSTED_REDIRECT_URIS.split(URI_SEPARATOR).map((redirectUri) => addressOf({ redirectUri: new URL(redirectUri.trim()) }));
+  return env.TRUSTED_REDIRECT_URIS.split(URI_SEPARATOR)
+    .map((redirectUri) => redirectUri.trim())
+    .filter((redirectUri) => redirectUri.length > 0)
+    .map((redirectUri) => addressOf({ redirectUri: new URL(redirectUri) }));
 }
 
 function isLoopbackRedirect({ redirectUri }: { redirectUri: URL }): boolean {
@@ -25,7 +28,8 @@ export function isTrustedRedirectUri({ env, redirectUri }: { env: Cloudflare.Env
   const parsed = new URL(redirectUri);
   if (isLoopbackRedirect({ redirectUri: parsed })) return true;
   const hasNoQueryOrFragment = parsed.search === '' && parsed.hash === '';
-  return hasNoQueryOrFragment && trustedAddressesOf({ env }).includes(addressOf({ redirectUri: parsed }));
+  const hasNoUserInfo = parsed.username === '' && parsed.password === '';
+  return hasNoQueryOrFragment && hasNoUserInfo && trustedAddressesOf({ env }).includes(addressOf({ redirectUri: parsed }));
 }
 
 // NB ADR 0007: an app whose redirect URI is not trusted is approved only when the person typed its host; the typed host is bound into the sign-in challenge.
