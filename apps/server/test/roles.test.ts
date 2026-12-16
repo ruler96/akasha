@@ -1,7 +1,7 @@
 import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent } from './client';
-import { withBrain } from './brain';
+import { queryBrain, withBrain } from './brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
@@ -118,6 +118,12 @@ describe('scope per role at query time', () => {
   it('mentor cannot forget a secret legal source', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const response = await callTool({ token: token.access_token, name: Tool.Forget, args: { sourceId: SOURCES.carlaLegal.id } });
-    expect(response.result?.isError).toBe(true);
+    expect(JSON.stringify(response)).toContain('not found');
+    const remaining = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT id FROM sources WHERE id = ?',
+      params: [SOURCES.carlaLegal.id],
+    });
+    expect(remaining).toHaveLength(1);
   });
 });

@@ -66,6 +66,12 @@ flowchart LR
 
 Every request carries an OAuth token that lasts 15 minutes and names one person and one role. Only the routing module can open a brain, and only the brain the token names. [Architecture](docs/architecture.md) · [decisions](docs/adr/README.md).
 
+## 🔐 Privacy
+
+- 🛰️ **One outbound call.** When `TYPESAFE_API_KEY` is set, the first 90,000 characters of every text you remember are sent to [TypeSafe](https://typesafe.ai) so the Jev verifier can check the classification. Nothing else leaves the server.
+- 🔕 **Opt out by leaving the key unset.** Verification is switched off, nothing is sent, and every memory carries `verifier_unavailable`. The rules floor still applies.
+- 🧾 **No content in logs or audit.** The verifier answer only flags; it never rewrites a memory.
+
 ## 🚀 Get started
 
 akasha is **invite-only**. Ask the person who runs your akasha for an invite link, open it, and create a passkey: no password, no email.

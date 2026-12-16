@@ -6,20 +6,20 @@ akasha does not pull anything by itself. Every input arrives through a client AI
 
 1. The operator sends you an invite link. Open it, type your name and create a passkey (Touch ID, Face ID, a security key or your password manager). The page then shows the MCP address of your akasha with a copy button.
 2. In your AI app add a custom connector (MCP server) with that address.
-3. The app opens a sign-in page. The app name there is whatever the app declared about itself, so only continue if you started this from your own AI app, and check the address after "akasha sends access to". Sign in with your passkey and pick the role this app gets (no role is preselected; the page describes each one):
-   - `owner` reads and writes every domain up to `secret`, and is the only role that can use the account tools below.
+3. The app opens a sign-in page. The app name there is whatever the app declared about itself, so only continue if you started this from your own AI app, and check the address after "Returns to". If that address is not one of the known AI apps, the page asks you to type it before the passkey button works. Sign in with your passkey and pick the role this app gets (no role is preselected; the page describes each one):
+   - `owner` reads and writes every domain up to `secret`, and is the only role that can use the owner tools below (the account tools plus `forget`, `correct_fact` and `merge_entities`).
    - `mentor`, `legal`, `finance`, `health`, `content` and `chief_of_staff` see only their own slice of domains and sensitivities.
      Give each app the narrowest role it needs; the role is fixed for that connection and the app cannot widen it.
-4. Access tokens last 15 minutes and refresh for 7 days. To cut an app off, use an owner connection and call `list_connections`, then `revoke_connection` with the `grantId`. To cut off everything, ask the operator to suspend your account.
+4. Access tokens last 15 minutes and refresh for 7 days. To cut an app off, use an owner connection and call `list_connections`, then `revoke_connection` with the `grantId`. To cut off everything, ask the operator to suspend your account. A refresh token works once: if one is ever presented a second time, that whole connection is cut off and the app signs in again.
 
-To add a passkey, or if you lose every one, ask the operator for a re-enroll invite; it expires in 15 minutes. There is no password and no e-mail reset. `list_passkeys` and `revoke_passkey` manage them, and the last passkey cannot be revoked.
+To add a passkey, or if you lose every one, ask the operator for a re-enroll invite; it expires in 15 minutes. There is no password and no e-mail reset. `list_passkeys` and `revoke_passkey` manage them, and the last passkey cannot be revoked. Revoking a passkey also cuts off every connected app, which then signs in again. A re-enroll link lets whoever holds it add a passkey to your account, so send it only over a channel you trust and check `list_passkeys` afterwards.
 
 ## Flow
 
 1. The AI receives the material from the owner and reads all of it.
 2. One `remember` call per item.
 3. The server raises the sensitivity when the text calls for it (never lowers it), flags suspected injection and deduplicates by text hash inside the exact domain and sensitivity (the same text in another scope is a separate source).
-4. With `classification`: facts enter as `proposed` with `origin_model = model`, unknown people become new entities in the same transaction (the mention becomes an alias; an ambiguous mention resolves to the entity of the same scope, then the highest visible sensitivity, then the lowest id), dates become evidence, commitments enter open and the item leaves the queue. Without `classification`: the item stays pending in the queue.
+4. With `classification`: facts enter as `proposed` with `origin_model = model`, unknown people become new entities in the same transaction (the mention becomes an alias; a person is matched only inside the same domain and sensitivity, so the same name in another scope becomes a separate entity), dates become evidence, commitments enter open and the item leaves the queue. Without `classification`: the item stays pending in the queue.
 5. The Jev verifier compares the proposed domain and sensitivity with its own reading and records only the disagreements (`domain_mismatch`, `higher_sensitivity`, `verifier_unavailable`).
 6. The owner reviews proposed facts with `review_fact`.
 
@@ -47,8 +47,6 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 | `timeline`           | `entity`, `limit?`                  | Facts of an entity in order of validity                   |
 | `person`             | `name`, `limit?`                    | Current facts and open commitments of a person or company |
 | `open_commitments`   | `entity?`, `until?`, `limit?`       | Open commitments due from 30 days ago                     |
-| `forget`             | `sourceId`                          | Deletes a source and everything derived from it           |
-| `correct_fact`       | `factId`, `newObject`, `validFrom`  | Replaces an accepted, current fact from a date            |
 | `pending_enrichment` | `limit?`                            | Items still waiting for a classification                  |
 | `submit_enrichment`  | `itemId`, `classification`, `model` | Sends proposed facts for a queue item                     |
 | `review_fact`        | `factId`, `verdict`                 | Accepts or rejects a proposed fact                        |
@@ -62,8 +60,10 @@ Owner role only:
 | `list_passkeys`     | none                                   | Passkeys: credential id prefix, creation and last use                           |
 | `revoke_passkey`    | `credentialIdPrefix`                   | Removes a passkey; the last one is refused                                      |
 | `merge_entities`    | `fromEntityId`, `intoEntityId`         | Moves aliases, facts, commitments, evidence and edges into one entity           |
+| `forget`            | `sourceId`                             | Deletes a source and everything derived from it                                 |
+| `correct_fact`      | `factId`, `newObject`, `validFrom`     | Replaces an accepted, current fact from a date                                  |
 
-`forget` also deletes the people and aliases that only that source introduced. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
+`forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 
 Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction.
 

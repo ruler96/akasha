@@ -2,9 +2,11 @@
 
 Step-by-step procedures a person follows by hand, kept in the repository beside the configuration they describe.
 
-Every runbook step has an expected result and an `If it fails` line. Agents never run a runbook, except `set-up-for-development` and the read-only steps of `open-source`.
+Every runbook step has an expected result and an `If it fails` line. Agents never run a runbook, except `set-up-for-development`, the read-only steps of `open-source`, and `self-host-with-an-agent` and `deploy` when the owner asks.
 
 ## Runbooks
 
 - [Set up akasha for development](set-up-for-development.md): an agent takes a machine from nothing to a green local gate, behind a one-line prompt.
 - [Open source](open-source.md): the pre-flight over the whole history before the repository goes public, and the settings to turn on after the flip, with the dated run log.
+- [Self-host akasha with an agent](self-host-with-an-agent.md): an agent takes an owner's Cloudflare account from nothing to a live server with the first invite.
+- [Deploy](deploy.md): the routine deploy, its live checks, the rollback, and creating or re-enrolling invites.

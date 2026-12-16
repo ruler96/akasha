@@ -31,7 +31,7 @@ function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): s
   return new URL(redirectUri).hostname;
 }
 
-// NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props.
+// NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner.
 export class AccountCapability extends RpcTarget {
   readonly #context: AccountContext;
 
@@ -54,6 +54,14 @@ export class AccountCapability extends RpcTarget {
   async #grants(): Promise<GrantSummary[]> {
     const { items } = await this.#context.helpers.listUserGrants(this.#context.ownerId, { limit: CONNECTIONS_LIMIT });
     return items;
+  }
+
+  async #revokeGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<void> {
+    const { helpers, ownerId } = this.#context;
+    const { items, cursor: nextCursor } = await helpers.listUserGrants(ownerId, { limit: CONNECTIONS_LIMIT, cursor });
+    await Promise.all(items.map((grant) => helpers.revokeGrant(grant.id, ownerId)));
+    if (nextCursor === undefined) return;
+    await this.#revokeGrantsFrom({ cursor: nextCursor });
   }
 
   async listConnections(): Promise<Connection[]> {
@@ -94,6 +102,7 @@ export class AccountCapability extends RpcTarget {
     if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
     const isDeleted = await deletePasskey({ directory, ownerId, credentialId: match.credentialId });
     if (!isDeleted) return PasskeyRevocation.LastPasskey;
+    await this.#revokeGrantsFrom({ cursor: undefined });
     return PasskeyRevocation.Revoked;
   }
 }

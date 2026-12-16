@@ -12,9 +12,10 @@ import { createApplication } from '../src/index';
 import {
   authorizationCode,
   authorizationUrl,
+  browserHeaders,
   callProtocol,
   exchangeCode,
-  browserHeaders,
+  fetchFromNewAddress,
   generateVerifierPair,
   listTools,
   obtainToken,
@@ -50,15 +51,19 @@ describe('owner authorization', () => {
 
   it('refuses an authorization request without PKCE S256 and issues no code', async () => {
     const clientId = await registerClient();
-    const response = await SELF.fetch(authorizationUrl({ clientId, challenge: null, resource: RESOURCE_ADDRESS }), { redirect: 'manual' });
+    const response = await fetchFromNewAddress({
+      url: authorizationUrl({ clientId, challenge: null, resource: RESOURCE_ADDRESS }),
+      init: { redirect: 'manual' },
+    });
     expect(response.headers.get('Location')).toContain('error=invalid_request');
   });
 
   it('refuses an authorization request for another resource', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
-    const response = await SELF.fetch(authorizationUrl({ clientId, challenge, resource: 'https://other.example/mcp' }), {
-      redirect: 'manual',
+    const response = await fetchFromNewAddress({
+      url: authorizationUrl({ clientId, challenge, resource: 'https://other.example/mcp' }),
+      init: { redirect: 'manual' },
     });
     expect(response.headers.get('Location')).toContain('error=invalid_target');
   });
@@ -108,7 +113,7 @@ describe('owner authorization', () => {
     expect(await response.text()).toContain('not bound to the configured resource');
   });
 
-  it('refresh rotates the token and refuses the generation from two rotations ago', async () => {
+  it('refresh rotates the token and refuses a generation that was already used', async () => {
     const initial = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const firstRefresh = await refreshToken({ clientId: initial.clientId, refreshToken: initial.refresh_token });
     expect(firstRefresh.status).toBe(200);
@@ -118,7 +123,7 @@ describe('owner authorization', () => {
     expect(secondRefresh.status).toBe(200);
     const old = await refreshToken({ clientId: initial.clientId, refreshToken: initial.refresh_token });
     expect(old.status).toBe(STATUS_BAD_REQUEST);
-    expect(await old.text()).toContain('Invalid refresh token');
+    expect(await old.text()).toContain('Refresh token already used');
   });
 
   it('the grant of a connection lives for seven days', async () => {
@@ -169,7 +174,7 @@ describe('owner authorization', () => {
   it('the authorization page lists every role, including owner', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
-    const response = await SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }));
+    const response = await fetchFromNewAddress({ url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }) });
     const page = await response.text();
     Object.values(AgentRole).forEach((role) => expect(page).toContain(`<option value="${role}"`));
   });

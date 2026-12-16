@@ -4,6 +4,6 @@ export type RoleContext = {
   role: AgentRole;
   clientId: string;
   database: SqlDatabase;
-  typesafeKey: string;
+  typesafeKey: string | null;
   jevLanguage: JevLanguage;
 };

@@ -1,6 +1,5 @@
-import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { authorizationUrl, generateVerifierPair, registerClient, RESOURCE_ADDRESS } from './client';
+import { authorizationUrl, fetchFromNewAddress, generateVerifierPair, registerClient, RESOURCE_ADDRESS } from './client';
 import { inviteUrl, seedOpenInvite } from './invite-client';
 
 const NONCE_PATTERN = /nonce-[A-Za-z0-9_-]+/g;
@@ -12,8 +11,8 @@ function headersOf({ response }: { response: Response }): [string, string][] {
 }
 
 async function expectHeadLikeGet({ url, status }: { url: string; status: number }): Promise<void> {
-  const get = await SELF.fetch(url);
-  const head = await SELF.fetch(url, { method: 'HEAD' });
+  const get = await fetchFromNewAddress({ url });
+  const head = await fetchFromNewAddress({ url, init: { method: 'HEAD' } });
   expect(get.status).toBe(status);
   expect(head.status).toBe(status);
   expect(headersOf({ response: head })).toEqual(headersOf({ response: get }));

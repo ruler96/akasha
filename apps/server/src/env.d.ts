@@ -7,8 +7,9 @@ declare namespace Cloudflare {
     AUTHORIZE_LIMITER: RateLimit;
     REGISTER_LIMITER: RateLimit;
     MCP_LIMITER: RateLimit;
-    TYPESAFE_API_KEY: string;
+    TYPESAFE_API_KEY?: string;
     PUBLIC_ORIGIN: string;
     JEV_LANGUAGE: string;
+    TRUSTED_REDIRECT_HOSTS: string;
   }
 }

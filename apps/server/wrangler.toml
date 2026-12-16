@@ -6,6 +6,7 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 [vars]
 PUBLIC_ORIGIN = "http://localhost:8787"
 JEV_LANGUAGE = "pt-BR"
+TRUSTED_REDIRECT_HOSTS = "claude.ai,claude.com,grok.com,x.ai,localhost,127.0.0.1"
 
 [[d1_databases]]
 binding = "DIRECTORY"
@@ -54,6 +55,7 @@ routes = [{ pattern = "akasha.dhyegocalota.com.br", custom_domain = true }]
 [env.production.vars]
 PUBLIC_ORIGIN = "https://akasha.dhyegocalota.com.br"
 JEV_LANGUAGE = "pt-BR"
+TRUSTED_REDIRECT_HOSTS = "claude.ai,claude.com,grok.com,x.ai,localhost,127.0.0.1"
 
 [[env.production.d1_databases]]
 binding = "DIRECTORY"

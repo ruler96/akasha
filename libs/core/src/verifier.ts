@@ -13,10 +13,11 @@ export async function verifyWithJev({
   fetcher,
 }: {
   text: string;
-  key: string;
+  key: string | null;
   language: JevLanguage;
   fetcher?: typeof fetch;
 }): Promise<JevDecision | null> {
+  if (key === null) return null;
   try {
     const body = buildJevBody({ text: text.slice(0, VERIFIER_CHARACTER_LIMIT), language });
     const { answers } = await runJev({ body, key, fetcher });

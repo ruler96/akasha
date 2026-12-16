@@ -15,7 +15,7 @@ describe('pickEntity', () => {
     expect(pickEntity({ candidates: [], scope: null })).toBeNull();
   });
 
-  it('prefers the entity in the scope of the current intake', () => {
+  it('picks only an entity in the exact scope of the current intake', () => {
     const picked = pickEntity({
       candidates: [HOME_INTIMATE, WORK_PERSONAL],
       scope: { domain: Domain.Work, sensitivity: Sensitivity.Personal },
@@ -23,7 +23,20 @@ describe('pickEntity', () => {
     expect(picked).toEqual({ entityId: 7, name: 'Ana', kind: 'person' });
   });
 
-  it('otherwise takes the highest sensitivity, then the lowest id', () => {
+  it('returns null when no candidate is in the exact scope', () => {
+    const otherDomain = pickEntity({
+      candidates: [HOME_INTIMATE, WORK_PERSONAL],
+      scope: { domain: Domain.Ideas, sensitivity: Sensitivity.Personal },
+    });
+    const otherSensitivity = pickEntity({
+      candidates: [WORK_PERSONAL],
+      scope: { domain: Domain.Work, sensitivity: Sensitivity.Public },
+    });
+    expect(otherDomain).toBeNull();
+    expect(otherSensitivity).toBeNull();
+  });
+
+  it('without a scope takes the highest sensitivity, then the lowest id', () => {
     expect(pickEntity({ candidates: [WORK_PERSONAL, HOME_INTIMATE], scope: null })?.entityId).toBe(5);
     expect(pickEntity({ candidates: [HOME_INTIMATE, HEALTH_INTIMATE, WORK_PERSONAL], scope: null })?.entityId).toBe(3);
   });

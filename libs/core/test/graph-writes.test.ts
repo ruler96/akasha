@@ -317,14 +317,48 @@ describe('erasure of entities', () => {
     expect(await count({ table: 'entity_aliases' })).toBe(0);
   });
 
-  it('keeps an entity another source still references, with its aliases', async () => {
+  async function seedReferencedEntity(): Promise<number> {
     await seedSources({ database, sources: [HEALTH_SOURCE] });
     const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     await seedFact({ database, entityId, predicate: 'sees', object: 'Dr. Henrique', validFrom: '2026-01-01', source: HEALTH_SOURCE });
+    return entityId;
+  }
+
+  async function seedAliasOfOtherSource({ entityId, alias }: { entityId: number; alias: string }): Promise<void> {
+    await database.run({
+      sql: "INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?)",
+      params: [alias.toLowerCase(), alias, entityId, HEALTH_SOURCE.id],
+    });
+  }
+
+  it('keeps an entity another source still references but erases the aliases of the forgotten source', async () => {
+    await seedReferencedEntity();
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await count({ table: 'entities' })).toBe(1);
-    expect(await count({ table: 'entity_aliases' })).toBe(2);
+    expect(await count({ table: 'entity_aliases' })).toBe(0);
     await database.transaction(forgetSourceStatements({ sourceId: HEALTH_SOURCE.id }));
+    expect(await count({ table: 'entities' })).toBe(0);
+  });
+
+  it('renames a still referenced entity to the oldest alias another source gave it', async () => {
+    const entityId = await seedReferencedEntity();
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Gama' });
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await database.all({ sql: 'SELECT canonical_name AS name FROM entities', params: [] })).toEqual([{ name: 'Mari Beta' }]);
+  });
+
+  it('keeps the canonical name when no alias of another source survives', async () => {
+    await seedReferencedEntity();
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await database.all({ sql: 'SELECT canonical_name AS name FROM entities', params: [] })).toEqual([{ name: 'Maria Souza' }]);
+  });
+
+  it('deletes an unreferenced entity together with the aliases other sources gave it', async () => {
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await count({ table: 'entities' })).toBe(0);
     expect(await count({ table: 'entity_aliases' })).toBe(0);
   });

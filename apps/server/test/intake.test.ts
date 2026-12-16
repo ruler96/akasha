@@ -27,7 +27,7 @@ async function remember({ role = AgentRole.Mentor, args }: { role?: AgentRole; a
 }
 
 describe('intake by the client AI', () => {
-  it('with a classification, stores proposed facts with the model, reuses a known person and completes the queue', async () => {
+  it('with a classification, stores proposed facts with the model, creates the person in the scope of the intake and completes the queue', async () => {
     const response = await remember({
       args: {
         text: MOVE_TEXT,
@@ -46,7 +46,10 @@ describe('intake by the client AI', () => {
       'SELECT status, origin_model AS origin, subject_entity_id AS subject, source_id AS source FROM facts WHERE predicate = ?',
       ['lives_in'],
     );
-    expect(facts).toEqual([{ status: 'proposed', origin: CLAUDE_MODEL, subject: 1, source: registration.sourceId }]);
+    const [created] = await queryDatabase("SELECT id FROM entities WHERE canonical_name = 'Rafael Lima' AND domain = 'home'");
+    const createdId = Number(created?.id);
+    expect(createdId).not.toBe(1);
+    expect(facts).toEqual([{ status: 'proposed', origin: CLAUDE_MODEL, subject: createdId, source: registration.sourceId }]);
     const source = await queryDatabase(
       'SELECT media_type AS type, title, occurred_at AS occurredAt, url, intake_model AS model FROM sources WHERE id = ?',
       [registration.sourceId],
@@ -66,13 +69,15 @@ describe('intake by the client AI', () => {
       'SELECT owner_entity_id AS owner, due_date AS dueDate, status FROM commitments WHERE source_id = ?',
       [registration.sourceId],
     );
-    expect(commitments).toEqual([{ owner: 1, dueDate: '2026-12-19', status: 'open' }]);
+    expect(commitments).toEqual([{ owner: createdId, dueDate: '2026-12-19', status: 'open' }]);
     const dates = await queryDatabase("SELECT iso_date AS date FROM evidence WHERE source_id = ? AND kind = 'date'", [
       registration.sourceId,
     ]);
     expect(dates).toEqual([{ date: '2026-12-19' }]);
-    const duplicates = await queryDatabase("SELECT COUNT(*) AS total FROM entities WHERE canonical_name LIKE 'Rafael%'");
-    expect(duplicates).toEqual([{ total: 1 }]);
+    const seeded = await queryDatabase('SELECT COUNT(*) AS total FROM facts WHERE subject_entity_id = 1 AND source_id = ?', [
+      registration.sourceId,
+    ]);
+    expect(seeded).toEqual([{ total: 0 }]);
   });
 
   it('without a classification, the item stays pending', async () => {
@@ -109,7 +114,7 @@ describe('intake by the client AI', () => {
     expect(fact).toEqual([{ subject: entities[0]?.id, status: 'proposed' }]);
     const reused = { ...classification, facts: [{ ...classification.facts[0], predicate: 'moved_to', object: 'Apartment 12' }] };
     await remember({
-      args: { text: 'Maria moved into her new apartment.', domain: Domain.Home, sensitivity: Sensitivity.Personal, classification: reused },
+      args: { text: 'Maria moved into her new apartment.', domain: Domain.Work, sensitivity: Sensitivity.Personal, classification: reused },
     });
     const total = await queryDatabase("SELECT COUNT(*) AS total FROM entities WHERE canonical_name LIKE 'Maria%'");
     expect(total).toEqual([{ total: 1 }]);

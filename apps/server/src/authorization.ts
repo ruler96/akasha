@@ -9,12 +9,13 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE } from './constants';
+import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 import { findPasskey, recordPasskeyUse } from './directory';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
+import { isRedirectConfirmed, isTrustedRedirectHost } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
@@ -22,8 +23,13 @@ import { sha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
 import type { TokenProps } from './token-props';
 
-const SIGN_IN_BODY_SCHEMA = z.object({ role: z.enum(AgentRole), response: authenticationResponseSchema });
-const OPTIONS_BODY_SCHEMA = z.object({ role: z.enum(AgentRole) });
+const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
+const SIGN_IN_BODY_SCHEMA = z.object({
+  role: z.enum(AgentRole),
+  confirmedHost: confirmedHostSchema,
+  response: authenticationResponseSchema,
+});
+const OPTIONS_BODY_SCHEMA = z.object({ role: z.enum(AgentRole), confirmedHost: confirmedHostSchema });
 const REFUSED_BODY = { error: 'refused' };
 const INVALID_REQUEST_TEXT = 'Invalid request: requires PKCE S256 and the resource of this server.';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
@@ -33,6 +39,8 @@ const NOT_FOUND_TEXT = 'Not found';
 const NO_ROLE_VALUE = '';
 const NO_ROLE_SUMMARY = 'Choose a role to see what this app can read and write.';
 const UNVERIFIED_APP_WARNING = 'Unverified app — only continue if you started this from your own AI app.';
+const UNKNOWN_HOST_WARNING =
+  'This app is not on the list of known AI apps. Check that you started this from your own app before you confirm.';
 const LOOPBACK_WARNING = 'This address is an app on this device. Any program on this device could be listening there.';
 
 type AuthorizationContext = {
@@ -56,9 +64,19 @@ function parsableRequestOf({ request }: { request: Request }): Request {
   return new Request(url, { method: HttpMethod.Get });
 }
 
-function bindingOf({ authRequest, role }: { authRequest: AuthRequest; role: AgentRole }): Promise<string> {
+function bindingOf({
+  authRequest,
+  role,
+  confirmedHost,
+}: {
+  authRequest: AuthRequest;
+  role: AgentRole;
+  confirmedHost: string | undefined;
+}): Promise<string> {
   const { clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope } = authRequest;
-  return sha256Hex({ text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope, role]) });
+  return sha256Hex({
+    text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope, role, confirmedHost]),
+  });
 }
 
 function roleSummaryOf({ role }: { role: AgentRole }): string {
@@ -74,16 +92,25 @@ function roleOptionsOf(): string {
   return [placeholder, ...options].join('');
 }
 
+function hostConfirmationOf({ redirectHost }: { redirectHost: string }): string {
+  const escapedHost = escapeHtml({ text: redirectHost });
+  return `<p class="warning">${UNKNOWN_HOST_WARNING}</p>
+<label for="confirmedHost">Type <code>${escapedHost}</code> to confirm where access is sent</label>
+<input id="confirmedHost" name="confirmedHost" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${HOST_MAX_LENGTH}" required>`;
+}
+
 async function signInPage({
+  env,
   helpers,
   authRequest,
   resource,
-}: Pick<AuthorizationContext, 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
+}: Pick<AuthorizationContext, 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
   const client = await helpers.lookupClient(authRequest.clientId);
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const consent = await helpers.describeConsent(authRequest);
-  const verifiedDomainRow =
-    consent.clientDomain === undefined ? '' : `<dt>Verified domain</dt><dd>${escapeHtml({ text: consent.clientDomain })}</dd>`;
+  const isTrustedHost = isTrustedRedirectHost({ env, redirectHost: consent.redirectHost });
+  const hostConfirmation = isTrustedHost ? '' : hostConfirmationOf({ redirectHost: consent.redirectHost });
+  const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
   return pageResponse({
     title: 'Sign in to akasha',
@@ -92,16 +119,16 @@ async function signInPage({
 <dl>
 <dt>App name (self-declared)</dt><dd>${escapeHtml({ text: consent.clientName })}</dd>
 <dt>Client ID</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
-${verifiedDomainRow}
 <dt>Resource</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
 </dl>
-<p>After you approve, akasha sends access to: <strong class="redirect-host">${escapeHtml({ text: consent.redirectHost })}</strong></p>
+<p>Returns to <strong class="redirect-host">${escapeHtml({ text: consent.redirectHost })}</strong></p>
 ${loopbackNotice}
-<form id="passkey-form" data-options-url="${AUTHORIZE_OPTIONS_ROUTE}" data-submit-url="${AUTHORIZE_ROUTE}">
+<form id="passkey-form" data-options-url="${AUTHORIZE_OPTIONS_ROUTE}" data-submit-url="${AUTHORIZE_ROUTE}" data-redirect-host="${escapeHtml({ text: consent.redirectHost.toLowerCase() })}">
 <label for="role">Role for this app</label>
 <select id="role" name="role" required>${roleOptionsOf()}</select>
 <p id="role-summary">${NO_ROLE_SUMMARY}</p>
-<button type="submit">Sign in with your passkey</button>
+${hostConfirmation}
+<button type="submit"${submitState}>Sign in with your passkey</button>
 </form>
 <p id="status" role="alert"></p>`,
     script: SIGN_IN_PAGE_SCRIPT,
@@ -109,16 +136,18 @@ ${loopbackNotice}
   });
 }
 
-async function respondWithOptions({ request, env, authRequest }: AuthorizationContext): Promise<Response> {
+async function respondWithOptions({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
+  const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
+  if (!isConfirmed) return refusal();
   const options = await createAuthenticationOptions({ env });
   await saveChallenge({
     env,
     challenge: options.challenge,
     details: {
       kind: ChallengeKind.Authentication,
-      binding: await bindingOf({ authRequest, role: body.role }),
+      binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
       ownerId: null,
       displayName: null,
     },
@@ -126,17 +155,19 @@ async function respondWithOptions({ request, env, authRequest }: AuthorizationCo
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
-// NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request and the chosen role, so an assertion for one request or role cannot complete another.
+// NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
 async function respondWithSignIn({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
+  const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
+  if (!isConfirmed) return refusal();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return refusal();
   const record = await consumeChallenge({
     env,
     challenge,
     kind: ChallengeKind.Authentication,
-    binding: await bindingOf({ authRequest, role: body.role }),
+    binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
   });
   if (record === null) return refusal();
   const passkey = await findPasskey({ directory: env.DIRECTORY, credentialId: body.response.id });
@@ -166,8 +197,9 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
   return jsonResponse({ body: { redirectTo }, status: HttpStatus.Ok });
 }
 
-async function admitPost({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
-  if (!isSameOrigin({ request, env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
+async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
+  const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, env });
+  if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
   if (await isRateLimited({ limiter: env.AUTHORIZE_LIMITER, request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
@@ -197,10 +229,8 @@ export async function handleAuthorization({
   options: OAuthProviderOptions<Cloudflare.Env>;
   resource: string;
 }): Promise<Response> {
-  if (request.method === HttpMethod.Post) {
-    const rejection = await admitPost({ request, env });
-    if (rejection !== null) return rejection;
-  }
+  const rejection = await admitRequest({ request, env });
+  if (rejection !== null) return rejection;
   const helpers = getOAuthApi(options, env);
   try {
     const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));

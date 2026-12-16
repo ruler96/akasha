@@ -7,8 +7,6 @@ import { primaryOwner } from './owners';
 import { INJECTION_PHRASE, INJECTION_SOURCE_ID } from './seed';
 
 const EXPECTED_TOOLS = [
-  'correct_fact',
-  'forget',
   'open_commitments',
   'pending_enrichment',
   'person',

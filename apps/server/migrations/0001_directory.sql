@@ -36,3 +36,12 @@ CREATE TABLE IF NOT EXISTS challenges (
 );
 
 CREATE INDEX IF NOT EXISTS challenges_by_expiry ON challenges (expires_at);
+
+CREATE TABLE IF NOT EXISTS spent_refresh_tokens (
+  token_hash TEXT PRIMARY KEY,
+  grant_id TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  spent_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS spent_refresh_tokens_by_time ON spent_refresh_tokens (spent_at);

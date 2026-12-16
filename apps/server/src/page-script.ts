@@ -68,18 +68,27 @@ copyButton.addEventListener('click', async () => {
 const SIGN_IN_SCRIPT = String.raw`
 const roleSelect = form.elements.role;
 const roleSummary = document.getElementById('role-summary');
+const confirmedHost = form.elements.confirmedHost;
+const submitButton = form.querySelector('button[type="submit"]');
 roleSelect.addEventListener('change', () => {
   roleSummary.textContent = roleSelect.selectedOptions[0].dataset.summary;
 });
+if (confirmedHost) {
+  confirmedHost.addEventListener('input', () => {
+    submitButton.disabled = confirmedHost.value.trim().toLowerCase() !== form.dataset.redirectHost;
+  });
+}
+const typedHost = () => (confirmedHost ? confirmedHost.value : undefined);
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   status.textContent = '';
   try {
-    const options = await postJson(form.dataset.optionsUrl + window.location.search, { role: roleSelect.value });
+    const options = await postJson(form.dataset.optionsUrl + window.location.search, { role: roleSelect.value, confirmedHost: typedHost() });
     options.challenge = decode(options.challenge);
     const asserted = await navigator.credentials.get({ publicKey: options });
     const result = await postJson(form.dataset.submitUrl + window.location.search, {
       role: roleSelect.value,
+      confirmedHost: typedHost(),
       response: {
         id: asserted.id,
         rawId: encode(asserted.rawId),

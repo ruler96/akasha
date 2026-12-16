@@ -4,14 +4,10 @@ import {
   auditStatement,
   AuditedTable,
   completeQueueStatement,
-  correctFactStatements,
   DEFAULT_LIMIT,
   Domain,
   EnrichmentStatus,
-  entityNameStatement,
-  factIndexText,
   FactStatus,
-  forgetSourceStatements,
   intakeStatements,
   MediaType,
   proposedFactsStatements,
@@ -20,7 +16,6 @@ import {
   roleCanSee,
   roleFactStatement,
   roleQueueItemStatement,
-  roleSourceStatement,
   segmentsOf,
   Sensitivity,
   sourceByHashStatement,
@@ -32,45 +27,21 @@ import {
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
+import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
-import {
-  IDENTIFIER_MAX_LENGTH,
-  MAX_RESULTS_LIMIT,
-  MODEL_MAX_LENGTH,
-  OWNER_CORRECTION_ORIGIN,
-  STATEMENT_MAX_LENGTH,
-  TEXT_MAX_LENGTH,
-  TITLE_MAX_LENGTH,
-  URL_MAX_LENGTH,
-} from './constants';
+import { MAX_RESULTS_LIMIT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
+import type { FactRow } from './fact-row';
 import { classificationStatements } from './intake';
-import { classificationSchema, intakeClassificationSchema } from './schemas';
+import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
 import { nowInstant } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
-const identifierSchema = z.string().min(1).max(IDENTIFIER_MAX_LENGTH);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
-const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity };
 type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity };
-type FactRow = {
-  id: number;
-  predicate: string;
-  object: string;
-  validFrom: string;
-  validTo: string | null;
-  status: FactStatus;
-  sourceId: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  entityId: number;
-  supersededBy: number | null;
-};
 
 export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
   const { database, role } = context;
@@ -139,82 +110,6 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
         }),
       ]);
       return simpleResult({ content: { sourceId, alreadyRegistered: false, sensitivity, injectionSuspected, divergences } });
-    },
-  );
-
-  server.registerTool(
-    Tool.Forget,
-    {
-      description: "Deletes a source and everything derived from it (facts, commitments, excerpts, queue), if it is in the role's scope.",
-      inputSchema: z.object({ sourceId: identifierSchema }),
-      annotations: DESTRUCTIVE_ANNOTATIONS,
-    },
-    async ({ sourceId }) => {
-      const source = await database.first<SourceRow>(roleSourceStatement({ role, sourceId }));
-      if (source === null) throw new Error('Source not found in this scope');
-      await database.transaction([
-        ...forgetSourceStatements({ sourceId }),
-        auditStatement({
-          role,
-          action: Tool.Forget,
-          table: AuditedTable.Sources,
-          target: sourceId,
-          detail: source.mediaType,
-          domain: source.domain,
-          sensitivity: source.sensitivity,
-          at: nowInstant(),
-        }),
-      ]);
-      return simpleResult({ content: { sourceId, forgotten: true } });
-    },
-  );
-
-  server.registerTool(
-    Tool.CorrectFact,
-    {
-      description: 'Replaces an accepted, current fact with a new value from a date. The old fact keeps its validity closed.',
-      inputSchema: z.object({
-        factId: z.number().int().positive(),
-        newObject: z.string().min(1).max(STATEMENT_MAX_LENGTH),
-        validFrom: z.iso.date(),
-      }),
-      annotations: WRITE_ANNOTATIONS,
-    },
-    async ({ factId, newObject, validFrom }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ role, factId }));
-      if (fact === null) throw new Error('Fact not found in this scope');
-      if (fact.status !== FactStatus.Accepted || fact.validTo !== null || fact.supersededBy !== null) {
-        throw new Error('Only accepted, current facts can be corrected');
-      }
-      if (validFrom <= fact.validFrom) throw new Error('The correction must start after the old fact');
-      const subject = await database.first<{ canonicalName: string }>(entityNameStatement({ entityId: fact.entityId }));
-      if (subject === null) throw new Error(`Entity does not exist: ${fact.entityId}`);
-      await database.transaction([
-        ...correctFactStatements({
-          oldFactId: factId,
-          entityId: fact.entityId,
-          predicate: fact.predicate,
-          newObject,
-          validFrom,
-          sourceId: fact.sourceId,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
-          originModel: OWNER_CORRECTION_ORIGIN,
-          status: FactStatus.Accepted,
-        }),
-        auditStatement({
-          role,
-          action: Tool.CorrectFact,
-          table: AuditedTable.Facts,
-          target: String(factId),
-          detail: FACT_CORRECTED_DETAIL,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          at: nowInstant(),
-        }),
-      ]);
-      return simpleResult({ content: { oldFactId: factId, effectiveFrom: validFrom } });
     },
   );
 

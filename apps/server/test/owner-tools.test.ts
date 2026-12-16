@@ -3,8 +3,10 @@ import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH } from '../src/constants';
 import { callProtocol, callTool, listTools, obtainToken, refreshToken, toolContent, toolError, toolText } from './client';
+import { queryBrain } from './brain';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
+import { SOURCES } from './seed';
 
 type Connection = {
   grantId: string;
@@ -16,7 +18,15 @@ type Connection = {
 };
 type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
-const OWNER_ONLY_TOOLS = [Tool.ListConnections, Tool.RevokeConnection, Tool.ListPasskeys, Tool.RevokePasskey, Tool.MergeEntities];
+const OWNER_ONLY_TOOLS = [
+  Tool.ListConnections,
+  Tool.RevokeConnection,
+  Tool.ListPasskeys,
+  Tool.RevokePasskey,
+  Tool.MergeEntities,
+  Tool.Forget,
+  Tool.CorrectFact,
+];
 const STATUS_UNAUTHORIZED = 401;
 const UNKNOWN_GRANT = 'grant-that-does-not-exist';
 
@@ -50,6 +60,31 @@ describe('owner-only tools', () => {
       params: { name: Tool.ListConnections, arguments: {} },
     });
     expect(await response.text()).toContain('not found');
+  });
+});
+
+describe('forget and correct_fact', () => {
+  it('are refused to every other role and change nothing', async () => {
+    const others = Object.values(AgentRole).filter((role) => role !== AgentRole.Owner);
+    for (const role of others) {
+      const token = (await obtainToken({ owner: primaryOwner(), role })).access_token;
+      const forgotten = await callTool({ token, name: Tool.Forget, args: { sourceId: SOURCES.rafaelWork.id } });
+      const corrected = await callTool({
+        token,
+        name: Tool.CorrectFact,
+        args: { factId: 1, newObject: 'Changed by another role', validFrom: '2026-03-01' },
+      });
+      expect(JSON.stringify(forgotten)).toContain('not found');
+      expect(JSON.stringify(corrected)).toContain('not found');
+    }
+    const sources = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT id FROM sources WHERE id = ?',
+      params: [SOURCES.rafaelWork.id],
+    });
+    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT valid_to AS validTo FROM facts WHERE id = 1', params: [] });
+    expect(sources).toHaveLength(1);
+    expect(facts).toEqual([{ validTo: null }]);
   });
 });
 
@@ -138,10 +173,44 @@ describe('list_passkeys and revoke_passkey', () => {
       await callTool({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: addedPrefix } }),
     );
     expect(revoked).toEqual({ credentialIdPrefix: addedPrefix, revoked: true });
+    const reconnected = await obtainToken({ owner: existing, role: AgentRole.Owner });
     const last = existing.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
-    const refused = await callTool({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: last } });
+    const refused = await callTool({ token: reconnected.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: last } });
     expect(toolError(refused)).toBe('The last passkey cannot be revoked');
-    expect(await passkeysOf({ token: session.access_token })).toHaveLength(1);
+    expect(await passkeysOf({ token: reconnected.access_token })).toHaveLength(1);
+  });
+
+  it('revoking a passkey revokes every grant of the owner so every connected app signs in again', async () => {
+    const existing = await createOwner();
+    const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
+    const { owner: added } = await enroll({ token, flaws: {} });
+    const session = await obtainToken({ owner: existing, role: AgentRole.Owner });
+    const mentor = await obtainToken({ owner: existing, role: AgentRole.Mentor });
+    const bystander = await obtainToken({ owner: await createOwner(), role: AgentRole.Owner });
+    const addedPrefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    const revoked = toolContent(
+      await callTool({ token: session.access_token, name: Tool.RevokePasskey, args: { credentialIdPrefix: addedPrefix } }),
+    );
+    expect(revoked).toEqual({ credentialIdPrefix: addedPrefix, revoked: true });
+    for (const issued of [session, mentor]) {
+      expect((await callProtocol({ token: issued.access_token, method: 'tools/list', params: {} })).status).toBe(STATUS_UNAUTHORIZED);
+      expect((await refreshToken({ clientId: issued.clientId, refreshToken: issued.refresh_token })).status).toBe(400);
+    }
+    expect((await callProtocol({ token: bystander.access_token, method: 'tools/list', params: {} })).status).toBe(200);
+  });
+
+  it('keeps every grant when the passkey is unknown or is the last one', async () => {
+    const owner = await ownerToken();
+    const mentor = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    const last = primaryOwner().authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    await callTool({ token: owner.accessToken, name: Tool.RevokePasskey, args: { credentialIdPrefix: last } });
+    await callTool({
+      token: owner.accessToken,
+      name: Tool.RevokePasskey,
+      args: { credentialIdPrefix: 'x'.repeat(CREDENTIAL_ID_PREFIX_LENGTH) },
+    });
+    expect((await callProtocol({ token: owner.accessToken, method: 'tools/list', params: {} })).status).toBe(200);
+    expect((await callProtocol({ token: mentor.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 
   it('does not revoke a passkey of another owner or an unknown prefix', async () => {

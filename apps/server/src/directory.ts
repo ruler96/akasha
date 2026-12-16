@@ -167,3 +167,32 @@ export async function redeemInvite({
   const consumed = results[statements.length - 1];
   return consumed !== undefined && consumed.meta.changes === SINGLE_CHANGE;
 }
+
+export async function claimRefreshToken({
+  directory,
+  tokenHash,
+  grantId,
+  ownerId,
+  at,
+  spentBefore,
+}: {
+  directory: D1Database;
+  tokenHash: string;
+  grantId: string;
+  ownerId: string;
+  at: string;
+  spentBefore: string;
+}): Promise<boolean> {
+  const results = await directory.batch([
+    directory.prepare('DELETE FROM spent_refresh_tokens WHERE spent_at <= ?').bind(spentBefore),
+    directory
+      .prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
+      .bind(tokenHash, grantId, ownerId, at),
+  ]);
+  const insertion = results[1];
+  return insertion !== undefined && insertion.meta.changes === SINGLE_CHANGE;
+}
+
+export async function releaseRefreshToken({ directory, tokenHash }: { directory: D1Database; tokenHash: string }): Promise<void> {
+  await directory.prepare('DELETE FROM spent_refresh_tokens WHERE token_hash = ?').bind(tokenHash).run();
+}

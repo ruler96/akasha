@@ -81,15 +81,17 @@ export function authorizationUrl({
   clientId,
   challenge,
   resource,
+  redirectUri = CALLBACK_ADDRESS,
 }: {
   clientId: string;
   challenge: string | null;
   resource: string | null;
+  redirectUri?: string;
 }): string {
   const parameters = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
-    redirect_uri: CALLBACK_ADDRESS,
+    redirect_uri: redirectUri,
     state: 'test-state',
     scope: '',
   });
@@ -106,6 +108,10 @@ export function nextClientAddress(): string {
   return `203.0.${Math.floor(addressCounter / ADDRESS_BLOCK_SIZE) % ADDRESS_BLOCK_SIZE}.${addressCounter % ADDRESS_BLOCK_SIZE}`;
 }
 
+export function fetchFromNewAddress({ url, init = {} }: { url: string; init?: RequestInit }): Promise<Response> {
+  return SELF.fetch(url, { ...init, headers: { ...init.headers, 'cf-connecting-ip': nextClientAddress() } });
+}
+
 export function browserHeaders({ origin }: { origin: string }): Record<string, string> {
   return { ...JSON_HEADERS, origin, 'cf-connecting-ip': nextClientAddress() };
 }
@@ -115,20 +121,36 @@ export function routeOf({ url, route }: { url: string; route: string }): string 
   return `${parsed.origin}${route}${parsed.search}`;
 }
 
-export async function requestSignInOptions({
+export function postSignInOptions({
   url,
   role,
+  confirmedHost,
   origin = ORIGIN_ADDRESS,
 }: {
   url: string;
   role: AgentRole | string;
+  confirmedHost?: string;
   origin?: string;
-}): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  const response = await SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
+}): Promise<Response> {
+  return SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
-    body: JSON.stringify({ role }),
+    body: JSON.stringify({ role, confirmedHost }),
   });
+}
+
+export async function requestSignInOptions({
+  url,
+  role,
+  confirmedHost,
+  origin = ORIGIN_ADDRESS,
+}: {
+  url: string;
+  role: AgentRole | string;
+  confirmedHost?: string;
+  origin?: string;
+}): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const response = await postSignInOptions({ url, role, confirmedHost, origin });
   if (!response.ok) throw new Error(`Sign-in options refused: ${response.status}`);
   return response.json<PublicKeyCredentialRequestOptionsJSON>();
 }
@@ -137,6 +159,7 @@ export async function submitSignIn({
   url,
   owner,
   role,
+  confirmedHost,
   options,
   flaws,
   origin = ORIGIN_ADDRESS,
@@ -144,6 +167,7 @@ export async function submitSignIn({
   url: string;
   owner: TestOwner;
   role: AgentRole | string;
+  confirmedHost?: string;
   options: PublicKeyCredentialRequestOptionsJSON;
   flaws: AuthenticatorFlaws;
   origin?: string;
@@ -157,7 +181,7 @@ export async function submitSignIn({
   return SELF.fetch(routeOf({ url, route: AUTHORIZE_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
-    body: JSON.stringify({ role, response }),
+    body: JSON.stringify({ role, confirmedHost, response }),
   });
 }
 
@@ -165,15 +189,17 @@ export async function signIn({
   url,
   owner,
   role,
+  confirmedHost,
   flaws = {},
 }: {
   url: string;
   owner: TestOwner;
   role: AgentRole | string;
+  confirmedHost?: string;
   flaws?: AuthenticatorFlaws;
 }): Promise<Response> {
-  const options = await requestSignInOptions({ url, role });
-  return submitSignIn({ url, owner, role, options, flaws });
+  const options = await requestSignInOptions({ url, role, confirmedHost });
+  return submitSignIn({ url, owner, role, confirmedHost, options, flaws });
 }
 
 export async function exchangeCode({

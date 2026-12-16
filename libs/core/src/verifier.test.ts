@@ -65,6 +65,18 @@ describe('verifyWithJev', () => {
     expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE);
   });
 
+  it('sends nothing and returns no decision without a key', async () => {
+    const sent = vi.fn(answeringFetch);
+    const decision = await verifyWithJev({
+      text: 'Pedir orçamento da pintura.',
+      key: null,
+      language: JevLanguage.Portuguese,
+      fetcher: sent,
+    });
+    expect(decision).toBeNull();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
   it('truncates the text sent to the verifier', async () => {
     let sentState = '';
     const capturingFetch: typeof fetch = async (_input, init) => {

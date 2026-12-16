@@ -1,7 +1,14 @@
 import { SELF } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOptions, RESOURCE_ADDRESS } from './client';
+import {
+  authorizationUrl,
+  fetchFromNewAddress,
+  generateVerifierPair,
+  registerClient,
+  requestSignInOptions,
+  RESOURCE_ADDRESS,
+} from './client';
 import { fetchInvitePage, requestRegistrationOptions, seedOpenInvite } from './invite-client';
 
 const NONCE_IN_POLICY = /script-src 'nonce-([^']+)'/;
@@ -25,7 +32,7 @@ const HTML_ROUTES: HtmlRoute[] = [
     fetchPage: async () => {
       const clientId = await registerClient();
       const { challenge } = await generateVerifierPair();
-      return SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }));
+      return fetchFromNewAddress({ url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }) });
     },
   },
 ];

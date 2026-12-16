@@ -5,6 +5,7 @@ import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants
 import {
   authorizationUrl,
   browserHeaders,
+  fetchFromNewAddress,
   generateVerifierPair,
   nextClientAddress,
   ORIGIN_ADDRESS,
@@ -48,7 +49,7 @@ describe('passkey sign-in at /authorize', () => {
   it('shows the self-declared client name, the client id, the resource, the redirect host and an unverified warning', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
-    const response = await SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }));
+    const response = await fetchFromNewAddress({ url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }) });
     const page = await response.text();
     expect(response.status).toBe(200);
     expect(page).toContain('Sign in with your passkey');
@@ -56,7 +57,7 @@ describe('passkey sign-in at /authorize', () => {
     expect(page).toContain('Test client');
     expect(page).toContain(`<code>${clientId}</code>`);
     expect(page).toContain(`<code>${RESOURCE_ADDRESS}</code>`);
-    expect(page).toContain('After you approve, akasha sends access to: <strong class="redirect-host">127.0.0.1</strong>');
+    expect(page).toContain('Returns to <strong class="redirect-host">127.0.0.1</strong>');
     expect(page).toContain('Unverified app — only continue if you started this from your own AI app.');
   });
 
@@ -64,13 +65,13 @@ describe('passkey sign-in at /authorize', () => {
     const registration = await postRegistration({ overrides: { client_name: '<img src=x onerror=alert(1)>' } });
     const { client_id: clientId } = await registration.json<{ client_id: string }>();
     const { challenge } = await generateVerifierPair();
-    const page = await (await SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }))).text();
+    const page = await (await fetchFromNewAddress({ url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }) })).text();
     expect(page).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(page).not.toContain('<img src=x');
   });
 
   it('starts with no role chosen and describes every role from the policy table', async () => {
-    const page = await (await SELF.fetch(await freshUrl())).text();
+    const page = await (await fetchFromNewAddress({ url: await freshUrl() })).text();
     expect(page).toContain('<option value="" selected disabled');
     expect(page).not.toMatch(/<option value="[a-z_]+"[^>]* selected/);
     Object.values(AgentRole).forEach((role) => {
@@ -84,9 +85,9 @@ describe('passkey sign-in at /authorize', () => {
   });
 
   it('the page script rewrites the wording from the chosen role and posts the role with the options request', async () => {
-    const page = await (await SELF.fetch(await freshUrl())).text();
+    const page = await (await fetchFromNewAddress({ url: await freshUrl() })).text();
     expect(page).toContain('roleSelect.selectedOptions[0].dataset.summary');
-    expect(page).toContain('{ role: roleSelect.value }');
+    expect(page).toContain('role: roleSelect.value');
   });
 
   it('refuses a sign-in whose body carries no role and issues no challenge without one', async () => {
@@ -264,7 +265,10 @@ describe('passkey sign-in at /authorize', () => {
 
   it('answers a request without PKCE with the provider redirect and no page', async () => {
     const clientId = await registerClient();
-    const response = await SELF.fetch(authorizationUrl({ clientId, challenge: null, resource: RESOURCE_ADDRESS }), { redirect: 'manual' });
+    const response = await fetchFromNewAddress({
+      url: authorizationUrl({ clientId, challenge: null, resource: RESOURCE_ADDRESS }),
+      init: { redirect: 'manual' },
+    });
     expect(response.headers.get('Location')).toContain('error=invalid_request');
   });
 
@@ -284,5 +288,17 @@ describe('passkey sign-in at /authorize', () => {
     expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
     expect(statuses).toContain(200);
     expect(statuses).not.toContain(STATUS_BAD_REQUEST);
+  });
+
+  it('limits the page loads of one address and not those of another', async () => {
+    const url = await freshUrl();
+    const address = nextClientAddress();
+    const statuses = await Promise.all(
+      Array.from({ length: RATE_LIMIT_ATTEMPTS }, async () => (await SELF.fetch(url, { headers: { 'cf-connecting-ip': address } })).status),
+    );
+    expect(statuses).toContain(STATUS_TOO_MANY_REQUESTS);
+    expect(statuses).toContain(200);
+    const other = await SELF.fetch(url, { headers: { 'cf-connecting-ip': nextClientAddress() } });
+    expect(other.status).toBe(200);
   });
 });

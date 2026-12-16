@@ -1,8 +1,10 @@
 import { z } from 'zod';
-import { CLASSIFICATION_LIST_MAX_COUNT, NAME_MAX_LENGTH, STATEMENT_MAX_LENGTH } from './constants';
+import { CLASSIFICATION_LIST_MAX_COUNT, IDENTIFIER_MAX_LENGTH, NAME_MAX_LENGTH, STATEMENT_MAX_LENGTH } from './constants';
 
 const nameSchema = z.string().min(1).max(NAME_MAX_LENGTH);
 const statementSchema = z.string().min(1).max(STATEMENT_MAX_LENGTH);
+
+export const identifierSchema = z.string().min(1).max(IDENTIFIER_MAX_LENGTH);
 
 export const classificationSchema = z.object({
   facts: z

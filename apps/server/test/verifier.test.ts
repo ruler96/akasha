@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
+import { verifierKeyOf } from '../src/verifier-key';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
 type Registration = { sourceId: string; divergences: string[] };
@@ -12,7 +13,7 @@ describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
     const decision = await verifyWithJev({
       text: 'Ask for the painting quote.',
-      key: env.TYPESAFE_API_KEY,
+      key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       language: JevLanguage.Portuguese,
     });
     expect(decision).toEqual({

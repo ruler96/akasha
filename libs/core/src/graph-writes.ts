@@ -230,16 +230,29 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
     {
+      sql: `UPDATE OR IGNORE entities
+        SET canonical_name = (
+          SELECT alias FROM entity_aliases WHERE entity_aliases.entity_id = entities.id AND entity_aliases.origin_source_id <> ? ORDER BY rowid LIMIT 1
+        )
+        WHERE entities.origin_source_id = ?
+          AND NOT (${unreferencedEntityCondition({ entityColumn: 'entities.id' })})
+          AND EXISTS (SELECT 1 FROM entity_aliases WHERE entity_aliases.entity_id = entities.id AND entity_aliases.origin_source_id <> ?)`,
+      params: [sourceId, sourceId, sourceId],
+    },
+    { sql: 'DELETE FROM entity_aliases WHERE origin_source_id = ?', params: [sourceId] },
+    {
       sql: `DELETE FROM entity_aliases
-        WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entity_aliases.origin_source_id)
-          AND ${unreferencedEntityCondition({ entityColumn: 'entity_aliases.entity_id' })}`,
+        WHERE entity_id IN (
+          SELECT id FROM entities
+          WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
+            AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}
+        )`,
       params: [],
     },
     {
       sql: `DELETE FROM entities
         WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
-          AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}
-          AND NOT EXISTS (SELECT 1 FROM entity_aliases WHERE entity_aliases.entity_id = entities.id)`,
+          AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}`,
       params: [],
     },
   ];

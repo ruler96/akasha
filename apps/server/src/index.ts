@@ -10,11 +10,13 @@ import {
   MCP_BODY_MAX_BYTES,
   REFRESH_TOKEN_TTL_SECONDS,
   REGISTER_ROUTE,
+  REQUEST_BODY_MAX_BYTES,
   RESOURCE_ROUTE,
   TOKEN_ROUTE,
 } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { handleInvite } from './invites';
+import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
 import { isOwnerRateLimited } from './request-guards';
@@ -55,6 +57,11 @@ async function serveAsGet({ request, serve }: { request: Request; serve: (reques
   if (request.method !== HttpMethod.Head) return serve(request);
   const served = await serve(new Request(request, { method: HttpMethod.Get }));
   return new Response(null, { status: served.status, headers: served.headers });
+}
+
+function publicRequestOf({ request }: { request: Request }): Promise<Request | null> {
+  if (new URL(request.url).pathname === RESOURCE_ROUTE) return Promise.resolve(request);
+  return boundedRequestOf({ request, maxBytes: REQUEST_BODY_MAX_BYTES });
 }
 
 export function createAuthorizationOptions({
@@ -109,7 +116,16 @@ export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
     const rejection = await admitRegistration({ request, env });
     if (rejection !== null) return rejection;
+    const bounded = await publicRequestOf({ request });
+    if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    return createApplication({ resource: `${origin}${RESOURCE_ROUTE}`, origin }).fetch(request, env, executionContext);
+    const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
+    const application = new OAuthProvider(options);
+    return serveWithRefreshGuard({
+      request: bounded,
+      env,
+      helpers: getOAuthApi(options, env),
+      serve: (guarded) => application.fetch(guarded, env, executionContext),
+    });
   },
 };

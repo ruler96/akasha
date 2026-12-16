@@ -21,11 +21,12 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 |------|------|---------|
 | `PUBLIC_ORIGIN` | var | the origin users see; the passkey relying party id is its hostname and the expected origin of every ceremony |
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
+| `TRUSTED_REDIRECT_HOSTS` | var | comma-separated redirect hosts shown plainly on the consent page; any other host must be typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
-| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges (`migrations/`) |
+| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
-| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER` | rate limit | per client address, on the invite and authorize POSTs and on `POST /register` |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` request and on `POST /register` |
 | `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
 
 The production ids (`database_id`, KV `id`) are all-zero placeholders until the operator fills them.

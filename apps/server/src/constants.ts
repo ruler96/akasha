@@ -12,6 +12,7 @@ export const INVITE_TTL_SECONDS = 7 * SECONDS_PER_DAY;
 export const OWNER_INVITE_TTL_SECONDS = 15 * 60;
 export const CHALLENGE_TTL_SECONDS = 5 * 60;
 export const DISPLAY_NAME_MAX_LENGTH = 80;
+export const HOST_MAX_LENGTH = 255;
 export const INVITE_LABEL_MAX_LENGTH = 80;
 export const REQUEST_BODY_MAX_BYTES = 16 * 1024;
 export const MCP_BODY_MAX_BYTES = 1024 * 1024;

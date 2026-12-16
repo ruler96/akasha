@@ -148,7 +148,9 @@ describe('owner isolation through every tool', () => {
     const ownToken = await tokenOf({ owner: primaryOwner() });
     const rivalOnly = await remember({ token: rivalToken, args: { text: 'Pending only for the rival' } });
     const classification = {
-      facts: [{ subject: 'Rafael Lima', predicate: PROPOSED_PREDICATE, object: 'Campinas', validFrom: '2025-06-01', confidence: 0.8 }],
+      facts: [
+        { subject: 'Mapa Criativo Ltda', predicate: PROPOSED_PREDICATE, object: 'Campinas', validFrom: '2025-06-01', confidence: 0.8 },
+      ],
     };
     const foreignItem = await callTool({
       token: ownToken,

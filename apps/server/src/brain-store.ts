@@ -6,6 +6,7 @@ import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import { jevLanguageOf } from './jev-language';
+import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 
 export type BrainGrant = { role: AgentRole; clientId: string };
@@ -24,7 +25,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             role: grant.role,
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            typesafeKey: this.env.TYPESAFE_API_KEY,
+            typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
           },
           account,

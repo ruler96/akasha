@@ -77,7 +77,7 @@ describe('ambiguous mentions resolve deterministically', () => {
     expect(profile.entity?.entityId).toBe(HIGH_ID);
   });
 
-  it('an intake prefers the entity of its own domain and sensitivity and never throws', async () => {
+  it('an intake attaches only to an entity of its exact domain and sensitivity and creates one otherwise', async () => {
     await ambiguousPair();
     const token = await ownerToken();
     const classification = {
@@ -98,11 +98,46 @@ describe('ambiguous mentions resolve deterministically', () => {
       args: { ...BASIC_INTAKE, text: 'Ana likes tea at home', ...HOME_SCOPE, classification },
     });
     expect(toolError(otherScope)).toBeNull();
-    const facts = await queryDatabase("SELECT subject_entity_id AS subject, domain FROM facts WHERE predicate = 'likes' ORDER BY id");
-    expect(facts).toEqual([
-      { subject: LOW_ID, domain: Domain.Work },
-      { subject: HIGH_ID, domain: Domain.Home },
-    ]);
+    const facts = await queryDatabase(
+      "SELECT f.subject_entity_id AS subject, f.domain AS domain, e.domain AS entityDomain, e.sensitivity AS entitySensitivity FROM facts f JOIN entities e ON e.id = f.subject_entity_id WHERE f.predicate = 'likes' ORDER BY f.id",
+    );
+    expect(facts[0]).toEqual({ subject: LOW_ID, domain: Domain.Work, entityDomain: Domain.Work, entitySensitivity: Sensitivity.Personal });
+    expect(facts[1]).toMatchObject({ domain: Domain.Home, entityDomain: Domain.Home, entitySensitivity: Sensitivity.Personal });
+    expect([LOW_ID, HIGH_ID]).not.toContain(facts[1]?.subject);
+  });
+
+  it('a public intake never attaches to a secret entity of the same short name and leaks nothing to the content role', async () => {
+    await insertEntity({ id: HIGH_ID, name: 'Ana Dias', domain: Domain.Health, sensitivity: Sensitivity.Secret, alias: 'ana' });
+    const token = await ownerToken();
+    const response = await callTool({
+      token,
+      name: Tool.Remember,
+      args: {
+        ...BASIC_INTAKE,
+        text: 'Ana shared an idea for a newsletter',
+        domain: Domain.Ideas,
+        sensitivity: Sensitivity.Public,
+        classification: {
+          people: [{ canonical: 'Ana', mention: 'Ana' }],
+          dates: [],
+          commitments: [],
+          facts: [{ subject: 'Ana', predicate: 'suggests', object: 'a newsletter', validFrom: '2026-01-01', confidence: 0.9 }],
+        },
+      },
+    });
+    expect(toolError(response)).toBeNull();
+    const { sensitivity } = toolContent(response) as { sensitivity: Sensitivity };
+    const created = await queryDatabase("SELECT id, domain, sensitivity FROM entities WHERE canonical_name = 'Ana'");
+    expect(created).toEqual([{ id: expect.any(Number), domain: Domain.Ideas, sensitivity }]);
+    const facts = await queryDatabase("SELECT subject_entity_id AS subject FROM facts WHERE predicate = 'suggests'");
+    expect(facts).toEqual([{ subject: created[0]?.id }]);
+    const searchAs = async ({ role, term }: { role: AgentRole; term: string }): Promise<Row[]> => {
+      const { access_token: accessToken } = await obtainToken({ owner: primaryOwner(), role });
+      return toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) as Row[];
+    };
+    expect(await searchAs({ role: AgentRole.Content, term: 'Dias' })).toEqual([]);
+    expect(await searchAs({ role: AgentRole.ChiefOfStaff, term: 'Dias' })).toEqual([]);
+    expect((await searchAs({ role: AgentRole.ChiefOfStaff, term: 'newsletter' })).length).toBeGreaterThan(0);
   });
 
   it('never answers with the ambiguity error', async () => {
@@ -250,5 +285,60 @@ describe('forget erases the entities its intake created', () => {
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE canonical_name = ?', ['Maria Lopes'])).toEqual([{ total: 1 }]);
     await callTool({ token, name: Tool.Forget, args: { sourceId: second } });
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE canonical_name = ?', ['Maria Lopes'])).toEqual([{ total: 0 }]);
+  });
+
+  async function addAlias({ alias, sourceId }: { alias: string; sourceId: string }): Promise<void> {
+    await withBrain({
+      owner: primaryOwner(),
+      work: (database) =>
+        database.transaction([
+          {
+            sql: `INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id)
+              SELECT ?, ?, id, domain, sensitivity, ? FROM entities WHERE canonical_name = 'Maria Lopes'`,
+            params: [alias.toLowerCase(), alias, sourceId],
+          },
+        ]),
+    });
+  }
+
+  async function sharedEntity(): Promise<{ token: string; first: string; second: string }> {
+    const token = await ownerToken();
+    const first = await remember({ token, text: 'Maria Lopes moved to Recife', person: 'Maria Lopes' });
+    const second = await remember({ token, text: 'Mari still lives in Recife', person: 'Mari' });
+    return { token, first, second };
+  }
+
+  it('deletes every alias of the forgotten source even when the entity is still referenced', async () => {
+    const { token, first } = await sharedEntity();
+    await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
+    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_aliases WHERE origin_source_id = ?', [first])).toEqual([{ total: 0 }]);
+    expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE canonical_name = ?', ['Maria Lopes'])).toEqual([{ total: 1 }]);
+  });
+
+  it('renames a still referenced entity to the oldest surviving alias of another source', async () => {
+    const { token, first, second } = await sharedEntity();
+    await addAlias({ alias: 'Maria Beta', sourceId: second });
+    await addAlias({ alias: 'Maria Gama', sourceId: second });
+    await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
+    expect(await queryDatabase("SELECT canonical_name AS name FROM entities WHERE canonical_name LIKE 'Maria%'")).toEqual([
+      { name: 'Maria Beta' },
+    ]);
+  });
+
+  it('keeps the canonical name of a still referenced entity that has no surviving alias', async () => {
+    const { token, first } = await sharedEntity();
+    await callTool({ token, name: Tool.Forget, args: { sourceId: first } });
+    expect(await queryDatabase("SELECT canonical_name AS name FROM entities WHERE canonical_name LIKE 'Maria%'")).toEqual([
+      { name: 'Maria Lopes' },
+    ]);
+  });
+
+  it('deletes an unreferenced entity together with the aliases other sources gave it', async () => {
+    const token = await ownerToken();
+    const sourceId = await remember({ token, text: 'Maria Lopes moved to Recife', person: 'Maria Lopes' });
+    await addAlias({ alias: 'Maria Beta', sourceId: 'source-rafael-work' });
+    await callTool({ token, name: Tool.Forget, args: { sourceId } });
+    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entities WHERE canonical_name LIKE 'Maria%'")).toEqual([{ total: 0 }]);
+    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entity_aliases WHERE alias LIKE 'Maria%'")).toEqual([{ total: 0 }]);
   });
 });
