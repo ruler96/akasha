@@ -14,9 +14,9 @@ Written by the developer sub-agent when its steps are done. The developer does n
 
 ## Red today, green after
 
-| Test | Red before the change because | Green after because |
-|------|--------------------------------|---------------------|
-| `<path>::<name>` |  |  |
+| Test             | Red before the change because | Green after because |
+| ---------------- | ----------------------------- | ------------------- |
+| `<path>::<name>` |                               |                     |
 
 ## Hypotheses to attack
 

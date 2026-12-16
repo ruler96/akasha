@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="96" viewBox="0 0 480 96" role="img" aria-label="akasha">
+  <g transform="translate(8 8)">
+    <g fill="#1b6fb3" opacity="0.18"><circle cx="40" cy="10" r="8.32"/><circle cx="26" cy="40" r="6.24"/><circle cx="54" cy="40" r="6.24"/><circle cx="14" cy="66" r="7.279999999999999"/><circle cx="66" cy="66" r="7.279999999999999"/><circle cx="40" cy="40" r="4.16"/></g>
+    <g stroke="#0a2540" stroke-width="1.4" stroke-linecap="round" opacity="0.7"><line x1="40" y1="10" x2="26" y2="40"/><line x1="26" y1="40" x2="14" y2="66"/><line x1="40" y1="10" x2="54" y2="40"/><line x1="54" y1="40" x2="66" y2="66"/><line x1="26" y1="40" x2="40" y2="40"/><line x1="40" y1="40" x2="54" y2="40"/></g>
+    <g fill="#0a2540"><circle cx="40" cy="10" r="3.2"/><circle cx="26" cy="40" r="2.4"/><circle cx="54" cy="40" r="2.4"/><circle cx="14" cy="66" r="2.8"/><circle cx="66" cy="66" r="2.8"/><circle cx="40" cy="40" r="1.6"/></g>
+    <circle cx="74" cy="20" r="3" fill="#ff5c8a"/>
+    <circle cx="74" cy="20" r="8" fill="#ff5c8a" opacity="0.2"/>
+  </g>
+  <text x="104" y="66" font-family="'Hanken Grotesk', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="56" font-weight="600" letter-spacing="-1" fill="#0a2540">akasha</text>
+</svg>

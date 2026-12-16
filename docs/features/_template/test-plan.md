@@ -1,6 +1,6 @@
 # Test plan: <Feature title>
 
-Every checkbox states the input and the exact expected outcome. A ticked box carries evidence after ` — evidence: ` (commit hash, log path, counts).
+Every checkbox states the input and the exact expected outcome. A ticked box carries evidence after `— evidence:` (commit hash, log path, counts).
 
 ## The failing test first
 

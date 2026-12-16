@@ -1,6 +1,6 @@
 # 0004. One Durable Object SQLite database per owner behind a D1 directory
 
-- Status: Accepted
+- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-challenges-in-kv-and-reenroll-by-invite.md)
 - Date: 2026-12-16
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: todz ADR on one store per project; the PoC's single D1 graph
@@ -17,11 +17,11 @@ Only the routing module turns an owner id into a Durable Object stub. Every othe
 
 ## Alternatives considered
 
-| Option | Pros | Cons | Why not |
-|--------|------|------|---------|
-| DO per owner plus D1 directory (chosen) | physical isolation; a query cannot cross owners; per-owner export and delete are one object | no cross-owner queries; migrations run per object | none needed for this product |
-| One shared D1 with an `owner_id` column | simple, joins | one missing `WHERE` leaks everything | isolation depends on discipline |
-| D1 database per owner | physical isolation | database count limits and provisioning at sign-up | does not scale to many owners |
+| Option                                  | Pros                                                                                        | Cons                                              | Why not                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------- |
+| DO per owner plus D1 directory (chosen) | physical isolation; a query cannot cross owners; per-owner export and delete are one object | no cross-owner queries; migrations run per object | none needed for this product    |
+| One shared D1 with an `owner_id` column | simple, joins                                                                               | one missing `WHERE` leaks everything              | isolation depends on discipline |
+| D1 database per owner                   | physical isolation                                                                          | database count limits and provisioning at sign-up | does not scale to many owners   |
 
 ## Consequences
 

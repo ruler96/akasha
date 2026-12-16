@@ -1,8 +1,9 @@
-import { env } from 'cloudflare:test';
 import { AgentRole, Domain, MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SERVER_INSTRUCTIONS } from '../src/constants';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, readProtocolBody, toolContent, toolError } from './client';
+import { queryBrain } from './brain';
+import { primaryOwner } from './owners';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean; sensitivity?: string; injectionSuspected?: boolean };
 type Row = Record<string, unknown>;
@@ -16,15 +17,12 @@ const MOVE_CLASSIFICATION = {
   facts: [{ subject: 'Rafael', predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
 };
 
-async function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
-  const result = await env.DATABASE.prepare(sql)
-    .bind(...parameters)
-    .all<Row>();
-  return result.results;
+function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
+  return queryBrain({ owner: primaryOwner(), sql, params: parameters });
 }
 
 async function remember({ role = AgentRole.Mentor, args }: { role?: AgentRole; args: Record<string, unknown> }) {
-  const token = await obtainToken({ role });
+  const token = await obtainToken({ owner: primaryOwner(), role });
   return callTool({ token: token.access_token, name: Tool.Remember, args: { ...BASIC_INTAKE, model: CLAUDE_MODEL, ...args } });
 }
 
@@ -190,7 +188,7 @@ describe('intake by the client AI', () => {
   });
 
   it('the server announces the usage instructions to the client AI', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const response = await readProtocolBody(
       await callProtocol({
         token: token.access_token,

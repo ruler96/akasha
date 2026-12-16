@@ -1,19 +1,26 @@
 import { OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
-import { createMcpHandler } from 'agents/mcp/server';
-import { handleAuthorization, propsSchema } from './authorization';
+import { handleAuthorization } from './authorization';
+import { openBrain } from './brain-routing';
+import { BrainStore } from './brain-store';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  AUTHORIZE_OPTIONS_ROUTE,
   AUTHORIZE_ROUTE,
+  INVITE_ROUTE_PREFIX,
   REFRESH_TOKEN_TTL_SECONDS,
   REGISTER_ROUTE,
   RESOURCE_ROUTE,
   TOKEN_ROUTE,
 } from './constants';
-import { createD1Database } from './d1-database';
-import { jevLanguageOf } from './jev-language';
-import { createToolsServer } from './server';
+import { HttpHeader, HttpStatus } from './enums';
+import { handleInvite } from './invites';
+import { textResponse } from './responses';
 
-function handleResource({
+const UNAUTHORIZED_TEXT = 'Unauthorized';
+const BEARER_CHALLENGE = 'Bearer';
+const NOT_FOUND_TEXT = 'Not found';
+
+async function handleResource({
   request,
   env,
   executionContext,
@@ -22,21 +29,13 @@ function handleResource({
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
 }): Promise<Response> {
-  const props = propsSchema.parse(executionContext.props);
-  const handler = createMcpHandler(
-    () =>
-      createToolsServer({
-        context: {
-          role: props.role,
-          clientId: props.clientId,
-          database: createD1Database({ database: env.DATABASE }),
-          typesafeKey: env.TYPESAFE_API_KEY,
-          jevLanguage: jevLanguageOf({ value: env.JEV_LANGUAGE }),
-        },
-      }),
-    { route: RESOURCE_ROUTE },
-  );
-  return handler(request, env, executionContext);
+  const opened = await openBrain({ env, props: executionContext.props });
+  if (opened === null) {
+    const refusal = textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
+    refusal.headers.set(HttpHeader.WwwAuthenticate, BEARER_CHALLENGE);
+    return refusal;
+  }
+  return opened.brain.serveMcp({ request, grant: opened.grant });
 }
 
 export function createAuthorizationOptions({
@@ -56,7 +55,12 @@ export function createAuthorizationOptions({
     },
     defaultHandler: {
       fetch(request, env) {
-        return handleAuthorization({ request, env, options, resource });
+        const { pathname } = new URL(request.url);
+        if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request, env });
+        if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE) {
+          return handleAuthorization({ request, env, options, resource });
+        }
+        return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
       },
     },
     authorizeEndpoint: AUTHORIZE_ROUTE,
@@ -73,8 +77,11 @@ export function createApplication({ resource, origin }: { resource: string; orig
   return new OAuthProvider(createAuthorizationOptions({ resource, origin }));
 }
 
+export { BrainStore };
+
 export default {
   fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    return createApplication({ resource: env.RESOURCE_URL, origin: env.ISSUER_ORIGIN }).fetch(request, env, executionContext);
+    const origin = new URL(env.PUBLIC_ORIGIN).origin;
+    return createApplication({ resource: `${origin}${RESOURCE_ROUTE}`, origin }).fetch(request, env, executionContext);
   },
 };

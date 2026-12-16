@@ -1,0 +1,47 @@
+# @akasha/server
+
+The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable Object. Architecture and trust boundaries are in [docs/architecture.md](../../docs/architecture.md).
+
+## Scripts
+
+| Command | What it does |
+|---------|--------------|
+| `pnpm --filter @akasha/server dev` | `wrangler dev --local` on http://localhost:8787 (set `TYPESAFE_API_KEY` with `--var TYPESAFE_API_KEY:<key>` or a gitignored `.dev.vars`) |
+| `pnpm --filter @akasha/server migrate` | applies the D1 directory migrations to the local database |
+| `pnpm --filter @akasha/server invite -- --label "Mom" [--owner <ownerId>] [--remote]` | creates an invite and prints its link |
+| `pnpm --filter @akasha/server token:local <role> [--origin <local url>]` | creates a local owner with a software passkey and prints an OAuth grant; refuses any non-local origin |
+| `pnpm --filter @akasha/server test` | the Workers Vitest suite (real passkey crypto, Durable Objects, D1, KV) |
+| `pnpm --filter @akasha/server typecheck` | `tsc --noEmit` |
+
+## Configuration
+
+`wrangler.toml` default environment is local (`akasha-local`, placeholder ids). `[env.production]` is `akasha` on `akasha.dhyegocalota.com.br` with `workers_dev = false`.
+
+| Name | Kind | Meaning |
+|------|------|---------|
+| `PUBLIC_ORIGIN` | var | the origin users see; the passkey relying party id is its hostname and the expected origin of every ceremony |
+| `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
+| `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
+| `DIRECTORY` | D1 | owners, passkeys, invites (`migrations/`) |
+| `OAUTH_KV` | KV | OAuth state and WebAuthn challenges |
+| `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER` | rate limit | per client address, on the invite and authorize POSTs |
+
+The production ids (`database_id`, KV `id`) are all-zero placeholders until the operator fills them.
+
+## Create an invite
+
+1. Local: `pnpm --filter @akasha/server migrate`, then `pnpm --filter @akasha/server invite -- --label "Mom"`.
+2. Production: `pnpm --filter @akasha/server invite -- --label "Mom" --remote` (needs Cloudflare access; the lead runs this).
+3. Send the printed link `PUBLIC_ORIGIN/invite/<token>` to the person over a channel you trust. It works once and expires in 7 days.
+4. To give an existing owner another passkey, add `--owner <ownerId>`: redeeming the link adds a passkey to that owner and creates no new one.
+
+Only the SHA-256 of the token is stored. The token is printed once to the terminal and never logged.
+
+## Suspend or remove an owner
+
+```
+wrangler d1 execute DIRECTORY --remote --env production --command "UPDATE owners SET suspended_at = datetime('now') WHERE id = '<ownerId>'"
+```
+
+Every token of that owner is refused on its next call, and sign-in is refused.

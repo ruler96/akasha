@@ -1,10 +1,11 @@
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, obtainToken, toolContent } from './client';
+import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
 async function callAs({ role, name, args }: { role: AgentRole; name: string; args: Record<string, unknown> }): Promise<unknown> {
-  const token = await obtainToken({ role });
+  const token = await obtainToken({ owner: primaryOwner(), role });
   return toolContent(await callTool({ token: token.access_token, name, args }));
 }
 
@@ -91,7 +92,7 @@ describe('scope per role at query time', () => {
   });
 
   it('mentor cannot forget a secret legal source', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const response = await callTool({ token: token.access_token, name: Tool.Forget, args: { sourceId: SOURCES.carlaLegal.id } });
     expect(response.result?.isError).toBe(true);
   });

@@ -11,9 +11,9 @@ import {
   segmentsOf,
   Sensitivity,
   subtractDays,
+  type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
-import { createD1Database } from '../src/d1-database';
 import { todayIsoDate } from '../src/time';
 
 const SEED_INSTANT = '2026-12-01T00:00:00.000Z';
@@ -246,25 +246,7 @@ function commitmentStatements(): SqlStatement[] {
   }));
 }
 
-const DATA_TABLES = [
-  'search_index',
-  'read_audit',
-  'audit',
-  'enrichment_queue',
-  'commitments',
-  'edges',
-  'facts',
-  'evidence',
-  'entity_aliases',
-  'entities',
-  'sources',
-];
-
-export async function clearDatabase({ database }: { database: D1Database }): Promise<void> {
-  await database.batch(DATA_TABLES.map((table) => database.prepare(`DELETE FROM ${table}`)));
-}
-
-export async function seedDatabase({ database }: { database: D1Database }): Promise<void> {
+export async function seedBrain({ database }: { database: SqlDatabase }): Promise<void> {
   const sources = Object.values(SOURCES);
   const sourceStatements = sources.flatMap((source) =>
     intakeStatements({
@@ -283,10 +265,5 @@ export async function seedDatabase({ database }: { database: D1Database }): Prom
       divergences: [],
     }),
   );
-  await createD1Database({ database }).transaction([
-    ...entityStatements(),
-    ...sourceStatements,
-    ...factStatements(),
-    ...commitmentStatements(),
-  ]);
+  await database.transaction([...entityStatements(), ...sourceStatements, ...factStatements(), ...commitmentStatements()]);
 }

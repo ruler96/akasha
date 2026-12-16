@@ -2,6 +2,8 @@ import { env } from 'cloudflare:test';
 import { AgentRole, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences, verifyWithJev } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
+import { queryBrain } from './brain';
+import { primaryOwner } from './owners';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
 type Registration = { sourceId: string; divergences: string[] };
@@ -22,7 +24,7 @@ describe('Jev verifier through the worker', () => {
   });
 
   it('records only the divergences when the Jev disagrees', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const agrees = toolContent(
       await callTool({
         token: token.access_token,
@@ -44,8 +46,12 @@ describe('Jev verifier through the worker', () => {
       }),
     ) as Registration;
     expect(disagrees.divergences).toEqual([Divergence.DomainMismatch]);
-    const row = await env.DATABASE.prepare('SELECT divergences FROM sources WHERE id = ?').bind(disagrees.sourceId).first();
-    expect(row).toEqual({ divergences: JSON.stringify([Divergence.DomainMismatch]) });
+    const rows = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT divergences FROM sources WHERE id = ?',
+      params: [disagrees.sourceId],
+    });
+    expect(rows).toEqual([{ divergences: JSON.stringify([Divergence.DomainMismatch]) }]);
   });
 
   it('flags an unavailable verifier as a divergence', () => {

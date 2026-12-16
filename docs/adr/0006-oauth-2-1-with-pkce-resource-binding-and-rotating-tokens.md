@@ -1,6 +1,6 @@
 # 0006. OAuth 2.1 with PKCE S256, resource binding and rotating tokens
 
-- Status: Accepted
+- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-challenges-in-kv-and-reenroll-by-invite.md)
 - Date: 2026-12-16
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: the PoC's OAuth provider; the MCP authorization specification; todz ADR on refresh tokens
@@ -19,12 +19,12 @@ MCP clients (Claude app, Grok Bot, Claude Code) must act for one owner without e
 
 ## Alternatives considered
 
-| Option | Pros | Cons | Why not |
-|--------|------|------|---------|
-| OAuth 2.1, PKCE, rotation, per-grant role (chosen) | standard clients work; short exposure; least privilege per agent | refresh handling and reuse detection to build | |
-| Static API keys per client | trivial | long-lived, all-or-nothing, hard to rotate | a leaked key exposes the brain |
-| Long-lived access tokens | no refresh | a stolen token works for weeks | too much exposure for intimate data |
-| One role for every client | simple consent | a content agent could read health | breaks the slice model |
+| Option                                             | Pros                                                             | Cons                                          | Why not                             |
+| -------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------- | ----------------------------------- |
+| OAuth 2.1, PKCE, rotation, per-grant role (chosen) | standard clients work; short exposure; least privilege per agent | refresh handling and reuse detection to build |                                     |
+| Static API keys per client                         | trivial                                                          | long-lived, all-or-nothing, hard to rotate    | a leaked key exposes the brain      |
+| Long-lived access tokens                           | no refresh                                                       | a stolen token works for weeks                | too much exposure for intimate data |
+| One role for every client                          | simple consent                                                   | a content agent could read health             | breaks the slice model              |
 
 ## Consequences
 

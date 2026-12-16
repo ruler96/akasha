@@ -1,6 +1,6 @@
 # 0005. Invite-only sign-up with passkeys, no email and no passwords
 
-- Status: Accepted
+- Status: Accepted; amended by [0007](0007-multi-tenancy-as-built-challenges-in-kv-and-reenroll-by-invite.md)
 - Date: 2026-12-16
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: the single-tenant PoC; the intimate nature of the data
@@ -18,12 +18,12 @@ akasha is open source and self-hostable, and its data is intimate. Open sign-up 
 
 ## Alternatives considered
 
-| Option | Pros | Cons | Why not |
-|--------|------|------|---------|
+| Option                         | Pros                                             | Cons                                                 | Why not                                    |
+| ------------------------------ | ------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------ |
 | Invites plus passkeys (chosen) | no passwords, no mail, no public sign-up surface | a lost passkey with no second one needs the operator | acceptable for a small invite-only product |
-| Email magic links | familiar, easy recovery | a mail provider, a takeover path through the inbox | adds the weakest link |
-| Passwords | universal | breaches, resets, hashing policy | worse security for intimate data |
-| Open sign-up | growth | abuse, cost, support | contradicts the product stage |
+| Email magic links              | familiar, easy recovery                          | a mail provider, a takeover path through the inbox   | adds the weakest link                      |
+| Passwords                      | universal                                        | breaches, resets, hashing policy                     | worse security for intimate data           |
+| Open sign-up                   | growth                                           | abuse, cost, support                                 | contradicts the product stage              |
 
 ## Consequences
 

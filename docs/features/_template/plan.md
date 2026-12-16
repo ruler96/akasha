@@ -4,15 +4,16 @@
 **Tier:** 🟢 / 🟡 / 🔴
 **Seam:** <the boundary where this feature plugs into existing code>
 **Assumptions (decided, owner can override):**
+
 - <assumption>
 
 ## File map
 
 | Group | Paths owned | Developer sub-agent |
-|-------|-------------|---------------------|
-| G1 | `<paths>` | `developer-1` |
-| G2 | `<paths>` | `developer-2` |
-| G3 | `<paths>` | `developer-3` |
+| ----- | ----------- | ------------------- |
+| G1    | `<paths>`   | `developer-1`       |
+| G2    | `<paths>`   | `developer-2`       |
+| G3    | `<paths>`   | `developer-3`       |
 
 ## Sequencing
 
@@ -38,7 +39,7 @@ Author this list with every box empty. A sub-agent ticks its own line. A wrong s
 ## Failure modes
 
 | Step | What breaks | How I notice (the concrete signal) | How I back out |
-|------|-------------|------------------------------------|----------------|
+| ---- | ----------- | ---------------------------------- | -------------- |
 | 1    |             |                                    |                |
 
 **Steps with no backout:** <step numbers and names, or "none">

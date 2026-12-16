@@ -1,15 +1,20 @@
 import { randomBytes } from 'node:crypto';
 import { SELF } from 'cloudflare:test';
 import { MediaType, type AgentRole } from '@akasha/core';
-import { AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
+import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
+import type { TestOwner } from './owners';
+import type { AuthenticatorFlaws } from './software-authenticator';
 
 export const ORIGIN_ADDRESS = 'http://localhost:8787';
 export const RESOURCE_ADDRESS = `${ORIGIN_ADDRESS}${RESOURCE_ROUTE}`;
 export const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
-export const TEST_SECRET = 'test-secret';
+export const RELYING_PARTY_ID = 'localhost';
 const LOCAL_HOST = 'localhost:8787';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
+const ADDRESS_BLOCK_SIZE = 256;
+let addressCounter = 0;
 const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', host: LOCAL_HOST };
 const EVENT_STREAM_TYPE = 'text/event-stream';
 const EVENT_DATA_PREFIX = 'data:';
@@ -74,21 +79,77 @@ export function authorizationUrl({
   return `${ORIGIN_ADDRESS}${AUTHORIZE_ROUTE}?${parameters.toString()}`;
 }
 
-export async function submitAuthorization({
+export function nextClientAddress(): string {
+  addressCounter += 1;
+  return `203.0.${Math.floor(addressCounter / ADDRESS_BLOCK_SIZE) % ADDRESS_BLOCK_SIZE}.${addressCounter % ADDRESS_BLOCK_SIZE}`;
+}
+
+export function browserHeaders({ origin }: { origin: string }): Record<string, string> {
+  return { ...JSON_HEADERS, origin, 'cf-connecting-ip': nextClientAddress() };
+}
+
+export function routeOf({ url, route }: { url: string; route: string }): string {
+  const parsed = new URL(url);
+  return `${parsed.origin}${route}${parsed.search}`;
+}
+
+export async function requestSignInOptions({
   url,
-  secret,
-  role,
+  origin = ORIGIN_ADDRESS,
 }: {
   url: string;
-  secret: string;
-  role: AgentRole | string;
-}): Promise<Response> {
-  return SELF.fetch(url, {
+  origin?: string;
+}): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  const response = await SELF.fetch(routeOf({ url, route: AUTHORIZE_OPTIONS_ROUTE }), {
     method: 'POST',
-    headers: FORM_HEADERS,
-    body: new URLSearchParams({ secret, role }).toString(),
-    redirect: 'manual',
+    headers: browserHeaders({ origin }),
+    body: '{}',
   });
+  if (!response.ok) throw new Error(`Sign-in options refused: ${response.status}`);
+  return response.json<PublicKeyCredentialRequestOptionsJSON>();
+}
+
+export async function submitSignIn({
+  url,
+  owner,
+  role,
+  options,
+  flaws,
+  origin = ORIGIN_ADDRESS,
+}: {
+  url: string;
+  owner: TestOwner;
+  role: AgentRole | string;
+  options: PublicKeyCredentialRequestOptionsJSON;
+  flaws: AuthenticatorFlaws;
+  origin?: string;
+}): Promise<Response> {
+  const response = await owner.authenticator.assert({
+    challenge: options.challenge,
+    relyingPartyId: RELYING_PARTY_ID,
+    origin: ORIGIN_ADDRESS,
+    flaws,
+  });
+  return SELF.fetch(routeOf({ url, route: AUTHORIZE_ROUTE }), {
+    method: 'POST',
+    headers: browserHeaders({ origin }),
+    body: JSON.stringify({ role, response }),
+  });
+}
+
+export async function signIn({
+  url,
+  owner,
+  role,
+  flaws = {},
+}: {
+  url: string;
+  owner: TestOwner;
+  role: AgentRole | string;
+  flaws?: AuthenticatorFlaws;
+}): Promise<Response> {
+  const options = await requestSignInOptions({ url });
+  return submitSignIn({ url, owner, role, options, flaws });
 }
 
 export async function exchangeCode({
@@ -125,30 +186,28 @@ export async function refreshToken({ clientId, refreshToken: token }: { clientId
 }
 
 export async function authorizationCode({
+  owner,
   clientId,
   challenge,
   role,
 }: {
+  owner: TestOwner;
   clientId: string;
   challenge: string;
   role: AgentRole;
 }): Promise<string> {
-  const response = await submitAuthorization({
-    url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }),
-    secret: TEST_SECRET,
-    role,
-  });
-  const location = response.headers.get('Location');
-  if (location === null) throw new Error(`Authorization without redirect: ${response.status}`);
-  const code = new URL(location).searchParams.get('code');
+  const response = await signIn({ url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }), owner, role });
+  if (!response.ok) throw new Error(`Authorization refused: ${response.status}`);
+  const { redirectTo } = await response.json<{ redirectTo: string }>();
+  const code = new URL(redirectTo).searchParams.get('code');
   if (code === null) throw new Error('Redirect without code');
   return code;
 }
 
-export async function obtainToken({ role }: { role: AgentRole }): Promise<IssuedToken> {
+export async function obtainToken({ owner, role }: { owner: TestOwner; role: AgentRole }): Promise<IssuedToken> {
   const clientId = await registerClient();
   const { verifier, challenge } = await generateVerifierPair();
-  const code = await authorizationCode({ clientId, challenge, role });
+  const code = await authorizationCode({ owner, clientId, challenge, role });
   const response = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
   const body = await response.json<Omit<IssuedToken, 'clientId'>>();
   return { ...body, clientId };

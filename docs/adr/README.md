@@ -19,11 +19,12 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 
 ## Index
 
-| Number | Title | Status | Date |
-|--------|-------|--------|------|
-| [0001](0001-harness-single-source-in-agents.md) | The harness has one source under .agents and a thin adapter per tool | Accepted | 2026-12-16 |
-| [0002](0002-client-ais-classify-the-server-validates.md) | Client AIs classify, the server validates | Accepted | 2026-12-16 |
-| [0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md) | The Jev verifier only flags, and rules hold a raise-only sensitivity floor | Accepted | 2026-12-16 |
-| [0004](0004-one-durable-object-sqlite-database-per-owner.md) | One Durable Object SQLite database per owner behind a D1 directory | Accepted | 2026-12-16 |
-| [0005](0005-invite-only-sign-up-with-passkeys-and-no-email.md) | Invite-only sign-up with passkeys, no email and no passwords | Accepted | 2026-12-16 |
-| [0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md) | OAuth 2.1 with PKCE S256, resource binding and rotating tokens | Accepted | 2026-12-16 |
+| Number                                                                         | Title                                                                                      | Status                    | Date       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------- | ---------- |
+| [0001](0001-harness-single-source-in-agents.md)                                | The harness has one source under .agents and a thin adapter per tool                       | Accepted                  | 2026-12-16 |
+| [0002](0002-client-ais-classify-the-server-validates.md)                       | Client AIs classify, the server validates                                                  | Accepted                  | 2026-12-16 |
+| [0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md)              | The Jev verifier only flags, and rules hold a raise-only sensitivity floor                 | Accepted                  | 2026-12-16 |
+| [0004](0004-one-durable-object-sqlite-database-per-owner.md)                   | One Durable Object SQLite database per owner behind a D1 directory                         | Accepted; amended by 0007 | 2026-12-16 |
+| [0005](0005-invite-only-sign-up-with-passkeys-and-no-email.md)                 | Invite-only sign-up with passkeys, no email and no passwords                               | Accepted; amended by 0007 | 2026-12-16 |
+| [0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md)       | OAuth 2.1 with PKCE S256, resource binding and rotating tokens                             | Accepted; amended by 0007 | 2026-12-16 |
+| [0007](0007-multi-tenancy-as-built-challenges-in-kv-and-reenroll-by-invite.md) | Multi-tenancy as built: where each piece of state lives and what changed from 0004 to 0006 | Accepted                  | 2026-12-16 |

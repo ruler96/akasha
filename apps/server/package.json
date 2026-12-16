@@ -4,15 +4,17 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --local",
-    "migrate": "wrangler d1 migrations apply akasha-local --local",
+    "migrate": "wrangler d1 migrations apply DIRECTORY --local",
     "typecheck": "tsc --noEmit",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
+    "invite": "tsx scripts/invite.ts",
     "token:local": "tsx scripts/token-local.ts"
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
     "@cloudflare/workers-oauth-provider": "1.4.2",
     "@modelcontextprotocol/server": "2.4.0",
+    "@simplewebauthn/server": "14.2.1",
     "agents": "0.37.0",
     "zod": "4.6.7"
   },
@@ -21,6 +23,7 @@
     "@cloudflare/workers-types": "5.20261214.1",
     "@types/node": "24.19.2",
     "tsx": "4.23.15",
+    "vite": "8.4.4",
     "vitest": "5.0.5",
     "wrangler": "4.175.0"
   }

@@ -12,7 +12,7 @@
 ## Alternatives considered
 
 | Option | Pros | Cons | Why not |
-|--------|------|------|---------|
+| ------ | ---- | ---- | ------- |
 
 ## Consequences
 

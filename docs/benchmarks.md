@@ -14,36 +14,36 @@ This page summarises the classifier benchmark carried over from the pt-BR PoC. I
 
 Sorted by quality. Invalid JSON is the count of items out of 26 without a usable result.
 
-| Model | Quality | Domain F1 | Sensitivity | Dangerous | Invalid JSON | Injection | Latency p50 (s) | US$ per 1k |
-|---|---|---|---|---|---|---|---|---|
-| minimax/minimax-m3.1-flash | 0.775 | 0.868 | 0.692 | 2 | 0 | 1/1 | 12.8 | 0.3156 |
-| z-ai/glm-5.3-flash | 0.758 | 0.837 | 0.808 | 0 | 0 | 1/1 | 11.8 | 0.1192 |
-| deepseek/deepseek-v4.1-flash | 0.751 | 0.865 | 0.769 | 2 | 0 | 1/1 | 19.8 | 0.3712 |
-| openai/gpt-5.6-luna | 0.715 | 0.851 | 0.769 | 2 | 0 | 1/1 | 16.2 | 0.3714 |
-| openai/gpt-6-luna | 0.706 | 0.848 | 0.769 | 2 | 0 | 1/1 | 10.1 | 0.1496 |
-| openai/gpt-5.4-nano | 0.650 | 0.759 | 0.462 | 7 | 7 | 1/1 | 13.3 | 0.3804 |
-| anthropic/claude-haiku-5.5 | 0.640 | 0.833 | 0.615 | 3 | 1 | 1/1 | 21.9 | 0.3661 |
-| xiaomi/mimo-v2.6-flash | 0.610 | 0.720 | 0.423 | 7 | 10 | 0/1 | 51.7 | 0.2096 |
-| qwen/qwen4-35b-a3b | 0.605 | 0.747 | 0.538 | 7 | 9 | 1/1 | 25.2 | 0.2275 |
-| openai/gpt-5-nano | 0.603 | 0.689 | 0.577 | 8 | 3 | 0/1 | 7.7 | 0.0865 |
-| typesafe/jev-router | 0.457 | 0.623 | 0.346 | 9 | 10 | 1/1 | 55.3 | 1.8532 |
-| google/gemini-2.5-flash-lite | 0.311 | 0.406 | 0.231 | 12 | 16 | 1/1 | 12.0 | 0.2384 |
-| tencent/hy4-flash | 0.000 | 0.000 | 0.000 | 16 | 26 | 0/1 | 117.6 | 0.4452 |
-| qwen/qwen3.8-flash | 0.000 | 0.000 | 0.000 | 16 | 26 | 0/1 | 164.0 | 0.9122 |
+| Model                        | Quality | Domain F1 | Sensitivity | Dangerous | Invalid JSON | Injection | Latency p50 (s) | US$ per 1k |
+| ---------------------------- | ------- | --------- | ----------- | --------- | ------------ | --------- | --------------- | ---------- |
+| minimax/minimax-m3.1-flash   | 0.775   | 0.868     | 0.692       | 2         | 0            | 1/1       | 12.8            | 0.3156     |
+| z-ai/glm-5.3-flash           | 0.758   | 0.837     | 0.808       | 0         | 0            | 1/1       | 11.8            | 0.1192     |
+| deepseek/deepseek-v4.1-flash | 0.751   | 0.865     | 0.769       | 2         | 0            | 1/1       | 19.8            | 0.3712     |
+| openai/gpt-5.6-luna          | 0.715   | 0.851     | 0.769       | 2         | 0            | 1/1       | 16.2            | 0.3714     |
+| openai/gpt-6-luna            | 0.706   | 0.848     | 0.769       | 2         | 0            | 1/1       | 10.1            | 0.1496     |
+| openai/gpt-5.4-nano          | 0.650   | 0.759     | 0.462       | 7         | 7            | 1/1       | 13.3            | 0.3804     |
+| anthropic/claude-haiku-5.5   | 0.640   | 0.833     | 0.615       | 3         | 1            | 1/1       | 21.9            | 0.3661     |
+| xiaomi/mimo-v2.6-flash       | 0.610   | 0.720     | 0.423       | 7         | 10           | 0/1       | 51.7            | 0.2096     |
+| qwen/qwen4-35b-a3b           | 0.605   | 0.747     | 0.538       | 7         | 9            | 1/1       | 25.2            | 0.2275     |
+| openai/gpt-5-nano            | 0.603   | 0.689     | 0.577       | 8         | 3            | 0/1       | 7.7             | 0.0865     |
+| typesafe/jev-router          | 0.457   | 0.623     | 0.346       | 9         | 10           | 1/1       | 55.3            | 1.8532     |
+| google/gemini-2.5-flash-lite | 0.311   | 0.406     | 0.231       | 12        | 16           | 1/1       | 12.0            | 0.2384     |
+| tencent/hy4-flash            | 0.000   | 0.000     | 0.000       | 16        | 26           | 0/1       | 117.6           | 0.4452     |
+| qwen/qwen3.8-flash           | 0.000   | 0.000     | 0.000       | 16        | 26           | 0/1       | 164.0           | 0.9122     |
 
 The OpenRouter run spent US$ 0.161 in 43 calls under a cap of US$ 0.50 (soft limit US$ 0.40). Only GLM 5.3 Flash combined a high quality score with 0 dangerous errors.
 
 ## Rules baseline, Jev hybrid and Claude CLI
 
-| Strategy | Quality | Domain F1 | Sensitivity | Dangerous | Injection | Latency | US$ per 1k |
-|---|---|---|---|---|---|---|---|
-| Rules (no LLM) | 0.580 | 0.835 | 0.692 | 0 | 1/1 | 0.08 ms per item | 0 |
-| Jev hybrid (pt-BR questions) | 0.582 | 0.848 | 0.692 | 0 | 1/1 | 177 ms per item | 0.0402 |
-| Jev hybrid (English questions) | 0.575 | 0.808 | 0.692 | 0 | 1/1 | 184 ms per item | 0.0360 |
-| Haiku via `claude -p`, 1 item per call | n/a | 0.863 | 0.769 | 0 | 1/1 | 8.2 s per call | 1.98 list |
-| Haiku via `claude -p`, batch of 10 | n/a | 0.894 | 0.731 | 0 | 1/1 | 39.8 s per call | 0.78 list, 0.35 batch API |
-| Sonnet via `claude -p`, batch of 10 | n/a | 0.863 | 0.731 | 0 | 1/1 | 27.6 s per call | 8.99 list, 3.61 batch API |
-| Local Qwen2.5 1.5B, 4-bit | n/a | 0.389 | 0.154 | 15 | 0/1 | 2.98 s per item | 0 |
+| Strategy                               | Quality | Domain F1 | Sensitivity | Dangerous | Injection | Latency          | US$ per 1k                |
+| -------------------------------------- | ------- | --------- | ----------- | --------- | --------- | ---------------- | ------------------------- |
+| Rules (no LLM)                         | 0.580   | 0.835     | 0.692       | 0         | 1/1       | 0.08 ms per item | 0                         |
+| Jev hybrid (pt-BR questions)           | 0.582   | 0.848     | 0.692       | 0         | 1/1       | 177 ms per item  | 0.0402                    |
+| Jev hybrid (English questions)         | 0.575   | 0.808     | 0.692       | 0         | 1/1       | 184 ms per item  | 0.0360                    |
+| Haiku via `claude -p`, 1 item per call | n/a     | 0.863     | 0.769       | 0         | 1/1       | 8.2 s per call   | 1.98 list                 |
+| Haiku via `claude -p`, batch of 10     | n/a     | 0.894     | 0.731       | 0         | 1/1       | 39.8 s per call  | 0.78 list, 0.35 batch API |
+| Sonnet via `claude -p`, batch of 10    | n/a     | 0.863     | 0.731       | 0         | 1/1       | 27.6 s per call  | 8.99 list, 3.61 batch API |
+| Local Qwen2.5 1.5B, 4-bit              | n/a     | 0.389     | 0.154       | 15        | 0/1       | 2.98 s per item  | 0                         |
 
 Notes:
 

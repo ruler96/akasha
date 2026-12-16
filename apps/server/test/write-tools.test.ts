@@ -1,22 +1,20 @@
-import { env } from 'cloudflare:test';
 import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent, toolError, toolText } from './client';
+import { queryBrain } from './brain';
+import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
 type PendingItem = { itemId: string };
 type Row = Record<string, unknown>;
 
-async function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
-  const result = await env.DATABASE.prepare(sql)
-    .bind(...parameters)
-    .all<Row>();
-  return result.results;
+function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
+  return queryBrain({ owner: primaryOwner(), sql, params: parameters });
 }
 
 async function mentorToken(): Promise<string> {
-  const token = await obtainToken({ role: AgentRole.Mentor });
+  const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
   return token.access_token;
 }
 
@@ -190,7 +188,7 @@ describe('owner writes within scope', () => {
   });
 
   it('forget of a source outside the role scope answers as nonexistent', async () => {
-    const token = await obtainToken({ role: AgentRole.Legal });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Legal });
     const response = await callTool({ token: token.access_token, name: Tool.Forget, args: { sourceId: SOURCES.henriqueHealth.id } });
     expect(toolError(response)).toContain('not found in this scope');
     expect(toolText(response)).not.toContain('health');

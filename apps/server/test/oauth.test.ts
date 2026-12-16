@@ -15,9 +15,9 @@ import {
   refreshToken,
   registerClient,
   RESOURCE_ADDRESS,
-  submitAuthorization,
-  TEST_SECRET,
+  signIn,
 } from './client';
+import { primaryOwner } from './owners';
 
 const MINUTE_MS = 60 * 1000;
 const STATUS_BAD_REQUEST = 400;
@@ -30,9 +30,9 @@ describe('owner authorization', () => {
   });
 
   it('the owner signs in with PKCE, receives a 15-minute token and opens the MCP', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     expect(token.expires_in).toBe(ACCESS_TOKEN_TTL_SECONDS);
-    expect(token.access_token.startsWith('owner:')).toBe(true);
+    expect(token.access_token.startsWith(`${primaryOwner().ownerId}:`)).toBe(true);
     expect(token.refresh_token.length).toBeGreaterThan(0);
     const names = (await listTools({ token: token.access_token })).map((tool) => tool.name);
     expect(names).toContain('search');
@@ -54,32 +54,20 @@ describe('owner authorization', () => {
     expect(response.headers.get('Location')).toContain('error=invalid_target');
   });
 
-  it('a wrong secret issues no code', async () => {
-    const clientId = await registerClient();
-    const { challenge } = await generateVerifierPair();
-    const response = await submitAuthorization({
-      url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }),
-      secret: 'wrong-secret',
-      role: AgentRole.Mentor,
-    });
-    expect(response.status).toBe(STATUS_FORBIDDEN);
-    expect(response.headers.get('Location')).toBeNull();
-  });
-
   it('a role outside the list issues no code', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
-    const response = await submitAuthorization({
+    const response = await signIn({
       url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }),
-      secret: TEST_SECRET,
+      owner: primaryOwner(),
       role: 'invented_role',
     });
-    expect(response.status).toBe(STATUS_BAD_REQUEST);
-    expect(response.headers.get('Location')).toBeNull();
+    expect(response.status).toBe(STATUS_FORBIDDEN);
+    expect(await response.text()).not.toContain('redirectTo');
   });
 
   it('the access token expires after 15 minutes and is refused', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const before = await callProtocol({ token: token.access_token, method: 'tools/list', params: {} });
     expect(before.status).toBe(200);
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -90,7 +78,7 @@ describe('owner authorization', () => {
   });
 
   it('a token issued for another audience is refused by this server resource', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const otherApplication = createApplication({ resource: 'https://other.example/mcp', origin: ORIGIN_ADDRESS });
     const executionContext = createExecutionContext();
     const response = await otherApplication.fetch(
@@ -108,7 +96,7 @@ describe('owner authorization', () => {
   });
 
   it('refresh rotates the token and refuses the generation from two rotations ago', async () => {
-    const initial = await obtainToken({ role: AgentRole.Mentor });
+    const initial = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const firstRefresh = await refreshToken({ clientId: initial.clientId, refreshToken: initial.refresh_token });
     expect(firstRefresh.status).toBe(200);
     const rotated = await firstRefresh.json<{ refresh_token: string }>();
@@ -123,7 +111,7 @@ describe('owner authorization', () => {
   it('an authorization code does not exchange with the wrong verifier', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
-    const code = await authorizationCode({ clientId, challenge, role: AgentRole.Mentor });
+    const code = await authorizationCode({ owner: primaryOwner(), clientId, challenge, role: AgentRole.Mentor });
     const wrong = await generateVerifierPair();
     const exchange = await exchangeCode({ clientId, code, verifier: wrong.verifier, resource: RESOURCE_ADDRESS });
     expect(exchange.status).toBe(STATUS_BAD_REQUEST);
@@ -132,7 +120,7 @@ describe('owner authorization', () => {
   it('an authorization code exchanges only once', async () => {
     const clientId = await registerClient();
     const { verifier, challenge } = await generateVerifierPair();
-    const code = await authorizationCode({ clientId, challenge, role: AgentRole.Mentor });
+    const code = await authorizationCode({ owner: primaryOwner(), clientId, challenge, role: AgentRole.Mentor });
     const first = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
     expect(first.status).toBe(200);
     const second = await exchangeCode({ clientId, code, verifier, resource: RESOURCE_ADDRESS });
@@ -154,6 +142,6 @@ describe('owner authorization', () => {
     const { challenge } = await generateVerifierPair();
     const response = await SELF.fetch(authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }));
     const page = await response.text();
-    Object.values(AgentRole).forEach((role) => expect(page).toContain(`<option value="${role}">`));
+    Object.values(AgentRole).forEach((role) => expect(page).toContain(`<option value="${role}"`));
   });
 });

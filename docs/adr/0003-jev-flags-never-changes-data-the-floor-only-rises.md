@@ -18,12 +18,12 @@ A client AI proposes a classification; a wrong sensitivity leaks intimate memory
 
 ## Alternatives considered
 
-| Option | Pros | Cons | Why not |
-|--------|------|------|---------|
-| Flag only, raise-only floor (chosen) | a verifier mistake cannot lose or expose data; auditable | flags need a reviewer | |
-| Jev overrides the proposal | fewer reviews | a wrong verdict silently changes or lowers sensitivity | a leak path we cannot see |
-| Client's proposal is final | simplest | a hostile or sloppy client lowers sensitivity | breaks the isolation promise |
-| Block until verified | strongest check | an outage stops intake | availability matters for capture |
+| Option                               | Pros                                                     | Cons                                                   | Why not                          |
+| ------------------------------------ | -------------------------------------------------------- | ------------------------------------------------------ | -------------------------------- |
+| Flag only, raise-only floor (chosen) | a verifier mistake cannot lose or expose data; auditable | flags need a reviewer                                  |                                  |
+| Jev overrides the proposal           | fewer reviews                                            | a wrong verdict silently changes or lowers sensitivity | a leak path we cannot see        |
+| Client's proposal is final           | simplest                                                 | a hostile or sloppy client lowers sensitivity          | breaks the isolation promise     |
+| Block until verified                 | strongest check                                          | an outage stops intake                                 | availability matters for capture |
 
 ## Consequences
 
