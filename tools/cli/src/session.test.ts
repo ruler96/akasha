@@ -3,7 +3,7 @@ import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGI
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { callToolText } from './protocol-client';
-import { hasEnvironmentToken, openSession, originOfEnvironment } from './session';
+import { hasEnvironmentToken, keychainServiceOfEnvironment, openProgramOfEnvironment, openSession, originOfEnvironment } from './session';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
@@ -175,5 +175,15 @@ describe('session', () => {
     expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
     expect(server.isGrantRevoked()).toBe(false);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+});
+
+describe('test overrides of the environment', () => {
+  it('keeps the production keychain service and the system open program unless the environment names others', () => {
+    expect(keychainServiceOfEnvironment({ environment: {} })).toBe('akasha');
+    expect(openProgramOfEnvironment({ environment: {} })).toBe('/usr/bin/open');
+    expect(keychainServiceOfEnvironment({ environment: { AKASHA_KEYCHAIN_SERVICE: '' } })).toBe('akasha');
+    expect(keychainServiceOfEnvironment({ environment: { AKASHA_KEYCHAIN_SERVICE: 'akasha-test' } })).toBe('akasha-test');
+    expect(openProgramOfEnvironment({ environment: { AKASHA_OPEN_PROGRAM: '/usr/bin/true' } })).toBe('/usr/bin/true');
   });
 });

@@ -57,6 +57,13 @@ describe('macOS keychain adapter', () => {
     await expect(createMacosKeychain({ runner: missing.runner }).remove({ host: HOST })).resolves.toBeUndefined();
   });
 
+  it('keeps the item under the given service name', async () => {
+    const { runner, invocations } = recordingRunner({ result: { status: NOT_FOUND_STATUS, output: '' } });
+    const keychain = createKeychain({ platform: 'darwin', runner, service: 'akasha-test' });
+    await keychain.read({ host: HOST });
+    expect(invocations[0]?.args).toEqual(['find-generic-password', '-s', 'akasha-test', '-a', HOST, '-w']);
+  });
+
   it('refuses outside macOS and points at AKASHA_TOKEN', async () => {
     const { runner, invocations } = recordingRunner({ result: { status: 0, output: '' } });
     const keychain = createKeychain({ platform: 'linux', runner });
