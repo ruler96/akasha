@@ -103,6 +103,22 @@ Ready-to-paste instructions for a Claude Project and a Grok routine: [connect yo
 
 ## 🧪 Benchmarks
 
+### 🧠 Recall on a real archive
+
+We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 60 questions about that person's life. One AI read the raw files with `grep`. The other used only akasha. A blind judge scored both, with a maximum of 2 points per question.
+
+| | Raw files + grep | akasha |
+|---|---|---|
+| Score | 108 / 120 | 106 / 120 |
+| Hallucinations | 1 | **0** |
+| Trap questions answered "not in memory" | 10 / 10 | 10 / 10 |
+| Questions from restricted boxes (mean) | 1.81 | 1.74 |
+| Seconds per question | **52.8** | 82.9 |
+
+akasha matches a full local copy of the archive on quality and invents nothing. It also answers from any MCP client, with boxes, roles and passkey-locked restricted areas. Raw files offer none of that. It is still slower, and retrieval is where most of its misses come from. [Method, results and caveats](docs/recall-benchmark.md).
+
+### 🏷️ Classifier
+
 We measured 14 hosted models, a rules baseline and the Jev hybrid on 26 labelled items, in Portuguese. The safety-critical number is **dangerous errors**: intimate or secret memories classified as harmless.
 
 | Strategy | Domain F1 | Dangerous errors | Latency | US$ per 1k |
