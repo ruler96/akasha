@@ -33,6 +33,11 @@ export const SLUG_SEPARATOR = '-';
 export const NO_END_DATE_LABEL = 'present';
 export const LINE_SEPARATOR = '\n';
 export const HTTP_UNAUTHORIZED = 401;
+export const HTTP_TOO_MANY_REQUESTS = 429;
+export const RETRY_AFTER_HEADER = 'retry-after';
+export const RATE_LIMIT_BASE_DELAY_MILLISECONDS = 2 * 1000;
+export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
+export const RATE_LIMIT_MAX_RETRIES = 12;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
 export const IMPORT_USAGE =
   'usage: akasha import (--plan <plan.jsonl> | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';

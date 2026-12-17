@@ -2,6 +2,7 @@ import { OPEN_PROGRAM } from './auth-constants';
 import { runCommand } from './command-runner';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
+import { withRateLimitRetry } from './retry-fetcher';
 import { originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
@@ -27,7 +28,7 @@ export function openProcessSession(): Promise<OpenedSession> {
     origin: originOfEnvironment({ environment: process.env }),
     keychain,
     lock,
-    fetcher: fetch,
+    fetcher: withRateLimitRetry({ fetcher: fetch }),
   });
 }
 

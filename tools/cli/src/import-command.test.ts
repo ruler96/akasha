@@ -18,6 +18,7 @@ import {
   type ImportReport,
 } from './import-command';
 import { AuthenticationExpiredError } from './protocol-client';
+import { withRateLimitRetry } from './retry-fetcher';
 import type { ExportedRecord } from './records';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
@@ -208,6 +209,24 @@ describe('akasha import --plan', () => {
     const nothing = createFakeImportServer({});
     expect(await executeImport({ server: nothing })).toMatchObject({ alreadyDone: IMPORT_BATCH_MAX_ITEMS + 5, batches: 0 });
     expect(nothing.calls).toEqual([]);
+  });
+
+  it('keeps going through HTTP 429 and finishes the batch', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
+    const server = createFakeImportServer({ rateLimitedCalls: 3, retryAfter: '1' });
+    const pauses: number[] = [];
+    const fetcher = withRateLimitRetry({
+      fetcher: server.fetcher,
+      pause: async ({ milliseconds }) => {
+        pauses.push(milliseconds);
+      },
+    });
+    const preparation = await prepareImport({ path: planPath });
+    const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
+    const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
+    const report = await runImport({ session: SESSION, fetcher, preparation, plan, statePath, progress: () => undefined });
+    expect(report).toMatchObject({ created: 2, failures: [] });
+    expect(pauses).toEqual([1000, 1000, 1000]);
   });
 
   it('tells the user to rerun when the server answers 401', async () => {

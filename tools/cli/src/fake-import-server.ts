@@ -14,6 +14,7 @@ export type FakeImportServer = {
 
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
+const TOO_MANY_REQUESTS = 429;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})$/;
 export const REJECTED_MARKER = 'REJECT-ME';
 
@@ -24,7 +25,16 @@ function answer({ payload, isError = false }: { payload: unknown; isError?: bool
   return Response.json({ jsonrpc: '2.0', id: 1, result: { isError, content: [{ type: 'text', text }] } });
 }
 
-export function createFakeImportServer({ expireAfterBatches = null }: { expireAfterBatches?: number | null }): FakeImportServer {
+export function createFakeImportServer({
+  expireAfterBatches = null,
+  rateLimitedCalls = 0,
+  retryAfter = null,
+}: {
+  expireAfterBatches?: number | null;
+  rateLimitedCalls?: number;
+  retryAfter?: string | null;
+}): FakeImportServer {
+  let answered = 0;
   const calls: FakeImportCall[] = [];
   const references = new Map<string, string>();
   const restoreBatches: FakeImportServer['restoreBatches'] = [];
@@ -45,6 +55,10 @@ export function createFakeImportServer({ expireAfterBatches = null }: { expireAf
   }
 
   const fetcher: Fetcher = async (input, init) => {
+    answered += 1;
+    if (answered <= rateLimitedCalls) {
+      return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
+    }
     const headers = new Headers(init?.headers);
     const mediaMatch = MEDIA_PATH.exec(String(input));
     if (mediaMatch !== null && mediaMatch[1] !== undefined) {
