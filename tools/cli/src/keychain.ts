@@ -28,8 +28,8 @@ export type Keychain = {
 
 const credentialsSchema = z.object({ url: z.string(), clientId: z.string(), refreshToken: z.string() });
 
-function itemArguments({ command, host }: { command: SecurityCommand; host: string }): string[] {
-  return [command, SECURITY_SERVICE_FLAG, KEYCHAIN_SERVICE, SECURITY_ACCOUNT_FLAG, host];
+function itemArguments({ command, host, service }: { command: SecurityCommand; host: string; service: string }): string[] {
+  return [command, SECURITY_SERVICE_FLAG, service, SECURITY_ACCOUNT_FLAG, host];
 }
 
 function assertSucceeded({ status, action }: { status: number; action: string }): void {
@@ -37,12 +37,12 @@ function assertSucceeded({ status, action }: { status: number; action: string })
 }
 
 // NB ADR 0011: the secret travels through the standard input of `security -i` as hexadecimal data, so it never appears in a process argument list.
-export function createMacosKeychain({ runner }: { runner: CommandRunner }): Keychain {
+export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { runner: CommandRunner; service?: string }): Keychain {
   return {
     async read({ host }) {
       const { status, output } = await runner({
         program: SECURITY_PROGRAM,
-        args: [...itemArguments({ command: SecurityCommand.FindPassword, host }), SECURITY_PRINT_PASSWORD_FLAG],
+        args: [...itemArguments({ command: SecurityCommand.FindPassword, host, service }), SECURITY_PRINT_PASSWORD_FLAG],
         input: null,
       });
       if (status === SECURITY_ITEM_NOT_FOUND_STATUS) return null;
@@ -52,7 +52,7 @@ export function createMacosKeychain({ runner }: { runner: CommandRunner }): Keyc
     async write({ host, credentials }) {
       const secret = Buffer.from(JSON.stringify(credentials)).toString(HEXADECIMAL_ENCODING);
       const command = [
-        ...itemArguments({ command: SecurityCommand.AddPassword, host }),
+        ...itemArguments({ command: SecurityCommand.AddPassword, host, service }),
         SECURITY_UPDATE_FLAG,
         SECURITY_HEXADECIMAL_DATA_FLAG,
         secret,
@@ -63,7 +63,7 @@ export function createMacosKeychain({ runner }: { runner: CommandRunner }): Keyc
     async remove({ host }) {
       const { status } = await runner({
         program: SECURITY_PROGRAM,
-        args: itemArguments({ command: SecurityCommand.DeletePassword, host }),
+        args: itemArguments({ command: SecurityCommand.DeletePassword, host, service }),
         input: null,
       });
       if (status === SECURITY_ITEM_NOT_FOUND_STATUS) return;
@@ -77,7 +77,7 @@ function unsupportedKeychain(): Keychain {
   return { read: refuse, write: refuse, remove: refuse };
 }
 
-export function createKeychain({ platform, runner }: { platform: string; runner: CommandRunner }): Keychain {
-  if (platform === Platform.Macos) return createMacosKeychain({ runner });
+export function createKeychain({ platform, runner, service }: { platform: string; runner: CommandRunner; service?: string }): Keychain {
+  if (platform === Platform.Macos) return createMacosKeychain({ runner, service });
   return unsupportedKeychain();
 }

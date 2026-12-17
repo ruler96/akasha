@@ -1,16 +1,19 @@
-import { OPEN_PROGRAM } from './auth-constants';
 import { runCommand } from './command-runner';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { withRateLimitRetry } from './retry-fetcher';
-import { originOfEnvironment, openSession, type OpenedSession } from './session';
+import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 
 const OPEN_SUCCESS_STATUS = 0;
 
-const keychain = createKeychain({ platform: process.platform, runner: runCommand });
+const keychain = createKeychain({
+  platform: process.platform,
+  runner: runCommand,
+  service: keychainServiceOfEnvironment({ environment: process.env }),
+});
 const lock = createProcessLock();
 
 function announce(line: string): void {
@@ -18,7 +21,7 @@ function announce(line: string): void {
 }
 
 async function openBrowser({ address }: { address: string }): Promise<void> {
-  const { status } = await runCommand({ program: OPEN_PROGRAM, args: [address], input: null });
+  const { status } = await runCommand({ program: openProgramOfEnvironment({ environment: process.env }), args: [address], input: null });
   if (status !== OPEN_SUCCESS_STATUS) throw new Error('Could not open the browser');
 }
 

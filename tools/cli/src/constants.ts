@@ -1,6 +1,8 @@
 export enum EnvironmentVariable {
   Url = 'AKASHA_URL',
   Token = 'AKASHA_TOKEN',
+  KeychainService = 'AKASHA_KEYCHAIN_SERVICE',
+  OpenProgram = 'AKASHA_OPEN_PROGRAM',
 }
 
 export enum Command {

@@ -1,4 +1,12 @@
-import { DEFAULT_URL, MCP_ROUTE, MILLISECONDS_PER_SECOND, NOT_SIGNED_IN_MESSAGE, REFRESH_MARGIN_MILLISECONDS } from './auth-constants';
+import {
+  DEFAULT_URL,
+  KEYCHAIN_SERVICE,
+  MCP_ROUTE,
+  MILLISECONDS_PER_SECOND,
+  NOT_SIGNED_IN_MESSAGE,
+  OPEN_PROGRAM,
+  REFRESH_MARGIN_MILLISECONDS,
+} from './auth-constants';
 import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
 import { refreshTokens, resourceOf } from './oauth-client';
@@ -34,6 +42,16 @@ export function sessionFromEnvironment({ environment }: { environment: NodeJS.Pr
 export function originOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
   return new URL(requiredVariable({ environment, variable: EnvironmentVariable.Url })).origin;
+}
+
+export function keychainServiceOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+  if (!isSet({ environment, variable: EnvironmentVariable.KeychainService })) return KEYCHAIN_SERVICE;
+  return requiredVariable({ environment, variable: EnvironmentVariable.KeychainService });
+}
+
+export function openProgramOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+  if (!isSet({ environment, variable: EnvironmentVariable.OpenProgram })) return OPEN_PROGRAM;
+  return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
 
 export async function authorizedSession({
