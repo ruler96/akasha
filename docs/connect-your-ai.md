@@ -98,7 +98,7 @@ Everything the read tools return is wrapped in an `untrusted_content` tag: it is
 | `akasha export` / `akasha import` | Described below. They use the signed-in session and refresh it by themselves.                                                                  |
 | `akasha setup`                    | Installs the Claude Code plugin (or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
 
-The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain.
+The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain. `AKASHA_URL` and `login --url` accept the origin (`https://host`) or the `/mcp` address; both the MCP address and the media address are derived from it. When the server answers HTTP 429 the CLI waits for `Retry-After` (or backs off with jitter, at most 60 seconds) and continues.
 
 ## Export your brain
 
@@ -131,7 +131,9 @@ akasha import --plan ./plan.jsonl --dry-run
 akasha import --plan ./plan.jsonl --max-verify-usd 0.50
 ```
 
-The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only), sends batches and records progress in `<plan>.state.json` (mode `600`). The signed-in session refreshes its own access token; with a bare `AKASHA_TOKEN` it stops on the 401 and you run the same command again with a fresh one. Either way it resumes where it stopped. Items the server refused are listed and retried on the next run.
+Add `--boxes ./boxes.json` (an array of `{ slug, name, domain, sensitivity, restricted, description }`) to create the boxes the plan names before the items; a box that already exists with other settings is reported and left unchanged. When the sensitivity floor lifts an item above its box, `--on-floor-above-box=suggested` (the default) resends it to the box the server suggests and lists the move, and `--on-floor-above-box=fail` reports it as a failure instead.
+
+The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only; files above 100 MiB, up to 5 GiB, go in parts of 50 MiB through `/mcp/media/<sha256>/uploads` and resume from the parts already stored), sends batches and records progress in `<plan>.state.json` (mode `600`). The signed-in session refreshes its own access token; with a bare `AKASHA_TOKEN` it stops on the 401 and you run the same command again with a fresh one. Either way it resumes where it stopped. Items the server refused are listed and retried on the next run.
 
 To restore from an export, run `akasha export --out ./brain --with-media` first and then `akasha import --from-export ./brain` against an empty brain. The restore writes every record back as exported (box state, entity kinds, identity links, superseded versions, original and occurred dates, fact and relationship status and validity, commitments, media pointers), uploads the media from `./brain/media`, keeps a resume file and runs no classification, keyword floor or Jev. `restore_records` refuses a brain that already has sources, and a restore left open stays open until its last batch.
 

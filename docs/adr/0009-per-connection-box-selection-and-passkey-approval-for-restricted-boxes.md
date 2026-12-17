@@ -50,3 +50,12 @@
 - An owner needs to set another connection's boxes from the owner role.
 - A box selection must apply to new connections of the same app by default.
 - A client supports a trusted way to show the approval inside its own interface.
+
+## Amendment 2026-12-17: an owner widening a stored selection needs the passkey
+
+A selected owner connection could call `set_connection_boxes({ mode: 'all' })` and regain every owner tool without a passkey, because the owner role was exempt from the approval rule and `set_connection_boxes` is registered before the limited-owner refusal. The restriction bound only honest agents.
+
+- For the owner role, any widening of a stored selection goes through the same neutral approval link as a restricted box: mode `all` over a stored `selected`, or a `selected` list that adds a slug the stored selection does not hold. The answer is `approval_required` with the added slugs (none for mode `all`), nothing is stored and the page shows only what was sent. Narrowing, and any first answer of an unanswered connection, still applies at once; a stored `all` has nothing to widen.
+- Other roles keep their rules: non-restricted additions apply at once, restricted or unreachable ones need approval.
+- The rule lives in `ConnectionCapability.select`, so no tool can store a widening by another path. The approval completes through the unchanged passkey ceremony of the owner.
+- Evidence: `apps/server/test/owner-selection.test.ts` (a selected owner asks for `all`, `export_records` stays refused until the approval is signed with the owner's passkey, then works; adding an unselected box needs approval; narrowing is immediate).
