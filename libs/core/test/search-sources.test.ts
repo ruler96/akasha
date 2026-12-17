@@ -162,3 +162,68 @@ describe('search grouped by source', () => {
     expect(naming.sources.map((source) => source.box)).toEqual([CLIENT_BOX.slug]);
   });
 });
+
+const FAR_FILLER = Array.from({ length: 60 }, (_, index) => `Unrelated filler line number ${index} with no keywords`).join('\n');
+
+describe('search with every term inside one passage', () => {
+  async function seedPassageCases(): Promise<void> {
+    await seedSource({
+      sourceId: 'source-near',
+      title: 'near',
+      text: 'The vendor was chosen\nBudget approved by Marta\nThe renewal date is in March',
+    });
+    await seedSource({ sourceId: 'source-far', title: 'far', text: `The vendor was chosen\n${FAR_FILLER}\nThe renewal date is in March` });
+    await seedSource({
+      sourceId: 'source-secret-near',
+      title: 'secret near',
+      text: 'The vendor was fired\nBudget frozen\nThe renewal date was cancelled',
+      boxSlug: CLIENT_BOX.slug,
+    });
+  }
+
+  it('puts the sources that hold every term across nearby lines before the any-term fallback', async () => {
+    await seedPassageCases();
+    const outcome = await search({ terms: ['vendor', 'renewal'] });
+    expect(outcome.strategy).toBe(SearchStrategy.PassageTerms);
+    const sourceIds = outcome.sources.map((source) => source.sourceId);
+    expect(sourceIds.slice(0, 2).sort()).toEqual(['source-near', 'source-secret-near']);
+    expect(sourceIds[2]).toBe('source-far');
+    expect(outcome.sources[0]?.hits.map((hit) => hit.kind)).toContain(SearchKind.Excerpt);
+  });
+
+  it('ranks the passage match first and the distant lines only after it', async () => {
+    await seedPassageCases();
+    const outcome = await search({ terms: ['vendor', 'renewal'], scope: scopeOf({ role: AgentRole.Mentor }) });
+    expect(outcome.strategy).toBe(SearchStrategy.PassageTerms);
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-near', 'source-far']);
+  });
+
+  it.each([
+    ['legal without a box set', scopeOf({ role: AgentRole.Legal }), ['source-near', 'source-far']],
+    ['legal naming another box', scopeOf({ role: AgentRole.Legal, allowedBoxes: [CAREER_BOX.slug] }), ['source-near', 'source-far']],
+    ['legal naming the restricted box', scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }), ['source-secret-near']],
+    ['mentor naming the secret box', scopeOf({ role: AgentRole.Mentor, allowedBoxes: [CLIENT_BOX.slug] }), []],
+  ])('%s never passage-matches into a box it cannot read', async (_description, scope, visible) => {
+    await seedPassageCases();
+    const outcome = await search({ terms: ['vendor', 'renewal'], scope });
+    expect(outcome.sources.map((source) => source.sourceId).sort()).toEqual([...visible].sort());
+    expect(JSON.stringify(outcome).includes('cancelled')).toBe(visible.includes('source-secret-near'));
+  });
+
+  it('keeps the strict strategy when enough sources already match every term in one line', async () => {
+    await Promise.all(
+      ['a', 'b', 'c'].map((suffix) => seedSource({ sourceId: `source-${suffix}`, title: suffix, text: `vendor renewal ${suffix}` })),
+    );
+    await seedSource({ sourceId: 'source-near', title: 'near', text: 'The vendor was chosen\nThe renewal date is in March' });
+    const outcome = await search({ terms: ['vendor', 'renewal'] });
+    expect(outcome.strategy).toBe(SearchStrategy.AllTerms);
+  });
+
+  it('leaves single-term searches and non-excerpt kinds to the existing strategies', async () => {
+    await seedPassageCases();
+    const single = await search({ terms: ['vendor'] });
+    const titles = await search({ terms: ['vendor', 'renewal'], kind: SearchKind.Title });
+    expect(single.strategy).not.toBe(SearchStrategy.PassageTerms);
+    expect(titles.strategy).not.toBe(SearchStrategy.PassageTerms);
+  });
+});

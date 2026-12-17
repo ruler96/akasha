@@ -26,3 +26,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | ------- | -------- | ------ |
 | [End-to-end flows](end-to-end-flows/spec.md) | `pnpm e2e`: the owner-facing flows in a real browser, passkey and CLI against a throwaway server | Shipped 2026-12-17 |
 | [Recall eval](recall-eval/spec.md) | `recall-eval`: gold mapping, model-free search recall, a tracing proxy and the failure classifier | Building |
+| [Query-guided reading](query-guided-reading/spec.md) | `read_source` with a query, `read_sources` and passage-level search, from the reading failures of the traced run | Building |

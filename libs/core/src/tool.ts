@@ -1,6 +1,7 @@
 export enum Tool {
   Search = 'search',
   ReadSource = 'read_source',
+  ReadSources = 'read_sources',
   Timeline = 'timeline',
   Person = 'person',
   OpenCommitments = 'open_commitments',

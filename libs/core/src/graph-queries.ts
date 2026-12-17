@@ -246,6 +246,7 @@ export function searchStatement({
   match,
   prefixMinLength,
   kind,
+  sourceIds,
   scope,
   limit,
 }: {
@@ -253,18 +254,23 @@ export function searchStatement({
   match: TermMatch;
   prefixMinLength?: number;
   kind?: SearchKind;
+  sourceIds?: string[];
   scope?: GrantScope;
   limit: number;
 }): SqlStatement {
   if (terms.length === 0) throw new Error('Search without terms');
   const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND si.kind = ?', params: [kind] };
+  const sourceFilter: { sql: string; params: SqlParameter[] } =
+    sourceIds === undefined
+      ? { sql: '', params: [] }
+      : { sql: ` AND si.source_id IN (${placeholders({ values: sourceIds })})`, params: sourceIds };
   const scopeFilter = scope === undefined ? { sql: '', params: [] } : scopeClause({ scope, prefix: 'si.' });
   return {
     sql: `WITH matched AS (
         SELECT si.kind AS kind, si.reference AS reference, si.source_id AS sourceId,
           snippet(search_index, 0, ?, ?, ?, ?) AS snippet, ev.span_start AS position, si.rank AS score
         FROM search_index si LEFT JOIN evidence ev ON si.kind = '${SearchKind.Excerpt}' AND ev.id = CAST(si.reference AS INTEGER)
-        WHERE search_index MATCH ?${kindFilter.sql}${scopeFilter.sql}
+        WHERE search_index MATCH ?${kindFilter.sql}${sourceFilter.sql}${scopeFilter.sql}
       ), ranked AS (
         SELECT *, ROW_NUMBER() OVER (PARTITION BY sourceId ORDER BY score) AS lineRank,
           MIN(score) OVER (PARTITION BY sourceId) AS sourceScore FROM matched
@@ -282,10 +288,23 @@ export function searchStatement({
       SEARCH_SNIPPET_TOKENS,
       quoteFtsTerms({ terms, match, prefixMinLength }),
       ...kindFilter.params,
+      ...sourceFilter.params,
       ...scopeFilter.params,
       SEARCH_LINES_PER_SOURCE,
       limit,
     ],
+  };
+}
+
+export type PassagePositionRow = { sourceId: string; position: number };
+
+export function passagePositionsStatement({ term, scope, limit }: { term: string; scope: GrantScope; limit: number }): SqlStatement {
+  const scopeFilter = scopeClause({ scope, prefix: 'si.' });
+  return {
+    sql: `SELECT si.source_id AS sourceId, ev.span_start AS position
+      FROM search_index si JOIN evidence ev ON ev.id = CAST(si.reference AS INTEGER)
+      WHERE search_index MATCH ? AND si.kind = '${SearchKind.Excerpt}'${scopeFilter.sql} LIMIT ?`,
+    params: [quoteFtsTerms({ terms: [term], match: TermMatch.All }), ...scopeFilter.params, limit],
   };
 }
 

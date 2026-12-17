@@ -43,6 +43,24 @@ describe('tool results', () => {
     expect(sourceIdsOfCall({ tool: Tool.ReadSource, text: 'garbage', isError: false })).toEqual([]);
   });
 
+  it('gives the source of a query-guided read and the readable sources of read_sources, never the not-found ones', () => {
+    const guided = wrapped({ tool: Tool.ReadSource, content: JSON.stringify({ sourceId: 'a', passages: [], matchCount: 0 }) });
+    const several = wrapped({
+      tool: Tool.ReadSources,
+      content: JSON.stringify({
+        terms: ['x'],
+        sources: [
+          { sourceId: 'a', passages: [] },
+          { sourceId: 'b', error: 'Source not found' },
+          { sourceId: 'c', passages: [] },
+        ],
+      }),
+    });
+    expect(sourceIdsOfCall({ tool: Tool.ReadSource, text: guided, isError: false })).toEqual(['a']);
+    expect(sourceIdsOfCall({ tool: Tool.ReadSources, text: several, isError: false })).toEqual(['a', 'c']);
+    expect(sourceIdsOfCall({ tool: Tool.ReadSources, text: 'garbage', isError: false })).toEqual([]);
+  });
+
   it('gives no source for an error search, a missing text or another tool', () => {
     expect(sourceIdsOfCall({ tool: Tool.Search, text: 'Provide at least one term', isError: true })).toEqual([]);
     expect(sourceIdsOfCall({ tool: Tool.Search, text: null, isError: false })).toEqual([]);

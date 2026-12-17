@@ -94,7 +94,7 @@ export function classifyQuestion({
   includeQueries: boolean;
 }): ClassifiedQuestion {
   const searches = entries.filter((entry) => entry.tool === Tool.Search);
-  const reads = entries.filter((entry) => entry.tool === Tool.ReadSource);
+  const reads = entries.filter((entry) => entry.tool === Tool.ReadSource || entry.tool === Tool.ReadSources);
   const opened = reads.some((entry) => entry.sourceIds.some((sourceId) => gold.goldSourceIds.includes(sourceId)));
   const goldRank = goldRankIn({ searches, gold: gold.goldSourceIds });
   const queries = searches.flatMap((entry) => queriesOf({ args: entry.args }));

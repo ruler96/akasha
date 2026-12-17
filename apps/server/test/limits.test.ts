@@ -1,14 +1,7 @@
-import { AgentRole, Domain, MediaType, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, MediaType, Sensitivity, TERMS_MAX_COUNT, Tool } from '@akasha/core';
 import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import {
-  CLASSIFICATION_LIST_MAX_COUNT,
-  MCP_BODY_MAX_BYTES,
-  TERM_MAX_LENGTH,
-  TERMS_MAX_COUNT,
-  TEXT_MAX_LENGTH,
-  TITLE_MAX_LENGTH,
-} from '../src/constants';
+import { CLASSIFICATION_LIST_MAX_COUNT, MCP_BODY_MAX_BYTES, TERM_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH } from '../src/constants';
 import { BASIC_INTAKE, callProtocol, callTool, obtainToken, RESOURCE_ADDRESS, sourcesOf, toolContent, toolError } from './client';
 import { createOwner, primaryOwner } from './owners';
 

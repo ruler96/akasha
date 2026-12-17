@@ -87,6 +87,18 @@ export function normalizeText({ text }: { text: string }): string {
   return text.normalize('NFD').replace(COMBINING_MARK_PATTERN, '').toLowerCase().replace(WHITESPACE_PATTERN, ' ').trim();
 }
 
+function foldUnit({ unit }: { unit: string }): string {
+  const folded = unit.normalize('NFD').replace(COMBINING_MARK_PATTERN, '').toLowerCase();
+  return folded.length === 1 ? folded : unit;
+}
+
+export function foldText({ text }: { text: string }): string {
+  return text
+    .split('')
+    .map((unit) => foldUnit({ unit }))
+    .join('');
+}
+
 export function tokenize({ text }: { text: string }): string[] {
   return normalizeText({ text })
     .split(NON_WORD_PATTERN)

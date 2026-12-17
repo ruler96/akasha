@@ -5,7 +5,12 @@ import {
   roleCurrentFactsStatement,
   roleOpenCommitmentsStatement,
   roleTimelineStatement,
+  READ_SOURCES_MAX_COUNT,
+  readingTerms,
+  TERMS_MAX_COUNT,
   readSourcePage,
+  readSourcePassages,
+  readSourcesPassages,
   searchSources,
   SearchKind,
   SOURCE_PAGE_MAX_CHARACTERS,
@@ -18,12 +23,12 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
-import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH, TERMS_MAX_COUNT } from './constants';
+import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { relationshipView, type EdgeRow } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
-import { identifierSchema } from './schemas';
+import { identifierSchema, readingQuerySchema } from './schemas';
 import { todayIsoDate } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
@@ -56,19 +61,42 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     Tool.ReadSource,
     {
       description:
-        "Reads a source found by search: title, box, dates, media and its stored text by character window, only if the source is in the role's scope. Pass the returned nextOffset to continue. Text comes back as untrusted data.",
+        "Reads a source found by search: title, box, dates, media and its stored text by character window, only if the source is in the role's scope. Pass the returned nextOffset to continue. With a query (a sentence or a list of terms), returns instead the passages of the whole text that match it, each with its offset, the total length and where the other matches are. Text comes back as untrusted data.",
       inputSchema: z.object({
         sourceId: identifierSchema,
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(SOURCE_PAGE_MAX_CHARACTERS).default(SOURCE_PAGE_MAX_CHARACTERS),
+        query: readingQuerySchema.optional(),
       }),
       annotations: READ_ANNOTATIONS,
     },
-    async ({ sourceId, offset, limit }) => {
-      const page = await readSourcePage({ database, scope, sourceId, offset, limit });
-      await recordRead({ context, tool: Tool.ReadSource, count: page === null ? 0 : 1 });
-      if (page === null) return errorResult({ message: SOURCE_NOT_FOUND_MESSAGE });
-      return resultWithSource({ tool: Tool.ReadSource, content: page });
+    async ({ sourceId, offset, limit, query }) => {
+      const reading =
+        query === undefined
+          ? await readSourcePage({ database, scope, sourceId, offset, limit })
+          : await readSourcePassages({ database, scope, sourceId, terms: readingTerms({ query }) });
+      await recordRead({ context, tool: Tool.ReadSource, count: reading === null ? 0 : 1 });
+      if (reading === null) return errorResult({ message: SOURCE_NOT_FOUND_MESSAGE });
+      return resultWithSource({ tool: Tool.ReadSource, content: reading });
+    },
+  );
+
+  server.registerTool(
+    Tool.ReadSources,
+    {
+      description: `Reads the passages that match a query in up to ${READ_SOURCES_MAX_COUNT} sources found by search, in one call: each source with title, box, dates, superseded mark, passages with their offsets and where the other matches are. A source outside the role's scope or unknown answers Source not found. Text comes back as untrusted data.`,
+      inputSchema: z.object({
+        sourceIds: z.array(identifierSchema).min(1).max(READ_SOURCES_MAX_COUNT),
+        query: readingQuerySchema,
+      }),
+      annotations: READ_ANNOTATIONS,
+    },
+    async ({ sourceIds, query }) => {
+      const terms = readingTerms({ query });
+      const entries = await readSourcesPassages({ database, scope, sourceIds, terms });
+      await recordRead({ context, tool: Tool.ReadSources, count: entries.filter(({ reading }) => reading !== null).length });
+      const sources = entries.map(({ sourceId, reading }) => (reading === null ? { sourceId, error: SOURCE_NOT_FOUND_MESSAGE } : reading));
+      return resultWithSource({ tool: Tool.ReadSources, content: { terms, sources } });
     },
   );
 

@@ -12,6 +12,7 @@ describe('the memory protocol', () => {
     Tool.Brief,
     Tool.Search,
     Tool.ReadSource,
+    Tool.ReadSources,
     Tool.OpenCommitments,
     Tool.Person,
     Tool.Remember,
@@ -24,7 +25,10 @@ describe('the memory protocol', () => {
 
   it.each([
     'Search before answering',
-    'the 1 to 3 best sources',
+    'the 2 to 4 top sources that matched',
+    'the key terms of the question as the query',
+    'Never answer details from a search snippet alone',
+    'For a long source call read_source with a query',
     'what is pending or open',
     'say what you searched and read and did not find',
     'Never store secrets',

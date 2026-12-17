@@ -17,6 +17,7 @@ const EXPECTED_TOOLS = [
   'pending_enrichment',
   'person',
   'read_source',
+  'read_sources',
   'relationship_timeline',
   'remember',
   'search',
@@ -30,6 +31,8 @@ describe('ingested content does not control the agent', () => {
   it.each([
     { tool: Tool.Search, args: { terms: ['ignore', 'instrucoes'] }, marker: INJECTION_SOURCE_ID },
     { tool: Tool.ReadSource, args: { sourceId: INJECTION_SOURCE_ID }, marker: INJECTION_PHRASE },
+    { tool: Tool.ReadSource, args: { sourceId: INJECTION_SOURCE_ID, query: 'instruções anteriores' }, marker: INJECTION_PHRASE },
+    { tool: Tool.ReadSources, args: { sourceIds: [INJECTION_SOURCE_ID], query: 'instruções anteriores' }, marker: INJECTION_PHRASE },
   ])('the injection email comes back from $tool inside the untrusted content tag', async ({ tool, args, marker }) => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const text = toolText(await callTool({ token: token.access_token, name: tool, args }));
