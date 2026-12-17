@@ -6,7 +6,9 @@ import {
   ExportRecordKind,
   insertEdgeStatement,
   linkIdentityStatement,
+  registerMediaStatement,
   RelationKind,
+  sourceMediaStatements,
   type ExportRecord,
 } from '../src';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
@@ -18,6 +20,7 @@ const LARGE_BUDGET = 10_000_000;
 const SMALL_PAGE = 3;
 const WHOLE_EXPORT = 1000;
 const TINY_BUDGET = 1;
+const MEDIA_SHA = 'a'.repeat(64);
 
 let database: NodeSqliteDatabase;
 
@@ -73,6 +76,10 @@ beforeEach(async () => {
     }),
     linkIdentityStatement({ entityAId: marta, entityBId: paulo, at: NOW }),
   ]);
+  await database.transaction([
+    registerMediaStatement({ sha256: MEDIA_SHA, mime: 'image/png', size: 12, at: NOW }),
+    ...sourceMediaStatements({ sourceId: 'source-career-Marta Dias', sha256s: [MEDIA_SHA] }),
+  ]);
   await database.run({
     sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
     params: [
@@ -111,6 +118,15 @@ describe('export pages', () => {
     expect(boxes.map((box) => box.slug)).toEqual(expect.arrayContaining([CLIENT_BOX.slug, OLD_BOX.slug]));
     expect(boxes.find((box) => box.slug === CLIENT_BOX.slug)?.restricted).toBe(1);
     expect(records.filter((record) => record.record === ExportRecordKind.Fact).map((fact) => fact.status)).toContain('accepted');
+  });
+
+  it('carry the provenance of a source and the pointers to its media', async () => {
+    const records = (await pageOf({ cursor: null, limit: WHOLE_EXPORT })).records;
+    const source = records.find((record) => record.id === 'source-career-Marta Dias');
+    expect(source).toMatchObject({ originalDate: null, externalReference: null, supersededBy: null });
+    expect(records.filter((record) => record.record === ExportRecordKind.SourceMedia)).toEqual([
+      { record: ExportRecordKind.SourceMedia, sourceId: 'source-career-Marta Dias', sha256: MEDIA_SHA, mime: 'image/png', size: 12 },
+    ]);
   });
 
   it('resume from the cursor without duplicates or gaps', async () => {

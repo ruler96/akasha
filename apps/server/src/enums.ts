@@ -6,6 +6,7 @@ export enum HttpMethod {
   Get = 'GET',
   Head = 'HEAD',
   Post = 'POST',
+  Put = 'PUT',
 }
 
 export enum HttpStatus {
@@ -16,7 +17,9 @@ export enum HttpStatus {
   Forbidden = 403,
   NotFound = 404,
   MethodNotAllowed = 405,
+  LengthRequired = 411,
   PayloadTooLarge = 413,
+  UnprocessableEntity = 422,
   TooManyRequests = 429,
 }
 
@@ -24,6 +27,7 @@ export enum HttpHeader {
   CacheControl = 'cache-control',
   ClientAddress = 'cf-connecting-ip',
   ContentSecurityPolicy = 'content-security-policy',
+  ContentDisposition = 'content-disposition',
   ContentLength = 'content-length',
   ContentType = 'content-type',
   ContentTypeOptions = 'x-content-type-options',

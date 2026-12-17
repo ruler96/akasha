@@ -13,6 +13,7 @@ export enum ExportRecordKind {
   Fact = 'fact',
   Edge = 'edge',
   Commitment = 'commitment',
+  SourceMedia = 'source_media',
 }
 
 export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
@@ -43,6 +44,7 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     columns: `t.id AS id, t.media_type AS mediaType, t.content_hash AS contentHash, t.r2_key AS storageKey, t.ingested_at AS ingestedAt,
       t.domain AS domain, t.sensitivity AS sensitivity, t.box_id AS boxId, t.injection_suspected AS injectionSuspected, t.title AS title,
       t.occurred_at AS occurredAt, t.url AS url, t.intake_model AS intakeModel, t.divergences AS divergences,
+      t.original_date AS originalDate, t.external_reference AS externalReference, t.superseded_by AS supersededBy,
       q.text AS text, q.status AS queueStatus, q.queued_at AS queuedAt`,
   },
   [ExportRecordKind.Evidence]: {
@@ -88,6 +90,11 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     from: 'commitments t',
     columns: `t.id AS id, t.owner_entity_id AS ownerEntityId, t.description AS description, t.due_date AS dueDate, t.status AS status,
       t.source_id AS sourceId, t.evidence_id AS evidenceId, t.domain AS domain, t.sensitivity AS sensitivity, t.box_id AS boxId`,
+  },
+  [ExportRecordKind.SourceMedia]: {
+    table: 'source_media',
+    from: 'source_media t JOIN media m ON m.sha256 = t.sha256',
+    columns: 't.source_id AS sourceId, t.sha256 AS sha256, m.mime AS mime, m.size AS size',
   },
 };
 

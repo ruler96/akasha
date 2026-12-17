@@ -2,11 +2,9 @@ import { AgentRole, Domain, ExportRecordKind, Sensitivity, Tool } from '@akasha/
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
+import { exportEverything, exportPageOf } from './export-everything';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
-
-type ExportedRecord = { record: ExportRecordKind } & Record<string, unknown>;
-type ExportedPage = { records: ExportedRecord[]; nextCursor: string | null; counts: Record<string, number> | null };
 
 const SMALL_PAGE = 5;
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -14,22 +12,6 @@ const VAULT_TEXT = 'The vault memo lists the signing keys of the holding company
 
 async function ownerToken(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
-}
-
-async function exportPageOf({ token, cursor, limit }: { token: string; cursor?: string; limit?: number }): Promise<ExportedPage> {
-  const response = await callTool({ token, name: Tool.ExportRecords, args: { cursor, limit } });
-  expect(toolError(response)).toBeNull();
-  return toolContent(response) as ExportedPage;
-}
-
-async function exportEverything({ token, limit }: { token: string; limit?: number }): Promise<ExportedRecord[]> {
-  const collect = async ({ cursor, records }: { cursor: string | undefined; records: ExportedRecord[] }): Promise<ExportedRecord[]> => {
-    const page = await exportPageOf({ token, cursor, limit });
-    const gathered = [...records, ...page.records];
-    if (page.nextCursor === null) return gathered;
-    return collect({ cursor: page.nextCursor, records: gathered });
-  };
-  return collect({ cursor: undefined, records: [] });
 }
 
 async function seedVault({ token }: { token: string }): Promise<void> {
@@ -61,7 +43,11 @@ describe('export_records', () => {
     const records = await exportEverything({ token });
     const kinds = new Set(records.map((record) => record.record));
     expect(kinds).toEqual(
-      new Set(Object.values(ExportRecordKind).filter((kind) => kind !== ExportRecordKind.Edge && kind !== ExportRecordKind.IdentityLink)),
+      new Set(
+        Object.values(ExportRecordKind).filter(
+          (kind) => ![ExportRecordKind.Edge, ExportRecordKind.IdentityLink, ExportRecordKind.SourceMedia].includes(kind),
+        ),
+      ),
     );
     const counts = first.counts;
     if (counts === null) throw new Error('First page without totals');

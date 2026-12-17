@@ -283,6 +283,8 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
       intakeModel: SEED_MODEL,
       injectionSuspected: source.id === INJECTION_SOURCE_ID,
       divergences: [],
+      originalDate: null,
+      externalReference: null,
     }),
   );
   await database.transaction([...entityStatements(), ...sourceStatements, ...factStatements(), ...commitmentStatements()]);

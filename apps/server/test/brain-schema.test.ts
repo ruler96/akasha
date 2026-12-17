@@ -83,7 +83,10 @@ describe('brain schema inside the Durable Object', () => {
 });
 
 const VERSION_BEFORE_BOXES = 2;
+const VERSION_WITH_BOXES = 3;
 const PREVIOUS_SHAPE_TABLES = [
+  'source_media',
+  'media',
   'search_index',
   'identity_links',
   'enrichment_queue',
@@ -245,6 +248,40 @@ describe('migrating a brain of the previous version to boxes', () => {
       }),
     ) as { facts: { object: string }[] };
     expect(timeline.facts.map((fact) => fact.object)).toEqual(['lighthouse of the legal notes']);
+  });
+
+  it('adds the provenance columns and the media tables to a brain of the boxes version without touching its rows', async () => {
+    const result = await withBrain({
+      owner: primaryOwner(),
+      work: async (database, storage) => {
+        ['DROP INDEX sources_by_external_reference', 'DROP TABLE source_media', 'DROP TABLE media'].forEach((statement) =>
+          storage.sql.exec(statement),
+        );
+        ['original_date', 'external_reference', 'superseded_by'].forEach((column) =>
+          storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
+        );
+        storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_WITH_BOXES);
+        const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        return {
+          before,
+          after: await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] }),
+          provenance: await database.all({
+            sql: 'SELECT DISTINCT original_date AS originalDate, external_reference AS externalReference, superseded_by AS supersededBy FROM sources',
+            params: [],
+          }),
+          tables: await database.all({
+            sql: "SELECT name FROM sqlite_master WHERE name IN ('media', 'source_media') ORDER BY name",
+            params: [],
+          }),
+          version: await schemaVersionOf({ storage }),
+        };
+      },
+    });
+    expect(result.after).toEqual(result.before);
+    expect(result.provenance).toEqual([{ originalDate: null, externalReference: null, supersededBy: null }]);
+    expect(result.tables).toEqual([{ name: 'media' }, { name: 'source_media' }]);
+    expect(result.version).toBe(BRAIN_MIGRATIONS.length);
   });
 
   it('a brain that already woke at the latest version is left unchanged by waking again', async () => {

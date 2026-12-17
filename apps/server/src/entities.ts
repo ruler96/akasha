@@ -50,8 +50,10 @@ function keysOf({ request }: { request: EntityRequest }): string[] {
 function uniqueRequests({ requests }: { requests: EntityRequest[] }): EntityRequest[] {
   return requests.reduce<EntityRequest[]>((accepted, request) => {
     const keys = keysOf({ request });
-    const isRepeated = accepted.some((candidate) => keysOf({ request: candidate }).some((key) => keys.includes(key)));
-    return isRepeated ? accepted : [...accepted, request];
+    const repeated = accepted.find((candidate) => keysOf({ request: candidate }).some((key) => keys.includes(key)));
+    if (repeated === undefined) return [...accepted, request];
+    const merged: EntityRequest = { name: repeated.name, aliases: [...repeated.aliases, request.name, ...request.aliases] };
+    return accepted.map((candidate) => (candidate === repeated ? merged : candidate));
   }, []);
 }
 

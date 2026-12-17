@@ -26,4 +26,6 @@ export enum Tool {
   SetBoxRestriction = 'set_box_restriction',
   ArchiveBox = 'archive_box',
   ExportRecords = 'export_records',
+  ImportSources = 'import_sources',
+  AcceptFacts = 'accept_facts',
 }
