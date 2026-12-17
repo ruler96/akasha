@@ -1,10 +1,10 @@
-import { VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
+import { CHARACTERS_PER_TOKEN, VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { buildJevBody, decideByJev, type JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
 import { SENSITIVITY_ORDER } from './policy';
-import { runJev, TypeSafeStatusError } from './typesafe';
+import { jevCostUsd, runJev, TypeSafeStatusError } from './typesafe';
 
 export async function verifyWithJev({
   text,
@@ -49,4 +49,11 @@ export function verifierDivergences({
     [higherSensitivity, Divergence.HigherSensitivity],
   ];
   return divergences.filter(([occurred]) => occurred).map(([, divergence]) => divergence);
+}
+
+export function verificationCostUsd({ textLengths }: { textLengths: number[] }): number {
+  const inputTokens = textLengths
+    .map((length) => Math.ceil(Math.min(length, VERIFIER_CHARACTER_LIMIT) / CHARACTERS_PER_TOKEN))
+    .reduce((sum, tokens) => sum + tokens, 0);
+  return jevCostUsd({ inputTokens });
 }

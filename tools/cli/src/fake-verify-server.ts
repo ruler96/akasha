@@ -9,7 +9,13 @@ type FakePage = { sources: number; nextCursor: string | null };
 const TOO_MANY_REQUESTS = 429;
 const COST_PER_SOURCE_USD = 0.001;
 
-export function createFakeVerifyServer({ pages, rateLimitedCalls = 0 }: { pages: FakePage[]; rateLimitedCalls?: number }): FakeVerifyServer {
+export function createFakeVerifyServer({
+  pages,
+  rateLimitedCalls = 0,
+}: {
+  pages: FakePage[];
+  rateLimitedCalls?: number;
+}): FakeVerifyServer {
   let answered = 0;
   const requests: FakeVerifyRequest[] = [];
   const fetcher: Fetcher = async (_input, init) => {

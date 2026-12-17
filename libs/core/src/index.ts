@@ -35,6 +35,8 @@ export * from './sensitivity-rules';
 export { SCHEMA_MIGRATIONS } from './schema-migrations';
 export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
+export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
+export * from './verification-statements';
 export type { SqlDatabase, SqlParameter, SqlStatement } from './sql-database';
 export * from './text';
 export { Tool } from './tool';

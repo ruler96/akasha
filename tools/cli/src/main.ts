@@ -12,6 +12,7 @@ import {
   type ImportReport,
 } from './import-command';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import packageDescriptor from '../package.json';
 
 const FAILURE_EXIT_CODE = 1;
@@ -98,11 +99,19 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
+async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
+  const { boxSlug, dryRun } = parseVerifyCommandLine({ argv });
+  const { session, fetcher } = await openProcessSession();
+  const report = await runVerify({ session, fetcher, boxSlug, dryRun, progress: (line) => process.stdout.write(`${line}\n`) });
+  process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command] = argv;
   if (command === VERSION_FLAG) return announceVersion();
   if (command === Command.Import) return importCommand({ argv });
+  if (command === Command.Verify) return verifyCommand({ argv });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand();

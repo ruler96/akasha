@@ -23,16 +23,39 @@ describe('verify command line', () => {
 
 describe('runVerify', () => {
   it('loops by cursor until the server has nothing left and sums the pages', async () => {
-    const server = createFakeVerifyServer({ pages: [{ sources: 20, nextCursor: 'cursor-1' }, { sources: 20, nextCursor: 'cursor-2' }, { sources: 5, nextCursor: null }] });
-    const report = await runVerify({ session: SESSION, fetcher: server.fetcher, boxSlug: 'work-vault', dryRun: false, progress: () => undefined });
+    const server = createFakeVerifyServer({
+      pages: [
+        { sources: 20, nextCursor: 'cursor-1' },
+        { sources: 20, nextCursor: 'cursor-2' },
+        { sources: 5, nextCursor: null },
+      ],
+    });
+    const report = await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: false,
+      progress: () => undefined,
+    });
     expect(report).toMatchObject({ pages: 3, sources: 45, verified: 45, unavailable: 0 });
     expect(server.requests.map((request) => request.cursor)).toEqual([null, 'cursor-1', 'cursor-2']);
     expect(server.requests.every((request) => request.boxSlug === 'work-vault' && request.dryRun === false)).toBe(true);
   });
 
   it('a dry run sends dryRun and sums the estimated cost', async () => {
-    const server = createFakeVerifyServer({ pages: [{ sources: 20, nextCursor: 'cursor-1' }, { sources: 3, nextCursor: null }] });
-    const report = await runVerify({ session: SESSION, fetcher: server.fetcher, boxSlug: 'work-vault', dryRun: true, progress: () => undefined });
+    const server = createFakeVerifyServer({
+      pages: [
+        { sources: 20, nextCursor: 'cursor-1' },
+        { sources: 3, nextCursor: null },
+      ],
+    });
+    const report = await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: true,
+      progress: () => undefined,
+    });
     expect(server.requests.every((request) => request.dryRun)).toBe(true);
     expect(report).toMatchObject({ sources: 23, verified: 0 });
     expect(report.estimatedUsd).toBeCloseTo(23 * 0.001, 10);

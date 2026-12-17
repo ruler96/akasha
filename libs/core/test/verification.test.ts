@@ -18,7 +18,13 @@ async function seeded(): Promise<NodeSqliteDatabase> {
   return database;
 }
 
-function unverifiedIds({ database, afterSourceId = null }: { database: NodeSqliteDatabase; afterSourceId?: string | null }): Promise<string[]> {
+function unverifiedIds({
+  database,
+  afterSourceId = null,
+}: {
+  database: NodeSqliteDatabase;
+  afterSourceId?: string | null;
+}): Promise<string[]> {
   return database
     .all<{ sourceId: string }>(
       unverifiedSourcesStatement({ scope: scopeOf({ role: AgentRole.Owner }), boxSlug: null, sourceIds: [], afterSourceId, limit: LIMIT }),

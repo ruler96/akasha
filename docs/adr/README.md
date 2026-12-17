@@ -33,3 +33,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0010](0010-import-provenance-and-media-in-r2.md) | Import with provenance, and media in R2 | Accepted | 2026-12-17 |
 | [0011](0011-hook-authentication.md) | Hook authentication: a loopback OAuth client with the refresh token in the macOS Keychain | Accepted | 2026-12-17 |
 | [0012](0012-query-guided-reading-and-passage-level-search.md) | Query-guided reading and passage-level search | Accepted | 2026-12-17 |
+| [0013](0013-jev-verification-reaches-every-box.md) | Jev verification reaches every box, and stored sources can be verified later | Accepted | 2026-12-17 |

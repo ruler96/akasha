@@ -24,6 +24,7 @@ export const JEV_COMMITMENT_THRESHOLD = 0.3;
 export const JEV_SENSITIVITY_FLOOR_THRESHOLD = 0.5;
 export const IMPORT_BATCH_MAX_ITEMS = 50;
 export const IMPORT_BATCH_MAX_BYTES = 768 * 1024;
+export const VERIFY_SOURCES_MAX_COUNT = 20;
 export const IMPORT_MEDIA_MAX_COUNT = 20;
 export const EXTERNAL_REFERENCE_MAX_LENGTH = 200;
 export const EXPORT_REFERENCE_PREFIX = 'akasha-export:';

@@ -182,7 +182,9 @@ describe('import_sources', () => {
       { reference: 'verified', divergences: JSON.stringify([Divergence.DomainMismatch]) },
       { reference: 'vault', divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
-    const verified = await rowsOf({ sql: 'SELECT s.external_reference AS reference FROM source_verification v JOIN sources s ON s.id = v.source_id ORDER BY s.rowid' });
+    const verified = await rowsOf({
+      sql: 'SELECT s.external_reference AS reference FROM source_verification v JOIN sources s ON s.id = v.source_id ORDER BY s.rowid',
+    });
     expect(verified).toEqual([{ reference: 'verified' }, { reference: 'vault' }]);
   });
 
