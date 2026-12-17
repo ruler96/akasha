@@ -24,7 +24,12 @@ describe('the memory protocol', () => {
 
   it.each([
     'Search before answering',
-    'the 1 to 3 best sources',
+    'one search with several queries',
+    'format compact',
+    'every source with strong hits',
+    'order newest',
+    'the newest and the previous one',
+    'cite the source titles and dates',
     'what is pending or open',
     'say what you searched and read and did not find',
     'Never store secrets',

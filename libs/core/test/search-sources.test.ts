@@ -4,19 +4,23 @@ import {
   AgentRole,
   intakeStatements,
   MediaType,
+  correctFactStatements,
+  FactStatus,
   SearchKind,
+  SearchOrder,
   SearchStrategy,
-  searchSources,
+  searchQueries,
   segmentsOf,
   type GrantScope,
   type SearchOutcome,
   type SqlDatabase,
 } from '../src';
-import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
+import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxEntity, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const LIMIT = 10;
+const LINES_PER_SOURCE = 5;
 const SECRET_MARKER = 'zanzibar';
 
 let database: NodeSqliteDatabase;
@@ -62,13 +66,44 @@ function search({
   scope = scopeOf({ role: AgentRole.Owner }),
   limit = LIMIT,
   kind,
+  order = SearchOrder.Relevance,
+  linesPerSource = LINES_PER_SOURCE,
 }: {
   terms: string[];
   scope?: GrantScope;
   limit?: number;
   kind?: SearchKind;
+  order?: SearchOrder;
+  linesPerSource?: number;
 }): Promise<SearchOutcome> {
-  return searchSources({ database: database as SqlDatabase, terms, scope, limit, kind });
+  return searchQueries({
+    database: database as SqlDatabase,
+    queries: [{ label: terms.join(' '), terms }],
+    scope,
+    limit,
+    kind,
+    order,
+    linesPerSource,
+  });
+}
+
+function searchMany({
+  queries,
+  scope = scopeOf({ role: AgentRole.Owner }),
+  order = SearchOrder.Relevance,
+}: {
+  queries: string[][];
+  scope?: GrantScope;
+  order?: SearchOrder;
+}): Promise<SearchOutcome> {
+  return searchQueries({
+    database: database as SqlDatabase,
+    queries: queries.map((terms) => ({ label: terms.join(' '), terms })),
+    scope,
+    limit: LIMIT,
+    order,
+    linesPerSource: LINES_PER_SOURCE,
+  });
 }
 
 beforeEach(async () => {
@@ -100,7 +135,14 @@ describe('search grouped by source', () => {
     const outcome = await search({ terms: ['lighthouse'] });
     expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-title']);
     expect(outcome.sources[0]?.hits).toEqual([
-      { kind: SearchKind.Title, reference: 'source-title', snippet: 'Quarterly [lighthouse] review', position: null },
+      {
+        kind: SearchKind.Title,
+        reference: 'source-title',
+        snippet: 'Quarterly [lighthouse] review',
+        position: null,
+        isSuperseded: false,
+        matchedQueries: ['lighthouse'],
+      },
     ]);
   });
 
@@ -160,5 +202,161 @@ describe('search grouped by source', () => {
     const naming = await search({ terms: [SECRET_MARKER], scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }) });
     expect(JSON.stringify([withoutBox, withOtherBox, mentor])).not.toContain(SECRET_MARKER);
     expect(naming.sources.map((source) => source.box)).toEqual([CLIENT_BOX.slug]);
+  });
+});
+
+describe('search ordered by the date of the source', () => {
+  async function seedDated(): Promise<void> {
+    await seedSource({ sourceId: 'source-old', title: 'old plan', text: 'launch plan v1', originalDate: '2026-01-10' });
+    await seedSource({ sourceId: 'source-new', title: 'new plan', text: 'launch plan v2', originalDate: '2026-10-05' });
+    await seedSource({ sourceId: 'source-undated', title: 'undated plan', text: 'launch plan v3' });
+  }
+
+  it('orders by relevance by default and exposes the source date on every source', async () => {
+    await seedDated();
+    const outcome = await search({ terms: ['launch'] });
+    expect(outcome.sources.map((source) => source.sourceDate).sort()).toEqual(['2026-01-10', '2026-10-05', '2026-12-01']);
+  });
+
+  it('puts the newest source first and falls back to the ingested date only when the original date is absent', async () => {
+    await seedDated();
+    const outcome = await search({ terms: ['launch'], order: SearchOrder.Newest });
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-undated', 'source-new', 'source-old']);
+    expect(outcome.sources[0]?.sourceDate).toBe('2026-12-01');
+  });
+
+  it('puts the oldest source first', async () => {
+    await seedDated();
+    const outcome = await search({ terms: ['launch'], order: SearchOrder.Oldest });
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-old', 'source-new', 'source-undated']);
+  });
+
+  it('keeps the newest sources when the limit cuts the list', async () => {
+    await seedDated();
+    const outcome = await search({ terms: ['launch'], order: SearchOrder.Newest, limit: 2 });
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-undated', 'source-new']);
+  });
+});
+
+describe('superseded versions', () => {
+  it('marks a superseded source and the hits of a superseded fact', async () => {
+    await seedSource({ sourceId: 'source-v1', title: 'budget v1', text: 'budget draft' });
+    await seedSource({ sourceId: 'source-v2', title: 'budget v2', text: 'budget final' });
+    await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-v2', 'source-v1'] });
+    const outcome = await search({ terms: ['budget'] });
+    expect(outcome.sources.map((source) => [source.sourceId, source.supersededBy]).sort()).toEqual([
+      ['source-v1', 'source-v2'],
+      ['source-v2', null],
+    ]);
+  });
+
+  it('flags only the old fact of a correction as superseded', async () => {
+    const entityId = await seedBoxEntity({ database, box: CAREER_BOX, name: 'Orion', fact: 'quota is ten' });
+    const old = await database.first<{ id: number }>({ sql: 'SELECT id FROM facts WHERE subject_entity_id = ?', params: [entityId] });
+    if (old === null) throw new Error('Fact not seeded');
+    await database.transaction(
+      correctFactStatements({
+        oldFactId: old.id,
+        entityId,
+        predicate: 'note',
+        newObject: 'quota is twenty',
+        validFrom: '2026-06-01',
+        sourceId: 'source-career-Orion',
+        domain: CAREER_BOX.domain,
+        sensitivity: CAREER_BOX.sensitivity,
+        boxId: await boxIdBySlug({ database, slug: CAREER_BOX.slug }),
+        indexText: 'Orion quota is twenty',
+        originModel: 'test',
+        status: FactStatus.Accepted,
+      }),
+    );
+    const outcome = await search({ terms: ['quota'], kind: SearchKind.Fact });
+    const flags = outcome.sources.flatMap((source) => source.hits.map((hit) => [hit.reference, hit.isSuperseded]));
+    expect(flags.filter(([, isSuperseded]) => isSuperseded)).toEqual([[old.id, true]]);
+    expect(flags).toHaveLength(2);
+  });
+});
+
+describe('several queries in one call', () => {
+  it('merges the sources of every query and says which query matched each hit', async () => {
+    await seedSource({ sourceId: 'source-a', title: 'a', text: 'invoice for the studio' });
+    await seedSource({ sourceId: 'source-b', title: 'b', text: 'passport renewal' });
+    await seedSource({ sourceId: 'source-c', title: 'c', text: 'invoice and passport together' });
+    const outcome = await searchMany({ queries: [['invoice'], ['passport']] });
+    const matched = Object.fromEntries(
+      outcome.sources.map((source) => [source.sourceId, source.hits.flatMap((hit) => hit.matchedQueries).sort()]),
+    );
+    expect(matched).toEqual({
+      'source-a': ['invoice'],
+      'source-b': ['passport'],
+      'source-c': ['invoice', 'passport'],
+    });
+  });
+
+  it('lists a line found by two queries once, with both queries', async () => {
+    await seedSource({ sourceId: 'source-both', title: 'both', text: 'invoice passport line' });
+    const outcome = await searchMany({ queries: [['invoice'], ['passport']] });
+    const hits = outcome.sources.flatMap((source) => source.hits).filter((hit) => hit.kind === SearchKind.Excerpt);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.matchedQueries.sort()).toEqual(['invoice', 'passport']);
+  });
+
+  it('orders the merged sources by date', async () => {
+    await seedSource({ sourceId: 'source-a', title: 'a', text: 'invoice', originalDate: '2026-02-01' });
+    await seedSource({ sourceId: 'source-b', title: 'b', text: 'passport', originalDate: '2026-09-01' });
+    const outcome = await searchMany({ queries: [['invoice'], ['passport']], order: SearchOrder.Newest });
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-b', 'source-a']);
+  });
+
+  it('reports the strict strategy only when every query matched every term', async () => {
+    await Promise.all(
+      ['a', 'b', 'c'].map((suffix) => seedSource({ sourceId: `source-${suffix}`, title: suffix, text: `vendor contract ${suffix}` })),
+    );
+    const strict = await searchMany({ queries: [['vendor', 'contract']] });
+    const mixed = await searchMany({ queries: [['vendor', 'contract'], ['renew']] });
+    expect(strict.strategy).toBe(SearchStrategy.AllTerms);
+    expect(mixed.strategy).toBe(SearchStrategy.AnyTermPrefix);
+  });
+
+  it('returns every line of a source up to the lines per source', async () => {
+    const lines = Array.from({ length: 12 }, (_, index) => `needle line ${index}`).join('\n');
+    await seedSource({ sourceId: 'source-many', title: 'many', text: lines });
+    const outcome = await search({ terms: ['needle'], linesPerSource: 20 });
+    expect(outcome.sources[0]?.hits.filter((hit) => hit.kind === SearchKind.Excerpt)).toHaveLength(12);
+  });
+});
+
+describe('scope never changes with order or several queries', () => {
+  const MARKER = 'quokka';
+
+  async function seedInvisible(): Promise<void> {
+    await seedSource({
+      sourceId: 'source-restricted',
+      title: `${MARKER} restricted`,
+      text: `${MARKER} client line`,
+      boxSlug: CLIENT_BOX.slug,
+    });
+    await seedBoxes({ database, boxes: [OLD_BOX] });
+    await seedBoxEntity({ database, box: OLD_BOX, name: 'Archived', fact: `${MARKER} archived fact` });
+  }
+
+  it.each([SearchOrder.Relevance, SearchOrder.Newest, SearchOrder.Oldest])(
+    'hides restricted and archived boxes from a limited role ordered by %s',
+    async (order) => {
+      await seedInvisible();
+      const outcome = await searchMany({ queries: [[MARKER], ['client'], ['archived']], order, scope: scopeOf({ role: AgentRole.Legal }) });
+      expect(JSON.stringify(outcome)).not.toContain(MARKER);
+      expect(outcome.sources).toEqual([]);
+    },
+  );
+
+  it('shows a restricted box only to a connection that names it', async () => {
+    await seedInvisible();
+    const named = await searchMany({
+      queries: [[MARKER], ['client']],
+      scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }),
+      order: SearchOrder.Newest,
+    });
+    expect(named.sources.map((source) => source.box)).toEqual([CLIENT_BOX.slug]);
   });
 });
