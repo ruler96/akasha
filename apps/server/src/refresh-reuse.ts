@@ -1,5 +1,5 @@
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_TTL_SECONDS, TOKEN_ROUTE } from './constants';
+import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { claimRefreshToken, releaseRefreshToken } from './directory';
 import { HttpMethod, HttpStatus } from './enums';
 import { jsonResponse } from './responses';
@@ -67,7 +67,7 @@ export async function serveWithRefreshGuard({
     grantId: presented.grantId,
     ownerId: presented.ownerId,
     at: nowInstant(),
-    spentBefore: new Date(Date.now() - REFRESH_TOKEN_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
+    spentBefore: new Date(Date.now() - REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
   });
   if (!isFirstUse) {
     if (await isIssuedToken({ env, presented })) await helpers.revokeGrant(presented.grantId, presented.ownerId);

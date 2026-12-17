@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_TTL_SECONDS, TOKEN_ROUTE } from '../src/constants';
+import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
 import { createAuthorizationOptions } from '../src';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
@@ -169,7 +169,7 @@ describe('what the guard records', () => {
   });
 
   it('prunes the tokens spent longer ago than a refresh token lives', async () => {
-    const longAgo = new Date(Date.now() - (REFRESH_TOKEN_TTL_SECONDS + 1) * MILLISECONDS_PER_SECOND).toISOString();
+    const longAgo = new Date(Date.now() - (REFRESH_TOKEN_IDLE_SECONDS + 1) * MILLISECONDS_PER_SECOND).toISOString();
     await env.DIRECTORY.prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)')
       .bind('old-hash', 'old-grant', 'old-owner', longAgo)
       .run();

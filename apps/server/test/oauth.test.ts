@@ -5,7 +5,7 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   AUTHORIZE_OPTIONS_ROUTE,
   MILLISECONDS_PER_SECOND,
-  REFRESH_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_IDLE_SECONDS,
   SECONDS_PER_DAY,
 } from '../src/constants';
 import { createApplication } from '../src/index';
@@ -126,7 +126,7 @@ describe('owner authorization', () => {
     expect(await old.text()).toContain('Refresh token already used');
   });
 
-  it('the grant of a connection lives for seven days', async () => {
+  it('the grant of a connection lives for thirty days', async () => {
     await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const { keys } = await env.OAUTH_KV.list({ prefix: 'grant:' });
     const nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
@@ -134,12 +134,36 @@ describe('owner authorization', () => {
       if (expiration === undefined) throw new Error('Grant without expiration');
       return expiration - nowSeconds;
     });
-    expect(REFRESH_TOKEN_TTL_SECONDS).toBe(7 * SECONDS_PER_DAY);
+    expect(REFRESH_TOKEN_IDLE_SECONDS).toBe(30 * SECONDS_PER_DAY);
     expect(lifetimes.length).toBeGreaterThan(0);
     lifetimes.forEach((lifetime) => {
-      expect(lifetime).toBeGreaterThan(REFRESH_TOKEN_TTL_SECONDS - MINUTE_MS / MILLISECONDS_PER_SECOND);
-      expect(lifetime).toBeLessThanOrEqual(REFRESH_TOKEN_TTL_SECONDS);
+      expect(lifetime).toBeGreaterThan(REFRESH_TOKEN_IDLE_SECONDS - MINUTE_MS / MILLISECONDS_PER_SECOND);
+      expect(lifetime).toBeLessThanOrEqual(REFRESH_TOKEN_IDLE_SECONDS);
     });
+  });
+
+  it('a fresh sign-in and a refresh both carry a refresh token', async () => {
+    const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+    expect(issued.refresh_token).toEqual(expect.any(String));
+    const refreshed = await (
+      await refreshToken({ clientId: issued.clientId, refreshToken: issued.refresh_token })
+    ).json<{ refresh_token: string }>();
+    expect(refreshed.refresh_token).toEqual(expect.any(String));
+  });
+
+  it('every refresh pushes the grant expiry thirty days ahead of its use', async () => {
+    const owner = primaryOwner();
+    const issued = await obtainToken({ owner, role: AgentRole.Mentor });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 10 * SECONDS_PER_DAY * MILLISECONDS_PER_SECOND);
+    const refresh = await refreshToken({ clientId: issued.clientId, refreshToken: issued.refresh_token });
+    expect(refresh.status).toBe(200);
+    const { keys } = await env.OAUTH_KV.list({ prefix: `grant:${owner.ownerId}:` });
+    const [grantKey] = keys;
+    const grant = await env.OAUTH_KV.get<{ expiresAt: number }>(grantKey!.name, 'json');
+    const nowSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
+    expect(grant?.expiresAt).toBeGreaterThan(nowSeconds + REFRESH_TOKEN_IDLE_SECONDS - MINUTE_MS / MILLISECONDS_PER_SECOND);
+    expect(grant?.expiresAt).toBeLessThanOrEqual(nowSeconds + REFRESH_TOKEN_IDLE_SECONDS);
   });
 
   it('an authorization code does not exchange with the wrong verifier', async () => {

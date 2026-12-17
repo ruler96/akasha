@@ -8,7 +8,7 @@ import {
   AUTHORIZE_ROUTE,
   INVITE_ROUTE_PREFIX,
   MCP_BODY_MAX_BYTES,
-  REFRESH_TOKEN_TTL_SECONDS,
+  REFRESH_TOKEN_IDLE_SECONDS,
   REGISTER_ROUTE,
   REQUEST_BODY_MAX_BYTES,
   RESOURCE_ROUTE,
@@ -100,7 +100,8 @@ export function createAuthorizationOptions({
     clientRegistrationCallback: refuseOversizedRegistration,
     clientIdMetadataDocumentEnabled: true,
     accessTokenTTL: ACCESS_TOKEN_TTL_SECONDS,
-    refreshTokenTTL: REFRESH_TOKEN_TTL_SECONDS,
+    refreshTokenTTL: REFRESH_TOKEN_IDLE_SECONDS,
+    refreshTokenIdleTTL: REFRESH_TOKEN_IDLE_SECONDS,
     resourceMetadata: { resource, authorization_servers: [origin] },
   };
   return options;
