@@ -1,5 +1,6 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command } from './constants';
+import { readBoxDefinitions } from './import-boxes';
 import { parseCommandLine, runExport } from './export-command';
 import {
   ImportSourceKind,
@@ -27,7 +28,12 @@ function reportLines({ report }: { report: ImportReport }): string[] {
     `${prefix}estimated verification cost US$${report.estimatedVerifyUsd.toFixed(6)}`,
     ...(report.dryRun
       ? []
-      : [`created ${report.created}, skipped ${report.skipped}, superseded ${report.superseded}, failed ${report.failures.length}`]),
+      : [
+          `created ${report.created}, skipped ${report.skipped}, superseded ${report.superseded}, moved ${report.moved.length}, failed ${report.failures.length}`,
+          `boxes created ${report.boxesCreated.length}, different from the boxes file ${report.boxesDiffering.length}`,
+        ]),
+    ...report.boxesDiffering.map((difference) => `box differs, left unchanged: ${difference}`),
+    ...report.moved.map((move) => `moved ${move.externalReference}: ${move.from} -> ${move.to}`),
     ...report.failures.map(
       (failure) => `failed ${failure.externalReference === null ? 'item' : failure.externalReference}: ${failure.reason}`,
     ),
@@ -71,11 +77,12 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
 
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: importArguments } = parseImportCommandLine({ argv });
-  const { kind, path, dryRun, maxVerifyUsd } = importArguments;
+  const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy } = importArguments;
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
   const preparation = await prepareImport({ path });
   const statePath = statePathOf({ kind, path });
   const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
+  const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
   const report = dryRun
     ? plan.report
     : await runImport({
@@ -83,6 +90,8 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
         preparation,
         plan,
         statePath,
+        boxes,
+        floorPolicy,
         progress: (line) => process.stdout.write(`${line}\n`),
       });
   process.stdout.write(`${reportLines({ report }).join('\n')}\n`);

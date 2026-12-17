@@ -40,7 +40,7 @@ export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
 export const RATE_LIMIT_MAX_RETRIES = 12;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
 export const IMPORT_USAGE =
-  'usage: akasha import (--plan <plan.jsonl> | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
+  'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';
 export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;

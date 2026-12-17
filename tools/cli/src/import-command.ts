@@ -3,7 +3,9 @@ import { parseArgs } from 'node:util';
 import { importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
 import { z } from 'zod';
 import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, STATE_FILE_SUFFIX } from './constants';
+import { ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition } from './import-boxes';
 import { estimateVerifyUsd } from './import-cost';
+import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswer } from './import-floor';
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
 import { completionKey, loadState, saveState, type ImportState } from './import-state';
 import { uploadMedia, type MediaFile } from './media-client';
@@ -15,7 +17,14 @@ export enum ImportSourceKind {
   Export = 'export',
 }
 
-export type ImportArguments = { kind: ImportSourceKind; path: string; dryRun: boolean; maxVerifyUsd: number | null };
+export type ImportArguments = {
+  kind: ImportSourceKind;
+  path: string;
+  dryRun: boolean;
+  maxVerifyUsd: number | null;
+  boxesPath: string | null;
+  floorPolicy: FloorPolicy;
+};
 
 export type ImportFailure = { externalReference: string | null; reason: string };
 
@@ -30,21 +39,24 @@ export type ImportReport = {
   skipped: number;
   superseded: number;
   failures: ImportFailure[];
+  moved: BoxMove[];
+  boxesCreated: string[];
+  boxesDiffering: string[];
 };
 
-type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'failures'>;
+type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'failures' | 'moved'>;
 
-const importAnswerSchema = z.object({
-  results: z.array(
-    z.object({
-      index: z.number(),
-      externalReference: z.string().nullable(),
-      outcome: z.enum(ImportOutcome),
-      reason: z.string().nullable(),
-    }),
-  ),
-});
-const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, failures: [] };
+const importAnswerSchema = z.object({ results: z.array(itemAnswerSchema) });
+const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, failures: [], moved: [] };
+const NO_BOXES_REPORT = { boxesCreated: NO_BOXES_OUTCOME.created, boxesDiffering: NO_BOXES_OUTCOME.differing };
+const FLOOR_OPTION = 'on-floor-above-box';
+
+function floorPolicyOf({ value }: { value: string | undefined }): FloorPolicy {
+  if (value === undefined) return FloorPolicy.Suggested;
+  const policy = Object.values(FloorPolicy).find((candidate) => candidate === value);
+  if (policy === undefined) throw new Error(IMPORT_USAGE);
+  return policy;
+}
 
 export function parseImportCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ImportArguments } {
   const [command, ...rest] = argv;
@@ -56,6 +68,8 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
       'from-export': { type: 'string' },
       'dry-run': { type: 'boolean' },
       'max-verify-usd': { type: 'string' },
+      boxes: { type: 'string' },
+      [FLOOR_OPTION]: { type: 'string' },
     },
     strict: true,
   });
@@ -66,9 +80,16 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
   const cap = values['max-verify-usd'] === undefined ? null : Number(values['max-verify-usd']);
   if (cap !== null && !(Number.isFinite(cap) && cap >= 0)) throw new Error(IMPORT_USAGE);
   const dryRun = values['dry-run'] === true;
-  if (plan !== undefined) return { command, arguments: { kind: ImportSourceKind.Plan, path: resolve(plan), dryRun, maxVerifyUsd: cap } };
-  if (fromExport === undefined) throw new Error(IMPORT_USAGE);
-  return { command, arguments: { kind: ImportSourceKind.Export, path: resolve(fromExport), dryRun, maxVerifyUsd: cap } };
+  const floorPolicy = floorPolicyOf({ value: values[FLOOR_OPTION] });
+  const boxesPath = values.boxes === undefined ? null : resolve(values.boxes);
+  if (plan !== undefined) {
+    return { command, arguments: { kind: ImportSourceKind.Plan, path: resolve(plan), dryRun, maxVerifyUsd: cap, boxesPath, floorPolicy } };
+  }
+  if (fromExport === undefined || boxesPath !== null) throw new Error(IMPORT_USAGE);
+  return {
+    command,
+    arguments: { kind: ImportSourceKind.Export, path: resolve(fromExport), dryRun, maxVerifyUsd: cap, boxesPath, floorPolicy },
+  };
 }
 
 export function statePathOf({ kind, path }: { kind: ImportSourceKind; path: string }): string {
@@ -111,21 +132,43 @@ async function uploadAll({
   }, Promise.resolve(state));
 }
 
-async function sendBatch({
+async function answersOf({
   session,
   fetcher,
-  batch,
+  items,
 }: {
   session: Session;
   fetcher: Fetcher;
-  batch: PreparedItem[];
-}): Promise<{ completed: PreparedItem[]; totals: Totals }> {
+  items: PreparedItem[];
+}): Promise<ItemAnswer[]> {
   const { results } = await callTool({
     session,
     fetcher,
     name: Tool.ImportSources,
-    toolArguments: { items: batch.map(({ item }) => item) },
+    toolArguments: { items: items.map(({ item }) => item) },
     answer: importAnswerSchema,
+  });
+  return results;
+}
+
+async function sendBatch({
+  session,
+  fetcher,
+  batch,
+  floorPolicy,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  batch: PreparedItem[];
+  floorPolicy: FloorPolicy;
+}): Promise<{ completed: PreparedItem[]; totals: Totals }> {
+  const sent = await answersOf({ session, fetcher, items: batch });
+  const reroutes = floorPolicy === FloorPolicy.Suggested ? reroutesOf({ batch, answers: sent }) : [];
+  const resent = reroutes.length === 0 ? [] : await answersOf({ session, fetcher, items: reroutes.map((reroute) => reroute.prepared) });
+  const resentAnswers = new Map(reroutes.map((reroute, position) => [reroute.index, resent[position]]));
+  const results = sent.map((answer) => {
+    const replacement = resentAnswers.get(answer.index);
+    return replacement === undefined ? answer : { ...replacement, index: answer.index };
   });
   const countOf = (outcome: ImportOutcome): number => results.filter((result) => result.outcome === outcome).length;
   const failed = results.filter((result) => result.outcome === ImportOutcome.Error);
@@ -140,6 +183,7 @@ async function sendBatch({
         externalReference: result.externalReference,
         reason: result.reason === null ? ImportOutcome.Error : result.reason,
       })),
+      moved: reroutes.filter((reroute) => !failedIndexes.includes(reroute.index)).map((reroute) => reroute.move),
     },
   };
 }
@@ -158,6 +202,7 @@ function addTotals({ first, second }: { first: Totals; second: Totals }): Totals
     skipped: first.skipped + second.skipped,
     superseded: first.superseded + second.superseded,
     failures: [...first.failures, ...second.failures],
+    moved: [...first.moved, ...second.moved],
   };
 }
 
@@ -192,6 +237,7 @@ export async function planImport({
     mediaToUpload: files.length,
     estimatedVerifyUsd,
     ...NO_TOTALS,
+    ...NO_BOXES_REPORT,
   };
   return { state, batches, files, report };
 }
@@ -202,6 +248,8 @@ export async function runImport({
   preparation,
   plan,
   statePath,
+  boxes,
+  floorPolicy,
   progress,
 }: {
   session: Session;
@@ -209,20 +257,27 @@ export async function runImport({
   preparation: Preparation;
   plan: ImportPlan;
   statePath: string;
+  boxes: BoxDefinition[];
+  floorPolicy: FloorPolicy;
   progress: (line: string) => void;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
+  const boxesOutcome = await ensureBoxes({ session, fetcher, definitions: boxes });
   const uploaded = await uploadAll({ session, fetcher, files, state, statePath });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
-      const { completed, totals } = await sendBatch({ session, fetcher, batch });
-      const next = { ...current.state, completed: [...current.state.completed, ...completed.map((prepared) => completionKey(prepared))] };
+      const { completed, totals } = await sendBatch({ session, fetcher, batch, floorPolicy });
+      const next = {
+        ...current.state,
+        completed: [...current.state.completed, ...completed.map((prepared) => completionKey(prepared))],
+        moves: [...current.state.moves, ...totals.moved],
+      };
       await saveState({ path: statePath, state: next });
       progress(`batch ${index + 1} of ${batches.length}: ${batch.length} items`);
       return { state: next, totals: addTotals({ first: current.totals, second: totals }) };
     },
     Promise.resolve({ state: uploaded, totals: NO_TOTALS }),
   );
-  return { ...report, ...outcome.totals };
+  return { ...report, ...outcome.totals, boxesCreated: boxesOutcome.created, boxesDiffering: boxesOutcome.differing };
 }

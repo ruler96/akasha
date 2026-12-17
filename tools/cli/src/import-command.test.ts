@@ -6,7 +6,7 @@ import { ExportRecordKind, IMPORT_BATCH_MAX_ITEMS, Tool } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
-import { createFakeImportServer, REJECTED_MARKER, type FakeImportServer } from './fake-import-server';
+import { createFakeImportServer, FLOOR_MARKER, REJECTED_MARKER, SUGGESTED_BOX, type FakeImportServer } from './fake-import-server';
 import { createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
 import {
   ImportSourceKind,
@@ -18,6 +18,8 @@ import {
   type ImportReport,
 } from './import-command';
 import { AuthenticationExpiredError } from './protocol-client';
+import { FloorPolicy } from './import-floor';
+import type { BoxDefinition } from './import-boxes';
 import { withRateLimitRetry } from './retry-fetcher';
 import type { ExportedRecord } from './records';
 
@@ -82,14 +84,27 @@ async function writePlan({ lines }: { lines: string[] }): Promise<void> {
 async function executeImport({
   server,
   maxVerifyUsd = null,
+  boxes = [],
+  floorPolicy = FloorPolicy.Suggested,
 }: {
   server: FakeImportServer;
   maxVerifyUsd?: number | null;
+  boxes?: BoxDefinition[];
+  floorPolicy?: FloorPolicy;
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd });
-  return runImport({ session: SESSION, fetcher: server.fetcher, preparation, plan, statePath, progress: () => undefined });
+  return runImport({
+    session: SESSION,
+    fetcher: server.fetcher,
+    preparation,
+    plan,
+    statePath,
+    boxes,
+    floorPolicy,
+    progress: () => undefined,
+  });
 }
 
 function importCalls({ server }: { server: FakeImportServer }): number[] {
@@ -111,6 +126,18 @@ describe('akasha import command line', () => {
     expect(() => parseImportCommandLine({ argv: ['import', '--plan', 'a', '--from-export', 'b'] })).toThrow('usage');
     expect(() => parseImportCommandLine({ argv: ['import', '--plan', 'a', '--max-verify-usd', 'lots'] })).toThrow('usage');
     expect(() => parseImportCommandLine({ argv: ['export'] })).toThrow('usage');
+  });
+
+  it('reads the boxes file and the floor policy, suggested by default', () => {
+    const defaults = parseImportCommandLine({ argv: ['import', '--plan', 'plan.jsonl'] });
+    expect(defaults.arguments).toMatchObject({ boxesPath: null, floorPolicy: FloorPolicy.Suggested });
+    const chosen = parseImportCommandLine({
+      argv: ['import', '--plan', 'plan.jsonl', '--boxes', 'boxes.json', '--on-floor-above-box=fail'],
+    });
+    expect(chosen.arguments.floorPolicy).toBe(FloorPolicy.Fail);
+    expect(chosen.arguments.boxesPath?.endsWith('/boxes.json')).toBe(true);
+    expect(() => parseImportCommandLine({ argv: ['import', '--plan', 'a', '--on-floor-above-box=guess'] })).toThrow('usage');
+    expect(() => parseImportCommandLine({ argv: ['import', '--from-export', 'a', '--boxes', 'boxes.json'] })).toThrow('usage');
   });
 
   it('keeps the state beside the plan or inside the export', () => {
@@ -224,9 +251,65 @@ describe('akasha import --plan', () => {
     const preparation = await prepareImport({ path: planPath });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
-    const report = await runImport({ session: SESSION, fetcher, preparation, plan, statePath, progress: () => undefined });
+    const report = await runImport({
+      session: SESSION,
+      fetcher,
+      preparation,
+      plan,
+      statePath,
+      boxes: [],
+      floorPolicy: FloorPolicy.Suggested,
+      progress: () => undefined,
+    });
     expect(report).toMatchObject({ created: 2, failures: [] });
     expect(pauses).toEqual([1000, 1000, 1000]);
+  });
+
+  it('creates the missing boxes before the items, reports the different ones and changes nothing else', async () => {
+    const family = {
+      slug: 'family',
+      name: 'Family',
+      domain: 'home',
+      sensitivity: 'personal',
+      restricted: false,
+      description: 'Home matters',
+    };
+    const vault = { slug: 'vault', name: 'Vault', domain: 'work', sensitivity: 'secret', restricted: true };
+    const existing = { slug: 'vault', domain: 'work', sensitivity: 'secret', restricted: false };
+    await writePlan({ lines: [lineOf({ reference: 'a' })] });
+    const first = createFakeImportServer({ existingBoxes: [existing] });
+    const report = await executeImport({ server: first, boxes: [family, vault] as BoxDefinition[] });
+    expect(report).toMatchObject({ boxesCreated: ['family'], boxesDiffering: ['vault: restricted false instead of true'], created: 1 });
+    expect(first.boxes.get('family')).toEqual(family);
+    expect(first.boxes.get('vault')).toEqual(existing);
+    expect(first.calls.map((call) => call.name)).toEqual([Tool.ListBoxes, Tool.CreateBox, Tool.ImportSources]);
+    await writePlan({ lines: [lineOf({ reference: 'b' })] });
+    const again = createFakeImportServer({ existingBoxes: [...first.boxes.values()] });
+    expect(await executeImport({ server: again, boxes: [family, vault] as BoxDefinition[] })).toMatchObject({ boxesCreated: [] });
+    expect(again.calls.map((call) => call.name)).toEqual([Tool.ListBoxes, Tool.ImportSources]);
+  });
+
+  it('resends an item the floor lifted above its box to the suggested box and records the move', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'raised', text: `private ${FLOOR_MARKER}` }), lineOf({ reference: 'plain' })] });
+    const server = createFakeImportServer({});
+    const report = await executeImport({ server });
+    const move = { externalReference: 'raised', from: 'work-personal', to: SUGGESTED_BOX };
+    expect(report).toMatchObject({ created: 2, failures: [], moved: [move] });
+    expect(server.itemBoxes.get('raised')).toBe(SUGGESTED_BOX);
+    expect(server.itemBoxes.get('plain')).toBe('work-personal');
+    expect(importCalls({ server })).toEqual([2, 1]);
+    const state = JSON.parse(await readFile(statePathOf({ kind: ImportSourceKind.Plan, path: planPath }), 'utf8'));
+    expect(state.moves).toEqual([move]);
+    expect(state.completed).toHaveLength(2);
+  });
+
+  it('keeps the refusal when the floor policy is fail', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'raised', text: `private ${FLOOR_MARKER}` })] });
+    const server = createFakeImportServer({});
+    const report = await executeImport({ server, floorPolicy: FloorPolicy.Fail });
+    expect(report).toMatchObject({ created: 0, moved: [] });
+    expect(report.failures).toEqual([{ externalReference: 'raised', reason: `does not fit box work-personal; use box ${SUGGESTED_BOX}` }]);
+    expect(importCalls({ server })).toEqual([1]);
   });
 
   it('tells the user to rerun when the server answers 401', async () => {

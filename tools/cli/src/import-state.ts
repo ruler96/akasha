@@ -2,13 +2,18 @@ import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { FILE_MODE, STATE_INDENT, STATE_SEPARATOR } from './constants';
 import { isMissingFile } from './file-errors';
+import { boxMoveSchema } from './import-floor';
 
-export type ImportState = { completed: string[]; uploadedMedia: string[] };
+export type ImportState = z.infer<typeof stateSchema>;
 
-const stateSchema = z.object({ completed: z.array(z.string()), uploadedMedia: z.array(z.string()) });
+const stateSchema = z.object({
+  completed: z.array(z.string()),
+  uploadedMedia: z.array(z.string()),
+  moves: z.array(boxMoveSchema).default([]),
+});
 const TEMPORARY_SUFFIX = '.tmp';
 
-export const EMPTY_STATE: ImportState = { completed: [], uploadedMedia: [] };
+export const EMPTY_STATE: ImportState = { completed: [], uploadedMedia: [], moves: [] };
 
 export function completionKey({ externalReference, contentHash }: { externalReference: string; contentHash: string }): string {
   return `${externalReference}${STATE_SEPARATOR}${contentHash}`;
