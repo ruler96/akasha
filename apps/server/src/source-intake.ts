@@ -33,7 +33,7 @@ export enum IntakeStatus {
 export type Provenance = { originalDate: string; externalReference: string; supersedes: string | null; media: string[] };
 
 export type IntakeOutcome =
-  | { status: IntakeStatus.Rejected; message: string }
+  | { status: IntakeStatus.Rejected; message: string; suggestedBox: string | null }
   | { status: IntakeStatus.Duplicate; sourceId: string }
   | { status: IntakeStatus.Created; sourceId: string; sensitivity: Sensitivity; injectionSuspected: boolean; divergences: string[] };
 
@@ -53,13 +53,18 @@ export async function chooseBox({ context, slug }: { context: RoleContext; slug:
   return { box, message: null };
 }
 
-function fittingBoxMessage({ box, sensitivity, boxes }: { box: BoxRecord; sensitivity: Sensitivity; boxes: BoxRecord[] }): string {
+function fittingBoxOf({ box, sensitivity, boxes }: { box: BoxRecord; sensitivity: Sensitivity; boxes: BoxRecord[] }): BoxRecord | null {
   const fitting = boxes.find((candidate) => {
     const isFitting = candidate.domain === box.domain && candidate.sensitivity === sensitivity;
     return isFitting && candidate.restricted === DATABASE_FALSE && candidate.archivedAt === null;
   });
+  if (fitting === undefined) return null;
+  return fitting;
+}
+
+function fittingBoxMessage({ box, sensitivity, fitting }: { box: BoxRecord; sensitivity: Sensitivity; fitting: BoxRecord | null }): string {
   const reason = `The content needs sensitivity ${sensitivity}, which does not fit box ${box.slug}`;
-  if (fitting === undefined) return `${reason}; no visible box fits`;
+  if (fitting === null) return `${reason}; no visible box fits`;
   return `${reason}; use box ${fitting.slug}`;
 }
 
@@ -99,7 +104,12 @@ export async function ingestSource({
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
   if (isRaisedAboveBox) {
     const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
-    return { status: IntakeStatus.Rejected, message: fittingBoxMessage({ box, sensitivity: assessment.sensitivity, boxes }) };
+    const fitting = fittingBoxOf({ box, sensitivity: assessment.sensitivity, boxes });
+    return {
+      status: IntakeStatus.Rejected,
+      message: fittingBoxMessage({ box, sensitivity: assessment.sensitivity, fitting }),
+      suggestedBox: fitting === null ? null : fitting.slug,
+    };
   }
   const { sensitivity } = box;
   const boxId = box.id;

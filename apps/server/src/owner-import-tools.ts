@@ -32,8 +32,9 @@ type ImportResult = {
   outcome: ImportOutcome;
   sourceId: string | null;
   reason: string | null;
+  suggestedBox: string | null;
 };
-type ItemVerdict = Pick<ImportResult, 'outcome' | 'sourceId' | 'reason'>;
+type ItemVerdict = Pick<ImportResult, 'outcome' | 'sourceId' | 'reason'> & Partial<Pick<ImportResult, 'suggestedBox'>>;
 
 const UNCHANGED_REASON = 'Same external reference and same content';
 const DUPLICATE_REASON = 'Same content is already registered in this box';
@@ -44,8 +45,8 @@ const IMPORT_FAILED_LOG = 'Import item failed';
 
 const referenceSchema = z.object({ externalReference: z.string() });
 
-function failed({ reason }: { reason: string }): ItemVerdict {
-  return { outcome: ImportOutcome.Error, sourceId: null, reason };
+function failed({ reason, suggestedBox = null }: { reason: string; suggestedBox?: string | null }): ItemVerdict {
+  return { outcome: ImportOutcome.Error, sourceId: null, reason, suggestedBox };
 }
 
 function issuesOf({ error }: { error: z.ZodError }): string {
@@ -87,7 +88,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
       },
       shouldVerify: item.verify === true,
     });
-    if (outcome.status === IntakeStatus.Rejected) return failed({ reason: outcome.message });
+    if (outcome.status === IntakeStatus.Rejected) return failed({ reason: outcome.message, suggestedBox: outcome.suggestedBox });
     if (outcome.status === IntakeStatus.Duplicate)
       return { outcome: ImportOutcome.Skipped, sourceId: outcome.sourceId, reason: DUPLICATE_REASON };
     const created = existing === null ? ImportOutcome.Created : ImportOutcome.Superseded;
@@ -98,12 +99,12 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     const reference = referenceSchema.safeParse(raw);
     const externalReference = reference.success ? reference.data.externalReference : null;
     const parsed = importItemSchema.safeParse(raw);
-    if (!parsed.success) return { index, externalReference, ...failed({ reason: issuesOf({ error: parsed.error }) }) };
+    if (!parsed.success) return { index, externalReference, suggestedBox: null, ...failed({ reason: issuesOf({ error: parsed.error }) }) };
     try {
-      return { index, externalReference, ...(await importItem({ item: parsed.data })) };
+      return { index, externalReference, suggestedBox: null, ...(await importItem({ item: parsed.data })) };
     } catch {
       console.error(IMPORT_FAILED_LOG);
-      return { index, externalReference, ...failed({ reason: STORAGE_ERROR_MESSAGE }) };
+      return { index, externalReference, suggestedBox: null, ...failed({ reason: STORAGE_ERROR_MESSAGE }) };
     }
   }
 

@@ -15,7 +15,14 @@ import { queryBrain } from './brain';
 import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { primaryOwner } from './owners';
 
-type Result = { index: number; externalReference: string | null; outcome: ImportOutcome; sourceId: string | null; reason: string | null };
+type Result = {
+  index: number;
+  externalReference: string | null;
+  outcome: ImportOutcome;
+  sourceId: string | null;
+  reason: string | null;
+  suggestedBox: string | null;
+};
 type Imported = { counts: Record<ImportOutcome, number>; results: Result[] };
 type Row = Record<string, unknown>;
 
@@ -203,6 +210,10 @@ describe('import_sources', () => {
     expect(result.results[1]?.reason).toContain('text');
     expect(result.results[2]?.reason).toBe('Box not found');
     expect(result.results[3]?.reason).toContain('does not fit box work-personal');
+    const suggestedBox = result.results[3]?.suggestedBox;
+    expect(typeof suggestedBox).toBe('string');
+    expect(result.results[3]?.reason).toContain(`use box ${suggestedBox}`);
+    expect(result.results.filter((_, index) => index !== 3).map((entry) => entry.suggestedBox)).toEqual(Array(6).fill(null));
     expect(result.results[4]?.reason).toBe(`Media not uploaded: ${UNKNOWN_SHA}`);
     expect(result.counts).toMatchObject({ created: 2, error: 5 });
     expect(
