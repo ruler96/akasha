@@ -21,6 +21,7 @@ export enum HttpStatus {
 }
 
 export enum HttpHeader {
+  Authorization = 'authorization',
   CacheControl = 'cache-control',
   ClientAddress = 'cf-connecting-ip',
   ContentSecurityPolicy = 'content-security-policy',
@@ -41,4 +42,5 @@ export enum ContentType {
 export enum ChallengeKind {
   Registration = 'registration',
   Authentication = 'authentication',
+  Approval = 'approval',
 }

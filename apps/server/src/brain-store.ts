@@ -1,7 +1,8 @@
-import type { AgentRole } from '@akasha/core';
+import { AgentRole, visibleBoxesStatement, type BoxRecord } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
+import type { ConnectionCapability } from './connection-capability';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
@@ -9,7 +10,7 @@ import { jevLanguageOf } from './jev-language';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 
-export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null };
+export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
@@ -17,7 +18,24 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
 
-  serveMcp({ request, grant, account }: { request: Request; grant: BrainGrant; account: AccountCapability | null }): Promise<Response> {
+  describeBoxes({ slugs }: { slugs: string[] }): Promise<BoxRecord[]> {
+    const database = createDurableDatabase({ storage: this.ctx.storage });
+    return database
+      .all<BoxRecord>(visibleBoxesStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null } }))
+      .then((boxes) => boxes.filter((box) => slugs.includes(box.slug)));
+  }
+
+  serveMcp({
+    request,
+    grant,
+    account,
+    connection,
+  }: {
+    request: Request;
+    grant: BrainGrant;
+    account: AccountCapability | null;
+    connection: ConnectionCapability;
+  }): Promise<Response> {
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -27,8 +45,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             database: createDurableDatabase({ storage: this.ctx.storage }),
             typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
+            connection,
           },
           account,
+          isSetupNeeded: grant.isSetupNeeded,
         }),
       { route: RESOURCE_ROUTE },
     );

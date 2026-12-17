@@ -13,7 +13,7 @@ Inside one owner's Durable Object the only compartment was the pair (domain, sen
 
 - **Box.** A row in `boxes`: unique `slug`, `name`, optional `description`, one `domain`, one `sensitivity`, `restricted`, `archived_at`. Every row of sources, entities, aliases, evidence, facts, edges, commitments, the queue, the audit and the full-text index carries `box_id`; a composite foreign key `(box_id, domain, sensitivity)` makes the row's domain and sensitivity equal the box's, so a row is in exactly one box. One default box `<domain>-<sensitivity>` exists for every pair (32), unrestricted. Boxes are never deleted: they are archived.
 - **Visibility.** A box is visible to a grant when the role allows its domain and sensitivity, and the grant box set is null or names the box, and the box is not restricted or the grant names it or the role is `owner`. A box never widens a role. Archived boxes are visible to the owner only. The rule lives in one SQL predicate (`boxVisibility` in `libs/core/src/boxes.ts`) used by every scoped query (search, timeline, person, open commitments, enrichment, relationships, identity, full-text); there is no second copy in TypeScript. The predicate reads the `boxes` table on every call, so restricting a box takes effect on the next call of every connection, including tokens issued before. The design said the visible set is resolved once per tool server; this record chooses the live read because a stale set would keep a newly restricted box readable until the token expires.
-- **Grant box set.** `serveMcp` receives `allowedBoxes: string[] | null` (box slugs; slugs never change) in the grant and enforces it everywhere. Persisting it with the OAuth grant is a later step; until then `brain-routing.ts` passes `null`.
+- **Grant box set.** `serveMcp` receives `allowedBoxes: string[] | null` (box slugs; slugs never change) in the grant and enforces it everywhere. Persisting it per connection is [ADR 0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md).
 - **One entity per box.** `entities` is unique per (canonical name, box). A person in two boxes is two rows with their own facts. A write attaches only to an entity of its own box; reads with no box resolve to the highest sensitivity the reader sees (unchanged). The tools that follow edges take the box slug, so an answer never mixes boxes.
 - **Identity.** `identity_links` holds owner-confirmed same-person pairs between two entities of different boxes (lower id first). `link_identity` is owner-only. `identity_of` returns the other side only when the reader sees both boxes; the query checks the box of each entity. `merge_entities` keeps its same-box rule and moves the links of the removed entity.
 - **Relationships.** `edges` holds `relation` from the closed set `spouse`, `partner_in_business`, `family`, `friend`, `works_at`, `works_with`, `client_of`, `founded`, `member_of`, `lives_in`, `knows`, `other`, plus an optional free-text `label`; `valid_from` and `valid_to`; `confidence`, `origin_model`, the source and a required `evidence` quote; and a `status` that follows facts (`proposed`, `accepted`, `rejected`). Symmetric relations (`spouse`, `partner_in_business`, `family`, `friend`, `works_with`, `knows`) are stored once with the lower entity id first and read from both sides; the others are directed and `other` is directed. Both endpoints are in the box of the edge, by construction. Adding a relation is a migration. `remember` accepts `relationships` proposals; an endpoint must be a person listed in the same classification or an existing entity of the same box, otherwise that relationship is dropped and the source records the `unresolved_endpoint` divergence. Only accepted relationships are read by `neighbors`, `path` and `person`; `relationship_timeline` also shows proposed ones. Only the owner reviews them (`review_relationship`).
@@ -36,7 +36,7 @@ Inside one owner's Durable Object the only compartment was the pair (domain, sen
 - Entities that appear in several boxes are separate rows until the owner links them; links are direct pairs, not transitive.
 - Archived boxes keep their rows, hidden from everyone but the owner.
 - The `remember` response can carry `unresolved_endpoint` in `divergences`.
-- Updating the grant record to carry the box set, and a migration for blob storage, are separate steps.
+- A migration for blob storage is a separate step.
 
 ## Evidence
 
@@ -45,7 +45,6 @@ Inside one owner's Durable Object the only compartment was the pair (domain, sen
 
 ## Revisit when
 
-- The grant box set is persisted with the OAuth grant.
 - A relation is needed that is not in the closed set.
 - Identity links must be transitive.
 - Blob storage lands.

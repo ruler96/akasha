@@ -2,6 +2,8 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { claimRefreshToken, releaseRefreshToken } from './directory';
 import { HttpMethod, HttpStatus } from './enums';
+import { revokeGrantWithBoxes } from './grants';
+import { issuedTokenPartsOf, TOKEN_PART_SEPARATOR } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
@@ -9,8 +11,6 @@ import { nowInstant } from './time';
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
 const REFRESH_TOKEN_FIELD = 'refresh_token';
-const TOKEN_PART_SEPARATOR = ':';
-const TOKEN_PART_COUNT = 3;
 const GRANT_KEY_PREFIX = 'grant';
 const REUSE_BODY = { error: 'invalid_grant', error_description: 'Refresh token already used' };
 
@@ -34,10 +34,9 @@ async function presentedTokenOf({ request }: { request: Request }): Promise<Pres
   const [token, ...otherTokens] = form.getAll(REFRESH_TOKEN_FIELD);
   const isSingleRefresh = grantType === REFRESH_GRANT_TYPE && otherGrantTypes.length === 0 && otherTokens.length === 0;
   if (!isSingleRefresh || typeof token !== 'string') return null;
-  const parts = token.split(TOKEN_PART_SEPARATOR);
-  const [ownerId, grantId] = parts;
-  if (parts.length !== TOKEN_PART_COUNT || ownerId === undefined || grantId === undefined) return null;
-  return { tokenHash: await sha256Hex({ text: token }), ownerId, grantId };
+  const parts = issuedTokenPartsOf({ token });
+  if (parts === null) return null;
+  return { tokenHash: await sha256Hex({ text: token }), ...parts };
 }
 
 async function isIssuedToken({ env, presented }: { env: Cloudflare.Env; presented: PresentedToken }): Promise<boolean> {
@@ -70,7 +69,8 @@ export async function serveWithRefreshGuard({
     spentBefore: new Date(Date.now() - REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
   });
   if (!isFirstUse) {
-    if (await isIssuedToken({ env, presented })) await helpers.revokeGrant(presented.grantId, presented.ownerId);
+    if (await isIssuedToken({ env, presented }))
+      await revokeGrantWithBoxes({ helpers, directory: env.DIRECTORY, grantId: presented.grantId, ownerId: presented.ownerId });
     return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
   }
   const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: env.DIRECTORY, tokenHash: presented.tokenHash });

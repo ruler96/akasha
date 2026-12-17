@@ -212,21 +212,17 @@ describe('routing refuses owners that are suspended or gone', () => {
 
   it('openBrain refuses props without a valid owner id and props of an unknown owner', async () => {
     const role = AgentRole.Owner;
-    expect(await openBrain({ env, helpers: oauthHelpers(), props: { role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: 'not-a-uuid', role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: crypto.randomUUID(), role, clientId: 'client' } })).toBeNull();
-    expect(
-      await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role: 'invented', clientId: 'client' } }),
-    ).toBeNull();
-    expect(
-      await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role, clientId: 'client' } }),
-    ).toBeNull();
-    expect(
-      await openBrain({
-        env,
-        helpers: oauthHelpers(),
-        props: { ownerId: primaryOwner().ownerId, role, clientId: 'client', signedInAt: new Date().toISOString() },
-      }),
-    ).not.toBeNull();
+    const token = `${primaryOwner().ownerId}:grant-one:secret`;
+    const open = (props: unknown, presented: string | null = token) => openBrain({ env, helpers: oauthHelpers(), props, token: presented });
+    expect(await open({ role, clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: 'not-a-uuid', role, clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: crypto.randomUUID(), role, clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: primaryOwner().ownerId, role: 'invented', clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: primaryOwner().ownerId, role, clientId: 'client' })).toBeNull();
+    const valid = { ownerId: primaryOwner().ownerId, role, clientId: 'client', signedInAt: new Date().toISOString() };
+    expect(await open(valid)).not.toBeNull();
+    expect(await open(valid, null)).toBeNull();
+    expect(await open(valid, 'not-a-token')).toBeNull();
+    expect(await open(valid, `${crypto.randomUUID()}:grant-one:secret`)).toBeNull();
   });
 });

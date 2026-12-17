@@ -25,4 +25,6 @@ export enum Tool {
   RenameBox = 'rename_box',
   SetBoxRestriction = 'set_box_restriction',
   ArchiveBox = 'archive_box',
+  ConnectionSetup = 'connection_setup',
+  SetConnectionBoxes = 'set_connection_boxes',
 }

@@ -1,3 +1,4 @@
+import type { ConnectionCapability } from './connection-capability';
 import type { GrantScope, JevLanguage, SqlDatabase } from '@akasha/core';
 
 export type RoleContext = {
@@ -6,4 +7,5 @@ export type RoleContext = {
   database: SqlDatabase;
   typesafeKey: string | null;
   jevLanguage: JevLanguage;
+  connection: ConnectionCapability;
 };

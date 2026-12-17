@@ -205,7 +205,7 @@ The owner resolved the open questions on 2026-12-17; the build follows them and 
 | One entity per box with owner-only identity links? | Yes; `link_identity` is owner-only and `identity_of` returns a link only when the reader sees both boxes |
 | Closed relation set or free text? | Closed set (`spouse`, `partner_in_business`, `family`, `friend`, `works_at`, `works_with`, `client_of`, `founded`, `member_of`, `lives_in`, `knows`, `other`) plus an optional short `label`; symmetric or directed per relation |
 | Box sensitivity range? | A box has the single domain and sensitivity of its rows |
-| Grants with a box set | `serveMcp` takes `allowedBoxes: string[] \| null` and enforces it everywhere; persisting it with the OAuth grant is a later step |
+| Grants with a box set | `serveMcp` takes `allowedBoxes: string[] \| null` and enforces it everywhere; persisted per connection by [ADR 0009](../../adr/0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md) |
 | Blob storage | Not in this feature |
 
 Deviations from the design text:

@@ -23,10 +23,10 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
-| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens (`migrations/`) |
+| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
-| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` request, on `POST /register` and on `POST /token` |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` and `/connection/approve` request, on `POST /register` and on `POST /token` |
 | `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
 
 The production ids (`database_id`, KV `id`) are all-zero placeholders until the operator fills them.

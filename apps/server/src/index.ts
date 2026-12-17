@@ -2,8 +2,10 @@ import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudfla
 import { handleAuthorization } from './authorization';
 import { openBrain } from './brain-routing';
 import { BrainStore } from './brain-store';
+import { handleConnectionApproval } from './connection-approval';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  APPROVAL_ROUTE_PREFIX,
   AUTHORIZE_OPTIONS_ROUTE,
   AUTHORIZE_ROUTE,
   INVITE_ROUTE_PREFIX,
@@ -15,6 +17,7 @@ import {
   TOKEN_ROUTE,
 } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
+import { bearerTokenOf } from './issued-token';
 import { handleInvite } from './invites';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
@@ -39,7 +42,12 @@ async function handleResource({
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
 }): Promise<Response> {
-  const opened = await openBrain({ env, props: executionContext.props, helpers: getOAuthApi(options, env) });
+  const opened = await openBrain({
+    env,
+    props: executionContext.props,
+    token: bearerTokenOf({ request }),
+    helpers: getOAuthApi(options, env),
+  });
   if (opened === null) {
     const refusal = textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
     refusal.headers.set(HttpHeader.WwwAuthenticate, BEARER_CHALLENGE);
@@ -50,7 +58,7 @@ async function handleResource({
   }
   const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
-  return opened.brain.serveMcp({ request: bounded, grant: opened.grant, account: opened.account });
+  return opened.brain.serveMcp({ request: bounded, grant: opened.grant, account: opened.account, connection: opened.connection });
 }
 
 async function serveAsGet({ request, serve }: { request: Request; serve: (request: Request) => Promise<Response> }): Promise<Response> {
@@ -86,6 +94,9 @@ export function createAuthorizationOptions({
           serve(servedRequest) {
             const { pathname } = new URL(servedRequest.url);
             if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env });
+            if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
+              return handleConnectionApproval({ request: servedRequest, env, helpers: getOAuthApi(options, env) });
+            }
             if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE) {
               return handleAuthorization({ request: servedRequest, env, options, resource });
             }

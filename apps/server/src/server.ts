@@ -3,16 +3,28 @@ import { SERVER_INSTRUCTIONS, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './
 import type { RoleContext } from './context';
 import type { AccountCapability } from './account-capability';
 import { registerBoxTools } from './box-tools';
+import { registerConnectionTools } from './connection-tools';
 import { registerOwnerBoxTools } from './owner-box-tools';
 import { registerOwnerDataTools } from './owner-data-tools';
 import { registerOwnerRelationshipTools } from './owner-relationship-tools';
 import { registerOwnerTools } from './owner-tools';
 import { registerReadTools } from './read-tools';
 import { registerRelationshipTools } from './relationship-tools';
+import { hintUnansweredConnection } from './setup-hint';
 import { registerWriteTools } from './write-tools';
 
-export function createToolsServer({ context, account }: { context: RoleContext; account: AccountCapability | null }): McpServer {
+export function createToolsServer({
+  context,
+  account,
+  isSetupNeeded,
+}: {
+  context: RoleContext;
+  account: AccountCapability | null;
+  isSetupNeeded: boolean;
+}): McpServer {
   const server = new McpServer({ name: TOOLS_SERVER_NAME, version: TOOLS_SERVER_VERSION }, { instructions: SERVER_INSTRUCTIONS });
+  registerConnectionTools({ server, context });
+  if (isSetupNeeded) hintUnansweredConnection({ server });
   registerBoxTools({ server, context });
   registerReadTools({ server, context });
   registerRelationshipTools({ server, context });

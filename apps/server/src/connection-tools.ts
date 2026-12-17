@@ -1,0 +1,106 @@
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  connectionBoxStateOf,
+  DATABASE_TRUE,
+  Tool,
+  visibleBoxBySlugStatement,
+  visibleBoxesStatement,
+  type BoxRecord,
+  type ConnectionBoxSelection,
+} from '@akasha/core';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
+import { recordRead } from './audit';
+import { boxView } from './box-tools';
+import { BOX_NOT_FOUND_MESSAGE } from './boxes';
+import { CONNECTION_BOXES_MAX_COUNT } from './constants';
+import type { RoleContext } from './context';
+import { SelectionOutcome } from './connection-capability';
+import { errorResult, resultWithSource, simpleResult } from './envelope';
+import { boxSlugSchema } from './schemas';
+
+const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
+const BOXES_REQUIRED_MESSAGE = 'Mode selected needs at least one box';
+const HOW_TO_CHANGE =
+  'Call set_connection_boxes with mode all, or mode selected and the box slugs. A restricted box returns an approval link for the user to open.';
+const APPROVAL_NOTE =
+  'Nothing changed yet. Give this link to the user: the restricted boxes are added only after they approve it with their passkey.';
+
+function uniqueSlugsOf({ boxes }: { boxes: string[] | undefined }): string[] {
+  if (boxes === undefined) return [];
+  return [...new Set(boxes)];
+}
+
+function isBox(box: BoxRecord | null): box is BoxRecord {
+  return box !== null;
+}
+
+export function registerConnectionTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+  const { database, scope, connection } = context;
+  const { role } = scope;
+
+  server.registerTool(
+    Tool.ConnectionSetup,
+    {
+      description:
+        'Call this first in every session. Returns whether the user already answered the box question for this connection (unanswered, all or selected), the boxes to choose from, and the current selection. If unanswered, ask the user once, then call set_connection_boxes.',
+      inputSchema: z.object({}),
+      annotations: READ_ANNOTATIONS,
+    },
+    async () => {
+      const selection = await connection.selection();
+      const choices = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: null } }));
+      await recordRead({ context, tool: Tool.ConnectionSetup, count: choices.length });
+      return resultWithSource({
+        tool: Tool.ConnectionSetup,
+        content: {
+          state: connectionBoxStateOf({ selection }),
+          boxes: choices.map((box) => boxView({ box })),
+          selection,
+          how_to_change: HOW_TO_CHANGE,
+        },
+      });
+    },
+  );
+
+  server.registerTool(
+    Tool.SetConnectionBoxes,
+    {
+      description:
+        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Adding a restricted box stores nothing and returns an approval link the user must open.',
+      inputSchema: z.object({
+        mode: z.enum(ConnectionBoxMode),
+        boxes: z.array(boxSlugSchema).max(CONNECTION_BOXES_MAX_COUNT).optional(),
+      }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ mode, boxes }) => {
+      const slugs = uniqueSlugsOf({ boxes });
+      const isAllWithBoxes = mode === ConnectionBoxMode.All && slugs.length > 0;
+      if (isAllWithBoxes) return errorResult({ message: BOXES_WITH_ALL_MESSAGE });
+      const isSelectedWithoutBoxes = mode === ConnectionBoxMode.Selected && slugs.length === 0;
+      if (isSelectedWithoutBoxes) return errorResult({ message: BOXES_REQUIRED_MESSAGE });
+      const reachable = await Promise.all(
+        slugs.map((slug) => database.first<BoxRecord>(visibleBoxBySlugStatement({ scope: { role, allowedBoxes: [slug] }, slug }))),
+      );
+      const found = reachable.filter(isBox);
+      if (found.length !== slugs.length) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
+      const restrictedBoxes = found.filter((box) => box.restricted === DATABASE_TRUE && role !== AgentRole.Owner).map((box) => box.slug);
+      const selection: ConnectionBoxSelection = { mode, boxes: slugs };
+      const result = await connection.select({ selection, restrictedBoxes });
+      if (result.outcome === SelectionOutcome.ApprovalRequired) {
+        return simpleResult({
+          content: {
+            state: result.outcome,
+            approval_url: result.approvalUrl,
+            boxes_needing_approval: result.boxesNeedingApproval,
+            note: APPROVAL_NOTE,
+          },
+        });
+      }
+      return simpleResult({ content: { state: connectionBoxStateOf({ selection }), boxes: slugs } });
+    },
+  );
+}
