@@ -15,7 +15,7 @@ function linesOf({ count, width = 40 }: { count: number; width?: number }): stri
 }
 
 function withNeedleAt({ text, offset, needle = 'needle' }: { text: string; offset: number; needle?: string }): string {
-  return `${text.slice(0, offset)}${needle}${text.slice(offset + needle.length)}`;
+  return `${text.slice(0, offset)} ${needle} ${text.slice(offset + needle.length + 2)}`;
 }
 
 function firstOf<Item>({ items }: { items: Item[] }): Item {
@@ -65,10 +65,10 @@ describe('passages of a source', () => {
 
   it('stays inside the text at the start and at the end', () => {
     const text = linesOf({ count: 100 });
-    const bounded = withNeedleAt({ text: withNeedleAt({ text, offset: 0 }), offset: text.length - 6 });
+    const bounded = withNeedleAt({ text: withNeedleAt({ text, offset: 0 }), offset: text.length - 8 });
     const { passages } = selectPassages({ text: bounded, terms: ['needle'], budgetBytes: BUDGET_BYTES });
     expect(firstOf({ items: passages }).offset).toBe(0);
-    expect(firstOf({ items: [...passages].reverse() })).toMatchObject({ text: expect.stringMatching(/needle$/) });
+    expect(firstOf({ items: [...passages].reverse() }).text).toMatch(/needle $/);
   });
 
   it('cuts a very long line at the bound instead of taking the whole document', () => {
@@ -111,16 +111,16 @@ describe('passages of a source', () => {
     expect(passages).toHaveLength(1);
     expect(firstOf({ items: passages }).text).toContain('beta');
     expect(passagesLeftOut).toBe(1);
-    expect(otherMatchOffsets).toEqual([1000]);
+    expect(otherMatchOffsets).toEqual([1001]);
   });
 
   it('measures the budget in bytes', () => {
-    const text = `${'é'.repeat(SOURCE_PASSAGE_CONTEXT_CHARACTERS)}needle${'é'.repeat(SOURCE_PASSAGE_CONTEXT_CHARACTERS)}`;
+    const text = `${'é'.repeat(SOURCE_PASSAGE_CONTEXT_CHARACTERS)} needle ${'é'.repeat(SOURCE_PASSAGE_CONTEXT_CHARACTERS)}`;
     const fits = selectPassages({ text, terms: ['needle'], budgetBytes: text.length * 2 });
     const short = selectPassages({ text, terms: ['needle'], budgetBytes: text.length });
     expect(fits.passages).toHaveLength(1);
     expect(short.passages).toEqual([]);
-    expect(short.otherMatchOffsets).toEqual([SOURCE_PASSAGE_CONTEXT_CHARACTERS]);
+    expect(short.otherMatchOffsets).toEqual([SOURCE_PASSAGE_CONTEXT_CHARACTERS + 1]);
   });
 
   it('caps the map of other matches', () => {

@@ -1,11 +1,25 @@
 import { boxSlugSchema, RelationKind } from '@akasha/core';
 import { z } from 'zod';
-import { CLASSIFICATION_LIST_MAX_COUNT, IDENTIFIER_MAX_LENGTH, LABEL_MAX_LENGTH, NAME_MAX_LENGTH, STATEMENT_MAX_LENGTH } from './constants';
+import {
+  CLASSIFICATION_LIST_MAX_COUNT,
+  IDENTIFIER_MAX_LENGTH,
+  LABEL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  QUERY_MAX_LENGTH,
+  STATEMENT_MAX_LENGTH,
+  TERM_MAX_LENGTH,
+  TERMS_MAX_COUNT,
+} from './constants';
 
 const nameSchema = z.string().min(1).max(NAME_MAX_LENGTH);
 const statementSchema = z.string().min(1).max(STATEMENT_MAX_LENGTH);
 
 export const identifierSchema = z.string().min(1).max(IDENTIFIER_MAX_LENGTH);
+
+export const readingQuerySchema = z.union([
+  z.string().min(1).max(QUERY_MAX_LENGTH),
+  z.array(z.string().max(TERM_MAX_LENGTH)).min(1).max(TERMS_MAX_COUNT),
+]);
 
 export const factSchema = z.object({
   subject: nameSchema,

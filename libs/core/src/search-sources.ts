@@ -2,6 +2,7 @@ import type { GrantScope } from './boxes';
 import { SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { searchStatement, type SearchRow } from './graph-queries';
+import { passageSourceIds } from './search-passages';
 import type { SqlDatabase } from './sql-database';
 
 export type SearchHit = Pick<SearchRow, 'kind' | 'reference' | 'snippet' | 'position'>;
@@ -36,10 +37,23 @@ export async function searchSources({
   const strict = groupBySource({
     rows: await database.all<SearchRow>(searchStatement({ terms, match: TermMatch.All, kind, scope, limit })),
   });
-  const isEnough = strict.length >= Math.min(SEARCH_FALLBACK_MIN_SOURCES, limit);
-  if (isEnough) return { strategy: SearchStrategy.AllTerms, sources: strict };
+  const minSources = Math.min(SEARCH_FALLBACK_MIN_SOURCES, limit);
+  if (strict.length >= minSources) return { strategy: SearchStrategy.AllTerms, sources: strict };
+  const sourceIds = await passageSourceIds({ database, terms, kind, scope });
+  const passageRows =
+    sourceIds.length === 0
+      ? []
+      : await database.all<SearchRow>(searchStatement({ terms, match: TermMatch.Any, kind, sourceIds, scope, limit }));
+  const strictIds = new Set(strict.map((source) => source.sourceId));
+  const passageOnly = groupBySource({ rows: passageRows }).filter((source) => !strictIds.has(source.sourceId));
+  const prioritized = [...strict, ...passageOnly].slice(0, limit);
+  if (passageOnly.length > 0 && prioritized.length >= minSources) return { strategy: SearchStrategy.PassageTerms, sources: prioritized };
   const relaxedRows = await database.all<SearchRow>(
     searchStatement({ terms, match: TermMatch.Any, prefixMinLength: SEARCH_PREFIX_MIN_LENGTH, kind, scope, limit }),
   );
-  return { strategy: SearchStrategy.AnyTermPrefix, sources: groupBySource({ rows: relaxedRows }) };
+  const relaxed = groupBySource({ rows: relaxedRows });
+  if (passageOnly.length === 0) return { strategy: SearchStrategy.AnyTermPrefix, sources: relaxed };
+  const prioritizedIds = new Set(prioritized.map((source) => source.sourceId));
+  const sources = [...prioritized, ...relaxed.filter((source) => !prioritizedIds.has(source.sourceId))].slice(0, limit);
+  return { strategy: SearchStrategy.PassageTerms, sources };
 }

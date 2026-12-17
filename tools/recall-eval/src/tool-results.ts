@@ -6,6 +6,8 @@ import { COMPACT_FOOTER_PREFIX, COMPACT_HEADER_SEPARATOR, LINE_SEPARATOR } from 
 
 const structuredSearchSchema = z.object({ sources: z.array(z.object({ sourceId: z.string() })) });
 const sourcePageSchema = z.object({ sourceId: z.string(), text: z.string(), nextOffset: z.number().nullable() });
+const readSourceSchema = z.object({ sourceId: z.string() });
+const readSourcesSchema = z.object({ sources: z.array(z.object({ sourceId: z.string(), error: z.string().optional() })) });
 const INDENTATION = /^\s/;
 const SINGLE_WORD = /^\S+$/;
 
@@ -45,7 +47,12 @@ export function parseSourcePage({ text }: { text: string }): SourcePage {
 export function sourceIdsOfCall({ tool, text, isError }: { tool: string; text: string | null; isError: boolean }): string[] {
   if (text === null || isError) return [];
   if (tool === Tool.Search) return searchSourceIds({ text });
+  const content = jsonOrNull({ content: contentOf({ text }) });
+  if (tool === Tool.ReadSources) {
+    const reading = readSourcesSchema.safeParse(content);
+    return reading.success ? reading.data.sources.filter(({ error }) => error === undefined).map(({ sourceId }) => sourceId) : [];
+  }
   if (tool !== Tool.ReadSource) return [];
-  const page = sourcePageSchema.safeParse(jsonOrNull({ content: contentOf({ text }) }));
+  const page = readSourceSchema.safeParse(content);
   return page.success ? [page.data.sourceId] : [];
 }

@@ -26,9 +26,9 @@ describe('the memory protocol', () => {
   it.each([
     'Search before answering',
     'the 2 to 4 top sources that matched',
-    'key terms of the question as the query',
-    'never answer details from a search snippet alone',
-    'for a long source call read_source with a query',
+    'the key terms of the question as the query',
+    'Never answer details from a search snippet alone',
+    'For a long source call read_source with a query',
     'what is pending or open',
     'say what you searched and read and did not find',
     'Never store secrets',

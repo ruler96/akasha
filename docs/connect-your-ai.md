@@ -45,8 +45,9 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 
 | Tool                 | Input                               | What it does                                              |
 | -------------------- | ----------------------------------- | --------------------------------------------------------- |
-| `search`             | `terms`, `kind?`, `limit?`          | Full-text search inside the role scope, grouped by source: title, box, dates, score and the best lines with their positions; `strategy` says whether every term matched or any term by prefix |
-| `read_source`        | `sourceId`, `offset?`, `limit?`     | Title, box, dates, media and the stored text of one visible source, by character window of at most 20000, with `nextOffset` |
+| `search`             | `terms`, `kind?`, `limit?`          | Full-text search inside the role scope, grouped by source: title, box, dates, score and the best lines with their positions; `strategy` says whether every term matched in one line, every term inside one passage of nearby lines, or any term by prefix |
+| `read_source`        | `sourceId`, `offset?`, `limit?`, `query?` | Title, box, dates, media and the stored text of one visible source, by character window of at most 20000 with `nextOffset`; with `query`, the passages of the whole text that match it, with their offsets, and where the other matches are |
+| `read_sources`       | `sourceIds` (at most 6), `query`    | The query-guided passages of several visible sources in one call, each with title, box, date and superseded mark; an invisible id answers like an unknown one |
 | `timeline`           | `entity`, `limit?`                  | Facts of an entity in order of validity                   |
 | `person`             | `name`, `limit?`                    | Current facts and open commitments of a person or company |
 | `open_commitments`   | `entity?`, `until?`, `limit?`       | Open commitments due from 30 days ago                     |
@@ -146,8 +147,9 @@ The server sends this text in the `instructions` field of `initialize` and as th
 akasha: the owner's private memory. You are the one who reads and classifies; the server validates, deduplicates and stores.
 At the start of a session call brief to see the open commitments, the recent facts and the pending items.
 Search before answering: when the user asks about a past event, a person, a commitment, a date or a decision, call search, person, timeline or open_commitments first.
-Search finds lines, not whole sources: for anything detailed or that synthesises several lines, call read_source on the 1 to 3 best sources of search before answering, and continue with its nextOffset when the text is longer than one page.
-For what is pending or open, combine open_commitments with a search for words such as pending, todo, to do, open and missing, then read_source the sources that come back.
+Search finds lines, not whole sources: after search, call read_sources on the 2 to 4 top sources that matched, with the key terms of the question as the query, before answering anything detailed. Never answer details from a search snippet alone.
+For a long source call read_source with a query: it returns the matching passages of the whole text with their offsets, and without a query it reads one page and continues with its nextOffset.
+For what is pending or open, combine open_commitments with a search for words such as pending, todo, to do, open and missing, then read_sources the sources that come back.
 When akasha has nothing, say so, and say what you searched and read and did not find. Never invent a memory.
 Remember what lasts: call remember for durable facts, decisions, commitments, dates, people and relationships that the user shares or states and wants kept. Not greetings, drafts, code or passing chatter.
 Call list_boxes first and choose the box of each item by its slug, by the life area of its dominant subject. Never invent a box. Split mixed material into one remember call per box and per item.

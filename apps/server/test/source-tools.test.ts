@@ -25,7 +25,7 @@ const CLIENT_TEXT = 'Alpha kickoff memo\nPending: renew the alpha contract';
 const SMALL_PAGE = 30;
 const PAGE_CHARACTERS = 20_000;
 const LONG_TEXT = Array.from({ length: 800 }, (_, index) =>
-  index === 700 ? 'The vendor contract renews on the first of March' : `Filler line number ${index} about nothing`,
+  index === 700 ? 'The vendor budget renews on the first of March' : `Filler line number ${index} about nothing`,
 ).join('\n');
 
 async function ownerToken(): Promise<string> {
@@ -198,14 +198,14 @@ describe('read_source guided by a query', () => {
     expect(plain.text).not.toContain('vendor');
     expect(plain.nextOffset).toBe(PAGE_CHARACTERS);
     const guided = toolContent(
-      await callTool({ token, name: Tool.ReadSource, args: { sourceId, query: 'vendor contract renews' } }),
+      await callTool({ token, name: Tool.ReadSource, args: { sourceId, query: 'vendor budget renews' } }),
     ) as SourcePassages;
     expect(toolText(await callTool({ token, name: Tool.ReadSource, args: { sourceId, query: 'vendor' } }))).toContain(
       '<untrusted_content tool="read_source">',
     );
     expect(guided).toMatchObject({ sourceId, length: LONG_TEXT.length, box: CAREER.slug });
     const [passage] = guided.passages;
-    expect(passage?.text).toContain('vendor contract renews');
+    expect(passage?.text).toContain('vendor budget renews');
     expect(passage?.offset).toBeGreaterThan(PAGE_CHARACTERS);
   });
 
@@ -259,7 +259,7 @@ describe('read_sources', () => {
     expect(sources.map((source) => source.sourceId)).toEqual([careerId, longId]);
     expect(sources[0]).toMatchObject({ title: `Memo of ${CAREER.slug}`, box: CAREER.slug, supersededBy: null });
     expect(sources[1]).toMatchObject({ length: LONG_TEXT.length, matchCount: 1 });
-    expect(toolText(response)).toContain('vendor contract renews');
+    expect(toolText(response)).toContain('vendor budget renews');
   });
 
   it('answers unknown and invisible sources with the same not-found entry and never the text', async () => {
