@@ -7,15 +7,19 @@ import { multipartProgressSchema, type MultipartProgress } from './media-client'
 
 export type ImportState = z.infer<typeof stateSchema>;
 
+const renditionSchema = z.object({ sha256: z.string(), mime: z.string() });
+export type RenditionRecord = z.infer<typeof renditionSchema>;
 const stateSchema = z.object({
   completed: z.array(z.string()),
   uploadedMedia: z.array(z.string()),
   moves: z.array(boxMoveSchema).default([]),
   multipart: z.record(z.string(), multipartProgressSchema).default({}),
+  attached: z.array(z.string()).default([]),
+  renditions: z.record(z.string(), z.array(renditionSchema)).default({}),
 });
 const TEMPORARY_SUFFIX = '.tmp';
 
-export const EMPTY_STATE: ImportState = { completed: [], uploadedMedia: [], moves: [], multipart: {} };
+export const EMPTY_STATE: ImportState = { completed: [], uploadedMedia: [], moves: [], multipart: {}, attached: [], renditions: {} };
 
 export function completionKey({ externalReference, contentHash }: { externalReference: string; contentHash: string }): string {
   return `${externalReference}${STATE_SEPARATOR}${contentHash}`;
@@ -25,6 +29,28 @@ export function multipartOf({ state, sha256 }: { state: ImportState; sha256: str
   const progress = state.multipart[sha256];
   if (progress === undefined) return null;
   return progress;
+}
+
+export function renditionsOf({ state, sha256 }: { state: ImportState; sha256: string }): RenditionRecord[] | null {
+  const renditions = state.renditions[sha256];
+  if (renditions === undefined) return null;
+  return renditions;
+}
+
+export function withAttached({ state, completionKeys }: { state: ImportState; completionKeys: string[] }): ImportState {
+  return { ...state, attached: [...state.attached, ...completionKeys] };
+}
+
+export function withRenditions({
+  state,
+  sha256,
+  renditions,
+}: {
+  state: ImportState;
+  sha256: string;
+  renditions: RenditionRecord[];
+}): ImportState {
+  return { ...state, renditions: { ...state.renditions, [sha256]: renditions } };
 }
 
 export function withMultipart({

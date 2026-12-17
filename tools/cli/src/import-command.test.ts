@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind, IMPORT_BATCH_MAX_ITEMS, Tool } from '@akasha/core';
+import { ExportRecordKind, IMPORT_BATCH_MAX_ITEMS, Tool, TEXT_MAX_LENGTH } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
+import { Command, EXPORT_STATE_FILE, MediaMime, OVERSIZED_TEXT_POINTER_PREFIX, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
 import { createFakeImportServer, FLOOR_MARKER, REJECTED_MARKER, SUGGESTED_BOX, type FakeImportServer } from './fake-import-server';
+import { createFakeMediaPreparer, type FakeRendition } from './fake-media-preparer';
 import { createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
 import {
   ImportSourceKind,
@@ -22,6 +23,7 @@ import { FloorPolicy } from './import-floor';
 import type { BoxDefinition } from './import-boxes';
 import { withRateLimitRetry } from './retry-fetcher';
 import type { ExportedRecord } from './records';
+import type { MediaPreparer } from './media-preparer';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const PERMISSION_MASK = 0o777;
@@ -86,11 +88,13 @@ async function executeImport({
   maxVerifyUsd = null,
   boxes = [],
   floorPolicy = FloorPolicy.Suggested,
+  preparer = createFakeMediaPreparer({ renditions: new Map() }).preparer,
 }: {
   server: FakeImportServer;
   maxVerifyUsd?: number | null;
   boxes?: BoxDefinition[];
   floorPolicy?: FloorPolicy;
+  preparer?: MediaPreparer;
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
@@ -103,6 +107,7 @@ async function executeImport({
     statePath,
     boxes,
     floorPolicy,
+    preparer,
     progress: () => undefined,
   });
 }
@@ -259,6 +264,7 @@ describe('akasha import --plan', () => {
       statePath,
       boxes: [],
       floorPolicy: FloorPolicy.Suggested,
+      preparer: createFakeMediaPreparer({ renditions: new Map() }).preparer,
       progress: () => undefined,
     });
     expect(report).toMatchObject({ created: 2, failures: [] });
@@ -331,6 +337,7 @@ describe('akasha import --plan', () => {
         boxes: [],
         floorPolicy: FloorPolicy.Suggested,
         limits,
+        preparer: createFakeMediaPreparer({ renditions: new Map() }).preparer,
         progress: () => undefined,
       });
     await expect(run()).rejects.toThrow('Server answered 500');
@@ -407,5 +414,82 @@ describe('akasha import --from-export', () => {
   it('leaves the media alone when it is not asked for', async () => {
     const directory = await exportedDirectory({ withMedia: false });
     expect(await readdir(directory)).not.toContain('media');
+  });
+});
+
+describe('akasha import of oversized text and renditions', () => {
+  const VIDEO_BYTES = Buffer.from('a video of a family dinner');
+  const VIDEO_SHA = createHash('sha256').update(VIDEO_BYTES).digest('hex');
+  const SPEECH_BYTES = 'mono speech chunk';
+  const SPEECH_SHA = createHash('sha256').update(SPEECH_BYTES).digest('hex');
+  const VIDEO_REFERENCE = 'family:dinner';
+  const VIDEO_LINE_ITEM_COUNT = 1;
+  const videoLine = (): string =>
+    lineOf({ reference: VIDEO_REFERENCE, text: 'dinner video', extra: { mediaPaths: [{ path: 'clip.mp4', mime: 'video/mp4' }] } });
+  const speechPreparer = (renditions: Map<string, FakeRendition[]>, failing: string[] = []): MediaPreparer =>
+    createFakeMediaPreparer({ renditions, failingSha256s: failing }).preparer;
+
+  beforeEach(async () => {
+    await writeFile(join(workspace, 'clip.mp4'), VIDEO_BYTES);
+  });
+
+  it('sends an oversized text as a pointer and uploads the full text as a text attachment', async () => {
+    const bigText = 'a'.repeat(TEXT_MAX_LENGTH + 1);
+    const bigSha = createHash('sha256').update(bigText).digest('hex');
+    await writePlan({ lines: [lineOf({ reference: 'diary:long', text: bigText })] });
+    const server = createFakeImportServer({});
+    const report = await executeImport({ server });
+    expect(report).toMatchObject({ created: 1, failures: [], mediaToUpload: 1 });
+    expect(server.media.get(bigSha)).toEqual({ mime: MediaMime.Text, size: bigText.length, authorization: `Bearer ${TOKEN}` });
+    const pointer = `${OVERSIZED_TEXT_POINTER_PREFIX}${bigSha}`;
+    expect(server.references.get('diary:long')).toBe(createHash('sha256').update(pointer).digest('hex'));
+  });
+
+  it('keeps a text that is short enough inline, with no attachment', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'note:short' })] });
+    const server = createFakeImportServer({});
+    expect(await executeImport({ server })).toMatchObject({ created: 1, mediaToUpload: 0 });
+    expect(server.media.size).toBe(0);
+  });
+
+  it('attaches the renditions of a video to its source and backfills them without creating the source again', async () => {
+    await writePlan({ lines: [videoLine()] });
+    const renditions = new Map([[VIDEO_SHA, [{ mime: MediaMime.Mp3, content: SPEECH_BYTES }]]]);
+    const server = createFakeImportServer({});
+    const failed = await executeImport({ server, preparer: speechPreparer(renditions, [VIDEO_SHA]) });
+    expect(failed).toMatchObject({ created: 1, attached: 0 });
+    expect(failed.renditionFailures).toEqual([{ sha256: VIDEO_SHA, reason: expect.stringContaining('failed with status') }]);
+    const callsBefore = server.calls.length;
+    const backfilled = await executeImport({ server, preparer: speechPreparer(renditions) });
+    expect(server.calls.slice(callsBefore).map((call) => call.name)).toEqual([Tool.AttachMedia]);
+    expect(backfilled).toMatchObject({ created: 0, alreadyDone: 1, attachable: 1, attached: 1, renditionFailures: [] });
+    expect(server.linked.get(VIDEO_REFERENCE)).toEqual(new Set([VIDEO_SHA, SPEECH_SHA]));
+    const callsAfterBackfill = server.calls.length;
+    expect(await executeImport({ server, preparer: speechPreparer(renditions) })).toMatchObject({ attachable: 0, attached: 0 });
+    expect(server.calls.slice(callsAfterBackfill)).toEqual([]);
+  });
+
+  it('stops naming the tool when ffmpeg is missing, then finishes once it is installed', async () => {
+    await writePlan({ lines: [videoLine()] });
+    const missing = createFakeMediaPreparer({ renditions: new Map(), isToolMissing: true }).preparer;
+    const server = createFakeImportServer({});
+    await expect(executeImport({ server, preparer: missing })).rejects.toThrow('ffmpeg is not installed');
+    const renditions = new Map([[VIDEO_SHA, [{ mime: MediaMime.Mp3, content: SPEECH_BYTES }]]]);
+    expect(await executeImport({ server, preparer: speechPreparer(renditions) })).toMatchObject({ created: 0, attached: 1 });
+    expect(importCalls({ server })).toEqual([VIDEO_LINE_ITEM_COUNT]);
+  });
+
+  it('attaches the page images of a scanned PDF in groups of twenty and keeps every page', async () => {
+    const PAGE_COUNT = 25;
+    await writeFile(join(workspace, 'scan.pdf'), 'scanned pages');
+    const pdfSha = createHash('sha256').update('scanned pages').digest('hex');
+    await writePlan({
+      lines: [lineOf({ reference: 'scan:letter', extra: { mediaPaths: [{ path: 'scan.pdf', mime: MediaMime.Pdf }] } })],
+    });
+    const pages = Array.from({ length: PAGE_COUNT }, (_, index) => ({ mime: MediaMime.Png, content: `page ${index + 1}` }));
+    const server = createFakeImportServer({});
+    expect(await executeImport({ server, preparer: speechPreparer(new Map([[pdfSha, pages]])) })).toMatchObject({ attached: 1 });
+    expect(server.linked.get('scan:letter')?.size).toBe(PAGE_COUNT + 1);
+    expect(server.calls.filter((call) => call.name === Tool.AttachMedia)).toHaveLength(1);
   });
 });

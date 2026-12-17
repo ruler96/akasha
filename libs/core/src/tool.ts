@@ -36,4 +36,6 @@ export enum Tool {
   AcceptFacts = 'accept_facts',
   RestoreRecords = 'restore_records',
   VerifySources = 'verify_sources',
+  AttachMedia = 'attach_media',
+  ExtractionStatus = 'extraction_status',
 }

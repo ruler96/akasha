@@ -1,0 +1,194 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Tool } from '@akasha/core';
+import { z } from 'zod';
+import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
+import { MediaLocationKind, describeMediaFile, type MediaFile, type MediaLimits } from './media-client';
+import { MediaToolFailedError, type MediaPreparer } from './media-preparer';
+import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
+import { uploadFiles } from './media-upload';
+import { callTool, type Fetcher } from './protocol-client';
+import type { Session } from './session';
+
+export enum AttachOutcome {
+  Attached = 'attached',
+  Unchanged = 'unchanged',
+  Error = 'error',
+}
+
+export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
+
+export type RenditionFailure = { sha256: string; reason: string };
+
+export type AttachFailure = { externalReference: string; reason: string };
+
+export type RenditionOutcome = {
+  state: ImportState;
+  attached: number;
+  renditionFailures: RenditionFailure[];
+  attachFailures: AttachFailure[];
+};
+
+const attachResultSchema = z.object({
+  externalReference: z.string(),
+  outcome: z.enum(AttachOutcome),
+  sourceId: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+const attachAnswerSchema = z.object({ results: z.array(attachResultSchema) });
+type AttachResult = z.infer<typeof attachResultSchema>;
+
+function chunksOf<Item>({ items, size }: { items: Item[]; size: number }): Item[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
+}
+
+function uniqueOf<Item>({ items }: { items: Item[] }): Item[] {
+  return [...new Set(items)];
+}
+
+function isOnDisk({ file }: { file: MediaFile }): boolean {
+  return file.location.kind === MediaLocationKind.File;
+}
+
+function renditionHashesOf({ state, file }: { state: ImportState; file: MediaFile }): string[] {
+  const renditions = renditionsOf({ state, sha256: file.sha256 });
+  if (renditions === null) return [];
+  return renditions.map((record) => record.sha256);
+}
+
+function isRendered({ state, work }: { state: ImportState; work: AttachWork }): boolean {
+  return work.mediaFiles.filter((file) => isOnDisk({ file })).every((file) => renditionsOf({ state, sha256: file.sha256 }) !== null);
+}
+
+function uniqueOriginalsOf({ works, state }: { works: AttachWork[]; state: ImportState }): MediaFile[] {
+  const files = works
+    .flatMap((work) => work.mediaFiles)
+    .filter((file) => isOnDisk({ file }) && renditionsOf({ state, sha256: file.sha256 }) === null);
+  return [...new Map(files.map((file) => [file.sha256, file])).values()];
+}
+
+async function renditionsOfOriginal({
+  session,
+  fetcher,
+  file,
+  state,
+  statePath,
+  limits,
+  preparer,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  file: MediaFile;
+  state: ImportState;
+  statePath: string;
+  limits?: MediaLimits;
+  preparer: MediaPreparer;
+}): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
+  const directory = await mkdtemp(join(tmpdir(), RENDITION_DIRECTORY_PREFIX));
+  try {
+    const produced = await preparer({ file, directory });
+    const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
+    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits });
+    const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
+    const next = withRenditions({ state: uploaded, sha256: file.sha256, renditions: records });
+    await saveState({ path: statePath, state: next });
+    return { state: next, failure: null };
+  } catch (error) {
+    if (error instanceof MediaToolFailedError) return { state, failure: { sha256: file.sha256, reason: error.message } };
+    throw error;
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function attachmentsOf({ works, state }: { works: AttachWork[]; state: ImportState }): { externalReference: string; sha256s: string[] }[] {
+  return works.flatMap((work) => {
+    const originals = work.mediaFiles.map((file) => file.sha256);
+    const renditions = work.mediaFiles.flatMap((file) => renditionHashesOf({ state, file }));
+    return chunksOf({ items: uniqueOf({ items: [...originals, ...renditions] }), size: ATTACHMENT_SHA256_MAX_COUNT }).map((sha256s) => ({
+      externalReference: work.externalReference,
+      sha256s,
+    }));
+  });
+}
+
+async function attachResultsOf({
+  session,
+  fetcher,
+  attachments,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  attachments: { externalReference: string; sha256s: string[] }[];
+}): Promise<AttachResult[]> {
+  const { results } = await callTool({
+    session,
+    fetcher,
+    name: Tool.AttachMedia,
+    toolArguments: { attachments },
+    answer: attachAnswerSchema,
+  });
+  return results;
+}
+
+export async function attachRenditions({
+  session,
+  fetcher,
+  works,
+  state,
+  statePath,
+  limits,
+  preparer,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  works: AttachWork[];
+  state: ImportState;
+  statePath: string;
+  limits?: MediaLimits;
+  preparer: MediaPreparer;
+}): Promise<RenditionOutcome> {
+  const originals = uniqueOriginalsOf({ works, state });
+  const prepared = await originals.reduce<Promise<{ state: ImportState; failures: RenditionFailure[] }>>(
+    async (previous, file) => {
+      const current = await previous;
+      const { state: next, failure } = await renditionsOfOriginal({
+        session,
+        fetcher,
+        file,
+        state: current.state,
+        statePath,
+        limits,
+        preparer,
+      });
+      return { state: next, failures: failure === null ? current.failures : [...current.failures, failure] };
+    },
+    Promise.resolve({ state, failures: [] }),
+  );
+  const attachments = attachmentsOf({ works, state: prepared.state });
+  const calls = chunksOf({ items: attachments, size: ATTACH_ATTACHMENTS_MAX_COUNT });
+  const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch) => {
+    const current = await previous;
+    return [...current, ...(await attachResultsOf({ session, fetcher, attachments: batch }))];
+  }, Promise.resolve([]));
+  const failedReferences = uniqueOf({
+    items: results.filter((result) => result.outcome === AttachOutcome.Error).map((result) => result.externalReference),
+  });
+  const finished = works.filter(
+    (work) => isRendered({ state: prepared.state, work }) && !failedReferences.includes(work.externalReference),
+  );
+  const next = withAttached({ state: prepared.state, completionKeys: finished.map((work) => work.completionKey) });
+  await saveState({ path: statePath, state: next });
+  return {
+    state: next,
+    attached: finished.length,
+    renditionFailures: prepared.failures,
+    attachFailures: results
+      .filter((result) => result.outcome === AttachOutcome.Error)
+      .map((result) => ({
+        externalReference: result.externalReference,
+        reason: result.reason === null ? AttachOutcome.Error : result.reason,
+      })),
+  };
+}

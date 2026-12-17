@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX } from './constants';
 import { isMissingFile } from './file-errors';
 import { loadState, saveState, type ImportState } from './import-state';
-import type { MediaFile, MediaLimits } from './media-client';
+import { filePathOf, MediaLocationKind, type MediaFile, type MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
@@ -42,10 +42,17 @@ export async function readRestorePreparation({ directory }: { directory: string 
   const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
   const records = z.array(restoreRecordSchema).parse(lines.map((line) => JSON.parse(line)));
   const media = new Map(
-    records.flatMap((record) => (record.record === ExportRecordKind.SourceMedia ? [[record.sha256, record.mime] as const] : [])),
+    records.flatMap((record) => (record.record === ExportRecordKind.SourceMedia ? [[record.sha256, record] as const] : [])),
   );
-  const candidates = [...media].map(([sha256, mime]): MediaFile => ({ sha256, mime, path: join(directory, MEDIA_DIRECTORY, sha256) }));
-  const presence = await Promise.all(candidates.map(async (file) => ({ file, isPresent: await isPresent({ path: file.path }) })));
+  const candidates = [...media.values()].map((record): MediaFile => ({
+    sha256: record.sha256,
+    mime: record.mime,
+    size: record.size,
+    location: { kind: MediaLocationKind.File, path: join(directory, MEDIA_DIRECTORY, record.sha256) },
+  }));
+  const presence = await Promise.all(
+    candidates.map(async (file) => ({ file, isPresent: await isPresent({ path: filePathOf({ file }) }) })),
+  );
   return {
     records: records.length,
     batches: restoreBatchesOf({ records }),

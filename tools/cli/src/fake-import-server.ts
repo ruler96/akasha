@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ImportOutcome, Tool } from '@akasha/core';
+import { AttachOutcome } from './rendition-attach';
 import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
@@ -13,7 +14,12 @@ export type FakeImportServer = {
   restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean }[];
   media: Map<string, { mime: string; size: number; authorization: string | null }>;
   partUploads: number[];
+  linked: Map<string, Set<string>>;
 };
+
+type FakeAttachment = { externalReference: string; sha256s: string[] };
+
+export type FakeExtractionItem = { sourceId: string; sha256: string; mime: string; status: string; reason: string | null };
 
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
@@ -39,12 +45,16 @@ export function createFakeImportServer({
   rateLimitedCalls = 0,
   retryAfter = null,
   failPartNumberOnce = null,
+  delayMilliseconds = 0,
+  extractionItems = [],
 }: {
   expireAfterBatches?: number | null;
   existingBoxes?: Record<string, unknown>[];
   rateLimitedCalls?: number;
   retryAfter?: string | null;
   failPartNumberOnce?: number | null;
+  delayMilliseconds?: number;
+  extractionItems?: FakeExtractionItem[];
 }): FakeImportServer {
   let answered = 0;
   let pendingFailure = failPartNumberOnce;
@@ -56,6 +66,23 @@ export function createFakeImportServer({
   const media: FakeImportServer['media'] = new Map();
   const boxes: FakeImportServer['boxes'] = new Map(existingBoxes.map((box) => [String(box.slug), box]));
   const itemBoxes: FakeImportServer['itemBoxes'] = new Map();
+  const linked: FakeImportServer['linked'] = new Map();
+
+  function attachmentResult({ attachment }: { attachment: FakeAttachment }): Record<string, unknown> {
+    const base = { externalReference: attachment.externalReference, sourceId: null, reason: null };
+    const isMediaMissing = attachment.sha256s.some((sha256) => !media.has(sha256));
+    if (isMediaMissing) return { ...base, outcome: AttachOutcome.Error, reason: 'media is not registered' };
+    if (!references.has(attachment.externalReference)) {
+      return { ...base, outcome: AttachOutcome.Error, reason: 'no live source with this reference' };
+    }
+    const knownShas = linked.get(attachment.externalReference);
+    const known = knownShas === undefined ? new Set<string>() : knownShas;
+    const isAlreadyLinked = attachment.sha256s.every((sha256) => known.has(sha256));
+    linked.set(attachment.externalReference, new Set([...known, ...attachment.sha256s]));
+    const sourceId = `source-${attachment.externalReference}`;
+    if (isAlreadyLinked) return { ...base, sourceId, outcome: AttachOutcome.Unchanged };
+    return { ...base, sourceId, outcome: AttachOutcome.Attached };
+  }
 
   function importItems({ items }: { items: FakeItem[] }): Response {
     const results = items.map((item, index) => {
@@ -83,6 +110,7 @@ export function createFakeImportServer({
 
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
+    if (delayMilliseconds > 0) await new Promise((resolve) => setTimeout(resolve, delayMilliseconds));
     if (answered <= rateLimitedCalls) {
       return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
     }
@@ -130,6 +158,21 @@ export function createFakeImportServer({
       if (expireAfterBatches !== null && importCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
       return importItems({ items });
     }
+    if (name === Tool.AttachMedia) {
+      const attachments = (toolArguments.attachments as FakeAttachment[]).map((attachment) => attachmentResult({ attachment }));
+      return answer({ payload: { results: attachments } });
+    }
+    if (name === Tool.ExtractionStatus) {
+      const countOf = (status: string): number => extractionItems.filter((item) => item.status === status).length;
+      const counts = {
+        pending: 0,
+        done: media.size,
+        failed: countOf('failed'),
+        unsupported: countOf('unsupported'),
+        too_large: countOf('too_large'),
+      };
+      return answer({ payload: { counts, items: extractionItems } });
+    }
     if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
     if (name === Tool.CreateBox) {
       boxes.set(String(toolArguments.slug), toolArguments);
@@ -143,5 +186,5 @@ export function createFakeImportServer({
     }
     return answer({ payload: `Unknown tool ${name}`, isError: true });
   };
-  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media, partUploads };
+  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media, partUploads, linked };
 }
