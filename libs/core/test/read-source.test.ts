@@ -74,12 +74,19 @@ describe('reading a source by character window', () => {
       ingestedAt: NOW,
       url: null,
       supersededBy: null,
+      isSuperseded: false,
       media: [{ sha256: SHA256, mime: 'image/png', size: 10 }],
       text: TEXT.slice(0, PAGE),
       offset: 0,
       length: TEXT.length,
       nextOffset: PAGE,
     });
+  });
+
+  it('marks a superseded source', async () => {
+    await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-newer', 'source-career'] });
+    const page = await read({ scope: scopeOf({ role: AgentRole.Owner }), sourceId: 'source-career' });
+    expect(page).toMatchObject({ supersededBy: 'source-newer', isSuperseded: true });
   });
 
   it('pages through the whole text and ends with a null next offset', async () => {

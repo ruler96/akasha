@@ -64,6 +64,10 @@ This page answers one question: once a person's real archive is migrated into ak
 - **Better retrieval:** this covers 8 of the 13 misses. Options are term expansion for pt-BR inflections, ranking that also weighs the source title and box, and a `search` mode that returns the top passages of the best sources in one call.
 - **Temporal reasoning:** this covers 4 of the 13 misses. Options are to surface the `valid_from` and `superseded_by` of facts in `search` and `read_source`, and to have the memory protocol ask for "latest version first".
 
+## Follow-up
+
+The branch `feat/grep-like-recall` acts on both findings: `search` gains a one-line-per-hit `compact` format, several `queries` per call, an `order` by the date of the source, superseded marks and a protocol that reads every source with strong hits. It also trims the `tools/list` and `status` payloads. Run the benchmark again to measure the effect on score and time.
+
 ## Caveats
 
 - There was one owner, one archive and one run per arm. The questions were written by an agent from the archive and checked against it. No independent person wrote them.

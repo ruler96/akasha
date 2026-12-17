@@ -43,7 +43,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     Tool.ConnectionSetup,
     {
       description:
-        'Call this first in every session. Returns whether the user already answered the box question for this connection (unanswered, all or selected), the boxes to choose from, and the current selection. If unanswered, ask the user once, then call set_connection_boxes.',
+        'Call first each session: whether the box question was answered (unanswered, all or selected), the boxes and the selection. If unanswered, ask the user once, then call set_connection_boxes.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -70,7 +70,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     Tool.SetConnectionBoxes,
     {
       description:
-        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Any box that is not plainly available to this connection, and any widening of an owner selection, stores nothing and returns an approval link the user must open.',
+        'Sets the boxes this connection may reach: mode all (every non-restricted box of the role) or selected with slugs. Call after the user answers, and when they ask to change it. A box not plainly available, or a wider owner selection, stores nothing and returns an approval link for the user.',
       inputSchema: z.object({
         mode: z.enum(ConnectionBoxMode),
         boxes: z.array(boxSlugSchema).max(CONNECTION_BOXES_MAX_COUNT).optional(),

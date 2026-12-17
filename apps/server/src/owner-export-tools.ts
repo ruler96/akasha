@@ -14,7 +14,7 @@ export function registerOwnerExportTools({ server, context }: { server: McpServe
     Tool.ExportRecords,
     {
       description:
-        'Exports everything the owner has as pages of raw records in a stable order: boxes, sources with their text, evidence, entities, aliases, identity links, facts of every status, edges and commitments. Pass the returned nextCursor to continue; the first page also carries the total of each record kind. Owner only.',
+        'Exports everything as pages of raw records in stable order: boxes, sources with text, evidence, entities, aliases, identity links, facts of every status, edges, commitments. Pass nextCursor to continue; the first page has the totals. Owner only.',
       inputSchema: z.object({
         cursor: z.string().min(1).max(EXPORT_CURSOR_MAX_LENGTH).optional(),
         limit: z.number().int().min(1).max(EXPORT_MAX_LIMIT).default(EXPORT_DEFAULT_LIMIT),

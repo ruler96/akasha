@@ -21,7 +21,7 @@ import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
 import type { FactRow } from './fact-row';
-import { identifierSchema } from './schemas';
+import { identifierSchema, isoDateSchema } from './schemas';
 import { nowInstant } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
@@ -67,7 +67,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       inputSchema: z.object({
         factId: z.number().int().positive(),
         newObject: z.string().min(1).max(STATEMENT_MAX_LENGTH),
-        validFrom: z.iso.date(),
+        validFrom: isoDateSchema,
       }),
       annotations: WRITE_ANNOTATIONS,
     },

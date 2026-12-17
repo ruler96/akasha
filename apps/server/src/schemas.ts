@@ -1,9 +1,14 @@
-import { boxSlugSchema, RelationKind } from '@akasha/core';
+import { boxSlugSchema, ISO_DATE_LENGTH, RelationKind } from '@akasha/core';
 import { z } from 'zod';
 import { CLASSIFICATION_LIST_MAX_COUNT, IDENTIFIER_MAX_LENGTH, LABEL_MAX_LENGTH, NAME_MAX_LENGTH, STATEMENT_MAX_LENGTH } from './constants';
 
 const nameSchema = z.string().min(1).max(NAME_MAX_LENGTH);
 const statementSchema = z.string().min(1).max(STATEMENT_MAX_LENGTH);
+
+export const isoDateSchema = z
+  .string()
+  .length(ISO_DATE_LENGTH)
+  .refine((value) => z.iso.date().safeParse(value).success);
 
 export const identifierSchema = z.string().min(1).max(IDENTIFIER_MAX_LENGTH);
 
@@ -11,21 +16,21 @@ export const factSchema = z.object({
   subject: nameSchema,
   predicate: statementSchema,
   object: statementSchema,
-  validFrom: z.iso.date(),
+  validFrom: isoDateSchema,
   confidence: z.number().min(0).max(1),
 });
 
 export const personSchema = z.object({ canonical: nameSchema, mention: nameSchema });
-export const dateSchema = z.object({ iso: z.iso.date(), what: statementSchema });
-export const commitmentSchema = z.object({ who: nameSchema, what: statementSchema, due: z.iso.date() });
+export const dateSchema = z.object({ iso: isoDateSchema, what: statementSchema });
+export const commitmentSchema = z.object({ who: nameSchema, what: statementSchema, due: isoDateSchema });
 
 export const relationshipSchema = z.object({
   from: nameSchema,
   relation: z.enum(RelationKind),
   to: nameSchema,
   label: z.string().min(1).max(LABEL_MAX_LENGTH).optional(),
-  validFrom: z.iso.date(),
-  validTo: z.iso.date().optional(),
+  validFrom: isoDateSchema,
+  validTo: isoDateSchema.optional(),
   confidence: z.number().min(0).max(1),
   evidence: statementSchema,
 });

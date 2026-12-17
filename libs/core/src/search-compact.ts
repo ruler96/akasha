@@ -1,0 +1,66 @@
+import { SEARCH_COMPACT_MAX_HITS, SEARCH_COMPACT_SEPARATOR } from './constants';
+import { SearchKind, type SearchOrder, type SearchStrategy } from './graph-enums';
+import type { SearchHit, SearchOutcome, SearchSource } from './search-sources';
+import { Tool } from './tool';
+
+const WHITESPACE_PATTERN = /\s+/g;
+const SUPERSEDED_MARK = '[superseded]';
+
+type CompactHit = { source: SearchSource; hit: SearchHit };
+
+function locatorOf({ hit }: { hit: SearchHit }): string {
+  const kind = hit.isSuperseded ? `${hit.kind} ${SUPERSEDED_MARK}` : hit.kind;
+  if (hit.position === null || hit.kind !== SearchKind.Excerpt) return kind;
+  return `L${hit.position}`;
+}
+
+function titleOf({ source }: { source: SearchSource }): string {
+  if (source.supersededBy === null) return source.title;
+  return `${source.title} [superseded by ${source.supersededBy}]`;
+}
+
+function lineOf({ source, hit, queries }: CompactHit & { queries: string[] }): string {
+  const matched = queries.length > 1 ? ` {${hit.matchedQueries.join('|')}}` : '';
+  const snippet = hit.snippet.replace(WHITESPACE_PATTERN, ' ').trim();
+  const fields = [source.sourceId, source.box, source.sourceDate, titleOf({ source })];
+  return `${fields.join(SEARCH_COMPACT_SEPARATOR)}${SEARCH_COMPACT_SEPARATOR}${locatorOf({ hit })}: ${snippet}${matched}`;
+}
+
+function footerOf({
+  total,
+  shown,
+  sourceCount,
+  strategy,
+  order,
+}: {
+  total: number;
+  shown: number;
+  sourceCount: number;
+  strategy: SearchStrategy;
+  order: SearchOrder;
+}): string {
+  const omitted = total === shown ? '' : `, ${total - shown} not shown`;
+  return `-- ${total} hits in ${sourceCount} sources (${strategy}, ${order}${omitted}). ${Tool.ReadSource}(sourceId, offset=position) reads around a line.`;
+}
+
+export function formatCompactSearch({
+  outcome,
+  queries,
+  order,
+}: {
+  outcome: SearchOutcome;
+  queries: string[];
+  order: SearchOrder;
+}): string {
+  const hits = outcome.sources.flatMap((source) => source.hits.map((hit): CompactHit => ({ source, hit })));
+  const shown = hits.slice(0, SEARCH_COMPACT_MAX_HITS);
+  const lines = shown.map(({ source, hit }) => lineOf({ source, hit, queries }));
+  const footer = footerOf({
+    total: hits.length,
+    shown: shown.length,
+    sourceCount: outcome.sources.length,
+    strategy: outcome.strategy,
+    order,
+  });
+  return [...lines, footer].join('\n');
+}

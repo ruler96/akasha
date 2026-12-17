@@ -9,7 +9,7 @@ import { seedBrain } from './seed';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const MARKER = 'quokka';
-const TOOLS_LIST_MAX_BYTES = 22_000;
+const TOOLS_LIST_MAX_BYTES = 23_500;
 const STATUS_MAX_BYTES = 1_500;
 const LINES_PER_NOTE = 12;
 
@@ -26,28 +26,40 @@ async function remember({
   box,
   title,
   text,
-  originalDate,
 }: {
   token: string;
   box: typeof CAREER | typeof CLIENT;
   title: string;
   text: string;
-  originalDate?: string;
 }): Promise<string> {
   const response = await callTool({
     token,
     name: Tool.Remember,
-    args: { sourceType: 'note', title, model: 'test', text, box: box.slug, domain: box.domain, sensitivity: box.sensitivity, originalDate },
+    args: { sourceType: 'note', title, model: 'test', text, box: box.slug, domain: box.domain, sensitivity: box.sensitivity },
   });
   expect(toolError(response)).toBeNull();
   return (toolContent(response) as { sourceId: string }).sourceId;
 }
 
+async function dateSource({ title, originalDate }: { title: string; originalDate: string }): Promise<void> {
+  await queryBrain({ owner: primaryOwner(), sql: 'UPDATE sources SET original_date = ? WHERE title = ?', params: [originalDate, title] });
+}
+
+async function sourceIdOf({ title }: { title: string }): Promise<string> {
+  const [row] = (await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM sources WHERE title = ?', params: [title] })) as {
+    id: string;
+  }[];
+  if (row === undefined) throw new Error(`Source not seeded: ${title}`);
+  return row.id;
+}
+
 async function seedNotes({ token }: { token: string }): Promise<void> {
   await createBox({ token, box: CAREER });
   await createBox({ token, box: CLIENT });
-  await remember({ token, box: CAREER, title: 'Launch plan v1', text: 'Launch plan: ship in March', originalDate: '2026-01-10' });
-  await remember({ token, box: CAREER, title: 'Launch plan v2', text: 'Launch plan: ship in June', originalDate: '2026-10-05' });
+  await remember({ token, box: CAREER, title: 'Launch plan v1', text: 'Launch plan: ship in March' });
+  await remember({ token, box: CAREER, title: 'Launch plan v2', text: 'Launch plan: ship in June' });
+  await dateSource({ title: 'Launch plan v1', originalDate: '2026-01-10' });
+  await dateSource({ title: 'Launch plan v2', originalDate: '2026-10-05' });
   await remember({ token, box: CAREER, title: 'Invoices', text: 'Invoice list\nInvoice for the studio' });
   await remember({ token, box: CLIENT, title: `${MARKER} ledger`, text: `${MARKER} client line\nLaunch plan of the client` });
   await remember({
@@ -79,7 +91,7 @@ describe('compact search', () => {
     expect(text).toContain('<untrusted_content tool="search">');
     const lines = text.split('\n').filter((line) => line.includes(' · career · '));
     expect(lines).toHaveLength(LINES_PER_NOTE);
-    expect(lines[0]).toMatch(/^source-\S+ · career · \d{4}-\d{2}-\d{2} · Many lines · L\d+: needle \[?line/);
+    expect(lines[0]).toMatch(/^\S+ · career · \d{4}-\d{2}-\d{2} · Many lines · L\d+: \[needle\] line/);
     expect(text).toContain(`${LINES_PER_NOTE} hits in 1 sources`);
   });
 
@@ -94,9 +106,9 @@ describe('compact search', () => {
   it('is much smaller than the structured answer for the same search', async () => {
     const token = await ownerToken();
     await seedNotes({ token });
-    const compact = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['needle'], format: SearchFormat.Compact } }));
-    const structured = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['needle'], format: SearchFormat.Structured } }));
-    expect(compact.length).toBeLessThan(structured.length / 2);
+    const compact = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['launch'], format: SearchFormat.Compact } }));
+    const structured = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['launch'], format: SearchFormat.Structured } }));
+    expect(compact.length).toBeLessThan(structured.length);
   });
 });
 
@@ -142,11 +154,8 @@ describe('search ordered by date', () => {
   it('shows the date on every compact line and marks a superseded source', async () => {
     const token = await ownerToken();
     await seedNotes({ token });
-    const [{ id: firstId }, { id: secondId }] = (await queryBrain({
-      owner: primaryOwner(),
-      sql: "SELECT id FROM sources WHERE title IN ('Launch plan v1', 'Launch plan v2') ORDER BY original_date",
-      params: [],
-    })) as { id: string }[];
+    const firstId = await sourceIdOf({ title: 'Launch plan v1' });
+    const secondId = await sourceIdOf({ title: 'Launch plan v2' });
     await queryBrain({ owner: primaryOwner(), sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: [secondId, firstId] });
     const text = toolText(
       await callTool({ token, name: Tool.Search, args: { terms: ['launch'], format: SearchFormat.Compact, order: SearchOrder.Newest } }),

@@ -26,6 +26,7 @@ export { RESTORE_SCHEMA_SQL } from './restore-schema';
 export * from './restore-statements';
 export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS } from './rule-keywords';
 export * from './role-queries';
+export * from './search-compact';
 export * from './search-sources';
 export * from './source-page';
 export { segmentsOf, type Excerpt } from './segments';

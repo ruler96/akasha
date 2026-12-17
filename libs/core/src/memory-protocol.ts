@@ -1,4 +1,5 @@
 import { CONNECTION_BOX_PROTOCOL } from './connection-boxes';
+import { SearchFormat, SearchOrder } from './graph-enums';
 import { Tool } from './tool';
 
 export const MEMORY_PROTOCOL_URI = 'akasha://protocol/memory';
@@ -11,7 +12,10 @@ const INTRODUCTION_PROTOCOL = [
 
 const RECALL_PROTOCOL = [
   `Search before answering: when the user asks about a past event, a person, a commitment, a date or a decision, call ${Tool.Search}, ${Tool.Person}, ${Tool.Timeline} or ${Tool.OpenCommitments} first.`,
-  `Search finds lines, not whole sources: for anything detailed or that synthesises several lines, call ${Tool.ReadSource} on the 1 to 3 best sources of ${Tool.Search} before answering, and continue with its nextOffset when the text is longer than one page.`,
+  `Start with one search with several queries (queries: synonyms, names, key words) and format ${SearchFormat.Compact}: each hit is a line with source id, box, date, title and position, and one call covers every term.`,
+  `Search finds lines, not whole sources: for detailed, "everything about" or synthesis questions, call ${Tool.ReadSource} on every source with strong hits, not only the first, and continue with its nextOffset when the text is longer than one page. A detail may be in another source.`,
+  `For "current", "latest", "still" or "changed" questions, search with order ${SearchOrder.Newest} and read the newest and the previous one: a source or fact marked superseded is an old version, and plans of different dates are never mixed.`,
+  'Cite the source titles and dates that back the answer.',
   `For what is pending or open, combine ${Tool.OpenCommitments} with a ${Tool.Search} for words such as pending, todo, to do, open and missing, then ${Tool.ReadSource} the sources that come back.`,
   'When akasha has nothing, say so, and say what you searched and read and did not find. Never invent a memory.',
 ].join('\n');

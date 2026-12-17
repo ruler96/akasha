@@ -75,7 +75,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
     Tool.RestoreRecords,
     {
       description:
-        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no Jev. Send the export pages in order, at most 200 records per call; exported ids are remapped so references stay consistent across calls. Set isLastBatch on the final call to close the restore. Refused when the brain already has sources and no restore is open. Owner only.',
+        'Writes exported records verbatim into an empty brain: no classification, floor or Jev. Send export pages in order, up to 200 records per call; ids are remapped. Set isLastBatch on the last call. Refused when the brain has sources and no restore is open. Owner only.',
       inputSchema: z.object({
         records: z
           .array(z.unknown())

@@ -20,6 +20,7 @@ import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView, type EdgeRow } from './relationships';
+import { isoDateSchema } from './schemas';
 import { todayIsoDate } from './time';
 
 const PATH_RESULT_LIMIT = 1;
@@ -62,7 +63,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         box: boxSlugSchema,
         entity: nameSchema,
         relation: z.enum(RelationKind).optional(),
-        asOf: z.iso.date().optional(),
+        asOf: isoDateSchema.optional(),
         limit: limitSchema,
       }),
       annotations: READ_ANNOTATIONS,
@@ -171,8 +172,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
   server.registerTool(
     Tool.IdentityOf,
     {
-      description:
-        'Lists the entities in other boxes that the owner confirmed are the same real person, only those whose box this connection also sees.',
+      description: 'Entities in other boxes confirmed as the same person, only in boxes this connection sees.',
       inputSchema: z.object({ box: boxSlugSchema, entity: nameSchema }),
       annotations: READ_ANNOTATIONS,
     },

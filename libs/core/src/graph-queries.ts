@@ -1,5 +1,6 @@
 import { boxVisibility, type GrantScope } from './boxes';
 import {
+  ISO_DATE_LENGTH,
   SEARCH_LINES_PER_SOURCE,
   SEARCH_SNIPPET_CLOSING,
   SEARCH_SNIPPET_ELLIPSIS,
@@ -7,7 +8,7 @@ import {
   SEARCH_SNIPPET_TOKENS,
 } from './constants';
 import type { RelationKind } from './contract';
-import { CommitmentStatus, EvidenceKind, FactStatus, SearchKind, TermMatch } from './graph-enums';
+import { CommitmentStatus, EvidenceKind, FactStatus, SearchKind, SearchOrder, TermMatch } from './graph-enums';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import type { SqlParameter, SqlStatement } from './sql-database';
 import { quoteFtsTerms } from './text';
@@ -239,6 +240,15 @@ export type SearchRow = {
   box: string;
   originalDate: string | null;
   ingestedAt: string;
+  sourceDate: string;
+  supersededBy: string | null;
+  isSuperseded: number;
+};
+
+const SEARCH_ORDER_SQL: Record<SearchOrder, string> = {
+  [SearchOrder.Relevance]: 'sourceScore, sourceId',
+  [SearchOrder.Newest]: 'sourceDate DESC, sourceScore, sourceId',
+  [SearchOrder.Oldest]: 'sourceDate, sourceScore, sourceId',
 };
 
 export function searchStatement({
@@ -248,6 +258,8 @@ export function searchStatement({
   kind,
   scope,
   limit,
+  order = SearchOrder.Relevance,
+  linesPerSource = SEARCH_LINES_PER_SOURCE,
 }: {
   terms: string[];
   match: TermMatch;
@@ -255,6 +267,8 @@ export function searchStatement({
   kind?: SearchKind;
   scope?: GrantScope;
   limit: number;
+  order?: SearchOrder;
+  linesPerSource?: number;
 }): SqlStatement {
   if (terms.length === 0) throw new Error('Search without terms');
   const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND si.kind = ?', params: [kind] };
@@ -262,17 +276,22 @@ export function searchStatement({
   return {
     sql: `WITH matched AS (
         SELECT si.kind AS kind, si.reference AS reference, si.source_id AS sourceId,
-          snippet(search_index, 0, ?, ?, ?, ?) AS snippet, ev.span_start AS position, si.rank AS score
-        FROM search_index si LEFT JOIN evidence ev ON si.kind = '${SearchKind.Excerpt}' AND ev.id = CAST(si.reference AS INTEGER)
+          snippet(search_index, 0, ?, ?, ?, ?) AS snippet, ev.span_start AS position, si.rank AS score,
+          CASE WHEN fa.superseded_by IS NULL THEN 0 ELSE 1 END AS isSuperseded,
+          CASE WHEN src.original_date IS NULL THEN substr(src.ingested_at, 1, ${ISO_DATE_LENGTH}) ELSE substr(src.original_date, 1, ${ISO_DATE_LENGTH}) END AS sourceDate
+        FROM search_index si JOIN sources src ON src.id = si.source_id
+          LEFT JOIN evidence ev ON si.kind = '${SearchKind.Excerpt}' AND ev.id = CAST(si.reference AS INTEGER)
+          LEFT JOIN facts fa ON si.kind = '${SearchKind.Fact}' AND fa.id = CAST(si.reference AS INTEGER)
         WHERE search_index MATCH ?${kindFilter.sql}${scopeFilter.sql}
       ), ranked AS (
         SELECT *, ROW_NUMBER() OVER (PARTITION BY sourceId ORDER BY score) AS lineRank,
           MIN(score) OVER (PARTITION BY sourceId) AS sourceScore FROM matched
       ), ordered AS (
-        SELECT *, DENSE_RANK() OVER (ORDER BY sourceScore, sourceId) AS sourceRank FROM ranked
+        SELECT *, DENSE_RANK() OVER (ORDER BY ${SEARCH_ORDER_SQL[order]}) AS sourceRank FROM ranked
       )
       SELECT o.kind AS kind, o.reference AS reference, o.sourceId AS sourceId, o.snippet AS snippet, o.position AS position,
-        -o.sourceScore AS score, s.title AS title, b.slug AS box, s.original_date AS originalDate, s.ingested_at AS ingestedAt
+        o.isSuperseded AS isSuperseded, o.sourceDate AS sourceDate, -o.sourceScore AS score, s.title AS title, b.slug AS box,
+        s.original_date AS originalDate, s.ingested_at AS ingestedAt, s.superseded_by AS supersededBy
       FROM ordered o JOIN sources s ON s.id = o.sourceId JOIN boxes b ON b.id = s.box_id
       WHERE o.lineRank <= ? AND o.sourceRank <= ? ORDER BY o.sourceRank, o.lineRank`,
     params: [
@@ -283,7 +302,7 @@ export function searchStatement({
       quoteFtsTerms({ terms, match, prefixMinLength }),
       ...kindFilter.params,
       ...scopeFilter.params,
-      SEARCH_LINES_PER_SOURCE,
+      linesPerSource,
       limit,
     ],
   };

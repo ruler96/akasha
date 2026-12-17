@@ -25,7 +25,7 @@ import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
-import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
+import { classificationSchema, identifierSchema, intakeClassificationSchema, isoDateSchema } from './schemas';
 import { nowInstant } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
@@ -41,12 +41,12 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
     Tool.Remember,
     {
       description:
-        'Registers in akasha the text the client AI read, with the classification it proposes. The server validates, deduplicates, only raises the sensitivity and stores facts as proposed.',
+        'Registers the text you read with your proposed classification. The server validates, deduplicates, only raises sensitivity and stores facts as proposed.',
       inputSchema: z.object({
         text: z.string().min(1).max(TEXT_MAX_LENGTH),
         sourceType: z.enum(MediaType),
         title: z.string().min(1).max(TITLE_MAX_LENGTH),
-        occurredAt: z.iso.date().optional(),
+        occurredAt: isoDateSchema.optional(),
         url: z.url().max(URL_MAX_LENGTH).optional(),
         model: modelSchema,
         box: boxSlugSchema,

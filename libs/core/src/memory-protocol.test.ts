@@ -29,7 +29,7 @@ describe('the memory protocol', () => {
     'every source with strong hits',
     'order newest',
     'the newest and the previous one',
-    'cite the source titles and dates',
+    'Cite the source titles and dates',
     'what is pending or open',
     'say what you searched and read and did not find',
     'Never store secrets',

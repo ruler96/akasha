@@ -112,7 +112,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     Tool.ImportSources,
     {
       description:
-        'Imports a batch of notes with their provenance through the same intake as remember. Each item carries an external reference and its original date: the same reference with the same content is skipped, with new content it becomes a new version that supersedes the old one. Jev reads an item only when it sets verify and its box is not restricted. One bad item never stops the batch. Owner only.',
+        'Imports notes with provenance through the intake of remember. Each item has an external reference and original date: same reference and content is skipped, new content supersedes the old version. Jev reads an item only with verify in an unrestricted box. A bad item never stops the batch. Owner only.',
       inputSchema: z.object({
         items: z
           .array(z.unknown())
@@ -138,7 +138,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     Tool.AcceptFacts,
     {
       description:
-        'Accepts every proposed fact and relationship of the chosen sources: by source ids, by external reference prefix, or both. With dryRun it only counts. Every source touched is audited. Owner only.',
+        'Accepts every proposed fact and relationship of the chosen sources, by ids and/or external reference prefix. dryRun only counts. Audited. Owner only.',
       inputSchema: z.object({
         sourceIds: z.array(identifierSchema).min(1).max(ACCEPT_SOURCE_IDS_MAX_COUNT).optional(),
         externalReferencePrefix: z.string().min(1).max(EXTERNAL_REFERENCE_MAX_LENGTH).optional(),

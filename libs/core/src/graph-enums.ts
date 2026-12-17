@@ -34,6 +34,17 @@ export enum SearchStrategy {
   AnyTermPrefix = 'any_term_prefix',
 }
 
+export enum SearchOrder {
+  Relevance = 'relevance',
+  Newest = 'newest',
+  Oldest = 'oldest',
+}
+
+export enum SearchFormat {
+  Structured = 'structured',
+  Compact = 'compact',
+}
+
 export enum TermMatch {
   All = 'AND',
   Any = 'OR',

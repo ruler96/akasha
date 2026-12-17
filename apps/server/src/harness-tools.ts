@@ -42,7 +42,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
     Tool.Brief,
     {
       description:
-        'Compact state for the start of a session: open commitments due soon, the most recent accepted facts and how many items wait for review, inside the boxes of this connection. Call it once at the start.',
+        'Session start, once: open commitments due soon, recent accepted facts and items waiting for review, in this connection boxes.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -92,8 +92,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
   server.registerTool(
     Tool.Status,
     {
-      description:
-        'Server version, the role of this connection, its box selection state, the counts per visible box and how many items wait for enrichment. No content.',
+      description: 'Server version, role, box selection state, counts of the boxes with content and the enrichment backlog. No content.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -107,6 +106,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         facts: number;
         entities: number;
       }>(boxCountsStatement({ scope }));
+      const boxesWithContent = boxes.filter((box) => box.sources + box.facts + box.entities > 0);
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       if (enrichment === null) throw new Error('Count query returned no row');
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
@@ -117,7 +117,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           role: scope.role,
           scope: roleDescription({ role: scope.role }),
           connection: { state: connectionBoxStateOf({ selection }), selection },
-          boxes,
+          boxes: boxesWithContent,
+          emptyBoxCount: boxes.length - boxesWithContent.length,
           pendingEnrichment: enrichment.count,
         },
       });

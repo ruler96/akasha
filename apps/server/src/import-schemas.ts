@@ -9,14 +9,14 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { CLASSIFICATION_LIST_MAX_COUNT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from './constants';
-import { commitmentSchema, dateSchema, factSchema, personSchema, relationshipSchema } from './schemas';
+import { commitmentSchema, dateSchema, factSchema, isoDateSchema, personSchema, relationshipSchema } from './schemas';
 
 const reviewedStatusSchema = z.enum(FactStatus);
 const listMax = CLASSIFICATION_LIST_MAX_COUNT;
 
 export const importItemSchema = z.object({
   externalReference: z.string().min(1).max(EXTERNAL_REFERENCE_MAX_LENGTH),
-  originalDate: z.iso.date(),
+  originalDate: isoDateSchema,
   box: boxSlugSchema,
   sourceType: z.enum(MediaType),
   title: z.string().min(1).max(TITLE_MAX_LENGTH),
@@ -26,7 +26,7 @@ export const importItemSchema = z.object({
   verify: z.boolean().optional(),
   people: z.array(personSchema).max(listMax).default([]),
   facts: z
-    .array(factSchema.extend({ validTo: z.iso.date().optional(), status: reviewedStatusSchema.optional() }))
+    .array(factSchema.extend({ validTo: isoDateSchema.optional(), status: reviewedStatusSchema.optional() }))
     .max(listMax)
     .default([]),
   dates: z.array(dateSchema).max(listMax).default([]),

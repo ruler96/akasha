@@ -112,8 +112,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
   server.registerTool(
     Tool.SetBoxRestriction,
     {
-      description:
-        'Restricts a box so that only connections naming it and the owner can see it, or lifts the restriction. Takes effect on the next call of every connection. Owner only.',
+      description: 'Restricts a box to the owner and connections naming it, or lifts it. Applies from the next call. Owner only.',
       inputSchema: z.object({ slug: boxSlugSchema, restricted: z.boolean() }),
       annotations: WRITE_ANNOTATIONS,
     },

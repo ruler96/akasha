@@ -3,6 +3,7 @@ import { readableSourceStatement, sourceMediaStatement, type ReadableSourceRow, 
 import type { SqlDatabase } from './sql-database';
 
 export type SourcePage = Omit<ReadableSourceRow, 'text'> & {
+  isSuperseded: boolean;
   media: SourceMediaRow[];
   text: string;
   offset: number;
@@ -30,5 +31,13 @@ export async function readSourcePage({
   const fullText = storedText === null ? '' : storedText;
   const end = Math.min(offset + limit, fullText.length);
   const nextOffset = end < fullText.length ? end : null;
-  return { ...source, media, text: fullText.slice(offset, end), offset, length: fullText.length, nextOffset };
+  return {
+    ...source,
+    isSuperseded: source.supersededBy !== null,
+    media,
+    text: fullText.slice(offset, end),
+    offset,
+    length: fullText.length,
+    nextOffset,
+  };
 }
