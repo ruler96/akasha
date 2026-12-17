@@ -8,7 +8,8 @@ import { estimateVerifyUsd } from './import-cost';
 import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswer } from './import-floor';
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
 import { completionKey, loadState, saveState, type ImportState } from './import-state';
-import { uploadMedia, type MediaFile } from './media-client';
+import type { MediaFile, MediaLimits } from './media-client';
+import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
@@ -108,28 +109,6 @@ function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportS
 function mediaToUpload({ items, state }: { items: PreparedItem[]; state: ImportState }): MediaFile[] {
   const files = items.flatMap((prepared) => prepared.mediaFiles).filter((file) => !state.uploadedMedia.includes(file.sha256));
   return [...new Map(files.map((file) => [file.sha256, file])).values()];
-}
-
-async function uploadAll({
-  session,
-  fetcher,
-  files,
-  state,
-  statePath,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  files: MediaFile[];
-  state: ImportState;
-  statePath: string;
-}): Promise<ImportState> {
-  return files.reduce<Promise<ImportState>>(async (previous, file) => {
-    const current = await previous;
-    await uploadMedia({ session, fetcher, file });
-    const next = { ...current, uploadedMedia: [...current.uploadedMedia, file.sha256] };
-    await saveState({ path: statePath, state: next });
-    return next;
-  }, Promise.resolve(state));
 }
 
 async function answersOf({
@@ -250,6 +229,7 @@ export async function runImport({
   statePath,
   boxes,
   floorPolicy,
+  limits,
   progress,
 }: {
   session: Session;
@@ -259,11 +239,12 @@ export async function runImport({
   statePath: string;
   boxes: BoxDefinition[];
   floorPolicy: FloorPolicy;
+  limits?: MediaLimits;
   progress: (line: string) => void;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
   const boxesOutcome = await ensureBoxes({ session, fetcher, definitions: boxes });
-  const uploaded = await uploadAll({ session, fetcher, files, state, statePath });
+  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;

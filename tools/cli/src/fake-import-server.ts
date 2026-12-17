@@ -12,12 +12,16 @@ export type FakeImportServer = {
   references: Map<string, string>;
   restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean }[];
   media: Map<string, { mime: string; size: number; authorization: string | null }>;
+  partUploads: number[];
 };
 
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
+const NOT_FOUND = 404;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})$/;
+const UPLOAD_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)(?:\/(complete|\d+))?)?$/;
+const SERVER_ERROR = 500;
 export const REJECTED_MARKER = 'REJECT-ME';
 export const FLOOR_MARKER = 'FLOOR-ME';
 export const SUGGESTED_BOX = 'work-confidential';
@@ -34,13 +38,18 @@ export function createFakeImportServer({
   existingBoxes = [],
   rateLimitedCalls = 0,
   retryAfter = null,
+  failPartNumberOnce = null,
 }: {
   expireAfterBatches?: number | null;
   existingBoxes?: Record<string, unknown>[];
   rateLimitedCalls?: number;
   retryAfter?: string | null;
+  failPartNumberOnce?: number | null;
 }): FakeImportServer {
   let answered = 0;
+  let pendingFailure = failPartNumberOnce;
+  const partUploads: number[] = [];
+  const uploads = new Map<string, { mime: string; parts: Map<number, Buffer> }>();
   const calls: FakeImportCall[] = [];
   const references = new Map<string, string>();
   const restoreBatches: FakeImportServer['restoreBatches'] = [];
@@ -78,6 +87,30 @@ export function createFakeImportServer({
       return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
     }
     const headers = new Headers(init?.headers);
+    const uploadMatch = UPLOAD_PATH.exec(String(input));
+    if (uploadMatch !== null && uploadMatch[1] !== undefined) {
+      const [, sha256, uploadSegment, tail] = uploadMatch;
+      if (uploadSegment === undefined) {
+        uploads.set(`upload-${uploads.size + 1}`, { mime: String(headers.get('content-type')), parts: new Map() });
+        return Response.json({ uploadId: `upload-${uploads.size}` });
+      }
+      const upload = uploads.get(decodeURIComponent(uploadSegment));
+      if (upload === undefined) return new Response('missing', { status: NOT_FOUND });
+      if (tail === 'complete') {
+        const bytes = Buffer.concat([...upload.parts.entries()].sort(([first], [second]) => first - second).map(([, part]) => part));
+        if (createHash('sha256').update(bytes).digest('hex') !== sha256) return new Response('mismatch', { status: UNPROCESSABLE });
+        media.set(sha256, { mime: upload.mime, size: bytes.length, authorization: headers.get('authorization') });
+        return Response.json({ sha256, size: bytes.length });
+      }
+      const partNumber = Number(tail);
+      partUploads.push(partNumber);
+      if (pendingFailure === partNumber) {
+        pendingFailure = null;
+        return new Response('boom', { status: SERVER_ERROR });
+      }
+      upload.parts.set(partNumber, Buffer.from(init?.body as Uint8Array));
+      return Response.json({ partNumber, etag: `etag-${partNumber}` });
+    }
     const mediaMatch = MEDIA_PATH.exec(String(input));
     if (mediaMatch !== null && mediaMatch[1] !== undefined) {
       const sha256 = mediaMatch[1];
@@ -110,5 +143,5 @@ export function createFakeImportServer({
     }
     return answer({ payload: `Unknown tool ${name}`, isError: true });
   };
-  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media };
+  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media, partUploads };
 }

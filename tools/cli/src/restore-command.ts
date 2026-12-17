@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX } from './constants';
 import { isMissingFile } from './file-errors';
 import { loadState, saveState, type ImportState } from './import-state';
-import { uploadMedia, type MediaFile } from './media-client';
+import type { MediaFile, MediaLimits } from './media-client';
+import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
@@ -84,6 +85,7 @@ export async function runRestore({
   state,
   report,
   statePath,
+  limits,
   progress,
 }: {
   session: Session;
@@ -92,16 +94,11 @@ export async function runRestore({
   state: ImportState;
   report: RestoreReport;
   statePath: string;
+  limits?: MediaLimits;
   progress: (line: string) => void;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await pendingFiles.reduce<Promise<ImportState>>(async (previous, file) => {
-    const current = await previous;
-    await uploadMedia({ session, fetcher, file });
-    const next = { ...current, uploadedMedia: [...current.uploadedMedia, file.sha256] };
-    await saveState({ path: statePath, state: next });
-    return next;
-  }, Promise.resolve(state));
+  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits });
   const { restored } = await preparation.batches.reduce<Promise<{ state: ImportState; restored: number }>>(
     async (previous, batch, index) => {
       const current = await previous;

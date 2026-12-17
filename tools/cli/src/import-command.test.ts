@@ -312,6 +312,38 @@ describe('akasha import --plan', () => {
     expect(importCalls({ server })).toEqual([1]);
   });
 
+  it('sends a file above the single upload cap in parts and resumes from the parts already stored', async () => {
+    const bytes = Buffer.from('0123456789');
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const limits = { singleMaxBytes: 5, partBytes: 4 };
+    await writeFile(join(workspace, 'video.mp4'), bytes);
+    await writePlan({ lines: [lineOf({ reference: 'clip', extra: { mediaPaths: [{ path: 'video.mp4', mime: 'video/mp4' }] } })] });
+    const server = createFakeImportServer({ failPartNumberOnce: 2 });
+    const preparation = await prepareImport({ path: planPath });
+    const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
+    const run = async (): Promise<ImportReport> =>
+      runImport({
+        session: SESSION,
+        fetcher: server.fetcher,
+        preparation,
+        plan: await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null }),
+        statePath,
+        boxes: [],
+        floorPolicy: FloorPolicy.Suggested,
+        limits,
+        progress: () => undefined,
+      });
+    await expect(run()).rejects.toThrow('Server answered 500');
+    const interrupted = JSON.parse(await readFile(statePath, 'utf8'));
+    expect(interrupted.multipart[sha256].parts).toEqual([{ partNumber: 1, etag: 'etag-1' }]);
+    expect(interrupted.uploadedMedia).toEqual([]);
+    expect(await run()).toMatchObject({ created: 1, failures: [] });
+    expect(server.partUploads).toEqual([1, 2, 2, 3]);
+    expect(server.media.get(sha256)).toEqual({ mime: 'video/mp4', size: bytes.length, authorization: `Bearer ${TOKEN}` });
+    const finished = JSON.parse(await readFile(statePath, 'utf8'));
+    expect(finished).toMatchObject({ multipart: {}, uploadedMedia: [sha256] });
+  });
+
   it('tells the user to rerun when the server answers 401', async () => {
     await writePlan({ lines: [lineOf({ reference: 'a' })] });
     await expect(executeImport({ server: createFakeImportServer({ expireAfterBatches: 0 }) })).rejects.toThrow(
