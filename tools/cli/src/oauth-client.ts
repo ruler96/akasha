@@ -14,6 +14,7 @@ import {
   TOKEN_ROUTE,
 } from './auth-constants';
 import type { Fetcher } from './protocol-client';
+import { requestSignal } from './request-signal';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 
@@ -36,6 +37,7 @@ export async function registerClient({
   const response = await fetcher(`${origin}${REGISTER_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
+    signal: requestSignal(),
     body: JSON.stringify({
       client_name: CLIENT_NAME,
       redirect_uris: [redirectUri],
@@ -86,6 +88,7 @@ async function requestTokens({
   const response = await fetcher(`${origin}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': FORM_CONTENT_TYPE },
+    signal: requestSignal(),
     body: new URLSearchParams(form).toString(),
   });
   if (!response.ok) throw new Error(`Token request refused with status ${response.status}`);

@@ -1,4 +1,5 @@
-import { mkdir, open, rm, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -37,9 +38,10 @@ async function isStale({ path, staleMilliseconds }: { path: string; staleMillise
   }
 }
 
-async function tryCreate({ path }: { path: string }): Promise<boolean> {
+async function tryCreate({ path, token }: { path: string; token: string }): Promise<boolean> {
   try {
     const handle = await open(path, EXCLUSIVE_CREATE_FLAG, FILE_MODE);
+    await handle.writeFile(token);
     await handle.close();
     return true;
   } catch (error) {
@@ -48,14 +50,24 @@ async function tryCreate({ path }: { path: string }): Promise<boolean> {
   }
 }
 
-async function acquire({ options, startedAt }: { options: LockOptions; startedAt: number }): Promise<void> {
+async function release({ path, token }: { path: string; token: string }): Promise<void> {
+  try {
+    if ((await readFile(path, 'utf8')) !== token) return;
+    await rm(path, { force: true });
+  } catch (error) {
+    if (isMissingFile({ error })) return;
+    throw error;
+  }
+}
+
+async function acquire({ options, startedAt, token }: { options: LockOptions; startedAt: number; token: string }): Promise<void> {
   const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds } = options;
-  if (await tryCreate({ path })) return;
+  if (await tryCreate({ path, token })) return;
   const isTimedOut = Date.now() - startedAt > timeoutMilliseconds;
   if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
   if (await isStale({ path, staleMilliseconds })) await rm(path, { force: true });
   else await pause({ milliseconds: retryMilliseconds });
-  return acquire({ options, startedAt });
+  return acquire({ options, startedAt, token });
 }
 
 // NB ADR 0011: the refresh token rotates on every use, so the read of the Keychain, the refresh and the write of the new token run under one lock shared by every akasha process of the user.
@@ -74,11 +86,12 @@ export function createFileLock({
   return {
     async run(work) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      await acquire({ options, startedAt: Date.now() });
+      const token = randomUUID();
+      await acquire({ options, startedAt: Date.now(), token });
       try {
         return await work();
       } finally {
-        await rm(path, { force: true });
+        await release({ path, token });
       }
     },
   };

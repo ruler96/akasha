@@ -1,4 +1,4 @@
-import { access, utimes, writeFile } from 'node:fs/promises';
+import { access, readFile, utimes, writeFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { lockPathInTemporaryDirectory } from './fake-session-lock';
 import { createFileLock } from './session-lock';
@@ -83,5 +83,32 @@ describe('session lock', () => {
     });
     await expect(lock.run(async () => 'never')).rejects.toThrow('Another akasha process');
     expect(await isPresent({ path })).toBe(true);
+  });
+
+  it('leaves the lock of the successor in place when the old holder finishes after a takeover', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const slow = createFileLock({ path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const successor = createFileLock({ path, staleMilliseconds: 0, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const slowGate = deferred();
+    const successorGate = deferred();
+    const slowStarted = deferred();
+    const successorStarted = deferred();
+    const slowRun = slow.run(async () => {
+      slowStarted.release();
+      await slowGate.promise;
+    });
+    await slowStarted.promise;
+    const successorRun = successor.run(async () => {
+      successorStarted.release();
+      await successorGate.promise;
+    });
+    await successorStarted.promise;
+    const successorToken = await readFile(path, 'utf8');
+    slowGate.release();
+    await slowRun;
+    expect(await readFile(path, 'utf8')).toBe(successorToken);
+    successorGate.release();
+    await successorRun;
+    expect(await isPresent({ path })).toBe(false);
   });
 });

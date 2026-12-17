@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from './auth-constants';
 import { EVENT_DATA_PREFIX, EVENT_STREAM_TYPE, HTTP_UNAUTHORIZED, LINE_SEPARATOR, MCP_ACCEPT_HEADER } from './constants';
+import { requestSignal } from './request-signal';
 import type { Session } from './session';
 
 export type Fetcher = typeof fetch;
@@ -53,6 +54,7 @@ export async function callToolText({
   const response = await fetcher(session.serverUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
+    signal: requestSignal(),
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
   });
   assertAnswered({ response });
