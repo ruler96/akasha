@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from './fake-auth-server';
+import { createFakeKeychain } from './fake-keychain';
+import { callToolText } from './protocol-client';
+import { hasEnvironmentToken, openSession } from './session';
+
+const HOST = 'akasha.example';
+const MINUTE_MILLISECONDS = 60_000;
+const INITIAL_REFRESH_TOKEN = 'refresh-0';
+
+function signedInKeychain() {
+  const keychain = createFakeKeychain();
+  keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
+  return keychain;
+}
+
+describe('session', () => {
+  it('uses AKASHA_TOKEN as is and never touches the keychain', async () => {
+    const keychain = createFakeKeychain();
+    const environment = { AKASHA_URL: `${ORIGIN}/mcp`, AKASHA_TOKEN: 'ci-token' };
+    const { session } = await openSession({ environment, origin: ORIGIN, keychain, fetcher: createFakeAuthServer().fetcher });
+    expect(hasEnvironmentToken({ environment })).toBe(true);
+    expect(session).toEqual({ serverUrl: `${ORIGIN}/mcp`, token: 'ci-token' });
+    expect(keychain.events).toEqual([]);
+  });
+
+  it('tells the person to sign in when the keychain has no item', async () => {
+    await expect(
+      openSession({ environment: {}, origin: ORIGIN, keychain: createFakeKeychain(), fetcher: createFakeAuthServer().fetcher }),
+    ).rejects.toThrow('akasha login');
+  });
+
+  it('refreshes at open, keeps the access token in memory and saves the rotated refresh token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const { session } = await openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    expect(session.serverUrl).toBe(`${ORIGIN}/mcp`);
+    expect(session.token).toBe('access-1');
+    expect(keychain.items.get(HOST)?.refreshToken).toBe('refresh-1');
+    expect(JSON.stringify([...keychain.items.values()])).not.toContain('access-1');
+  });
+
+  it('refreshes before the access token expires', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    let now = 0;
+    const { session, fetcher } = await openSession({
+      environment: {},
+      origin: ORIGIN,
+      keychain: signedInKeychain(),
+      fetcher: server.fetcher,
+      clock: () => now,
+    });
+    await callToolText({ session, fetcher, name: 'status', toolArguments: {} });
+    now = ACCESS_LIFETIME_SECONDS * 1000 - MINUTE_MILLISECONDS / 2;
+    await callToolText({ session, fetcher, name: 'status', toolArguments: {} });
+    const mcpAuthorizations = server.requests.filter(({ path }) => path === '/mcp').map(({ authorization }) => authorization);
+    expect(mcpAuthorizations).toEqual(['Bearer access-1', 'Bearer access-2']);
+    expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
+  });
+
+  it('refreshes once and retries when the server answers 401', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const { session, fetcher } = await openSession({
+      environment: {},
+      origin: ORIGIN,
+      keychain: signedInKeychain(),
+      fetcher: server.fetcher,
+    });
+    server.revokeAccessTokens();
+    const text = await callToolText({ session, fetcher, name: 'status', toolArguments: {} });
+    expect(text).toContain('untrusted_content');
+    const mcpAuthorizations = server.requests.filter(({ path }) => path === '/mcp').map(({ authorization }) => authorization);
+    expect(mcpAuthorizations).toEqual(['Bearer access-1', 'Bearer access-2']);
+  });
+
+  it('gives up with the expiry error when the retry is still refused', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const { session, fetcher } = await openSession({
+      environment: {},
+      origin: ORIGIN,
+      keychain: signedInKeychain(),
+      fetcher: server.fetcher,
+    });
+    server.rejectAccessTokens();
+    await expect(callToolText({ session, fetcher, name: 'status', toolArguments: {} })).rejects.toThrow('akasha login');
+    expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
+  });
+
+  it('saves the new refresh token before it drops the old one', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    await openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    expect(keychain.events).toEqual(['write:refresh-1']);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('stops when the new refresh token cannot be saved', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = createFakeKeychain({ failWrites: true });
+    keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
+    await expect(openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow(
+      'Keychain write failed',
+    );
+    expect(server.requests.filter(({ path }) => path === '/mcp')).toEqual([]);
+  });
+
+  it('shares one refresh among concurrent calls so the rotating token is used once', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const { session, fetcher } = await openSession({
+      environment: {},
+      origin: ORIGIN,
+      keychain: signedInKeychain(),
+      fetcher: server.fetcher,
+    });
+    server.revokeAccessTokens();
+    await Promise.all([1, 2, 3].map(() => callToolText({ session, fetcher, name: 'status', toolArguments: {} })));
+    expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
+  });
+});

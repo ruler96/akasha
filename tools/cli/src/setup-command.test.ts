@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import type { CommandRunner } from './command-runner';
+import { AUTHORIZATION_CODE, createFakeAuthServer, ORIGIN } from './fake-auth-server';
+import { createFakeKeychain } from './fake-keychain';
+import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
+
+const MARKETPLACE = 'dhyegocalota/akasha';
+
+type Claude = { runner: CommandRunner; calls: string[]; marketplaces: string[]; plugins: string[] };
+
+function fakeClaude({ isInstalled = true }: { isInstalled?: boolean } = {}): Claude {
+  const calls: string[] = [];
+  const marketplaces = ['claude-plugins-official'];
+  const plugins: string[] = [];
+  const runner: CommandRunner = async ({ program, args }) => {
+    if (!isInstalled) throw new Error('spawn claude ENOENT');
+    const command = args.join(' ');
+    calls.push(`${program} ${command}`);
+    if (command === 'plugin marketplace list')
+      return { status: 0, output: marketplaces.map((name) => `  ❯ ${name}\n    Source: x`).join('\n') };
+    if (command === 'plugin list') return { status: 0, output: plugins.map((name) => `  ❯ ${name}\n    Version: 1`).join('\n') };
+    if (command.startsWith('plugin marketplace add')) marketplaces.push('akasha');
+    if (command.startsWith('plugin install')) plugins.push('akasha@akasha');
+    return { status: 0, output: '' };
+  };
+  return { runner, calls, marketplaces, plugins };
+}
+
+const changingCalls = (claude: Claude): string[] => claude.calls.filter((call) => call.includes(' add ') || call.includes(' install '));
+
+describe('setup', () => {
+  it('adds the marketplace and installs the plugin once, however often it runs', async () => {
+    const claude = fakeClaude();
+    const options = { runner: claude.runner, marketplace: MARKETPLACE, isInteractive: true, announce: () => undefined };
+    await installPlugin(options);
+    await installPlugin(options);
+    expect(changingCalls(claude)).toEqual([`claude plugin marketplace add ${MARKETPLACE}`, 'claude plugin install akasha@akasha']);
+  });
+
+  it('prints the exact commands and changes nothing when not interactive', async () => {
+    const claude = fakeClaude();
+    const lines: string[] = [];
+    await installPlugin({ runner: claude.runner, marketplace: MARKETPLACE, isInteractive: false, announce: (line) => lines.push(line) });
+    expect(lines).toContain(`  claude plugin marketplace add ${MARKETPLACE}`);
+    expect(lines).toContain('  claude plugin install akasha@akasha');
+    expect(changingCalls(claude)).toEqual([]);
+  });
+
+  it('prints the commands when Claude Code is not on the PATH', async () => {
+    const claude = fakeClaude({ isInstalled: false });
+    const lines: string[] = [];
+    await installPlugin({ runner: claude.runner, marketplace: './plugin', isInteractive: true, announce: (line) => lines.push(line) });
+    expect(lines[0]).toContain('not found');
+    expect(lines).toContain('  claude plugin marketplace add ./plugin');
+  });
+
+  it('signs in when the keychain is empty, then proves it with whoami, and skips the sign-in the second time', async () => {
+    const server = createFakeAuthServer();
+    const keychain = createFakeKeychain();
+    const claude = fakeClaude();
+    const lines: string[] = [];
+    const openBrowser = async ({ address }: { address: string }): Promise<void> => {
+      const { redirectUri, state } = server.authorize({ address });
+      await fetch(`${redirectUri}?state=${state}&code=${AUTHORIZATION_CODE}`);
+    };
+    const options = {
+      arguments: { marketplace: MARKETPLACE, url: ORIGIN },
+      runner: claude.runner,
+      keychain,
+      fetcher: server.fetcher,
+      environment: {},
+      isInteractive: true,
+      openBrowser,
+      announce: (line: string) => lines.push(line),
+    };
+    await runSetup(options);
+    await runSetup(options);
+    expect(server.registrations).toHaveLength(1);
+    expect(lines.filter((line) => line.startsWith('role: owner'))).toHaveLength(2);
+    expect(changingCalls(claude)).toHaveLength(2);
+  });
+
+  it('parses the marketplace and the address', () => {
+    expect(parseSetupCommandLine({ argv: ['setup'] })).toEqual({ marketplace: MARKETPLACE, url: 'https://akasha.dhyegocalota.com.br' });
+    expect(parseSetupCommandLine({ argv: ['setup', '--marketplace', '.', '--url', ORIGIN] })).toEqual({ marketplace: '.', url: ORIGIN });
+  });
+});

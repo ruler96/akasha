@@ -6,6 +6,10 @@ export enum EnvironmentVariable {
 export enum Command {
   Export = 'export',
   Import = 'import',
+  Login = 'login',
+  Logout = 'logout',
+  Whoami = 'whoami',
+  Setup = 'setup',
 }
 
 export enum ExportFileName {
@@ -32,7 +36,9 @@ export const HTTP_UNAUTHORIZED = 401;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
 export const IMPORT_USAGE =
   'usage: akasha import (--plan <plan.jsonl> | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
-export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}`;
+export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
+export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';
+export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;
 export const MEDIA_DIRECTORY = 'media';
 export const MEDIA_ROUTE_SEGMENT = 'media';
 export const STATE_FILE_SUFFIX = '.state.json';

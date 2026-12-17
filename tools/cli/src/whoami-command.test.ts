@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
+import { createFakeKeychain } from './fake-keychain';
+import { openSession } from './session';
+import { fetchWhoami, whoamiLines } from './whoami-command';
+
+describe('whoami', () => {
+  it('calls the status tool through the session and summarises role, scope and counts', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: 'refresh-0' });
+    const keychain = createFakeKeychain();
+    keychain.items.set('akasha.example', { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: 'refresh-0' });
+    const { session, fetcher } = await openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    expect(whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) })).toEqual([
+      'akasha 0.1.0',
+      'role: owner (everything)',
+      '1 boxes visible, 2 waiting for enrichment',
+    ]);
+  });
+});

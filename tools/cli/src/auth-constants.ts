@@ -1,0 +1,85 @@
+export enum Platform {
+  Macos = 'darwin',
+}
+
+export enum OAuthParameter {
+  ResponseType = 'response_type',
+  ClientId = 'client_id',
+  RedirectUri = 'redirect_uri',
+  State = 'state',
+  Scope = 'scope',
+  CodeChallenge = 'code_challenge',
+  CodeChallengeMethod = 'code_challenge_method',
+  Resource = 'resource',
+  GrantType = 'grant_type',
+  Code = 'code',
+  CodeVerifier = 'code_verifier',
+  RefreshToken = 'refresh_token',
+  Error = 'error',
+}
+
+export enum GrantType {
+  AuthorizationCode = 'authorization_code',
+  RefreshToken = 'refresh_token',
+}
+
+export enum SecurityCommand {
+  AddPassword = 'add-generic-password',
+  FindPassword = 'find-generic-password',
+  DeletePassword = 'delete-generic-password',
+}
+
+export enum ClaudeCommand {
+  Version = '--version',
+  Plugin = 'plugin',
+  Marketplace = 'marketplace',
+  Add = 'add',
+  List = 'list',
+  Install = 'install',
+}
+
+export const DEFAULT_URL = 'https://akasha.dhyegocalota.com.br';
+export const MCP_ROUTE = '/mcp';
+export const REGISTER_ROUTE = '/register';
+export const AUTHORIZE_ROUTE = '/authorize';
+export const TOKEN_ROUTE = '/token';
+export const CLIENT_NAME = 'akasha CLI';
+export const LOOPBACK_HOST = '127.0.0.1';
+export const CALLBACK_PATH = '/callback';
+export const LOGIN_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
+export const REFRESH_MARGIN_MILLISECONDS = 60 * 1000;
+export const MILLISECONDS_PER_SECOND = 1000;
+export const STATE_BYTES = 16;
+export const VERIFIER_BYTES = 32;
+export const CODE_CHALLENGE_METHOD = 'S256';
+export const RESPONSE_TYPE_CODE = 'code';
+export const NO_CLIENT_AUTHENTICATION = 'none';
+export const EMPTY_SCOPE = '';
+export const HTTP_BAD_REQUEST = 400;
+export const HTTP_NOT_FOUND = 404;
+export const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
+export const CALLBACK_DONE_PAGE = '<!doctype html><title>akasha</title><p>Signed in. You can close this tab.';
+export const KEYCHAIN_SERVICE = 'akasha';
+export const SECURITY_PROGRAM = '/usr/bin/security';
+export const SECURITY_INTERACTIVE_FLAG = '-i';
+export const SECURITY_SERVICE_FLAG = '-s';
+export const SECURITY_ACCOUNT_FLAG = '-a';
+export const SECURITY_UPDATE_FLAG = '-U';
+export const SECURITY_HEXADECIMAL_DATA_FLAG = '-X';
+export const SECURITY_PRINT_PASSWORD_FLAG = '-w';
+export const SECURITY_ITEM_NOT_FOUND_STATUS = 44;
+export const OPEN_PROGRAM = '/usr/bin/open';
+export const CLAUDE_PROGRAM = 'claude';
+export const PLUGIN_NAME = 'akasha@akasha';
+export const MARKETPLACE_NAME = 'akasha';
+export const MARKETPLACE_SOURCE = 'dhyegocalota/akasha';
+export const TOOL_ARGUMENTS_NONE = {};
+export const NOT_SIGNED_IN_MESSAGE = 'Not signed in: run `akasha login`, or set AKASHA_URL and AKASHA_TOKEN';
+export const UNSUPPORTED_PLATFORM_MESSAGE =
+  'Signing in stores the refresh token in the macOS Keychain, which is not available here: set AKASHA_URL and AKASHA_TOKEN instead';
+export const UNTRUSTED_OPENING_TAG = '<untrusted_content';
+export const UNTRUSTED_CLOSING_TAG = '</untrusted_content>';
+export const TAG_LINE_END = '>\n';
+export const LOOPBACK_HOSTNAMES = ['localhost', LOOPBACK_HOST, '[::1]'];
+export const SECURE_PROTOCOL = 'https:';
+export const INSECURE_ADDRESS_MESSAGE = 'The address must use https, except for a loopback address';

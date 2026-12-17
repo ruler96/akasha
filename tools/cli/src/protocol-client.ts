@@ -7,7 +7,7 @@ export type Fetcher = typeof fetch;
 export class AuthenticationExpiredError extends Error {
   constructor() {
     super(
-      `Server answered ${HTTP_UNAUTHORIZED}: the token was rejected or has expired; set a fresh AKASHA_TOKEN and run the same command again`,
+      `Server answered ${HTTP_UNAUTHORIZED}: the token was rejected or has expired; run akasha login (or set a fresh AKASHA_TOKEN) and run the same command again`,
     );
   }
 }
@@ -31,6 +31,30 @@ async function protocolBodyOf({ response }: { response: Response }): Promise<unk
   return JSON.parse(dataLine.slice(EVENT_DATA_PREFIX.length));
 }
 
+export async function callToolText({
+  session,
+  fetcher,
+  name,
+  toolArguments,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  name: string;
+  toolArguments: Record<string, unknown>;
+}): Promise<string> {
+  const response = await fetcher(session.serverUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
+  });
+  assertAnswered({ response });
+  const { result } = protocolResponseSchema.parse(await protocolBodyOf({ response }));
+  const [first] = result.content;
+  if (first === undefined) throw new Error('Server answered without content');
+  if (result.isError === true) throw new Error(first.text);
+  return first.text;
+}
+
 export async function callTool<Schema extends z.ZodType>({
   session,
   fetcher,
@@ -44,15 +68,6 @@ export async function callTool<Schema extends z.ZodType>({
   toolArguments: Record<string, unknown>;
   answer: Schema;
 }): Promise<z.infer<Schema>> {
-  const response = await fetcher(session.serverUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
-  });
-  assertAnswered({ response });
-  const { result } = protocolResponseSchema.parse(await protocolBodyOf({ response }));
-  const [first] = result.content;
-  if (first === undefined) throw new Error('Server answered without content');
-  if (result.isError === true) throw new Error(first.text);
-  return answer.parse(JSON.parse(first.text));
+  const text = await callToolText({ session, fetcher, name, toolArguments });
+  return answer.parse(JSON.parse(text));
 }

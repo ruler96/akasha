@@ -1,9 +1,15 @@
+import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import { parseImportCommandLine, planImport, prepareImport, runImport, statePathOf, type ImportReport } from './import-command';
-import { sessionFromEnvironment } from './session';
+import packageDescriptor from '../package.json';
 
 const FAILURE_EXIT_CODE = 1;
+const VERSION_FLAG = '--version';
+
+function announceVersion(): void {
+  process.stdout.write(`${packageDescriptor.version}\n`);
+}
 
 function reportLines({ report }: { report: ImportReport }): string[] {
   const prefix = report.dryRun ? 'Dry run: ' : '';
@@ -21,8 +27,8 @@ function reportLines({ report }: { report: ImportReport }): string[] {
 
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
-  const session = sessionFromEnvironment({ environment: process.env });
-  const manifest = await runExport({ session, fetcher: fetch, ...exportArguments });
+  const { session, fetcher } = await openProcessSession();
+  const manifest = await runExport({ session, fetcher, ...exportArguments });
   process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
 }
 
@@ -35,8 +41,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const report = dryRun
     ? plan.report
     : await runImport({
-        session: sessionFromEnvironment({ environment: process.env }),
-        fetcher: fetch,
+        ...(await openProcessSession()),
         preparation,
         plan,
         statePath,
@@ -49,7 +54,12 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command] = argv;
+  if (command === VERSION_FLAG) return announceVersion();
   if (command === Command.Import) return importCommand({ argv });
+  if (command === Command.Login) return loginCommand({ argv });
+  if (command === Command.Logout) return logoutCommand();
+  if (command === Command.Whoami) return whoamiCommand();
+  if (command === Command.Setup) return setupCommand({ argv });
   return exportCommand({ argv });
 }
 
