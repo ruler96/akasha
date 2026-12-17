@@ -9,13 +9,13 @@ type Row = Record<string, unknown>;
 const SOURCE = { id: 'source-legacy', text: 'Legacy body line', domain: CAREER_BOX.domain, sensitivity: CAREER_BOX.sensitivity };
 
 describe('title index migration', () => {
-  it('is the last migration', () => {
-    expect(SCHEMA_MIGRATIONS.at(-1)).toBe(TITLE_INDEX_SCHEMA_SQL);
+  it('is a migration', () => {
+    expect(SCHEMA_MIGRATIONS).toContain(TITLE_INDEX_SCHEMA_SQL);
   });
 
   it('indexes the title of every source that existed before it, in the scope of the source', () => {
     const database = new DatabaseSync(':memory:');
-    SCHEMA_MIGRATIONS.slice(0, -1).forEach((migration) => database.exec(migration));
+    SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(TITLE_INDEX_SCHEMA_SQL)).forEach((migration) => database.exec(migration));
     sourceStatements({ source: SOURCE }).forEach((statement) => database.prepare(statement.sql).run(...statement.params));
     database.prepare("DELETE FROM search_index WHERE kind = 'title'").run();
     const before = database.prepare("SELECT COUNT(*) AS total FROM search_index WHERE kind = 'title'").get() as Row;

@@ -162,7 +162,7 @@ describe('import_sources', () => {
     expect(result.counts).toMatchObject({ created: 2 });
   });
 
-  it('never reaches the verifier for a restricted box, and only verifies items that ask for it', async () => {
+  it('verifies every box, restricted included, and only items that ask for it', async () => {
     const token = await ownerToken();
     await createVault({ token });
     const result = await importItems({
@@ -180,8 +180,10 @@ describe('import_sources', () => {
     expect(divergences).toEqual([
       { reference: 'plain', divergences: '[]' },
       { reference: 'verified', divergences: JSON.stringify([Divergence.DomainMismatch]) },
-      { reference: 'vault', divergences: '[]' },
+      { reference: 'vault', divergences: JSON.stringify([Divergence.DomainMismatch]) },
     ]);
+    const verified = await rowsOf({ sql: 'SELECT s.external_reference AS reference FROM source_verification v JOIN sources s ON s.id = v.source_id ORDER BY s.rowid' });
+    expect(verified).toEqual([{ reference: 'verified' }, { reference: 'vault' }]);
   });
 
   it('answers per item and one bad item never aborts the batch', async () => {
