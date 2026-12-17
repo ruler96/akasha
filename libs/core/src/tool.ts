@@ -36,4 +36,5 @@ export enum Tool {
   AcceptFacts = 'accept_facts',
   RestoreRecords = 'restore_records',
   VerifySources = 'verify_sources',
+  MoveSources = 'move_sources',
 }

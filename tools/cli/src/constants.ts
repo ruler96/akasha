@@ -13,6 +13,7 @@ export enum Command {
   Whoami = 'whoami',
   Setup = 'setup',
   Verify = 'verify',
+  Move = 'move',
 }
 
 export enum ExportFileName {
@@ -49,6 +50,7 @@ export const MEDIA_DOWNLOAD_CONCURRENCY = 4;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
 export const IMPORT_USAGE =
   'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
+export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...';
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';

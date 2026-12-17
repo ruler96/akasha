@@ -1,6 +1,6 @@
 import { DATABASE_FALSE, DATABASE_TRUE, PREDICATE_SEPARATOR, STORAGE_PREFIX } from './constants';
 import type { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { CommitmentStatus, Divergence, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, SearchKind } from './graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, SearchKind } from './graph-enums';
 import { isSymmetricRelation } from './relations';
 import type { Excerpt } from './segments';
 import type { SqlParameter, SqlStatement } from './sql-database';
@@ -81,7 +81,7 @@ export function intakeStatements({
   url: string | null;
   intakeModel: string;
   injectionSuspected: boolean;
-  divergences: Divergence[];
+  divergences: string[];
   originalDate: string | null;
   externalReference: string | null;
 }): SqlStatement[] {

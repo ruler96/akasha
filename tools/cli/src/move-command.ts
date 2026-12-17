@@ -1,0 +1,93 @@
+import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, Tool } from '@akasha/core';
+import { parseArgs } from 'node:util';
+import { z } from 'zod';
+import { Command, MOVE_USAGE } from './constants';
+import { callTool, type Fetcher } from './protocol-client';
+import type { Session } from './session';
+
+export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
+
+export type MoveFailure = { requested: string; reason: string };
+
+export type MoveReport = { moved: number; unchanged: number; failures: MoveFailure[] };
+
+const movePageSchema = z.object({
+  results: z.array(
+    z.object({ requested: z.string(), outcome: z.enum(MoveOutcome), sourceId: z.string().nullable(), reason: z.string().nullable() }),
+  ),
+});
+
+const MISSING_REASON = 'no reason reported';
+const EMPTY_REPORT: MoveReport = { moved: 0, unchanged: 0, failures: [] };
+
+function chunksOf<Item>({ items, size }: { items: Item[]; size: number }): Item[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
+}
+
+export function parseMoveCommandLine({ argv }: { argv: string[] }): MoveArguments {
+  const [command, ...rest] = argv;
+  if (command !== Command.Move) throw new Error(MOVE_USAGE);
+  const { values } = parseArgs({
+    args: rest,
+    options: { to: { type: 'string' }, 'source-id': { type: 'string', multiple: true }, reference: { type: 'string', multiple: true } },
+    strict: true,
+  });
+  const sourceIds = values['source-id'] === undefined ? [] : values['source-id'];
+  const externalReferences = values.reference === undefined ? [] : values.reference;
+  const hasSelection = sourceIds.length + externalReferences.length > 0;
+  if (values.to === undefined || !hasSelection) throw new Error(MOVE_USAGE);
+  return { toBox: values.to, sourceIds, externalReferences };
+}
+
+export async function runMove({
+  session,
+  fetcher,
+  toBox,
+  sourceIds,
+  externalReferences,
+  progress,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  toBox: string;
+  sourceIds: string[];
+  externalReferences: string[];
+  progress: (line: string) => void;
+}): Promise<MoveReport> {
+  const requests = [
+    ...sourceIds.map((requested) => ({ requested, isReference: false })),
+    ...externalReferences.map((requested) => ({ requested, isReference: true })),
+  ];
+  return chunksOf({ items: requests, size: MOVE_SOURCES_MAX_COUNT }).reduce<Promise<MoveReport>>(async (previous, chunk) => {
+    const report = await previous;
+    const chunkSourceIds = chunk.filter((request) => !request.isReference).map((request) => request.requested);
+    const chunkReferences = chunk.filter((request) => request.isReference).map((request) => request.requested);
+    const toolArguments = {
+      toBox,
+      ...(chunkSourceIds.length === 0 ? {} : { sourceIds: chunkSourceIds }),
+      ...(chunkReferences.length === 0 ? {} : { externalReferences: chunkReferences }),
+    };
+    const page = await callTool({ session, fetcher, name: Tool.MoveSources, toolArguments, answer: movePageSchema });
+    const next: MoveReport = {
+      moved: report.moved + page.results.filter((result) => result.outcome === MoveOutcome.Moved).length,
+      unchanged: report.unchanged + page.results.filter((result) => result.outcome === MoveOutcome.Unchanged).length,
+      failures: [
+        ...report.failures,
+        ...page.results.flatMap((result) =>
+          result.outcome === MoveOutcome.Error
+            ? [{ requested: result.requested, reason: result.reason === null ? MISSING_REASON : result.reason }]
+            : [],
+        ),
+      ],
+    };
+    progress(`${next.moved} moved, ${next.unchanged} already there, ${next.failures.length} failed`);
+    return next;
+  }, Promise.resolve(EMPTY_REPORT));
+}
+
+export function moveReportLines({ report }: { report: MoveReport }): string[] {
+  return [
+    `moved ${report.moved}, ${report.unchanged} already in the box, ${report.failures.length} failed`,
+    ...report.failures.map((failure) => `${failure.requested}: ${failure.reason}`),
+  ];
+}
