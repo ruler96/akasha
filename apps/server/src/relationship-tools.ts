@@ -1,4 +1,5 @@
 import {
+  boxSlugSchema,
   DEFAULT_LIMIT,
   edgesBetweenStatement,
   edgesByIdsStatement,
@@ -19,7 +20,6 @@ import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView, type EdgeRow } from './relationships';
-import { boxSlugSchema } from './schemas';
 import { todayIsoDate } from './time';
 
 const PATH_RESULT_LIMIT = 1;

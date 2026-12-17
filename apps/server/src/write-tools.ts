@@ -1,6 +1,7 @@
 import {
   auditStatement,
   AuditedTable,
+  boxSlugSchema,
   completeQueueStatement,
   DEFAULT_LIMIT,
   Domain,
@@ -24,7 +25,7 @@ import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
-import { boxSlugSchema, classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
+import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
 import { nowInstant } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);

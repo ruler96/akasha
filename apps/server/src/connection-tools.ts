@@ -1,5 +1,6 @@
 import {
   AgentRole,
+  boxSlugSchema,
   ConnectionBoxMode,
   connectionBoxStateOf,
   DATABASE_TRUE,
@@ -19,14 +20,13 @@ import { CONNECTION_BOXES_MAX_COUNT } from './constants';
 import type { RoleContext } from './context';
 import { SelectionOutcome } from './connection-capability';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { boxSlugSchema } from './schemas';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
 const BOXES_REQUIRED_MESSAGE = 'Mode selected needs at least one box';
 const HOW_TO_CHANGE =
   'Call set_connection_boxes with mode all, or mode selected and the box slugs. A restricted box returns an approval link for the user to open.';
 const APPROVAL_NOTE =
-  'Nothing changed yet. Give this link to the user: the restricted boxes are added only after they approve it with their passkey.';
+  'Nothing changed yet. Give this link to the user: the requested boxes are added only after they approve it with their passkey.';
 
 function uniqueSlugsOf({ boxes }: { boxes: string[] | undefined }): string[] {
   if (boxes === undefined) return [];
@@ -69,7 +69,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     Tool.SetConnectionBoxes,
     {
       description:
-        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Adding a restricted box stores nothing and returns an approval link the user must open.',
+        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Any box that is not plainly available to this connection stores nothing and returns an approval link the user must open.',
       inputSchema: z.object({
         mode: z.enum(ConnectionBoxMode),
         boxes: z.array(boxSlugSchema).max(CONNECTION_BOXES_MAX_COUNT).optional(),
@@ -86,10 +86,12 @@ export function registerConnectionTools({ server, context }: { server: McpServer
         slugs.map((slug) => database.first<BoxRecord>(visibleBoxBySlugStatement({ scope: { role, allowedBoxes: [slug] }, slug }))),
       );
       const found = reachable.filter(isBox);
-      if (found.length !== slugs.length) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      const restrictedBoxes = found.filter((box) => box.restricted === DATABASE_TRUE && role !== AgentRole.Owner).map((box) => box.slug);
+      const isOwner = role === AgentRole.Owner;
+      if (isOwner && found.length !== slugs.length) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
+      const openSlugs = found.filter((box) => isOwner || box.restricted !== DATABASE_TRUE).map((box) => box.slug);
+      const hiddenBoxes = slugs.filter((slug) => !openSlugs.includes(slug));
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
-      const result = await connection.select({ selection, restrictedBoxes });
+      const result = await connection.select({ selection, hiddenBoxes });
       if (result.outcome === SelectionOutcome.ApprovalRequired) {
         return simpleResult({
           content: {

@@ -116,8 +116,42 @@ export async function findOpenApproval({
   return { id: parsed.id, grantId: parsed.grant_id, ownerId: parsed.owner_id, selection: selectionOf({ row: parsed }) };
 }
 
-// NB ADR 0009: the selection is written and the approval consumed in one batch that only the first presentation of an open approval can complete.
+function consumeStatement({ directory, id, at }: { directory: D1Database; id: string; at: string }): D1PreparedStatement {
+  return directory
+    .prepare('UPDATE box_approvals SET consumed = ? WHERE id = ? AND consumed = ? AND expires_at > ?')
+    .bind(CONSUMED, id, UNCONSUMED, at);
+}
+
+function isSingleChange({ result }: { result: D1Result | undefined }): boolean {
+  return result !== undefined && result.meta.changes === SINGLE_CHANGE;
+}
+
+// NB ADR 0009: the selection is written and the approval consumed in one batch that only the first presentation of an open approval can complete; the selection written is the one validated at approval time, never the one requested.
 export async function approveSelection({
+  directory,
+  approval,
+  selection,
+  at,
+}: {
+  directory: D1Database;
+  approval: ApprovalRecord;
+  selection: ConnectionBoxSelection;
+  at: string;
+}): Promise<boolean> {
+  const results = await directory.batch([
+    directory
+      .prepare(
+        `INSERT INTO connection_boxes (grant_id, owner_id, mode, boxes, answered_at, updated_at)
+         SELECT grant_id, owner_id, ?, ?, ?, ? FROM box_approvals WHERE id = ? AND consumed = ? AND expires_at > ?
+         ${UPSERT_SELECTION}`,
+      )
+      .bind(selection.mode, JSON.stringify(selection.boxes), at, at, approval.id, UNCONSUMED, at),
+    consumeStatement({ directory, id: approval.id, at }),
+  ]);
+  return isSingleChange({ result: results[1] });
+}
+
+export async function consumeApproval({
   directory,
   approval,
   at,
@@ -126,18 +160,6 @@ export async function approveSelection({
   approval: ApprovalRecord;
   at: string;
 }): Promise<boolean> {
-  const results = await directory.batch([
-    directory
-      .prepare(
-        `INSERT INTO connection_boxes (grant_id, owner_id, mode, boxes, answered_at, updated_at)
-         SELECT grant_id, owner_id, mode, boxes, ?, ? FROM box_approvals WHERE id = ? AND consumed = ? AND expires_at > ?
-         ${UPSERT_SELECTION}`,
-      )
-      .bind(at, at, approval.id, UNCONSUMED, at),
-    directory
-      .prepare('UPDATE box_approvals SET consumed = ? WHERE id = ? AND consumed = ? AND expires_at > ?')
-      .bind(CONSUMED, approval.id, UNCONSUMED, at),
-  ]);
-  const consumption = results[1];
-  return consumption !== undefined && consumption.meta.changes === SINGLE_CHANGE;
+  const [result] = await directory.batch([consumeStatement({ directory, id: approval.id, at })]);
+  return isSingleChange({ result });
 }

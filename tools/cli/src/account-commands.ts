@@ -3,12 +3,14 @@ import { runCommand } from './command-runner';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { originOfEnvironment, openSession, type OpenedSession } from './session';
+import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 
 const OPEN_SUCCESS_STATUS = 0;
 
 const keychain = createKeychain({ platform: process.platform, runner: runCommand });
+const lock = createProcessLock();
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -20,7 +22,13 @@ async function openBrowser({ address }: { address: string }): Promise<void> {
 }
 
 export function openProcessSession(): Promise<OpenedSession> {
-  return openSession({ environment: process.env, origin: originOfEnvironment({ environment: process.env }), keychain, fetcher: fetch });
+  return openSession({
+    environment: process.env,
+    origin: originOfEnvironment({ environment: process.env }),
+    keychain,
+    lock,
+    fetcher: fetch,
+  });
 }
 
 export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -42,6 +50,7 @@ export function setupCommand({ argv }: { argv: string[] }): Promise<void> {
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
     keychain,
+    lock,
     fetcher: fetch,
     environment: process.env,
     isInteractive: process.stdin.isTTY,

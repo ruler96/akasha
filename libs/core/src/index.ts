@@ -17,6 +17,7 @@ export * from './jev';
 export * from './jev-enums';
 export { JEV_TEXTS, type JevTexts } from './jev-texts';
 export * from './memory-protocol';
+export * from './path-schemas';
 export * from './policy';
 export { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 export * from './relations';

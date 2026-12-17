@@ -259,13 +259,40 @@ describe('the selection is enforced on reads and writes', () => {
     expect(toolError(await setBoxes({ token, mode: 'all', boxes: [CAREER.slug] }))).toBe('Mode all takes no boxes');
     expect(toolError(await setBoxes({ token, mode: 'selected', boxes: [] }))).toBe('Mode selected needs at least one box');
     expect(toolError(await setBoxes({ token, mode: 'selected' }))).toBe('Mode selected needs at least one box');
-    expect(toolError(await setBoxes({ token, mode: 'selected', boxes: ['no-such-box'] }))).toBe('Box not found');
-    expect(
-      toolError(
-        await setBoxes({ token: (await tokenOf({ role: AgentRole.Content })).access_token, mode: 'selected', boxes: [CAREER.slug] }),
-      ),
-    ).toBe('Box not found');
     expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
+  });
+
+  it('answers an unknown box, an unreachable box and a restricted box with the same approval request and stores nothing', async () => {
+    await seedBoxes();
+    const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
+    const contentRole = await tokenOf({ role: AgentRole.Content });
+    const unknown = await content<ApprovalRequired>({
+      token,
+      name: Tool.SetConnectionBoxes,
+      args: { mode: 'selected', boxes: ['no-such-box'] },
+    });
+    const restricted = await content<ApprovalRequired>({
+      token,
+      name: Tool.SetConnectionBoxes,
+      args: { mode: 'selected', boxes: [CLIENT.slug] },
+    });
+    const unreachable = await content<ApprovalRequired>({
+      token: contentRole.access_token,
+      name: Tool.SetConnectionBoxes,
+      args: { mode: 'selected', boxes: [CAREER.slug] },
+    });
+    const withoutNamedValues = (response: ApprovalRequired): string =>
+      JSON.stringify({ ...response, approval_url: '', boxes_needing_approval: [] });
+    expect(new Set([unknown, restricted, unreachable].map(withoutNamedValues)).size).toBe(1);
+    expect(unknown.boxes_needing_approval).toEqual(['no-such-box']);
+    expect(restricted.boxes_needing_approval).toEqual([CLIENT.slug]);
+    expect(unreachable.boxes_needing_approval).toEqual([CAREER.slug]);
+    expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
+  });
+
+  it('the owner role still gets Box not found for a box that does not exist', async () => {
+    const token = await ownerToken();
+    expect(toolError(await setBoxes({ token, mode: 'selected', boxes: ['no-such-box'] }))).toBe('Box not found');
   });
 
   it('the owner role names a restricted box without approval, since it reaches it already', async () => {
@@ -296,8 +323,9 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     const page = await (await fetchFromNewAddress({ url: requested.approval_url })).text();
     expect(page).toContain('Test client');
     expect(page).toContain('legal');
-    expect(page).toContain('<li class="restricted"><strong>Restricted</strong> Client Alpha');
-    expect(page).toContain('<li>Career');
+    expect(page).toContain(`<code>${CLIENT.slug}</code>`);
+    expect(page).toContain(`<code>${CAREER.slug}</code>`);
+    expect(page).not.toMatch(/Client Alpha|Restricted|secret|Career</);
     expect(page).toContain('Approve with your passkey');
   });
 
@@ -312,6 +340,25 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     expect(JSON.stringify(await content({ token, name: Tool.Search, args: { terms: ['planning'] } }))).toContain('client-alpha planning');
     expect(toolError(await call({ token, name: Tool.Remember, args: rememberArgs({ box: CLIENT }) }))).toBeNull();
     expect(JSON.stringify(await call({ token, name: Tool.ListBoxes, args: {} }))).not.toContain(HINT_KEY);
+  });
+
+  it('approving a slug that matched no box stores nothing, and a box created later under it is not granted', async () => {
+    await seedBoxes();
+    const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
+    const { id } = await requestApproval({ token, boxes: ['future-box'] });
+    expect((await approve({ id, owner: primaryOwner() })).status).toBe(200);
+    expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
+    await content({ token: await ownerToken(), name: Tool.CreateBox, args: { ...CLIENT, slug: 'future-box' } });
+    expect((await setupOf({ token })).state).toBe(ConnectionBoxState.Unanswered);
+    expect(await visibleSlugs({ token })).not.toContain('future-box');
+  });
+
+  it('approving drops the slugs that matched no box and stores the rest', async () => {
+    await seedBoxes();
+    const { access_token: token } = await tokenOf({ role: AgentRole.Legal });
+    const { id } = await requestApproval({ token, boxes: ['ghost-box', CLIENT.slug] });
+    expect((await approve({ id, owner: primaryOwner() })).status).toBe(200);
+    expect((await setupOf({ token })).selection).toEqual({ mode: 'selected', boxes: [CLIENT.slug] });
   });
 
   it('keeps a restricted box already granted when the selection changes later without approval', async () => {

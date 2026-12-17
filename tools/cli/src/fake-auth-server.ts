@@ -18,6 +18,7 @@ export type FakeAuthServer = {
   registrations: Record<string, unknown>[];
   authorize: (target: { address: string }) => { redirectUri: string; state: string };
   latestRefreshToken: () => string;
+  isGrantRevoked: () => boolean;
   revokeAccessTokens: () => void;
   rejectAccessTokens: () => void;
   seedRefreshToken: (seed: { refreshToken: string }) => void;
@@ -50,6 +51,7 @@ export function createFakeAuthServer(): FakeAuthServer {
   let refreshToken = '';
   let accessToken = REVOKED_ACCESS_TOKEN;
   let isRejectingAccessTokens = false;
+  let isRevoked = false;
 
   function issue(): Response {
     generation += 1;
@@ -67,7 +69,10 @@ export function createFakeAuthServer(): FakeAuthServer {
   }
 
   function refresh({ form }: { form: Record<string, string> }): Response {
-    return form.refresh_token === refreshToken ? issue() : new Response('invalid_grant', { status: STATUS_BAD_REQUEST });
+    const isCurrent = form.refresh_token === refreshToken && !isRevoked;
+    if (isCurrent) return issue();
+    isRevoked = true;
+    return new Response('invalid_grant', { status: STATUS_BAD_REQUEST });
   }
 
   const fetcher: Fetcher = async (input, init) => {
@@ -100,6 +105,7 @@ export function createFakeAuthServer(): FakeAuthServer {
       };
     },
     latestRefreshToken: () => refreshToken,
+    isGrantRevoked: () => isRevoked,
     revokeAccessTokens() {
       accessToken = REVOKED_ACCESS_TOKEN;
     },

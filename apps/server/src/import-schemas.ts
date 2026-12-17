@@ -1,4 +1,5 @@
 import {
+  boxSlugSchema,
   CommitmentStatus,
   EXTERNAL_REFERENCE_MAX_LENGTH,
   FactStatus,
@@ -8,7 +9,7 @@ import {
 } from '@akasha/core';
 import { z } from 'zod';
 import { CLASSIFICATION_LIST_MAX_COUNT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from './constants';
-import { boxSlugSchema, commitmentSchema, dateSchema, factSchema, personSchema, relationshipSchema } from './schemas';
+import { commitmentSchema, dateSchema, factSchema, personSchema, relationshipSchema } from './schemas';
 
 const reviewedStatusSchema = z.enum(FactStatus);
 const listMax = CLASSIFICATION_LIST_MAX_COUNT;

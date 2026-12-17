@@ -119,3 +119,32 @@ describe('restore statements', () => {
     expect(await database.all({ sql: 'SELECT COUNT(*) AS total FROM restore_pending', params: [] })).toEqual([{ total: 0 }]);
   });
 });
+
+describe('restore record paths', () => {
+  const BOX = {
+    record: ExportRecordKind.Box,
+    id: 1,
+    slug: 'work-personal',
+    name: 'Work',
+    description: null,
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    restricted: 0,
+    createdAt: AT,
+    archivedAt: null,
+  };
+  const MEDIA = { record: ExportRecordKind.SourceMedia, sourceId: 'source-1', sha256: 'a'.repeat(64), mime: 'image/png', size: 4 };
+
+  it('accepts a box slug and a media hash in their canonical shape', () => {
+    expect(restoreRecordSchema.safeParse(BOX).success).toBe(true);
+    expect(restoreRecordSchema.safeParse(MEDIA).success).toBe(true);
+  });
+
+  it.each(['../escape', 'Upper', 'under_score', 'a/b', '-lead', 'x'.repeat(65), ''])('refuses the box slug %j', (slug) => {
+    expect(restoreRecordSchema.safeParse({ ...BOX, slug }).success).toBe(false);
+  });
+
+  it.each(['../../etc/passwd', 'A'.repeat(64), 'a'.repeat(63), 'a'.repeat(65), ''])('refuses the media hash %j', (sha256) => {
+    expect(restoreRecordSchema.safeParse({ ...MEDIA, sha256 }).success).toBe(false);
+  });
+});

@@ -1,9 +1,9 @@
-import { ConnectionBoxMode, DATABASE_TRUE, type BoxRecord } from '@akasha/core';
+import { AgentRole, ConnectionBoxMode, type ConnectionBoxSelection } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
-import { describeBoxesOf } from './brain-routing';
+import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { approveSelection, findOpenApproval, type ApprovalRecord } from './connection-selection';
+import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
 import { APPROVAL_ROUTE_PREFIX } from './constants';
 import { findPasskey, recordPasskeyUse } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
@@ -50,15 +50,10 @@ function invalidApprovalPage(): Response {
   });
 }
 
-function boxItemOf({ box }: { box: BoxRecord }): string {
-  const label = `${escapeHtml({ text: box.name })} (<code>${escapeHtml({ text: box.slug })}</code>): ${box.domain}, ${box.sensitivity}`;
-  if (box.restricted === DATABASE_TRUE) return `<li class="restricted"><strong>Restricted</strong> ${label}</li>`;
-  return `<li>${label}</li>`;
-}
-
-function boxesListOf({ approval, boxes }: { approval: ApprovalRecord; boxes: BoxRecord[] }): string {
+function boxesListOf({ approval }: { approval: ApprovalRecord }): string {
   if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${ALL_BOXES_TEXT}</p>`;
-  return `<ul>${boxes.map((box) => boxItemOf({ box })).join('')}</ul>`;
+  const items = approval.selection.boxes.map((slug) => `<li><code>${escapeHtml({ text: slug })}</code></li>`);
+  return `<ul>${items.join('')}</ul>`;
 }
 
 function clientNameTextOf({ identity }: { identity: GrantIdentity }): string {
@@ -66,7 +61,7 @@ function clientNameTextOf({ identity }: { identity: GrantIdentity }): string {
   return identity.clientName;
 }
 
-function approvalPage({ approval, identity, boxes }: { approval: ApprovalRecord; identity: GrantIdentity; boxes: BoxRecord[] }): Response {
+function approvalPage({ approval, identity }: { approval: ApprovalRecord; identity: GrantIdentity }): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
   const clientName = clientNameTextOf({ identity });
   return pageResponse({
@@ -77,7 +72,7 @@ function approvalPage({ approval, identity, boxes }: { approval: ApprovalRecord;
 <dl>
 <dt>App name (self-declared)</dt><dd>${escapeHtml({ text: clientName })}</dd>
 <dt>Role</dt><dd>${identity.role}</dd>
-<dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval, boxes })}</dd>
+<dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval })}</dd>
 </dl>
 <form id="passkey-form" data-options-url="${base}/${ApprovalStep.Options}" data-verify-url="${base}/${ApprovalStep.Verify}">
 <button type="submit">Approve with your passkey</button>
@@ -93,11 +88,10 @@ function approvalPage({ approval, identity, boxes }: { approval: ApprovalRecord;
   });
 }
 
-async function respondWithPage({ env, helpers, approval }: ApprovalContext): Promise<Response> {
+async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<Response> {
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalPage();
-  const boxes = await describeBoxesOf({ env, ownerId: approval.ownerId, slugs: approval.selection.boxes });
-  return approvalPage({ approval, identity, boxes });
+  return approvalPage({ approval, identity });
 }
 
 async function respondWithOptions({ env, approval }: ApprovalContext): Promise<Response> {
@@ -108,6 +102,38 @@ async function respondWithOptions({ env, approval }: ApprovalContext): Promise<R
     details: { kind: ChallengeKind.Approval, binding: approval.id, ownerId: approval.ownerId, displayName: null },
   });
   return jsonResponse({ body: options, status: HttpStatus.Ok });
+}
+
+// NB ADR 0009: only slugs that exist and that the role reaches when the owner approves are stored; a box created later under a slug that matched nothing is never granted.
+async function validatedSelectionOf({
+  env,
+  approval,
+  role,
+}: {
+  env: Cloudflare.Env;
+  approval: ApprovalRecord;
+  role: AgentRole;
+}): Promise<ConnectionBoxSelection | null> {
+  const { selection, ownerId } = approval;
+  if (selection.mode === ConnectionBoxMode.All) return selection;
+  const reachable = await reachableSlugsOf({ env, ownerId, role, slugs: selection.boxes });
+  const boxes = selection.boxes.filter((slug) => reachable.includes(slug));
+  if (boxes.length === 0) return null;
+  return { mode: selection.mode, boxes };
+}
+
+function completeApproval({
+  env,
+  approval,
+  selection,
+}: {
+  env: Cloudflare.Env;
+  approval: ApprovalRecord;
+  selection: ConnectionBoxSelection | null;
+}): Promise<boolean> {
+  const at = nowInstant();
+  if (selection === null) return consumeApproval({ directory: env.DIRECTORY, approval, at });
+  return approveSelection({ directory: env.DIRECTORY, approval, selection, at });
 }
 
 // NB ADR 0009: an approval completes only with a passkey of the owner of the connection, over a challenge bound to this approval id; every failure answers the same.
@@ -131,7 +157,8 @@ async function respondWithVerification({ request, env, helpers, approval }: Appr
   if (signedInAt === null) return invalidApprovalJson();
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalJson();
-  const isApproved = await approveSelection({ directory: env.DIRECTORY, approval, at: nowInstant() });
+  const selection = await validatedSelectionOf({ env, approval, role: identity.role });
+  const isApproved = await completeApproval({ env, approval, selection });
   if (!isApproved) return invalidApprovalJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }

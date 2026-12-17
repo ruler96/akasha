@@ -1,4 +1,4 @@
-import { AgentRole, allowedBoxesOf, type BoxRecord } from '@akasha/core';
+import { AgentRole, allowedBoxesOf } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -58,7 +58,17 @@ export async function openBrain({
   };
 }
 
-// NB ADR 0004: the approval page reads the box names of an approval's own owner through this function, never through a stub of its own.
-export function describeBoxesOf({ env, ownerId, slugs }: { env: Cloudflare.Env; ownerId: string; slugs: string[] }): Promise<BoxRecord[]> {
-  return env.BRAIN.get(env.BRAIN.idFromName(ownerId)).describeBoxes({ slugs });
+// NB ADR 0004: an approval checks which of its slugs exist and the role reaches in its own owner's brain through this function, never through a stub of its own.
+export function reachableSlugsOf({
+  env,
+  ownerId,
+  role,
+  slugs,
+}: {
+  env: Cloudflare.Env;
+  ownerId: string;
+  role: AgentRole;
+  slugs: string[];
+}): Promise<string[]> {
+  return env.BRAIN.get(env.BRAIN.idFromName(ownerId)).reachableSlugs({ role, slugs });
 }

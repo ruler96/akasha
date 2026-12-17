@@ -3,6 +3,7 @@ import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
 import { refreshTokens } from './oauth-client';
 import type { Fetcher } from './protocol-client';
+import type { SessionLock } from './session-lock';
 
 export type Session = { serverUrl: string; token: string };
 
@@ -38,11 +39,13 @@ export function originOfEnvironment({ environment }: { environment: NodeJS.Proce
 export async function authorizedSession({
   credentials,
   keychain,
+  lock,
   fetcher,
   clock,
 }: {
   credentials: StoredCredentials;
   keychain: Keychain;
+  lock: SessionLock;
   fetcher: Fetcher;
   clock: () => number;
 }): Promise<OpenedSession> {
@@ -52,14 +55,20 @@ export async function authorizedSession({
   let expiresAt = 0;
   let refreshing: Promise<string> | null = null;
 
-  async function refresh(): Promise<string> {
-    const tokens = await refreshTokens({ origin: current.url, clientId: current.clientId, refreshToken: current.refreshToken, fetcher });
-    const rotated = { ...current, refreshToken: tokens.refreshToken };
+  async function rotate(): Promise<string> {
+    const stored = await keychain.read({ host });
+    if (stored === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
+    const tokens = await refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
+    const rotated = { ...stored, refreshToken: tokens.refreshToken };
     await keychain.write({ host, credentials: rotated });
     current = rotated;
     accessToken = tokens.accessToken;
     expiresAt = clock() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;
     return accessToken;
+  }
+
+  function refresh(): Promise<string> {
+    return lock.run(rotate);
   }
 
   function refreshOnce(): Promise<string> {
@@ -104,12 +113,14 @@ export async function openSession({
   environment,
   origin,
   keychain,
+  lock,
   fetcher,
   clock = Date.now,
 }: {
   environment: NodeJS.ProcessEnv;
   origin: string;
   keychain: Keychain;
+  lock: SessionLock;
   fetcher: Fetcher;
   clock?: () => number;
 }): Promise<OpenedSession> {
@@ -118,5 +129,5 @@ export async function openSession({
   }
   const credentials = await keychain.read({ host: new URL(origin).host });
   if (credentials === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
-  return authorizedSession({ credentials, keychain, fetcher, clock });
+  return authorizedSession({ credentials, keychain, lock, fetcher, clock });
 }

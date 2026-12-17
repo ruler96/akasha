@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
+import { createTemporaryLock } from './fake-session-lock';
 import { callToolText } from './protocol-client';
 import { hasEnvironmentToken, openSession } from './session';
+import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
 const MINUTE_MILLISECONDS = 60_000;
@@ -14,11 +16,17 @@ function signedInKeychain() {
   return keychain;
 }
 
+let lock: SessionLock;
+
+beforeEach(async () => {
+  lock = await createTemporaryLock();
+});
+
 describe('session', () => {
   it('uses AKASHA_TOKEN as is and never touches the keychain', async () => {
     const keychain = createFakeKeychain();
     const environment = { AKASHA_URL: `${ORIGIN}/mcp`, AKASHA_TOKEN: 'ci-token' };
-    const { session } = await openSession({ environment, origin: ORIGIN, keychain, fetcher: createFakeAuthServer().fetcher });
+    const { session } = await openSession({ lock, environment, origin: ORIGIN, keychain, fetcher: createFakeAuthServer().fetcher });
     expect(hasEnvironmentToken({ environment })).toBe(true);
     expect(session).toEqual({ serverUrl: `${ORIGIN}/mcp`, token: 'ci-token' });
     expect(keychain.events).toEqual([]);
@@ -26,7 +34,7 @@ describe('session', () => {
 
   it('tells the person to sign in when the keychain has no item', async () => {
     await expect(
-      openSession({ environment: {}, origin: ORIGIN, keychain: createFakeKeychain(), fetcher: createFakeAuthServer().fetcher }),
+      openSession({ lock, environment: {}, origin: ORIGIN, keychain: createFakeKeychain(), fetcher: createFakeAuthServer().fetcher }),
     ).rejects.toThrow('akasha login');
   });
 
@@ -34,7 +42,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
-    const { session } = await openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    const { session } = await openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
     expect(session.serverUrl).toBe(`${ORIGIN}/mcp`);
     expect(session.token).toBe('access-1');
     expect(keychain.items.get(HOST)?.refreshToken).toBe('refresh-1');
@@ -46,6 +54,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     let now = 0;
     const { session, fetcher } = await openSession({
+      lock,
       environment: {},
       origin: ORIGIN,
       keychain: signedInKeychain(),
@@ -64,6 +73,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const { session, fetcher } = await openSession({
+      lock,
       environment: {},
       origin: ORIGIN,
       keychain: signedInKeychain(),
@@ -80,6 +90,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const { session, fetcher } = await openSession({
+      lock,
       environment: {},
       origin: ORIGIN,
       keychain: signedInKeychain(),
@@ -94,7 +105,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
-    await openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    await openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
     expect(keychain.events).toEqual(['write:refresh-1']);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
@@ -104,7 +115,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = createFakeKeychain({ failWrites: true });
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
-    await expect(openSession({ environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow(
+    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow(
       'Keychain write failed',
     );
     expect(server.requests.filter(({ path }) => path === '/mcp')).toEqual([]);
@@ -114,6 +125,7 @@ describe('session', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const { session, fetcher } = await openSession({
+      lock,
       environment: {},
       origin: ORIGIN,
       keychain: signedInKeychain(),
@@ -122,5 +134,33 @@ describe('session', () => {
     server.revokeAccessTokens();
     await Promise.all([1, 2, 3].map(() => callToolText({ session, fetcher, name: 'status', toolArguments: {} })));
     expect(server.requests.filter(({ path }) => path === '/token')).toHaveLength(2);
+  });
+
+  it('lets two processes open a session at once without either one reusing the rotated refresh token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const sessions = await Promise.all(
+      [1, 2].map(() => openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })),
+    );
+    expect(server.isGrantRevoked()).toBe(false);
+    expect(new Set(sessions.map(({ session }) => session.token)).size).toBe(2);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('keeps the grant alive when two processes refresh after their access tokens expire', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const opened = await Promise.all(
+      [1, 2].map(() => openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })),
+    );
+    server.revokeAccessTokens();
+    const texts = await Promise.all(
+      opened.map(({ session, fetcher }) => callToolText({ session, fetcher, name: 'status', toolArguments: {} })),
+    );
+    expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
+    expect(server.isGrantRevoked()).toBe(false);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
 });

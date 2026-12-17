@@ -6,6 +6,7 @@ import { createFakeKeychain } from '../../../tools/cli/src/fake-keychain';
 import { authorizationAddress, exchangeAuthorizationCode, registerClient } from '../../../tools/cli/src/oauth-client';
 import { callToolText, type Fetcher } from '../../../tools/cli/src/protocol-client';
 import { authorizedSession } from '../../../tools/cli/src/session';
+import type { SessionLock } from '../../../tools/cli/src/session-lock';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
 import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, signIn } from './client';
 import { primaryOwner } from './owners';
@@ -14,6 +15,7 @@ const HOST = 'localhost:8787';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
 const STATUS_BAD_REQUEST = 400;
+const passThroughLock: SessionLock = { run: (work) => work() };
 
 const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);
@@ -52,6 +54,7 @@ describe('CLI session against the worker', () => {
     const { session, fetcher } = await authorizedSession({
       credentials: { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken },
       keychain,
+      lock: passThroughLock,
       fetcher: workerFetcher,
       clock: () => now,
     });
@@ -68,7 +71,8 @@ describe('CLI session against the worker', () => {
     const { clientId, tokens } = await signInThroughTheCli({ role: AgentRole.Owner });
     const keychain = createFakeKeychain();
     const credentials = { url: ORIGIN_ADDRESS, clientId, refreshToken: tokens.refreshToken };
-    await authorizedSession({ credentials, keychain, fetcher: workerFetcher, clock: () => 0 });
+    keychain.items.set(HOST, credentials);
+    await authorizedSession({ credentials, keychain, lock: passThroughLock, fetcher: workerFetcher, clock: () => 0 });
     const reuse = await refreshToken({ clientId, refreshToken: tokens.refreshToken });
     expect(reuse.status).toBe(STATUS_BAD_REQUEST);
   });

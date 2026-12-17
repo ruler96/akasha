@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ExportRecordKind } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Command, EnvironmentVariable, ExportFileName } from './constants';
 import { parseCommandLine, runExport } from './export-command';
@@ -147,6 +148,30 @@ describe('akasha export', () => {
     await expect(
       runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false }),
     ).rejects.toThrow('incomplete');
+    expect(await readdir(workspace)).toEqual([]);
+  });
+
+  it('refuses a box slug that would leave the export directory before writing anything', async () => {
+    const records = FAKE_RECORDS.map((record) => (record.record === ExportRecordKind.Box ? { ...record, slug: '../escape' } : record));
+    const server = createFakeServer({ records });
+    await expect(
+      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false }),
+    ).rejects.toThrow();
+    expect(await readdir(workspace)).toEqual([]);
+  });
+
+  it('refuses a media hash that is not a sha256 before building a path from it', async () => {
+    const media = {
+      record: ExportRecordKind.SourceMedia as const,
+      sourceId: 'source-roadmap-0001',
+      sha256: '../../escape',
+      mime: 'image/png',
+      size: 1,
+    };
+    const server = createFakeServer({ records: [...FAKE_RECORDS, media] });
+    await expect(
+      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: true }),
+    ).rejects.toThrow();
     expect(await readdir(workspace)).toEqual([]);
   });
 

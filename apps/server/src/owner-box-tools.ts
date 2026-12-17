@@ -1,5 +1,6 @@
 import {
   archiveBoxStatement,
+  boxSlugSchema,
   auditStatement,
   AuditedTable,
   BOX_EXISTS_MESSAGE,
@@ -18,7 +19,6 @@ import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { boxView } from './box-tools';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { boxSlugSchema } from './schemas';
 import { nowInstant } from './time';
 
 const BOX_CREATED_DETAIL = 'box created';

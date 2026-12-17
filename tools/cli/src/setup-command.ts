@@ -6,6 +6,7 @@ import type { Keychain } from './keychain';
 import { originOfAddress, runLogin } from './login-command';
 import type { Fetcher } from './protocol-client';
 import { hasEnvironmentToken, openSession } from './session';
+import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 
 const SUCCESS_STATUS = 0;
@@ -72,6 +73,7 @@ export async function runSetup({
   arguments: { marketplace, url },
   runner,
   keychain,
+  lock,
   fetcher,
   environment,
   isInteractive,
@@ -81,6 +83,7 @@ export async function runSetup({
   arguments: SetupArguments;
   runner: CommandRunner;
   keychain: Keychain;
+  lock: SessionLock;
   fetcher: Fetcher;
   environment: NodeJS.ProcessEnv;
   isInteractive: boolean;
@@ -91,6 +94,6 @@ export async function runSetup({
   const origin = originOfAddress({ address: url });
   const isSignedIn = hasEnvironmentToken({ environment }) || (await keychain.read({ host: new URL(origin).host })) !== null;
   if (!isSignedIn) await runLogin({ url, keychain, fetcher, openBrowser, announce });
-  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, fetcher });
+  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }

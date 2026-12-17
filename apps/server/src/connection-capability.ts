@@ -33,10 +33,10 @@ export class ConnectionCapability extends RpcTarget {
     return findSelection({ directory: this.#context.directory, grantId: this.#context.grantId });
   }
 
-  async select({ selection, restrictedBoxes }: { selection: ConnectionBoxSelection; restrictedBoxes: string[] }): Promise<SelectionResult> {
+  async select({ selection, hiddenBoxes }: { selection: ConnectionBoxSelection; hiddenBoxes: string[] }): Promise<SelectionResult> {
     const { directory, grantId, ownerId } = this.#context;
     const grantedBoxes = boxesOfSelection({ selection: await this.selection() });
-    const boxesNeedingApproval = restrictedBoxes.filter((slug) => !grantedBoxes.includes(slug));
+    const boxesNeedingApproval = hiddenBoxes.filter((slug) => !grantedBoxes.includes(slug));
     if (boxesNeedingApproval.length === 0) {
       await saveSelection({ directory, grantId, ownerId, selection, at: nowInstant() });
       return { outcome: SelectionOutcome.Stored };

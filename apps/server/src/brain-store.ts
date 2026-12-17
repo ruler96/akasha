@@ -19,11 +19,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
 
-  describeBoxes({ slugs }: { slugs: string[] }): Promise<BoxRecord[]> {
+  async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
     const database = createDurableDatabase({ storage: this.ctx.storage });
-    return database
-      .all<BoxRecord>(visibleBoxesStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null } }))
-      .then((boxes) => boxes.filter((box) => slugs.includes(box.slug)));
+    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    return boxes.map((box) => box.slug);
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {

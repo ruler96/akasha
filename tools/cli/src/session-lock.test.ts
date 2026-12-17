@@ -1,0 +1,87 @@
+import { access, utimes, writeFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
+import { lockPathInTemporaryDirectory } from './fake-session-lock';
+import { createFileLock } from './session-lock';
+
+const SHORT_RETRY_MILLISECONDS = 5;
+const SHORT_TIMEOUT_MILLISECONDS = 100;
+const STALE_MILLISECONDS = 1000;
+const LONG_AGO_SECONDS = 3600;
+
+async function isPresent({ path }: { path: string }): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+function deferred(): { promise: Promise<void>; release: () => void } {
+  let release = (): void => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+describe('session lock', () => {
+  it('holds the lock file while the work runs and removes it afterwards', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({ path });
+    const insideWork = await lock.run(() => isPresent({ path }));
+    expect(insideWork).toBe(true);
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('removes the lock file when the work fails', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({ path });
+    await expect(lock.run(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('makes a second runner wait until the first one is done', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const first = createFileLock({ path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const second = createFileLock({ path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const events: string[] = [];
+    const gate = deferred();
+    const started = deferred();
+    const firstRun = first.run(async () => {
+      events.push('first:start');
+      started.release();
+      await gate.promise;
+      events.push('first:end');
+    });
+    await started.promise;
+    const secondRun = second.run(async () => {
+      events.push('second:start');
+    });
+    await new Promise((resolve) => setTimeout(resolve, SHORT_RETRY_MILLISECONDS * 4));
+    expect(events).toEqual(['first:start']);
+    gate.release();
+    await Promise.all([firstRun, secondRun]);
+    expect(events).toEqual(['first:start', 'first:end', 'second:start']);
+  });
+
+  it('takes over a lock whose owner is gone', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, '');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    const lock = createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    expect(await lock.run(async () => 'done')).toBe('done');
+  });
+
+  it('gives up with a clear message when a live lock is never released', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, '');
+    const lock = createFileLock({
+      path,
+      staleMilliseconds: LONG_AGO_SECONDS * 1000,
+      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
+      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+    });
+    await expect(lock.run(async () => 'never')).rejects.toThrow('Another akasha process');
+    expect(await isPresent({ path })).toBe(true);
+  });
+});

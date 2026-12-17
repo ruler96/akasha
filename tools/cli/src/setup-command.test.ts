@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CommandRunner } from './command-runner';
 import { AUTHORIZATION_CODE, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
+import { createTemporaryLock } from './fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
 
 const MARKETPLACE = 'dhyegocalota/akasha';
@@ -67,6 +68,7 @@ describe('setup', () => {
       arguments: { marketplace: MARKETPLACE, url: ORIGIN },
       runner: claude.runner,
       keychain,
+      lock: await createTemporaryLock(),
       fetcher: server.fetcher,
       environment: {},
       isInteractive: true,

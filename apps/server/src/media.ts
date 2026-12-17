@@ -1,5 +1,5 @@
 import { AgentRole, MEDIA_MAX_BYTES, MEDIA_SHA256_PATTERN } from '@akasha/core';
-import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_ROUTE } from './constants';
+import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import type { OpenBrain } from './brain-routing';
 import { jsonResponse, textResponse } from './responses';
@@ -87,6 +87,8 @@ async function getMedia({ env, ownerId, sha256 }: { env: Cloudflare.Env; ownerId
 export function serveMedia({ request, env, opened }: { request: Request; env: Cloudflare.Env; opened: OpenBrain }): Promise<Response> {
   const { ownerId, brain, grant } = opened;
   if (grant.role !== AgentRole.Owner) return Promise.resolve(textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden }));
+  const isLimitedOwner = grant.allowedBoxes !== null;
+  if (isLimitedOwner) return Promise.resolve(textResponse({ text: OWNER_SELECTION_LIMITED_MESSAGE, status: HttpStatus.Forbidden }));
   const sha256 = sha256Of({ request });
   if (sha256 === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
   if (request.method === HttpMethod.Put) return putMedia({ request, env, ownerId, brain, sha256 });

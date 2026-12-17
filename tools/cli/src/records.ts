@@ -1,4 +1,4 @@
-import { Domain, EntityKind, ExportRecordKind, MediaType, RelationKind, Sensitivity } from '@akasha/core';
+import { boxSlugSchema, Domain, EntityKind, ExportRecordKind, mediaSha256Schema, MediaType, RelationKind, Sensitivity } from '@akasha/core';
 import { z } from 'zod';
 
 const nullableText = z.string().nullable();
@@ -6,7 +6,7 @@ const nullableText = z.string().nullable();
 const boxSchema = z.looseObject({
   record: z.literal(ExportRecordKind.Box),
   id: z.number(),
-  slug: z.string(),
+  slug: boxSlugSchema,
   name: z.string(),
   description: nullableText,
   domain: z.enum(Domain),
@@ -95,7 +95,7 @@ const commitmentSchema = z.looseObject({
 const sourceMediaSchema = z.looseObject({
   record: z.literal(ExportRecordKind.SourceMedia),
   sourceId: z.string(),
-  sha256: z.string(),
+  sha256: mediaSha256Schema,
   mime: z.string(),
   size: z.number(),
 });

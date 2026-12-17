@@ -3,6 +3,7 @@ import { SERVER_INSTRUCTIONS, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './
 import type { RoleContext } from './context';
 import type { AccountCapability } from './account-capability';
 import { registerBoxTools } from './box-tools';
+import { refuseLimitedOwner } from './limited-owner';
 import { registerConnectionTools } from './connection-tools';
 import { registerHarnessTools } from './harness-tools';
 import { registerOwnerBoxTools } from './owner-box-tools';
@@ -39,6 +40,7 @@ export function createToolsServer({
   registerRelationshipTools({ server, context });
   registerWriteTools({ server, context });
   if (account === null) return server;
+  if (context.scope.allowedBoxes !== null) refuseLimitedOwner({ server });
   registerOwnerDataTools({ server, context });
   registerOwnerBoxTools({ server, context });
   registerOwnerExportTools({ server, context });

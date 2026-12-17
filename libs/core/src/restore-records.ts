@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind } from './export-records';
+import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
 import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus } from './graph-enums';
 
 const nullableText = z.string().nullable();
@@ -14,7 +15,7 @@ const scope = { domain: z.enum(Domain), sensitivity: z.enum(Sensitivity), boxId:
 const restoreBoxSchema = z.strictObject({
   record: z.literal(ExportRecordKind.Box),
   id: identifier,
-  slug: z.string().min(1),
+  slug: boxSlugSchema,
   name: z.string(),
   description: nullableText,
   domain: z.enum(Domain),
@@ -129,7 +130,7 @@ const restoreCommitmentSchema = z.strictObject({
 const restoreSourceMediaSchema = z.strictObject({
   record: z.literal(ExportRecordKind.SourceMedia),
   sourceId: z.string().min(1),
-  sha256: z.string(),
+  sha256: mediaSha256Schema,
   mime: z.string(),
   size: z.number().int().nonnegative(),
 });
