@@ -3,7 +3,7 @@ import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGI
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { callToolText } from './protocol-client';
-import { hasEnvironmentToken, openSession } from './session';
+import { hasEnvironmentToken, openSession, originOfEnvironment } from './session';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
@@ -30,6 +30,19 @@ describe('session', () => {
     expect(hasEnvironmentToken({ environment })).toBe(true);
     expect(session).toEqual({ serverUrl: `${ORIGIN}/mcp`, token: 'ci-token' });
     expect(keychain.events).toEqual([]);
+  });
+
+  it.each([ORIGIN, `${ORIGIN}/mcp`, `${ORIGIN}/mcp/`])('derives the MCP address from AKASHA_URL given as %s', async (address) => {
+    const environment = { AKASHA_URL: address, AKASHA_TOKEN: 'ci-token' };
+    const { session } = await openSession({
+      lock,
+      environment,
+      origin: originOfEnvironment({ environment }),
+      keychain: createFakeKeychain(),
+      fetcher: createFakeAuthServer().fetcher,
+    });
+    expect(session.serverUrl).toBe(`${ORIGIN}/mcp`);
+    expect(originOfEnvironment({ environment })).toBe(ORIGIN);
   });
 
   it('tells the person to sign in when the keychain has no item', async () => {

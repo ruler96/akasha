@@ -1,7 +1,7 @@
 import { DEFAULT_URL, MCP_ROUTE, MILLISECONDS_PER_SECOND, NOT_SIGNED_IN_MESSAGE, REFRESH_MARGIN_MILLISECONDS } from './auth-constants';
 import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
-import { refreshTokens } from './oauth-client';
+import { refreshTokens, resourceOf } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 import type { SessionLock } from './session-lock';
 
@@ -26,7 +26,7 @@ export function hasEnvironmentToken({ environment }: { environment: NodeJS.Proce
 
 export function sessionFromEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): Session {
   return {
-    serverUrl: requiredVariable({ environment, variable: EnvironmentVariable.Url }),
+    serverUrl: resourceOf({ origin: new URL(requiredVariable({ environment, variable: EnvironmentVariable.Url })).origin }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }

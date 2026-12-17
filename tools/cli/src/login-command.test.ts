@@ -39,6 +39,15 @@ describe('login', () => {
     expect(lines.join('\n')).not.toContain('access-1');
   });
 
+  it('signs in against the origin when the address is the MCP address', async () => {
+    const server = createFakeAuthServer();
+    const keychain = createFakeKeychain();
+    const { opened, openBrowser } = browserThat({ server });
+    await runLogin({ url: `${ORIGIN}/mcp`, keychain, fetcher: server.fetcher, openBrowser, announce: () => undefined });
+    expect(new URL(opened[0] === undefined ? '' : opened[0]).origin).toBe(ORIGIN);
+    expect(keychain.items.get(HOST)).toMatchObject({ url: ORIGIN });
+  });
+
   it('ignores a callback with the wrong state and still completes with the right one', async () => {
     const server = createFakeAuthServer();
     const keychain = createFakeKeychain();
