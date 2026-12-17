@@ -1,55 +1,62 @@
-import { SEARCH_MAX_HITS, SEARCH_COMPACT_SEPARATOR } from './constants';
-import { SearchKind, type SearchOrder, type SearchStrategy } from './graph-enums';
-import type { SearchHit, SearchOutcome, SearchSource } from './search-sources';
+import { SEARCH_COMPACT_SEPARATOR } from './constants';
+import type { SearchOrder } from './graph-enums';
+import type { SearchHit } from './search-sources';
+import { isWindowHit, type SearchWindow, type WindowedOutcome, type WindowedSource } from './search-windows';
 import { Tool } from './tool';
 
 const WHITESPACE_PATTERN = /\s+/g;
 const SUPERSEDED_MARK = '[superseded]';
-
-type CompactHit = { source: SearchSource; hit: SearchHit };
+const LABEL_INDENT = '  ';
+const TEXT_INDENT = '    ';
+const LINE_BREAK = '\n';
 
 function locatorOf({ hit }: { hit: SearchHit }): string {
-  const kind = hit.isSuperseded ? `${hit.kind} ${SUPERSEDED_MARK}` : hit.kind;
-  if (hit.position === null || hit.kind !== SearchKind.Excerpt) return kind;
-  return `L${hit.position}`;
+  return hit.isSuperseded ? `${hit.kind} ${SUPERSEDED_MARK}` : hit.kind;
 }
 
 function oneLine({ text }: { text: string }): string {
   return text.replace(WHITESPACE_PATTERN, ' ').trim();
 }
 
-function titleOf({ source }: { source: SearchSource }): string {
+function headerOf({ source }: { source: WindowedSource }): string {
   const title = oneLine({ text: source.title });
-  if (source.supersededBy === null) return title;
-  return `${title} [superseded by ${source.supersededBy}]`;
+  const supersededTitle = source.supersededBy === null ? title : `${title} [superseded by ${source.supersededBy}]`;
+  return [source.sourceId, source.box, source.sourceDate, supersededTitle].join(SEARCH_COMPACT_SEPARATOR);
 }
 
-function lineOf({ source, hit, queries }: CompactHit & { queries: string[] }): string {
-  const matched = queries.length > 1 ? ` {${hit.matchedQueries.join('|')}}` : '';
+function matchedOf({ matchedQueries, queries }: { matchedQueries: string[]; queries: string[] }): string {
+  return queries.length > 1 ? ` {${matchedQueries.join('|')}}` : '';
+}
+
+function windowLinesOf({ window, queries }: { window: SearchWindow; queries: string[] }): string[] {
+  const label = `${LABEL_INDENT}@${window.start}-${window.end}${matchedOf({ matchedQueries: window.matchedQueries, queries })}`;
+  return [
+    label,
+    ...window.text
+      .trimEnd()
+      .split(LINE_BREAK)
+      .map((line) => `${TEXT_INDENT}${line}`),
+  ];
+}
+
+function hitLineOf({ hit, queries }: { hit: SearchHit; queries: string[] }): string {
   const snippet = oneLine({ text: hit.snippet });
-  const fields = [source.sourceId, source.box, source.sourceDate, titleOf({ source })];
-  return `${fields.join(SEARCH_COMPACT_SEPARATOR)}${SEARCH_COMPACT_SEPARATOR}${locatorOf({ hit })}: ${snippet}${matched}`;
+  return `${LABEL_INDENT}${locatorOf({ hit })}: ${snippet}${matchedOf({ matchedQueries: hit.matchedQueries, queries })}`;
 }
 
-function footerOf({
-  total,
-  shown,
-  totalSources,
-  shownSources,
-  strategy,
-  order,
-}: {
-  total: number;
-  shown: number;
-  totalSources: number;
-  shownSources: number;
-  strategy: SearchStrategy;
-  order: SearchOrder;
-}): string {
-  const omittedHits = total === shown ? '' : `, ${total - shown} not shown`;
-  const omittedSources = totalSources === shownSources ? '' : `, ${totalSources - shownSources} sources not shown`;
-  const omitted = `${omittedHits}${omittedSources}`;
-  return `-- ${total} hits in ${totalSources} sources (${strategy}, ${order}${omitted}). ${Tool.ReadSource}(sourceId, offset=position) reads around a line.`;
+function sourceLinesOf({ source, queries }: { source: WindowedSource; queries: string[] }): string[] {
+  const hitLines = source.hits.filter((hit) => !isWindowHit({ hit })).map((hit) => hitLineOf({ hit, queries }));
+  const windowLines = source.windows.flatMap((window) => windowLinesOf({ window, queries }));
+  return [headerOf({ source }), ...hitLines, ...windowLines];
+}
+
+function footerOf({ outcome, order }: { outcome: WindowedOutcome; order: SearchOrder }): string {
+  const sourcesLeftOut = outcome.totalSources - outcome.sources.length;
+  const omittedSources = sourcesLeftOut === 0 ? '' : `, ${sourcesLeftOut} sources not shown`;
+  const omittedWindows = outcome.windowsLeftOut === 0 ? '' : `, ${outcome.windowsLeftOut} passages not shown`;
+  const isTrimmed = sourcesLeftOut > 0 || outcome.windowsLeftOut > 0;
+  const remedy = isTrimmed ? ' A narrower query lists what was left out.' : '';
+  return `-- ${outcome.totalHits} hits in ${outcome.totalSources} sources (${outcome.strategy}, ${order}${omittedSources}${omittedWindows}). ${Tool.ReadSource}(sourceId, offset=start) reads the whole text from a passage.${remedy}`;
 }
 
 export function formatCompactSearch({
@@ -57,20 +64,10 @@ export function formatCompactSearch({
   queries,
   order,
 }: {
-  outcome: SearchOutcome;
+  outcome: WindowedOutcome;
   queries: string[];
   order: SearchOrder;
 }): string {
-  const hits = outcome.sources.flatMap((source) => source.hits.map((hit): CompactHit => ({ source, hit })));
-  const shown = hits.slice(0, SEARCH_MAX_HITS);
-  const lines = shown.map(({ source, hit }) => lineOf({ source, hit, queries }));
-  const footer = footerOf({
-    total: outcome.totalHits,
-    shown: shown.length,
-    totalSources: outcome.totalSources,
-    shownSources: new Set(shown.map(({ source }) => source.sourceId)).size,
-    strategy: outcome.strategy,
-    order,
-  });
-  return [...lines, footer].join('\n');
+  const lines = outcome.sources.flatMap((source) => sourceLinesOf({ source, queries }));
+  return [...lines, footerOf({ outcome, order })].join(LINE_BREAK);
 }

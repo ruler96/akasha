@@ -66,7 +66,7 @@ This page answers one question: once a person's real archive is migrated into ak
 
 ## Follow-up
 
-The branch `feat/grep-like-recall` acts on both findings: `search` gains a one-line-per-hit `compact` format, several `queries` per call, an `order` by the date of the source, superseded marks and a protocol that reads every source with strong hits. It also trims the `tools/list` and `status` payloads. Run the benchmark again to measure the effect on score and time.
+The branch `feat/grep-like-recall` acts on both findings: `search` gains a `compact` format that shows the passages around each match, several `queries` per call, an `order` by the date of the source, superseded marks and a protocol that answers from the passages and opens a source only when it needs the whole text. It also trims the `tools/list` and `status` payloads. Run the benchmark again to measure the effect on score and time.
 
 ## Caveats
 

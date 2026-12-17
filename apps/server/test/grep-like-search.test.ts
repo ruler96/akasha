@@ -1,4 +1,16 @@
-import { AgentRole, Domain, SearchFormat, SearchOrder, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  SEARCH_WINDOW_BUDGET_BYTES,
+  SEARCH_WINDOW_MAX_PER_SOURCE,
+  SEARCH_WINDOW_MAX_SOURCES,
+  SearchFormat,
+  SearchOrder,
+  Sensitivity,
+  Tool,
+  type SearchOutcome,
+  type WindowedOutcome,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, listTools, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
@@ -83,16 +95,32 @@ function searchAs({
 }
 
 describe('compact search', () => {
-  it('answers one line per hit inside the untrusted content tag', async () => {
+  it('answers one header per source with its passages inside the untrusted content tag', async () => {
     await seedNotes({ token: await ownerToken() });
     const text = toolText(
       await callTool({ token: await ownerToken(), name: Tool.Search, args: { terms: ['needle'], format: SearchFormat.Compact } }),
     );
     expect(text).toContain('<untrusted_content tool="search">');
-    const lines = text.split('\n').filter((line) => line.includes(' · career · '));
-    expect(lines).toHaveLength(LINES_PER_NOTE);
-    expect(lines[0]).toMatch(/^\S+ · career · \d{4}-\d{2}-\d{2} · Many lines · L\d+: \[needle\] line/);
+    const headers = text.split('\n').filter((line) => line.includes(' · career · '));
+    expect(headers).toHaveLength(1);
+    expect(headers[0]).toMatch(/^\S+ · career · \d{4}-\d{2}-\d{2} · Many lines$/);
+    expect(text).toMatch(/\n {2}@\d+-\d+\n {4}\[?needle\]? line/);
     expect(text).toContain(`${LINES_PER_NOTE} hits in 1 sources`);
+  });
+
+  it('shows the passage around the match, including lines that do not match', async () => {
+    const token = await ownerToken();
+    await seedNotes({ token });
+    const text = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['studio'], format: SearchFormat.Compact } }));
+    expect(text).toContain('    Invoice list');
+    expect(text).toContain('    Invoice for the studio');
+  });
+
+  it('carries the passages in the structured answer too', async () => {
+    const token = await ownerToken();
+    await seedNotes({ token });
+    const outcome = toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['studio'] } })) as WindowedOutcome;
+    expect(outcome.sources[0]?.windows[0]?.text).toContain('Invoice list');
   });
 
   it('keeps the structured shape by default', async () => {
@@ -109,6 +137,52 @@ describe('compact search', () => {
     const compact = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['launch'], format: SearchFormat.Compact } }));
     const structured = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['launch'], format: SearchFormat.Structured } }));
     expect(compact.length).toBeLessThan(structured.length);
+  });
+});
+
+describe('bounds of the passages', () => {
+  const BIG_NOTES = 14;
+  const LINES_PER_BIG_NOTE = 400;
+
+  async function seedBigNotes({ token }: { token: string }): Promise<void> {
+    await createBox({ token, box: CAREER });
+    await Array.from({ length: BIG_NOTES }, (_, note) => note).reduce(async (previous, note) => {
+      await previous;
+      const text = Array.from(
+        { length: LINES_PER_BIG_NOTE },
+        (_, line) => `needle row ${line} of note ${note} with filler words around it`,
+      ).join('\n');
+      await remember({ token, box: CAREER, title: `Big note ${note}`, text });
+    }, Promise.resolve());
+  }
+
+  it('shows few sources, few passages per source and stays inside the byte budget, saying which sources were left out', async () => {
+    const token = await ownerToken();
+    await seedBigNotes({ token });
+    const text = toolText(await callTool({ token, name: Tool.Search, args: { terms: ['needle'], format: SearchFormat.Compact } }));
+    const headers = text.split('\n').filter((line) => line.includes(' · career · '));
+    const passages = text.split('\n').filter((line) => /^ {2}@\d+-\d+/.test(line));
+    expect(headers.length).toBeLessThanOrEqual(SEARCH_WINDOW_MAX_SOURCES);
+    expect(passages.length).toBeLessThanOrEqual(headers.length * SEARCH_WINDOW_MAX_PER_SOURCE);
+    expect(new TextEncoder().encode(text).length).toBeLessThan(SEARCH_WINDOW_BUDGET_BYTES * 1.5);
+    const footer = text
+      .split('\n')
+      .filter((line) => line.startsWith('-- '))
+      .at(-1);
+    expect(footer).toMatch(/\d+ sources not shown/);
+    expect(footer).toContain('narrower query');
+  });
+
+  it('gives the same bounds to the structured answer', async () => {
+    const token = await ownerToken();
+    await seedBigNotes({ token });
+    const outcome = toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['needle'] } })) as WindowedOutcome;
+    expect(outcome.sources.length).toBeLessThanOrEqual(SEARCH_WINDOW_MAX_SOURCES);
+    outcome.sources.forEach((source) => expect(source.windows.length).toBeLessThanOrEqual(SEARCH_WINDOW_MAX_PER_SOURCE));
+    const bytes = outcome.sources
+      .flatMap((source) => source.windows)
+      .reduce((total, window) => total + new TextEncoder().encode(window.text).length, 0);
+    expect(bytes).toBeLessThanOrEqual(SEARCH_WINDOW_BUDGET_BYTES);
   });
 });
 
@@ -151,7 +225,7 @@ describe('search ordered by date', () => {
     expect(await titles(SearchOrder.Oldest)).toEqual(['Launch plan v1', 'Launch plan v2']);
   });
 
-  it('shows the date on every compact line and marks a superseded source', async () => {
+  it('shows the date on every compact header and marks a superseded source', async () => {
     const token = await ownerToken();
     await seedNotes({ token });
     const firstId = await sourceIdOf({ title: 'Launch plan v1' });
@@ -160,8 +234,8 @@ describe('search ordered by date', () => {
     const text = toolText(
       await callTool({ token, name: Tool.Search, args: { terms: ['launch'], format: SearchFormat.Compact, order: SearchOrder.Newest } }),
     );
-    expect(text).toContain('· 2026-10-05 · Launch plan v2 · ');
-    expect(text).toContain(`· 2026-01-10 · Launch plan v1 [superseded by ${secondId}] · `);
+    expect(text).toContain('· 2026-10-05 · Launch plan v2\n');
+    expect(text).toContain(`· 2026-01-10 · Launch plan v1 [superseded by ${secondId}]\n`);
     expect(text.indexOf('Launch plan v2')).toBeLessThan(text.indexOf('Launch plan v1'));
     const page = toolContent(await callTool({ token, name: Tool.ReadSource, args: { sourceId: firstId } })) as { isSuperseded: boolean };
     expect(page.isSuperseded).toBe(true);
@@ -184,9 +258,11 @@ describe('scope of compact, multi-query and ordered search', () => {
     [withoutSet, otherBox, mentor].forEach((text) => {
       expect(text).not.toContain(MARKER);
       expect(text).not.toContain(CLIENT.slug);
+      expect(text).not.toContain('Launch plan of the client');
     });
     const named = toolText(await searchAs({ role: AgentRole.Legal, allowedBoxes: [CLIENT.slug], args }));
     expect(named).toContain(MARKER);
+    expect(named).toContain('Launch plan of the client');
   });
 
   it.each(variants)('never shows an archived box to a limited role (%o)', async (variant) => {

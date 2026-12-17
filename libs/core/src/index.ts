@@ -28,6 +28,7 @@ export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS 
 export * from './role-queries';
 export * from './search-compact';
 export * from './search-sources';
+export * from './search-windows';
 export * from './source-page';
 export { segmentsOf, type Excerpt } from './segments';
 export * from './sensitivity-rank';
