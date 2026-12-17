@@ -3,6 +3,7 @@ import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
 import type { ConnectionCapability } from './connection-capability';
+import type { VerificationFlight } from './context';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
@@ -14,6 +15,8 @@ import { nowInstant } from './time';
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
+  private readonly verificationFlight: VerificationFlight = { isRunning: false };
+
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
@@ -50,6 +53,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
+            verificationFlight: this.verificationFlight,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

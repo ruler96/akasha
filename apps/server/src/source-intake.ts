@@ -9,6 +9,8 @@ import {
   SENSITIVITY_ORDER,
   sourceByHashStatement,
   sourceMediaStatements,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
   supersedeSourceStatements,
   verifierDivergences,
   verifyWithJev,
@@ -68,7 +70,7 @@ function fittingBoxMessage({ box, sensitivity, fitting }: { box: BoxRecord; sens
   return `${reason}; use box ${fitting.slug}`;
 }
 
-// NB ADR 0010: remember and import_sources share this one intake; Jev reads the text only when the caller asks and the box is not restricted.
+// NB ADR 0010: remember and import_sources share this one intake; Jev reads the text of any box, restricted included, when the caller asks.
 export async function ingestSource({
   context,
   tool,
@@ -116,11 +118,10 @@ export async function ingestSource({
   const contentHash = contentHashOf({ text });
   const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
   if (duplicate !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicate.id };
-  const isVerified = shouldVerify && box.restricted === DATABASE_FALSE;
-  const decision = isVerified ? await verifyWithJev({ text, key: context.typesafeKey, language: context.jevLanguage }) : null;
+  const decision = shouldVerify ? await verifyWithJev({ text, key: context.typesafeKey, language: context.jevLanguage }) : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
-  const verifierFlags = isVerified ? verifierDivergences({ decision, domain, sensitivity }) : [];
+  const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
   const sourceId = crypto.randomUUID();
   const at = nowInstant();
   const classified =
@@ -152,6 +153,8 @@ export async function ingestSource({
       originalDate: provenance === null ? null : provenance.originalDate,
       externalReference: provenance === null ? null : provenance.externalReference,
     }),
+    ...(shouldVerify ? [sourceVerificationRequestedStatement({ sourceId, at })] : []),
+    ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId, at })]),
     ...classified.statements,
     ...(provenance === null ? [] : sourceMediaStatements({ sourceId, sha256s: provenance.media })),
     auditStatement({

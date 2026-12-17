@@ -93,7 +93,6 @@ const ITEMS = [
     title: 'Vault note',
     text: 'Holding company paperwork, nothing else',
     model: 'importer-test',
-    verify: true,
     url: 'https://example.com/vault',
   },
   {

@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import { Command, VERIFY_USAGE } from './constants';
+import { createFakeVerifyServer } from './fake-verify-server';
+import { withRateLimitRetry } from './retry-fetcher';
+import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
+
+const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
+
+describe('verify command line', () => {
+  it('takes a box and an optional dry run', () => {
+    expect(parseVerifyCommandLine({ argv: [Command.Verify, '--box', 'work-vault', '--dry-run'] })).toEqual({
+      boxSlug: 'work-vault',
+      dryRun: true,
+      includeUnrecorded: false,
+    });
+    expect(parseVerifyCommandLine({ argv: [Command.Verify, '--box', 'work-vault'] })).toEqual({
+      boxSlug: 'work-vault',
+      dryRun: false,
+      includeUnrecorded: false,
+    });
+  });
+
+  it('includes unrecorded sources only when asked', () => {
+    expect(parseVerifyCommandLine({ argv: [Command.Verify, '--box', 'work-vault', '--include-unrecorded'] })).toMatchObject({
+      includeUnrecorded: true,
+    });
+  });
+
+  it('refuses a missing box and another command', () => {
+    expect(() => parseVerifyCommandLine({ argv: [Command.Verify] })).toThrow(VERIFY_USAGE);
+    expect(() => parseVerifyCommandLine({ argv: [Command.Import, '--box', 'x'] })).toThrow(VERIFY_USAGE);
+  });
+});
+
+describe('runVerify', () => {
+  it('loops by cursor until the server has nothing left and sums the pages', async () => {
+    const server = createFakeVerifyServer({
+      pages: [
+        { sources: 20, nextCursor: 'cursor-1' },
+        { sources: 20, nextCursor: 'cursor-2' },
+        { sources: 5, nextCursor: null },
+      ],
+    });
+    const report = await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: false,
+      includeUnrecorded: false,
+      progress: () => undefined,
+    });
+    expect(report).toMatchObject({ pages: 3, sources: 45, verified: 45, unavailable: 0 });
+    expect(server.requests.map((request) => request.cursor)).toEqual([null, 'cursor-1', 'cursor-2']);
+    expect(server.requests.every((request) => request.boxSlug === 'work-vault' && request.dryRun === false)).toBe(true);
+    expect(server.requests.every((request) => request.includeUnrecorded === false)).toBe(true);
+  });
+
+  it('sends includeUnrecorded when asked', async () => {
+    const server = createFakeVerifyServer({ pages: [{ sources: 1, nextCursor: null }] });
+    await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: false,
+      includeUnrecorded: true,
+      progress: () => undefined,
+    });
+    expect(server.requests.map((request) => request.includeUnrecorded)).toEqual([true]);
+  });
+
+  it('a dry run sends dryRun and sums the estimated cost', async () => {
+    const server = createFakeVerifyServer({
+      pages: [
+        { sources: 20, nextCursor: 'cursor-1' },
+        { sources: 3, nextCursor: null },
+      ],
+    });
+    const report = await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: true,
+      includeUnrecorded: false,
+      progress: () => undefined,
+    });
+    expect(server.requests.every((request) => request.dryRun)).toBe(true);
+    expect(report).toMatchObject({ sources: 23, verified: 0 });
+    expect(report.estimatedUsd).toBeCloseTo(23 * 0.001, 10);
+    expect(verifyReportLines({ report, dryRun: true })[0]).toContain('23 sources');
+  });
+
+  it('waits out HTTP 429 and finishes', async () => {
+    const server = createFakeVerifyServer({ pages: [{ sources: 2, nextCursor: null }], rateLimitedCalls: 2 });
+    const pauses: number[] = [];
+    const fetcher = withRateLimitRetry({
+      fetcher: server.fetcher,
+      pause: async ({ milliseconds }) => {
+        pauses.push(milliseconds);
+      },
+    });
+    const report = await runVerify({
+      session: SESSION,
+      fetcher,
+      boxSlug: 'work-vault',
+      dryRun: false,
+      includeUnrecorded: false,
+      progress: () => undefined,
+    });
+    expect(report).toMatchObject({ pages: 1, verified: 2 });
+    expect(pauses).toHaveLength(2);
+  });
+});
