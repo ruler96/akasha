@@ -29,7 +29,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
   }
 
-  serveMcp({
+  async serveMcp({
     request,
     grant,
     account,
@@ -56,6 +56,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         }),
       { route: RESOURCE_ROUTE },
     );
-    return handler.fetch(request);
+    const response = await handler.fetch(request);
+    return new Response(await response.arrayBuffer(), response);
   }
 }

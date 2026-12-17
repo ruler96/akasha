@@ -20,6 +20,7 @@ One section per area, rows in date order.
 | ---------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | 2026-12-16 | A Durable Object fails its first call with SQLITE_AUTH when its schema is versioned by a PRAGMA | [2026-12-16-durable-object-sqlite-refuses-pragma-user-version.md](2026-12-16-durable-object-sqlite-refuses-pragma-user-version.md) | 2026-12-16     |
 | 2026-12-16 | Durable Object SQLite fails a six-term UNION with "too many terms in compound SELECT" | [2026-12-16-durable-object-sqlite-limits-a-compound-select-to-five-terms.md](2026-12-16-durable-object-sqlite-limits-a-compound-select-to-five-terms.md) | 2026-12-16 |
+| 2026-12-17 | A stub passed over Durable Object RPC is disposed when the call returns, so a streamed response outlives it | [2026-12-17-a-stub-passed-over-durable-object-rpc-is-disposed-when-the-call-returns.md](2026-12-17-a-stub-passed-over-durable-object-rpc-is-disposed-when-the-call-returns.md) | 2026-12-17 |
 
 ### testing
 
