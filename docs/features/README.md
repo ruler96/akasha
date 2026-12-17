@@ -24,3 +24,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 
 | Feature | Delivers | Status |
 | ------- | -------- | ------ |
+| [End-to-end flows](end-to-end-flows/spec.md) | `pnpm e2e`: the owner-facing flows in a real browser, passkey and CLI against a throwaway server | Shipped 2026-12-17 |

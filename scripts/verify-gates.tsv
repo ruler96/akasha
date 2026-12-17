@@ -21,6 +21,7 @@ plugins/*	product	unit	libs/core
 .env.example	product	unit	apps/server
 apps/*	product	typecheck unit
 libs/*	product	typecheck unit
+tools/e2e/*	product	typecheck
 tools/*	product	typecheck unit
 .agents/hooks/*	tooling	hooks
 .agents/*	tooling	hooks

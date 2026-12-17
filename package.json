@@ -14,6 +14,7 @@
   "scripts": {
     "verify": "bash scripts/verify.sh",
     "test": "pnpm -r test",
+    "e2e": "pnpm --filter @akasha/e2e e2e",
     "test:hooks": "bash .agents/hooks/hooks.test.sh",
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
