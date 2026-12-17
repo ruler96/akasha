@@ -1,5 +1,13 @@
+import { Tool } from '@akasha/core';
 import { z } from 'zod';
-import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from './auth-constants';
+import {
+  BATCH_REQUEST_TIMEOUT_MILLISECONDS,
+  REQUEST_TIMEOUT_MILLISECONDS,
+  TAG_LINE_END,
+  UNTRUSTED_CLOSING_TAG,
+  UNTRUSTED_NOTICE,
+  UNTRUSTED_OPENING_TAG,
+} from './auth-constants';
 import { EVENT_DATA_PREFIX, EVENT_STREAM_TYPE, HTTP_UNAUTHORIZED, LINE_SEPARATOR, MCP_ACCEPT_HEADER } from './constants';
 import { requestSignal } from './request-signal';
 import type { Session } from './session';
@@ -13,6 +21,8 @@ export class AuthenticationExpiredError extends Error {
     );
   }
 }
+
+const BATCH_TOOLS: string[] = [Tool.ImportSources, Tool.RestoreRecords, Tool.ExportRecords];
 
 const protocolResponseSchema = z.object({
   result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })).min(1) }),
@@ -54,7 +64,9 @@ export async function callToolText({
   const response = await fetcher(session.serverUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
-    signal: requestSignal(),
+    signal: requestSignal({
+      timeoutMilliseconds: BATCH_TOOLS.includes(name) ? BATCH_REQUEST_TIMEOUT_MILLISECONDS : REQUEST_TIMEOUT_MILLISECONDS,
+    }),
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
   });
   assertAnswered({ response });

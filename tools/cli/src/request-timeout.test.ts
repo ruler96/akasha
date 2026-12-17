@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { REQUEST_TIMEOUT_MILLISECONDS, SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
+import { Tool } from '@akasha/core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
 import { refreshTokens, registerClient } from './oauth-client';
 import { callToolText, type Fetcher } from './protocol-client';
 
@@ -18,6 +19,10 @@ function capturingFetcher({ signals }: { signals: (AbortSignal | null | undefine
   };
 }
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('request timeouts', () => {
   it('end before the session lock can be taken over', () => {
     expect(REQUEST_TIMEOUT_MILLISECONDS).toBeLessThan(SESSION_LOCK_STALE_MILLISECONDS);
@@ -34,5 +39,27 @@ describe('request timeouts', () => {
       expect(signal).toBeInstanceOf(AbortSignal);
       expect(signal?.aborted).toBe(false);
     });
+  });
+
+  it('keeps the batch tools bounded but longer than a normal call', () => {
+    expect(BATCH_REQUEST_TIMEOUT_MILLISECONDS).toBeGreaterThan(REQUEST_TIMEOUT_MILLISECONDS);
+    expect(Number.isFinite(BATCH_REQUEST_TIMEOUT_MILLISECONDS)).toBe(true);
+  });
+
+  it.each([
+    { name: Tool.ImportSources, expected: BATCH_REQUEST_TIMEOUT_MILLISECONDS },
+    { name: Tool.RestoreRecords, expected: BATCH_REQUEST_TIMEOUT_MILLISECONDS },
+    { name: Tool.ExportRecords, expected: BATCH_REQUEST_TIMEOUT_MILLISECONDS },
+    { name: Tool.Status, expected: REQUEST_TIMEOUT_MILLISECONDS },
+    { name: Tool.Search, expected: REQUEST_TIMEOUT_MILLISECONDS },
+  ])('gives $name a timeout of $expected milliseconds', async ({ name, expected }) => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await callToolText({
+      session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' },
+      fetcher: capturingFetcher({ signals: [] }),
+      name,
+      toolArguments: {},
+    });
+    expect(timeout).toHaveBeenCalledWith(expected);
   });
 });
