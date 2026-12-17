@@ -1,4 +1,4 @@
-import type { ConnectionBoxSelection } from '@akasha/core';
+import { ConnectionBoxMode, type ConnectionBoxSelection } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { createApproval, findSelection, saveSelection } from './connection-selection';
@@ -20,6 +20,12 @@ function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | n
   return selection.boxes;
 }
 
+function isWidening({ stored, selection }: { stored: ConnectionBoxSelection | null; selection: ConnectionBoxSelection }): boolean {
+  if (stored === null || stored.mode === ConnectionBoxMode.All) return false;
+  if (selection.mode === ConnectionBoxMode.All) return true;
+  return selection.boxes.some((slug) => !stored.boxes.includes(slug));
+}
+
 // NB ADR 0009: the only way a tool reads or writes the box selection of a connection; owner and grant are fixed at construction from the verified token, so a tool cannot name another connection.
 export class ConnectionCapability extends RpcTarget {
   readonly #context: ConnectionContext;
@@ -33,11 +39,21 @@ export class ConnectionCapability extends RpcTarget {
     return findSelection({ directory: this.#context.directory, grantId: this.#context.grantId });
   }
 
-  async select({ selection, hiddenBoxes }: { selection: ConnectionBoxSelection; hiddenBoxes: string[] }): Promise<SelectionResult> {
+  async select({
+    selection,
+    hiddenBoxes,
+    isOwner,
+  }: {
+    selection: ConnectionBoxSelection;
+    hiddenBoxes: string[];
+    isOwner: boolean;
+  }): Promise<SelectionResult> {
     const { directory, grantId, ownerId } = this.#context;
-    const grantedBoxes = boxesOfSelection({ selection: await this.selection() });
-    const boxesNeedingApproval = hiddenBoxes.filter((slug) => !grantedBoxes.includes(slug));
-    if (boxesNeedingApproval.length === 0) {
+    const stored = await this.selection();
+    const grantedBoxes = boxesOfSelection({ selection: stored });
+    const isOwnerWidening = isOwner && isWidening({ stored, selection });
+    const boxesNeedingApproval = (isOwnerWidening ? selection.boxes : hiddenBoxes).filter((slug) => !grantedBoxes.includes(slug));
+    if (!isOwnerWidening && boxesNeedingApproval.length === 0) {
       await saveSelection({ directory, grantId, ownerId, selection, at: nowInstant() });
       return { outcome: SelectionOutcome.Stored };
     }

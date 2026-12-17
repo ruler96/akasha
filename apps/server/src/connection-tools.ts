@@ -69,7 +69,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     Tool.SetConnectionBoxes,
     {
       description:
-        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Any box that is not plainly available to this connection stores nothing and returns an approval link the user must open.',
+        'Records which boxes this connection may reach: mode all (every non-restricted box the role allows) or mode selected with the box slugs. Call it once the user answers the box question, and again whenever the user asks to change this connection access. Any box that is not plainly available to this connection, and any widening of an owner selection, stores nothing and returns an approval link the user must open.',
       inputSchema: z.object({
         mode: z.enum(ConnectionBoxMode),
         boxes: z.array(boxSlugSchema).max(CONNECTION_BOXES_MAX_COUNT).optional(),
@@ -91,7 +91,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
       const openSlugs = found.filter((box) => isOwner || box.restricted !== DATABASE_TRUE).map((box) => box.slug);
       const hiddenBoxes = slugs.filter((slug) => !openSlugs.includes(slug));
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
-      const result = await connection.select({ selection, hiddenBoxes });
+      const result = await connection.select({ selection, hiddenBoxes, isOwner });
       if (result.outcome === SelectionOutcome.ApprovalRequired) {
         return simpleResult({
           content: {

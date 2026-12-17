@@ -5,7 +5,7 @@ import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPORT_PAGE_BYTE_BUDGET } from './constants';
 import type { RoleContext } from './context';
-import { simpleResult } from './envelope';
+import { resultWithSource } from './envelope';
 
 export function registerOwnerExportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
   const { database, scope } = context;
@@ -30,7 +30,7 @@ export function registerOwnerExportTools({ server, context }: { server: McpServe
         byteBudget: EXPORT_PAGE_BYTE_BUDGET,
       });
       await recordRead({ context, tool: Tool.ExportRecords, count: page.records.length });
-      return simpleResult({ content: page });
+      return resultWithSource({ tool: Tool.ExportRecords, content: page });
     },
   );
 }

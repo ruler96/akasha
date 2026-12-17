@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from './auth-constants';
 import { EVENT_DATA_PREFIX, EVENT_STREAM_TYPE, HTTP_UNAUTHORIZED, LINE_SEPARATOR, MCP_ACCEPT_HEADER } from './constants';
 import type { Session } from './session';
 
@@ -29,6 +30,13 @@ async function protocolBodyOf({ response }: { response: Response }): Promise<unk
   const dataLine = text.split(LINE_SEPARATOR).find((line) => line.startsWith(EVENT_DATA_PREFIX));
   if (dataLine === undefined) throw new Error('Server answered with an event stream without data');
   return JSON.parse(dataLine.slice(EVENT_DATA_PREFIX.length));
+}
+
+export function untrustedContentOf({ text }: { text: string }): string {
+  const opening = text.indexOf(UNTRUSTED_OPENING_TAG);
+  if (opening < 0) throw new Error('Server answered without its content block');
+  const start = text.indexOf(TAG_LINE_END, opening) + TAG_LINE_END.length;
+  return text.slice(start, text.lastIndexOf(UNTRUSTED_CLOSING_TAG));
 }
 
 export async function callToolText({
@@ -69,5 +77,6 @@ export async function callTool<Schema extends z.ZodType>({
   answer: Schema;
 }): Promise<z.infer<Schema>> {
   const text = await callToolText({ session, fetcher, name, toolArguments });
-  return answer.parse(JSON.parse(text));
+  const content = text.startsWith(UNTRUSTED_NOTICE) ? untrustedContentOf({ text }) : text;
+  return answer.parse(JSON.parse(content));
 }

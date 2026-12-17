@@ -1,4 +1,5 @@
-import { Domain, EntityKind, ExportRecordKind, MediaType, RelationKind, Sensitivity } from '@akasha/core';
+import { Domain, EntityKind, ExportRecordKind, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from './auth-constants';
 import type { Fetcher } from './protocol-client';
 import type { ExportedRecord } from './records';
 
@@ -181,7 +182,11 @@ export function createFakeServer({
       nextCursor: end >= records.length ? null : String(end),
       counts: cursor === null ? countsOf({ records: announced }) : null,
     };
-    const result = { content: [{ type: 'text', text: JSON.stringify(page) }] };
+    const wrapped = [
+      UNTRUSTED_NOTICE,
+      `${UNTRUSTED_OPENING_TAG} tool="${Tool.ExportRecords}"${TAG_LINE_END}${JSON.stringify(page)}\n${UNTRUSTED_CLOSING_TAG}`,
+    ].join('\n');
+    const result = { content: [{ type: 'text', text: wrapped }] };
     return new Response(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: 1, result })}\n\n`, {
       headers: { 'content-type': 'text/event-stream' },
     });

@@ -1,7 +1,6 @@
 import { Tool } from '@akasha/core';
 import { z } from 'zod';
-import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_OPENING_TAG } from './auth-constants';
-import { callToolText, type Fetcher } from './protocol-client';
+import { callToolText, untrustedContentOf, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
 const statusSchema = z.object({
@@ -13,13 +12,6 @@ const statusSchema = z.object({
 });
 
 export type Whoami = z.infer<typeof statusSchema>;
-
-function untrustedContentOf({ text }: { text: string }): string {
-  const opening = text.indexOf(UNTRUSTED_OPENING_TAG);
-  if (opening < 0) throw new Error('Server answered the status without its content block');
-  const start = text.indexOf(TAG_LINE_END, opening) + TAG_LINE_END.length;
-  return text.slice(start, text.lastIndexOf(UNTRUSTED_CLOSING_TAG));
-}
 
 export async function fetchWhoami({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<Whoami> {
   const text = await callToolText({ session, fetcher, name: Tool.Status, toolArguments: {} });

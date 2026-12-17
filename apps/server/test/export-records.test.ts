@@ -1,7 +1,8 @@
 import { AgentRole, Domain, ExportRecordKind, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
+import { UNTRUSTED_NOTICE } from '../src/constants';
 import { queryBrain } from './brain';
-import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
+import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
 import { exportEverything, exportPageOf } from './export-everything';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -35,6 +36,11 @@ describe('export_records', () => {
       const response = await callProtocol({ token, method: 'tools/call', params: { name: Tool.ExportRecords, arguments: {} } });
       expect(await response.text()).toContain('not found');
     }
+  });
+
+  it('wraps the stored text as untrusted content like every other reader', async () => {
+    const response = await callTool({ token: await ownerToken(), name: Tool.ExportRecords, args: {} });
+    expect(toolText(response).startsWith(UNTRUSTED_NOTICE)).toBe(true);
   });
 
   it('returns every table of the seeded brain with the totals on the first page', async () => {

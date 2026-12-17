@@ -1,10 +1,8 @@
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, Sensitivity, Tool } from '@akasha/core';
-import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../src/constants';
 import {
-  browserHeaders,
   callProtocol,
   callTool,
   fetchFromNewAddress,
@@ -13,15 +11,14 @@ import {
   ORIGIN_ADDRESS,
   readProtocolBody,
   refreshToken,
-  RELYING_PARTY_ID,
   toolContent,
   toolError,
   type IssuedToken,
   type ProtocolResponse,
 } from './client';
+import { approvalOptions, approvalRoute, approve, postApproval, submitApproval } from './approval-client';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
-import type { AuthenticatorFlaws } from './software-authenticator';
 
 type BoxView = { slug: string; restricted: boolean };
 type Setup = { state: ConnectionBoxState; boxes: BoxView[]; selection: { mode: string; boxes: string[] } | null; how_to_change: string };
@@ -108,56 +105,6 @@ async function requestApproval({ token, boxes }: { token: string; boxes: string[
 
 function withoutNonce(html: string): string {
   return html.replaceAll(/nonce="[^"]+"/g, 'nonce=""');
-}
-
-function approvalRoute({ id, step }: { id: string; step: string }): string {
-  return `${ORIGIN_ADDRESS}${APPROVAL_ROUTE_PREFIX}${id}${step}`;
-}
-
-function postApproval({
-  id,
-  step,
-  body,
-  origin = ORIGIN_ADDRESS,
-}: {
-  id: string;
-  step: string;
-  body: unknown;
-  origin?: string;
-}): Promise<Response> {
-  return SELF.fetch(approvalRoute({ id, step }), { method: 'POST', headers: browserHeaders({ origin }), body: JSON.stringify(body) });
-}
-
-async function approvalOptions({ id }: { id: string }): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  const response = await postApproval({ id, step: '/options', body: {} });
-  expect(response.status).toBe(200);
-  return response.json<PublicKeyCredentialRequestOptionsJSON>();
-}
-
-async function submitApproval({
-  id,
-  owner,
-  options,
-  flaws = {},
-  origin = ORIGIN_ADDRESS,
-}: {
-  id: string;
-  owner: TestOwner;
-  options: PublicKeyCredentialRequestOptionsJSON;
-  flaws?: AuthenticatorFlaws;
-  origin?: string;
-}): Promise<Response> {
-  const response = await owner.authenticator.assert({
-    challenge: options.challenge,
-    relyingPartyId: RELYING_PARTY_ID,
-    origin: ORIGIN_ADDRESS,
-    flaws,
-  });
-  return postApproval({ id, step: '/verify', body: { response }, origin });
-}
-
-async function approve({ id, owner }: { id: string; owner: TestOwner }): Promise<Response> {
-  return submitApproval({ id, owner, options: await approvalOptions({ id }) });
 }
 
 function setupOf({ token }: { token: string }): Promise<Setup> {
