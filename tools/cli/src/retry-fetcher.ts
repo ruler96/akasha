@@ -50,6 +50,7 @@ function delayOf({
 }
 
 export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Math.random, clock = Date.now }: RetryOptions): Fetcher {
+  let sharedPause: Promise<unknown> = Promise.resolve();
   async function attempt({
     input,
     init,
@@ -59,10 +60,12 @@ export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Mat
     init: TimedRequestInit | undefined;
     retries: number;
   }): Promise<Response> {
+    await sharedPause;
     const response = await fetcher(input, freshTimeoutOf({ init }));
     if (response.status !== HTTP_TOO_MANY_REQUESTS || retries >= RATE_LIMIT_MAX_RETRIES) return response;
     await response.arrayBuffer();
-    await pause({ milliseconds: delayOf({ response, retries, jitter, clock }) });
+    sharedPause = Promise.all([sharedPause, pause({ milliseconds: delayOf({ response, retries, jitter, clock }) })]);
+    await sharedPause;
     return attempt({ input, init, retries: retries + 1 });
   }
   return (input, init) => attempt({ input, init, retries: 0 });

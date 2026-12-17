@@ -12,12 +12,14 @@ import {
   HTTP_UNPROCESSABLE,
   JSON_CONTENT_TYPE,
   MEDIA_DIRECTORY,
+  MEDIA_DOWNLOAD_CONCURRENCY,
   MEDIA_ROUTE_SEGMENT,
   UPLOADS_SEGMENT,
 } from './constants';
 import { assertAnswered, type Fetcher } from './protocol-client';
 import { recordsOfKind, type ExportedRecord } from './records';
 import type { Session } from './session';
+import { runWorkerPool } from './worker-pool';
 
 export type MediaFile = { sha256: string; mime: string; path: string };
 
@@ -170,8 +172,10 @@ export async function downloadExportMedia({
   const target = join(directory, MEDIA_DIRECTORY);
   await mkdir(target, { recursive: true, mode: DIRECTORY_MODE });
   await chmod(target, DIRECTORY_MODE);
-  await Promise.all(
-    hashes.map(async (sha256) => {
+  await runWorkerPool({
+    items: hashes,
+    size: MEDIA_DOWNLOAD_CONCURRENCY,
+    work: async (sha256) => {
       const response = await fetcher(mediaAddress({ session, sha256 }), { headers: authorization({ session }) });
       assertAnswered({ response });
       const bytes = Buffer.from(await response.arrayBuffer());
@@ -180,6 +184,6 @@ export async function downloadExportMedia({
       const file = join(target, sha256);
       await writeFile(file, bytes, { mode: FILE_MODE });
       await chmod(file, FILE_MODE);
-    }),
-  );
+    },
+  });
 }
