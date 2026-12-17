@@ -31,6 +31,7 @@ export enum SearchKind {
 
 export enum SearchStrategy {
   AllTerms = 'all_terms',
+  PassageTerms = 'passage_terms',
   AnyTermPrefix = 'any_term_prefix',
 }
 

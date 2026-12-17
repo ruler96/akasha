@@ -1,4 +1,15 @@
-import { AgentRole, Domain, SearchStrategy, Sensitivity, Tool, type SearchOutcome, type SourcePage } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  READ_SOURCES_MAX_COUNT,
+  SearchStrategy,
+  Sensitivity,
+  Tool,
+  type SearchOutcome,
+  type SourcePage,
+  type SourcePassages,
+  type SourceReading,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_NOT_FOUND_MESSAGE } from '../src/constants';
 import { queryBrain, withBrain } from './brain';
@@ -12,6 +23,10 @@ const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work
 const CAREER_TEXT = 'Budget memo for the roadmap\nPending: send the roadmap to Marta\nPending: book the review room';
 const CLIENT_TEXT = 'Alpha kickoff memo\nPending: renew the alpha contract';
 const SMALL_PAGE = 30;
+const PAGE_CHARACTERS = 20_000;
+const LONG_TEXT = Array.from({ length: 800 }, (_, index) =>
+  index === 700 ? 'The vendor contract renews on the first of March' : `Filler line number ${index} about nothing`,
+).join('\n');
 
 async function ownerToken(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
@@ -155,6 +170,168 @@ describe('read_source', () => {
     ]);
     const everything = JSON.stringify(await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] }));
     expect(everything).not.toContain(SOURCES.rafaelWork.id);
+  });
+});
+
+type ReadingResponse = { terms: string[]; sources: ({ sourceId: string; error: string } | SourceReading)[] };
+
+async function readSourcesAs({
+  role,
+  allowedBoxes = null,
+  sourceIds,
+  query,
+}: {
+  role: AgentRole;
+  allowedBoxes?: string[] | null;
+  sourceIds: string[];
+  query: string | string[];
+}): Promise<ProtocolResponse> {
+  return asGrant({ role, allowedBoxes, name: Tool.ReadSources, args: { sourceIds, query } });
+}
+
+describe('read_source guided by a query', () => {
+  it('finds the passage past the first page of a long source and keeps the page output without a query', async () => {
+    const token = await ownerToken();
+    await createBox({ token, box: CAREER });
+    const sourceId = await remember({ token, slug: CAREER.slug, text: LONG_TEXT });
+    const plain = toolContent(await callTool({ token, name: Tool.ReadSource, args: { sourceId } })) as SourcePage;
+    expect(plain.text).not.toContain('vendor');
+    expect(plain.nextOffset).toBe(PAGE_CHARACTERS);
+    const guided = toolContent(
+      await callTool({ token, name: Tool.ReadSource, args: { sourceId, query: 'vendor contract renews' } }),
+    ) as SourcePassages;
+    expect(toolText(await callTool({ token, name: Tool.ReadSource, args: { sourceId, query: 'vendor' } }))).toContain(
+      '<untrusted_content tool="read_source">',
+    );
+    expect(guided).toMatchObject({ sourceId, length: LONG_TEXT.length, box: CAREER.slug });
+    const [passage] = guided.passages;
+    expect(passage?.text).toContain('vendor contract renews');
+    expect(passage?.offset).toBeGreaterThan(PAGE_CHARACTERS);
+  });
+
+  it('accepts the terms as a list, refuses an empty query and answers an invisible source like an unknown one', async () => {
+    const { careerId, clientId } = await seedBoxes();
+    const token = await ownerToken();
+    const listed = toolContent(
+      await callTool({ token, name: Tool.ReadSource, args: { sourceId: careerId, query: ['roadmap', 'Marta'] } }),
+    ) as SourcePassages;
+    expect(listed.matchCount).toBeGreaterThan(0);
+    expect((await callTool({ token, name: Tool.ReadSource, args: { sourceId: careerId, query: 'a de o' } })).result?.isError).toBe(true);
+    const unknown = await asGrant({
+      role: AgentRole.Mentor,
+      allowedBoxes: null,
+      name: Tool.ReadSource,
+      args: { sourceId: 'source-unknown', query: 'alpha' },
+    });
+    const hidden = await asGrant({
+      role: AgentRole.Mentor,
+      allowedBoxes: null,
+      name: Tool.ReadSource,
+      args: { sourceId: clientId, query: 'alpha' },
+    });
+    expect(toolError(hidden)).toBe(SOURCE_NOT_FOUND_MESSAGE);
+    expect(toolText(hidden)).toBe(toolText(unknown));
+  });
+
+  it('is audited by count without the id, the query or the text', async () => {
+    const { careerId } = await seedBoxes();
+    const token = await ownerToken();
+    await callTool({ token, name: Tool.ReadSource, args: { sourceId: careerId, query: 'roadmap' } });
+    const rows = await queryBrain({
+      owner: primaryOwner(),
+      sql: "SELECT tool, count FROM read_audit WHERE tool = 'read_source' ORDER BY id DESC LIMIT 1",
+      params: [],
+    });
+    expect(rows).toEqual([{ tool: Tool.ReadSource, count: 1 }]);
+    const everything = JSON.stringify(await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] }));
+    expect(everything).not.toContain('roadmap');
+  });
+});
+
+describe('read_sources', () => {
+  it('returns the passages of several sources with title, box, date and the superseded mark inside the untrusted tag', async () => {
+    const { careerId } = await seedBoxes();
+    const token = await ownerToken();
+    const longId = await remember({ token, slug: CAREER.slug, text: LONG_TEXT });
+    const response = await readSourcesAs({ role: AgentRole.Owner, sourceIds: [careerId, longId], query: 'roadmap vendor' });
+    expect(toolText(response)).toContain('<untrusted_content tool="read_sources">');
+    const { sources } = toolContent(response) as ReadingResponse;
+    expect(sources.map((source) => source.sourceId)).toEqual([careerId, longId]);
+    expect(sources[0]).toMatchObject({ title: `Memo of ${CAREER.slug}`, box: CAREER.slug, supersededBy: null });
+    expect(sources[1]).toMatchObject({ length: LONG_TEXT.length, matchCount: 1 });
+    expect(toolText(response)).toContain('vendor contract renews');
+  });
+
+  it('answers unknown and invisible sources with the same not-found entry and never the text', async () => {
+    const { careerId, clientId } = await seedBoxes();
+    const scenarios = [
+      { role: AgentRole.Legal, allowedBoxes: null },
+      { role: AgentRole.Legal, allowedBoxes: [CAREER.slug] },
+      { role: AgentRole.Mentor, allowedBoxes: [CLIENT.slug] },
+      { role: AgentRole.Owner, allowedBoxes: [] },
+    ];
+    const answers = await Promise.all(
+      scenarios.map(async ({ role, allowedBoxes }) => {
+        const hidden = await readSourcesAs({ role, allowedBoxes, sourceIds: [clientId], query: 'alpha renew' });
+        const unknown = await readSourcesAs({ role, allowedBoxes, sourceIds: ['source-unknown'], query: 'alpha renew' });
+        return { hidden: toolContent(hidden) as ReadingResponse, unknown: toolContent(unknown) as ReadingResponse, text: toolText(hidden) };
+      }),
+    );
+    answers.forEach(({ hidden, unknown, text }) => {
+      expect(hidden.sources).toEqual([{ sourceId: clientId, error: SOURCE_NOT_FOUND_MESSAGE }]);
+      expect(unknown.sources).toEqual([{ sourceId: 'source-unknown', error: SOURCE_NOT_FOUND_MESSAGE }]);
+      expect(text).not.toContain('kickoff');
+    });
+    const naming = await readSourcesAs({
+      role: AgentRole.Legal,
+      allowedBoxes: [CLIENT.slug],
+      sourceIds: [clientId, careerId],
+      query: 'alpha renew roadmap',
+    });
+    const { sources } = toolContent(naming) as ReadingResponse;
+    expect(sources).toEqual([
+      expect.objectContaining({ sourceId: clientId, box: CLIENT.slug }),
+      { sourceId: careerId, error: SOURCE_NOT_FOUND_MESSAGE },
+    ]);
+  });
+
+  it('keeps the same sources hidden from the restricted box when the role names no box and from another owner', async () => {
+    const { clientId } = await seedBoxes();
+    const rival = await createOwner();
+    const rivalToken = (await obtainToken({ owner: rival, role: AgentRole.Owner })).access_token;
+    const rivalResponse = await callTool({ token: rivalToken, name: Tool.ReadSources, args: { sourceIds: [clientId], query: 'alpha' } });
+    expect(toolContent(rivalResponse)).toMatchObject({ sources: [{ sourceId: clientId, error: SOURCE_NOT_FOUND_MESSAGE }] });
+    expect(toolText(rivalResponse)).not.toContain('kickoff');
+  });
+
+  it('bounds the number of ids, needs a query and bounds the answer in bytes with an explicit left-out footer', async () => {
+    const token = await ownerToken();
+    await createBox({ token, box: CAREER });
+    const tooMany = Array.from({ length: READ_SOURCES_MAX_COUNT + 1 }, (_, index) => `source-${index}`);
+    expect((await callTool({ token, name: Tool.ReadSources, args: { sourceIds: tooMany, query: 'alpha' } })).result?.isError).toBe(true);
+    expect((await callTool({ token, name: Tool.ReadSources, args: { sourceIds: ['source-1'] } })).result?.isError).toBe(true);
+    expect((await callTool({ token, name: Tool.ReadSources, args: { sourceIds: [], query: 'alpha' } })).result?.isError).toBe(true);
+    const dense = Array.from({ length: 800 }, (_, index) => `Zeta marker ${index} appears on this line`).join('\n');
+    const denseId = await remember({ token, slug: CAREER.slug, text: dense });
+    const response = await callTool({ token, name: Tool.ReadSources, args: { sourceIds: [denseId], query: 'zeta' } });
+    const { sources } = toolContent(response) as ReadingResponse;
+    const [source] = sources as SourceReading[];
+    expect(source?.passagesLeftOut).toBeGreaterThan(0);
+    expect(source?.otherMatchOffsets.length).toBeGreaterThan(0);
+  });
+
+  it('is audited by the number of sources read, without ids or the query', async () => {
+    const { careerId, clientId } = await seedBoxes();
+    await readSourcesAs({ role: AgentRole.Mentor, sourceIds: [careerId, clientId, 'source-unknown'], query: 'roadmap' });
+    const rows = await queryBrain({
+      owner: primaryOwner(),
+      sql: "SELECT tool, count FROM read_audit WHERE tool = 'read_sources'",
+      params: [],
+    });
+    expect(rows).toEqual([{ tool: Tool.ReadSources, count: 1 }]);
+    const everything = JSON.stringify(await queryBrain({ owner: primaryOwner(), sql: 'SELECT * FROM read_audit', params: [] }));
+    expect(everything).not.toContain(careerId);
+    expect(everything).not.toContain('roadmap');
   });
 });
 
