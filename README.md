@@ -105,17 +105,17 @@ Ready-to-paste instructions for a Claude Project and a Grok routine: [connect yo
 
 ### 🧠 Recall on a real archive
 
-We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 60 questions about that person's life. One AI read the raw files with `grep`. The other used only akasha. A blind judge scored both, with a maximum of 2 points per question.
+We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 80 questions about that person's life. One AI read the raw files with `grep`. The other used only akasha. A blind judge scored both, with a maximum of 2 points per question.
 
 | | Raw files + grep | akasha |
 |---|---|---|
-| Score | 108 / 120 | 106 / 120 |
-| Hallucinations | 1 | **0** |
-| Trap questions answered "not in memory" | 10 / 10 | 10 / 10 |
-| Questions from restricted boxes (mean) | 1.81 | 1.74 |
-| Seconds per question | **52.8** | 82.9 |
+| Score, 60 questions | 110 / 120 | **111 / 120** |
+| Score, 20 held-out questions | 33 / 40 | 32 / 40 |
+| Hallucinations (80 answers) | 5 | **0** |
+| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 |
+| Questions from restricted boxes (mean) | 1.77 | **1.87** |
 
-akasha matches a full local copy of the archive on quality and invents nothing. It also answers from any MCP client, with boxes, roles and passkey-locked restricted areas. Raw files offer none of that. It is still slower, and retrieval is where most of its misses come from. [Method, results and caveats](docs/recall-benchmark.md).
+akasha matches a full local copy of the archive and invents nothing. It also answers from any MCP client, with boxes, roles and passkey-locked restricted areas. We got here by tracing every call and classifying every miss. Most misses were reading, not search. Query-guided reading took akasha from 106 to 111. [Method, history and caveats](docs/recall-benchmark.md).
 
 ### 🏷️ Classifier
 

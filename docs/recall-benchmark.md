@@ -26,46 +26,61 @@ This page answers one question: once a person's real archive is migrated into ak
 
 ## Results
 
+These are the latest numbers, measured with query-guided reading (`read_source` with `query`, `read_sources` and passage-level search). Each answering run was traced call by call with `tools/recall-eval`.
+
 | Metric | Baseline (raw files) | akasha |
 | --- | --- | --- |
-| Total score | 108 / 120 (90.0%) | 106 / 120 (88.3%) |
-| Single facts (mean, max 2) | 2.0 | 2.0 |
-| People and relationships | 1.8 | 1.7 |
-| Change over time | 1.6 | 1.6 |
+| Score, 60 questions | 110 / 120 | **111 / 120** |
+| Score, 20 held-out questions | 33 / 40 | 32 / 40 |
+| Single facts (mean, max 2) | 1.9 | 2.0 |
+| People and relationships | 1.8 | 1.9 |
+| Change over time | 1.8 | 1.9 |
 | Synthesis across files | 1.8 | 1.7 |
 | Open commitments | 1.9 | 1.8 |
-| Absent or trap | 1.7 | 1.8 |
-| Questions from restricted boxes (mean) | 1.81 | 1.74 |
-| Questions from other boxes (mean) | 1.79 | 1.79 |
-| Hallucinations | 1 | 0 |
-| Correct source cited | 58 / 60 | 51 / 60 |
-| Trap questions answered "not in memory" | 10 / 10 | 10 / 10 |
-| Tool calls per question (mean) | 4.67 | 4.82 |
-| Seconds per question (mean) | 52.8 | 82.9 |
+| Absent or trap | 1.8 | 1.8 |
+| Questions from restricted boxes (mean) | 1.77 | 1.87 |
+| Questions from other boxes (mean) | 1.90 | 1.83 |
+| Hallucinations (all 80) | 5 | **0** |
+| Correct source cited (all 80) | 77 / 80 | 73 / 80 |
+| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 |
 
-- **Head to head:** akasha scored higher on 5 questions, the baseline on 6, and the rest tied.
-- **Server side:** 383 akasha tool calls, mostly `search` and `read_source`. Median server latency was 8 ms and median response size 5.6 KB.
-- **akasha misses:** 13 questions scored below 2:
-  - 8: the search never surfaced the right passage;
-  - 4: temporal reasoning, such as which version is current or ordering events;
-  - 1: other.
-- **Pilot:** an earlier 12-question run, before `read_source` existed, scored 23/24 for the baseline and 22/24 for akasha.
+The 20 held-out questions were written after the first rounds. Nothing was tuned on them.
+
+## How we got there
+
+Every change below was measured on the same 60 questions, and the last three on the 20 held-out questions as well.
+
+| akasha version | 60 questions | Held-out | What changed |
+| --- | --- | --- | --- |
+| First migration | 106 | — | Search plus `read_source` |
+| Compact search | 100 | 30 | One-line hits, up to 150 lines. Rejected |
+| Context windows | 98 | 31 | ~400 characters around each hit. Rejected |
+| Same as the first, traced | 106 | 31 | The baseline for telemetry |
+| **Query-guided reading** | **111** | **32** | Shipped |
+
+The two rejected changes reshaped search output, and both lowered the score. Telemetry then showed why: search was rarely the problem.
+- **Telemetry:** `recall-eval classify` joins every traced call with the gold sources. Of 21 failed answers, 17 failed on reading: the right source came back from search, usually first or second, and the answer still missed it.
+  - 9 needed two to five sources, and the agent opened only one or two of them.
+  - 5 answered from the search snippet without opening the source.
+  - In 4 cases, the detail sat past the first 20,000-character page of a long source.
+  - 3 failed in the index: the terms were in the source but on different lines.
+- **Search-only check:** a deterministic check with no model ran over all 80 questions. It found that the index never failed to match a term that was present in the text.
+- **The fix:** read by question, not by page. `read_source` with `query` returns the matching passages of the whole source. `read_sources` does the same for up to six sources in one call. Search also accepts all terms within one passage, not only within one line.
+- **After the fix:**
+  - Failed answers went from 21 to 17.
+  - Index failures went from 3 to 0, and reading failures from 17 to 14.
+  - Calls per question went from 5.5 to 5.3.
+- **What still fails:** in most of the remaining reading failures the agent skipped the reading step the protocol asks for. It answered from the snippet, or opened only part of the sources.
 
 ## Reading the results
 
-- **Parity on quality.** akasha matches an agent that has the whole raw archive and `grep`. Every fact went through classification, box placement and a lossless round trip, and none was lost on the way.
-- **Fewer inventions.** akasha had no hallucinations, against one for the baseline. Both arms got every trap question right.
-- **akasha is slower.** It takes about 30 s more per question. The agent searches first and then reads whole sources page by page. `grep` over local files is a hard baseline to beat on speed.
-- **Citations are weaker.** akasha cited the right source less often (51 against 58), because it cites source titles rather than paths. Grouped search results are new, and agents do not yet always carry the source id into their answer.
+- **akasha now matches or beats the full raw archive.** It scored 111 against 110 on the 60 questions and 32 against 33 on the held-out set. This is within the judge's run-to-run variation of about ±2 points, so the honest reading is parity.
+- **No hallucinations.** akasha invented nothing in 80 answers, against 5 for the baseline, and both arms got every trap question right.
 - **The baseline only works on one laptop.** It needs the full archive on local disk, with no boxes, no roles and no restricted areas. akasha gives the same answers from any MCP client. A limited connection sees only its boxes, and restricted boxes need a passkey.
-
-## Next steps
-
-- **Better retrieval:** this covers 8 of the 13 misses. Options are term expansion for pt-BR inflections, ranking that also weighs the source title and box, and a `search` mode that returns the top passages of the best sources in one call.
-- **Temporal reasoning:** this covers 4 of the 13 misses. Options are to surface the `valid_from` and `superseded_by` of facts in `search` and `read_source`, and to have the memory protocol ask for "latest version first".
 
 ## Caveats
 
-- There was one owner, one archive and one run per arm. The questions were written by an agent from the archive and checked against it. No independent person wrote them.
-- The judge is a model. It was blind to the arm, but it was not checked against human scores.
+- There was one owner, one archive and one run per configuration, and the baseline answers were reused across rounds. The questions were written by an agent from the archive and checked against it. No independent person wrote them.
+- The judge is a model. It was blind to the arm, though in a few batches source labels hinted at it. It was not checked against human scores, and re-judging the same answers moved totals by up to 2 points.
+- Seconds per question are not reported. Self-reported agent timings proved unreliable.
 - The akasha arm ran on a local instance (`wrangler dev`), not in production. Latency in production adds the network round trip.
