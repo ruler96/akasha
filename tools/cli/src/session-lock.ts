@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -25,7 +25,7 @@ type LockOptions = {
 
 const FILE_EXISTS_CODE = 'EEXIST';
 const EXCLUSIVE_CREATE_FLAG = 'wx';
-const TOMBSTONE_SUFFIX = 'stale';
+const TAKEOVER_SUFFIX = 'takeover';
 
 function isExistingFile({ error }: { error: unknown }): boolean {
   return error instanceof Error && 'code' in error && error.code === FILE_EXISTS_CODE;
@@ -68,37 +68,46 @@ async function release({ path, token }: { path: string; token: string }): Promis
   }
 }
 
-// NB ADR 0011: a stale lock is taken over by renaming it to a unique tombstone, which only one process can do, so two takeovers never both remove it and then both create a lock; a tombstone that holds another token than the stale one checked is a fresh lock taken by mistake and is put back.
-async function takeOver({
-  path,
-  staleHolder,
-  beforeTakeOver,
+async function waitForGuard({
+  guardPath,
+  staleMilliseconds,
+  retryMilliseconds,
 }: {
-  path: string;
-  staleHolder: string;
-  beforeTakeOver: () => Promise<void>;
+  guardPath: string;
+  staleMilliseconds: number;
+  retryMilliseconds: number;
 }): Promise<void> {
+  const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds });
+  if (deadGuard === null) return pause({ milliseconds: retryMilliseconds });
+  await rm(guardPath, { force: true });
+}
+
+// NB ADR 0011: a stale lock is taken over under a takeover guard that only one process holds; the holder removes the lock only if it still holds the stale token it checked, so a fresh lock is never removed and two takeovers never both create one.
+async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<void> {
+  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver } = options;
   await beforeTakeOver();
-  const tombstone = `${path}.${randomUUID()}.${TOMBSTONE_SUFFIX}`;
+  const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
+  const guardToken = randomUUID();
+  const isGuarded = await tryCreate({ path: guardPath, token: guardToken });
+  if (!isGuarded) return waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds });
   try {
-    await rename(path, tombstone);
+    const isStillStale = (await readFile(path, 'utf8')) === staleHolder;
+    if (isStillStale) await rm(path, { force: true });
   } catch (error) {
-    if (isMissingFile({ error })) return;
-    throw error;
+    if (!isMissingFile({ error })) throw error;
+  } finally {
+    await release({ path: guardPath, token: guardToken });
   }
-  const taken = await readFile(tombstone, 'utf8');
-  if (taken !== staleHolder) await tryCreate({ path, token: taken });
-  await rm(tombstone, { force: true });
 }
 
 async function acquire({ options, startedAt, token }: { options: LockOptions; startedAt: number; token: string }): Promise<void> {
-  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver } = options;
+  const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds } = options;
   if (await tryCreate({ path, token })) return;
   const isTimedOut = Date.now() - startedAt > timeoutMilliseconds;
   if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
   const staleHolder = await staleHolderOf({ path, staleMilliseconds });
   if (staleHolder === null) await pause({ milliseconds: retryMilliseconds });
-  else await takeOver({ path, staleHolder, beforeTakeOver });
+  else await takeOver({ options, staleHolder });
   return acquire({ options, startedAt, token });
 }
 

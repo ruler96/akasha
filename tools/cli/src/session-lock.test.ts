@@ -153,4 +153,16 @@ describe('session lock', () => {
     expect(mostHolders).toBe(1);
     expect(await isPresent({ path })).toBe(false);
   });
+
+  it('recovers when a takeover died holding its own guard', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    await writeFile(`${path}.takeover`, 'dead-takeover');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    await utimes(`${path}.takeover`, longAgo, longAgo);
+    const lock = createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    await expect(lock.run(async () => 'held')).resolves.toBe('held');
+    expect(await isPresent({ path: `${path}.takeover` })).toBe(false);
+  });
 });
