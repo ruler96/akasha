@@ -25,3 +25,7 @@ export function assessIntake({
     injectionSuspected: detectInjection({ normalizedText }),
   };
 }
+
+export function restrictedBoxFloorDivergence({ floor, boxSlug }: { floor: Sensitivity; boxSlug: string }): string {
+  return `sensitivity floor ${floor} above restricted box ${boxSlug}`;
+}

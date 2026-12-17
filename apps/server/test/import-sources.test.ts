@@ -225,6 +225,29 @@ describe('import_sources', () => {
     ).toEqual([{ reference: 'good-1' }, { reference: 'good-2' }]);
   });
 
+  it('stores raised content in a restricted box at the box sensitivity with a divergence and an audit row', async () => {
+    const token = await ownerToken();
+    await createVault({ token });
+    const result = await importItems({
+      token,
+      items: [
+        itemOf({ overrides: { externalReference: 'raised-vault', box: VAULT.slug, text: 'Revisao do contrato de sociedade com o socio' } }),
+      ],
+    });
+    expect(result.results[0]).toMatchObject({ outcome: ImportOutcome.Created, reason: null, suggestedBox: null });
+    const [stored] = await rowsOf({
+      sql: 'SELECT s.sensitivity AS sensitivity, s.divergences AS divergences, b.slug AS box FROM sources s JOIN boxes b ON b.id = s.box_id WHERE s.external_reference = ?',
+      params: ['raised-vault'],
+    });
+    expect(stored).toMatchObject({ sensitivity: VAULT.sensitivity, box: VAULT.slug });
+    const divergences = JSON.parse(String(stored?.divergences)) as string[];
+    expect(divergences).toHaveLength(1);
+    expect(divergences[0]).toMatch(/^sensitivity floor \w+ above restricted box work-vault$/);
+    expect(
+      await rowsOf({ sql: 'SELECT detail FROM audit WHERE target_id = ? ORDER BY id', params: [String(result.results[0]?.sourceId)] }),
+    ).toEqual([{ detail: 'note by importer-test' }, { detail: divergences[0] }]);
+  });
+
   it('skips a different reference whose content is already in the box', async () => {
     const token = await ownerToken();
     await importItems({ token, items: [itemOf({})] });
