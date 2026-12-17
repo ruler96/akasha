@@ -14,7 +14,9 @@ export type SearchSource = Pick<
   'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'sourceDate' | 'supersededBy' | 'score'
 > & { hits: SearchHit[] };
 
-export type SearchOutcome = { strategy: SearchStrategy; sources: SearchSource[] };
+export type QueryOutcome = { strategy: SearchStrategy; sources: SearchSource[] };
+
+export type SearchOutcome = QueryOutcome & { totalHits: number; totalSources: number };
 
 export type SearchQuery = { label: string; terms: string[] };
 
@@ -37,7 +39,7 @@ function groupBySource({ rows, label }: { rows: SearchRow[]; label: string }): S
   }, []);
 }
 
-async function searchQuery({ query, parameters }: { query: SearchQuery; parameters: SearchParameters }): Promise<SearchOutcome> {
+async function searchQuery({ query, parameters }: { query: SearchQuery; parameters: SearchParameters }): Promise<QueryOutcome> {
   const { database, kind, scope, limit, order, linesPerSource } = parameters;
   const { terms, label } = query;
   const strictRows = await database.all<SearchRow>(
@@ -61,7 +63,7 @@ function mergeHits({ current, incoming }: { current: SearchHit[]; incoming: Sear
   }, current);
 }
 
-function mergeSources({ outcomes }: { outcomes: SearchOutcome[] }): SearchSource[] {
+function mergeSources({ outcomes }: { outcomes: QueryOutcome[] }): SearchSource[] {
   return outcomes
     .flatMap((outcome) => outcome.sources)
     .reduce<SearchSource[]>((merged, source) => {
@@ -95,9 +97,12 @@ function capHits({ sources, linesPerSource }: { sources: SearchSource[]; linesPe
 export async function searchQueries({ queries, ...parameters }: SearchParameters & { queries: SearchQuery[] }): Promise<SearchOutcome> {
   const outcomes = await Promise.all(queries.map((query) => searchQuery({ query, parameters })));
   const isStrict = outcomes.every((outcome) => outcome.strategy === SearchStrategy.AllTerms);
-  const sorted = mergeSources({ outcomes })
-    .sort(compareSources({ order: parameters.order }))
-    .slice(0, parameters.limit);
-  const sources = capHits({ sources: sorted, linesPerSource: parameters.linesPerSource });
-  return { strategy: isStrict ? SearchStrategy.AllTerms : SearchStrategy.AnyTermPrefix, sources };
+  const merged = mergeSources({ outcomes }).sort(compareSources({ order: parameters.order }));
+  const sources = capHits({ sources: merged.slice(0, parameters.limit), linesPerSource: parameters.linesPerSource });
+  return {
+    strategy: isStrict ? SearchStrategy.AllTerms : SearchStrategy.AnyTermPrefix,
+    sources,
+    totalHits: merged.reduce((count, source) => count + source.hits.length, 0),
+    totalSources: merged.length,
+  };
 }

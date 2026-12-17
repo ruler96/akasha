@@ -383,5 +383,7 @@ describe('scope never changes with order or several queries', () => {
     );
     const outcome = await searchMany({ queries: [['needle'], ['line']], limit: SEARCH_MAX_HITS });
     expect(outcome.sources.flatMap((source) => source.hits)).toHaveLength(SEARCH_MAX_HITS);
+    expect(outcome.totalHits).toBeGreaterThan(SEARCH_MAX_HITS);
+    expect(outcome.totalSources).toBe(SEARCH_MAX_HITS / LINES_PER_SOURCE + 1);
   });
 });

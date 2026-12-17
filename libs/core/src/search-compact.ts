@@ -34,18 +34,22 @@ function lineOf({ source, hit, queries }: CompactHit & { queries: string[] }): s
 function footerOf({
   total,
   shown,
-  sourceCount,
+  totalSources,
+  shownSources,
   strategy,
   order,
 }: {
   total: number;
   shown: number;
-  sourceCount: number;
+  totalSources: number;
+  shownSources: number;
   strategy: SearchStrategy;
   order: SearchOrder;
 }): string {
-  const omitted = total === shown ? '' : `, ${total - shown} not shown`;
-  return `-- ${total} hits in ${sourceCount} sources (${strategy}, ${order}${omitted}). ${Tool.ReadSource}(sourceId, offset=position) reads around a line.`;
+  const omittedHits = total === shown ? '' : `, ${total - shown} not shown`;
+  const omittedSources = totalSources === shownSources ? '' : `, ${totalSources - shownSources} sources not shown`;
+  const omitted = `${omittedHits}${omittedSources}`;
+  return `-- ${total} hits in ${totalSources} sources (${strategy}, ${order}${omitted}). ${Tool.ReadSource}(sourceId, offset=position) reads around a line.`;
 }
 
 export function formatCompactSearch({
@@ -61,9 +65,10 @@ export function formatCompactSearch({
   const shown = hits.slice(0, SEARCH_MAX_HITS);
   const lines = shown.map(({ source, hit }) => lineOf({ source, hit, queries }));
   const footer = footerOf({
-    total: hits.length,
+    total: outcome.totalHits,
     shown: shown.length,
-    sourceCount: outcome.sources.length,
+    totalSources: outcome.totalSources,
+    shownSources: new Set(shown.map(({ source }) => source.sourceId)).size,
     strategy: outcome.strategy,
     order,
   });
