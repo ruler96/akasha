@@ -1,9 +1,9 @@
 # Scopes and relationships
 
-**Status:** Draft
+**Status:** Built (see [Owner decisions and deviations](#owner-decisions-and-deviations))
 **Tier:** 🔴 (changes the isolation boundary inside an owner's Durable Object and adds grant narrowing)
-**Owner approval:** pending
-**ADRs:** proposed [0008 — boxes as owner-defined compartments](../../adr/) (to write before build), builds on [0003](../../adr/0003-jev-flags-never-changes-data-the-floor-only-rises.md), [0004](../../adr/0004-one-durable-object-sqlite-database-per-owner.md), [0007](../../adr/0007-multi-tenancy-as-built-state-placement-and-owner-tools.md)
+**Owner approval:** decisions below, 2026-12-17
+**ADRs:** [0008 — boxes and relationships inside one owner](../../adr/0008-boxes-and-relationships-inside-one-owner.md), builds on [0003](../../adr/0003-jev-flags-never-changes-data-the-floor-only-rises.md), [0004](../../adr/0004-one-durable-object-sqlite-database-per-owner.md), [0007](../../adr/0007-multi-tenancy-as-built-state-placement-and-owner-tools.md)
 **Not changing:** the sensitivity floor, the role ceilings, the Jev verifier contract (flags only), owner isolation by Durable Object, and the rule that a client classifies while the server validates.
 
 ## Problem
@@ -195,17 +195,29 @@ Migration of a whole external archive (text, notes, local-only files) into a new
 - Archived box: no new writes; reads still return existing rows to the owner only.
 - Box deletion: not supported; archive only, with an audit row (aligned with the "never delete silently" rule used in other stores).
 
-## Open questions
+## Owner decisions and deviations
 
-| Question | Options | Recommendation | Owner's answer | Date |
-| -------- | ------- | -------------- | -------------- | ---- |
-| Should a restricted box be visible to the owner's own session by default? | A: yes (owner sees all) / B: owner must list it | A | | |
-| Is one entity per box acceptable, with identity links owner-only? | A: yes / B: shared entity with box-scoped facts | A (shared rows leak existence) | | |
-| Should relations be a closed enum or free text with a review queue? | A: closed enum, migration to extend / B: free text | A (queries need a stable vocabulary) | | |
-| Do boxes get a per-box sensitivity ceiling higher than the floor? | A: box sensitivity equals row sensitivity / B: box as range | A | | |
-| Are grants created with a box set in the UI, or only through the owner's tools? | A: tools only first / B: UI | A | | |
-| Is blob storage in scope for the migration? | A: no, text and hashes only / B: encrypted object store | A for the first release | | |
-| Which real-world relations do we need beyond the enum? | list | start with the enum above | | |
+The owner resolved the open questions on 2026-12-17; the build follows them and differs from the design above in the places listed after.
+
+| Question | Decision |
+| -------- | -------- |
+| Restricted box visible to the owner session? | Yes, by default |
+| One entity per box with owner-only identity links? | Yes; `link_identity` is owner-only and `identity_of` returns a link only when the reader sees both boxes |
+| Closed relation set or free text? | Closed set (`spouse`, `partner_in_business`, `family`, `friend`, `works_at`, `works_with`, `client_of`, `founded`, `member_of`, `lives_in`, `knows`, `other`) plus an optional short `label`; symmetric or directed per relation |
+| Box sensitivity range? | A box has the single domain and sensitivity of its rows |
+| Grants with a box set | `serveMcp` takes `allowedBoxes: string[] \| null` and enforces it everywhere; persisting it with the OAuth grant is a later step |
+| Blob storage | Not in this feature |
+
+Deviations from the design text:
+
+- Visibility is one SQL predicate read live on every call (no precomputed set per token, no `grantCanSee` copy in TypeScript), so restricting a box applies to tokens already issued. `roleCanSee` was removed.
+- Grant box sets hold box slugs, not ids; the `grant_boxes` table is not created, since the set lives in the grant that will carry it.
+- Relation names follow the owner's list, not the design table. `other` is directed.
+- `rename_box` changes the display name only; the slug is permanent. `archive_box` was kept from the design.
+- `neighbors`, `path`, `relationship_timeline` and `identity_of` take a required `box` slug, because a name alone can match one entity per box.
+- Not built: Jev's `relationship_not_in_excerpt` question, relationships in `submit_enrichment`, `correct_fact` for edges, `facts.object_entity_id` resolution, `externalReference` and `originalDate`, the bulk accept tool. `unresolved_endpoint` is built.
+- An edge requires an `evidence` quote and has no `superseded_by` or `evidence_id`; its provenance is the source, the model and the quote.
+- The migration copies every graph table aside and rebuilds it instead of rebuilding in place, and seeds all 32 default boxes at once.
 
 ## Test strategy summary
 

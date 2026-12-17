@@ -1,6 +1,6 @@
 # 0007. Multi-tenancy as built: state placement, owner tools and what changed from 0004 to 0006
 
-- Status: Accepted
+- Status: Accepted; amended by [0008](0008-boxes-and-relationships-inside-one-owner.md)
 - Date: 2026-12-16
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0005](0005-invite-only-sign-up-with-passkeys-and-no-email.md), [ADR 0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md); the todz routing module and static guard; a spike that ran FTS5, `blockConcurrencyWhile` and `transactionSync` in Durable Object SQLite under the Workers Vitest pool
