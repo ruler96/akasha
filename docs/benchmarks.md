@@ -2,6 +2,8 @@
 
 This page summarises the classifier benchmark carried over from the pt-BR PoC. It compares a rules baseline, hosted LLMs through OpenRouter, the Jev (TypeSafe) hybrid, and a Claude CLI run, on the same 26 labelled items. Read the caveats at the end before relying on any number.
 
+For recall over a real migrated archive (an AI using akasha against an AI reading the raw files), see the [recall benchmark](recall-benchmark.md).
+
 ## Metrics
 
 - Quality: simple average of domain F1, sensitivity accuracy, people F1, dates F1, commitment recall and fact recall (0 to 1). Dangerous errors and injection are not in the average.
