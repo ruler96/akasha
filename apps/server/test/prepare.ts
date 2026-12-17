@@ -1,9 +1,12 @@
 import { applyD1Migrations, env } from 'cloudflare:test';
 import { beforeEach } from 'vitest';
-import { clearDatabase, seedDatabase } from './seed';
+import { withBrain } from './brain';
+import { createOwner, setPrimaryOwner } from './owners';
+import { seedBrain } from './seed';
 
 beforeEach(async () => {
-  await applyD1Migrations(env.DATABASE, env.TEST_MIGRATIONS);
-  await clearDatabase({ database: env.DATABASE });
-  await seedDatabase({ database: env.DATABASE });
+  await applyD1Migrations(env.DIRECTORY, env.TEST_MIGRATIONS);
+  const owner = await createOwner();
+  await withBrain({ owner, work: (database) => seedBrain({ database }) });
+  setPrimaryOwner({ owner });
 });

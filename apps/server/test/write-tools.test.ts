@@ -1,22 +1,25 @@
-import { env } from 'cloudflare:test';
 import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent, toolError, toolText } from './client';
+import { queryBrain } from './brain';
+import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
 type PendingItem = { itemId: string };
 type Row = Record<string, unknown>;
 
-async function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
-  const result = await env.DATABASE.prepare(sql)
-    .bind(...parameters)
-    .all<Row>();
-  return result.results;
+function queryDatabase(sql: string, parameters: (string | number)[] = []): Promise<Row[]> {
+  return queryBrain({ owner: primaryOwner(), sql, params: parameters });
 }
 
 async function mentorToken(): Promise<string> {
-  const token = await obtainToken({ role: AgentRole.Mentor });
+  const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+  return token.access_token;
+}
+
+async function ownerToken(): Promise<string> {
+  const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
   return token.access_token;
 }
 
@@ -45,6 +48,38 @@ describe('owner writes within scope', () => {
     expect(second).toEqual({ sourceId: first.sourceId, alreadyRegistered: true });
   });
 
+  it('the same text filed in another scope is another source and reveals nothing about the first', async () => {
+    const owner = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
+    const mentor = await mentorToken();
+    const text = 'One sentence filed in two places';
+    const secret = toolContent(
+      await callTool({
+        token: owner.access_token,
+        name: Tool.Remember,
+        args: { ...BASIC_INTAKE, text, domain: Domain.Legal, sensitivity: Sensitivity.Secret },
+      }),
+    ) as Registration;
+    const response = await callTool({
+      token: mentor,
+      name: Tool.Remember,
+      args: { ...BASIC_INTAKE, text, domain: Domain.Home, sensitivity: Sensitivity.Personal },
+    });
+    expect(toolError(response)).toBeNull();
+    const second = toolContent(response) as Registration;
+    expect(second.alreadyRegistered).toBe(false);
+    expect(second.sourceId).not.toBe(secret.sourceId);
+    const again = toolContent(
+      await callTool({
+        token: mentor,
+        name: Tool.Remember,
+        args: { ...BASIC_INTAKE, text, domain: Domain.Home, sensitivity: Sensitivity.Personal },
+      }),
+    ) as Registration;
+    expect(again).toEqual({ sourceId: second.sourceId, alreadyRegistered: true });
+    const stored = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE title = ?', [BASIC_INTAKE.title]);
+    expect(stored).toEqual([{ total: 2 }]);
+  });
+
   it('remember outside the role scope is refused', async () => {
     const response = await callTool({
       token: await mentorToken(),
@@ -64,8 +99,8 @@ describe('owner writes within scope', () => {
         model: 'grok-test',
         classification: {
           facts: [
-            { subject: 'Rafael Lima', predicate: 'lives_in', object: 'Campinas', validFrom: '2025-06-01', confidence: 0.8 },
-            { subject: 'Rafael Lima', predicate: 'owner_of', object: 'Another Company', validFrom: '2026-01-01', confidence: 0.6 },
+            { subject: 'Mapa Criativo Ltda', predicate: 'lives_in', object: 'Campinas', validFrom: '2025-06-01', confidence: 0.8 },
+            { subject: 'Mapa Criativo Ltda', predicate: 'owner_of', object: 'Another Company', validFrom: '2026-01-01', confidence: 0.6 },
           ],
         },
       },
@@ -79,8 +114,8 @@ describe('owner writes within scope', () => {
     ]);
     const accepted = await queryDatabase('SELECT status, object_text AS object FROM facts WHERE id = 1');
     expect(accepted).toEqual([{ status: 'accepted', object: 'Mapa Criativo Ltda' }]);
-    const owners = await queryDatabase("SELECT status FROM facts WHERE predicate = 'owner_of' AND subject_entity_id = 1 ORDER BY id");
-    expect(owners.map((row) => row.status)).toEqual(['accepted', 'proposed']);
+    const owners = await queryDatabase("SELECT status FROM facts WHERE predicate = 'owner_of' AND subject_entity_id = 5 ORDER BY id");
+    expect(owners.map((row) => row.status)).toEqual(['proposed']);
     const pending = toolContent(await callTool({ token, name: Tool.PendingEnrichment, args: {} })) as PendingItem[];
     expect(pending.map((item) => item.itemId)).not.toContain(SOURCES.rafaelWork.id);
   });
@@ -88,7 +123,7 @@ describe('owner writes within scope', () => {
   it('submit_enrichment of an already enriched or out-of-scope item is refused', async () => {
     const token = await mentorToken();
     const classification = {
-      facts: [{ subject: 'Rafael Lima', predicate: 'likes', object: 'coffee', validFrom: '2025-01-01', confidence: 0.5 }],
+      facts: [{ subject: 'Mapa Criativo Ltda', predicate: 'likes', object: 'coffee', validFrom: '2025-01-01', confidence: 0.5 }],
     };
     await callTool({
       token,
@@ -125,15 +160,15 @@ describe('owner writes within scope', () => {
   });
 
   it('review_fact accepts a proposed fact and refuses to review an accepted one', async () => {
-    const token = await mentorToken();
+    const token = await ownerToken();
     await callTool({
-      token,
+      token: await mentorToken(),
       name: Tool.SubmitEnrichment,
       args: {
         itemId: SOURCES.rafaelWork.id,
         model: 'grok-test',
         classification: {
-          facts: [{ subject: 'Rafael Lima', predicate: 'lives_in', object: 'Campinas', validFrom: '2025-06-01', confidence: 0.8 }],
+          facts: [{ subject: 'Mapa Criativo Ltda', predicate: 'lives_in', object: 'Campinas', validFrom: '2025-06-01', confidence: 0.8 }],
         },
       },
     });
@@ -148,7 +183,7 @@ describe('owner writes within scope', () => {
   });
 
   it('correct_fact closes the old fact and leaves the new one current', async () => {
-    const token = await mentorToken();
+    const token = await ownerToken();
     const corrected = toolContent(
       await callTool({
         token,
@@ -170,7 +205,7 @@ describe('owner writes within scope', () => {
 
   it('correct_fact with a date before the old fact is refused', async () => {
     const response = await callTool({
-      token: await mentorToken(),
+      token: await ownerToken(),
       name: Tool.CorrectFact,
       args: { factId: 1, newObject: 'Other', validFrom: '2024-12-01' },
     });
@@ -178,7 +213,7 @@ describe('owner writes within scope', () => {
   });
 
   it('forget deletes the source and what derived from it, only within scope', async () => {
-    const token = await mentorToken();
+    const token = await ownerToken();
     const forgotten = toolContent(await callTool({ token, name: Tool.Forget, args: { sourceId: SOURCES.rafaelWork.id } }));
     expect(forgotten).toEqual({ sourceId: SOURCES.rafaelWork.id, forgotten: true });
     const found = toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['Mapa'] } }));
@@ -187,12 +222,5 @@ describe('owner writes within scope', () => {
     expect(sources).toEqual([{ total: 0 }]);
     const commitments = await queryDatabase('SELECT COUNT(*) AS total FROM commitments WHERE source_id = ?', [SOURCES.rafaelWork.id]);
     expect(commitments).toEqual([{ total: 0 }]);
-  });
-
-  it('forget of a source outside the role scope answers as nonexistent', async () => {
-    const token = await obtainToken({ role: AgentRole.Legal });
-    const response = await callTool({ token: token.access_token, name: Tool.Forget, args: { sourceId: SOURCES.henriqueHealth.id } });
-    expect(toolError(response)).toContain('not found in this scope');
-    expect(toolText(response)).not.toContain('health');
   });
 });

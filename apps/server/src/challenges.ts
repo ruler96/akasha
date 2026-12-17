@@ -1,0 +1,75 @@
+import { isoBase64URL } from '@simplewebauthn/server/helpers';
+import { z } from 'zod';
+import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
+import { ChallengeKind } from './enums';
+import { nowInstant } from './time';
+
+const challengeRowSchema = z.object({
+  kind: z.enum(ChallengeKind),
+  binding: z.string().min(1),
+  owner_id: z.uuid().nullable(),
+  display_name: z.string().nullable(),
+});
+
+const clientDataSchema = z.object({ challenge: z.string().min(1) });
+
+export type ChallengeRecord = { kind: ChallengeKind; binding: string; ownerId: string | null; displayName: string | null };
+
+export async function saveChallenge({
+  env,
+  challenge,
+  details,
+}: {
+  env: Cloudflare.Env;
+  challenge: string;
+  details: ChallengeRecord;
+}): Promise<void> {
+  const expiresAt = new Date(Date.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
+  await env.DIRECTORY.batch([
+    env.DIRECTORY.prepare('DELETE FROM challenges WHERE expires_at <= ?').bind(nowInstant()),
+    env.DIRECTORY.prepare(
+      'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).bind(challenge, details.kind, details.binding, details.ownerId, details.displayName, expiresAt),
+  ]);
+}
+
+// NB ADR 0007: a challenge is single use; the delete that reads it is atomic, so two concurrent presentations cannot both succeed.
+export async function consumeChallenge({
+  env,
+  challenge,
+  kind,
+  binding,
+}: {
+  env: Cloudflare.Env;
+  challenge: string;
+  kind: ChallengeKind;
+  binding: string;
+}): Promise<ChallengeRecord | null> {
+  const row = await env.DIRECTORY.prepare(
+    'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',
+  )
+    .bind(challenge, nowInstant())
+    .first();
+  if (row === null) return null;
+  const parsed = challengeRowSchema.safeParse(row);
+  if (!parsed.success) return null;
+  const record: ChallengeRecord = {
+    kind: parsed.data.kind,
+    binding: parsed.data.binding,
+    ownerId: parsed.data.owner_id,
+    displayName: parsed.data.display_name,
+  };
+  const isUsable = record.kind === kind && record.binding === binding;
+  if (!isUsable) return null;
+  return record;
+}
+
+export function challengeOfClientData({ clientDataJson }: { clientDataJson: string }): string | null {
+  try {
+    const clientData = clientDataSchema.safeParse(JSON.parse(isoBase64URL.toUTF8String(clientDataJson)));
+    if (!clientData.success) return null;
+    return clientData.data.challenge;
+  } catch {
+    return null;
+  }
+}

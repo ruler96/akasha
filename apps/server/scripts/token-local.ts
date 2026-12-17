@@ -1,19 +1,30 @@
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { AgentRole } from '@akasha/core';
-import { AUTHORIZE_ROUTE, REGISTER_ROUTE, TOKEN_ROUTE } from '../src/constants';
+import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
+import { SoftwareAuthenticator } from '../test/software-authenticator';
+import { assertLocalOrigin, ownerStatements } from './local-origin';
+import { wranglerExecuteArguments } from './invite-command';
 
-const ORIGIN_ADDRESS = 'http://localhost:8787';
-const RESOURCE_ADDRESS = `${ORIGIN_ADDRESS}/mcp`;
+const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
 const LOCAL_CLIENT_NAME = 'Local test client';
 const LOCAL_STATE = 'local-token';
+const LOCAL_DISPLAY_NAME = 'Local owner';
+const LOCAL_ADDRESS = '127.0.0.1';
+const PACKAGE_RUNNER = 'pnpm';
+const HEX_BYTE_WIDTH = 2;
+const ORIGIN_FLAG = '--origin';
 
 type VerifierPair = { verifier: string; challenge: string };
 
+type SignInOptions = { challenge: string };
+
 type IssuedToken = {
   role: AgentRole;
+  ownerId: string;
   clientId: string;
   resource: string;
   access_token: string;
@@ -27,10 +38,12 @@ function readRole({ args }: { args: string[] }): AgentRole {
   return role;
 }
 
-function readSecret({ environment }: { environment: NodeJS.ProcessEnv }): string {
-  const secret = environment.OWNER_SECRET;
-  if (secret === undefined) throw new Error('OWNER_SECRET missing from the environment (set it in the shell before running)');
-  return secret;
+function readOrigin({ args }: { args: string[] }): string {
+  const index = args.indexOf(ORIGIN_FLAG);
+  if (index === -1) return DEFAULT_ORIGIN;
+  const origin = args[index + 1];
+  if (origin === undefined) throw new Error(`${ORIGIN_FLAG} needs a value`);
+  return origin;
 }
 
 async function readJsonOrFail<Body>({ response }: { response: Response }): Promise<Body> {
@@ -44,10 +57,25 @@ async function generateVerifierPair(): Promise<VerifierPair> {
   return { verifier, challenge: Buffer.from(digest).toString('base64url') };
 }
 
-async function registerClient(): Promise<string> {
-  const response = await fetch(`${ORIGIN_ADDRESS}${REGISTER_ROUTE}`, {
+function hexOf({ bytes }: { bytes: Uint8Array }): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(HEX_BYTE_WIDTH, '0')).join('');
+}
+
+function createLocalOwner({ authenticator, ownerId }: { authenticator: SoftwareAuthenticator; ownerId: string }): void {
+  const statement = ownerStatements({
+    ownerId,
+    displayName: LOCAL_DISPLAY_NAME,
+    credentialId: authenticator.credentialIdText,
+    publicKeyHex: hexOf({ bytes: authenticator.publicKeyCose }),
+    createdAt: new Date().toISOString(),
+  });
+  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote: false }), { stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+async function registerClient({ origin }: { origin: string }): Promise<string> {
+  const response = await fetch(`${origin}${REGISTER_ROUTE}`, {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: { ...JSON_HEADERS, 'cf-connecting-ip': LOCAL_ADDRESS },
     body: JSON.stringify({
       client_name: LOCAL_CLIENT_NAME,
       redirect_uris: [CALLBACK_ADDRESS],
@@ -61,15 +89,17 @@ async function registerClient(): Promise<string> {
 }
 
 async function requestAuthorizationCode({
+  origin,
   clientId,
   challenge,
-  secret,
   role,
+  authenticator,
 }: {
+  origin: string;
   clientId: string;
   challenge: string;
-  secret: string;
   role: AgentRole;
+  authenticator: SoftwareAuthenticator;
 }): Promise<string> {
   const parameters = new URLSearchParams({
     response_type: 'code',
@@ -79,26 +109,41 @@ async function requestAuthorizationCode({
     scope: '',
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    resource: RESOURCE_ADDRESS,
+    resource: `${origin}${RESOURCE_ROUTE}`,
   });
-  const response = await fetch(`${ORIGIN_ADDRESS}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
+  const headers = { ...JSON_HEADERS, origin, 'cf-connecting-ip': LOCAL_ADDRESS };
+  const optionsResponse = await fetch(`${origin}${AUTHORIZE_OPTIONS_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
-    headers: FORM_HEADERS,
-    body: new URLSearchParams({ secret, role }).toString(),
-    redirect: 'manual',
+    headers,
+    body: JSON.stringify({ role }),
   });
-  const location = response.headers.get('Location');
-  if (location === null) throw new Error(`Authorization refused: ${response.status}`);
-  const code = new URL(location).searchParams.get('code');
+  const options = await readJsonOrFail<SignInOptions>({ response: optionsResponse });
+  const assertion = await authenticator.assert({
+    challenge: options.challenge,
+    relyingPartyId: new URL(origin).hostname,
+    origin,
+    flaws: {},
+  });
+  const response = await fetch(`${origin}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ role, response: assertion }),
+  });
+  const { redirectTo } = await readJsonOrFail<{ redirectTo: string }>({ response });
+  const code = new URL(redirectTo).searchParams.get('code');
   if (code === null) throw new Error('Redirect without authorization code');
   return code;
 }
 
-async function issueToken({ role, secret }: { role: AgentRole; secret: string }): Promise<IssuedToken> {
-  const clientId = await registerClient();
+async function issueToken({ origin, role }: { origin: string; role: AgentRole }): Promise<IssuedToken> {
+  const ownerId = crypto.randomUUID();
+  const authenticator = await SoftwareAuthenticator.create({ ownerId });
+  createLocalOwner({ authenticator, ownerId });
+  const resource = `${origin}${RESOURCE_ROUTE}`;
+  const clientId = await registerClient({ origin });
   const { verifier, challenge } = await generateVerifierPair();
-  const code = await requestAuthorizationCode({ clientId, challenge, secret, role });
-  const response = await fetch(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+  const code = await requestAuthorizationCode({ origin, clientId, challenge, role, authenticator });
+  const response = await fetch(`${origin}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: FORM_HEADERS,
     body: new URLSearchParams({
@@ -107,21 +152,21 @@ async function issueToken({ role, secret }: { role: AgentRole; secret: string })
       redirect_uri: CALLBACK_ADDRESS,
       client_id: clientId,
       code_verifier: verifier,
-      resource: RESOURCE_ADDRESS,
+      resource,
     }).toString(),
   });
-  const body = await readJsonOrFail<Omit<IssuedToken, 'role' | 'clientId' | 'resource'>>({ response });
-  return { role, clientId, resource: RESOURCE_ADDRESS, ...body };
+  const body = await readJsonOrFail<Omit<IssuedToken, 'role' | 'ownerId' | 'clientId' | 'resource'>>({ response });
+  return { role, ownerId, clientId, resource, ...body };
 }
 
 async function main(): Promise<void> {
-  const role = readRole({ args: process.argv.slice(2) });
-  const secret = readSecret({ environment: process.env });
-  const token = await issueToken({ role, secret });
-  console.log(JSON.stringify(token, null, 2));
+  const args = process.argv.slice(2);
+  const role = readRole({ args });
+  const origin = assertLocalOrigin({ origin: readOrigin({ args }) }).origin;
+  console.log(JSON.stringify(await issueToken({ origin, role }), null, 2));
 }
 
 main().catch((error: unknown) => {
-  console.error(error);
+  console.error(error instanceof Error ? error.message : 'Token issue failed');
   process.exitCode = 1;
 });

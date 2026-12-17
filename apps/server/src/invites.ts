@@ -1,0 +1,166 @@
+import { z } from 'zod';
+import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
+import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
+import { findOpenInvite, redeemInvite, type InviteRecord } from './directory';
+import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
+import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
+import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
+import { registrationResponseSchema } from './passkey-schemas';
+import { createRegistrationOptions, verifyRegistration } from './passkeys';
+import { readJsonBody } from './request-body';
+import { isRateLimited, isSameOrigin } from './request-guards';
+import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
+import { nowInstant } from './time';
+
+enum InviteStep {
+  Options = 'options',
+  Verify = 'verify',
+}
+
+const INVITE_PATH_PATTERN = new RegExp(`^${INVITE_ROUTE_PREFIX}([^/]+)(?:/(${InviteStep.Options}|${InviteStep.Verify}))?$`);
+const INVALID_INVITE_BODY = { error: 'invalid_invite' };
+const INVALID_REQUEST_BODY = { error: 'invalid_request' };
+const NOT_FOUND_TEXT = 'Not found';
+const FORBIDDEN_TEXT = 'Forbidden';
+const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
+const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
+const INVALID_INVITE_TITLE = 'Invite not valid';
+const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who invited you for a new one.';
+const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
+const VERIFY_BODY_SCHEMA = z.object({ response: registrationResponseSchema });
+
+type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord };
+
+function invalidInviteJson(): Response {
+  return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
+}
+
+async function openInviteOf({ env, token }: { env: Cloudflare.Env; token: string }): Promise<InviteRecord | null> {
+  if (!INVITE_TOKEN_PATTERN.test(token)) return null;
+  return findOpenInvite({ directory: env.DIRECTORY, tokenHash: await hashInviteToken({ token }), at: nowInstant() });
+}
+
+function invalidInvitePage(): Response {
+  return pageResponse({
+    title: INVALID_INVITE_TITLE,
+    body: `<h1>${INVALID_INVITE_TITLE}</h1><p>${INVALID_INVITE_TEXT}</p>`,
+    script: NO_SCRIPT,
+    status: HttpStatus.NotFound,
+  });
+}
+
+function registrationPage({ token, env }: { token: string; env: Cloudflare.Env }): Response {
+  const base = `${INVITE_ROUTE_PREFIX}${token}`;
+  const mcpUrl = escapeHtml({ text: `${env.PUBLIC_ORIGIN}${RESOURCE_ROUTE}` });
+  return pageResponse({
+    title: 'Create your passkey',
+    body: `<section id="registration">
+<h1>Create your passkey</h1>
+<form id="passkey-form" data-options-url="${base}/${InviteStep.Options}" data-verify-url="${base}/${InviteStep.Verify}">
+<label for="displayName">Your name</label>
+<input id="displayName" name="displayName" maxlength="${DISPLAY_NAME_MAX_LENGTH}" autocomplete="name" required>
+<button type="submit">Create passkey</button>
+</form>
+<p id="status" role="alert"></p>
+</section>
+<section id="done" hidden>
+<h1>Your passkey is ready</h1>
+<p>Your akasha address:</p>
+<p><code id="mcp-url">${mcpUrl}</code></p>
+<button type="button" id="copy-url">Copy address</button>
+<ol>
+<li>In your AI app, add a custom connector (MCP server) with this address.</li>
+<li>When the app opens a sign-in page, check the app name and where it sends access, then use your passkey.</li>
+<li>Pick the narrowest role the app needs. You can list and revoke connections later as owner.</li>
+</ol>
+</section>`,
+    script: REGISTRATION_PAGE_SCRIPT,
+    status: HttpStatus.Ok,
+  });
+}
+
+function ownerIdOf({ invite }: { invite: InviteRecord }): string {
+  if (invite.ownerId === null) return crypto.randomUUID();
+  return invite.ownerId;
+}
+
+// NB ADR 0007: a re-enroll invite never echoes the owner's name or credentials back to whoever holds the link.
+function displayNameOf({ invite, requested }: { invite: InviteRecord; requested: string }): string {
+  if (invite.ownerId === null) return requested;
+  return RE_ENROLL_USER_NAME;
+}
+
+async function respondWithOptions({ request, env, invite }: InviteContext): Promise<Response> {
+  const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
+  if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
+  const displayName = displayNameOf({ invite, requested: body.displayName });
+  const ownerId = ownerIdOf({ invite });
+  const options = await createRegistrationOptions({ env, ownerId, displayName });
+  await saveChallenge({
+    env,
+    challenge: options.challenge,
+    details: { kind: ChallengeKind.Registration, binding: invite.tokenHash, ownerId, displayName },
+  });
+  return jsonResponse({ body: options, status: HttpStatus.Ok });
+}
+
+async function respondWithVerification({ request, env, invite }: InviteContext): Promise<Response> {
+  const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
+  if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
+  const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
+  if (challenge === null) return invalidInviteJson();
+  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Registration, binding: invite.tokenHash });
+  if (record === null || record.ownerId === null || record.displayName === null) return invalidInviteJson();
+  const isOwnerMismatch = invite.ownerId !== null && invite.ownerId !== record.ownerId;
+  if (isOwnerMismatch) return invalidInviteJson();
+  const passkey = await verifyRegistration({ env, response: body.response, expectedChallenge: challenge });
+  if (passkey === null) return invalidInviteJson();
+  const isRedeemed = await redeemInvite({
+    directory: env.DIRECTORY,
+    invite,
+    ownerId: record.ownerId,
+    displayName: record.displayName,
+    passkey,
+    at: nowInstant(),
+  }).catch(() => false);
+  if (!isRedeemed) return invalidInviteJson();
+  return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
+}
+
+async function serveStep({
+  request,
+  env,
+  token,
+  step,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  token: string;
+  step: InviteStep;
+}): Promise<Response> {
+  if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
+  if (!isSameOrigin({ request, env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
+  if (await isRateLimited({ limiter: env.INVITE_LIMITER, request })) {
+    return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
+  }
+  const invite = await openInviteOf({ env, token });
+  if (invite === null) return invalidInviteJson();
+  if (step === InviteStep.Options) return respondWithOptions({ request, env, invite });
+  return respondWithVerification({ request, env, invite });
+}
+
+async function servePage({ request, env, token }: { request: Request; env: Cloudflare.Env; token: string }): Promise<Response> {
+  if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
+  const invite = await openInviteOf({ env, token });
+  if (invite === null) return invalidInvitePage();
+  return registrationPage({ token, env });
+}
+
+export function handleInvite({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response> {
+  const match = INVITE_PATH_PATTERN.exec(new URL(request.url).pathname);
+  if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
+  const [, token, step] = match;
+  if (token === undefined) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
+  if (step === undefined) return servePage({ request, env, token });
+  return serveStep({ request, env, token, step: step as InviteStep });
+}

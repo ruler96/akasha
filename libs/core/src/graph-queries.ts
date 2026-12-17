@@ -11,13 +11,18 @@ function placeholders({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
 }
 
-export function scopeClause({ role, prefix }: { role: AgentRole; prefix: string }): SqlStatement {
+export function scopeCondition({ role, prefix }: { role: AgentRole; prefix: string }): SqlStatement {
   const domains = domainsAllowedFor({ role });
   const sensitivities = sensitivitiesAllowedFor({ role });
   return {
-    sql: ` AND ${prefix}domain IN (${placeholders({ values: domains })}) AND ${prefix}sensitivity IN (${placeholders({ values: sensitivities })})`,
+    sql: `${prefix}domain IN (${placeholders({ values: domains })}) AND ${prefix}sensitivity IN (${placeholders({ values: sensitivities })})`,
     params: [...domains, ...sensitivities],
   };
+}
+
+export function scopeClause({ role, prefix }: { role: AgentRole; prefix: string }): SqlStatement {
+  const condition = scopeCondition({ role, prefix });
+  return { sql: ` AND ${condition.sql}`, params: condition.params };
 }
 
 export function factByIdStatement({ factId }: { factId: number }): SqlStatement {
@@ -148,6 +153,10 @@ export function commitmentByIdStatement({ commitmentId }: { commitmentId: number
 
 export function entityNameStatement({ entityId }: { entityId: number }): SqlStatement {
   return { sql: 'SELECT canonical_name AS canonicalName FROM entities WHERE id = ?', params: [entityId] };
+}
+
+export function entityScopeStatement({ entityId }: { entityId: number }): SqlStatement {
+  return { sql: 'SELECT canonical_name AS canonicalName, domain, sensitivity FROM entities WHERE id = ?', params: [entityId] };
 }
 
 export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {

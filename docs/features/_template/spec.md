@@ -22,8 +22,8 @@
 
 ## Open questions → answers
 
-| Question | Options | Owner's answer | Date |
-|----------|---------|----------------|------|
+| Question | Options | Owner's answer | Date       |
+| -------- | ------- | -------------- | ---------- |
 |          |         |                | YYYY-MM-DD |
 
 ## Test strategy summary

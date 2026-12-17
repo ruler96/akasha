@@ -5,13 +5,17 @@
 - Revisited: 2026-12-16 - carried into this repository; still true
 
 ## Signal
+
 The tester marks every "failing test first" box `BLOCKED`: `git log` shows one commit per task holding both the test and the implementation, and the only red evidence is a line in an implementer report that lived in scratch.
 
 ## Cause
+
 The plan asked for a red run but let the implementer commit test and code together, so the proof disappeared with the workspace.
 
 ## Do
+
 Commit the failing test on its own (`test(scope): ...`) before the implementation commit. The tester then proves red-first with `git show <test commit>` plus the next commit.
 
 ## Anchor
+
 `.claude/HARNESS.md` section 4

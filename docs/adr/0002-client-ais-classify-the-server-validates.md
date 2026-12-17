@@ -17,11 +17,11 @@ The server validates: the contract enums, size limits, normalisation, deduplicat
 
 ## Alternatives considered
 
-| Option | Pros | Cons | Why not |
-|--------|------|------|---------|
-| Client classifies, server validates (chosen) | no server model cost; the person's own AI does the reading; one intake path | the proposal can be wrong or hostile | validation and the floor bound the damage |
-| Server pulls from mail, drives and chats | no client work | one credential per source, a connector per source, intimate data fetched by the server | scope and risk far beyond an MVP |
-| Server classifies with its own model | uniform quality | recurring cost, an extra processor of intimate text | the PoC showed rules plus a verifier is enough |
+| Option                                       | Pros                                                                        | Cons                                                                                   | Why not                                        |
+| -------------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Client classifies, server validates (chosen) | no server model cost; the person's own AI does the reading; one intake path | the proposal can be wrong or hostile                                                   | validation and the floor bound the damage      |
+| Server pulls from mail, drives and chats     | no client work                                                              | one credential per source, a connector per source, intimate data fetched by the server | scope and risk far beyond an MVP               |
+| Server classifies with its own model         | uniform quality                                                             | recurring cost, an extra processor of intimate text                                    | the PoC showed rules plus a verifier is enough |
 
 ## Consequences
 

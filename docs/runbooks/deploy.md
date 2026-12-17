@@ -1,0 +1,63 @@
+# Deploy
+
+Routine deploys of the akasha Worker to production, and the invites that let people in. A person or the lead runs it after [Self-host akasha with an agent](self-host-with-an-agent.md) has set the account up once. Every command runs from the repository root, one command per call; `wrangler` is `pnpm --filter @akasha/server exec wrangler`. Every remote command names `--env production`, and no step passes `--var` or sets a secret on a command line.
+
+1. **Check the gate.** Confirm the pull request is merged and its `ci-ok` check is green, then update `main` and prove it:
+
+   ```bash
+   git switch main
+   git pull --ff-only origin main
+   git status --porcelain
+   git rev-parse --short HEAD
+   pnpm verify all
+   ```
+
+   Expected: the status prints nothing, the hash is the merge commit, and the gate passes on it.
+   If it fails: a dirty tree, another branch or a commit that is not on `origin/main` means this is not the reviewed build; stop. A red gate goes back to the feature, never to `--no-verify`.
+
+2. **Check who you are.** Run `wrangler whoami`.
+   Expected: it lists the owner's account and no other.
+   If it fails: a login is the owner's; ask them to run `! pnpm --filter @akasha/server exec wrangler login`. A second account in the list means the token is wider than it should be; stop and ask which one.
+
+3. **Note the live version.** Run `wrangler deployments list --env production`.
+   Expected: the newest line is the version serving traffic; write its id down, it is the rollback target.
+   If it fails: an authentication error is step 2; a Worker-not-found error means the first deploy never ran, so follow the self-host runbook.
+
+4. **Apply the migrations first.** Run `pnpm --filter @akasha/server migrate:remote`. Migrations run before the code so the new Worker never sees an old schema; write them so the old Worker still works against the new schema.
+   Expected: it lists only the new migrations as applied, or says there is nothing to apply.
+   If it fails: a failed migration leaves the database as it was and the Worker unchanged; stop and fix the migration in a pull request. Never edit an applied migration file.
+
+5. **Deploy.** Run `pnpm --filter @akasha/server deploy:production`. The script carries `--env production`; a bare `wrangler deploy` would publish the local `akasha-local` Worker.
+   Expected: the output lists the bindings and the custom domain and ends with a Current Version ID; write it in the report.
+   If it fails: an error naming a binding or an id means `wrangler.toml` drifted from the account; compare it with `wrangler d1 list` and `wrangler kv namespace list`. Nothing is half-deployed: the previous version keeps serving.
+
+6. **Check the live server.** Take `<origin>` from `PUBLIC_ORIGIN` under `[env.production.vars]`:
+
+   ```bash
+   curl -sS -o /dev/null -w "%{http_code}\n" <origin>/.well-known/oauth-authorization-server
+   curl -sS -i -X POST <origin>/mcp
+   ```
+
+   Expected: the first prints `200`; the second answers `401` with a `WWW-Authenticate` header.
+   If it fails: any other answer means the new version is bad; go to step 7 at once, then read `wrangler tail --env production`.
+
+7. **Roll back when a check fails.** Run `wrangler rollback <version id> --env production` with the id from step 3, then repeat step 6.
+   Expected: the output says the version is serving again and the checks answer as before. A rollback changes only the Worker code; migrations stay applied, which is why step 4 keeps them backward compatible.
+   If it fails: without an id, `wrangler rollback --env production` returns to the previous version. If a migration is the cause, stop and tell the owner: restoring data is `wrangler d1 time-travel restore`, which the owner decides.
+
+## Create an invite
+
+1. Run `pnpm --filter @akasha/server invite -- --label "<name>" --remote`.
+   Expected: one line `<origin>/invite/<token>`; `curl -sS -I <origin>/invite/<token>` answers `200`. The link works once and expires in 7 days; the token is printed once and only its SHA-256 is stored.
+   If it fails: `--label is required` is a missing label. A database error means the migrations of step 4 were not applied. Send the link over a channel you trust, never in a log or a commit.
+
+## Re-enroll an owner (a new or lost passkey)
+
+1. Find the owner id: `wrangler d1 execute DIRECTORY --remote --env production --command "SELECT id, display_name FROM owners"`.
+   Expected: one row per owner.
+   If it fails: an authentication error is step 2.
+2. Run `pnpm --filter @akasha/server invite -- --label "<name> re-enroll" --owner <ownerId> --remote`.
+   Expected: a link that adds a passkey to that owner and creates no new owner; it expires in 15 minutes.
+   If it fails: `--owner must be an owner id (uuid)` is a malformed id; use the one from step 1. An expired link needs a new invite.
+
+To suspend an owner, see [Suspend or remove an owner](../../apps/server/README.md#suspend-or-remove-an-owner).

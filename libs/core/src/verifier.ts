@@ -1,10 +1,10 @@
-import { VERIFIER_CHARACTER_LIMIT } from './constants';
+import { VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { buildJevBody, decideByJev, type JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
 import { SENSITIVITY_ORDER } from './policy';
-import { runJev } from './typesafe';
+import { runJev, TypeSafeStatusError } from './typesafe';
 
 export async function verifyWithJev({
   text,
@@ -13,16 +13,21 @@ export async function verifyWithJev({
   fetcher,
 }: {
   text: string;
-  key: string;
+  key: string | null;
   language: JevLanguage;
   fetcher?: typeof fetch;
 }): Promise<JevDecision | null> {
+  if (key === null) return null;
   try {
     const body = buildJevBody({ text: text.slice(0, VERIFIER_CHARACTER_LIMIT), language });
     const { answers } = await runJev({ body, key, fetcher });
     return decideByJev({ answers });
   } catch (error) {
-    console.error('Jev verifier unavailable', error);
+    if (error instanceof TypeSafeStatusError) {
+      console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.status);
+      return null;
+    }
+    console.error(VERIFIER_UNAVAILABLE_MESSAGE);
     return null;
   }
 }

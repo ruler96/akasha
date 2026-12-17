@@ -4,6 +4,9 @@ const YES_PROBABILITY = 0.9;
 const NO_PROBABILITY = 0.1;
 const FAKE_INPUT_TOKENS = 100;
 const STATUS_NOT_FOUND = 404;
+export const RENDEZVOUS_MARKER = 'rendezvous-between-two-intakes';
+export const CLIENT_METADATA_ADDRESS = 'https://claude.example.com/oauth/client-metadata.json';
+export const CLIENT_METADATA_NAME = 'Claude from metadata';
 export const VERIFIER_CONFIRMED_DOMAIN = Domain.Home;
 export const VERIFIER_SENSITIVITY = Sensitivity.Personal;
 
@@ -28,7 +31,30 @@ export const FAKE_JEV_ANSWERS = {
   [JevQuestion.Commitment]: { type: JevQuestionType.Noul, noul: NO_PROBABILITY },
 };
 
-export function answerFakeTypeSafe(request: Request): Response {
+let firstArrival: (() => void) | null = null;
+
+async function waitForSecondArrival(): Promise<void> {
+  if (firstArrival !== null) {
+    firstArrival();
+    firstArrival = null;
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    firstArrival = resolve;
+  });
+}
+
+export async function answerFakeTypeSafe(request: Request): Promise<Response> {
+  const body = await request.text();
+  if (body.includes(RENDEZVOUS_MARKER)) await waitForSecondArrival();
+  if (request.url === CLIENT_METADATA_ADDRESS) {
+    return Response.json({
+      client_id: CLIENT_METADATA_ADDRESS,
+      client_name: CLIENT_METADATA_NAME,
+      redirect_uris: ['http://127.0.0.1:53682/callback'],
+      token_endpoint_auth_method: 'none',
+    });
+  }
   if (request.url !== TYPESAFE_SYSTEM_ONE_URL) return new Response(null, { status: STATUS_NOT_FOUND });
   return Response.json({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } });
 }

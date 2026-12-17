@@ -85,4 +85,4 @@ Every command runs from the repository root, one command per call. Steps 1 to 6 
 ## Run log
 
 | Date | Commit | Step | Actual result |
-|------|--------|------|---------------|
+| ---- | ------ | ---- | ------------- |

@@ -1,42 +1,67 @@
-import { OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
-import { createMcpHandler } from 'agents/mcp/server';
-import { handleAuthorization, propsSchema } from './authorization';
+import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
+import { handleAuthorization } from './authorization';
+import { openBrain } from './brain-routing';
+import { BrainStore } from './brain-store';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
+  AUTHORIZE_OPTIONS_ROUTE,
   AUTHORIZE_ROUTE,
+  INVITE_ROUTE_PREFIX,
+  MCP_BODY_MAX_BYTES,
   REFRESH_TOKEN_TTL_SECONDS,
   REGISTER_ROUTE,
+  REQUEST_BODY_MAX_BYTES,
   RESOURCE_ROUTE,
   TOKEN_ROUTE,
 } from './constants';
-import { createD1Database } from './d1-database';
-import { jevLanguageOf } from './jev-language';
-import { createToolsServer } from './server';
+import { HttpHeader, HttpMethod, HttpStatus } from './enums';
+import { handleInvite } from './invites';
+import { serveWithRefreshGuard } from './refresh-reuse';
+import { admitRegistration, refuseOversizedRegistration } from './registration';
+import { boundedRequestOf } from './request-body';
+import { isOwnerRateLimited } from './request-guards';
+import { textResponse, withHardenedHeaders } from './responses';
 
-function handleResource({
+const UNAUTHORIZED_TEXT = 'Unauthorized';
+const BEARER_CHALLENGE = 'Bearer';
+const NOT_FOUND_TEXT = 'Not found';
+const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
+const PAYLOAD_TOO_LARGE_TEXT = 'Payload too large';
+
+async function handleResource({
   request,
   env,
   executionContext,
+  options,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
+  options: OAuthProviderOptions<Cloudflare.Env>;
 }): Promise<Response> {
-  const props = propsSchema.parse(executionContext.props);
-  const handler = createMcpHandler(
-    () =>
-      createToolsServer({
-        context: {
-          role: props.role,
-          clientId: props.clientId,
-          database: createD1Database({ database: env.DATABASE }),
-          typesafeKey: env.TYPESAFE_API_KEY,
-          jevLanguage: jevLanguageOf({ value: env.JEV_LANGUAGE }),
-        },
-      }),
-    { route: RESOURCE_ROUTE },
-  );
-  return handler(request, env, executionContext);
+  const opened = await openBrain({ env, props: executionContext.props, helpers: getOAuthApi(options, env) });
+  if (opened === null) {
+    const refusal = textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
+    refusal.headers.set(HttpHeader.WwwAuthenticate, BEARER_CHALLENGE);
+    return refusal;
+  }
+  if (await isOwnerRateLimited({ limiter: env.MCP_LIMITER, ownerId: opened.ownerId })) {
+    return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
+  }
+  const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
+  if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
+  return opened.brain.serveMcp({ request: bounded, grant: opened.grant, account: opened.account });
+}
+
+async function serveAsGet({ request, serve }: { request: Request; serve: (request: Request) => Promise<Response> }): Promise<Response> {
+  if (request.method !== HttpMethod.Head) return serve(request);
+  const served = await serve(new Request(request, { method: HttpMethod.Get }));
+  return new Response(null, { status: served.status, headers: served.headers });
+}
+
+function publicRequestOf({ request }: { request: Request }): Promise<Request | null> {
+  if (new URL(request.url).pathname === RESOURCE_ROUTE) return Promise.resolve(request);
+  return boundedRequestOf({ request, maxBytes: REQUEST_BODY_MAX_BYTES });
 }
 
 export function createAuthorizationOptions({
@@ -50,18 +75,30 @@ export function createAuthorizationOptions({
     apiHandlers: {
       [RESOURCE_ROUTE]: {
         fetch(request, env, executionContext) {
-          return handleResource({ request, env, executionContext });
+          return handleResource({ request, env, executionContext, options });
         },
       },
     },
     defaultHandler: {
       fetch(request, env) {
-        return handleAuthorization({ request, env, options, resource });
+        return serveAsGet({
+          request,
+          serve(servedRequest) {
+            const { pathname } = new URL(servedRequest.url);
+            if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env });
+            if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE) {
+              return handleAuthorization({ request: servedRequest, env, options, resource });
+            }
+            return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
+          },
+        });
       },
     },
     authorizeEndpoint: AUTHORIZE_ROUTE,
     tokenEndpoint: TOKEN_ROUTE,
     clientRegistrationEndpoint: REGISTER_ROUTE,
+    clientRegistrationCallback: refuseOversizedRegistration,
+    clientIdMetadataDocumentEnabled: true,
     accessTokenTTL: ACCESS_TOKEN_TTL_SECONDS,
     refreshTokenTTL: REFRESH_TOKEN_TTL_SECONDS,
     resourceMetadata: { resource, authorization_servers: [origin] },
@@ -73,8 +110,23 @@ export function createApplication({ resource, origin }: { resource: string; orig
   return new OAuthProvider(createAuthorizationOptions({ resource, origin }));
 }
 
+export { BrainStore };
+
 export default {
-  fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    return createApplication({ resource: env.RESOURCE_URL, origin: env.ISSUER_ORIGIN }).fetch(request, env, executionContext);
+  async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
+    const rejection = await admitRegistration({ request, env });
+    if (rejection !== null) return rejection;
+    const bounded = await publicRequestOf({ request });
+    if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
+    const origin = new URL(env.PUBLIC_ORIGIN).origin;
+    const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
+    const application = new OAuthProvider(options);
+    const response = await serveWithRefreshGuard({
+      request: bounded,
+      env,
+      helpers: getOAuthApi(options, env),
+      serve: (guarded) => application.fetch(guarded, env, executionContext),
+    });
+    return withHardenedHeaders({ response });
   },
 };

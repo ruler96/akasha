@@ -1,11 +1,16 @@
 declare namespace Cloudflare {
   interface Env {
-    DATABASE: D1Database;
+    DIRECTORY: D1Database;
+    BRAIN: DurableObjectNamespace<import('./brain-store').BrainStore>;
     OAUTH_KV: KVNamespace;
-    OWNER_SECRET: string;
-    TYPESAFE_API_KEY: string;
-    RESOURCE_URL: string;
-    ISSUER_ORIGIN: string;
+    INVITE_LIMITER: RateLimit;
+    AUTHORIZE_LIMITER: RateLimit;
+    REGISTER_LIMITER: RateLimit;
+    TOKEN_LIMITER: RateLimit;
+    MCP_LIMITER: RateLimit;
+    TYPESAFE_API_KEY?: string;
+    PUBLIC_ORIGIN: string;
     JEV_LANGUAGE: string;
+    TRUSTED_REDIRECT_URIS: string;
   }
 }

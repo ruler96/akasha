@@ -1,0 +1,125 @@
+import {
+  auditStatement,
+  AuditedTable,
+  entityScopeStatement,
+  mergeEntitiesStatements,
+  Tool,
+  type Domain,
+  type Sensitivity,
+} from '@akasha/core';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { PasskeyRevocation, type AccountCapability } from './account-capability';
+import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
+import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants';
+import type { RoleContext } from './context';
+import { errorResult, resultWithSource, simpleResult } from './envelope';
+import { nowInstant } from './time';
+
+type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity };
+
+const ENTITIES_MERGED_DETAIL = 'entities merged';
+const DIFFERENT_SCOPE_MESSAGE = 'Entities in different domains or sensitivities cannot be merged';
+const SAME_ENTITY_MESSAGE = 'Choose two different entities';
+const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
+const CONNECTION_NOT_FOUND_MESSAGE = 'Connection not found';
+const PASSKEY_NOT_FOUND_MESSAGE = 'Passkey not found';
+const LAST_PASSKEY_MESSAGE = 'The last passkey cannot be revoked';
+
+const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevocation.Revoked>, string> = {
+  [PasskeyRevocation.NotFound]: PASSKEY_NOT_FOUND_MESSAGE,
+  [PasskeyRevocation.LastPasskey]: LAST_PASSKEY_MESSAGE,
+};
+
+export function registerOwnerTools({
+  server,
+  context,
+  account,
+}: {
+  server: McpServer;
+  context: RoleContext;
+  account: AccountCapability;
+}): void {
+  const { database, role } = context;
+
+  server.registerTool(
+    Tool.MergeEntities,
+    {
+      description:
+        'Moves the aliases, facts, commitments, evidence and edges of one entity into another and deletes the first. Owner only.',
+      inputSchema: z.object({ fromEntityId: z.number().int().positive(), intoEntityId: z.number().int().positive() }),
+      annotations: DESTRUCTIVE_ANNOTATIONS,
+    },
+    async ({ fromEntityId, intoEntityId }) => {
+      if (fromEntityId === intoEntityId) return errorResult({ message: SAME_ENTITY_MESSAGE });
+      const from = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: fromEntityId }));
+      const into = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: intoEntityId }));
+      if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
+      const isSameScope = from.domain === into.domain && from.sensitivity === into.sensitivity;
+      if (!isSameScope) return errorResult({ message: DIFFERENT_SCOPE_MESSAGE });
+      await database.transaction([
+        ...mergeEntitiesStatements({ fromEntityId, intoEntityId }),
+        auditStatement({
+          role,
+          action: Tool.MergeEntities,
+          table: AuditedTable.Entities,
+          target: `${fromEntityId}->${intoEntityId}`,
+          detail: ENTITIES_MERGED_DETAIL,
+          domain: into.domain,
+          sensitivity: into.sensitivity,
+          at: nowInstant(),
+        }),
+      ]);
+      return simpleResult({ content: { fromEntityId, intoEntityId, merged: true } });
+    },
+  );
+
+  server.registerTool(
+    Tool.ListConnections,
+    {
+      description:
+        'Lists the apps connected to this akasha: name (self-declared), client id, where access is sent, role and creation date. Owner only.',
+      inputSchema: z.object({}),
+      annotations: READ_ANNOTATIONS,
+    },
+    async () => resultWithSource({ tool: Tool.ListConnections, content: await account.listConnections() }),
+  );
+
+  server.registerTool(
+    Tool.RevokeConnection,
+    {
+      description: 'Revokes a connection by grant id: its tokens stop working. Owner only.',
+      inputSchema: z.object({ grantId: z.string().min(1).max(IDENTIFIER_MAX_LENGTH) }),
+      annotations: DESTRUCTIVE_ANNOTATIONS,
+    },
+    async ({ grantId }) => {
+      const isRevoked = await account.revokeConnection({ grantId });
+      if (!isRevoked) return errorResult({ message: CONNECTION_NOT_FOUND_MESSAGE });
+      return simpleResult({ content: { grantId, revoked: true } });
+    },
+  );
+
+  server.registerTool(
+    Tool.ListPasskeys,
+    {
+      description: 'Lists the passkeys that open this akasha: credential id prefix, creation and last use. Owner only.',
+      inputSchema: z.object({}),
+      annotations: READ_ANNOTATIONS,
+    },
+    async () => simpleResult({ content: await account.listPasskeys() }),
+  );
+
+  server.registerTool(
+    Tool.RevokePasskey,
+    {
+      description: 'Deletes one passkey by its credential id prefix. The last passkey cannot be revoked. Owner only.',
+      inputSchema: z.object({ credentialIdPrefix: z.string().min(CREDENTIAL_ID_PREFIX_LENGTH).max(IDENTIFIER_MAX_LENGTH) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ credentialIdPrefix }) => {
+      const outcome = await account.revokePasskey({ credentialIdPrefix });
+      if (outcome !== PasskeyRevocation.Revoked) return errorResult({ message: PASSKEY_REVOCATION_MESSAGES[outcome] });
+      return simpleResult({ content: { credentialIdPrefix, revoked: true } });
+    },
+  );
+}

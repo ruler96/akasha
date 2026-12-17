@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
+  Domain,
+  HIDDEN_OWNER_NAME,
+  Sensitivity,
   commitmentByIdStatement,
+  entitiesInScopeStatement,
   entityByAliasStatement,
   entityNameStatement,
   FactStatus,
@@ -16,12 +20,12 @@ import {
   roleOpenCommitmentsStatement,
   rolePendingStatement,
   roleQueueItemStatement,
-  roleSourceByHashStatement,
   roleSourceStatement,
   roleTimelineStatement,
   scopeClause,
   SearchKind,
   searchStatement,
+  sourceByHashStatement,
   sourceDatesStatement,
   sourcesWithDateStatement,
   TermMatch,
@@ -185,8 +189,15 @@ describe('entities, evidence and sources', () => {
   it('resolves an alias only inside the role scope', async () => {
     const asLegal = await database.all<Row>(entityByAliasStatement({ role: AgentRole.Legal, normalizedAlias: 'dra. carla' }));
     const asMentor = await database.all<Row>(entityByAliasStatement({ role: AgentRole.Mentor, normalizedAlias: 'dra. carla' }));
-    expect(asLegal).toEqual([{ entityId: carlaId, name: 'Carla Mendes', kind: 'person' }]);
+    expect(asLegal).toEqual([{ entityId: carlaId, name: 'Carla Mendes', kind: 'person', domain: 'legal', sensitivity: 'secret' }]);
     expect(asMentor).toEqual([]);
+  });
+
+  it('lists the entities inside the role scope only', async () => {
+    const asLegal = await database.all<Row>(entitiesInScopeStatement({ role: AgentRole.Legal }));
+    const asMentor = await database.all<Row>(entitiesInScopeStatement({ role: AgentRole.Mentor }));
+    expect(asLegal.map((entity) => entity.entityId)).toContain(carlaId);
+    expect(asMentor.map((entity) => entity.entityId)).not.toContain(carlaId);
   });
 
   it('reads the canonical name of an entity', async () => {
@@ -220,14 +231,30 @@ describe('entities, evidence and sources', () => {
     expect(pending.map((row) => row.itemId)).toEqual([WORK_SOURCE.id, HEALTH_SOURCE.id].sort());
   });
 
-  it('finds a source by content hash inside the scope', async () => {
+  it('finds a source by content hash only in the exact domain and sensitivity', async () => {
     const row = await database.first<{ contentHash: string }>({
       sql: 'SELECT content_hash AS contentHash FROM sources WHERE id = ?',
       params: [LEGAL_SOURCE.id],
     });
-    const hash = row?.contentHash as string;
-    expect(await database.first(roleSourceByHashStatement({ role: AgentRole.Legal, contentHash: hash }))).toEqual({ id: LEGAL_SOURCE.id });
-    expect(await database.first(roleSourceByHashStatement({ role: AgentRole.Mentor, contentHash: hash }))).toBeNull();
+    const contentHash = row?.contentHash as string;
+    const { domain, sensitivity } = LEGAL_SOURCE;
+    expect(await database.first(sourceByHashStatement({ contentHash, domain, sensitivity }))).toEqual({ id: LEGAL_SOURCE.id });
+    expect(await database.first(sourceByHashStatement({ contentHash, domain: Domain.Work, sensitivity }))).toBeNull();
+    expect(await database.first(sourceByHashStatement({ contentHash, domain, sensitivity: Sensitivity.Intimate }))).toBeNull();
+  });
+
+  it('names a commitment owner only when the owner entity is inside the role scope', async () => {
+    const outsider = await seedEntity({ database, name: 'Bruno Tavares', aliases: [], source: LEGAL_SOURCE });
+    await seedCommitment({ database, ownerId: outsider, description: 'Call back', dueDate: '2026-12-11', source: WORK_SOURCE });
+    const asMentor = await database.all<Row>(
+      roleOpenCommitmentsStatement({ role: AgentRole.Mentor, entityId: undefined, from: LONG_AGO, until: FAR_AWAY, limit: LIMIT }),
+    );
+    const asLegal = await database.all<Row>(
+      roleOpenCommitmentsStatement({ role: AgentRole.Legal, entityId: undefined, from: LONG_AGO, until: FAR_AWAY, limit: LIMIT }),
+    );
+    expect(asMentor.find((row) => row.description === 'Call back')?.owner).toBe(HIDDEN_OWNER_NAME);
+    expect(asMentor.find((row) => row.description === 'Send the report')?.owner).toBe('Rafael Lima');
+    expect(asLegal.find((row) => row.description === 'Review the lease')?.owner).toBe('Carla Mendes');
   });
 });
 

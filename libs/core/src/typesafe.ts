@@ -9,6 +9,12 @@ import {
 } from './constants';
 import type { JevBody } from './jev';
 
+export class TypeSafeStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`TypeSafe responded ${status}`);
+  }
+}
+
 export type JevResponse = { answers: Record<string, unknown>; inputTokens: number; costUsd: number; durationMs: number };
 
 const jevResponseSchema = z.object({
@@ -42,6 +48,6 @@ export async function runJev({ body, key, fetcher = fetch }: { body: JevBody; ke
     body: JSON.stringify(body),
   });
   const json = await response.text();
-  if (!response.ok) throw new Error(`TypeSafe responded ${response.status}: ${json}`);
+  if (!response.ok) throw new TypeSafeStatusError(response.status);
   return parseJevResponse({ json, durationMs: performance.now() - startedAt });
 }

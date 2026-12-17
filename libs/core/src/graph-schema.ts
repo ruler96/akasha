@@ -1,7 +1,7 @@
 export const GRAPH_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS sources (
   id TEXT PRIMARY KEY,
   media_type TEXT NOT NULL CHECK (media_type IN ('meet_transcript', 'chat_screenshot', 'pdf_text', 'pdf_scanned', 'audio', 'zip_whatsapp', 'email', 'url', 'note', 'bank_csv', 'calendar_ics')),
-  content_hash TEXT NOT NULL UNIQUE,
+  content_hash TEXT NOT NULL,
   r2_key TEXT NOT NULL UNIQUE,
   ingested_at TEXT NOT NULL,
   domain TEXT NOT NULL CHECK (domain IN ('mind', 'relationships', 'work', 'money', 'health', 'legal', 'ideas', 'home')),
@@ -11,7 +11,8 @@ export const GRAPH_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS sources (
   occurred_at TEXT,
   url TEXT,
   intake_model TEXT NOT NULL,
-  divergences TEXT NOT NULL
+  divergences TEXT NOT NULL,
+  UNIQUE (content_hash, domain, sensitivity)
 );
 
 CREATE TABLE IF NOT EXISTS entities (
@@ -20,6 +21,7 @@ CREATE TABLE IF NOT EXISTS entities (
   kind TEXT NOT NULL CHECK (kind IN ('person', 'company', 'other')),
   domain TEXT NOT NULL CHECK (domain IN ('mind', 'relationships', 'work', 'money', 'health', 'legal', 'ideas', 'home')),
   sensitivity TEXT NOT NULL CHECK (sensitivity IN ('public', 'personal', 'intimate', 'secret')),
+  origin_source_id TEXT NOT NULL,
   UNIQUE (canonical_name, domain, sensitivity)
 );
 
@@ -29,6 +31,7 @@ CREATE TABLE IF NOT EXISTS entity_aliases (
   entity_id INTEGER NOT NULL REFERENCES entities (id),
   domain TEXT NOT NULL CHECK (domain IN ('mind', 'relationships', 'work', 'money', 'health', 'legal', 'ideas', 'home')),
   sensitivity TEXT NOT NULL CHECK (sensitivity IN ('public', 'personal', 'intimate', 'secret')),
+  origin_source_id TEXT NOT NULL,
   PRIMARY KEY (normalized_alias, entity_id)
 );
 

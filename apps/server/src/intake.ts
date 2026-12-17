@@ -9,7 +9,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
-import { ensureEntities, entityOfName } from './entities';
+import { ensureEntities, targetOfName } from './entities';
 import type { IntakeClassification } from './schemas';
 
 export async function classificationStatements({
@@ -31,7 +31,7 @@ export async function classificationStatements({
   sensitivity: Sensitivity;
   at: string;
 }): Promise<SqlStatement[]> {
-  const entities = await ensureEntities({
+  const { statements, targets } = await ensureEntities({
     database,
     role,
     requests: [
@@ -42,12 +42,14 @@ export async function classificationStatements({
     domain,
     sensitivity,
     model,
+    sourceId,
     at,
   });
   return [
+    ...statements,
     ...proposedFactsStatements({
       facts: classification.facts,
-      entities: classification.facts.map((fact) => entityOfName({ entities, name: fact.subject })),
+      entities: classification.facts.map((fact) => targetOfName({ targets, name: fact.subject })),
       model,
       sourceId,
       domain,
@@ -57,7 +59,7 @@ export async function classificationStatements({
     ...classification.commitments.map((commitment) =>
       informedCommitmentStatement({
         sourceId,
-        ownerId: entityOfName({ entities, name: commitment.who }).entityId,
+        owner: targetOfName({ targets, name: commitment.who }).reference,
         commitment,
         domain,
         sensitivity,

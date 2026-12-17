@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { VERIFIER_CHARACTER_LIMIT } from './constants';
+import { VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
 import { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { domainQuestionId } from './jev';
@@ -48,6 +48,33 @@ describe('verifyWithJev', () => {
     expect(verifierDivergences({ decision, domain: Domain.Home, sensitivity: Sensitivity.Personal })).toEqual([
       Divergence.VerifierUnavailable,
     ]);
+  });
+
+  it('logs only a fixed message and the status, never the response body', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const leakingFetch: typeof fetch = async () => new Response('echo of the memory: the owner is in debt', { status: 502 });
+    await verifyWithJev({ text: 'Pedir orçamento da pintura.', key: KEY, language: JevLanguage.Portuguese, fetcher: leakingFetch });
+    expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, 502);
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('debt');
+  });
+
+  it('logs only the fixed message when the failure is not an HTTP status', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const brokenFetch: typeof fetch = async () => Response.json({ answers: 'the owner is in debt' });
+    await verifyWithJev({ text: 'Pedir orçamento da pintura.', key: KEY, language: JevLanguage.Portuguese, fetcher: brokenFetch });
+    expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE);
+  });
+
+  it('sends nothing and returns no decision without a key', async () => {
+    const sent = vi.fn(answeringFetch);
+    const decision = await verifyWithJev({
+      text: 'Pedir orçamento da pintura.',
+      key: null,
+      language: JevLanguage.Portuguese,
+      fetcher: sent,
+    });
+    expect(decision).toBeNull();
+    expect(sent).not.toHaveBeenCalled();
   });
 
   it('truncates the text sent to the verifier', async () => {

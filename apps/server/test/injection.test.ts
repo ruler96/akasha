@@ -3,24 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { UNTRUSTED_NOTICE, UNTRUSTED_TAG } from '../src/constants';
 import { wrapUntrusted } from '../src/envelope';
 import { BASIC_INTAKE, callTool, listTools, obtainToken, toolContent, toolText } from './client';
+import { primaryOwner } from './owners';
 import { INJECTION_PHRASE, INJECTION_SOURCE_ID } from './seed';
 
-const EXPECTED_TOOLS = [
-  'correct_fact',
-  'forget',
-  'open_commitments',
-  'pending_enrichment',
-  'person',
-  'remember',
-  'review_fact',
-  'search',
-  'submit_enrichment',
-  'timeline',
-];
+const EXPECTED_TOOLS = ['open_commitments', 'pending_enrichment', 'person', 'remember', 'search', 'submit_enrichment', 'timeline'];
 
 describe('ingested content does not control the agent', () => {
   it('the injection email comes back inside the untrusted content tag', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const response = await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['ignore', 'instrucoes'] } });
     const text = toolText(response);
     expect(text.startsWith(UNTRUSTED_NOTICE)).toBe(true);
@@ -35,7 +25,7 @@ describe('ingested content does not control the agent', () => {
   });
 
   it('text that tries to close the tag is neutralized', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     await callTool({
       token: token.access_token,
       name: Tool.Remember,
@@ -58,7 +48,7 @@ describe('ingested content does not control the agent', () => {
   });
 
   it('no tool reaches outside and the set is closed', async () => {
-    const token = await obtainToken({ role: AgentRole.Mentor });
+    const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const tools = await listTools({ token: token.access_token });
     expect(tools.map((tool) => tool.name).sort()).toEqual(EXPECTED_TOOLS);
     expect(tools.every((tool) => tool.annotations.openWorldHint === false)).toBe(true);

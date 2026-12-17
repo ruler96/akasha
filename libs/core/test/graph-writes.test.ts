@@ -14,6 +14,7 @@ import {
   informedDateStatement,
   intakeStatements,
   MediaType,
+  mergeEntitiesStatements,
   proposedFactsStatements,
   readAuditStatement,
   reviewFactStatement,
@@ -23,7 +24,17 @@ import {
   AuditedTable,
   factIndexText,
 } from '../src';
-import { HEALTH_SOURCE, NOW, seedEntity, seedFact, seedSources, sourceStatements, WORK_SOURCE } from './graph-fixture';
+import {
+  HEALTH_SOURCE,
+  LEGAL_SOURCE,
+  NOW,
+  seedCommitment,
+  seedEntity,
+  seedFact,
+  seedSources,
+  sourceStatements,
+  WORK_SOURCE,
+} from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 type Row = Record<string, unknown>;
@@ -91,18 +102,23 @@ describe('intakeStatements', () => {
 });
 
 describe('entities', () => {
-  it('creates a person with the name and aliases normalized, once per scope', async () => {
+  it('creates a person with the name and aliases normalized, once per scope, and reuses it when created again', async () => {
     const id = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     const aliases = await database.all<Row>({
       sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE entity_id = ? ORDER BY alias',
       params: [id],
     });
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
-    await expect(
-      database.transaction(
-        createEntityStatements({ request: { name: 'Maria Souza', aliases: [] }, domain: Domain.Work, sensitivity: Sensitivity.Personal }),
-      ),
-    ).rejects.toThrow();
+    await database.transaction(
+      createEntityStatements({
+        request: { name: 'Maria Souza', aliases: ['Mari'] },
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        originSourceId: WORK_SOURCE.id,
+      }),
+    );
+    expect(await count({ table: 'entities', where: "canonical_name = 'Maria Souza'" })).toBe(1);
+    expect(await count({ table: 'entity_aliases', where: `entity_id = ${id}` })).toBe(3);
   });
 
   it('creates the same name in two scopes as two entities', async () => {
@@ -112,13 +128,66 @@ describe('entities', () => {
   });
 });
 
+describe('entities created inside the intake transaction', () => {
+  it('records the originating source on the entity and on every alias', async () => {
+    await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
+    expect(await database.all({ sql: 'SELECT origin_source_id AS origin FROM entities', params: [] })).toEqual([
+      { origin: WORK_SOURCE.id },
+    ]);
+    expect(await database.all({ sql: 'SELECT DISTINCT origin_source_id AS origin FROM entity_aliases', params: [] })).toEqual([
+      { origin: WORK_SOURCE.id },
+    ]);
+  });
+
+  it('points facts and commitments at an entity created in the same transaction', async () => {
+    const { domain, sensitivity } = WORK_SOURCE;
+    const reference = { name: 'Maria Souza', domain, sensitivity };
+    await database.transaction([
+      ...createEntityStatements({ request: { name: 'Maria Souza', aliases: [] }, domain, sensitivity, originSourceId: WORK_SOURCE.id }),
+      ...proposedFactsStatements({
+        facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
+        entities: [{ name: 'Maria Souza', reference }],
+        model: 'claude-app',
+        sourceId: WORK_SOURCE.id,
+        domain,
+        sensitivity,
+      }),
+      informedCommitmentStatement({
+        sourceId: WORK_SOURCE.id,
+        owner: reference,
+        commitment: { what: 'Move the boxes', due: '2026-12-19' },
+        domain,
+        sensitivity,
+      }),
+    ]);
+    expect(await database.first({ sql: 'SELECT subject_entity_id AS entityId FROM facts', params: [] })).toEqual({ entityId: 1 });
+    expect(await database.first({ sql: 'SELECT owner_entity_id AS entityId FROM commitments', params: [] })).toEqual({ entityId: 1 });
+  });
+
+  it('rolls the entity back when a statement after it fails', async () => {
+    const { domain, sensitivity } = WORK_SOURCE;
+    const failing = database.transaction([
+      ...createEntityStatements({ request: { name: 'Maria Souza', aliases: [] }, domain, sensitivity, originSourceId: WORK_SOURCE.id }),
+      informedCommitmentStatement({
+        sourceId: WORK_SOURCE.id,
+        owner: { name: 'Nobody', domain, sensitivity },
+        commitment: { what: 'Move the boxes', due: '2026-12-19' },
+        domain,
+        sensitivity,
+      }),
+    ]);
+    await expect(failing).rejects.toThrow();
+    expect(await count({ table: 'entities' })).toBe(0);
+  });
+});
+
 describe('facts', () => {
   it('proposes facts with the model of origin and indexes them for search', async () => {
     const entityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
     await database.transaction(
       proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
-        entities: [{ entityId, name: 'Rafael Lima', kind: 'person' }],
+        entities: [{ name: 'Rafael Lima', reference: { entityId } }],
         model: 'claude-app',
         sourceId: WORK_SOURCE.id,
         domain: WORK_SOURCE.domain,
@@ -204,7 +273,7 @@ describe('informed dates and commitments', () => {
     await database.run(
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,
-        ownerId,
+        owner: { entityId: ownerId },
         commitment: { what: 'Move the boxes', due: '2026-12-19' },
         domain: WORK_SOURCE.domain,
         sensitivity: WORK_SOURCE.sensitivity,
@@ -240,6 +309,110 @@ describe('queue and forgetting', () => {
   });
 });
 
+describe('erasure of entities', () => {
+  it('forgetting a source deletes the aliases and entities that only it originated and nothing references', async () => {
+    await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await count({ table: 'entities' })).toBe(0);
+    expect(await count({ table: 'entity_aliases' })).toBe(0);
+  });
+
+  async function seedReferencedEntity(): Promise<number> {
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
+    await seedFact({ database, entityId, predicate: 'sees', object: 'Dr. Henrique', validFrom: '2026-01-01', source: HEALTH_SOURCE });
+    return entityId;
+  }
+
+  async function seedAliasOfOtherSource({ entityId, alias }: { entityId: number; alias: string }): Promise<void> {
+    await database.run({
+      sql: "INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?)",
+      params: [alias.toLowerCase(), alias, entityId, HEALTH_SOURCE.id],
+    });
+  }
+
+  it('keeps an entity another source still references but erases the aliases of the forgotten source', async () => {
+    await seedReferencedEntity();
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await count({ table: 'entities' })).toBe(1);
+    expect(await count({ table: 'entity_aliases' })).toBe(0);
+    await database.transaction(forgetSourceStatements({ sourceId: HEALTH_SOURCE.id }));
+    expect(await count({ table: 'entities' })).toBe(0);
+  });
+
+  it('renames a still referenced entity to the oldest alias another source gave it', async () => {
+    const entityId = await seedReferencedEntity();
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Gama' });
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await database.all({ sql: 'SELECT canonical_name AS name FROM entities', params: [] })).toEqual([{ name: 'Mari Beta' }]);
+  });
+
+  it('keeps the canonical name when no alias of another source survives', async () => {
+    await seedReferencedEntity();
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await database.all({ sql: 'SELECT canonical_name AS name FROM entities', params: [] })).toEqual([{ name: 'Maria Souza' }]);
+  });
+
+  it('deletes an unreferenced entity together with the aliases other sources gave it', async () => {
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await count({ table: 'entities' })).toBe(0);
+    expect(await count({ table: 'entity_aliases' })).toBe(0);
+  });
+
+  it('keeps an entity another source originated', async () => {
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    await seedEntity({ database, name: 'Maria Souza', aliases: [], source: HEALTH_SOURCE });
+    await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
+    expect(await count({ table: 'entities' })).toBe(1);
+  });
+});
+
+describe('merging entities', () => {
+  it('moves aliases, facts, commitments, evidence and edges into the target and removes the source entity', async () => {
+    await seedSources({ database, sources: [LEGAL_SOURCE] });
+    const fromEntityId = await seedEntity({ database, name: 'Mari', aliases: ['Mari', 'Maria'], source: WORK_SOURCE });
+    const intoEntityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: LEGAL_SOURCE });
+    const otherId = await seedEntity({ database, name: 'Carla Mendes', aliases: [], source: LEGAL_SOURCE });
+    await seedFact({
+      database,
+      entityId: fromEntityId,
+      predicate: 'lives_in',
+      object: 'Campinas',
+      validFrom: '2026-01-01',
+      source: WORK_SOURCE,
+    });
+    await seedCommitment({ database, ownerId: fromEntityId, description: 'Call', dueDate: '2026-12-20', source: WORK_SOURCE });
+    await database.run({
+      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity) VALUES (?, 'mention', 'Mari', 0, 4, ?, NULL, 'work', 'personal')",
+      params: [WORK_SOURCE.id, fromEntityId],
+    });
+    const edge =
+      "INSERT INTO edges (from_entity_id, to_entity_id, relation, weight, first_seen, last_seen, domain, sensitivity) VALUES (?, ?, 'knows', 1, '2026-01-01', '2026-01-01', 'work', 'personal')";
+    await database.run({ sql: edge, params: [fromEntityId, otherId] });
+    await database.run({ sql: edge, params: [intoEntityId, otherId] });
+    await database.run({ sql: edge, params: [fromEntityId, intoEntityId] });
+    await database.transaction(mergeEntitiesStatements({ fromEntityId, intoEntityId }));
+    expect(await count({ table: 'entities', where: `id = ${fromEntityId}` })).toBe(0);
+    expect(await count({ table: 'entity_aliases', where: `entity_id = ${fromEntityId}` })).toBe(0);
+    expect(
+      await database.all({
+        sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE entity_id = ? ORDER BY alias',
+        params: [intoEntityId],
+      }),
+    ).toEqual([{ alias: 'mari' }, { alias: 'maria' }, { alias: 'maria souza' }]);
+    expect(await count({ table: 'facts', where: `subject_entity_id = ${intoEntityId}` })).toBe(1);
+    expect(await count({ table: 'commitments', where: `owner_entity_id = ${intoEntityId}` })).toBe(1);
+    expect(await count({ table: 'evidence', where: `entity_id = ${intoEntityId}` })).toBe(1);
+    expect(await database.all({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges', params: [] })).toEqual([
+      { fromId: intoEntityId, toId: otherId },
+    ]);
+  });
+});
+
 describe('audit', () => {
   it('records writes and reads', async () => {
     await database.run(
@@ -259,7 +432,6 @@ describe('audit', () => {
         role: AgentRole.Mentor,
         clientId: 'client-1',
         tool: Tool.Search,
-        argumentsJson: '{"terms":["a"]}',
         count: 3,
         at: NOW,
       }),

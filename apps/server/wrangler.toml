@@ -1,15 +1,15 @@
 name = "akasha-local"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [vars]
-RESOURCE_URL = "http://localhost:8787/mcp"
-ISSUER_ORIGIN = "http://localhost:8787"
+PUBLIC_ORIGIN = "http://localhost:8787"
 JEV_LANGUAGE = "pt-BR"
+TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
 
 [[d1_databases]]
-binding = "DATABASE"
+binding = "DIRECTORY"
 database_name = "akasha-local"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
@@ -17,3 +17,90 @@ migrations_dir = "migrations"
 [[kv_namespaces]]
 binding = "OAUTH_KV"
 id = "00000000000000000000000000000000"
+
+[[durable_objects.bindings]]
+name = "BRAIN"
+class_name = "BrainStore"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BrainStore"]
+
+[[ratelimits]]
+name = "INVITE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "AUTHORIZE_LIMITER"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "TOKEN_LIMITER"
+namespace_id = "1005"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "MCP_LIMITER"
+namespace_id = "1004"
+simple = { limit = 120, period = 60 }
+
+[env.production]
+name = "akasha"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = false
+routes = [{ pattern = "akasha.dhyegocalota.com.br", custom_domain = true }]
+
+[env.production.vars]
+PUBLIC_ORIGIN = "https://akasha.dhyegocalota.com.br"
+JEV_LANGUAGE = "pt-BR"
+TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
+
+[[env.production.d1_databases]]
+binding = "DIRECTORY"
+database_name = "akasha-directory"
+database_id = "da2b2c74-b01d-48f3-8cdd-f43e15a87b83"
+migrations_dir = "migrations"
+
+[[env.production.kv_namespaces]]
+binding = "OAUTH_KV"
+id = "96877220b8344d3c9c9a1c9b769c0973"
+
+[[env.production.durable_objects.bindings]]
+name = "BRAIN"
+class_name = "BrainStore"
+
+[[env.production.migrations]]
+tag = "v1"
+new_sqlite_classes = ["BrainStore"]
+
+[[env.production.ratelimits]]
+name = "INVITE_LIMITER"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }
+
+[[env.production.ratelimits]]
+name = "AUTHORIZE_LIMITER"
+namespace_id = "7302"
+simple = { limit = 20, period = 60 }
+
+[[env.production.ratelimits]]
+name = "REGISTER_LIMITER"
+namespace_id = "7303"
+simple = { limit = 10, period = 60 }
+
+[[env.production.ratelimits]]
+name = "TOKEN_LIMITER"
+namespace_id = "7305"
+simple = { limit = 60, period = 60 }
+
+[[env.production.ratelimits]]
+name = "MCP_LIMITER"
+namespace_id = "7304"
+simple = { limit = 120, period = 60 }

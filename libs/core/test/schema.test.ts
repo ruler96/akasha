@@ -30,6 +30,15 @@ describe('graph schema', () => {
     expect(tableBody({ schema: GRAPH_SCHEMA_SQL, table: 'entities' })).toContain('UNIQUE (canonical_name, domain, sensitivity)');
   });
 
+  it('keeps sources unique per content hash, domain and sensitivity', () => {
+    expect(tableBody({ schema: GRAPH_SCHEMA_SQL, table: 'sources' })).toContain('UNIQUE (content_hash, domain, sensitivity)');
+    expect(tableBody({ schema: GRAPH_SCHEMA_SQL, table: 'sources' })).not.toMatch(/content_hash TEXT NOT NULL UNIQUE/);
+  });
+
+  it('stores no argument values in the read audit', () => {
+    expect(tableBody({ schema: SERVER_SCHEMA_SQL, table: 'read_audit' })).not.toContain('arguments');
+  });
+
   it('applies both schemas to an empty database', async () => {
     const database = new NodeSqliteDatabase();
     expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM facts', params: [] })).toEqual({ total: 0 });

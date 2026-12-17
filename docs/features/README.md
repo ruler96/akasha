@@ -23,4 +23,4 @@ Use the `feature` skill, or copy [`_template/`](_template/) to `docs/features/<s
 One row per folder, in the order the features ship; a row that turns `Shipped <date>` moves below the last row shipped on or before that date.
 
 | Feature | Delivers | Status |
-|---------|----------|--------|
+| ------- | -------- | ------ |

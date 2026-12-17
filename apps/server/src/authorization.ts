@@ -1,5 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, roleDescription } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -7,55 +6,214 @@ import {
   type OAuthHelpers,
   type OAuthProviderOptions,
 } from '@cloudflare/workers-oauth-provider';
+import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
-import { OWNER_ID } from './constants';
-import { CodeChallengeMethod, HttpMethod } from './enums';
+import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
+import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
+import { findPasskey, recordPasskeyUse } from './directory';
+import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
+import { SIGN_IN_PAGE_SCRIPT } from './page-script';
+import { authenticationResponseSchema } from './passkey-schemas';
+import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
+import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
+import { readJsonBody } from './request-body';
+import { isRateLimited, isSameOrigin } from './request-guards';
+import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
+import { sha256Hex } from './sha256-hex';
+import type { TokenProps } from './token-props';
 
-export const propsSchema = z.object({
+const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
+const SIGN_IN_BODY_SCHEMA = z.object({
   role: z.enum(AgentRole),
-  clientId: z.string().min(1),
+  confirmedHost: confirmedHostSchema,
+  response: authenticationResponseSchema,
 });
+const OPTIONS_BODY_SCHEMA = z.object({ role: z.enum(AgentRole), confirmedHost: confirmedHostSchema });
+const REFUSED_BODY = { error: 'refused' };
+const INVALID_REQUEST_TEXT = 'Invalid request: requires PKCE S256 and the resource of this server.';
+const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
+const FORBIDDEN_TEXT = 'Forbidden';
+const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
+const NOT_FOUND_TEXT = 'Not found';
+const NO_ROLE_VALUE = '';
+const NO_ROLE_SUMMARY = 'Choose a role to see what this app can read and write.';
+const UNVERIFIED_APP_WARNING = 'Unverified app — only continue if you started this from your own AI app.';
+const UNKNOWN_HOST_WARNING =
+  'This app is not on the list of known AI apps. Check that you started this from your own app before you confirm.';
+const LOOPBACK_WARNING = 'This address is an app on this device. Any program on this device could be listening there.';
 
-export type TokenProps = z.infer<typeof propsSchema>;
-
-const formSchema = z.object({
-  secret: z.string().min(1),
-  role: z.enum(AgentRole),
-});
-
-const PAGE_HEADERS = { 'content-type': 'text/html; charset=utf-8' };
-const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8' };
-const STATUS_BAD_REQUEST = 400;
-const STATUS_INCORRECT_SECRET = 403;
-const STATUS_METHOD_NOT_ALLOWED = 405;
-const STATUS_REDIRECT = 302;
-
-function secretMatches({ received, expected }: { received: string; expected: string }): boolean {
-  const receivedDigest = createHash('sha256').update(received).digest();
-  const expectedDigest = createHash('sha256').update(expected).digest();
-  return timingSafeEqual(receivedDigest, expectedDigest);
-}
+type AuthorizationContext = {
+  request: Request;
+  env: Cloudflare.Env;
+  helpers: OAuthHelpers;
+  authRequest: AuthRequest;
+};
 
 function isValidRequest({ request, resource }: { request: AuthRequest; resource: string }): boolean {
   return request.codeChallenge !== undefined && request.codeChallengeMethod === CodeChallengeMethod.S256 && request.resource === resource;
 }
 
-function renderForm(): string {
-  const roleOptions = Object.values(AgentRole)
-    .map((role) => `<option value="${role}">${role}</option>`)
-    .join('');
-  return `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>Authorize access to akasha</title></head>
-<body>
-<h1>Authorize access to akasha</h1>
-<form method="post">
-<label>Owner secret <input type="password" name="secret" autocomplete="off" required></label>
-<label>Role <select name="role">${roleOptions}</select></label>
-<button type="submit">Authorize</button>
+function refusal(): Response {
+  return jsonResponse({ body: REFUSED_BODY, status: HttpStatus.Forbidden });
+}
+
+function parsableRequestOf({ request }: { request: Request }): Request {
+  const url = new URL(request.url);
+  url.pathname = AUTHORIZE_ROUTE;
+  return new Request(url, { method: HttpMethod.Get });
+}
+
+function bindingOf({
+  authRequest,
+  role,
+  confirmedHost,
+}: {
+  authRequest: AuthRequest;
+  role: AgentRole;
+  confirmedHost: string | undefined;
+}): Promise<string> {
+  const { clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope } = authRequest;
+  return sha256Hex({
+    text: JSON.stringify([clientId, redirectUri, state, codeChallenge, codeChallengeMethod, resource, scope, role, confirmedHost]),
+  });
+}
+
+function roleSummaryOf({ role }: { role: AgentRole }): string {
+  return `As ${role}, this app can read and write ${roleDescription({ role })}.`;
+}
+
+function roleOptionsOf(): string {
+  const placeholder = `<option value="${NO_ROLE_VALUE}" selected disabled data-summary="${NO_ROLE_SUMMARY}">Choose a role</option>`;
+  const options = Object.values(AgentRole).map(
+    (role) =>
+      `<option value="${role}" data-summary="${escapeHtml({ text: roleSummaryOf({ role }) })}">${role}: ${roleDescription({ role })}</option>`,
+  );
+  return [placeholder, ...options].join('');
+}
+
+function hostConfirmationOf({ redirectHost }: { redirectHost: string }): string {
+  const escapedHost = escapeHtml({ text: redirectHost });
+  return `<p class="warning">${UNKNOWN_HOST_WARNING}</p>
+<label for="confirmedHost">Type <code>${escapedHost}</code> to confirm where access is sent</label>
+<input id="confirmedHost" name="confirmedHost" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="${HOST_MAX_LENGTH}" required>`;
+}
+
+async function signInPage({
+  env,
+  helpers,
+  authRequest,
+  resource,
+}: Pick<AuthorizationContext, 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
+  const client = await helpers.lookupClient(authRequest.clientId);
+  if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
+  const consent = await helpers.describeConsent(authRequest);
+  const isTrustedHost = isTrustedRedirectUri({ env, redirectUri: authRequest.redirectUri });
+  const hostConfirmation = isTrustedHost ? '' : hostConfirmationOf({ redirectHost: consent.redirectHost });
+  const submitState = isTrustedHost ? '' : ' disabled';
+  const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
+  return pageResponse({
+    title: 'Sign in to akasha',
+    body: `<h1>Sign in with your passkey</h1>
+<p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
+<dl>
+<dt>App name (self-declared)</dt><dd>${escapeHtml({ text: consent.clientName })}</dd>
+<dt>Client ID</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
+<dt>Resource</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
+</dl>
+<p>Returns to <strong class="redirect-host">${escapeHtml({ text: consent.redirectHost })}</strong></p>
+${loopbackNotice}
+<form id="passkey-form" data-options-url="${AUTHORIZE_OPTIONS_ROUTE}" data-submit-url="${AUTHORIZE_ROUTE}" data-redirect-host="${escapeHtml({ text: consent.redirectHost.toLowerCase() })}">
+<label for="role">Role for this app</label>
+<select id="role" name="role" required>${roleOptionsOf()}</select>
+<p id="role-summary">${NO_ROLE_SUMMARY}</p>
+${hostConfirmation}
+<button type="submit"${submitState}>Sign in with your passkey</button>
 </form>
-</body>
-</html>`;
+<p id="status" role="alert"></p>`,
+    script: SIGN_IN_PAGE_SCRIPT,
+    status: HttpStatus.Ok,
+  });
+}
+
+async function respondWithOptions({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
+  const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
+  if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
+  const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
+  if (!isConfirmed) return refusal();
+  const options = await createAuthenticationOptions({ env });
+  await saveChallenge({
+    env,
+    challenge: options.challenge,
+    details: {
+      kind: ChallengeKind.Authentication,
+      binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+      ownerId: null,
+      displayName: null,
+    },
+  });
+  return jsonResponse({ body: options, status: HttpStatus.Ok });
+}
+
+// NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
+async function respondWithSignIn({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
+  const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
+  if (body === null) return refusal();
+  const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
+  if (!isConfirmed) return refusal();
+  const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
+  if (challenge === null) return refusal();
+  const record = await consumeChallenge({
+    env,
+    challenge,
+    kind: ChallengeKind.Authentication,
+    binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+  });
+  if (record === null) return refusal();
+  const passkey = await findPasskey({ directory: env.DIRECTORY, credentialId: body.response.id });
+  if (passkey === null) return refusal();
+  if (passkey.ownerSuspendedAt !== null) return refusal();
+  const { userHandle } = body.response.response;
+  const isOtherOwnerHandle = userHandle !== undefined && isoBase64URL.toUTF8String(userHandle) !== passkey.ownerId;
+  if (isOtherOwnerHandle) return refusal();
+  const counter = await verifyAuthentication({ env, response: body.response, expectedChallenge: challenge, passkey });
+  if (counter === null) return refusal();
+  const signedInAt = await recordPasskeyUse({
+    directory: env.DIRECTORY,
+    credentialId: passkey.credentialId,
+    previousCounter: passkey.counter,
+    counter,
+  });
+  if (signedInAt === null) return refusal();
+  const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
+  const { redirectTo } = await helpers.completeAuthorization({
+    request: authRequest,
+    userId: props.ownerId,
+    metadata: { role: props.role },
+    scope: [],
+    props,
+  });
+  return jsonResponse({ body: { redirectTo }, status: HttpStatus.Ok });
+}
+
+async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
+  const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, env });
+  if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
+  if (await isRateLimited({ limiter: env.AUTHORIZE_LIMITER, request })) {
+    return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
+  }
+  return null;
+}
+
+async function respondToRequest(context: AuthorizationContext & { resource: string }): Promise<Response> {
+  const { request, authRequest, resource } = context;
+  if (!isValidRequest({ request: authRequest, resource }))
+    return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
+  const { pathname } = new URL(request.url);
+  if (request.method === HttpMethod.Get && pathname === AUTHORIZE_ROUTE) return signInPage(context);
+  if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
+  if (pathname === AUTHORIZE_ROUTE) return respondWithSignIn(context);
+  if (pathname === AUTHORIZE_OPTIONS_ROUTE) return respondWithOptions(context);
+  return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
 }
 
 export async function handleAuthorization({
@@ -69,54 +227,15 @@ export async function handleAuthorization({
   options: OAuthProviderOptions<Cloudflare.Env>;
   resource: string;
 }): Promise<Response> {
+  const rejection = await admitRequest({ request, env });
+  if (rejection !== null) return rejection;
   const helpers = getOAuthApi(options, env);
   try {
-    const authRequest = await helpers.parseAuthRequest(request);
+    const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));
     return await respondToRequest({ request, env, helpers, authRequest, resource });
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
-    if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, STATUS_REDIRECT);
-    return new Response(error.description, { status: STATUS_BAD_REQUEST, headers: TEXT_HEADERS });
+    if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, HttpStatus.Redirect);
+    return textResponse({ text: error.description, status: HttpStatus.BadRequest });
   }
-}
-
-async function respondToRequest({
-  request,
-  env,
-  helpers,
-  authRequest,
-  resource,
-}: {
-  request: Request;
-  env: Cloudflare.Env;
-  helpers: OAuthHelpers;
-  authRequest: AuthRequest;
-  resource: string;
-}): Promise<Response> {
-  if (!isValidRequest({ request: authRequest, resource })) {
-    return new Response('Invalid request: requires PKCE S256 and the resource of this server.', {
-      status: STATUS_BAD_REQUEST,
-      headers: TEXT_HEADERS,
-    });
-  }
-  if (request.method === HttpMethod.Get) return new Response(renderForm(), { headers: PAGE_HEADERS });
-  if (request.method !== HttpMethod.Post) {
-    return new Response('Method not allowed', { status: STATUS_METHOD_NOT_ALLOWED, headers: TEXT_HEADERS });
-  }
-  const form = formSchema.safeParse(Object.fromEntries(await request.formData()));
-  if (!form.success) {
-    return new Response('Provide the secret and a valid role.', { status: STATUS_BAD_REQUEST, headers: TEXT_HEADERS });
-  }
-  if (!secretMatches({ received: form.data.secret, expected: env.OWNER_SECRET })) {
-    return new Response('Incorrect secret.', { status: STATUS_INCORRECT_SECRET, headers: TEXT_HEADERS });
-  }
-  const props: TokenProps = { role: form.data.role, clientId: authRequest.clientId };
-  const { redirectTo } = await helpers.completeAuthorization({
-    request: authRequest,
-    userId: OWNER_ID,
-    metadata: {},
-    scope: [],
-    props,
-  });
-  return new Response(null, { status: STATUS_REDIRECT, headers: { Location: redirectTo } });
 }
