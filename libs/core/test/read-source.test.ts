@@ -197,6 +197,19 @@ describe('reading a source guided by terms', () => {
     expect(entry?.reading).not.toHaveProperty('media');
   });
 
+  it.each([
+    ['owner', scopeOf({ role: AgentRole.Owner }), 'source-client'],
+    ['legal above whose sensitivity the successor sits', scopeOf({ role: AgentRole.Legal }), null],
+  ])('%s sees the successor id only when it can read the successor', async (_description, scope, supersededBy) => {
+    await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-client', 'source-career'] });
+    const page = await read({ scope, sourceId: 'source-career' });
+    const passages = await readSourcePassages({ database, scope, sourceId: 'source-career', terms: ['details'] });
+    const [entry] = await readSourcesPassages({ database, scope, sourceIds: ['source-career'], terms: ['details'] });
+    expect(page?.supersededBy).toBe(supersededBy);
+    expect(passages?.supersededBy).toBe(supersededBy);
+    expect(entry?.reading?.supersededBy).toBe(supersededBy);
+  });
+
   it('asks every source for the same share of the total, whatever is visible', async () => {
     const sources = Array.from({ length: READ_SOURCES_MAX_COUNT }, (_, index) => `source-big-${index}`);
     await Promise.all(

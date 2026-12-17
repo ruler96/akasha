@@ -14,6 +14,19 @@ function isSpanCoveringEveryTerm({ positionsByTerm }: { positionsByTerm: number[
     );
 }
 
+function positionsBySourceId(rows: PassagePositionRow[]): Map<string, number[]> {
+  return rows.reduce(
+    (grouped, row) => grouped.set(row.sourceId, [...positionsOf({ positions: grouped, sourceId: row.sourceId }), row.position]),
+    new Map<string, number[]>(),
+  );
+}
+
+function positionsOf({ positions, sourceId }: { positions: Map<string, number[]>; sourceId: string }): number[] {
+  const found = positions.get(sourceId);
+  if (found === undefined) return [];
+  return found;
+}
+
 // NB ADR 0012: passage matching reads the existing FTS rows under the same scope clause; no passage table.
 export async function passageSourceIds({
   database,
@@ -34,10 +47,9 @@ export async function passageSourceIds({
       database.all<PassagePositionRow>(passagePositionsStatement({ term, scope, limit: SEARCH_PASSAGE_ROWS_PER_TERM })),
     ),
   );
+  const positionsBySource = rowsByTerm.map(positionsBySourceId);
   const candidateIds = [...new Set(rowsByTerm.flatMap((rows) => rows.map((row) => row.sourceId)))];
   return candidateIds.filter((sourceId) =>
-    isSpanCoveringEveryTerm({
-      positionsByTerm: rowsByTerm.map((rows) => rows.filter((row) => row.sourceId === sourceId).map((row) => row.position)),
-    }),
+    isSpanCoveringEveryTerm({ positionsByTerm: positionsBySource.map((positions) => positionsOf({ positions, sourceId })) }),
   );
 }

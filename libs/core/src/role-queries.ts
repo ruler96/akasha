@@ -110,12 +110,14 @@ export type SourceMediaRow = { sha256: string; mime: string; size: number };
 
 export function readableSourceStatement({ scope, sourceId }: { scope: GrantScope; sourceId: string }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 's.' });
+  const successorScope = scopeCondition({ scope, prefix: 'successor.' });
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.media_type AS mediaType, s.original_date AS originalDate,
-        s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url, s.superseded_by AS supersededBy, q.text AS text
+        s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url,
+        (SELECT successor.id FROM sources successor WHERE successor.id = s.superseded_by AND ${successorScope.sql}) AS supersededBy, q.text AS text
       FROM sources s JOIN boxes b ON b.id = s.box_id LEFT JOIN enrichment_queue q ON q.source_id = s.id
       WHERE s.id = ?${filter.sql}`,
-    params: [sourceId, ...filter.params],
+    params: [...successorScope.params, sourceId, ...filter.params],
   };
 }
 

@@ -7,6 +7,7 @@ import {
   roleTimelineStatement,
   READ_SOURCES_MAX_COUNT,
   readingTerms,
+  TERMS_MAX_COUNT,
   readSourcePage,
   readSourcePassages,
   readSourcesPassages,
@@ -22,7 +23,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
-import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH, TERMS_MAX_COUNT } from './constants';
+import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { relationshipView, type EdgeRow } from './relationships';

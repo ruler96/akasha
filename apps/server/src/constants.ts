@@ -27,7 +27,6 @@ export const CLIENT_NAME_MAX_LENGTH = 64;
 export const REDIRECT_URIS_MAX_COUNT = 5;
 export const TEXT_MAX_LENGTH = 200_000;
 export const TITLE_MAX_LENGTH = 300;
-export const TERMS_MAX_COUNT = 20;
 export const TERM_MAX_LENGTH = 100;
 export const QUERY_MAX_LENGTH = 500;
 export const MODEL_MAX_LENGTH = 100;

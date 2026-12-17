@@ -4,6 +4,7 @@ import {
   SOURCE_PASSAGE_CONTEXT_CHARACTERS,
   SOURCE_PASSAGE_LINE_SLACK_CHARACTERS,
   SOURCE_PASSAGE_MAX_CHARACTERS,
+  TERMS_MAX_COUNT,
 } from './constants';
 import { readingTerms, selectPassages } from './source-passages';
 
@@ -31,6 +32,11 @@ describe('reading terms', () => {
 
   it('takes terms given as a list', () => {
     expect(readingTerms({ query: ['Budget Q3', 'Marta'] })).toEqual(['budget', 'q3', 'marta']);
+  });
+
+  it('refuses more distinct terms than the term limit allows', () => {
+    const query = Array.from({ length: TERMS_MAX_COUNT + 1 }, (_, index) => `word${index}`).join(' ');
+    expect(() => readingTerms({ query })).toThrow(`Provide at most ${TERMS_MAX_COUNT} distinct terms`);
   });
 
   it('refuses a query without any content term', () => {

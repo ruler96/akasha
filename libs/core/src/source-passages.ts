@@ -4,6 +4,7 @@ import {
   SOURCE_PASSAGE_CONTEXT_CHARACTERS,
   SOURCE_PASSAGE_LINE_SLACK_CHARACTERS,
   SOURCE_PASSAGE_MAX_CHARACTERS,
+  TERMS_MAX_COUNT,
 } from './constants';
 import { contentTerms, escapeRegex, foldText, wholeWordRegex } from './text';
 
@@ -22,6 +23,7 @@ type Window = { start: number; end: number; terms: Set<string> };
 export function readingTerms({ query }: { query: string | string[] }): string[] {
   const terms = [...new Set(contentTerms({ text: [query].flat().join(' ') }))];
   if (terms.length === 0) throw new Error('Provide at least one term with letters or numbers');
+  if (terms.length > TERMS_MAX_COUNT) throw new Error(`Provide at most ${TERMS_MAX_COUNT} distinct terms`);
   return terms;
 }
 

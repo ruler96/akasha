@@ -1,4 +1,4 @@
-import { boxSlugSchema, RelationKind } from '@akasha/core';
+import { boxSlugSchema, RelationKind, TERMS_MAX_COUNT } from '@akasha/core';
 import { z } from 'zod';
 import {
   CLASSIFICATION_LIST_MAX_COUNT,
@@ -8,7 +8,6 @@ import {
   QUERY_MAX_LENGTH,
   STATEMENT_MAX_LENGTH,
   TERM_MAX_LENGTH,
-  TERMS_MAX_COUNT,
 } from './constants';
 
 const nameSchema = z.string().min(1).max(NAME_MAX_LENGTH);
