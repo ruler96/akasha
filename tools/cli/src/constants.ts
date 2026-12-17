@@ -1,0 +1,61 @@
+export enum EnvironmentVariable {
+  Url = 'AKASHA_URL',
+  Token = 'AKASHA_TOKEN',
+  KeychainService = 'AKASHA_KEYCHAIN_SERVICE',
+  OpenProgram = 'AKASHA_OPEN_PROGRAM',
+}
+
+export enum Command {
+  Export = 'export',
+  Import = 'import',
+  Login = 'login',
+  Logout = 'logout',
+  Whoami = 'whoami',
+  Setup = 'setup',
+}
+
+export enum ExportFileName {
+  Manifest = 'manifest.json',
+  Records = 'records.jsonl',
+  EntitiesDirectory = 'entities',
+}
+
+export const MARKDOWN_EXTENSION = '.md';
+export const FILE_MODE = 0o600;
+export const DIRECTORY_MODE = 0o700;
+export const EXPORT_PAGE_LIMIT = 100;
+export const SHORT_IDENTIFIER_LENGTH = 8;
+export const SLUG_MAX_LENGTH = 60;
+export const ISO_DATE_LENGTH = 10;
+export const TEMPORARY_DIRECTORY_PREFIX = '.akasha-export-';
+export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
+export const EVENT_STREAM_TYPE = 'text/event-stream';
+export const EVENT_DATA_PREFIX = 'data: ';
+export const SLUG_SEPARATOR = '-';
+export const NO_END_DATE_LABEL = 'present';
+export const LINE_SEPARATOR = '\n';
+export const HTTP_UNAUTHORIZED = 401;
+export const HTTP_NOT_FOUND = 404;
+export const HTTP_UNPROCESSABLE = 422;
+export const HTTP_TOO_MANY_REQUESTS = 429;
+export const JSON_CONTENT_TYPE = 'application/json';
+export const UPLOADS_SEGMENT = 'uploads';
+export const RETRY_AFTER_HEADER = 'retry-after';
+export const RATE_LIMIT_BASE_DELAY_MILLISECONDS = 2 * 1000;
+export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
+export const RATE_LIMIT_MAX_RETRIES = 12;
+export const MEDIA_DOWNLOAD_CONCURRENCY = 4;
+export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
+export const IMPORT_USAGE =
+  'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
+export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
+export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';
+export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;
+export const MEDIA_DIRECTORY = 'media';
+export const MEDIA_ROUTE_SEGMENT = 'media';
+export const STATE_FILE_SUFFIX = '.state.json';
+export const EXPORT_STATE_FILE = 'import.state.json';
+export const STATE_SEPARATOR = '#';
+export const STATE_INDENT = 2;
+export const JSON_LINES_SEPARATOR = '\n';
+export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';

@@ -1,0 +1,168 @@
+import { access, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { lockPathInTemporaryDirectory } from './fake-session-lock';
+import { createFileLock } from './session-lock';
+
+const SHORT_RETRY_MILLISECONDS = 5;
+const SHORT_TIMEOUT_MILLISECONDS = 100;
+const STALE_MILLISECONDS = 1000;
+const LONG_AGO_SECONDS = 3600;
+const CONCURRENT_RUNNERS = 6;
+
+async function isPresent({ path }: { path: string }): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+function deferred(): { promise: Promise<void>; release: () => void } {
+  let release = (): void => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+describe('session lock', () => {
+  it('holds the lock file while the work runs and removes it afterwards', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({ path });
+    const insideWork = await lock.run(() => isPresent({ path }));
+    expect(insideWork).toBe(true);
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('removes the lock file when the work fails', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({ path });
+    await expect(lock.run(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('makes a second runner wait until the first one is done', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const first = createFileLock({ path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const second = createFileLock({ path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const events: string[] = [];
+    const gate = deferred();
+    const started = deferred();
+    const firstRun = first.run(async () => {
+      events.push('first:start');
+      started.release();
+      await gate.promise;
+      events.push('first:end');
+    });
+    await started.promise;
+    const secondRun = second.run(async () => {
+      events.push('second:start');
+    });
+    await new Promise((resolve) => setTimeout(resolve, SHORT_RETRY_MILLISECONDS * 4));
+    expect(events).toEqual(['first:start']);
+    gate.release();
+    await Promise.all([firstRun, secondRun]);
+    expect(events).toEqual(['first:start', 'first:end', 'second:start']);
+  });
+
+  it('takes over a lock whose owner is gone', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, '');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    const lock = createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    expect(await lock.run(async () => 'done')).toBe('done');
+  });
+
+  it('gives up with a clear message when a live lock is never released', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, '');
+    const lock = createFileLock({
+      path,
+      staleMilliseconds: LONG_AGO_SECONDS * 1000,
+      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
+      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+    });
+    await expect(lock.run(async () => 'never')).rejects.toThrow('Another akasha process');
+    expect(await isPresent({ path })).toBe(true);
+  });
+
+  it('leaves the lock of the successor in place when the old holder finishes after a takeover', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const slow = createFileLock({ path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const successor = createFileLock({ path, staleMilliseconds: 0, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const slowGate = deferred();
+    const successorGate = deferred();
+    const slowStarted = deferred();
+    const successorStarted = deferred();
+    const slowRun = slow.run(async () => {
+      slowStarted.release();
+      await slowGate.promise;
+    });
+    await slowStarted.promise;
+    const successorRun = successor.run(async () => {
+      successorStarted.release();
+      await successorGate.promise;
+    });
+    await successorStarted.promise;
+    const successorToken = await readFile(path, 'utf8');
+    slowGate.release();
+    await slowRun;
+    expect(await readFile(path, 'utf8')).toBe(successorToken);
+    successorGate.release();
+    await successorRun;
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('puts back a fresh lock that replaced the stale one while a takeover was under way', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    const lock = createFileLock({
+      path,
+      staleMilliseconds: STALE_MILLISECONDS,
+      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
+      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+      beforeTakeOver: async () => {
+        await rm(path);
+        await writeFile(path, 'fresh-token');
+      },
+    });
+    await expect(lock.run(async () => 'never')).rejects.toThrow('Another akasha process');
+    expect(await readFile(path, 'utf8')).toBe('fresh-token');
+    expect((await readdir(dirname(path))).filter((name) => name.endsWith('.stale'))).toEqual([]);
+  });
+
+  it('lets exactly one of several concurrent takeovers of a stale lock hold it', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    let holders = 0;
+    let mostHolders = 0;
+    const runners = Array.from({ length: CONCURRENT_RUNNERS }, () =>
+      createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS }).run(async () => {
+        holders += 1;
+        mostHolders = Math.max(mostHolders, holders);
+        await new Promise((resolve) => setTimeout(resolve, SHORT_RETRY_MILLISECONDS * 4));
+        holders -= 1;
+      }),
+    );
+    await Promise.all(runners);
+    expect(mostHolders).toBe(1);
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('recovers when a takeover died holding its own guard', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    await writeFile(`${path}.takeover`, 'dead-takeover');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    await utimes(`${path}.takeover`, longAgo, longAgo);
+    const lock = createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    await expect(lock.run(async () => 'held')).resolves.toBe('held');
+    expect(await isPresent({ path: `${path}.takeover` })).toBe(false);
+  });
+});

@@ -1,0 +1,83 @@
+import { createHash } from 'node:crypto';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ExportRecordKind } from '@akasha/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
+import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
+import { downloadExportMedia } from './media-client';
+import type { Fetcher } from './protocol-client';
+import { withRateLimitRetry } from './retry-fetcher';
+
+const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
+const MEDIA_COUNT = 40;
+const REQUESTS_PER_WINDOW = 7;
+
+let workspace: string;
+
+beforeEach(async () => {
+  workspace = await mkdtemp(join(tmpdir(), 'akasha-media-'));
+});
+
+afterEach(async () => {
+  await rm(workspace, { recursive: true, force: true });
+});
+
+function mediaFixture(): { media: Record<string, string>; records: Parameters<typeof downloadExportMedia>[0]['records'] } {
+  const contents = Array.from({ length: MEDIA_COUNT }, (_, index) => `media-${index}`);
+  const hashes = contents.map((content) => createHash('sha256').update(content).digest('hex'));
+  return {
+    media: Object.fromEntries(contents.map((content, index) => [hashes[index], content])),
+    records: hashes.map((sha256) => ({
+      record: ExportRecordKind.SourceMedia as const,
+      sourceId: 'source-roadmap-0001',
+      sha256,
+      mime: 'image/png',
+      size: 1,
+    })),
+  };
+}
+
+function limitedServer({ media }: { media: Record<string, string> }) {
+  const inner = createFakeServer({ media }).fetcher;
+  const state = { served: 0, inFlight: 0, peak: 0, isPaused: false, sentWhilePaused: 0, rejected: 0 };
+  const fetcher: Fetcher = async (input, init) => {
+    if (state.isPaused) state.sentWhilePaused += 1;
+    state.inFlight += 1;
+    state.peak = Math.max(state.peak, state.inFlight);
+    await new Promise((resolve) => setImmediate(resolve));
+    state.inFlight -= 1;
+    state.served += 1;
+    if (state.served > REQUESTS_PER_WINDOW) {
+      state.rejected += 1;
+      return new Response('slow down', { status: HTTP_TOO_MANY_REQUESTS, headers: { 'retry-after': '60' } });
+    }
+    return inner(input, init);
+  };
+  async function pause(): Promise<void> {
+    state.isPaused = true;
+    await new Promise((resolve) => setImmediate(resolve));
+    state.isPaused = false;
+    state.served = 0;
+  }
+  return { state, fetcher: withRateLimitRetry({ fetcher, pause }) };
+}
+
+describe('export media download', () => {
+  it('downloads every media through a bounded pool that rides out the rate limit', async () => {
+    const { media, records } = mediaFixture();
+    const { state, fetcher } = limitedServer({ media });
+    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records });
+    expect(await readdir(join(workspace, MEDIA_DIRECTORY))).toHaveLength(MEDIA_COUNT);
+    expect(state.rejected).toBeGreaterThan(0);
+    expect(state.peak).toBeLessThanOrEqual(MEDIA_DOWNLOAD_CONCURRENCY);
+  });
+
+  it('holds every worker back while one of them waits out a rate limit', async () => {
+    const { media, records } = mediaFixture();
+    const { state, fetcher } = limitedServer({ media });
+    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records });
+    expect(state.sentWhilePaused).toBe(0);
+  });
+});

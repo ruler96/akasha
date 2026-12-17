@@ -2,14 +2,13 @@ import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { env } from 'cloudflare:test';
-import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthHelpers, toolContent, toolError } from './client';
+import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthHelpers, sourcesOf, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
 type Row = Record<string, unknown>;
-type Hit = { sourceId: string; text: string };
 type Profile = { entity: { name: string } | null; currentFacts: unknown[]; openCommitments: unknown[] };
 type PendingItem = { itemId: string };
 type Commitment = { description: string };
@@ -62,8 +61,8 @@ describe('owner isolation through every tool', () => {
     const rivalToken = await tokenOf({ owner: rival });
     const ownToken = await tokenOf({ owner: primaryOwner() });
     await remember({ token: rivalToken, args: { text: SECRET_MARKER } });
-    expect(await call({ token: ownToken, name: Tool.Search, args: { terms: ['zanzibar'] } })).toEqual([]);
-    const found = (await call({ token: rivalToken, name: Tool.Search, args: { terms: ['zanzibar'] } })) as Hit[];
+    expect(sourcesOf({ content: await call({ token: ownToken, name: Tool.Search, args: { terms: ['zanzibar'] } }) })).toEqual([]);
+    const found = sourcesOf({ content: await call({ token: rivalToken, name: Tool.Search, args: { terms: ['zanzibar'] } }) });
     expect(found).toHaveLength(1);
   });
 
@@ -75,7 +74,7 @@ describe('owner isolation through every tool', () => {
     const rivalProfile = (await call({ token: rivalToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
     expect(rivalProfile.entity?.name).toBe(OTHER_PERSON);
     const ownProfile = (await call({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
-    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [] });
+    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
     expect(await call({ token: ownToken, name: Tool.Timeline, args: { entity: OTHER_PERSON } })).toEqual({ entity: null, facts: [] });
   });
 
@@ -174,9 +173,9 @@ describe('owner isolation through every tool', () => {
 
   it('role scoping still holds inside one brain', async () => {
     const mentorToken = await tokenOf({ owner: primaryOwner(), role: AgentRole.Mentor });
-    expect(await call({ token: mentorToken, name: Tool.Search, args: { terms: ['lawyer'] } })).toEqual([]);
+    expect(sourcesOf({ content: await call({ token: mentorToken, name: Tool.Search, args: { terms: ['lawyer'] } }) })).toEqual([]);
     const ownerToken = await tokenOf({ owner: primaryOwner() });
-    const found = (await call({ token: ownerToken, name: Tool.Search, args: { terms: ['lawyer'] } })) as Hit[];
+    const found = sourcesOf({ content: await call({ token: ownerToken, name: Tool.Search, args: { terms: ['lawyer'] } }) });
     expect(found.length).toBeGreaterThan(0);
   });
 });
@@ -212,21 +211,17 @@ describe('routing refuses owners that are suspended or gone', () => {
 
   it('openBrain refuses props without a valid owner id and props of an unknown owner', async () => {
     const role = AgentRole.Owner;
-    expect(await openBrain({ env, helpers: oauthHelpers(), props: { role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: 'not-a-uuid', role, clientId: 'client' } })).toBeNull();
-    expect(await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: crypto.randomUUID(), role, clientId: 'client' } })).toBeNull();
-    expect(
-      await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role: 'invented', clientId: 'client' } }),
-    ).toBeNull();
-    expect(
-      await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role, clientId: 'client' } }),
-    ).toBeNull();
-    expect(
-      await openBrain({
-        env,
-        helpers: oauthHelpers(),
-        props: { ownerId: primaryOwner().ownerId, role, clientId: 'client', signedInAt: new Date().toISOString() },
-      }),
-    ).not.toBeNull();
+    const token = `${primaryOwner().ownerId}:grant-one:secret`;
+    const open = (props: unknown, presented: string | null = token) => openBrain({ env, helpers: oauthHelpers(), props, token: presented });
+    expect(await open({ role, clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: 'not-a-uuid', role, clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: crypto.randomUUID(), role, clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: primaryOwner().ownerId, role: 'invented', clientId: 'client' })).toBeNull();
+    expect(await open({ ownerId: primaryOwner().ownerId, role, clientId: 'client' })).toBeNull();
+    const valid = { ownerId: primaryOwner().ownerId, role, clientId: 'client', signedInAt: new Date().toISOString() };
+    expect(await open(valid)).not.toBeNull();
+    expect(await open(valid, null)).toBeNull();
+    expect(await open(valid, 'not-a-token')).toBeNull();
+    expect(await open(valid, `${crypto.randomUUID()}:grant-one:secret`)).toBeNull();
   });
 });

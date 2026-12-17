@@ -53,6 +53,37 @@ form.addEventListener('submit', async (event) => {
 });
 `;
 
+const APPROVAL_SCRIPT = String.raw`
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  status.textContent = '';
+  try {
+    const options = await postJson(form.dataset.optionsUrl, {});
+    options.challenge = decode(options.challenge);
+    const asserted = await navigator.credentials.get({ publicKey: options });
+    await postJson(form.dataset.verifyUrl, {
+      response: {
+        id: asserted.id,
+        rawId: encode(asserted.rawId),
+        type: asserted.type,
+        authenticatorAttachment: asserted.authenticatorAttachment || undefined,
+        clientExtensionResults: asserted.getClientExtensionResults(),
+        response: {
+          clientDataJSON: encode(asserted.response.clientDataJSON),
+          authenticatorData: encode(asserted.response.authenticatorData),
+          signature: encode(asserted.response.signature),
+          userHandle: asserted.response.userHandle ? encode(asserted.response.userHandle) : undefined,
+        },
+      },
+    });
+    document.getElementById('approval').remove();
+    document.getElementById('done').hidden = false;
+  } catch (error) {
+    status.textContent = 'The approval was refused. Check the link and try again with your passkey.';
+  }
+});
+`;
+
 const COPY_SCRIPT = String.raw`
 const copyButton = document.getElementById('copy-url');
 copyButton.addEventListener('click', async () => {
@@ -112,4 +143,5 @@ form.addEventListener('submit', async (event) => {
 
 export const REGISTRATION_PAGE_SCRIPT = `${SHARED_SCRIPT}${REGISTRATION_SCRIPT}${COPY_SCRIPT}`;
 export const SIGN_IN_PAGE_SCRIPT = `${SHARED_SCRIPT}${SIGN_IN_SCRIPT}`;
+export const APPROVAL_PAGE_SCRIPT = `${SHARED_SCRIPT}${APPROVAL_SCRIPT}`;
 export const NO_SCRIPT = '';

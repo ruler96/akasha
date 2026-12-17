@@ -14,3 +14,4 @@ coverage/
 .codex/config.local.toml
 .claude/worktrees/
 .playwright-mcp/
+dist/

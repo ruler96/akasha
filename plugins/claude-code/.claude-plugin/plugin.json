@@ -1,0 +1,13 @@
+{
+  "name": "akasha",
+  "version": "0.1.0",
+  "description": "Connects Claude Code to your akasha memory: recall before answering, remember what lasts, review what waits.",
+  "license": "AGPL-3.0-only",
+  "userConfig": {
+    "akasha_url": {
+      "type": "string",
+      "title": "akasha MCP address",
+      "description": "The MCP address your akasha shows after you accept the invite, for example https://akasha.example.com/mcp"
+    }
+  }
+}

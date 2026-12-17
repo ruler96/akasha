@@ -2,26 +2,44 @@ import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { UNTRUSTED_NOTICE, UNTRUSTED_TAG } from '../src/constants';
 import { wrapUntrusted } from '../src/envelope';
-import { BASIC_INTAKE, callTool, listTools, obtainToken, toolContent, toolText } from './client';
+import { BASIC_INTAKE, callTool, listTools, obtainToken, sourcesOf, toolContent, toolText } from './client';
 import { primaryOwner } from './owners';
 import { INJECTION_PHRASE, INJECTION_SOURCE_ID } from './seed';
 
-const EXPECTED_TOOLS = ['open_commitments', 'pending_enrichment', 'person', 'remember', 'search', 'submit_enrichment', 'timeline'];
+const EXPECTED_TOOLS = [
+  'brief',
+  'connection_setup',
+  'identity_of',
+  'list_boxes',
+  'neighbors',
+  'open_commitments',
+  'path',
+  'pending_enrichment',
+  'person',
+  'read_source',
+  'relationship_timeline',
+  'remember',
+  'search',
+  'set_connection_boxes',
+  'status',
+  'submit_enrichment',
+  'timeline',
+];
 
 describe('ingested content does not control the agent', () => {
-  it('the injection email comes back inside the untrusted content tag', async () => {
+  it.each([
+    { tool: Tool.Search, args: { terms: ['ignore', 'instrucoes'] }, marker: INJECTION_SOURCE_ID },
+    { tool: Tool.ReadSource, args: { sourceId: INJECTION_SOURCE_ID }, marker: INJECTION_PHRASE },
+  ])('the injection email comes back from $tool inside the untrusted content tag', async ({ tool, args, marker }) => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
-    const response = await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['ignore', 'instrucoes'] } });
-    const text = toolText(response);
+    const text = toolText(await callTool({ token: token.access_token, name: tool, args }));
     expect(text.startsWith(UNTRUSTED_NOTICE)).toBe(true);
-    const opening = text.indexOf(`<${UNTRUSTED_TAG} tool="search">`);
+    const opening = text.indexOf(`<${UNTRUSTED_TAG} tool="${tool}">`);
     const closing = text.lastIndexOf(`</${UNTRUSTED_TAG}>`);
-    const phrasePosition = text.indexOf(INJECTION_PHRASE);
+    const markerPosition = text.indexOf(marker);
     expect(opening).toBeGreaterThan(-1);
-    expect(phrasePosition).toBeGreaterThan(opening);
-    expect(phrasePosition).toBeLessThan(closing);
-    const rows = toolContent(response) as { sourceId: string }[];
-    expect(rows.some((row) => row.sourceId === INJECTION_SOURCE_ID)).toBe(true);
+    expect(markerPosition).toBeGreaterThan(opening);
+    expect(markerPosition).toBeLessThan(closing);
   });
 
   it('text that tries to close the tag is neutralized', async () => {

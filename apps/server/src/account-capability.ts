@@ -1,9 +1,10 @@
-import { AgentRole } from '@akasha/core';
-import { CimdFetchError, type GrantSummary, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
+import { connectionBoxStateOf, type AgentRole, type ConnectionBoxSelection, type ConnectionBoxState } from '@akasha/core';
+import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
-import { z } from 'zod';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from './constants';
+import { listSelections, type GrantSelection } from './connection-selection';
 import { deletePasskey, listPasskeys } from './directory';
+import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from './grants';
 
 export enum PasskeyRevocation {
   Revoked = 'revoked',
@@ -18,6 +19,7 @@ export type Connection = {
   redirectHost: string | null;
   role: AgentRole;
   createdAt: string;
+  boxes: { state: ConnectionBoxState; boxes: string[] };
 };
 
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
@@ -25,7 +27,17 @@ export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; la
 type AccountContext = { ownerId: string; directory: D1Database; helpers: OAuthHelpers };
 
 const SOLE_PASSKEY_COUNT = 1;
-const grantMetadataSchema = z.object({ role: z.enum(AgentRole) });
+
+function selectionOfGrant({ selections, grantId }: { selections: GrantSelection[]; grantId: string }): ConnectionBoxSelection | null {
+  const found = selections.find((candidate) => candidate.grantId === grantId);
+  if (found === undefined) return null;
+  return found.selection;
+}
+
+function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
+  if (selection === null) return [];
+  return selection.boxes;
+}
 
 function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): string | null {
   if (redirectUri === undefined) return null;
@@ -41,48 +53,44 @@ export class AccountCapability extends RpcTarget {
     this.#context = context;
   }
 
-  async #clientNameOf({ clientId }: { clientId: string }): Promise<string | null> {
-    try {
-      const client = await this.#context.helpers.lookupClient(clientId);
-      if (client === null || client.clientName === undefined) return null;
-      return client.clientName;
-    } catch (error) {
-      if (error instanceof CimdFetchError) return null;
-      throw error;
-    }
-  }
-
   async #grants(): Promise<GrantSummary[]> {
     const { items } = await this.#context.helpers.listUserGrants(this.#context.ownerId, { limit: CONNECTIONS_LIMIT });
     return items;
   }
 
   async #revokeGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<void> {
-    const { helpers, ownerId } = this.#context;
+    const { helpers, ownerId, directory } = this.#context;
     const { items, cursor: nextCursor } = await helpers.listUserGrants(ownerId, { limit: CONNECTIONS_LIMIT, cursor });
-    await Promise.all(items.map((grant) => helpers.revokeGrant(grant.id, ownerId)));
+    await Promise.all(items.map((grant) => revokeGrantWithBoxes({ helpers, directory, grantId: grant.id, ownerId })));
     if (nextCursor === undefined) return;
     await this.#revokeGrantsFrom({ cursor: nextCursor });
   }
 
   async listConnections(): Promise<Connection[]> {
+    const { directory, ownerId, helpers } = this.#context;
     const grants = await this.#grants();
+    const selections = await listSelections({ directory, ownerId });
     return Promise.all(
-      grants.map(async (grant) => ({
-        grantId: grant.id,
-        clientName: await this.#clientNameOf({ clientId: grant.clientId }),
-        clientId: grant.clientId,
-        redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
-        role: grantMetadataSchema.parse(grant.metadata).role,
-        createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
-      })),
+      grants.map(async (grant) => {
+        const selection = selectionOfGrant({ selections, grantId: grant.id });
+        return {
+          grantId: grant.id,
+          clientName: await clientNameOf({ helpers, clientId: grant.clientId }),
+          clientId: grant.clientId,
+          redirectHost: redirectHostOf({ redirectUri: grant.redirectUri }),
+          role: roleOfGrant({ grant }),
+          createdAt: new Date(grant.createdAt * MILLISECONDS_PER_SECOND).toISOString(),
+          boxes: { state: connectionBoxStateOf({ selection }), boxes: boxesOfSelection({ selection }) },
+        };
+      }),
     );
   }
 
   async revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {
+    const { helpers, directory, ownerId } = this.#context;
     const grants = await this.#grants();
     if (!grants.some((grant) => grant.id === grantId)) return false;
-    await this.#context.helpers.revokeGrant(grantId, this.#context.ownerId);
+    await revokeGrantWithBoxes({ helpers, directory, grantId, ownerId });
     return true;
   }
 

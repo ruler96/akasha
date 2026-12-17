@@ -10,3 +10,4 @@ Every runbook step has an expected result and an `If it fails` line. Agents neve
 - [Open source](open-source.md): the pre-flight over the whole history before the repository goes public, and the settings to turn on after the flip, with the dated run log.
 - [Self-host akasha with an agent](self-host-with-an-agent.md): an agent takes an owner's Cloudflare account from nothing to a live server with the first invite.
 - [Deploy](deploy.md): the routine deploy, its live checks, the rollback, and creating or re-enrolling invites.
+- [Run the end-to-end flows](run-the-end-to-end-flows.md): the throwaway local server, the virtual passkey browser and the real CLI walk every owner-facing flow on synthetic data.

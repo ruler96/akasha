@@ -40,6 +40,21 @@ export enum AgentRole {
   ChiefOfStaff = 'chief_of_staff',
 }
 
+export enum RelationKind {
+  Spouse = 'spouse',
+  PartnerInBusiness = 'partner_in_business',
+  Family = 'family',
+  Friend = 'friend',
+  WorksAt = 'works_at',
+  WorksWith = 'works_with',
+  ClientOf = 'client_of',
+  Founded = 'founded',
+  MemberOf = 'member_of',
+  LivesIn = 'lives_in',
+  Knows = 'knows',
+  Other = 'other',
+}
+
 export enum RecallKind {
   CurrentTruth = 'current_truth',
   History = 'history',

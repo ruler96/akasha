@@ -1,0 +1,26 @@
+{
+  "name": "@akasha/cli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "akasha": "tsx src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --minify --banner:js='#!/usr/bin/env node' --outfile=dist/akasha.js && chmod +x dist/akasha.js",
+    "build:binary": "bun build src/main.ts --compile --outfile dist/akasha-binary"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5"
+  },
+  "version": "0.1.0",
+  "bin": {
+    "akasha": "./dist/akasha.js"
+  }
+}

@@ -2,38 +2,39 @@ import { describe, expect, it } from 'vitest';
 import { Domain, Sensitivity } from './contract';
 import { pickEntity, type EntityCandidate } from './entity-pick';
 
-function candidate({ entityId, domain, sensitivity }: { entityId: number; domain: Domain; sensitivity: Sensitivity }): EntityCandidate {
-  return { entityId, name: 'Ana', kind: 'person', domain, sensitivity };
+function candidate({
+  entityId,
+  boxId,
+  domain,
+  sensitivity,
+}: {
+  entityId: number;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+}): EntityCandidate {
+  return { entityId, boxId, name: 'Ana', kind: 'person', domain, sensitivity };
 }
 
-const WORK_PERSONAL = candidate({ entityId: 7, domain: Domain.Work, sensitivity: Sensitivity.Personal });
-const HOME_INTIMATE = candidate({ entityId: 5, domain: Domain.Home, sensitivity: Sensitivity.Intimate });
-const HEALTH_INTIMATE = candidate({ entityId: 3, domain: Domain.Health, sensitivity: Sensitivity.Intimate });
+const WORK_PERSONAL = candidate({ entityId: 7, boxId: 11, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+const HOME_INTIMATE = candidate({ entityId: 5, boxId: 22, domain: Domain.Home, sensitivity: Sensitivity.Intimate });
+const HEALTH_INTIMATE = candidate({ entityId: 3, boxId: 33, domain: Domain.Health, sensitivity: Sensitivity.Intimate });
 
 describe('pickEntity', () => {
   it('returns null without candidates', () => {
     expect(pickEntity({ candidates: [], scope: null })).toBeNull();
   });
 
-  it('picks only an entity in the exact scope of the current intake', () => {
+  it('picks only an entity in the exact box of the current intake', () => {
     const picked = pickEntity({
       candidates: [HOME_INTIMATE, WORK_PERSONAL],
-      scope: { domain: Domain.Work, sensitivity: Sensitivity.Personal },
+      scope: { boxId: 11 },
     });
-    expect(picked).toEqual({ entityId: 7, name: 'Ana', kind: 'person' });
+    expect(picked).toEqual({ entityId: 7, name: 'Ana', kind: 'person', boxId: 11 });
   });
 
-  it('returns null when no candidate is in the exact scope', () => {
-    const otherDomain = pickEntity({
-      candidates: [HOME_INTIMATE, WORK_PERSONAL],
-      scope: { domain: Domain.Ideas, sensitivity: Sensitivity.Personal },
-    });
-    const otherSensitivity = pickEntity({
-      candidates: [WORK_PERSONAL],
-      scope: { domain: Domain.Work, sensitivity: Sensitivity.Public },
-    });
-    expect(otherDomain).toBeNull();
-    expect(otherSensitivity).toBeNull();
+  it('returns null when no candidate is in the exact box', () => {
+    expect(pickEntity({ candidates: [HOME_INTIMATE, WORK_PERSONAL], scope: { boxId: 99 } })).toBeNull();
   });
 
   it('without a scope takes the highest sensitivity, then the lowest id', () => {

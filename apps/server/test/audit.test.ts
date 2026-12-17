@@ -1,6 +1,6 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
+import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
 
@@ -21,7 +21,9 @@ describe('read audit', () => {
   it('every read records a row with role, client, tool and count', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const before = await countReads();
-    const result = toolContent(await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['Rafael'] } })) as unknown[];
+    const result = sourcesOf({
+      content: toolContent(await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['Rafael'] } })),
+    });
     expect(await countReads()).toBe(before + 1);
     const last = await firstRow({ sql: 'SELECT role, client_id AS clientId, tool, count FROM read_audit ORDER BY id DESC LIMIT 1' });
     expect(last).toEqual({ role: AgentRole.Mentor, clientId: token.clientId, tool: Tool.Search, count: result.length });

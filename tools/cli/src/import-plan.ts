@@ -1,0 +1,86 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { MEDIA_SHA256_PATTERN } from '@akasha/core';
+import { z } from 'zod';
+import { JSON_LINES_SEPARATOR } from './constants';
+import { describeMediaFile, type MediaFile } from './media-client';
+
+export type PreparedItem = {
+  item: Record<string, unknown>;
+  externalReference: string;
+  contentHash: string;
+  verify: boolean;
+  textLength: number;
+  mediaFiles: MediaFile[];
+};
+
+export type Preparation = { items: PreparedItem[] };
+
+const mediaPathSchema = z.object({ path: z.string().min(1), mime: z.string().min(1) });
+const planLineSchema = z.looseObject({
+  externalReference: z.string().min(1),
+  text: z.string().min(1).optional(),
+  path: z.string().min(1).optional(),
+  mediaPaths: z.array(mediaPathSchema).optional(),
+  media: z.array(z.string().regex(MEDIA_SHA256_PATTERN)).optional(),
+  verify: z.boolean().optional(),
+});
+
+type PlanLine = z.infer<typeof planLineSchema>;
+
+const PLAN_ONLY_FIELDS = ['path', 'mediaPaths', 'media', 'text'];
+
+function contentHashOf({ text }: { text: string }): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+function listOf<Item>({ items }: { items: Item[] | undefined }): Item[] {
+  return items === undefined ? [] : items;
+}
+
+async function textOf({ line, directory }: { line: PlanLine; directory: string }): Promise<string> {
+  const { text, path } = line;
+  if (text !== undefined && path !== undefined) throw new Error('give either text or path, not both');
+  if (text !== undefined) return text;
+  if (path === undefined) throw new Error('give text or path');
+  const fromFile = await readFile(resolve(directory, path), 'utf8');
+  if (fromFile.length === 0) throw new Error(`${path} is empty`);
+  return fromFile;
+}
+
+async function prepareLine({ line, directory }: { line: PlanLine; directory: string }): Promise<PreparedItem> {
+  const { mediaPaths, media } = line;
+  const fields = Object.fromEntries(Object.entries(line).filter(([key]) => !PLAN_ONLY_FIELDS.includes(key)));
+  const text = await textOf({ line, directory });
+  const mediaFiles = await Promise.all(
+    listOf({ items: mediaPaths }).map((file) => describeMediaFile({ path: resolve(directory, file.path), mime: file.mime })),
+  );
+  const hashes = [...new Set([...listOf({ items: media }), ...mediaFiles.map((file) => file.sha256)])];
+  return {
+    item: { ...fields, text, media: hashes },
+    externalReference: line.externalReference,
+    contentHash: contentHashOf({ text }),
+    verify: line.verify === true,
+    textLength: text.length,
+    mediaFiles,
+  };
+}
+
+export async function readPlan({ path }: { path: string }): Promise<Preparation> {
+  const directory = dirname(resolve(path));
+  const numbered = (await readFile(path, 'utf8'))
+    .split(JSON_LINES_SEPARATOR)
+    .map((content, index) => ({ content, number: index + 1 }))
+    .filter(({ content }) => content.trim() !== '');
+  const items = await Promise.all(
+    numbered.map(async ({ content, number }) => {
+      try {
+        return await prepareLine({ line: planLineSchema.parse(JSON.parse(content)), directory });
+      } catch (error) {
+        throw new Error(`Plan line ${number}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }),
+  );
+  return { items };
+}

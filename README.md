@@ -50,7 +50,7 @@ Three beliefs shape it:
 - 🧭 **A graph of your life.** People and their aliases, facts with a start and an end, dates, and the promises you made, every one linked to the source it came from.
 - 🎭 **Agents with a role.** `mentor`, `legal`, `finance`, `health`, `content`, `chief_of_staff`: each sees only the domains and the sensitivity its role allows. You, as `owner`, see everything.
 - 🛡️ **A second opinion on every memory.** A raise-only sensitivity floor, prompt-injection flags, and the [Jev](https://typesafe.ai) verifier pointing out where it disagrees with the AI that filed it.
-- 🔍 **Ask it anything.** `search`, `timeline`, `person`, `open_commitments`: your agents start each conversation already knowing.
+- 🔍 **Ask it anything.** `search`, `read_source`, `timeline`, `person`, `open_commitments`: your agents start each conversation already knowing.
 - 🪙 **Cents a month.** One Worker, one Durable Object per person, a verifier that costs US$ 0.04 per thousand memories. [See the benchmark](docs/benchmarks.md).
 
 ## 🧭 How it works

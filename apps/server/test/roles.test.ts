@@ -1,6 +1,6 @@
 import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { callTool, obtainToken, toolContent } from './client';
+import { callTool, obtainToken, sourcesOf, toolContent } from './client';
 import { queryBrain, withBrain } from './brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -19,25 +19,23 @@ type PendingItem = { itemId: string };
 describe('scope per role at query time', () => {
   it('mentor does not read a fact from a secret legal source', async () => {
     const result = await callAs({ role: AgentRole.Mentor, name: Tool.Search, args: { terms: ['lawyer'] } });
-    expect(result).toEqual([]);
+    expect(sourcesOf({ content: result })).toEqual([]);
   });
 
   it('legal reads the secret fact of its own domain', async () => {
-    const result = (await callAs({ role: AgentRole.Legal, name: Tool.Search, args: { terms: ['lawyer'] } })) as {
-      sourceId: string;
-      text: string;
-    }[];
-    expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id && row.text.includes('lawyer'))).toBe(true);
+    const result = sourcesOf({ content: await callAs({ role: AgentRole.Legal, name: Tool.Search, args: { terms: ['lawyer'] } }) });
+    const carla = result.find((source) => source.sourceId === SOURCES.carlaLegal.id);
+    expect(carla?.hits.some((hit) => hit.snippet.includes('[lawyer]'))).toBe(true);
   });
 
   it('owner reads the secret fact of any domain', async () => {
-    const result = (await callAs({ role: AgentRole.Owner, name: Tool.Search, args: { terms: ['lawyer'] } })) as { sourceId: string }[];
+    const result = sourcesOf({ content: await callAs({ role: AgentRole.Owner, name: Tool.Search, args: { terms: ['lawyer'] } }) });
     expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id)).toBe(true);
   });
 
   it('mentor does not see a secret entity and the profile comes back empty', async () => {
     const profile = (await callAs({ role: AgentRole.Mentor, name: Tool.Person, args: { name: 'Carla Mendes' } })) as Profile;
-    expect(profile).toEqual({ entity: null, currentFacts: [], openCommitments: [] });
+    expect(profile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
   });
 
   it('legal sees the lawyer profile with a current fact and an open commitment', async () => {
@@ -80,7 +78,7 @@ describe('scope per role at query time', () => {
       owner: primaryOwner(),
       work: (database) =>
         database.run({
-          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal')",
+          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
           params: [new Date(Date.now() + 86400000).toISOString().slice(0, 10), SOURCES.rafaelWork.id],
         }),
     });
@@ -112,7 +110,7 @@ describe('scope per role at query time', () => {
 
   it('content role sees no source of the seed', async () => {
     const result = await callAs({ role: AgentRole.Content, name: Tool.Search, args: { terms: ['Rafael'] } });
-    expect(result).toEqual([]);
+    expect(sourcesOf({ content: result })).toEqual([]);
   });
 
   it('mentor cannot forget a secret legal source', async () => {

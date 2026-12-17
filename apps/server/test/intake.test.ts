@@ -120,19 +120,40 @@ describe('intake by the client AI', () => {
     expect(total).toEqual([{ total: 1 }]);
   });
 
-  it('the floor raises the proposed sensitivity and never lowers it', async () => {
-    const raised = toolContent(
-      await remember({ args: { text: 'Henrique ajustou a dose de escitalopram.', domain: Domain.Home, sensitivity: Sensitivity.Public } }),
+  it('a floor above the box is refused naming the visible box that fits, and the box sensitivity is never lowered', async () => {
+    const refused = await remember({
+      args: { text: 'Henrique ajustou a dose de escitalopram.', domain: Domain.Home, sensitivity: Sensitivity.Public },
+    });
+    expect(toolError(refused)).toContain('use box home-intimate');
+    const placed = toolContent(
+      await remember({
+        args: {
+          text: 'Henrique ajustou a dose de escitalopram.',
+          box: 'home-intimate',
+          domain: Domain.Home,
+          sensitivity: Sensitivity.Public,
+        },
+      }),
     ) as Registration;
-    expect(raised.sensitivity).toBe(Sensitivity.Intimate);
-    const raisedSource = await queryDatabase('SELECT sensitivity FROM sources WHERE id = ?', [raised.sourceId]);
-    expect(raisedSource).toEqual([{ sensitivity: 'intimate' }]);
+    expect(placed.sensitivity).toBe(Sensitivity.Intimate);
     const kept = toolContent(
       await remember({ args: { text: 'Buy paint for the living room wall.', domain: Domain.Home, sensitivity: Sensitivity.Intimate } }),
     ) as Registration;
     expect(kept.sensitivity).toBe(Sensitivity.Intimate);
-    const keptSource = await queryDatabase('SELECT sensitivity FROM sources WHERE id = ?', [kept.sourceId]);
-    expect(keptSource).toEqual([{ sensitivity: 'intimate' }]);
+    const lifted = toolContent(
+      await remember({
+        args: { text: 'Buy a lamp for the living room.', box: 'home-intimate', domain: Domain.Home, sensitivity: Sensitivity.Personal },
+      }),
+    ) as Registration;
+    expect(lifted.sensitivity).toBe(Sensitivity.Intimate);
+    const stored = await queryDatabase('SELECT sensitivity FROM sources WHERE id IN (?, ?, ?)', [
+      placed.sourceId,
+      kept.sourceId,
+      lifted.sourceId,
+    ]);
+    expect(stored).toEqual([{ sensitivity: 'intimate' }, { sensitivity: 'intimate' }, { sensitivity: 'intimate' }]);
+    const refusedStore = await queryDatabase("SELECT COUNT(*) AS total FROM sources WHERE title = 'Test'");
+    expect(refusedStore).toEqual([{ total: 3 }]);
   });
 
   it('a floor above the role limit returns an error result without storing', async () => {
@@ -140,14 +161,25 @@ describe('intake by the client AI', () => {
       role: AgentRole.Finance,
       args: { text: 'Boleto da dose de escitalopram', domain: Domain.Money, sensitivity: Sensitivity.Personal },
     });
-    expect(toolError(response)).toContain('Out of scope for this role');
+    expect(toolError(response)).toContain('no visible box fits');
     const stored = await queryDatabase("SELECT COUNT(*) AS total FROM sources WHERE title = 'Test'");
     expect(stored).toEqual([{ total: 0 }]);
   });
 
-  it('a domain outside the scope returns an error result, not a rejection', async () => {
-    const response = await remember({ args: { text: 'Reserved legal opinion', domain: Domain.Legal, sensitivity: Sensitivity.Secret } });
-    expect(toolError(response)).toContain('Out of scope for this role');
+  it('a box outside the scope returns the same error result as a missing box', async () => {
+    const outside = await remember({ args: { text: 'Reserved legal opinion', domain: Domain.Legal, sensitivity: Sensitivity.Secret } });
+    const missing = await remember({
+      args: { text: 'Reserved legal opinion', box: 'no-such-box', domain: Domain.Legal, sensitivity: Sensitivity.Secret },
+    });
+    expect(toolError(outside)).toBe('Box not found');
+    expect(toolError(missing)).toBe('Box not found');
+  });
+
+  it('a box of another domain than the one declared is refused', async () => {
+    const response = await remember({
+      args: { text: 'Buy paint.', box: 'home-personal', domain: Domain.Work, sensitivity: Sensitivity.Personal },
+    });
+    expect(toolError(response)).toContain('is for domain home');
   });
 
   it('repeated text returns alreadyRegistered and does not duplicate facts', async () => {

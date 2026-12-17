@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "akasha": {
+      "type": "http",
+      "url": "${user_config.akasha_url}"
+    }
+  }
+}

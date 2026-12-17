@@ -1,7 +1,8 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BASIC_INTAKE, callTool, obtainToken, toolContent, toolError, toolText } from './client';
+import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { queryBrain, withBrain } from './brain';
+import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
 import { RENDEZVOUS_MARKER } from './typesafe-fake';
 
@@ -36,12 +37,12 @@ async function insertEntity({
     work: (database) =>
       database.transaction([
         {
-          sql: 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
-          params: [id, name, 'person', domain, sensitivity, 'source-rafael-work'],
+          sql: 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          params: [id, name, 'person', domain, sensitivity, defaultBoxIdOf({ domain, sensitivity }), 'source-rafael-work'],
         },
         {
-          sql: 'INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
-          params: [alias, alias, id, domain, sensitivity, 'source-rafael-work'],
+          sql: 'INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          params: [alias, alias, id, domain, sensitivity, defaultBoxIdOf({ domain, sensitivity }), 'source-rafael-work'],
         },
       ]),
   });
@@ -115,8 +116,9 @@ describe('ambiguous mentions resolve deterministically', () => {
       args: {
         ...BASIC_INTAKE,
         text: 'Ana shared an idea for a newsletter',
+        box: 'ideas-personal',
         domain: Domain.Ideas,
-        sensitivity: Sensitivity.Public,
+        sensitivity: Sensitivity.Personal,
         classification: {
           people: [{ canonical: 'Ana', mention: 'Ana' }],
           dates: [],
@@ -133,7 +135,7 @@ describe('ambiguous mentions resolve deterministically', () => {
     expect(facts).toEqual([{ subject: created[0]?.id }]);
     const searchAs = async ({ role, term }: { role: AgentRole; term: string }): Promise<Row[]> => {
       const { access_token: accessToken } = await obtainToken({ owner: primaryOwner(), role });
-      return toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) as Row[];
+      return sourcesOf({ content: toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) });
     };
     expect(await searchAs({ role: AgentRole.Content, term: 'Dias' })).toEqual([]);
     expect(await searchAs({ role: AgentRole.ChiefOfStaff, term: 'Dias' })).toEqual([]);
@@ -154,11 +156,11 @@ describe('merge_entities', () => {
       work: (database) =>
         database.transaction([
           {
-            sql: "INSERT INTO facts (subject_entity_id, predicate, object_text, valid_from, confidence, origin_model, status, source_id, domain, sensitivity) VALUES (?, 'likes', 'tea', '2026-01-01', 1, 'test', 'accepted', 'source-rafael-work', 'work', 'personal')",
+            sql: "INSERT INTO facts (subject_entity_id, predicate, object_text, valid_from, confidence, origin_model, status, source_id, domain, sensitivity, box_id) VALUES (?, 'likes', 'tea', '2026-01-01', 1, 'test', 'accepted', 'source-rafael-work', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'))",
             params: [LOW_ID],
           },
           {
-            sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity) VALUES (?, 'Call Ana', '2099-01-01', 'open', 'source-rafael-work', 'work', 'personal')",
+            sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (?, 'Call Ana', '2099-01-01', 'open', 'source-rafael-work', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'))",
             params: [LOW_ID],
           },
         ]),
@@ -200,7 +202,7 @@ describe('merge_entities', () => {
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE id = ?', [LOW_ID])).toEqual([{ total: 1 }]);
   });
 
-  it('refuses to merge entities of different domains or sensitivities and changes nothing', async () => {
+  it('refuses to merge entities of different boxes and changes nothing', async () => {
     await ambiguousPair();
     await seedMergeData();
     const response = await callTool({
@@ -208,7 +210,7 @@ describe('merge_entities', () => {
       name: Tool.MergeEntities,
       args: { fromEntityId: LOW_ID, intoEntityId: HIGH_ID },
     });
-    expect(toolError(response)).toBe('Entities in different domains or sensitivities cannot be merged');
+    expect(toolError(response)).toBe('Entities in different boxes cannot be merged');
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM entities WHERE id IN (?, ?)', [LOW_ID, HIGH_ID])).toEqual([{ total: 2 }]);
     expect(await queryDatabase('SELECT subject_entity_id AS entity FROM facts WHERE predicate = ?', ['likes'])).toEqual([
       { entity: LOW_ID },
@@ -313,8 +315,8 @@ describe('forget erases the entities its intake created', () => {
       work: (database) =>
         database.transaction([
           {
-            sql: `INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id)
-              SELECT ?, ?, id, domain, sensitivity, ? FROM entities WHERE canonical_name = 'Maria Lopes'`,
+            sql: `INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
+              SELECT ?, ?, id, domain, sensitivity, box_id, ? FROM entities WHERE canonical_name = 'Maria Lopes'`,
             params: [alias.toLowerCase(), alias, sourceId],
           },
         ]),

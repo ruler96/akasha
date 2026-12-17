@@ -26,6 +26,12 @@ export enum SearchKind {
   Commitment = 'commitment',
   Excerpt = 'excerpt',
   Date = 'date',
+  Title = 'title',
+}
+
+export enum SearchStrategy {
+  AllTerms = 'all_terms',
+  AnyTermPrefix = 'any_term_prefix',
 }
 
 export enum TermMatch {
@@ -43,10 +49,14 @@ export enum AuditedTable {
   Facts = 'facts',
   EnrichmentQueue = 'enrichment_queue',
   Entities = 'entities',
+  Boxes = 'boxes',
+  Edges = 'edges',
+  IdentityLinks = 'identity_links',
 }
 
 export enum Divergence {
   DomainMismatch = 'domain_mismatch',
   HigherSensitivity = 'higher_sensitivity',
   VerifierUnavailable = 'verifier_unavailable',
+  UnresolvedEndpoint = 'unresolved_endpoint',
 }

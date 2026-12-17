@@ -12,11 +12,13 @@ import {
   forgetSourceStatements,
   informedCommitmentStatement,
   informedDateStatement,
+  insertEdgeStatement,
   intakeStatements,
   MediaType,
   mergeEntitiesStatements,
   proposedFactsStatements,
   readAuditStatement,
+  RelationKind,
   reviewFactStatement,
   segmentsOf,
   Sensitivity,
@@ -27,6 +29,7 @@ import {
 import {
   HEALTH_SOURCE,
   LEGAL_SOURCE,
+  boxIdOf,
   NOW,
   seedCommitment,
   seedEntity,
@@ -61,6 +64,7 @@ describe('intakeStatements', () => {
         contentHash: 'hash-new',
         domain: Domain.Home,
         sensitivity: Sensitivity.Intimate,
+        boxId: boxIdOf({ source: { domain: Domain.Home, sensitivity: Sensitivity.Intimate } }),
         at: NOW,
         excerpts: segmentsOf({ text }),
         title: 'A chat',
@@ -69,6 +73,8 @@ describe('intakeStatements', () => {
         intakeModel: 'claude-app',
         injectionSuspected: true,
         divergences: [Divergence.DomainMismatch],
+        originalDate: null,
+        externalReference: null,
       }),
     );
     expect(
@@ -87,7 +93,10 @@ describe('intakeStatements', () => {
       sensitivity: 'intimate',
     });
     expect(await count({ table: 'evidence', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
-    expect(await count({ table: 'search_index', where: "source_id = 'source-new'" })).toBe(2);
+    expect(await count({ table: 'search_index', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
+    expect(
+      await database.all({ sql: "SELECT text, reference FROM search_index WHERE source_id = 'source-new' AND kind = 'title'", params: [] }),
+    ).toEqual([{ text: 'A chat', reference: 'source-new' }]);
     expect(await database.first({ sql: "SELECT text, status FROM enrichment_queue WHERE source_id = 'source-new'", params: [] })).toEqual({
       text,
       status: EnrichmentStatus.Pending,
@@ -114,6 +123,7 @@ describe('entities', () => {
         request: { name: 'Maria Souza', aliases: ['Mari'] },
         domain: Domain.Work,
         sensitivity: Sensitivity.Personal,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
         originSourceId: WORK_SOURCE.id,
       }),
     );
@@ -141,9 +151,16 @@ describe('entities created inside the intake transaction', () => {
 
   it('points facts and commitments at an entity created in the same transaction', async () => {
     const { domain, sensitivity } = WORK_SOURCE;
-    const reference = { name: 'Maria Souza', domain, sensitivity };
+    const boxId = boxIdOf({ source: WORK_SOURCE });
+    const reference = { name: 'Maria Souza', boxId };
     await database.transaction([
-      ...createEntityStatements({ request: { name: 'Maria Souza', aliases: [] }, domain, sensitivity, originSourceId: WORK_SOURCE.id }),
+      ...createEntityStatements({
+        request: { name: 'Maria Souza', aliases: [] },
+        domain,
+        sensitivity,
+        boxId,
+        originSourceId: WORK_SOURCE.id,
+      }),
       ...proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
         entities: [{ name: 'Maria Souza', reference }],
@@ -151,6 +168,7 @@ describe('entities created inside the intake transaction', () => {
         sourceId: WORK_SOURCE.id,
         domain,
         sensitivity,
+        boxId,
       }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,
@@ -158,6 +176,7 @@ describe('entities created inside the intake transaction', () => {
         commitment: { what: 'Move the boxes', due: '2026-12-19' },
         domain,
         sensitivity,
+        boxId,
       }),
     ]);
     expect(await database.first({ sql: 'SELECT subject_entity_id AS entityId FROM facts', params: [] })).toEqual({ entityId: 1 });
@@ -166,14 +185,22 @@ describe('entities created inside the intake transaction', () => {
 
   it('rolls the entity back when a statement after it fails', async () => {
     const { domain, sensitivity } = WORK_SOURCE;
+    const boxId = boxIdOf({ source: WORK_SOURCE });
     const failing = database.transaction([
-      ...createEntityStatements({ request: { name: 'Maria Souza', aliases: [] }, domain, sensitivity, originSourceId: WORK_SOURCE.id }),
+      ...createEntityStatements({
+        request: { name: 'Maria Souza', aliases: [] },
+        domain,
+        sensitivity,
+        boxId,
+        originSourceId: WORK_SOURCE.id,
+      }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,
-        owner: { name: 'Nobody', domain, sensitivity },
+        owner: { name: 'Nobody', boxId },
         commitment: { what: 'Move the boxes', due: '2026-12-19' },
         domain,
         sensitivity,
+        boxId,
       }),
     ]);
     await expect(failing).rejects.toThrow();
@@ -192,6 +219,7 @@ describe('facts', () => {
         sourceId: WORK_SOURCE.id,
         domain: WORK_SOURCE.domain,
         sensitivity: WORK_SOURCE.sensitivity,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
       }),
     );
     expect(
@@ -211,6 +239,7 @@ describe('facts', () => {
         sourceId: WORK_SOURCE.id,
         domain: WORK_SOURCE.domain,
         sensitivity: WORK_SOURCE.sensitivity,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
       }),
     ).toThrow('without resolved entity');
   });
@@ -229,6 +258,7 @@ describe('facts', () => {
         sourceId: WORK_SOURCE.id,
         domain: WORK_SOURCE.domain,
         sensitivity: WORK_SOURCE.sensitivity,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
         indexText: factIndexText({ subjectName: 'Rafael Lima', predicate: 'owner_of', object: 'Acme Holdings' }),
         originModel: 'owner_correction',
         status: FactStatus.Accepted,
@@ -268,6 +298,7 @@ describe('informed dates and commitments', () => {
         date: { iso: '2026-12-19', what: 'Saturday' },
         domain: WORK_SOURCE.domain,
         sensitivity: WORK_SOURCE.sensitivity,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
       }),
     );
     await database.run(
@@ -277,6 +308,7 @@ describe('informed dates and commitments', () => {
         commitment: { what: 'Move the boxes', due: '2026-12-19' },
         domain: WORK_SOURCE.domain,
         sensitivity: WORK_SOURCE.sensitivity,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
       }),
     );
     expect(await database.first({ sql: "SELECT iso_date AS isoDate FROM evidence WHERE kind = 'date'", params: [] })).toEqual({
@@ -326,8 +358,8 @@ describe('erasure of entities', () => {
 
   async function seedAliasOfOtherSource({ entityId, alias }: { entityId: number; alias: string }): Promise<void> {
     await database.run({
-      sql: "INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?)",
-      params: [alias.toLowerCase(), alias, entityId, HEALTH_SOURCE.id],
+      sql: "INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?, ?)",
+      params: [alias.toLowerCase(), alias, entityId, boxIdOf({ source: HEALTH_SOURCE }), HEALTH_SOURCE.id],
     });
   }
 
@@ -373,10 +405,9 @@ describe('erasure of entities', () => {
 
 describe('merging entities', () => {
   it('moves aliases, facts, commitments, evidence and edges into the target and removes the source entity', async () => {
-    await seedSources({ database, sources: [LEGAL_SOURCE] });
     const fromEntityId = await seedEntity({ database, name: 'Mari', aliases: ['Mari', 'Maria'], source: WORK_SOURCE });
-    const intoEntityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: LEGAL_SOURCE });
-    const otherId = await seedEntity({ database, name: 'Carla Mendes', aliases: [], source: LEGAL_SOURCE });
+    const intoEntityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
+    const otherId = await seedEntity({ database, name: 'Carla Mendes', aliases: [], source: WORK_SOURCE });
     await seedFact({
       database,
       entityId: fromEntityId,
@@ -387,14 +418,32 @@ describe('merging entities', () => {
     });
     await seedCommitment({ database, ownerId: fromEntityId, description: 'Call', dueDate: '2026-12-20', source: WORK_SOURCE });
     await database.run({
-      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity) VALUES (?, 'mention', 'Mari', 0, 4, ?, NULL, 'work', 'personal')",
-      params: [WORK_SOURCE.id, fromEntityId],
+      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'mention', 'Mari', 0, 4, ?, NULL, 'work', 'personal', ?)",
+      params: [WORK_SOURCE.id, fromEntityId, boxIdOf({ source: WORK_SOURCE })],
     });
-    const edge =
-      "INSERT INTO edges (from_entity_id, to_entity_id, relation, weight, first_seen, last_seen, domain, sensitivity) VALUES (?, ?, 'knows', 1, '2026-01-01', '2026-01-01', 'work', 'personal')";
-    await database.run({ sql: edge, params: [fromEntityId, otherId] });
-    await database.run({ sql: edge, params: [intoEntityId, otherId] });
-    await database.run({ sql: edge, params: [fromEntityId, intoEntityId] });
+    const edge = ({ from, to }: { from: number; to: number }) =>
+      insertEdgeStatement({
+        from: { entityId: from },
+        to: { entityId: to },
+        relationship: {
+          relation: RelationKind.Knows,
+          label: null,
+          validFrom: '2026-01-01',
+          validTo: null,
+          confidence: 1,
+          evidence: 'quote',
+        },
+        originModel: 'test',
+        sourceId: WORK_SOURCE.id,
+        domain: WORK_SOURCE.domain,
+        sensitivity: WORK_SOURCE.sensitivity,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
+      });
+    await database.transaction([
+      edge({ from: fromEntityId, to: otherId }),
+      edge({ from: intoEntityId, to: otherId }),
+      edge({ from: fromEntityId, to: intoEntityId }),
+    ]);
     await database.transaction(mergeEntitiesStatements({ fromEntityId, intoEntityId }));
     expect(await count({ table: 'entities', where: `id = ${fromEntityId}` })).toBe(0);
     expect(await count({ table: 'entity_aliases', where: `entity_id = ${fromEntityId}` })).toBe(0);
@@ -424,6 +473,7 @@ describe('audit', () => {
         detail: 'note by test',
         domain: Domain.Home,
         sensitivity: Sensitivity.Personal,
+        boxId: boxIdOf({ source: { domain: Domain.Home, sensitivity: Sensitivity.Personal } }),
         at: NOW,
       }),
     );

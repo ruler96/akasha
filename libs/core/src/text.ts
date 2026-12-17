@@ -1,3 +1,4 @@
+import { FTS_PREFIX_MARK } from './constants';
 import { TermMatch } from './graph-enums';
 
 const NON_WORD_PATTERN = /[^\p{L}\p{N}]+/u;
@@ -108,8 +109,14 @@ export function escapeRegex({ text }: { text: string }): string {
   return text.replace(REGEX_ESCAPE_PATTERN, '\\$&');
 }
 
-export function quoteFtsTerms({ terms, match }: { terms: string[]; match: TermMatch }): string {
-  return terms.map((term) => `${TERM_QUOTE}${term}${TERM_QUOTE}`).join(` ${match} `);
+export function quoteFtsTerms({ terms, match, prefixMinLength }: { terms: string[]; match: TermMatch; prefixMinLength?: number }): string {
+  return terms
+    .map((term) => {
+      const quoted = `${TERM_QUOTE}${term}${TERM_QUOTE}`;
+      const isPrefix = prefixMinLength !== undefined && term.length >= prefixMinLength;
+      return isPrefix ? `${quoted}${FTS_PREFIX_MARK}` : quoted;
+    })
+    .join(` ${match} `);
 }
 
 export function wholeWordRegex({ word }: { word: string }): RegExp {
@@ -140,4 +147,8 @@ export function subtractDays({ iso, days }: { iso: string; days: number }): stri
   if (parts === null) throw new Error(`Invalid ISO date: ${iso}`);
   const instant = Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])) - days * MILLISECONDS_PER_DAY;
   return new Date(instant).toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+export function addDays({ iso, days }: { iso: string; days: number }): string {
+  return subtractDays({ iso, days: -days });
 }

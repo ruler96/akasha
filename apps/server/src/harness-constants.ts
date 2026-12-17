@@ -1,0 +1,9 @@
+export const BRIEF_COMMITMENT_LIMIT = 10;
+export const BRIEF_FACT_LIMIT = 10;
+export const BRIEF_COMMITMENT_WINDOW_DAYS = 14;
+export const BRIEF_MAX_CHARACTERS = 4000;
+export const BRIEF_TEXT_MAX_CHARACTERS = 200;
+export const PROMPT_TOPIC_MAX_LENGTH = 200;
+export const MARKDOWN_MIME_TYPE = 'text/markdown';
+export const JSON_MIME_TYPE = 'application/json';
+export const PROMPT_USER_ROLE = 'user';

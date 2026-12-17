@@ -27,10 +27,6 @@ export function domainsAllowedFor({ role }: { role: AgentRole }): Domain[] {
   return POLICY_BY_ROLE[role].domains;
 }
 
-export function roleCanSee({ role, domain, sensitivity }: { role: AgentRole; domain: Domain; sensitivity: Sensitivity }): boolean {
-  return domainsAllowedFor({ role }).includes(domain) && sensitivitiesAllowedFor({ role }).includes(sensitivity);
-}
-
 export function roleDescription({ role }: { role: AgentRole }): string {
   const { domains, maxSensitivity } = POLICY_BY_ROLE[role];
   const scope = domains.length === Object.values(Domain).length ? ALL_DOMAINS_LABEL : domains.join(', ');

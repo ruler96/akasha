@@ -1,6 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { env, SELF } from 'cloudflare:test';
-import { MediaType, type AgentRole } from '@akasha/core';
+import {
+  defaultBoxSlug,
+  MediaType,
+  Tool,
+  type AgentRole,
+  type Domain,
+  type SearchOutcome,
+  type SearchSource,
+  type Sensitivity,
+} from '@akasha/core';
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
@@ -17,7 +26,7 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 const FORM_HEADERS = { 'content-type': 'application/x-www-form-urlencoded' };
 const ADDRESS_BLOCK_SIZE = 256;
 let addressCounter = 0;
-const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', host: LOCAL_HOST };
+export const PROTOCOL_HEADERS = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', host: LOCAL_HOST };
 const EVENT_STREAM_TYPE = 'text/event-stream';
 const EVENT_DATA_PREFIX = 'data:';
 const UNTRUSTED_OPENING = `<${UNTRUSTED_TAG} `;
@@ -303,7 +312,13 @@ export async function callTool({
   name: string;
   args: Record<string, unknown>;
 }): Promise<ProtocolResponse> {
-  return readProtocolBody(await callProtocol({ token, method: 'tools/call', params: { name, arguments: args } }));
+  return readProtocolBody(await callProtocol({ token, method: 'tools/call', params: { name, arguments: withDefaultBox({ name, args }) } }));
+}
+
+function withDefaultBox({ name, args }: { name: string; args: Record<string, unknown> }): Record<string, unknown> {
+  const isRememberWithoutBox = name === Tool.Remember && args.box === undefined;
+  if (!isRememberWithoutBox) return args;
+  return { ...args, box: defaultBoxSlug({ domain: args.domain as Domain, sensitivity: args.sensitivity as Sensitivity }) };
 }
 
 export function toolText(response: ProtocolResponse): string {
@@ -318,6 +333,10 @@ export function toolContent(response: ProtocolResponse): unknown {
   const start = text.indexOf(TAG_END, text.indexOf(UNTRUSTED_OPENING)) + TAG_END.length;
   const end = text.lastIndexOf(UNTRUSTED_CLOSING);
   return JSON.parse(text.slice(start, end));
+}
+
+export function sourcesOf({ content }: { content: unknown }): SearchSource[] {
+  return (content as SearchOutcome).sources;
 }
 
 export function toolError(response: ProtocolResponse): string | null {

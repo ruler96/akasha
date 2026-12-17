@@ -1,26 +1,19 @@
-import { createHash } from 'node:crypto';
 import {
-  assessIntake,
   auditStatement,
   AuditedTable,
+  boxSlugSchema,
   completeQueueStatement,
   DEFAULT_LIMIT,
   Domain,
   EnrichmentStatus,
-  intakeStatements,
+  insertEdgeStatement,
   MediaType,
   proposedFactsStatements,
   rolePendingStatement,
-  roleCanSee,
   roleQueueItemStatement,
-  segmentsOf,
   Sensitivity,
-  sourceByHashStatement,
   targetOfEntity,
   Tool,
-  verifierDivergences,
-  verifyWithJev,
-  type SqlStatement,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -30,17 +23,19 @@ import { MAX_RESULTS_LIMIT, MODEL_MAX_LENGTH, TEXT_MAX_LENGTH, TITLE_MAX_LENGTH,
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { classificationStatements } from './intake';
+import { proposedRelationshipOf } from './intake';
+import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
 import { nowInstant } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
-type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity };
+type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, role } = context;
+  const { database, scope } = context;
+  const { role } = scope;
 
   server.registerTool(
     Tool.Remember,
@@ -54,57 +49,36 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
         occurredAt: z.iso.date().optional(),
         url: z.url().max(URL_MAX_LENGTH).optional(),
         model: modelSchema,
+        box: boxSlugSchema,
         domain: z.enum(Domain),
         sensitivity: z.enum(Sensitivity),
         classification: intakeClassificationSchema.optional(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ text, sourceType, title, occurredAt, url, model, domain, sensitivity: proposedSensitivity, classification }) => {
-      const assessment = assessIntake({ text, domain, proposedSensitivity });
-      const { sensitivity } = assessment;
-      if (!roleCanSee({ role, domain, sensitivity })) return errorResult({ message: 'Out of scope for this role' });
-      const contentHash = createHash('sha256').update(text).digest('hex');
-      const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, domain, sensitivity }));
-      if (duplicate !== null) return simpleResult({ content: { sourceId: duplicate.id, alreadyRegistered: true } });
-      const decision = await verifyWithJev({ text, key: context.typesafeKey, language: context.jevLanguage });
-      const injectionByVerifier = decision !== null && decision.injection;
-      const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
-      const divergences = verifierDivergences({ decision, domain, sensitivity });
-      const sourceId = crypto.randomUUID();
-      const at = nowInstant();
-      const classificationStatementList: SqlStatement[] =
-        classification === undefined
-          ? []
-          : await classificationStatements({ database, role, classification, model, sourceId, domain, sensitivity, at });
-      await database.transaction([
-        ...intakeStatements({
-          sourceId,
-          mediaType: sourceType,
-          contentHash,
-          domain,
-          sensitivity,
-          at,
-          excerpts: segmentsOf({ text }),
-          title,
-          occurredAt: occurredAt === undefined ? null : occurredAt,
-          url: url === undefined ? null : url,
-          intakeModel: model,
-          injectionSuspected,
-          divergences,
-        }),
-        ...classificationStatementList,
-        auditStatement({
-          role,
-          action: Tool.Remember,
-          table: AuditedTable.Sources,
-          target: sourceId,
-          detail: `${sourceType} by ${model}`,
-          domain,
-          sensitivity,
-          at,
-        }),
-      ]);
+    async ({ text, sourceType, title, occurredAt, url, model, box: boxSlug, domain, sensitivity: proposedSensitivity, classification }) => {
+      const { box, message } = await chooseBox({ context, slug: boxSlug });
+      if (box === null) return errorResult({ message });
+      if (box.domain !== domain) return errorResult({ message: `Box ${box.slug} is for domain ${box.domain}` });
+      const outcome = await ingestSource({
+        context,
+        tool: Tool.Remember,
+        box,
+        text,
+        sourceType,
+        title,
+        occurredAt: occurredAt === undefined ? null : occurredAt,
+        url: url === undefined ? null : url,
+        model,
+        proposedSensitivity,
+        classification: classification === undefined ? null : classification,
+        provenance: null,
+        shouldVerify: true,
+      });
+      if (outcome.status === IntakeStatus.Rejected) return errorResult({ message: outcome.message });
+      if (outcome.status === IntakeStatus.Duplicate)
+        return simpleResult({ content: { sourceId: outcome.sourceId, alreadyRegistered: true } });
+      const { sourceId, sensitivity, injectionSuspected, divergences } = outcome;
       return simpleResult({ content: { sourceId, alreadyRegistered: false, sensitivity, injectionSuspected, divergences } });
     },
   );
@@ -117,7 +91,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await database.all(rolePendingStatement({ role, limit }));
+      const records = await database.all(rolePendingStatement({ scope, limit }));
       await recordRead({ context, tool: Tool.PendingEnrichment, count: records.length });
       return resultWithSource({ tool: Tool.PendingEnrichment, content: records });
     },
@@ -136,13 +110,42 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ itemId, classification, model }) => {
-      const item = await database.first<QueueRow>(roleQueueItemStatement({ role, sourceId: itemId }));
+      const item = await database.first<QueueRow>(roleQueueItemStatement({ scope, sourceId: itemId }));
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
-        classification.facts.map((fact) => resolveEntity({ database, role, name: fact.subject, scope: item })),
+        classification.facts.map((fact) => resolveEntity({ database, grant: scope, name: fact.subject, scope: item })),
       );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
       if (withoutEntity.length > 0) throw new Error(`Subject without entity in this scope: ${withoutEntity.join(', ')}`);
+      const relationships = classification.relationships === undefined ? [] : classification.relationships;
+      const endpoints = await Promise.all(
+        relationships.map(async (relationship) => ({
+          relationship,
+          from: await resolveEntity({ database, grant: scope, name: relationship.from, scope: item }),
+          to: await resolveEntity({ database, grant: scope, name: relationship.to, scope: item }),
+        })),
+      );
+      const unresolved = endpoints.filter(({ from, to }) => from === null || to === null || from.entityId === to.entityId);
+      if (unresolved.length > 0) {
+        throw new Error(
+          `Relationship endpoint without entity in this scope: ${unresolved.map(({ relationship }) => relationship.from).join(', ')}`,
+        );
+      }
+      const relationshipStatements = endpoints.flatMap(({ relationship, from, to }) => {
+        if (from === null || to === null) return [];
+        return [
+          insertEdgeStatement({
+            from: { entityId: from.entityId },
+            to: { entityId: to.entityId },
+            relationship: proposedRelationshipOf({ relationship }),
+            originModel: model,
+            sourceId: itemId,
+            domain: item.domain,
+            sensitivity: item.sensitivity,
+            boxId: item.boxId,
+          }),
+        ];
+      });
       const factStatements = proposedFactsStatements({
         facts: classification.facts,
         entities: entities.filter((entity) => entity !== null).map((entity) => targetOfEntity({ entity })),
@@ -150,18 +153,21 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
         sourceId: itemId,
         domain: item.domain,
         sensitivity: item.sensitivity,
+        boxId: item.boxId,
       });
       await database.transaction([
         ...factStatements,
+        ...relationshipStatements,
         completeQueueStatement({ sourceId: itemId }),
         auditStatement({
           role,
           action: Tool.SubmitEnrichment,
           table: AuditedTable.EnrichmentQueue,
           target: itemId,
-          detail: `${classification.facts.length} facts proposed by ${model}`,
+          detail: `${classification.facts.length} facts and ${relationships.length} relationships proposed by ${model}`,
           domain: item.domain,
           sensitivity: item.sensitivity,
+          boxId: item.boxId,
           at: nowInstant(),
         }),
       ]);

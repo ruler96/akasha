@@ -9,7 +9,7 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `pnpm --filter @akasha/server dev` | `wrangler dev --local` on http://localhost:8787 (set `TYPESAFE_API_KEY` with `--var TYPESAFE_API_KEY:<key>` or a gitignored `.dev.vars`) |
 | `pnpm --filter @akasha/server migrate` | applies the D1 directory migrations to the local database |
 | `pnpm --filter @akasha/server invite -- --label "Mom" [--owner <ownerId>] [--remote]` | creates an invite and prints its link |
-| `pnpm --filter @akasha/server token:local <role> [--origin <local url>]` | creates a local owner with a software passkey and prints an OAuth grant; refuses any non-local origin |
+| `pnpm --filter @akasha/server token:local <role> [--origin <local url>] [--persist-to <dir>]` | creates a local owner with a software passkey and prints an OAuth grant; refuses any non-local origin; `--persist-to` writes the owner into the local database of a server started with the same `--persist-to` directory |
 | `pnpm --filter @akasha/server test` | the Workers Vitest suite (real passkey crypto, Durable Objects, D1, KV) |
 | `pnpm --filter @akasha/server typecheck` | `tsc --noEmit` |
 
@@ -23,10 +23,11 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
-| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens (`migrations/`) |
+| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
-| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` request, on `POST /register` and on `POST /token` |
+| `MEDIA` | R2 bucket `akasha-media` | owner media at `owners/<ownerId>/media/<sha256>`, served only at `/mcp/media/<sha256>` to the owner |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` and `/connection/approve` request, on `POST /register` and on `POST /token` |
 | `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
 
 The production ids (`database_id`, KV `id`) are all-zero placeholders until the operator fills them.

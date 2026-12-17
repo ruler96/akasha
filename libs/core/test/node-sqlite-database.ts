@@ -1,12 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
-import { GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, type SqlDatabase, type SqlStatement } from '../src';
+import { SCHEMA_MIGRATIONS, type SqlDatabase, type SqlStatement } from '../src';
 
 export class NodeSqliteDatabase implements SqlDatabase {
   private readonly database = new DatabaseSync(':memory:');
 
   constructor() {
-    this.database.exec(GRAPH_SCHEMA_SQL);
-    this.database.exec(SERVER_SCHEMA_SQL);
+    SCHEMA_MIGRATIONS.forEach((migration) => this.database.exec(migration));
   }
 
   async all<Row>(statement: SqlStatement): Promise<Row[]> {
