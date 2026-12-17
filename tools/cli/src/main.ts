@@ -15,6 +15,7 @@ import {
 import { extractionReportLines, runExtractionStatus } from './extraction-command';
 import { createShellMediaPreparer } from './media-preparer';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import packageDescriptor from '../package.json';
 
@@ -127,6 +128,21 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
 
+async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
+  const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
+  const { session, fetcher } = await openProcessSession();
+  const report = await runMove({
+    session,
+    fetcher,
+    toBox,
+    sourceIds,
+    externalReferences,
+    progress: (line) => process.stdout.write(`${line}\n`),
+  });
+  process.stdout.write(`${moveReportLines({ report }).join('\n')}\n`);
+  if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command] = argv;
@@ -134,6 +150,7 @@ async function main(): Promise<void> {
   if (command === Command.Import) return importCommand({ argv });
   if (command === Command.Verify) return verifyCommand({ argv });
   if (command === Command.Extraction) return extractionCommand();
+  if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand();

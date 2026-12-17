@@ -14,6 +14,7 @@ export enum Command {
   Setup = 'setup',
   Verify = 'verify',
   Extraction = 'extraction',
+  Move = 'move',
 }
 
 export enum ExportFileName {
@@ -51,10 +52,11 @@ export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [-
 export const IMPORT_USAGE =
   'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
 export const EXTRACTION_USAGE = 'usage: akasha extraction';
+export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...';
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';
-export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${VERIFY_USAGE}\n       ${EXTRACTION_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;
+export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${VERIFY_USAGE}\n       ${EXTRACTION_USAGE}\n       ${MOVE_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;
 export const MEDIA_DIRECTORY = 'media';
 export const MEDIA_ROUTE_SEGMENT = 'media';
 export const STATE_FILE_SUFFIX = '.state.json';

@@ -5,6 +5,7 @@ import {
   AuditedTable,
   DATABASE_FALSE,
   intakeStatements,
+  restrictedBoxFloorDivergence,
   segmentsOf,
   SENSITIVITY_ORDER,
   sourceByHashStatement,
@@ -104,7 +105,9 @@ export async function ingestSource({
   const domain: Domain = box.domain;
   const assessment = assessIntake({ text, domain, proposedSensitivity });
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
-  if (isRaisedAboveBox) {
+  const isOpenBox = box.restricted === DATABASE_FALSE;
+  const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
+  if (isRejectedByFloor) {
     const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
     const fitting = fittingBoxOf({ box, sensitivity: assessment.sensitivity, boxes });
     return {
@@ -128,7 +131,8 @@ export async function ingestSource({
     classification === null
       ? NO_CLASSIFICATION
       : await classificationStatements({ database, grant: scope, classification, model, sourceId, domain, sensitivity, boxId, at });
-  const divergences = [...verifierFlags, ...classified.divergences];
+  const floorDivergences = isRaisedAboveBox ? [restrictedBoxFloorDivergence({ floor: assessment.sensitivity, boxSlug: box.slug })] : [];
+  const divergences = [...floorDivergences, ...verifierFlags, ...classified.divergences];
   const supersession =
     provenance === null || provenance.supersedes === null
       ? []
@@ -168,6 +172,19 @@ export async function ingestSource({
       boxId,
       at,
     }),
+    ...floorDivergences.map((detail) =>
+      auditStatement({
+        role: scope.role,
+        action: tool,
+        table: AuditedTable.Sources,
+        target: sourceId,
+        detail,
+        domain,
+        sensitivity,
+        boxId,
+        at,
+      }),
+    ),
   ]);
   return { status: IntakeStatus.Created, sourceId, sensitivity, injectionSuspected, divergences };
 }

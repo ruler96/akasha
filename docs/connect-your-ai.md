@@ -82,6 +82,7 @@ Owner role only:
 | `import_sources`    | `items` (1 to 50, at most 768 KiB) | Imports items with `externalReference`, `originalDate`, `box`, `title`, `text`, `model`, `sourceType`, optional `facts`, `relationships`, `verify`, `media` (sha256 list); per-item result |
 | `accept_facts`      | `sourceIds?` (at most 50), `externalReferencePrefix?`, `dryRun?` | Accepts the proposed facts and relationships of those sources in bulk, audited |
 | `verify_sources`    | `maxSources` (1 to 20), `boxSlug?`, `sourceIds?`, `cursor?`, `dryRun?`, `includeUnrecorded?` | Runs Jev on the stored text of sources whose verification was requested at intake and is not done, in id order (`includeUnrecorded` also takes sources stored before requests were recorded); one run at a time per owner and at most 40 sources a minute; answers `nextCursor` while more remain; with `dryRun` only counts and estimates the cost |
+| `move_sources`      | `sourceIds?`, `externalReferences?` (at most 50 each), `toBox` | Moves sources with their facts, relationships, media links and verification to another box in one transaction, keeping ids; an entity a staying source also uses is copied, not moved; moving out of a restricted box is audited; ADR 0014 |
 | `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
 | `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
 
@@ -150,6 +151,8 @@ To verify sources whose verification was requested at intake but not answered, r
 akasha verify --box work-vault --dry-run
 akasha verify --box work-vault
 ```
+
+To move sources to another box, run `akasha move --to work-vault --source-id <id> --reference <external reference>` (both flags repeat). A restricted box also accepts content whose keyword floor is above its sensitivity: it is stored at the box's sensitivity with a divergence and an audit row, never re-routed to an open box.
 
 Sources stored before requests were recorded (a brain imported before ADR 0013, for example the restricted boxes, which used to be skipped) carry no record: add `--include-unrecorded` to verify them too, and read the dry-run cost first. The dry run sends nothing and prints how many sources are left and the estimated cost. The real run calls `verify_sources` page by page until nothing is left, waits out HTTP 429, and can be run again: verified sources are not sent twice. A source Jev could not answer for stays unverified and is counted as unavailable.
 

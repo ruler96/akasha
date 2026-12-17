@@ -20,6 +20,7 @@ const OWNER_TOOL_ARGUMENTS: Record<string, Record<string, unknown>> = {
   [Tool.RestoreRecords]: { records: [{}], isLastBatch: true },
   [Tool.AcceptFacts]: { externalReferencePrefix: 'x' },
   [Tool.VerifySources]: { maxSources: 1 },
+  [Tool.MoveSources]: { sourceIds: ['source-1'], toBox: OTHER_BOX.slug },
   [Tool.MergeEntities]: { fromEntityId: 1, intoEntityId: 2 },
   [Tool.LinkIdentity]: { entityAId: 1, entityBId: 2 },
   [Tool.Forget]: { sourceId: 'source-1' },

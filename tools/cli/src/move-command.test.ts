@@ -1,0 +1,58 @@
+import { MOVE_SOURCES_MAX_COUNT } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { Command, MOVE_USAGE } from './constants';
+import { createFakeMoveServer } from './fake-move-server';
+import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
+
+const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
+
+describe('move command line', () => {
+  it('takes a target box and repeated source ids and references', () => {
+    expect(
+      parseMoveCommandLine({
+        argv: [Command.Move, '--to', 'work-vault', '--source-id', 'a', '--source-id', 'b', '--reference', 'notion:1'],
+      }),
+    ).toEqual({ toBox: 'work-vault', sourceIds: ['a', 'b'], externalReferences: ['notion:1'] });
+  });
+
+  it('refuses a missing box, an empty selection and another command', () => {
+    expect(() => parseMoveCommandLine({ argv: [Command.Move, '--source-id', 'a'] })).toThrow(MOVE_USAGE);
+    expect(() => parseMoveCommandLine({ argv: [Command.Move, '--to', 'work-vault'] })).toThrow(MOVE_USAGE);
+    expect(() => parseMoveCommandLine({ argv: [Command.Verify, '--to', 'work-vault', '--source-id', 'a'] })).toThrow(MOVE_USAGE);
+  });
+});
+
+describe('runMove', () => {
+  it('sends the selection and sums the outcomes, listing failures', async () => {
+    const server = createFakeMoveServer();
+    const report = await runMove({
+      session: SESSION,
+      fetcher: server.fetcher,
+      toBox: 'work-vault',
+      sourceIds: ['a'],
+      externalReferences: ['notion:1', 'already-there', 'missing'],
+      progress: () => undefined,
+    });
+    expect(server.requests).toEqual([
+      { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
+    ]);
+    expect(report).toEqual({ moved: 2, unchanged: 1, failures: [{ requested: 'missing', reason: 'Source not found' }] });
+    expect(moveReportLines({ report })).toEqual(['moved 2, 1 already in the box, 1 failed', 'missing: Source not found']);
+  });
+
+  it('splits a large selection into server-sized calls', async () => {
+    const server = createFakeMoveServer();
+    const sourceIds = Array.from({ length: MOVE_SOURCES_MAX_COUNT + 5 }, (_, index) => `source-${index}`);
+    const report = await runMove({
+      session: SESSION,
+      fetcher: server.fetcher,
+      toBox: 'work-vault',
+      sourceIds,
+      externalReferences: [],
+      progress: () => undefined,
+    });
+    expect(server.requests.map((request) => request.sourceIds.length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
+    expect(server.requests.every((request) => request.externalReferences.length === 0)).toBe(true);
+    expect(report.moved).toBe(MOVE_SOURCES_MAX_COUNT + 5);
+  });
+});

@@ -38,4 +38,5 @@ export enum Tool {
   VerifySources = 'verify_sources',
   AttachMedia = 'attach_media',
   ExtractionStatus = 'extraction_status',
+  MoveSources = 'move_sources',
 }

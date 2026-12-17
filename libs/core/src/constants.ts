@@ -26,6 +26,7 @@ export const IMPORT_BATCH_MAX_ITEMS = 50;
 export const IMPORT_BATCH_MAX_BYTES = 768 * 1024;
 export const TEXT_MAX_LENGTH = 200_000;
 export const VERIFY_SOURCES_MAX_COUNT = 20;
+export const MOVE_SOURCES_MAX_COUNT = 50;
 export const VERIFY_SOURCES_RATE_LIMIT = 40;
 export const VERIFY_SOURCES_RATE_WINDOW_MS = 60_000;
 export const IMPORT_MEDIA_MAX_COUNT = 20;
