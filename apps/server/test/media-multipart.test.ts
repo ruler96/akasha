@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
 import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
 import { queryBrain } from './brain';
@@ -157,6 +157,20 @@ describe('multipart media upload', () => {
     expect((await complete({ token, uploadId, parts, sha256: WRONG_SHA256 })).status).toBe(STATUS.mismatch);
     expect(await (await env.MEDIA.get(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 })))?.text()).toBe(original);
     expect(await env.MEDIA.head(stagingKeyOf({ ownerId, sha256: WRONG_SHA256 }))).toBeNull();
+  });
+
+  it('reads the staging object once and lets the storage check the sha256 on write', async () => {
+    const token = await tokenOf({});
+    const { ownerId } = primaryOwner();
+    const uploadId = await createdUploadId({ token });
+    const parts = await uploadBothParts({ token, uploadId });
+    const reads = vi.spyOn(env.MEDIA, 'get');
+    const completed = await complete({ token, uploadId, parts });
+    const stagingReads = reads.mock.calls.filter(([key]) => key === stagingKeyOf({ ownerId, sha256: SHA256 }));
+    reads.mockRestore();
+    expect(completed.status).toBe(STATUS.ok);
+    expect(stagingReads).toHaveLength(1);
+    expect(await env.MEDIA.head(stagingKeyOf({ ownerId, sha256: SHA256 }))).toBeNull();
   });
 
   it('refuses every role that is not the owner and an owner limited to some boxes', async () => {

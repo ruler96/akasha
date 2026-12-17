@@ -1,4 +1,5 @@
-import { access, readFile, utimes, writeFile } from 'node:fs/promises';
+import { access, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lockPathInTemporaryDirectory } from './fake-session-lock';
 import { createFileLock } from './session-lock';
@@ -111,6 +112,26 @@ describe('session lock', () => {
     successorGate.release();
     await successorRun;
     expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('puts back a fresh lock that replaced the stale one while a takeover was under way', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    const lock = createFileLock({
+      path,
+      staleMilliseconds: STALE_MILLISECONDS,
+      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
+      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+      beforeTakeOver: async () => {
+        await rm(path);
+        await writeFile(path, 'fresh-token');
+      },
+    });
+    await expect(lock.run(async () => 'never')).rejects.toThrow('Another akasha process');
+    expect(await readFile(path, 'utf8')).toBe('fresh-token');
+    expect((await readdir(dirname(path))).filter((name) => name.endsWith('.stale'))).toEqual([]);
   });
 
   it('lets exactly one of several concurrent takeovers of a stale lock hold it', async () => {

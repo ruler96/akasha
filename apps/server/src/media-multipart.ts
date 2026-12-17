@@ -19,9 +19,6 @@ export type UploadRoute = { sha256: string; step: UploadStep; uploadId: string |
 const COMPLETE_SEGMENT = 'complete';
 const SEGMENT_SEPARATOR = '/';
 const DECIMAL_PATTERN = /^[1-9][0-9]*$/;
-const DIGEST_ALGORITHM = 'SHA-256';
-const HEX_RADIX = 16;
-const HEX_BYTE_WIDTH = 2;
 const NOT_FOUND_TEXT = 'Not found';
 const UPLOAD_NOT_FOUND_TEXT = 'Upload not found';
 const LENGTH_REQUIRED_TEXT = 'Content-Length is required';
@@ -85,10 +82,6 @@ function declaredPartSizeOf({ request }: { request: Request }): number | Respons
   return size;
 }
 
-function hexOf({ digest }: { digest: ArrayBuffer }): string {
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(HEX_RADIX).padStart(HEX_BYTE_WIDTH, '0')).join('');
-}
-
 function uploadNotFound(): Response {
   return textResponse({ text: UPLOAD_NOT_FOUND_TEXT, status: HttpStatus.NotFound });
 }
@@ -135,14 +128,7 @@ async function putPart({
   return jsonResponse({ body: { partNumber: part.partNumber, etag: part.etag }, status: HttpStatus.Ok });
 }
 
-async function digestOf({ object }: { object: R2ObjectBody }): Promise<string> {
-  const { DigestStream: WorkerDigestStream } = crypto as Crypto & { DigestStream: typeof DigestStream };
-  const digestStream = new WorkerDigestStream(DIGEST_ALGORITHM);
-  await object.body.pipeTo(digestStream);
-  return hexOf({ digest: await digestStream.digest });
-}
-
-// NB ADR 0010: a multipart object is hashed while it is still under its staging key and copied to the media key only when the digest equals the sha256 in the path, so no unverified bytes ever sit under a media key.
+// NB ADR 0010: a multipart object is streamed once from its staging key to the media key with the sha256 in the path, which the storage verifies on write, so no unverified bytes ever sit under a media key.
 async function completeUpload({
   request,
   env,
@@ -176,14 +162,11 @@ async function completeUpload({
     await env.MEDIA.delete(stagingKey);
     return textResponse({ text: TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   }
-  if ((await digestOf({ object: stored })) !== sha256) {
-    await env.MEDIA.delete(stagingKey);
-    return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
-  }
-  const verified = await env.MEDIA.get(stagingKey);
-  if (verified === null) return uploadNotFound();
-  await env.MEDIA.put(mediaKeyOf({ ownerId, sha256 }), verified.body, { sha256, httpMetadata: { contentType } });
+  const copied = await env.MEDIA.put(mediaKeyOf({ ownerId, sha256 }), stored.body, { sha256, httpMetadata: { contentType } }).catch(
+    () => null,
+  );
   await env.MEDIA.delete(stagingKey);
+  if (copied === null) return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
   await brain.registerMedia({ sha256, mime: contentType, size: stored.size });
   return jsonResponse({ body: { sha256, size: stored.size }, status: HttpStatus.Ok });
 }
