@@ -22,6 +22,7 @@ plugins/claude-code  the Claude Code plugin: MCP connection, skills and a sessio
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
 tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local server with a virtual passkey, run by hand
 tools/cli           @akasha/cli: the akasha command line (sign-in with a Keychain-held refresh token, setup of the Claude Code plugin, export of the whole brain to Markdown and raw records, import)
+tools/recall-eval    @akasha/recall-eval: retrieval telemetry, with gold mapping, model-free search recall, a tracing proxy and the failure classifier
 docs/adr            architecture decision records
 docs/learnings      dated traps, with what inspired them and when they were revisited
 docs/features       one folder per feature: spec.md + plan.md + test-plan.md
