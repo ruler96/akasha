@@ -12,7 +12,9 @@ import { EVENT_DATA_PREFIX, EVENT_STREAM_TYPE, HTTP_UNAUTHORIZED, LINE_SEPARATOR
 import { requestSignal } from './request-signal';
 import type { Session } from './session';
 
-export type Fetcher = typeof fetch;
+export type TimedRequestInit = RequestInit & { timeoutMilliseconds?: number };
+
+export type Fetcher = (input: Parameters<typeof fetch>[0], init?: TimedRequestInit) => Promise<Response>;
 
 export class AuthenticationExpiredError extends Error {
   constructor() {
@@ -61,12 +63,12 @@ export async function callToolText({
   name: string;
   toolArguments: Record<string, unknown>;
 }): Promise<string> {
+  const timeoutMilliseconds = BATCH_TOOLS.includes(name) ? BATCH_REQUEST_TIMEOUT_MILLISECONDS : REQUEST_TIMEOUT_MILLISECONDS;
   const response = await fetcher(session.serverUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
-    signal: requestSignal({
-      timeoutMilliseconds: BATCH_TOOLS.includes(name) ? BATCH_REQUEST_TIMEOUT_MILLISECONDS : REQUEST_TIMEOUT_MILLISECONDS,
-    }),
+    signal: requestSignal({ timeoutMilliseconds }),
+    timeoutMilliseconds,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
   });
   assertAnswered({ response });

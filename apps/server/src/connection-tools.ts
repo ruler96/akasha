@@ -1,9 +1,7 @@
 import {
-  AgentRole,
   boxSlugSchema,
   ConnectionBoxMode,
   connectionBoxStateOf,
-  DATABASE_TRUE,
   Tool,
   visibleBoxBySlugStatement,
   visibleBoxesStatement,
@@ -18,7 +16,7 @@ import { boxView } from './box-tools';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { CONNECTION_BOXES_MAX_COUNT } from './constants';
 import type { RoleContext } from './context';
-import { SelectionOutcome } from './connection-capability';
+import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-capability';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
@@ -51,7 +49,10 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     },
     async () => {
       const selection = await connection.selection();
-      const choices = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: null } }));
+      const reachableBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: null } }));
+      const choices = isSelectedOwner({ role, selection })
+        ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
+        : reachableBoxes;
       await recordRead({ context, tool: Tool.ConnectionSetup, count: choices.length });
       return resultWithSource({
         tool: Tool.ConnectionSetup,
@@ -85,13 +86,10 @@ export function registerConnectionTools({ server, context }: { server: McpServer
       const reachable = await Promise.all(
         slugs.map((slug) => database.first<BoxRecord>(visibleBoxBySlugStatement({ scope: { role, allowedBoxes: [slug] }, slug }))),
       );
-      const found = reachable.filter(isBox);
-      const isOwner = role === AgentRole.Owner;
-      if (isOwner && found.length !== slugs.length) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      const openSlugs = found.filter((box) => isOwner || box.restricted !== DATABASE_TRUE).map((box) => box.slug);
-      const hiddenBoxes = slugs.filter((slug) => !openSlugs.includes(slug));
+      const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
-      const result = await connection.select({ selection, hiddenBoxes, isOwner });
+      const result = await connection.select({ selection, foundBoxes, role });
+      if (result.outcome === SelectionOutcome.BoxNotFound) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (result.outcome === SelectionOutcome.ApprovalRequired) {
         return simpleResult({
           content: {

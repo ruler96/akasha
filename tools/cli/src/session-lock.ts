@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
@@ -19,6 +19,7 @@ type LockOptions = { path: string; staleMilliseconds: number; retryMilliseconds:
 
 const FILE_EXISTS_CODE = 'EEXIST';
 const EXCLUSIVE_CREATE_FLAG = 'wx';
+const TOMBSTONE_SUFFIX = 'stale';
 
 function isExistingFile({ error }: { error: unknown }): boolean {
   return error instanceof Error && 'code' in error && error.code === FILE_EXISTS_CODE;
@@ -60,12 +61,24 @@ async function release({ path, token }: { path: string; token: string }): Promis
   }
 }
 
+// NB ADR 0011: a stale lock is taken over by renaming it to a unique tombstone, which only one process can do, so two takeovers never both remove it and then both create a lock.
+async function takeOver({ path }: { path: string }): Promise<void> {
+  const tombstone = `${path}.${randomUUID()}.${TOMBSTONE_SUFFIX}`;
+  try {
+    await rename(path, tombstone);
+  } catch (error) {
+    if (isMissingFile({ error })) return;
+    throw error;
+  }
+  await rm(tombstone, { force: true });
+}
+
 async function acquire({ options, startedAt, token }: { options: LockOptions; startedAt: number; token: string }): Promise<void> {
   const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds } = options;
   if (await tryCreate({ path, token })) return;
   const isTimedOut = Date.now() - startedAt > timeoutMilliseconds;
   if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
-  if (await isStale({ path, staleMilliseconds })) await rm(path, { force: true });
+  if (await isStale({ path, staleMilliseconds })) await takeOver({ path });
   else await pause({ milliseconds: retryMilliseconds });
   return acquire({ options, startedAt, token });
 }

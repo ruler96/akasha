@@ -33,6 +33,8 @@ const INVALID_APPROVAL_TITLE = 'Approval not valid';
 const INVALID_APPROVAL_TEXT = 'This approval link is not valid. Ask your AI app for a new one.';
 const UNNAMED_APP_TEXT = 'Unnamed app';
 const ALL_BOXES_TEXT = 'Every non-restricted box this role allows';
+const OWNER_ALL_BOXES_TEXT =
+  'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 
 type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord };
@@ -50,8 +52,13 @@ function invalidApprovalPage(): Response {
   });
 }
 
-function boxesListOf({ approval }: { approval: ApprovalRecord }): string {
-  if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${ALL_BOXES_TEXT}</p>`;
+export function allBoxesTextOf({ role }: { role: AgentRole }): string {
+  if (role === AgentRole.Owner) return OWNER_ALL_BOXES_TEXT;
+  return ALL_BOXES_TEXT;
+}
+
+function boxesListOf({ approval, role }: { approval: ApprovalRecord; role: AgentRole }): string {
+  if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${allBoxesTextOf({ role })}</p>`;
   const items = approval.selection.boxes.map((slug) => `<li><code>${escapeHtml({ text: slug })}</code></li>`);
   return `<ul>${items.join('')}</ul>`;
 }
@@ -72,7 +79,7 @@ function approvalPage({ approval, identity }: { approval: ApprovalRecord; identi
 <dl>
 <dt>App name (self-declared)</dt><dd>${escapeHtml({ text: clientName })}</dd>
 <dt>Role</dt><dd>${identity.role}</dd>
-<dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval })}</dd>
+<dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval, role: identity.role })}</dd>
 </dl>
 <form id="passkey-form" data-options-url="${base}/${ApprovalStep.Options}" data-verify-url="${base}/${ApprovalStep.Verify}">
 <button type="submit">Approve with your passkey</button>

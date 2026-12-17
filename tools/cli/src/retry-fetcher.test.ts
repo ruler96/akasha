@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RATE_LIMIT_MAX_DELAY_MILLISECONDS, RATE_LIMIT_MAX_RETRIES } from './constants';
 import { createFakeImportServer } from './fake-import-server';
+import type { Fetcher } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
 
 const ADDRESS = 'https://akasha.example/mcp';
@@ -62,5 +63,21 @@ describe('rate limit retry', () => {
     const response = await withRateLimitRetry({ fetcher: server.fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
     expect(response.status).toBe(429);
     expect(pauses).toHaveLength(RATE_LIMIT_MAX_RETRIES);
+  });
+
+  it('gives every attempt its own timeout, so a long Retry-After does not use up the next attempt', async () => {
+    const timeoutMilliseconds = 20;
+    const longerThanTimeoutMilliseconds = 60;
+    const server = createFakeImportServer({ rateLimitedCalls: 1 });
+    const abortedAtCall: boolean[] = [];
+    const fetcher: Fetcher = (input, init) => {
+      abortedAtCall.push(init?.signal?.aborted === true);
+      return server.fetcher(input, init);
+    };
+    const pause = ({ milliseconds }: { milliseconds: number }): Promise<void> =>
+      new Promise((resolve) => setTimeout(resolve, milliseconds + longerThanTimeoutMilliseconds));
+    const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY, timeoutMilliseconds });
+    expect(response.status).toBe(200);
+    expect(abortedAtCall).toEqual([false, false]);
   });
 });

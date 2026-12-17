@@ -66,3 +66,9 @@ Importing the owner's real archive showed five gaps; none changes the intake or 
 - **Floor above the box.** `import_sources` results carry `suggestedBox` (the slug of the visible, non-restricted box that fits, or null) next to the prose reason. `--on-floor-above-box=suggested` (the default) resends such an item to that box, reports the move and records it in the state file; `=fail` keeps the refusal. The sensitivity of a stored source is still never lowered.
 - **Untrusted wrapper and CLI robustness.** `export_records` now answers inside the untrusted-content wrapper like every other reader and the CLI unwraps it. The CLI waits out HTTP 429 by `Retry-After` (seconds or date) or a bounded exponential backoff with jitter, bounds its OAuth and protocol requests below the session lock's stale window, and keeps a per-holder token in the lock file so a holder that outlived a takeover never removes its successor's lock. `AKASHA_URL` takes the origin or the `/mcp` address.
 - Evidence: `apps/server/test/media-multipart.test.ts`, `apps/server/test/media.test.ts`, `apps/server/test/import-sources.test.ts`, `tools/cli/src/import-command.test.ts`, `retry-fetcher.test.ts`, `session-lock.test.ts`, `request-timeout.test.ts`, `session.test.ts`.
+
+## Amendment 2026-12-17: multipart uploads are assembled under a staging key
+
+A multipart upload used to be assembled under the media key and deleted on a digest mismatch, so a failed upload with the same sha256 destroyed an already verified object. It now lives under `owners/<owner>/staging/<sha256>` from creation to completion; `complete` hashes it there and only a matching object is copied to the media key, after which the staging object is deleted. A mismatch or an oversize upload deletes the staging object only.
+
+- Evidence: `apps/server/test/media-multipart.test.ts` (a verified object at the sha256 key survives a failed multipart with the same sha256 and no staging object remains).

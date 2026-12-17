@@ -3,7 +3,7 @@ import { env, SELF } from 'cloudflare:test';
 import { AgentRole, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
-import { mediaKeyOf } from '../src/media-key';
+import { mediaKeyOf, stagingKeyOf } from '../src/media-key';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -145,6 +145,18 @@ describe('multipart media upload', () => {
     expect(completed.status).toBe(STATUS.mismatch);
     expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: WRONG_SHA256 }))).toBeNull();
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
+  });
+
+  it('keeps a stored object under the same sha256 when a multipart upload with other bytes fails, and leaves no staging object', async () => {
+    const token = await tokenOf({});
+    const { ownerId } = primaryOwner();
+    const original = 'verified bytes';
+    await env.MEDIA.put(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 }), original, { httpMetadata: { contentType: VIDEO } });
+    const uploadId = await createdUploadId({ token, sha256: WRONG_SHA256 });
+    const parts = await uploadBothParts({ token, uploadId, sha256: WRONG_SHA256 });
+    expect((await complete({ token, uploadId, parts, sha256: WRONG_SHA256 })).status).toBe(STATUS.mismatch);
+    expect(await (await env.MEDIA.get(mediaKeyOf({ ownerId, sha256: WRONG_SHA256 })))?.text()).toBe(original);
+    expect(await env.MEDIA.head(stagingKeyOf({ ownerId, sha256: WRONG_SHA256 }))).toBeNull();
   });
 
   it('refuses every role that is not the owner and an owner limited to some boxes', async () => {

@@ -7,6 +7,7 @@ const SHORT_RETRY_MILLISECONDS = 5;
 const SHORT_TIMEOUT_MILLISECONDS = 100;
 const STALE_MILLISECONDS = 1000;
 const LONG_AGO_SECONDS = 3600;
+const CONCURRENT_RUNNERS = 6;
 
 async function isPresent({ path }: { path: string }): Promise<boolean> {
   return access(path).then(
@@ -109,6 +110,26 @@ describe('session lock', () => {
     expect(await readFile(path, 'utf8')).toBe(successorToken);
     successorGate.release();
     await successorRun;
+    expect(await isPresent({ path })).toBe(false);
+  });
+
+  it('lets exactly one of several concurrent takeovers of a stale lock hold it', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    let holders = 0;
+    let mostHolders = 0;
+    const runners = Array.from({ length: CONCURRENT_RUNNERS }, () =>
+      createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS }).run(async () => {
+        holders += 1;
+        mostHolders = Math.max(mostHolders, holders);
+        await new Promise((resolve) => setTimeout(resolve, SHORT_RETRY_MILLISECONDS * 4));
+        holders -= 1;
+      }),
+    );
+    await Promise.all(runners);
+    expect(mostHolders).toBe(1);
     expect(await isPresent({ path })).toBe(false);
   });
 });

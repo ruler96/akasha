@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { OpenBrain } from './brain-routing';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_UPLOAD_ID_MAX_LENGTH, MEDIA_UPLOADS_SEGMENT } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
-import { mediaKeyOf } from './media-key';
+import { mediaKeyOf, stagingKeyOf } from './media-key';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 
@@ -107,7 +107,7 @@ async function createUpload({
   const mime = request.headers.get(HttpHeader.ContentType);
   const isMime = mime !== null && mime.length <= MEDIA_MIME_MAX_LENGTH && MEDIA_MIME_PATTERN.test(mime);
   if (!isMime) return textResponse({ text: INVALID_TYPE_TEXT, status: HttpStatus.BadRequest });
-  const upload = await env.MEDIA.createMultipartUpload(mediaKeyOf({ ownerId, sha256 }), { httpMetadata: { contentType: mime } });
+  const upload = await env.MEDIA.createMultipartUpload(stagingKeyOf({ ownerId, sha256 }), { httpMetadata: { contentType: mime } });
   return jsonResponse({ body: { uploadId: upload.uploadId }, status: HttpStatus.Ok });
 }
 
@@ -128,7 +128,7 @@ async function putPart({
   const size = declaredPartSizeOf({ request });
   if (size instanceof Response) return size;
   const body = request.body.pipeThrough(new FixedLengthStream(size));
-  const part = await env.MEDIA.resumeMultipartUpload(mediaKeyOf({ ownerId, sha256 }), uploadId)
+  const part = await env.MEDIA.resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
     .uploadPart(partNumber, body)
     .catch(() => null);
   if (part === null) return uploadNotFound();
@@ -142,7 +142,7 @@ async function digestOf({ object }: { object: R2ObjectBody }): Promise<string> {
   return hexOf({ digest: await digestStream.digest });
 }
 
-// NB ADR 0010: a multipart object is hashed after it is assembled and deleted when the digest differs from the sha256 in the path, so no unverified bytes stay under a media key.
+// NB ADR 0010: a multipart object is hashed while it is still under its staging key and copied to the media key only when the digest equals the sha256 in the path, so no unverified bytes ever sit under a media key.
 async function completeUpload({
   request,
   env,
@@ -160,23 +160,30 @@ async function completeUpload({
   const body = await readJsonBody({ request, schema: completeBodySchema });
   if (uploadId === null) return uploadNotFound();
   if (body === null) return textResponse({ text: INVALID_PARTS_TEXT, status: HttpStatus.BadRequest });
-  const key = mediaKeyOf({ ownerId, sha256 });
-  const assembled = await env.MEDIA.resumeMultipartUpload(key, uploadId)
+  const stagingKey = stagingKeyOf({ ownerId, sha256 });
+  const assembled = await env.MEDIA.resumeMultipartUpload(stagingKey, uploadId)
     .complete(body.parts)
     .catch(() => null);
   if (assembled === null) return uploadNotFound();
-  const stored = await env.MEDIA.get(key);
+  const stored = await env.MEDIA.get(stagingKey);
   if (stored === null) return uploadNotFound();
   const contentType = stored.httpMetadata?.contentType;
-  if (contentType === undefined) throw new Error(CORRUPT_MEDIA_MESSAGE);
+  if (contentType === undefined) {
+    await env.MEDIA.delete(stagingKey);
+    throw new Error(CORRUPT_MEDIA_MESSAGE);
+  }
   if (stored.size > MEDIA_MULTIPART_MAX_BYTES) {
-    await env.MEDIA.delete(key);
+    await env.MEDIA.delete(stagingKey);
     return textResponse({ text: TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   }
   if ((await digestOf({ object: stored })) !== sha256) {
-    await env.MEDIA.delete(key);
+    await env.MEDIA.delete(stagingKey);
     return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
   }
+  const verified = await env.MEDIA.get(stagingKey);
+  if (verified === null) return uploadNotFound();
+  await env.MEDIA.put(mediaKeyOf({ ownerId, sha256 }), verified.body, { sha256, httpMetadata: { contentType } });
+  await env.MEDIA.delete(stagingKey);
   await brain.registerMedia({ sha256, mime: contentType, size: stored.size });
   return jsonResponse({ body: { sha256, size: stored.size }, status: HttpStatus.Ok });
 }
@@ -184,7 +191,7 @@ async function completeUpload({
 async function abortUpload({ env, ownerId, route }: { env: Cloudflare.Env; ownerId: string; route: UploadRoute }): Promise<Response> {
   const { sha256, uploadId } = route;
   if (uploadId === null) return uploadNotFound();
-  const aborted = await env.MEDIA.resumeMultipartUpload(mediaKeyOf({ ownerId, sha256 }), uploadId)
+  const aborted = await env.MEDIA.resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
     .abort()
     .then(() => true)
     .catch(() => false);

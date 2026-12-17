@@ -6,7 +6,8 @@ import {
   RATE_LIMIT_MAX_RETRIES,
   RETRY_AFTER_HEADER,
 } from './constants';
-import type { Fetcher } from './protocol-client';
+import type { Fetcher, TimedRequestInit } from './protocol-client';
+import { requestSignal } from './request-signal';
 
 export type Pause = (wait: { milliseconds: number }) => Promise<void>;
 
@@ -14,6 +15,11 @@ type RetryOptions = { fetcher: Fetcher; pause?: Pause; jitter?: () => number; cl
 
 function defaultPause({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function freshTimeoutOf({ init }: { init: TimedRequestInit | undefined }): TimedRequestInit | undefined {
+  if (init === undefined || init.timeoutMilliseconds === undefined) return init;
+  return { ...init, signal: requestSignal({ timeoutMilliseconds: init.timeoutMilliseconds }) };
 }
 
 function advertisedDelayOf({ response, clock }: { response: Response; clock: () => number }): number | null {
@@ -50,10 +56,10 @@ export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Mat
     retries,
   }: {
     input: Parameters<Fetcher>[0];
-    init: RequestInit | undefined;
+    init: TimedRequestInit | undefined;
     retries: number;
   }): Promise<Response> {
-    const response = await fetcher(input, init);
+    const response = await fetcher(input, freshTimeoutOf({ init }));
     if (response.status !== HTTP_TOO_MANY_REQUESTS || retries >= RATE_LIMIT_MAX_RETRIES) return response;
     await response.arrayBuffer();
     await pause({ milliseconds: delayOf({ response, retries, jitter, clock }) });

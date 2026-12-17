@@ -59,3 +59,10 @@ A selected owner connection could call `set_connection_boxes({ mode: 'all' })` a
 - Other roles keep their rules: non-restricted additions apply at once, restricted or unreachable ones need approval.
 - The rule lives in `ConnectionCapability.select`, so no tool can store a widening by another path. The approval completes through the unchanged passkey ceremony of the owner.
 - Evidence: `apps/server/test/owner-selection.test.ts` (a selected owner asks for `all`, `export_records` stays refused until the approval is signed with the owner's passkey, then works; adding an unselected box needs approval; narrowing is immediate).
+
+## Amendment 2026-12-17: the approval says what the owner role grants, and a selected owner discovers nothing hidden
+
+- The approval page for mode `all` names the role's reach: for the owner role it reads "Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)", for every other role "Every non-restricted box this role allows". Approving `all` as owner ends the limited-owner refusals, so the page must say so.
+- A selected owner connection no longer learns which restricted or archived boxes exist. `connection_setup` lists only unrestricted, unarchived boxes plus the ones already in its selection, and `set_connection_boxes` treats a restricted or archived slug outside the selection exactly like a slug that matches nothing: the same neutral `approval_required` answer, not `Box not found`. An owner connection with no selection or with `all` still sees everything and still gets `Box not found` for an unknown slug.
+- The rule lives in `ConnectionCapability.select` (`isDiscoverableBox`), the one call that also reads the stored selection.
+- Evidence: `apps/server/test/owner-selection.test.ts`, `apps/server/test/connection-approval-text.test.ts`.

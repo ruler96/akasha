@@ -3,7 +3,7 @@ import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
 import { approve } from './approval-client';
-import { callTool, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
+import { callTool, fetchFromNewAddress, obtainToken, ORIGIN_ADDRESS, toolContent, toolError, type ProtocolResponse } from './client';
 import { primaryOwner } from './owners';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -145,5 +145,77 @@ describe('an owner connection widening its own selection', () => {
     const response = await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'selected', boxes: [CAREER.slug] } });
     expect(toolError(response)).toBeNull();
     expect((toolContent(response) as { state: string }).state).toBe('selected');
+  });
+});
+
+describe('an owner connection limited to some boxes learns nothing about restricted or archived boxes', () => {
+  const RESTRICTED_BOX = {
+    slug: 'client-alpha',
+    name: 'Client Alpha',
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Secret,
+    restricted: true,
+  };
+  const ARCHIVED_BOX = { slug: 'old-project', name: 'Old project', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+  const UNKNOWN_SLUG = 'no-such-box';
+
+  async function limitedTokenBesideHiddenBoxes(): Promise<string> {
+    const administrator = await ownerToken();
+    await callTool({ token: administrator, name: Tool.CreateBox, args: OTHER_BOX });
+    await callTool({ token: administrator, name: Tool.CreateBox, args: RESTRICTED_BOX });
+    await callTool({ token: administrator, name: Tool.CreateBox, args: ARCHIVED_BOX });
+    await callTool({ token: administrator, name: Tool.ArchiveBox, args: { slug: ARCHIVED_BOX.slug } });
+    return limitedOwnerToken();
+  }
+
+  async function answerFor({ token, slug }: { token: string; slug: string }): Promise<string> {
+    const response = await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'selected', boxes: [slug] } });
+    expect(toolError(response)).toBeNull();
+    const content = toolContent(response) as { approval_url: string; boxes_needing_approval: string[] };
+    expect(content.boxes_needing_approval).toEqual([slug]);
+    return JSON.stringify({ ...content, approval_url: '', boxes_needing_approval: [] });
+  }
+
+  it('offers only the unrestricted, unarchived boxes and the ones already selected', async () => {
+    const token = await limitedTokenBesideHiddenBoxes();
+    const setup = toolContent(await callTool({ token, name: Tool.ConnectionSetup, args: {} })) as { boxes: { slug: string }[] };
+    const slugs = setup.boxes.map((box) => box.slug);
+    expect(slugs).toEqual(expect.arrayContaining([CAREER.slug, OTHER_BOX.slug]));
+    expect(slugs).not.toContain(RESTRICTED_BOX.slug);
+    expect(slugs).not.toContain(ARCHIVED_BOX.slug);
+  });
+
+  it('keeps offering a restricted box that is already selected', async () => {
+    const token = await ownerToken();
+    await callTool({ token, name: Tool.CreateBox, args: RESTRICTED_BOX });
+    await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'selected', boxes: [RESTRICTED_BOX.slug] } });
+    const setup = toolContent(await callTool({ token, name: Tool.ConnectionSetup, args: {} })) as { boxes: { slug: string }[] };
+    expect(setup.boxes.map((box) => box.slug)).toContain(RESTRICTED_BOX.slug);
+  });
+
+  it('answers unknown, restricted and archived slugs with the same approval request', async () => {
+    const token = await limitedTokenBesideHiddenBoxes();
+    const answers = await Promise.all([UNKNOWN_SLUG, RESTRICTED_BOX.slug, ARCHIVED_BOX.slug].map((slug) => answerFor({ token, slug })));
+    expect(new Set(answers).size).toBe(1);
+  });
+
+  it('still tells an unrestricted owner connection that a slug does not exist', async () => {
+    const token = await ownerToken();
+    expect(toolError(await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'selected', boxes: [UNKNOWN_SLUG] } }))).toBe(
+      'Box not found',
+    );
+  });
+});
+
+describe('the approval page of an owner connection asking for all boxes', () => {
+  it('says it grants every box and the account-wide owner tools', async () => {
+    const token = await limitedOwnerToken();
+    const response = await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } });
+    const { approval_url: approvalUrl } = toolContent(response) as { approval_url: string };
+    const page = await (await fetchFromNewAddress({ url: approvalUrl })).text();
+    expect(page).toContain(
+      'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)',
+    );
+    expect(page).not.toContain('non-restricted');
   });
 });

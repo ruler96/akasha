@@ -48,3 +48,9 @@ The unit tests of `tools/cli` cover the code challenge, the callback server, the
 
 - Claude Code lets a hook read the MCP connection token, or offers an MCP call from a hook.
 - The CLI is built and the Keychain item layout is fixed.
+
+## Amendment 2026-12-17: atomic lock takeover and a timeout per attempt
+
+- A stale session lock is taken over by renaming it to a unique tombstone and deleting that, instead of checking and then removing it. Rename is atomic, so of several processes that saw the same stale lock only one moves it; the others find it missing and retry the exclusive create.
+- The request timeout is created for every attempt of a rate-limited call, not once per call, so a long `Retry-After` wait does not leave the next attempt with an expired signal. Callers pass `timeoutMilliseconds` and `withRateLimitRetry` builds a fresh signal each time.
+- Evidence: `tools/cli/src/session-lock.test.ts` (concurrent takeovers keep one holder), `tools/cli/src/retry-fetcher.test.ts`.
