@@ -7,6 +7,8 @@ import { registerConnectionTools } from './connection-tools';
 import { registerHarnessTools } from './harness-tools';
 import { registerOwnerBoxTools } from './owner-box-tools';
 import { registerOwnerDataTools } from './owner-data-tools';
+import { registerOwnerExportTools } from './owner-export-tools';
+import { registerOwnerImportTools } from './owner-import-tools';
 import { registerOwnerRelationshipTools } from './owner-relationship-tools';
 import { registerOwnerTools } from './owner-tools';
 import { registerPrompts } from './prompts';
@@ -38,6 +40,8 @@ export function createToolsServer({
   if (account === null) return server;
   registerOwnerDataTools({ server, context });
   registerOwnerBoxTools({ server, context });
+  registerOwnerExportTools({ server, context });
+  registerOwnerImportTools({ server, context });
   registerOwnerRelationshipTools({ server, context });
   registerOwnerTools({ server, context, account });
   return server;

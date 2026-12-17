@@ -95,6 +95,8 @@ export async function seedBoxEntity({
       intakeModel: 'test',
       injectionSuspected: false,
       divergences: [],
+      originalDate: null,
+      externalReference: null,
     }),
     ...createEntityStatements({
       request: { name, aliases: [name] },

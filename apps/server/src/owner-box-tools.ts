@@ -2,6 +2,7 @@ import {
   archiveBoxStatement,
   auditStatement,
   AuditedTable,
+  BOX_EXISTS_MESSAGE,
   createBoxStatement,
   Domain,
   renameBoxStatement,
@@ -20,7 +21,6 @@ import { errorResult, simpleResult } from './envelope';
 import { boxSlugSchema } from './schemas';
 import { nowInstant } from './time';
 
-const BOX_EXISTS_MESSAGE = 'A box with this slug already exists';
 const BOX_CREATED_DETAIL = 'box created';
 const BOX_RENAMED_DETAIL = 'box renamed';
 const BOX_RESTRICTED_DETAIL = 'box restricted';

@@ -1,0 +1,297 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ExportRecordKind, IMPORT_BATCH_MAX_ITEMS, Tool } from '@akasha/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
+import { runExport } from './export-command';
+import { createFakeImportServer, REJECTED_MARKER, type FakeImportServer } from './fake-import-server';
+import { createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
+import {
+  ImportSourceKind,
+  parseImportCommandLine,
+  planImport,
+  prepareImport,
+  runImport,
+  statePathOf,
+  type ImportReport,
+} from './import-command';
+import { AuthenticationExpiredError } from './protocol-client';
+import type { ExportedRecord } from './records';
+
+const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
+const PERMISSION_MASK = 0o777;
+const FILE_PERMISSIONS = 0o600;
+const VERIFIED_TEXT_LENGTH = 90_000;
+const VERIFIED_COUNT = 40;
+const MEDIA_BYTES = Buffer.from('bytes of a scanned receipt');
+const MEDIA_SHA = createHash('sha256').update(MEDIA_BYTES).digest('hex');
+const MEDIA_RECORD: ExportedRecord = {
+  record: ExportRecordKind.SourceMedia,
+  sourceId: 'source-roadmap-0001',
+  sha256: MEDIA_SHA,
+  mime: 'image/png',
+  size: MEDIA_BYTES.length,
+};
+const REPLAYABLE_RECORDS: ExportedRecord[] = [
+  ...FAKE_RECORDS.map((record) =>
+    record.record === ExportRecordKind.Source && record.id === 'source-vault-0002' ? { ...record, text: 'Vault memo text' } : record,
+  ),
+  MEDIA_RECORD,
+];
+
+let workspace: string;
+let planPath: string;
+
+beforeEach(async () => {
+  workspace = await mkdtemp(join(tmpdir(), 'akasha-import-'));
+  planPath = join(workspace, 'plan.jsonl');
+});
+
+afterEach(async () => {
+  await rm(workspace, { recursive: true, force: true });
+});
+
+function lineOf({
+  reference,
+  text = `note ${reference}`,
+  extra = {},
+}: {
+  reference: string;
+  text?: string;
+  extra?: Record<string, unknown>;
+}): string {
+  return JSON.stringify({
+    externalReference: reference,
+    originalDate: '2020-01-01',
+    box: 'work-personal',
+    sourceType: 'note',
+    title: reference,
+    text,
+    model: 'importer-test',
+    ...extra,
+  });
+}
+
+async function writePlan({ lines }: { lines: string[] }): Promise<void> {
+  await writeFile(planPath, `${lines.join('\n')}\n`);
+}
+
+async function executeImport({
+  server,
+  maxVerifyUsd = null,
+}: {
+  server: FakeImportServer;
+  maxVerifyUsd?: number | null;
+}): Promise<ImportReport> {
+  const preparation = await prepareImport({ kind: ImportSourceKind.Plan, path: planPath });
+  const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
+  const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd });
+  return runImport({ session: SESSION, fetcher: server.fetcher, preparation, plan, statePath, progress: () => undefined });
+}
+
+function importCalls({ server }: { server: FakeImportServer }): number[] {
+  return server.calls.filter((call) => call.name === Tool.ImportSources).map((call) => call.itemCount);
+}
+
+describe('akasha import command line', () => {
+  it('reads a plan or an export with the dry run and the cost cap', () => {
+    const plan = parseImportCommandLine({ argv: ['import', '--plan', 'plan.jsonl', '--dry-run', '--max-verify-usd', '0.5'] });
+    expect(plan.command).toBe(Command.Import);
+    expect(plan.arguments).toMatchObject({ kind: ImportSourceKind.Plan, dryRun: true, maxVerifyUsd: 0.5 });
+    expect(plan.arguments.path.endsWith('/plan.jsonl')).toBe(true);
+    const replay = parseImportCommandLine({ argv: ['import', '--from-export', 'brain'] });
+    expect(replay.arguments).toMatchObject({ kind: ImportSourceKind.Export, dryRun: false, maxVerifyUsd: null });
+  });
+
+  it('refuses no source, both sources and a cap that is not a number', () => {
+    expect(() => parseImportCommandLine({ argv: ['import'] })).toThrow('usage');
+    expect(() => parseImportCommandLine({ argv: ['import', '--plan', 'a', '--from-export', 'b'] })).toThrow('usage');
+    expect(() => parseImportCommandLine({ argv: ['import', '--plan', 'a', '--max-verify-usd', 'lots'] })).toThrow('usage');
+    expect(() => parseImportCommandLine({ argv: ['export'] })).toThrow('usage');
+  });
+
+  it('keeps the state beside the plan or inside the export', () => {
+    expect(statePathOf({ kind: ImportSourceKind.Plan, path: '/data/plan.jsonl' })).toBe(`/data/plan.jsonl${STATE_FILE_SUFFIX}`);
+    expect(statePathOf({ kind: ImportSourceKind.Export, path: '/data/brain' })).toBe(`/data/brain/${EXPORT_STATE_FILE}`);
+  });
+});
+
+describe('akasha import --plan', () => {
+  it('reads the text from a file beside the plan and uploads the media before the items', async () => {
+    await mkdir(join(workspace, 'notes'));
+    await writeFile(join(workspace, 'notes', 'page.md'), 'text kept in a file');
+    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    const withFile = JSON.parse(lineOf({ reference: 'drive:page' })) as Record<string, unknown>;
+    const { text: ignored, ...withoutText } = withFile;
+    expect(ignored).toBeDefined();
+    await writePlan({
+      lines: [JSON.stringify({ ...withoutText, path: 'notes/page.md', mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] })],
+    });
+    const server = createFakeImportServer({});
+    const report = await executeImport({ server });
+    expect(report).toMatchObject({ created: 1, failures: [], mediaToUpload: 1 });
+    expect(server.media.get(MEDIA_SHA)).toEqual({ mime: 'image/png', size: MEDIA_BYTES.length, authorization: `Bearer ${TOKEN}` });
+    expect(server.references.get('drive:page')).toBe(createHash('sha256').update('text kept in a file').digest('hex'));
+  });
+
+  it('refuses a line with both text and path, with neither, and with broken JSON, naming the line', async () => {
+    await writeFile(join(workspace, 'page.md'), 'x');
+    const both = lineOf({ reference: 'a', extra: { path: 'page.md' } });
+    await writePlan({ lines: [lineOf({ reference: 'ok' }), both] });
+    await expect(prepareImport({ kind: ImportSourceKind.Plan, path: planPath })).rejects.toThrow('Plan line 2: give either text or path');
+    await writePlan({ lines: ['{"externalReference":"a"}'] });
+    await expect(prepareImport({ kind: ImportSourceKind.Plan, path: planPath })).rejects.toThrow('Plan line 1: give text or path');
+    await writePlan({ lines: ['not json'] });
+    await expect(prepareImport({ kind: ImportSourceKind.Plan, path: planPath })).rejects.toThrow('Plan line 1');
+  });
+
+  it('sends nothing on a dry run, writes no state and reports what it would do', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
+    const preparation = await prepareImport({ kind: ImportSourceKind.Plan, path: planPath });
+    const { report } = await planImport({
+      preparation,
+      statePath: statePathOf({ kind: ImportSourceKind.Plan, path: planPath }),
+      dryRun: true,
+      maxVerifyUsd: null,
+    });
+    expect(report).toMatchObject({ dryRun: true, planned: 2, alreadyDone: 0, batches: 1, created: 0 });
+    expect(await readdir(workspace)).toEqual(['plan.jsonl']);
+  });
+
+  it('splits the plan into batches that respect the count of one call', async () => {
+    await writePlan({ lines: Array.from({ length: IMPORT_BATCH_MAX_ITEMS + 2 }, (_, index) => lineOf({ reference: `ref-${index}` })) });
+    const server = createFakeImportServer({});
+    const report = await executeImport({ server });
+    expect(importCalls({ server })).toEqual([IMPORT_BATCH_MAX_ITEMS, 2]);
+    expect(report).toMatchObject({ created: IMPORT_BATCH_MAX_ITEMS + 2, batches: 2 });
+  });
+
+  it('refuses to start when the estimated verification cost is above the cap, and counts only items that ask for it', async () => {
+    const text = 'x'.repeat(VERIFIED_TEXT_LENGTH);
+    const verified = Array.from({ length: VERIFIED_COUNT }, (_, index) =>
+      lineOf({ reference: `verified-${index}`, text: `${index}${text}`, extra: { verify: true } }),
+    );
+    await writePlan({ lines: [...verified, lineOf({ reference: 'quiet', text: `quiet${text}` })] });
+    const server = createFakeImportServer({});
+    await expect(executeImport({ server, maxVerifyUsd: 0.04 })).rejects.toThrow('above --max-verify-usd 0.04; nothing was sent');
+    expect(server.calls).toEqual([]);
+    expect(await readdir(workspace)).toEqual(['plan.jsonl']);
+    const preparation = await prepareImport({ kind: ImportSourceKind.Plan, path: planPath });
+    const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
+    const { report } = await planImport({ preparation, statePath, dryRun: true, maxVerifyUsd: 0.05 });
+    expect(report.estimatedVerifyUsd).toBeCloseTo(0.0432, 3);
+  });
+
+  it('resumes from the state file after the token expires, with the file private', async () => {
+    const lines = Array.from({ length: IMPORT_BATCH_MAX_ITEMS + 5 }, (_, index) => lineOf({ reference: `ref-${index}` }));
+    await writePlan({ lines });
+    const expiring = createFakeImportServer({ expireAfterBatches: 1 });
+    await expect(executeImport({ server: expiring })).rejects.toThrow(AuthenticationExpiredError);
+    expect(importCalls({ server: expiring })).toEqual([IMPORT_BATCH_MAX_ITEMS, 5]);
+    const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
+    expect((await stat(statePath)).mode & PERMISSION_MASK).toBe(FILE_PERMISSIONS);
+    expect(JSON.parse(await readFile(statePath, 'utf8')).completed).toHaveLength(IMPORT_BATCH_MAX_ITEMS);
+    const fresh = createFakeImportServer({});
+    const report = await executeImport({ server: fresh });
+    expect(importCalls({ server: fresh })).toEqual([5]);
+    expect(report).toMatchObject({ alreadyDone: IMPORT_BATCH_MAX_ITEMS, created: 5 });
+    const nothing = createFakeImportServer({});
+    expect(await executeImport({ server: nothing })).toMatchObject({ alreadyDone: IMPORT_BATCH_MAX_ITEMS + 5, batches: 0 });
+    expect(nothing.calls).toEqual([]);
+  });
+
+  it('tells the user to rerun when the server answers 401', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'a' })] });
+    await expect(executeImport({ server: createFakeImportServer({ expireAfterBatches: 0 }) })).rejects.toThrow(
+      'run the same command again',
+    );
+  });
+
+  it('reports the items the server refused, retries only those next time, and uploads media once', async () => {
+    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    await writePlan({
+      lines: [
+        lineOf({ reference: 'good', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } }),
+        lineOf({ reference: 'bad', text: `contains ${REJECTED_MARKER}` }),
+      ],
+    });
+    const first = createFakeImportServer({});
+    const report = await executeImport({ server: first });
+    expect(report).toMatchObject({ created: 1 });
+    expect(report.failures).toEqual([{ externalReference: 'bad', reason: 'Rejected by the fake server' }]);
+    await writePlan({
+      lines: [
+        lineOf({ reference: 'good', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } }),
+        lineOf({ reference: 'bad', text: 'now it is fine' }),
+      ],
+    });
+    const second = createFakeImportServer({});
+    const retried = await executeImport({ server: second });
+    expect(importCalls({ server: second })).toEqual([1]);
+    expect(retried).toMatchObject({ created: 1, failures: [], mediaToUpload: 0 });
+    expect(second.media.size).toBe(0);
+  });
+});
+
+describe('akasha import --from-export', () => {
+  async function exportedDirectory({ withMedia }: { withMedia: boolean }): Promise<string> {
+    const directory = join(workspace, 'brain');
+    const media = withMedia ? { [MEDIA_SHA]: MEDIA_BYTES.toString() } : {};
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({ records: REPLAYABLE_RECORDS, media }).fetcher,
+      directory,
+      force: false,
+      withMedia,
+    });
+    return directory;
+  }
+
+  it('downloads the media into the export when asked, with the files private', async () => {
+    const directory = await exportedDirectory({ withMedia: true });
+    expect(await readFile(join(directory, 'media', MEDIA_SHA))).toEqual(MEDIA_BYTES);
+    expect((await stat(join(directory, 'media', MEDIA_SHA))).mode & PERMISSION_MASK).toBe(FILE_PERMISSIONS);
+  });
+
+  it('refuses media that arrives altered', async () => {
+    const altered = createFakeServer({ records: REPLAYABLE_RECORDS, media: { [MEDIA_SHA]: 'someone else' } });
+    await expect(
+      runExport({ session: SESSION, fetcher: altered.fetcher, directory: join(workspace, 'brain'), force: false, withMedia: true }),
+    ).rejects.toThrow('arrived altered');
+  });
+
+  it('leaves the media alone when it is not asked for', async () => {
+    const directory = await exportedDirectory({ withMedia: false });
+    expect(await readdir(directory)).not.toContain('media');
+  });
+
+  it('replays the export records with their provenance, creates the custom boxes and uploads the media', async () => {
+    const directory = await exportedDirectory({ withMedia: true });
+    const preparation = await prepareImport({ kind: ImportSourceKind.Export, path: directory });
+    expect(preparation.items.map((prepared) => prepared.externalReference)).toEqual(['notion:roadmap', 'akasha-export:source-vault-0002']);
+    expect(preparation.items[0]?.item).toMatchObject({ originalDate: '2019-03-04', box: 'work-personal', media: [MEDIA_SHA] });
+    const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
+    const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
+    const server = createFakeImportServer({});
+    const report = await runImport({ session: SESSION, fetcher: server.fetcher, preparation, plan, statePath, progress: () => undefined });
+    expect(report).toMatchObject({ created: 2, skipped: 0, failures: [] });
+    expect(server.boxes).toEqual(new Set(['vault']));
+    expect(server.media.has(MEDIA_SHA)).toBe(true);
+    const again = createFakeImportServer({});
+    const second = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
+    expect(
+      await runImport({ session: SESSION, fetcher: again.fetcher, preparation, plan: second, statePath, progress: () => undefined }),
+    ).toMatchObject({
+      alreadyDone: 2,
+      created: 0,
+    });
+    expect(again.calls).toEqual([]);
+  });
+
+  it('refuses a replay whose media was not downloaded and says how to fix it', async () => {
+    const directory = await exportedDirectory({ withMedia: false });
+    await expect(prepareImport({ kind: ImportSourceKind.Export, path: directory })).rejects.toThrow('export with --with-media');
+  });
+});

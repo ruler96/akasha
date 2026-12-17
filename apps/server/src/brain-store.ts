@@ -1,4 +1,4 @@
-import { AgentRole, visibleBoxesStatement, type BoxRecord } from '@akasha/core';
+import { AgentRole, registerMediaStatement, visibleBoxesStatement, type BoxRecord } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -9,6 +9,7 @@ import { createDurableDatabase } from './durable-sql-database';
 import { jevLanguageOf } from './jev-language';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
+import { nowInstant } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
@@ -23,6 +24,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return database
       .all<BoxRecord>(visibleBoxesStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null } }))
       .then((boxes) => boxes.filter((box) => slugs.includes(box.slug)));
+  }
+
+  async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
+    await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
   }
 
   serveMcp({

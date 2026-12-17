@@ -30,4 +30,5 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md) | Multi-tenancy as built: state placement, owner tools and what changed from 0004 to 0006 | Accepted; amended by 0008 | 2026-12-16 |
 | [0008](0008-boxes-and-relationships-inside-one-owner.md) | Boxes and relationships inside one owner, and append-only schema migrations | Accepted | 2026-12-17 |
 | [0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md) | Per-connection box selection, and a passkey to widen it to a restricted box | Accepted | 2026-12-17 |
+| [0010](0010-import-provenance-and-media-in-r2.md) | Import with provenance, and media in R2 | Accepted | 2026-12-17 |
 | [0011](0011-hook-authentication.md) | Hook authentication: a loopback OAuth client with the refresh token in the macOS Keychain | Proposed | 2026-12-17 |

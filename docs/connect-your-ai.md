@@ -77,10 +77,48 @@ Owner role only:
 | `rename_box`        | `slug`, `name`                         | Changes the display name; the slug never changes                                |
 | `set_box_restriction` | `slug`, `restricted`                 | Restricts a box or lifts the restriction, at once for every connection          |
 | `archive_box`       | `slug`                                 | Stops new writes and hides the box from everyone but the owner                  |
+| `import_sources`    | `items` (1 to 50, at most 768 KiB) | Imports items with `externalReference`, `originalDate`, `box`, `title`, `text`, `model`, `sourceType`, optional `facts`, `relationships`, `verify`, `media` (sha256 list); per-item result |
+| `accept_facts`      | `sourceIds?` (at most 50), `externalReferencePrefix?`, `dryRun?` | Accepts the proposed facts and relationships of those sources in bulk, audited |
+| `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 
-Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction.
+Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction. `export_records` is the exception: it returns the owner's raw records unwrapped so that an export round-trips byte for byte, so call it through the CLI below and not from an AI app.
+
+## Export your brain
+
+The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship and commitment, in a stable order. The first page also carries the total of each kind. Pages stay under about 512 KiB and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
+
+The `akasha export` command (`tools/cli`) calls it and writes a folder. Create an owner connection token, then run:
+
+```
+AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha export --out ./brain
+```
+
+| Output                                       | What it holds                                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `<box>/<date>-<title>.md`                    | One source: frontmatter (source id, hash, dates, domain, sensitivity, box, restricted), its text, Facts and Relationships |
+| `entities/<box>/<name>.md`                   | One entity: aliases, facts, relationships and commitments                                                      |
+| `records.jsonl`                              | Every raw record, one per line, so a later import can restore everything losslessly                           |
+| `media/<sha256>`                             | With `--with-media`: each file attached to a source, verified against its hash                                 |
+| `manifest.json`                              | Record counts per kind and the size and sha256 of every other file                                            |
+
+The folder is written to a temporary sibling and renamed into place, so a failed export leaves nothing half written. Files are `600` and folders `700`. A non-empty destination is refused unless you pass `--force`, which replaces it. The export fails when the records received do not match the totals the server announced. An access token lasts 15 minutes; for a large brain, run the command again if it expires.
+
+## Import your notes
+
+`import_sources` loads an archive with its provenance. Each item carries `externalReference` (at most 200 characters, unique per box) and `originalDate`. Running the same plan again skips items whose text is unchanged and, when the text changed, adds a new version that supersedes the old one. Facts enter as proposed; `accept_facts` accepts them in bulk afterwards. The Jev verifier runs only for items with `verify: true` in boxes that are not restricted.
+
+Write a plan with one JSON item per line, using `text` or `path` (a file beside the plan) and optional `mediaPaths: [{ path, mime }]`, then run:
+
+```
+AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha import --plan ./plan.jsonl --dry-run
+AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha import --plan ./plan.jsonl --max-verify-usd 0.50
+```
+
+The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only), sends batches and records progress in `<plan>.state.json` (mode `600`). When the token expires it stops on the 401 and tells you to set a fresh `AKASHA_TOKEN` and run the same command again; it resumes where it stopped. Items the server refused are listed and retried on the next run.
+
+To restore from an export, run `akasha export --out ./brain --with-media` first and then `akasha import --from-export ./brain`. The replay creates missing boxes, uploads the media from `./brain/media` and is idempotent.
 
 ## Memory protocol block
 

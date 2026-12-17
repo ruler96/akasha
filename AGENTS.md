@@ -20,6 +20,7 @@ apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, th
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, Jev question builder and decision parser, TypeSafe client; no I/O
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
+tools/cli           @akasha/cli: the akasha command line (export of the whole brain to Markdown and raw records)
 docs/adr            architecture decision records
 docs/learnings      dated traps, with what inspired them and when they were revisited
 docs/features       one folder per feature: spec.md + plan.md + test-plan.md

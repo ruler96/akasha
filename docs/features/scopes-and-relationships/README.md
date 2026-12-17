@@ -161,7 +161,7 @@ Existing data (owner with current production state): no visibility change.
 5. `facts.object_entity_id` stays NULL for old facts. No automatic backfill from free text in this feature. An optional enrichment job can propose relationships from excerpts later (raw text is not stored, so only excerpts can be replayed).
 6. Grants: existing grants get `all_boxes = 1`, so behaviour is unchanged for every current connection.
 
-Migration of a whole external archive (text, notes, local-only files) into a new owner is a separate import plan, not part of this feature. Its rules, from this design:
+Migration of a whole external archive (text, notes, local-only files) into a new owner is a separate import plan, not part of this feature; it was built as [ADR 0010](../../adr/0010-import-provenance-and-media-in-r2.md), which supersedes the media and `externalReference` notes below. Its rules, from this design:
 
 - Every item is assigned one box before `remember`. Items with no clear box go to a box with sensitivity `intimate` or `secret` by the floor, never to a public one.
 - `occurredAt` is set from the item date when known. The current contract has no override for `ingested_at`, no external identifier and no `created_at`. Add `externalReference` (text, at most 200 characters, unique per box) and `originalDate` to the source row in the same migration, so re-running an import is idempotent.

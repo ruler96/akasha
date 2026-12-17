@@ -16,7 +16,14 @@ export type EntityTarget = { name: string; reference: EntityReference };
 
 export type ResolvedEntity = { entityId: number; name: string; kind: string; boxId: number };
 
-export type ProposedFact = { predicate: string; object: string; validFrom: string; confidence: number };
+export type ProposedFact = {
+  predicate: string;
+  object: string;
+  validFrom: string;
+  confidence: number;
+  validTo?: string | null;
+  status?: FactStatus;
+};
 
 const EVIDENCE_COLUMNS = 'source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id';
 const INDEX_COLUMNS = 'text, kind, reference, source_id, domain, sensitivity, box_id';
@@ -58,6 +65,8 @@ export function intakeStatements({
   intakeModel,
   injectionSuspected,
   divergences,
+  originalDate,
+  externalReference,
 }: {
   sourceId: string;
   mediaType: MediaType;
@@ -73,10 +82,12 @@ export function intakeStatements({
   intakeModel: string;
   injectionSuspected: boolean;
   divergences: Divergence[];
+  originalDate: string | null;
+  externalReference: string | null;
 }): SqlStatement[] {
   const source: SqlStatement = {
-    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, box_id, injection_suspected, title, occurred_at, url, intake_model, divergences)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, box_id, injection_suspected, title, occurred_at, url, intake_model, divergences, original_date, external_reference)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       sourceId,
       mediaType,
@@ -92,6 +103,8 @@ export function intakeStatements({
       url,
       intakeModel,
       JSON.stringify(divergences),
+      originalDate,
+      externalReference,
     ],
   };
   const queueItem: SqlStatement = {
@@ -116,6 +129,7 @@ function insertFactStatement({
   predicate,
   object,
   validFrom,
+  validTo = null,
   confidence,
   originModel,
   status,
@@ -128,6 +142,7 @@ function insertFactStatement({
   predicate: string;
   object: string;
   validFrom: string;
+  validTo?: string | null;
   confidence: number;
   originModel: string;
   status: FactStatus;
@@ -138,9 +153,22 @@ function insertFactStatement({
 }): SqlStatement {
   const subject = entityOperand({ reference: entity });
   return {
-    sql: `INSERT INTO facts (subject_entity_id, predicate, object_text, object_entity_id, valid_from, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
-      VALUES (${subject.sql}, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-    params: [...subject.params, predicate, object, validFrom, confidence, originModel, status, sourceId, domain, sensitivity, boxId],
+    sql: `INSERT INTO facts (subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
+      VALUES (${subject.sql}, ?, ?, NULL, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+    params: [
+      ...subject.params,
+      predicate,
+      object,
+      validFrom,
+      validTo,
+      confidence,
+      originModel,
+      status,
+      sourceId,
+      domain,
+      sensitivity,
+      boxId,
+    ],
   };
 }
 
@@ -168,6 +196,7 @@ export function insertFactStatements(parameters: {
   predicate: string;
   object: string;
   validFrom: string;
+  validTo?: string | null;
   confidence: number;
   originModel: string;
   status: FactStatus;
@@ -237,6 +266,7 @@ export function completeQueueStatement({ sourceId }: { sourceId: string }): SqlS
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM facts WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM edges WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM commitments WHERE source_id = ?', params: [sourceId] },
@@ -322,9 +352,10 @@ export function proposedFactsStatements({
       predicate: fact.predicate,
       object: fact.object,
       validFrom: fact.validFrom,
+      validTo: fact.validTo,
       confidence: fact.confidence,
       originModel: model,
-      status: FactStatus.Proposed,
+      status: fact.status === undefined ? FactStatus.Proposed : fact.status,
       sourceId,
       domain,
       sensitivity,
@@ -357,6 +388,7 @@ export function informedCommitmentStatement({
   sourceId,
   owner,
   commitment,
+  status = CommitmentStatus.Open,
   domain,
   sensitivity,
   boxId,
@@ -364,6 +396,7 @@ export function informedCommitmentStatement({
   sourceId: string;
   owner: EntityReference;
   commitment: { what: string; due: string };
+  status?: CommitmentStatus;
   domain: Domain;
   sensitivity: Sensitivity;
   boxId: number;
@@ -372,7 +405,7 @@ export function informedCommitmentStatement({
   return {
     sql: `INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
       VALUES (${ownerOperand.sql}, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-    params: [...ownerOperand.params, commitment.what, commitment.due, CommitmentStatus.Open, sourceId, domain, sensitivity, boxId],
+    params: [...ownerOperand.params, commitment.what, commitment.due, status, sourceId, domain, sensitivity, boxId],
   };
 }
 
@@ -419,10 +452,12 @@ export function insertEdgeStatement({
   domain,
   sensitivity,
   boxId,
+  status = FactStatus.Proposed,
 }: {
   from: EntityReference;
   to: EntityReference;
   relationship: ProposedRelationship;
+  status?: FactStatus;
   originModel: string;
   sourceId: string;
   domain: Domain;
@@ -449,7 +484,7 @@ export function insertEdgeStatement({
       relationship.validTo,
       relationship.confidence,
       originModel,
-      FactStatus.Proposed,
+      status,
       relationship.evidence,
       sourceId,
       domain,

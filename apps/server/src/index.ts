@@ -1,6 +1,6 @@
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
-import { openBrain } from './brain-routing';
+import { openBrain, type OpenBrain } from './brain-routing';
 import { BrainStore } from './brain-store';
 import { handleConnectionApproval } from './connection-approval';
 import {
@@ -9,6 +9,7 @@ import {
   AUTHORIZE_OPTIONS_ROUTE,
   AUTHORIZE_ROUTE,
   INVITE_ROUTE_PREFIX,
+  MEDIA_ROUTE,
   MCP_BODY_MAX_BYTES,
   REFRESH_TOKEN_IDLE_SECONDS,
   REGISTER_ROUTE,
@@ -19,6 +20,7 @@ import {
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { bearerTokenOf } from './issued-token';
 import { handleInvite } from './invites';
+import { serveMedia } from './media';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
@@ -31,7 +33,7 @@ const NOT_FOUND_TEXT = 'Not found';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const PAYLOAD_TOO_LARGE_TEXT = 'Payload too large';
 
-async function handleResource({
+async function admittedOwner({
   request,
   env,
   executionContext,
@@ -41,7 +43,7 @@ async function handleResource({
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
-}): Promise<Response> {
+}): Promise<OpenBrain | Response> {
   const opened = await openBrain({
     env,
     props: executionContext.props,
@@ -56,9 +58,41 @@ async function handleResource({
   if (await isOwnerRateLimited({ limiter: env.MCP_LIMITER, ownerId: opened.ownerId })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
+  return opened;
+}
+
+async function handleResource({
+  request,
+  env,
+  executionContext,
+  options,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  executionContext: ExecutionContext & { props: unknown };
+  options: OAuthProviderOptions<Cloudflare.Env>;
+}): Promise<Response> {
+  const opened = await admittedOwner({ request, env, executionContext, options });
+  if (opened instanceof Response) return opened;
   const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   return opened.brain.serveMcp({ request: bounded, grant: opened.grant, account: opened.account, connection: opened.connection });
+}
+
+async function handleMedia({
+  request,
+  env,
+  executionContext,
+  options,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  executionContext: ExecutionContext & { props: unknown };
+  options: OAuthProviderOptions<Cloudflare.Env>;
+}): Promise<Response> {
+  const opened = await admittedOwner({ request, env, executionContext, options });
+  if (opened instanceof Response) return opened;
+  return serveMedia({ request, env, opened });
 }
 
 async function serveAsGet({ request, serve }: { request: Request; serve: (request: Request) => Promise<Response> }): Promise<Response> {
@@ -67,8 +101,12 @@ async function serveAsGet({ request, serve }: { request: Request; serve: (reques
   return new Response(null, { status: served.status, headers: served.headers });
 }
 
+function isStreamedRoute({ pathname }: { pathname: string }): boolean {
+  return pathname === RESOURCE_ROUTE || pathname === MEDIA_ROUTE || pathname.startsWith(`${MEDIA_ROUTE}/`);
+}
+
 function publicRequestOf({ request }: { request: Request }): Promise<Request | null> {
-  if (new URL(request.url).pathname === RESOURCE_ROUTE) return Promise.resolve(request);
+  if (isStreamedRoute({ pathname: new URL(request.url).pathname })) return Promise.resolve(request);
   return boundedRequestOf({ request, maxBytes: REQUEST_BODY_MAX_BYTES });
 }
 
@@ -84,6 +122,11 @@ export function createAuthorizationOptions({
       [RESOURCE_ROUTE]: {
         fetch(request, env, executionContext) {
           return handleResource({ request, env, executionContext, options });
+        },
+      },
+      [MEDIA_ROUTE]: {
+        fetch(request, env, executionContext) {
+          return handleMedia({ request, env, executionContext, options });
         },
       },
     },

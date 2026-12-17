@@ -7,9 +7,12 @@ import {
   normalizeText,
   proposedFactsStatements,
   targetOfEntity,
+  type CommitmentStatus,
   type Domain,
   type EntityTarget,
+  type FactStatus,
   type GrantScope,
+  type ProposedRelationship,
   type Sensitivity,
   type SqlDatabase,
   type SqlStatement,
@@ -19,7 +22,24 @@ import type { IntakeClassification } from './schemas';
 
 export type ClassificationOutcome = { statements: SqlStatement[]; divergences: Divergence[] };
 
-type Relationship = NonNullable<IntakeClassification['relationships']>[number];
+type Relationship = NonNullable<IntakeClassification['relationships']>[number] & { status?: FactStatus };
+
+export type ReviewedClassification = Omit<IntakeClassification, 'facts' | 'commitments' | 'relationships'> & {
+  facts: (IntakeClassification['facts'][number] & { validTo?: string; status?: FactStatus })[];
+  commitments: (IntakeClassification['commitments'][number] & { status?: CommitmentStatus })[];
+  relationships?: Relationship[];
+};
+
+export function proposedRelationshipOf({ relationship }: { relationship: Relationship }): ProposedRelationship {
+  return {
+    relation: relationship.relation,
+    label: relationship.label === undefined ? null : relationship.label,
+    validFrom: relationship.validFrom,
+    validTo: relationship.validTo === undefined ? null : relationship.validTo,
+    confidence: relationship.confidence,
+    evidence: relationship.evidence,
+  };
+}
 
 async function endpointOf({
   database,
@@ -54,7 +74,7 @@ export async function classificationStatements({
 }: {
   database: SqlDatabase;
   grant: GrantScope;
-  classification: IntakeClassification;
+  classification: ReviewedClassification;
   model: string;
   sourceId: string;
   domain: Domain;
@@ -106,14 +126,8 @@ export async function classificationStatements({
         insertEdgeStatement({
           from: from.reference,
           to: to.reference,
-          relationship: {
-            relation: relationship.relation,
-            label: relationship.label === undefined ? null : relationship.label,
-            validFrom: relationship.validFrom,
-            validTo: relationship.validTo === undefined ? null : relationship.validTo,
-            confidence: relationship.confidence,
-            evidence: relationship.evidence,
-          },
+          relationship: proposedRelationshipOf({ relationship }),
+          status: relationship.status,
           originModel: model,
           sourceId,
           domain,
@@ -127,6 +141,7 @@ export async function classificationStatements({
           sourceId,
           owner: targetOfName({ targets, name: commitment.who }).reference,
           commitment,
+          status: commitment.status,
           domain,
           sensitivity,
           boxId,

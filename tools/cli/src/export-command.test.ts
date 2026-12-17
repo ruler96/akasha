@@ -1,0 +1,190 @@
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Command, EnvironmentVariable, ExportFileName } from './constants';
+import { parseCommandLine, runExport } from './export-command';
+import type { Manifest } from './export-directory';
+import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
+import { sessionFromEnvironment } from './session';
+
+const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
+const FILE_PERMISSIONS = 0o600;
+const DIRECTORY_PERMISSIONS = 0o700;
+const PERMISSION_MASK = 0o777;
+
+let workspace: string;
+let target: string;
+
+beforeEach(async () => {
+  workspace = await mkdtemp(join(tmpdir(), 'akasha-cli-'));
+  target = join(workspace, 'export');
+});
+
+afterEach(async () => {
+  await rm(workspace, { recursive: true, force: true });
+});
+
+async function filesUnder({ directory }: { directory: string }): Promise<string[]> {
+  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
+  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name).slice(directory.length + 1));
+}
+
+async function permissionsOf({ path }: { path: string }): Promise<number> {
+  return (await stat(path)).mode & PERMISSION_MASK;
+}
+
+async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
+  return runExport({ session: SESSION, fetcher: createFakeServer({}).fetcher, directory: target, force, withMedia: false });
+}
+
+describe('akasha export', () => {
+  it('writes the box and entity tree, the manifest and the raw records', async () => {
+    await exportBrain();
+    expect((await filesUnder({ directory: target })).sort()).toEqual([
+      'entities/work-personal/marta-dias.md',
+      'entities/work-personal/paulo-reis.md',
+      'manifest.json',
+      'records.jsonl',
+      'vault/2026-12-02-vault-memo.md',
+      'work-personal/2026-11-30-roadmap-review-q1.md',
+    ]);
+  });
+
+  it('renders a source with its frontmatter, text, facts and relationships', async () => {
+    await exportBrain();
+    const document = await readFile(join(target, 'work-personal/2026-11-30-roadmap-review-q1.md'), 'utf8');
+    expect(document).toContain('source_id: "source-roadmap-0001"');
+    expect(document).toContain(`content_hash: "${'a'.repeat(64)}"`);
+    expect(document).toContain('occurred_at: "2026-11-30"');
+    expect(document).toContain('domain: "work"');
+    expect(document).toContain('sensitivity: "personal"');
+    expect(document).toContain('box: "work-personal"');
+    expect(document).toContain('restricted: false');
+    expect(document).toContain('Marta Dias leads the roadmap review.');
+    expect(document).toContain('## Facts');
+    expect(document).toContain('- Marta Dias: role = product lead (2026-01-01 to present; accepted; confidence 0.9)');
+    expect(document).toContain('- Marta Dias: role = designer (2025-01-01 to 2026-01-01; rejected; confidence 0.5)');
+    expect(document).toContain('## Relationships');
+    expect(document).toContain('- Paulo Reis works_with Marta Dias (2026-01-01 to present; proposed; confidence 0.8)');
+  });
+
+  it('marks a restricted box and dates a source without an event date by its ingestion', async () => {
+    await exportBrain();
+    const document = await readFile(join(target, 'vault/2026-12-02-vault-memo.md'), 'utf8');
+    expect(document).toContain('restricted: true');
+    expect(document).toContain('occurred_at: null');
+    expect(document).toContain('url: "https://example.com/memo"');
+  });
+
+  it('renders an entity with its aliases, facts, relationships and commitments', async () => {
+    await exportBrain();
+    const document = await readFile(join(target, 'entities/work-personal/marta-dias.md'), 'utf8');
+    expect(document).toContain('aliases: ["Marta"]');
+    expect(document).toContain('# Marta Dias');
+    expect(document).toContain('role = product lead');
+    expect(document).toContain('Paulo Reis works_with Marta Dias');
+    expect(document).toContain('- Send the roadmap (due 2026-12-31; open)');
+  });
+
+  it('writes a manifest whose counts equal the record counts and whose hashes match the files', async () => {
+    await exportBrain();
+    const manifest = JSON.parse(await readFile(join(target, ExportFileName.Manifest), 'utf8')) as Manifest;
+    expect(manifest.counts).toEqual(countsOf({ records: FAKE_RECORDS }));
+    const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
+    expect(rawLines).toHaveLength(FAKE_RECORDS.length);
+    expect(Object.values(manifest.counts).reduce((sum, total) => sum + total, 0)).toBe(rawLines.length);
+    expect(manifest.files.map((file) => file.path)).toContain(ExportFileName.Records);
+    for (const file of manifest.files) {
+      const content = await readFile(join(target, file.path));
+      expect(createHash('sha256').update(content).digest('hex')).toBe(file.sha256);
+      expect(content.length).toBe(file.bytes);
+    }
+  });
+
+  it('keeps the raw records lossless and in order', async () => {
+    await exportBrain();
+    const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
+    expect(rawLines.map((line) => JSON.parse(line))).toEqual(FAKE_RECORDS);
+  });
+
+  it('pages through the server with the bearer token and the cursor it was given', async () => {
+    const server = createFakeServer({});
+    await runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false });
+    expect(server.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
+    server.requests.forEach((request) => expect(request.authorization).toBe(`Bearer ${TOKEN}`));
+  });
+
+  it('sets 600 on every file and 700 on every directory', async () => {
+    await exportBrain();
+    const files = await filesUnder({ directory: target });
+    for (const file of files) expect(await permissionsOf({ path: join(target, file) })).toBe(FILE_PERMISSIONS);
+    const directories = ['', 'entities', 'entities/work-personal', 'vault', 'work-personal'];
+    for (const directory of directories) expect(await permissionsOf({ path: join(target, directory) })).toBe(DIRECTORY_PERMISSIONS);
+  });
+
+  it('refuses a non-empty directory without --force and leaves it untouched', async () => {
+    await mkdir(target);
+    await writeFile(join(target, 'keep.txt'), 'mine');
+    await expect(exportBrain()).rejects.toThrow('is not empty');
+    expect(await readdir(target)).toEqual(['keep.txt']);
+    expect((await readdir(workspace)).filter((name) => name.startsWith('.akasha-export-'))).toEqual([]);
+  });
+
+  it('replaces a non-empty directory with --force and accepts an empty one', async () => {
+    await mkdir(target);
+    await writeFile(join(target, 'old.txt'), 'old');
+    await exportBrain({ force: true });
+    expect(await filesUnder({ directory: target })).not.toContain('old.txt');
+    await rm(target, { recursive: true });
+    await mkdir(target);
+    await expect(exportBrain()).resolves.toBeDefined();
+  });
+
+  it('leaves nothing behind when the server announces more records than it sends', async () => {
+    const server = createFakeServer({ announced: [...FAKE_RECORDS, ...FAKE_RECORDS] });
+    await expect(
+      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false }),
+    ).rejects.toThrow('incomplete');
+    expect(await readdir(workspace)).toEqual([]);
+  });
+
+  it('fails with the server message when the tool answers an error', async () => {
+    const fetcher = async () =>
+      new Response(JSON.stringify({ result: { isError: true, content: [{ type: 'text', text: 'Invalid export cursor' }] } }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    await expect(runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false })).rejects.toThrow(
+      'Invalid export cursor',
+    );
+  });
+
+  it('fails on a rejected token without echoing the body', async () => {
+    const fetcher = async () => new Response('secret detail', { status: 401 });
+    await expect(runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false })).rejects.toThrow(
+      'Server answered 401',
+    );
+  });
+});
+
+describe('command line and session', () => {
+  it('reads the export command with its directory and --force', () => {
+    const parsed = parseCommandLine({ argv: ['export', '--out', 'brain', '--force'] });
+    expect(parsed.command).toBe(Command.Export);
+    expect(parsed.arguments.force).toBe(true);
+    expect(parsed.arguments.directory.endsWith('/brain')).toBe(true);
+  });
+
+  it('refuses a missing command or directory', () => {
+    expect(() => parseCommandLine({ argv: [] })).toThrow('usage');
+    expect(() => parseCommandLine({ argv: ['export'] })).toThrow('usage');
+  });
+
+  it('takes the server address and token from the environment and refuses a missing one', () => {
+    const environment = { [EnvironmentVariable.Url]: SERVER_URL, [EnvironmentVariable.Token]: TOKEN };
+    expect(sessionFromEnvironment({ environment })).toEqual(SESSION);
+    expect(() => sessionFromEnvironment({ environment: { [EnvironmentVariable.Url]: SERVER_URL } })).toThrow('AKASHA_TOKEN is not set');
+    expect(() => sessionFromEnvironment({ environment: { [EnvironmentVariable.Token]: TOKEN } })).toThrow('AKASHA_URL is not set');
+  });
+});

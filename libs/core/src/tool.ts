@@ -29,4 +29,7 @@ export enum Tool {
   SetConnectionBoxes = 'set_connection_boxes',
   Brief = 'brief',
   Status = 'status',
+  ExportRecords = 'export_records',
+  ImportSources = 'import_sources',
+  AcceptFacts = 'accept_facts',
 }

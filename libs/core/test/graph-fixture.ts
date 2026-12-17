@@ -65,6 +65,8 @@ export function sourceStatements({ source }: { source: SeedSource }): SqlStateme
     intakeModel: 'test',
     injectionSuspected: false,
     divergences: [],
+    originalDate: null,
+    externalReference: null,
   });
 }
 

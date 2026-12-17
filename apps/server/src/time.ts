@@ -1,4 +1,4 @@
-import { ISO_DATE_LENGTH } from './constants';
+import { ISO_DATE_LENGTH } from '@akasha/core';
 
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);

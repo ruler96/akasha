@@ -73,6 +73,8 @@ describe('intakeStatements', () => {
         intakeModel: 'claude-app',
         injectionSuspected: true,
         divergences: [Divergence.DomainMismatch],
+        originalDate: null,
+        externalReference: null,
       }),
     );
     expect(
