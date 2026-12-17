@@ -75,10 +75,30 @@ Owner role only:
 | `rename_box`        | `slug`, `name`                         | Changes the display name; the slug never changes                                |
 | `set_box_restriction` | `slug`, `restricted`                 | Restricts a box or lifts the restriction, at once for every connection          |
 | `archive_box`       | `slug`                                 | Stops new writes and hides the box from everyone but the owner                  |
+| `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 
-Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction.
+Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction. `export_records` is the exception: it returns the owner's raw records unwrapped so that an export round-trips byte for byte, so call it through the CLI below and not from an AI app.
+
+## Export your brain
+
+The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship and commitment, in a stable order. The first page also carries the total of each kind. Pages stay under about 512 KiB and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
+
+The `akasha export` command (`tools/cli`) calls it and writes a folder. Create an owner connection token, then run:
+
+```
+AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha export --out ./brain
+```
+
+| Output                                       | What it holds                                                                                                  |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `<box>/<date>-<title>.md`                    | One source: frontmatter (source id, hash, dates, domain, sensitivity, box, restricted), its text, Facts and Relationships |
+| `entities/<box>/<name>.md`                   | One entity: aliases, facts, relationships and commitments                                                      |
+| `records.jsonl`                              | Every raw record, one per line, so a later import can restore everything losslessly                           |
+| `manifest.json`                              | Record counts per kind and the size and sha256 of every other file                                            |
+
+The folder is written to a temporary sibling and renamed into place, so a failed export leaves nothing half written. Files are `600` and folders `700`. A non-empty destination is refused unless you pass `--force`, which replaces it. The export fails when the records received do not match the totals the server announced. An access token lasts 15 minutes; for a large brain, run the command again if it expires.
 
 ## Block for a Claude Project
 

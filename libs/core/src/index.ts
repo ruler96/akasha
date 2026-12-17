@@ -3,6 +3,7 @@ export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export * from './constants';
 export * from './contract';
 export * from './entity-pick';
+export * from './export-records';
 export * from './graph-enums';
 export * from './graph-queries';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';

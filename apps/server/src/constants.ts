@@ -51,6 +51,10 @@ export const BOX_DESCRIPTION_MAX_LENGTH = 500;
 export const LABEL_MAX_LENGTH = 80;
 export const DEFAULT_PATH_DEPTH = 3;
 export const MAX_PATH_DEPTH = 4;
+export const EXPORT_DEFAULT_LIMIT = 100;
+export const EXPORT_MAX_LIMIT = 200;
+export const EXPORT_PAGE_BYTE_BUDGET = MCP_BODY_MAX_BYTES / 2;
+export const EXPORT_CURSOR_MAX_LENGTH = 200;
 export const SERVER_INSTRUCTIONS = [
   "akasha: the owner's private memory. You are the one who reads and classifies; the server validates, deduplicates and stores.",
   'Call list_boxes first and choose the box of each item by its slug. Never invent a box. Send one remember call per box.',

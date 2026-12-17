@@ -19,6 +19,7 @@ akasha stores intimate data. Isolation between owners comes before every feature
 apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, the MCP tools and the Brain Durable Object
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, Jev question builder and decision parser, TypeSafe client; no I/O
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
+tools/cli           @akasha/cli: the akasha command line (export of the whole brain to Markdown and raw records)
 docs/adr            architecture decision records
 docs/learnings      dated traps, with what inspired them and when they were revisited
 docs/features       one folder per feature: spec.md + plan.md + test-plan.md

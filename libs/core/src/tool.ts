@@ -25,4 +25,5 @@ export enum Tool {
   RenameBox = 'rename_box',
   SetBoxRestriction = 'set_box_restriction',
   ArchiveBox = 'archive_box',
+  ExportRecords = 'export_records',
 }

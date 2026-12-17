@@ -1,0 +1,122 @@
+import { Domain, EntityKind, ExportRecordKind, MediaType, RelationKind, Sensitivity } from '@akasha/core';
+import { z } from 'zod';
+
+const nullableText = z.string().nullable();
+
+const boxSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Box),
+  id: z.number(),
+  slug: z.string(),
+  name: z.string(),
+  description: nullableText,
+  domain: z.enum(Domain),
+  sensitivity: z.enum(Sensitivity),
+  restricted: z.number(),
+  createdAt: z.string(),
+  archivedAt: nullableText,
+});
+
+const sourceSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Source),
+  id: z.string(),
+  mediaType: z.enum(MediaType),
+  contentHash: z.string(),
+  ingestedAt: z.string(),
+  domain: z.enum(Domain),
+  sensitivity: z.enum(Sensitivity),
+  boxId: z.number(),
+  injectionSuspected: z.number(),
+  title: z.string(),
+  occurredAt: nullableText,
+  url: nullableText,
+  text: nullableText,
+});
+
+const evidenceSchema = z.looseObject({ record: z.literal(ExportRecordKind.Evidence), id: z.number(), sourceId: z.string() });
+
+const entitySchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Entity),
+  id: z.number(),
+  canonicalName: z.string(),
+  entityKind: z.enum(EntityKind),
+  domain: z.enum(Domain),
+  sensitivity: z.enum(Sensitivity),
+  boxId: z.number(),
+});
+
+const aliasSchema = z.looseObject({ record: z.literal(ExportRecordKind.Alias), alias: z.string(), entityId: z.number() });
+
+const identityLinkSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.IdentityLink),
+  entityAId: z.number(),
+  entityBId: z.number(),
+});
+
+const factSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Fact),
+  id: z.number(),
+  subjectEntityId: z.number(),
+  predicate: z.string(),
+  objectText: z.string(),
+  validFrom: z.string(),
+  validTo: nullableText,
+  confidence: z.number(),
+  status: z.string(),
+  sourceId: z.string(),
+});
+
+const edgeSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Edge),
+  id: z.number(),
+  fromEntityId: z.number(),
+  toEntityId: z.number(),
+  relation: z.enum(RelationKind),
+  label: nullableText,
+  validFrom: z.string(),
+  validTo: nullableText,
+  confidence: z.number(),
+  status: z.string(),
+  sourceId: z.string(),
+});
+
+const commitmentSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Commitment),
+  id: z.number(),
+  ownerEntityId: z.number(),
+  description: z.string(),
+  dueDate: z.string(),
+  status: z.string(),
+  sourceId: z.string(),
+});
+
+export const exportRecordSchema = z.discriminatedUnion('record', [
+  boxSchema,
+  sourceSchema,
+  evidenceSchema,
+  entitySchema,
+  aliasSchema,
+  identityLinkSchema,
+  factSchema,
+  edgeSchema,
+  commitmentSchema,
+]);
+
+export const exportPageSchema = z.object({
+  records: z.array(exportRecordSchema),
+  nextCursor: z.string().nullable(),
+  counts: z.record(z.enum(ExportRecordKind), z.number()).nullable(),
+});
+
+export type ExportedRecord = z.infer<typeof exportRecordSchema>;
+export type ExportedPage = z.infer<typeof exportPageSchema>;
+export type ExportedRecordOf<Kind extends ExportRecordKind> = Extract<ExportedRecord, { record: Kind }>;
+
+export function recordsOfKind<Kind extends ExportRecordKind>({
+  records,
+  kind,
+}: {
+  records: ExportedRecord[];
+  kind: Kind;
+}): ExportedRecordOf<Kind>[] {
+  return records.filter((record): record is ExportedRecordOf<Kind> => record.record === kind);
+}

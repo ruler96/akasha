@@ -1,0 +1,117 @@
+import { AgentRole, Domain, ExportRecordKind, Sensitivity, Tool } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { queryBrain } from './brain';
+import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
+import { primaryOwner } from './owners';
+import { SOURCES } from './seed';
+
+type ExportedRecord = { record: ExportRecordKind } & Record<string, unknown>;
+type ExportedPage = { records: ExportedRecord[]; nextCursor: string | null; counts: Record<string, number> | null };
+
+const SMALL_PAGE = 5;
+const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
+const VAULT_TEXT = 'The vault memo lists the signing keys of the holding company';
+
+async function ownerToken(): Promise<string> {
+  return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
+}
+
+async function exportPageOf({ token, cursor, limit }: { token: string; cursor?: string; limit?: number }): Promise<ExportedPage> {
+  const response = await callTool({ token, name: Tool.ExportRecords, args: { cursor, limit } });
+  expect(toolError(response)).toBeNull();
+  return toolContent(response) as ExportedPage;
+}
+
+async function exportEverything({ token, limit }: { token: string; limit?: number }): Promise<ExportedRecord[]> {
+  const collect = async ({ cursor, records }: { cursor: string | undefined; records: ExportedRecord[] }): Promise<ExportedRecord[]> => {
+    const page = await exportPageOf({ token, cursor, limit });
+    const gathered = [...records, ...page.records];
+    if (page.nextCursor === null) return gathered;
+    return collect({ cursor: page.nextCursor, records: gathered });
+  };
+  return collect({ cursor: undefined, records: [] });
+}
+
+async function seedVault({ token }: { token: string }): Promise<void> {
+  expect(toolError(await callTool({ token, name: Tool.CreateBox, args: VAULT }))).toBeNull();
+  const remembered = await callTool({
+    token,
+    name: Tool.Remember,
+    args: { ...BASIC_INTAKE, text: VAULT_TEXT, box: VAULT.slug, domain: VAULT.domain, sensitivity: VAULT.sensitivity },
+  });
+  expect(toolError(remembered)).toBeNull();
+}
+
+describe('export_records', () => {
+  it('is listed for the owner only and refused to every other role', async () => {
+    const ownerNames = (await listTools({ token: await ownerToken() })).map((tool) => tool.name);
+    expect(ownerNames).toContain(Tool.ExportRecords);
+    const others = Object.values(AgentRole).filter((role) => role !== AgentRole.Owner);
+    for (const role of others) {
+      const token = (await obtainToken({ owner: primaryOwner(), role })).access_token;
+      expect((await listTools({ token })).map((tool) => tool.name)).not.toContain(Tool.ExportRecords);
+      const response = await callProtocol({ token, method: 'tools/call', params: { name: Tool.ExportRecords, arguments: {} } });
+      expect(await response.text()).toContain('not found');
+    }
+  });
+
+  it('returns every table of the seeded brain with the totals on the first page', async () => {
+    const token = await ownerToken();
+    const first = await exportPageOf({ token });
+    const records = await exportEverything({ token });
+    const kinds = new Set(records.map((record) => record.record));
+    expect(kinds).toEqual(
+      new Set(Object.values(ExportRecordKind).filter((kind) => kind !== ExportRecordKind.Edge && kind !== ExportRecordKind.IdentityLink)),
+    );
+    const counts = first.counts;
+    if (counts === null) throw new Error('First page without totals');
+    Object.values(ExportRecordKind).forEach((kind) => expect(counts[kind]).toBe(records.filter((record) => record.record === kind).length));
+  });
+
+  it('carries the full text, hash, box and sensitivity of a source and facts of every status', async () => {
+    const token = await ownerToken();
+    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'rejected' WHERE id = 3", params: [] });
+    const records = await exportEverything({ token });
+    const source = records.find((record) => record.id === SOURCES.carlaLegal.id);
+    expect(source).toMatchObject({
+      record: ExportRecordKind.Source,
+      text: SOURCES.carlaLegal.text,
+      domain: SOURCES.carlaLegal.domain,
+      sensitivity: SOURCES.carlaLegal.sensitivity,
+    });
+    expect(source?.contentHash).toHaveLength(64);
+    const statuses = records.filter((record) => record.record === ExportRecordKind.Fact).map((fact) => fact.status);
+    expect(statuses).toEqual(expect.arrayContaining(['accepted', 'rejected']));
+  });
+
+  it('includes a restricted box and what it holds for the owner', async () => {
+    const token = await ownerToken();
+    await seedVault({ token });
+    const records = await exportEverything({ token });
+    expect(records.find((record) => record.slug === VAULT.slug)).toMatchObject({ restricted: 1 });
+    expect(records.some((record) => record.text === VAULT_TEXT)).toBe(true);
+  });
+
+  it('resumes from the cursor without duplicates or gaps', async () => {
+    const token = await ownerToken();
+    const whole = await exportEverything({ token, limit: 200 });
+    const paged = await exportEverything({ token, limit: SMALL_PAGE });
+    expect(paged).toEqual(whole);
+  });
+
+  it('refuses a cursor it did not issue', async () => {
+    const response = await callTool({ token: await ownerToken(), name: Tool.ExportRecords, args: { cursor: 'forged' } });
+    expect(toolError(response)).toContain('Invalid export cursor');
+  });
+
+  it('audits each page with the count and no content', async () => {
+    const token = await ownerToken();
+    await exportPageOf({ token, limit: SMALL_PAGE });
+    const rows = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT tool, count FROM read_audit ORDER BY id DESC LIMIT 1',
+      params: [],
+    });
+    expect(rows).toEqual([{ tool: Tool.ExportRecords, count: SMALL_PAGE }]);
+  });
+});
