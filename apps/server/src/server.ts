@@ -4,12 +4,15 @@ import type { RoleContext } from './context';
 import type { AccountCapability } from './account-capability';
 import { registerBoxTools } from './box-tools';
 import { registerConnectionTools } from './connection-tools';
+import { registerHarnessTools } from './harness-tools';
 import { registerOwnerBoxTools } from './owner-box-tools';
 import { registerOwnerDataTools } from './owner-data-tools';
 import { registerOwnerRelationshipTools } from './owner-relationship-tools';
 import { registerOwnerTools } from './owner-tools';
+import { registerPrompts } from './prompts';
 import { registerReadTools } from './read-tools';
 import { registerRelationshipTools } from './relationship-tools';
+import { registerResources } from './resources';
 import { hintUnansweredConnection } from './setup-hint';
 import { registerWriteTools } from './write-tools';
 
@@ -27,6 +30,9 @@ export function createToolsServer({
   if (isSetupNeeded) hintUnansweredConnection({ server });
   registerBoxTools({ server, context });
   registerReadTools({ server, context });
+  registerHarnessTools({ server, context });
+  registerPrompts({ server, context });
+  registerResources({ server, context });
   registerRelationshipTools({ server, context });
   registerWriteTools({ server, context });
   if (account === null) return server;

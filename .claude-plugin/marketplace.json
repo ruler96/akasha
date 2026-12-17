@@ -1,0 +1,11 @@
+{
+  "name": "akasha",
+  "owner": { "name": "Dhyego Calota" },
+  "plugins": [
+    {
+      "name": "akasha",
+      "source": "./plugins/claude-code",
+      "description": "Connects Claude Code to your akasha memory: recall before answering, remember what lasts, review what waits."
+    }
+  ]
+}

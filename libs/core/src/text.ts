@@ -141,3 +141,7 @@ export function subtractDays({ iso, days }: { iso: string; days: number }): stri
   const instant = Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])) - days * MILLISECONDS_PER_DAY;
   return new Date(instant).toISOString().slice(0, ISO_DATE_LENGTH);
 }
+
+export function addDays({ iso, days }: { iso: string; days: number }): string {
+  return subtractDays({ iso, days: -days });
+}

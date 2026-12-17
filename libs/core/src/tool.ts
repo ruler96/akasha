@@ -27,4 +27,6 @@ export enum Tool {
   ArchiveBox = 'archive_box',
   ConnectionSetup = 'connection_setup',
   SetConnectionBoxes = 'set_connection_boxes',
+  Brief = 'brief',
+  Status = 'status',
 }

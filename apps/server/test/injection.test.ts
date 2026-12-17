@@ -7,6 +7,7 @@ import { primaryOwner } from './owners';
 import { INJECTION_PHRASE, INJECTION_SOURCE_ID } from './seed';
 
 const EXPECTED_TOOLS = [
+  'brief',
   'connection_setup',
   'identity_of',
   'list_boxes',
@@ -19,6 +20,7 @@ const EXPECTED_TOOLS = [
   'remember',
   'search',
   'set_connection_boxes',
+  'status',
   'submit_enrichment',
   'timeline',
 ];
