@@ -22,7 +22,7 @@ export function createFakeMediaPreparer({
     directories.push(directory);
     if (isToolMissing) throw new MissingToolError({ tool: MediaTool.Ffmpeg });
     if (failingSha256s.includes(file.sha256)) {
-      throw new MediaToolFailedError({ tool: MediaTool.Ffmpeg, sha256: file.sha256, status: 1 });
+      throw new MediaToolFailedError({ tool: MediaTool.Ffmpeg, sha256: file.sha256, reason: 'exited with status 1' });
     }
     const produced = renditions.get(file.sha256);
     if (produced === undefined) return [];

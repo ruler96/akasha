@@ -458,7 +458,7 @@ describe('akasha import of oversized text and renditions', () => {
     const server = createFakeImportServer({});
     const failed = await executeImport({ server, preparer: speechPreparer(renditions, [VIDEO_SHA]) });
     expect(failed).toMatchObject({ created: 1, attached: 0 });
-    expect(failed.renditionFailures).toEqual([{ sha256: VIDEO_SHA, reason: expect.stringContaining('failed with status') }]);
+    expect(failed.renditionFailures).toEqual([{ sha256: VIDEO_SHA, reason: expect.stringContaining('failed on media') }]);
     const callsBefore = server.calls.length;
     const backfilled = await executeImport({ server, preparer: speechPreparer(renditions) });
     expect(server.calls.slice(callsBefore).map((call) => call.name)).toEqual([Tool.AttachMedia]);

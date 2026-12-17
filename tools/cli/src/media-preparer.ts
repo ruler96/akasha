@@ -3,9 +3,20 @@ import { join } from 'node:path';
 import {
   AUDIO_DIRECT_MAX_BYTES,
   AUDIO_MIME_PREFIX,
+  AUDIO_PROBE_ENTRY,
   CONVERTIBLE_IMAGE_MIMES,
+  CSV_VALUE_ONLY,
+  DURATION_PROBE_ENTRY,
   FFMPEG_FLAGS,
+  FFPROBE_FLAGS,
   JPEG_NAME,
+  JPEG_NAME_PREFIX,
+  KEYFRAME_INTERVAL_SECONDS,
+  KEYFRAME_MAX_COUNT,
+  KEYFRAME_MAX_WIDTH,
+  KEYFRAME_NAME_DIGITS,
+  KEYFRAME_NAME_PREFIX,
+  KEYFRAME_QUALITY,
   MediaMime,
   PDF_PAGE_NAME_PREFIX,
   PDF_RENDER_DPI,
@@ -14,6 +25,7 @@ import {
   SPEECH_CHANNELS,
   SPEECH_CHUNK_NAME_PATTERN,
   SPEECH_CHUNK_SECONDS,
+  SPEECH_NAME_PREFIX,
   SPEECH_SAMPLE_RATE,
   VIDEO_MIME_PREFIX,
 } from './constants';
@@ -27,6 +39,7 @@ export type MediaPreparer = (input: { file: MediaFile; directory: string }) => P
 
 export enum MediaTool {
   Ffmpeg = 'ffmpeg',
+  Ffprobe = 'ffprobe',
   Pdftotext = 'pdftotext',
   Pdftoppm = 'pdftoppm',
   Sips = 'sips',
@@ -34,6 +47,7 @@ export enum MediaTool {
 
 const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Ffmpeg]: 'install it with `brew install ffmpeg`',
+  [MediaTool.Ffprobe]: 'it ships with ffmpeg; install it with `brew install ffmpeg`',
   [MediaTool.Pdftotext]: 'install it with `brew install poppler`',
   [MediaTool.Pdftoppm]: 'install it with `brew install poppler`',
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
@@ -48,14 +62,18 @@ export class MissingToolError extends Error {
 }
 
 export class MediaToolFailedError extends Error {
-  constructor({ tool, sha256, status }: { tool: MediaTool; sha256: string; status: number }) {
-    super(`${tool} failed with status ${status} on media ${sha256}`);
+  constructor({ tool, sha256, reason }: { tool: MediaTool; sha256: string; reason: string }) {
+    super(`${tool} failed on media ${sha256}: ${reason}`);
   }
 }
 
 function isSpeechSource({ file }: { file: MediaFile }): boolean {
   if (file.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
   return file.mime.startsWith(AUDIO_MIME_PREFIX) && file.size > AUDIO_DIRECT_MAX_BYTES;
+}
+
+function isVideo({ file }: { file: MediaFile }): boolean {
+  return file.mime.startsWith(VIDEO_MIME_PREFIX);
 }
 
 async function invoke({
@@ -73,13 +91,41 @@ async function invoke({
     if (isMissingFile({ error })) throw new MissingToolError({ tool });
     throw error;
   });
-  if (result.status !== SUCCESS_STATUS) throw new MediaToolFailedError({ tool, sha256: file.sha256, status: result.status });
+  if (result.status !== SUCCESS_STATUS) {
+    throw new MediaToolFailedError({ tool, sha256: file.sha256, reason: `exited with status ${result.status}` });
+  }
   return result;
 }
 
-async function outputsOf({ directory, mime }: { directory: string; mime: string }): Promise<RenditionFile[]> {
-  const names = (await readdir(directory)).sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
+async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<RenditionFile[]> {
+  const names = (await readdir(directory))
+    .filter((name) => name.startsWith(prefix))
+    .sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
   return names.map((name) => ({ path: join(directory, name), mime }));
+}
+
+async function hasAudio({ run, file }: { run: CommandRunner; file: MediaFile }): Promise<boolean> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    file,
+    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', AUDIO_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, filePathOf({ file })],
+  });
+  return probe.output.trim() !== '';
+}
+
+async function durationSecondsOf({ run, file }: { run: CommandRunner; file: MediaFile }): Promise<number> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    file,
+    args: [...FFPROBE_FLAGS, '-show_entries', DURATION_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, filePathOf({ file })],
+  });
+  const seconds = Number(probe.output.trim());
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, sha256: file.sha256, reason: 'no duration' });
+  }
+  return seconds;
 }
 
 async function speechChunks({
@@ -117,7 +163,57 @@ async function speechChunks({
       join(directory, SPEECH_CHUNK_NAME_PATTERN),
     ],
   });
-  return outputsOf({ directory, mime: MediaMime.Mp3 });
+  return outputsOf({ directory, prefix: SPEECH_NAME_PREFIX, mime: MediaMime.Mp3 });
+}
+
+export function keyframeTimesOf({ durationSeconds }: { durationSeconds: number }): number[] {
+  const wantedCount = Math.ceil(durationSeconds / KEYFRAME_INTERVAL_SECONDS);
+  if (wantedCount <= KEYFRAME_MAX_COUNT) {
+    return Array.from({ length: wantedCount }, (_, index) => index * KEYFRAME_INTERVAL_SECONDS);
+  }
+  return Array.from({ length: KEYFRAME_MAX_COUNT }, (_, index) => (index * durationSeconds) / KEYFRAME_MAX_COUNT);
+}
+
+async function keyframes({ run, file, directory }: { run: CommandRunner; file: MediaFile; directory: string }): Promise<RenditionFile[]> {
+  const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ run, file }) });
+  await times.reduce<Promise<void>>(async (previous, seconds, index) => {
+    await previous;
+    const name = `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
+    await invoke({
+      run,
+      tool: MediaTool.Ffmpeg,
+      file,
+      args: [
+        ...FFMPEG_FLAGS,
+        '-ss',
+        String(seconds),
+        '-i',
+        filePathOf({ file }),
+        '-frames:v',
+        '1',
+        '-vf',
+        `scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
+        '-q:v',
+        String(KEYFRAME_QUALITY),
+        join(directory, name),
+      ],
+    });
+  }, Promise.resolve());
+  return outputsOf({ directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
+}
+
+async function videoRenditions({
+  run,
+  file,
+  directory,
+}: {
+  run: CommandRunner;
+  file: MediaFile;
+  directory: string;
+}): Promise<RenditionFile[]> {
+  const speech = (await hasAudio({ run, file })) ? await speechChunks({ run, file, directory }) : [];
+  const frames = await keyframes({ run, file, directory });
+  return [...speech, ...frames];
 }
 
 async function pdfPages({ run, file, directory }: { run: CommandRunner; file: MediaFile; directory: string }): Promise<RenditionFile[]> {
@@ -134,7 +230,7 @@ async function pdfPages({ run, file, directory }: { run: CommandRunner; file: Me
     file,
     args: ['-png', '-r', String(PDF_RENDER_DPI), filePathOf({ file }), join(directory, PDF_PAGE_NAME_PREFIX)],
   });
-  return outputsOf({ directory, mime: MediaMime.Png });
+  return outputsOf({ directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
 }
 
 async function jpegOf({ run, file, directory }: { run: CommandRunner; file: MediaFile; directory: string }): Promise<RenditionFile[]> {
@@ -144,12 +240,13 @@ async function jpegOf({ run, file, directory }: { run: CommandRunner; file: Medi
     file,
     args: ['-s', 'format', 'jpeg', filePathOf({ file }), '--out', join(directory, JPEG_NAME)],
   });
-  return outputsOf({ directory, mime: MediaMime.Jpeg });
+  return outputsOf({ directory, prefix: JPEG_NAME_PREFIX, mime: MediaMime.Jpeg });
 }
 
 export function createShellMediaPreparer({ run }: { run: CommandRunner }): MediaPreparer {
   return async ({ file, directory }) => {
-    if (isSpeechSource({ file })) return speechChunks({ run, file, directory });
+    if (isVideo({ file })) return videoRenditions({ run, file, directory });
+    if (isSpeechSource({ file })) return (await hasAudio({ run, file })) ? speechChunks({ run, file, directory }) : [];
     if (file.mime === MediaMime.Pdf) return pdfPages({ run, file, directory });
     if (CONVERTIBLE_IMAGE_MIMES.includes(file.mime)) return jpegOf({ run, file, directory });
     return [];
