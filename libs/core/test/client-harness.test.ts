@@ -62,7 +62,7 @@ describe('the docs and the plugin follow the protocol constant', () => {
     const config = JSON.parse(fileAt({ path: `${PLUGIN_ROOT}/hooks/hooks.json` })) as HooksConfig;
     const [entry] = config.hooks.SessionStart;
     const command = entry?.hooks[0]?.command;
-    expect(command).toBe('${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh');
+    expect(command).toBe('"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh"');
     const script = fileAt({ path: `${PLUGIN_ROOT}/hooks/session-start.sh` });
     expect(script).toContain('brief');
     expect(script).not.toMatch(SECRET_ACCESS_PATTERN);
