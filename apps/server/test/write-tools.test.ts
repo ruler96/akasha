@@ -86,7 +86,7 @@ describe('owner writes within scope', () => {
       name: Tool.Remember,
       args: { ...BASIC_INTAKE, text: 'Secret legal matter', domain: Domain.Legal, sensitivity: Sensitivity.Secret },
     });
-    expect(toolError(response)).toContain('Out of scope for this role');
+    expect(toolError(response)).toBe('Box not found');
   });
 
   it('submit_enrichment stores proposed facts with the model and leaves the accepted fact alone', async () => {

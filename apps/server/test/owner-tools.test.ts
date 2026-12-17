@@ -41,6 +41,12 @@ const OWNER_ONLY_TOOLS = [
   Tool.Forget,
   Tool.CorrectFact,
   Tool.ReviewFact,
+  Tool.CreateBox,
+  Tool.RenameBox,
+  Tool.SetBoxRestriction,
+  Tool.ArchiveBox,
+  Tool.ReviewRelationship,
+  Tool.LinkIdentity,
 ];
 const STATUS_UNAUTHORIZED = 401;
 const REVOKE_FAILURE = 'revoke failed';

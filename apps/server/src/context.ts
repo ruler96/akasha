@@ -1,7 +1,7 @@
-import type { AgentRole, JevLanguage, SqlDatabase } from '@akasha/core';
+import type { GrantScope, JevLanguage, SqlDatabase } from '@akasha/core';
 
 export type RoleContext = {
-  role: AgentRole;
+  scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
   typesafeKey: string | null;

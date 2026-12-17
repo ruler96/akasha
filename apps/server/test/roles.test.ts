@@ -37,7 +37,7 @@ describe('scope per role at query time', () => {
 
   it('mentor does not see a secret entity and the profile comes back empty', async () => {
     const profile = (await callAs({ role: AgentRole.Mentor, name: Tool.Person, args: { name: 'Carla Mendes' } })) as Profile;
-    expect(profile).toEqual({ entity: null, currentFacts: [], openCommitments: [] });
+    expect(profile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
   });
 
   it('legal sees the lawyer profile with a current fact and an open commitment', async () => {
@@ -80,7 +80,7 @@ describe('scope per role at query time', () => {
       owner: primaryOwner(),
       work: (database) =>
         database.run({
-          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal')",
+          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
           params: [new Date(Date.now() + 86400000).toISOString().slice(0, 10), SOURCES.rafaelWork.id],
         }),
     });

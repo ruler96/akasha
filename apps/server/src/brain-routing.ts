@@ -32,5 +32,5 @@ export async function openBrain({
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
   const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: env.DIRECTORY, helpers }) : null;
-  return { brain: env.BRAIN.get(env.BRAIN.idFromName(ownerId)), grant: { role, clientId }, ownerId, account };
+  return { brain: env.BRAIN.get(env.BRAIN.idFromName(ownerId)), grant: { role, clientId, allowedBoxes: null }, ownerId, account };
 }

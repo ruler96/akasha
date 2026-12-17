@@ -1,0 +1,29 @@
+import { env } from 'cloudflare:test';
+import type { AgentRole } from '@akasha/core';
+import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
+import type { TestOwner } from './owners';
+
+const GRANT_CLIENT_ID = 'grant-test-client';
+
+export async function callToolWithGrant({
+  owner,
+  role,
+  allowedBoxes,
+  name,
+  args,
+}: {
+  owner: TestOwner;
+  role: AgentRole;
+  allowedBoxes: string[] | null;
+  name: string;
+  args: Record<string, unknown>;
+}): Promise<ProtocolResponse> {
+  const brain = env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+  const request = new Request(RESOURCE_ADDRESS, {
+    method: 'POST',
+    headers: PROTOCOL_HEADERS,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  });
+  const response = await brain.serveMcp({ request, grant: { role, clientId: GRANT_CLIENT_ID, allowedBoxes }, account: null });
+  return readProtocolBody(response);
+}

@@ -75,7 +75,7 @@ describe('owner isolation through every tool', () => {
     const rivalProfile = (await call({ token: rivalToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
     expect(rivalProfile.entity?.name).toBe(OTHER_PERSON);
     const ownProfile = (await call({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
-    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [] });
+    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
     expect(await call({ token: ownToken, name: Tool.Timeline, args: { entity: OTHER_PERSON } })).toEqual({ entity: null, facts: [] });
   });
 

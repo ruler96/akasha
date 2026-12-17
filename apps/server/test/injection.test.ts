@@ -6,7 +6,20 @@ import { BASIC_INTAKE, callTool, listTools, obtainToken, toolContent, toolText }
 import { primaryOwner } from './owners';
 import { INJECTION_PHRASE, INJECTION_SOURCE_ID } from './seed';
 
-const EXPECTED_TOOLS = ['open_commitments', 'pending_enrichment', 'person', 'remember', 'search', 'submit_enrichment', 'timeline'];
+const EXPECTED_TOOLS = [
+  'identity_of',
+  'list_boxes',
+  'neighbors',
+  'open_commitments',
+  'path',
+  'pending_enrichment',
+  'person',
+  'relationship_timeline',
+  'remember',
+  'search',
+  'submit_enrichment',
+  'timeline',
+];
 
 describe('ingested content does not control the agent', () => {
   it('the injection email comes back inside the untrusted content tag', async () => {

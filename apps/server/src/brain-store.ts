@@ -9,7 +9,7 @@ import { jevLanguageOf } from './jev-language';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 
-export type BrainGrant = { role: AgentRole; clientId: string };
+export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null };
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
@@ -22,7 +22,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       () =>
         createToolsServer({
           context: {
-            role: grant.role,
+            scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
             typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),

@@ -11,5 +11,6 @@ export type FactRow = {
   domain: Domain;
   sensitivity: Sensitivity;
   entityId: number;
+  boxId: number;
   supersededBy: number | null;
 };

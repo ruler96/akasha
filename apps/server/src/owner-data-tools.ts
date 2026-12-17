@@ -26,10 +26,11 @@ import { nowInstant } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity };
+type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, role } = context;
+  const { database, scope } = context;
+  const { role } = scope;
 
   server.registerTool(
     Tool.Forget,
@@ -39,7 +40,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ sourceId }) => {
-      const source = await database.first<SourceRow>(roleSourceStatement({ role, sourceId }));
+      const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
       if (source === null) throw new Error('Source not found in this scope');
       await database.transaction([
         ...forgetSourceStatements({ sourceId }),
@@ -51,6 +52,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           detail: source.mediaType,
           domain: source.domain,
           sensitivity: source.sensitivity,
+          boxId: source.boxId,
           at: nowInstant(),
         }),
       ]);
@@ -70,7 +72,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, newObject, validFrom }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ role, factId }));
+      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Accepted || fact.validTo !== null || fact.supersededBy !== null) {
         throw new Error('Only accepted, current facts can be corrected');
@@ -88,6 +90,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           sourceId: fact.sourceId,
           domain: fact.domain,
           sensitivity: fact.sensitivity,
+          boxId: fact.boxId,
           indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
           originModel: OWNER_CORRECTION_ORIGIN,
           status: FactStatus.Accepted,
@@ -100,6 +103,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           detail: FACT_CORRECTED_DETAIL,
           domain: fact.domain,
           sensitivity: fact.sensitivity,
+          boxId: fact.boxId,
           at: nowInstant(),
         }),
       ]);
@@ -118,7 +122,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, verdict }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ role, factId }));
+      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
       await database.transaction([
@@ -131,6 +135,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           detail: verdict,
           domain: fact.domain,
           sensitivity: fact.sensitivity,
+          boxId: fact.boxId,
           at: nowInstant(),
         }),
       ]);

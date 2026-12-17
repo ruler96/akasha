@@ -15,6 +15,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { todayIsoDate } from '../src/time';
+import { defaultBoxIdOf } from './default-boxes';
 
 const SEED_INSTANT = '2026-12-01T00:00:00.000Z';
 const SEED_MODEL = 'seed';
@@ -193,12 +194,12 @@ const FACTS = [
 function entityStatements(): SqlStatement[] {
   return ENTITIES.flatMap((entity): SqlStatement[] => [
     {
-      sql: 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
-      params: [entity.id, entity.name, entity.kind, entity.domain, entity.sensitivity, entity.origin],
+      sql: 'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      params: [entity.id, entity.name, entity.kind, entity.domain, entity.sensitivity, defaultBoxIdOf(entity), entity.origin],
     },
     ...entity.aliases.map((alias): SqlStatement => ({
-      sql: 'INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
-      params: [normalizeText({ text: alias }), alias, entity.id, entity.domain, entity.sensitivity, entity.origin],
+      sql: 'INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      params: [normalizeText({ text: alias }), alias, entity.id, entity.domain, entity.sensitivity, defaultBoxIdOf(entity), entity.origin],
     })),
   ]);
 }
@@ -206,8 +207,8 @@ function entityStatements(): SqlStatement[] {
 function factStatements(): SqlStatement[] {
   return FACTS.flatMap((fact): SqlStatement[] => [
     {
-      sql: `INSERT INTO facts (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity)
-        VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 1, ?, ?, ?, NULL, ?, ?)`,
+      sql: `INSERT INTO facts (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
+        VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 1, ?, ?, ?, NULL, ?, ?, ?)`,
       params: [
         fact.id,
         fact.subject,
@@ -221,11 +222,20 @@ function factStatements(): SqlStatement[] {
         fact.source.id,
         fact.source.domain,
         fact.source.sensitivity,
+        defaultBoxIdOf(fact.source),
       ],
     },
     {
-      sql: 'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity) VALUES (?, ?, ?, ?, ?, ?)',
-      params: [fact.indexText, SearchKind.Fact, fact.id, fact.source.id, fact.source.domain, fact.source.sensitivity],
+      sql: 'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      params: [
+        fact.indexText,
+        SearchKind.Fact,
+        fact.id,
+        fact.source.id,
+        fact.source.domain,
+        fact.source.sensitivity,
+        defaultBoxIdOf(fact.source),
+      ],
     },
   ]);
 }
@@ -239,8 +249,8 @@ function commitmentStatements(): SqlStatement[] {
     { id: 3, owner: 4, description: 'Return appointment', dueDate: inDays(6), source: SOURCES.henriqueHealth },
   ];
   return commitments.map((commitment): SqlStatement => ({
-    sql: `INSERT INTO commitments (id, owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity)
-      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+    sql: `INSERT INTO commitments (id, owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id)
+      VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
     params: [
       commitment.id,
       commitment.owner,
@@ -250,6 +260,7 @@ function commitmentStatements(): SqlStatement[] {
       commitment.source.id,
       commitment.source.domain,
       commitment.source.sensitivity,
+      defaultBoxIdOf(commitment.source),
     ],
   }));
 }
@@ -263,6 +274,7 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
       contentHash: createHash('sha256').update(source.text).digest('hex'),
       domain: source.domain,
       sensitivity: source.sensitivity,
+      boxId: defaultBoxIdOf(source),
       at: SEED_INSTANT,
       excerpts: segmentsOf({ text: source.text }),
       title: source.id,

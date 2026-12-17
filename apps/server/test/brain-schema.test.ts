@@ -1,8 +1,11 @@
 import { env } from 'cloudflare:test';
+import { AgentRole, Domain, GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '../src/brain-schema';
 import { withBrain } from './brain';
-import { createOwner } from './owners';
+import { callTool, obtainToken, toolContent } from './client';
+import { defaultBoxIdOf } from './default-boxes';
+import { createOwner, primaryOwner } from './owners';
 
 const INITIAL_VERSION = BRAIN_MIGRATIONS.length;
 const EXTRA_TABLE_MIGRATION = 'CREATE TABLE IF NOT EXISTS later_feature (id INTEGER PRIMARY KEY)';
@@ -36,7 +39,7 @@ describe('brain schema inside the Durable Object', () => {
       owner,
       work: async (database) => {
         await database.run({
-          sql: 'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity) VALUES (?, ?, ?, ?, ?, ?)',
+          sql: 'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, 0)',
           params: ['Lisbon trip in March', 'fact', '1', 'source', 'home', 'personal'],
         });
         return database.all<Row>({ sql: 'SELECT text FROM search_index WHERE search_index MATCH ?', params: ['lisbon'] });
@@ -66,7 +69,7 @@ describe('brain schema inside the Durable Object', () => {
       owner: first,
       work: (database) =>
         database.run({
-          sql: "INSERT INTO entities (canonical_name, kind, domain, sensitivity, origin_source_id) VALUES ('Only here', 'person', 'work', 'personal', 'origin')",
+          sql: "INSERT INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES ('Only here', 'person', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'), 'origin')",
           params: [],
         }),
     });
@@ -76,5 +79,185 @@ describe('brain schema inside the Durable Object', () => {
     });
     expect(inSecond).toEqual([]);
     expect(env.BRAIN.idFromName(first.ownerId).toString()).not.toBe(env.BRAIN.idFromName(second.ownerId).toString());
+  });
+});
+
+const VERSION_BEFORE_BOXES = 2;
+const PREVIOUS_SHAPE_TABLES = [
+  'search_index',
+  'identity_links',
+  'enrichment_queue',
+  'commitments',
+  'facts',
+  'evidence',
+  'edges',
+  'entity_aliases',
+  'entities',
+  'audit',
+  'sources',
+  'boxes',
+];
+const LEGACY_SOURCES = [
+  { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
+  { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },
+];
+
+async function revertToPreviousShape({ storage }: { storage: DurableObjectStorage }): Promise<void> {
+  PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
+  storage.sql.exec(GRAPH_SCHEMA_SQL);
+  storage.sql.exec(SERVER_SCHEMA_SQL);
+  storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_BEFORE_BOXES);
+  LEGACY_SOURCES.forEach(({ id, domain, sensitivity, entity, text }, index) => {
+    storage.sql.exec(
+      `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences)
+      VALUES (?, 'note', ?, ?, '2026-12-01', ?, ?, 0, ?, NULL, NULL, 'test', '[]')`,
+      id,
+      `hash-${id}`,
+      `raw/${id}`,
+      domain,
+      sensitivity,
+      id,
+    );
+    storage.sql.exec(
+      'INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
+      index + 1,
+      entity,
+      'person',
+      domain,
+      sensitivity,
+      id,
+    );
+    storage.sql.exec(
+      'INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
+      entity.toLowerCase(),
+      entity,
+      index + 1,
+      domain,
+      sensitivity,
+      id,
+    );
+    storage.sql.exec(
+      `INSERT INTO facts (id, subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, superseded_by, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity)
+      VALUES (?, ?, 'note', ?, NULL, '2026-01-01', NULL, NULL, 1, 'test', 'accepted', ?, NULL, ?, ?)`,
+      index + 1,
+      index + 1,
+      text,
+      id,
+      domain,
+      sensitivity,
+    );
+    storage.sql.exec(
+      `INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity)
+      VALUES (?, ?, '2099-01-01', 'open', ?, NULL, ?, ?)`,
+      index + 1,
+      `Legacy task ${id}`,
+      id,
+      domain,
+      sensitivity,
+    );
+    storage.sql.exec(
+      'INSERT INTO enrichment_queue (source_id, text, status, queued_at, domain, sensitivity) VALUES (?, ?, ?, ?, ?, ?)',
+      id,
+      text,
+      'pending',
+      '2026-12-01',
+      domain,
+      sensitivity,
+    );
+    storage.sql.exec(
+      'INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity) VALUES (?, ?, ?, ?, ?, ?)',
+      text,
+      'fact',
+      index + 1,
+      id,
+      domain,
+      sensitivity,
+    );
+  });
+}
+
+describe('migrating a brain of the previous version to boxes', () => {
+  it('moves every row into the default box of its domain and sensitivity and keeps what each role reads', async () => {
+    const owner = primaryOwner();
+    const counts = await withBrain({
+      owner,
+      work: async (database, storage) => {
+        await revertToPreviousShape({ storage });
+        const countOf = async (table: string) =>
+          (await database.first<{ total: number }>({ sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] }))?.total;
+        const before = {
+          sources: await countOf('sources'),
+          entities: await countOf('entities'),
+          facts: await countOf('facts'),
+          commitments: await countOf('commitments'),
+        };
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        const after = {
+          sources: await countOf('sources'),
+          entities: await countOf('entities'),
+          facts: await countOf('facts'),
+          commitments: await countOf('commitments'),
+        };
+        const placed = await database.all<{ boxId: number; domain: string; sensitivity: string }>({
+          sql: 'SELECT box_id AS boxId, domain, sensitivity FROM entities ORDER BY id',
+          params: [],
+        });
+        return {
+          before,
+          after,
+          placed,
+          version: await schemaVersionOf({ storage }),
+          edges: await countOf('edges'),
+          boxes: await countOf('boxes'),
+        };
+      },
+    });
+    expect(counts.after).toEqual(counts.before);
+    expect(counts.version).toBe(BRAIN_MIGRATIONS.length);
+    expect(counts.edges).toBe(0);
+    expect(counts.boxes).toBe(32);
+    expect(counts.placed).toEqual([
+      { boxId: defaultBoxIdOf({ domain: Domain.Work, sensitivity: Sensitivity.Personal }), domain: 'work', sensitivity: 'personal' },
+      { boxId: defaultBoxIdOf({ domain: Domain.Legal, sensitivity: Sensitivity.Secret }), domain: 'legal', sensitivity: 'secret' },
+    ]);
+    const search = async (role: AgentRole) => {
+      const token = (await obtainToken({ owner, role })).access_token;
+      return (toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['lighthouse'] } })) as { sourceId: string }[])
+        .map((row) => row.sourceId)
+        .sort();
+    };
+    expect(await search(AgentRole.Mentor)).toEqual(['legacy-work']);
+    expect(await search(AgentRole.Legal)).toEqual(['legacy-legal', 'legacy-work']);
+    expect(await search(AgentRole.Owner)).toEqual(['legacy-legal', 'legacy-work']);
+    expect(await search(AgentRole.Content)).toEqual([]);
+    const pending = async (role: AgentRole) => {
+      const token = (await obtainToken({ owner, role })).access_token;
+      return (toolContent(await callTool({ token, name: Tool.PendingEnrichment, args: {} })) as { itemId: string }[])
+        .map((row) => row.itemId)
+        .sort();
+    };
+    expect(await pending(AgentRole.Mentor)).toEqual(['legacy-work']);
+    const timeline = toolContent(
+      await callTool({
+        token: (await obtainToken({ owner, role: AgentRole.Legal })).access_token,
+        name: Tool.Timeline,
+        args: { entity: 'Legacy Carla' },
+      }),
+    ) as { facts: { object: string }[] };
+    expect(timeline.facts.map((fact) => fact.object)).toEqual(['lighthouse of the legal notes']);
+  });
+
+  it('a brain that already woke at the latest version is left unchanged by waking again', async () => {
+    const owner = await createOwner();
+    const versions = await withBrain({
+      owner,
+      work: async (database, storage) => {
+        const before = await database.all({ sql: 'SELECT slug FROM boxes ORDER BY id', params: [] });
+        applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
+        const after = await database.all({ sql: 'SELECT slug FROM boxes ORDER BY id', params: [] });
+        return { same: JSON.stringify(before) === JSON.stringify(after), version: await schemaVersionOf({ storage }) };
+      },
+    });
+    expect(versions).toEqual({ same: true, version: BRAIN_MIGRATIONS.length });
   });
 });

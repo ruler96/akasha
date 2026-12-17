@@ -1,10 +1,21 @@
+import { RelationKind } from '@akasha/core';
 import { z } from 'zod';
-import { CLASSIFICATION_LIST_MAX_COUNT, IDENTIFIER_MAX_LENGTH, NAME_MAX_LENGTH, STATEMENT_MAX_LENGTH } from './constants';
+import {
+  BOX_SLUG_MAX_LENGTH,
+  BOX_SLUG_PATTERN,
+  CLASSIFICATION_LIST_MAX_COUNT,
+  IDENTIFIER_MAX_LENGTH,
+  LABEL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  STATEMENT_MAX_LENGTH,
+} from './constants';
 
 const nameSchema = z.string().min(1).max(NAME_MAX_LENGTH);
 const statementSchema = z.string().min(1).max(STATEMENT_MAX_LENGTH);
 
 export const identifierSchema = z.string().min(1).max(IDENTIFIER_MAX_LENGTH);
+
+export const boxSlugSchema = z.string().min(1).max(BOX_SLUG_MAX_LENGTH).regex(BOX_SLUG_PATTERN);
 
 export const classificationSchema = z.object({
   facts: z
@@ -24,6 +35,21 @@ export const intakeClassificationSchema = classificationSchema.extend({
   people: z.array(z.object({ canonical: nameSchema, mention: nameSchema })).max(CLASSIFICATION_LIST_MAX_COUNT),
   dates: z.array(z.object({ iso: z.iso.date(), what: statementSchema })).max(CLASSIFICATION_LIST_MAX_COUNT),
   commitments: z.array(z.object({ who: nameSchema, what: statementSchema, due: z.iso.date() })).max(CLASSIFICATION_LIST_MAX_COUNT),
+  relationships: z
+    .array(
+      z.object({
+        from: nameSchema,
+        relation: z.enum(RelationKind),
+        to: nameSchema,
+        label: z.string().min(1).max(LABEL_MAX_LENGTH).optional(),
+        validFrom: z.iso.date(),
+        validTo: z.iso.date().optional(),
+        confidence: z.number().min(0).max(1),
+        evidence: statementSchema,
+      }),
+    )
+    .max(CLASSIFICATION_LIST_MAX_COUNT)
+    .optional(),
 });
 
 export type IntakeClassification = z.infer<typeof intakeClassificationSchema>;
