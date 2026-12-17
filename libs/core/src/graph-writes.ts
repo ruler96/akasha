@@ -107,6 +107,10 @@ export function intakeStatements({
       externalReference,
     ],
   };
+  const titleIndex: SqlStatement = {
+    sql: `INSERT INTO search_index (${INDEX_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    params: [title, SearchKind.Title, sourceId, sourceId, domain, sensitivity, boxId],
+  };
   const queueItem: SqlStatement = {
     sql: 'INSERT INTO enrichment_queue (source_id, text, status, queued_at, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
     params: [sourceId, excerpts.map((excerpt) => excerpt.quote).join('\n'), EnrichmentStatus.Pending, at, domain, sensitivity, boxId],
@@ -121,7 +125,7 @@ export function intakeStatements({
       params: [quote, SearchKind.Excerpt, sourceId, domain, sensitivity, boxId],
     },
   ]);
-  return [source, ...excerptStatements, queueItem];
+  return [source, titleIndex, ...excerptStatements, queueItem];
 }
 
 function insertFactStatement({

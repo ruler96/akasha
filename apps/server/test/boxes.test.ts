@@ -1,7 +1,7 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
-import { callTool, obtainToken, toolContent, toolError, listTools, type ProtocolResponse } from './client';
+import { callTool, obtainToken, sourcesOf, toolContent, toolError, listTools, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
 
@@ -14,7 +14,6 @@ type BoxView = {
   restricted: boolean;
   archived: boolean;
 };
-type Hit = { sourceId: string; text: string };
 type Profile = { entity: { name: string } | null; currentFacts: { object: string }[]; openCommitments: { description: string }[] };
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -177,8 +176,8 @@ describe('owner box tools', () => {
     });
     expect(toolError(refused)).toBe('Box is archived');
     expect(slugsOf(await call({ token: mentor, name: Tool.ListBoxes, args: {} }))).not.toContain(CAREER.slug);
-    expect(await call({ token: mentor, name: Tool.Search, args: { terms: ['roadmap'] } })).toEqual([]);
-    expect(((await call({ token: owner, name: Tool.Search, args: { terms: ['roadmap'] } })) as Hit[]).length).toBeGreaterThan(0);
+    expect(sourcesOf({ content: await call({ token: mentor, name: Tool.Search, args: { terms: ['roadmap'] } }) })).toEqual([]);
+    expect(sourcesOf({ content: await call({ token: owner, name: Tool.Search, args: { terms: ['roadmap'] } }) }).length).toBeGreaterThan(0);
   });
 
   it('are absent for every other role: a prompt-injected agent cannot create, restrict or accept anything', async () => {
@@ -250,7 +249,9 @@ describe('entity per box and the grant box set', () => {
   it('a restricted box stays invisible in every read until the grant names it', async () => {
     await seedTwoBoxes({ token: await ownerToken() });
     const reads = ({ allowedBoxes }: { allowedBoxes: string[] | null }) => ({
-      search: asGrant({ role: AgentRole.Legal, allowedBoxes, name: Tool.Search, args: { terms: ['alpha'] } }) as Promise<Hit[]>,
+      search: asGrant({ role: AgentRole.Legal, allowedBoxes, name: Tool.Search, args: { terms: ['alpha'] } }).then((content) =>
+        sourcesOf({ content }),
+      ),
       timeline: asGrant({ role: AgentRole.Legal, allowedBoxes, name: Tool.Timeline, args: { entity: 'Marta Dias' } }) as Promise<{
         facts: { object: string }[];
       }>,
@@ -288,8 +289,8 @@ describe('entity per box and the grant box set', () => {
       args: { terms: ['alpha'] },
     });
     const ownerWithEmptySet = await asGrant({ role: AgentRole.Owner, allowedBoxes: [], name: Tool.Search, args: { terms: ['roadmap'] } });
-    expect(mentorNamingSecret).toEqual([]);
-    expect(ownerWithEmptySet).toEqual([]);
+    expect(sourcesOf({ content: mentorNamingSecret })).toEqual([]);
+    expect(sourcesOf({ content: ownerWithEmptySet })).toEqual([]);
   });
 
   it('writes outside the grant box set are refused as a missing box', async () => {

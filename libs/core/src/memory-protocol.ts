@@ -11,7 +11,9 @@ const INTRODUCTION_PROTOCOL = [
 
 const RECALL_PROTOCOL = [
   `Search before answering: when the user asks about a past event, a person, a commitment, a date or a decision, call ${Tool.Search}, ${Tool.Person}, ${Tool.Timeline} or ${Tool.OpenCommitments} first.`,
-  'When akasha has nothing, say so. Never invent a memory.',
+  `Search finds lines, not whole sources: for anything detailed or that synthesises several lines, call ${Tool.ReadSource} on the 1 to 3 best sources of ${Tool.Search} before answering, and continue with its nextOffset when the text is longer than one page.`,
+  `For what is pending or open, combine ${Tool.OpenCommitments} with a ${Tool.Search} for words such as pending, todo, to do, open and missing, then ${Tool.ReadSource} the sources that come back.`,
+  'When akasha has nothing, say so, and say what you searched and read and did not find. Never invent a memory.',
 ].join('\n');
 
 const REMEMBER_PROTOCOL = [

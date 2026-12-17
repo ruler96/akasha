@@ -3,7 +3,7 @@ import { AgentRole, Domain, GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, Sensitivity, To
 import { describe, expect, it } from 'vitest';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from '../src/brain-schema';
 import { withBrain } from './brain';
-import { callTool, obtainToken, toolContent } from './client';
+import { callTool, obtainToken, sourcesOf, toolContent } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 import { createOwner, primaryOwner } from './owners';
 
@@ -227,7 +227,7 @@ describe('migrating a brain of the previous version to boxes', () => {
     ]);
     const search = async (role: AgentRole) => {
       const token = (await obtainToken({ owner, role })).access_token;
-      return (toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['lighthouse'] } })) as { sourceId: string }[])
+      return sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['lighthouse'] } })) })
         .map((row) => row.sourceId)
         .sort();
     };

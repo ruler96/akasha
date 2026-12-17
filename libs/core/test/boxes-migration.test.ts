@@ -6,6 +6,7 @@ import {
   domainsAllowedFor,
   Domain,
   GRAPH_SCHEMA_SQL,
+  PROVENANCE_SCHEMA_SQL,
   searchStatement,
   SERVER_SCHEMA_SQL,
   sensitivitiesAllowedFor,
@@ -133,6 +134,7 @@ describe('migrating a database in the previous shape to boxes', () => {
       return { role, sources: visible.map(([key]) => `source-${key}`).sort() };
     });
     database.exec(BOXES_SCHEMA_SQL);
+    database.exec(PROVENANCE_SCHEMA_SQL);
     expectedByRole.forEach(({ role, sources }) => expect(allowedByRole({ database, role })).toEqual(sources));
     const chain = rows({ database, sql: 'SELECT id, superseded_by AS supersededBy, valid_to AS validTo FROM facts ORDER BY id' });
     expect(chain.filter((fact) => fact.supersededBy !== null)).toHaveLength(3);

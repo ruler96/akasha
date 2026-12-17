@@ -9,7 +9,7 @@ import {
   TEXT_MAX_LENGTH,
   TITLE_MAX_LENGTH,
 } from '../src/constants';
-import { BASIC_INTAKE, callProtocol, callTool, obtainToken, RESOURCE_ADDRESS, toolContent, toolError } from './client';
+import { BASIC_INTAKE, callProtocol, callTool, obtainToken, RESOURCE_ADDRESS, sourcesOf, toolContent, toolError } from './client';
 import { createOwner, primaryOwner } from './owners';
 
 const STATUS_PAYLOAD_TOO_LARGE = 413;
@@ -94,7 +94,7 @@ describe('limits on tool arguments', () => {
   it('accepts twenty search terms of a hundred characters and refuses more of either', async () => {
     const token = await mentorToken();
     const terms = Array.from({ length: TERMS_MAX_COUNT }, () => 'a'.repeat(TERM_MAX_LENGTH));
-    expect(toolContent(await callTool({ token, name: Tool.Search, args: { terms } }))).toEqual([]);
+    expect(sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms } })) })).toEqual([]);
     const tooMany = await callTool({ token, name: Tool.Search, args: { terms: [...terms, 'extra'] } });
     const tooLong = await callTool({ token, name: Tool.Search, args: { terms: ['a'.repeat(TERM_MAX_LENGTH + 1)] } });
     expect(validationFailed(tooMany)).toBe(true);

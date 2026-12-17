@@ -109,7 +109,11 @@ function sourceStatements({ record }: { record: Extract<RestoreRecord, { record:
       ...scopeOf({ record }),
     },
   });
-  if (record.text === null) return [source];
+  const titleIndex = insertStatement({
+    table: 'search_index',
+    values: { text: record.title, kind: SearchKind.Title, reference: record.id, source_id: record.id, ...scopeOf({ record }) },
+  });
+  if (record.text === null) return [source, titleIndex];
   const queue = insertStatement({
     table: 'enrichment_queue',
     values: {
@@ -120,7 +124,7 @@ function sourceStatements({ record }: { record: Extract<RestoreRecord, { record:
       ...scopeOf({ record }),
     },
   });
-  return [source, queue];
+  return [source, titleIndex, queue];
 }
 
 function evidenceStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Evidence }> }): SqlStatement[] {

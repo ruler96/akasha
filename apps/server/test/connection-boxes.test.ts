@@ -1,5 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
-import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, CONNECTION_BOX_PROTOCOL, ConnectionBoxState, Domain, type SearchOutcome, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { APPROVAL_ROUTE_PREFIX, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../src/constants';
 import {
@@ -178,9 +178,9 @@ describe('the selection is enforced on reads and writes', () => {
       boxes: [CAREER.slug],
     });
     expect(await visibleSlugs({ token })).toEqual([CAREER.slug]);
-    const careerHits = await content<unknown[]>({ token, name: Tool.Search, args: { terms: ['planning'] } });
-    expect(JSON.stringify(careerHits)).toContain('career planning');
-    expect(JSON.stringify(careerHits)).not.toContain('side-project planning');
+    const careerHits = await content<SearchOutcome>({ token, name: Tool.Search, args: { terms: ['planning'] } });
+    expect(JSON.stringify(careerHits)).toContain('career [planning]');
+    expect(JSON.stringify(careerHits)).not.toContain('side-project [planning]');
     expect(toolError(await call({ token, name: Tool.Remember, args: rememberArgs({ box: SIDE }) }))).toBe('Box not found');
     expect(toolError(await call({ token, name: Tool.Remember, args: rememberArgs({ box: CAREER }) }))).toBeNull();
     await setBoxes({ token, mode: 'all' });
@@ -284,7 +284,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     expect(approved.status).toBe(200);
     expect((await setupOf({ token })).selection).toEqual({ mode: 'selected', boxes: [CLIENT.slug] });
     expect(await visibleSlugs({ token })).toEqual([CLIENT.slug]);
-    expect(JSON.stringify(await content({ token, name: Tool.Search, args: { terms: ['planning'] } }))).toContain('client-alpha planning');
+    expect(JSON.stringify(await content({ token, name: Tool.Search, args: { terms: ['planning'] } }))).toContain('client-alpha [planning]');
     expect(toolError(await call({ token, name: Tool.Remember, args: rememberArgs({ box: CLIENT }) }))).toBeNull();
     expect(JSON.stringify(await call({ token, name: Tool.ListBoxes, args: {} }))).not.toContain(HINT_KEY);
   });

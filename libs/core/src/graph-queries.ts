@@ -1,4 +1,11 @@
 import { boxVisibility, type GrantScope } from './boxes';
+import {
+  SEARCH_LINES_PER_SOURCE,
+  SEARCH_SNIPPET_CLOSING,
+  SEARCH_SNIPPET_ELLIPSIS,
+  SEARCH_SNIPPET_OPENING,
+  SEARCH_SNIPPET_TOKENS,
+} from './constants';
 import type { RelationKind } from './contract';
 import { CommitmentStatus, EvidenceKind, FactStatus, SearchKind, TermMatch } from './graph-enums';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
@@ -221,26 +228,64 @@ export function identityLinksOfStatement({ entityId, scope }: { entityId: number
   };
 }
 
+export type SearchRow = {
+  kind: SearchKind;
+  reference: string | number;
+  sourceId: string;
+  snippet: string;
+  position: number | null;
+  score: number;
+  title: string;
+  box: string;
+  originalDate: string | null;
+  ingestedAt: string;
+};
+
 export function searchStatement({
   terms,
   match,
+  prefixMinLength,
   kind,
   scope,
   limit,
 }: {
   terms: string[];
   match: TermMatch;
+  prefixMinLength?: number;
   kind?: SearchKind;
   scope?: GrantScope;
   limit: number;
 }): SqlStatement {
   if (terms.length === 0) throw new Error('Search without terms');
-  const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND kind = ?', params: [kind] };
-  const scopeFilter = scope === undefined ? { sql: '', params: [] } : scopeClause({ scope, prefix: '' });
+  const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND si.kind = ?', params: [kind] };
+  const scopeFilter = scope === undefined ? { sql: '', params: [] } : scopeClause({ scope, prefix: 'si.' });
   return {
-    sql: `SELECT kind, reference, source_id AS sourceId, domain, sensitivity, text
-      FROM search_index WHERE search_index MATCH ?${kindFilter.sql}${scopeFilter.sql} ORDER BY rank LIMIT ?`,
-    params: [quoteFtsTerms({ terms, match }), ...kindFilter.params, ...scopeFilter.params, limit],
+    sql: `WITH matched AS (
+        SELECT si.kind AS kind, si.reference AS reference, si.source_id AS sourceId,
+          snippet(search_index, 0, ?, ?, ?, ?) AS snippet, ev.span_start AS position, si.rank AS score
+        FROM search_index si LEFT JOIN evidence ev ON si.kind = '${SearchKind.Excerpt}' AND ev.id = CAST(si.reference AS INTEGER)
+        WHERE search_index MATCH ?${kindFilter.sql}${scopeFilter.sql}
+      ), ranked AS (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY sourceId ORDER BY score) AS lineRank,
+          MIN(score) OVER (PARTITION BY sourceId) AS sourceScore FROM matched
+      ), ordered AS (
+        SELECT *, DENSE_RANK() OVER (ORDER BY sourceScore, sourceId) AS sourceRank FROM ranked
+      )
+      SELECT o.kind AS kind, o.reference AS reference, o.sourceId AS sourceId, o.snippet AS snippet, o.position AS position,
+        -o.sourceScore AS score, s.title AS title, b.slug AS box, s.original_date AS originalDate, s.ingested_at AS ingestedAt
+      FROM ordered o JOIN sources s ON s.id = o.sourceId JOIN boxes b ON b.id = s.box_id
+      WHERE o.lineRank <= ? AND o.sourceRank <= ? ORDER BY o.sourceRank, o.lineRank`,
+    params: [
+      SEARCH_SNIPPET_OPENING,
+      SEARCH_SNIPPET_CLOSING,
+      SEARCH_SNIPPET_ELLIPSIS,
+      SEARCH_SNIPPET_TOKENS,
+      quoteFtsTerms({ terms, match, prefixMinLength }),
+      ...kindFilter.params,
+      ...scopeFilter.params,
+      SEARCH_LINES_PER_SOURCE,
+      limit,
+    ],
   };
 }
 

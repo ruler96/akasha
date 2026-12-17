@@ -3,6 +3,7 @@ import { GRAPH_SCHEMA_SQL } from './graph-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
+import { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 
 // NB ADR 0008: the list is append-only; a schema change is a new entry, never an edit of an applied one.
 export const SCHEMA_MIGRATIONS: string[] = [
@@ -11,4 +12,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   BOXES_SCHEMA_SQL,
   PROVENANCE_SCHEMA_SQL,
   RESTORE_SCHEMA_SQL,
+  TITLE_INDEX_SCHEMA_SQL,
 ];

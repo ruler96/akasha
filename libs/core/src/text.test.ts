@@ -48,6 +48,10 @@ describe('text', () => {
     expect(quoteFtsTerms({ terms: ['a', 'b'], match: TermMatch.Any })).toBe('"a" OR "b"');
   });
 
+  it('marks as prefix only the terms that reach the minimum length', () => {
+    expect(quoteFtsTerms({ terms: ['ab', 'abcd'], match: TermMatch.Any, prefixMinLength: 4 })).toBe('"ab" OR "abcd"*');
+  });
+
   it('matches whole words only', () => {
     expect('ju foi ao juri'.match(wholeWordRegex({ word: 'ju' }))).toHaveLength(1);
     expect(containsTerm({ normalizedText: 'a dose subiu', term: 'Dose' })).toBe(true);

@@ -93,7 +93,10 @@ describe('intakeStatements', () => {
       sensitivity: 'intimate',
     });
     expect(await count({ table: 'evidence', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
-    expect(await count({ table: 'search_index', where: "source_id = 'source-new'" })).toBe(2);
+    expect(await count({ table: 'search_index', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
+    expect(
+      await database.all({ sql: "SELECT text, reference FROM search_index WHERE source_id = 'source-new' AND kind = 'title'", params: [] }),
+    ).toEqual([{ text: 'A chat', reference: 'source-new' }]);
     expect(await database.first({ sql: "SELECT text, status FROM enrichment_queue WHERE source_id = 'source-new'", params: [] })).toEqual({
       text,
       status: EnrichmentStatus.Pending,

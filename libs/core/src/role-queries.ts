@@ -1,6 +1,6 @@
 import { HIDDEN_OWNER_NAME } from './constants';
 import type { GrantScope } from './boxes';
-import type { AgentRole, Domain, Sensitivity } from './contract';
+import type { AgentRole, Domain, MediaType, Sensitivity } from './contract';
 import { CommitmentStatus, EnrichmentStatus, FactStatus, type AuditedTable } from './graph-enums';
 import { scopeClause, scopeCondition } from './graph-queries';
 import type { SqlParameter, SqlStatement } from './sql-database';
@@ -90,6 +90,40 @@ export function roleSourceStatement({ scope, sourceId }: { scope: GrantScope; so
     sql: `SELECT s.id AS id, s.media_type AS mediaType, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId
       FROM sources s WHERE s.id = ?${filter.sql}`,
     params: [sourceId, ...filter.params],
+  };
+}
+
+export type ReadableSourceRow = {
+  sourceId: string;
+  title: string;
+  box: string;
+  mediaType: MediaType;
+  originalDate: string | null;
+  occurredAt: string | null;
+  ingestedAt: string;
+  url: string | null;
+  supersededBy: string | null;
+  text: string | null;
+};
+
+export type SourceMediaRow = { sha256: string; mime: string; size: number };
+
+export function readableSourceStatement({ scope, sourceId }: { scope: GrantScope; sourceId: string }): SqlStatement {
+  const filter = scopeClause({ scope, prefix: 's.' });
+  return {
+    sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.media_type AS mediaType, s.original_date AS originalDate,
+        s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url, s.superseded_by AS supersededBy, q.text AS text
+      FROM sources s JOIN boxes b ON b.id = s.box_id LEFT JOIN enrichment_queue q ON q.source_id = s.id
+      WHERE s.id = ?${filter.sql}`,
+    params: [sourceId, ...filter.params],
+  };
+}
+
+export function sourceMediaStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return {
+    sql: `SELECT m.sha256 AS sha256, m.mime AS mime, m.size AS size
+      FROM source_media sm JOIN media m ON m.sha256 = sm.sha256 WHERE sm.source_id = ? ORDER BY m.sha256`,
+    params: [sourceId],
   };
 }
 

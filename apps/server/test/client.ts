@@ -1,6 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { env, SELF } from 'cloudflare:test';
-import { defaultBoxSlug, MediaType, Tool, type AgentRole, type Domain, type Sensitivity } from '@akasha/core';
+import {
+  defaultBoxSlug,
+  MediaType,
+  Tool,
+  type AgentRole,
+  type Domain,
+  type SearchOutcome,
+  type SearchSource,
+  type Sensitivity,
+} from '@akasha/core';
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
@@ -324,6 +333,10 @@ export function toolContent(response: ProtocolResponse): unknown {
   const start = text.indexOf(TAG_END, text.indexOf(UNTRUSTED_OPENING)) + TAG_END.length;
   const end = text.lastIndexOf(UNTRUSTED_CLOSING);
   return JSON.parse(text.slice(start, end));
+}
+
+export function sourcesOf({ content }: { content: unknown }): SearchSource[] {
+  return (content as SearchOutcome).sources;
 }
 
 export function toolError(response: ProtocolResponse): string | null {

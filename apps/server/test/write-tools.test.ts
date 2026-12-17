@@ -1,6 +1,6 @@
 import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BASIC_INTAKE, callTool, obtainToken, toolContent, toolError, toolText } from './client';
+import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -34,7 +34,7 @@ describe('owner writes within scope', () => {
       }),
     ) as Registration;
     expect(registration.alreadyRegistered).toBe(false);
-    const found = toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['lisbon'] } })) as { sourceId: string }[];
+    const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['lisbon'] } })) });
     expect(found.some((row) => row.sourceId === registration.sourceId)).toBe(true);
     const pending = toolContent(await callTool({ token, name: Tool.PendingEnrichment, args: {} })) as PendingItem[];
     expect(pending.map((item) => item.itemId)).toContain(registration.sourceId);
@@ -216,7 +216,7 @@ describe('owner writes within scope', () => {
     const token = await ownerToken();
     const forgotten = toolContent(await callTool({ token, name: Tool.Forget, args: { sourceId: SOURCES.rafaelWork.id } }));
     expect(forgotten).toEqual({ sourceId: SOURCES.rafaelWork.id, forgotten: true });
-    const found = toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['Mapa'] } }));
+    const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['Mapa'] } })) });
     expect(found).toEqual([]);
     const sources = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE id = ?', [SOURCES.rafaelWork.id]);
     expect(sources).toEqual([{ total: 0 }]);

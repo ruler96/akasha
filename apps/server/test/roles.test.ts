@@ -1,6 +1,6 @@
 import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { callTool, obtainToken, toolContent } from './client';
+import { callTool, obtainToken, sourcesOf, toolContent } from './client';
 import { queryBrain, withBrain } from './brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -19,19 +19,17 @@ type PendingItem = { itemId: string };
 describe('scope per role at query time', () => {
   it('mentor does not read a fact from a secret legal source', async () => {
     const result = await callAs({ role: AgentRole.Mentor, name: Tool.Search, args: { terms: ['lawyer'] } });
-    expect(result).toEqual([]);
+    expect(sourcesOf({ content: result })).toEqual([]);
   });
 
   it('legal reads the secret fact of its own domain', async () => {
-    const result = (await callAs({ role: AgentRole.Legal, name: Tool.Search, args: { terms: ['lawyer'] } })) as {
-      sourceId: string;
-      text: string;
-    }[];
-    expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id && row.text.includes('lawyer'))).toBe(true);
+    const result = sourcesOf({ content: await callAs({ role: AgentRole.Legal, name: Tool.Search, args: { terms: ['lawyer'] } }) });
+    const carla = result.find((source) => source.sourceId === SOURCES.carlaLegal.id);
+    expect(carla?.hits.some((hit) => hit.snippet.includes('[lawyer]'))).toBe(true);
   });
 
   it('owner reads the secret fact of any domain', async () => {
-    const result = (await callAs({ role: AgentRole.Owner, name: Tool.Search, args: { terms: ['lawyer'] } })) as { sourceId: string }[];
+    const result = sourcesOf({ content: await callAs({ role: AgentRole.Owner, name: Tool.Search, args: { terms: ['lawyer'] } }) });
     expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id)).toBe(true);
   });
 
@@ -112,7 +110,7 @@ describe('scope per role at query time', () => {
 
   it('content role sees no source of the seed', async () => {
     const result = await callAs({ role: AgentRole.Content, name: Tool.Search, args: { terms: ['Rafael'] } });
-    expect(result).toEqual([]);
+    expect(sourcesOf({ content: result })).toEqual([]);
   });
 
   it('mentor cannot forget a secret legal source', async () => {

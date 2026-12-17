@@ -26,6 +26,12 @@ export enum SearchKind {
   Commitment = 'commitment',
   Excerpt = 'excerpt',
   Date = 'date',
+  Title = 'title',
+}
+
+export enum SearchStrategy {
+  AllTerms = 'all_terms',
+  AnyTermPrefix = 'any_term_prefix',
 }
 
 export enum TermMatch {

@@ -37,6 +37,7 @@ export const IDENTIFIER_MAX_LENGTH = 64;
 export const CLASSIFICATION_LIST_MAX_COUNT = 200;
 export const CREDENTIAL_ID_PREFIX_LENGTH = 12;
 export const CONNECTIONS_LIMIT = 100;
+export const SOURCE_NOT_FOUND_MESSAGE = 'Source not found';
 export const STORAGE_ERROR_MESSAGE = 'Storage error';
 export const RE_ENROLL_USER_NAME = 'akasha owner';
 export const NONCE_BYTES = 16;

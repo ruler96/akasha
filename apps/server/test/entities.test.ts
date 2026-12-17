@@ -1,6 +1,6 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BASIC_INTAKE, callTool, obtainToken, toolContent, toolError, toolText } from './client';
+import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { queryBrain, withBrain } from './brain';
 import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
@@ -135,7 +135,7 @@ describe('ambiguous mentions resolve deterministically', () => {
     expect(facts).toEqual([{ subject: created[0]?.id }]);
     const searchAs = async ({ role, term }: { role: AgentRole; term: string }): Promise<Row[]> => {
       const { access_token: accessToken } = await obtainToken({ owner: primaryOwner(), role });
-      return toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) as Row[];
+      return sourcesOf({ content: toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) });
     };
     expect(await searchAs({ role: AgentRole.Content, term: 'Dias' })).toEqual([]);
     expect(await searchAs({ role: AgentRole.ChiefOfStaff, term: 'Dias' })).toEqual([]);

@@ -2,7 +2,7 @@ import { env, SELF } from 'cloudflare:test';
 import { AgentRole, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, RE_ENROLL_USER_NAME } from '../src/constants';
-import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, toolContent } from './client';
+import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, sourcesOf, toolContent } from './client';
 import {
   countRows,
   enroll,
@@ -72,7 +72,9 @@ describe('invite redemption', () => {
     const row = await env.DIRECTORY.prepare('SELECT display_name FROM owners WHERE id = ?').bind(owner.ownerId).first();
     expect(row).toEqual({ display_name: TEST_DISPLAY_NAME });
     const accessToken = await obtainToken({ owner, role: AgentRole.Owner });
-    const found = toolContent(await callTool({ token: accessToken.access_token, name: Tool.Search, args: { terms: ['rafael'] } }));
+    const found = sourcesOf({
+      content: toolContent(await callTool({ token: accessToken.access_token, name: Tool.Search, args: { terms: ['rafael'] } })),
+    });
     expect(found).toEqual([]);
   });
 

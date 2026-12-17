@@ -9,6 +9,7 @@ import {
   RelationKind,
   restoreBatchesOf,
   restoreRecordSchema,
+  SearchKind,
   segmentsOf,
   Sensitivity,
   Tool,
@@ -417,6 +418,7 @@ describe('restore_records', () => {
       rowsOf({ owner, sql: 'SELECT text, kind, source_id AS sourceId FROM search_index ORDER BY kind, text' });
     expect(await indexOf({ owner: target })).toEqual(await indexOf({ owner: source }));
     expect((await indexOf({ owner: target })).length).toBeGreaterThan(0);
+    expect((await indexOf({ owner: target })).some((row) => row.kind === SearchKind.Title)).toBe(true);
     const leftovers = await rowsOf({
       owner: target,
       sql: 'SELECT (SELECT COUNT(*) FROM restore_session) + (SELECT COUNT(*) FROM restore_map) + (SELECT COUNT(*) FROM restore_pending) AS total',
