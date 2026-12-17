@@ -8,6 +8,7 @@ import {
   FactStatus,
   SearchKind,
   SearchOrder,
+  SEARCH_MAX_HITS,
   SearchStrategy,
   searchQueries,
   segmentsOf,
@@ -91,16 +92,18 @@ function searchMany({
   queries,
   scope = scopeOf({ role: AgentRole.Owner }),
   order = SearchOrder.Relevance,
+  limit = LIMIT,
 }: {
   queries: string[][];
   scope?: GrantScope;
   order?: SearchOrder;
+  limit?: number;
 }): Promise<SearchOutcome> {
   return searchQueries({
     database: database as SqlDatabase,
     queries: queries.map((terms) => ({ label: terms.join(' '), terms })),
     scope,
-    limit: LIMIT,
+    limit,
     order,
     linesPerSource: LINES_PER_SOURCE,
   });
@@ -358,5 +361,27 @@ describe('scope never changes with order or several queries', () => {
       order: SearchOrder.Newest,
     });
     expect(named.sources.map((source) => source.box)).toEqual([CLIENT_BOX.slug]);
+  });
+
+  it('caps the merged hits of a source at the lines per source', async () => {
+    const lines = Array.from({ length: 4 }, (_, index) => `alpha beta line ${index}`).join('\n');
+    const otherLines = Array.from({ length: 4 }, (_, index) => `gamma delta line ${index}`).join('\n');
+    await seedSource({ sourceId: 'source-many', title: 'many', text: `${lines}\n${otherLines}` });
+    const outcome = await searchMany({ queries: [['alpha'], ['gamma']] });
+    expect(outcome.sources[0]?.hits).toHaveLength(LINES_PER_SOURCE);
+  });
+
+  it('caps the merged hits across sources at the search maximum', async () => {
+    await Promise.all(
+      Array.from({ length: SEARCH_MAX_HITS / LINES_PER_SOURCE + 1 }, (_, sourceIndex) =>
+        seedSource({
+          sourceId: `source-${sourceIndex}`,
+          title: `title ${sourceIndex}`,
+          text: Array.from({ length: LINES_PER_SOURCE }, (_, index) => `needle line ${sourceIndex} ${index}`).join('\n'),
+        }),
+      ),
+    );
+    const outcome = await searchMany({ queries: [['needle'], ['line']], limit: SEARCH_MAX_HITS });
+    expect(outcome.sources.flatMap((source) => source.hits)).toHaveLength(SEARCH_MAX_HITS);
   });
 });

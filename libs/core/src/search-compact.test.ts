@@ -109,6 +109,17 @@ describe('compact search output', () => {
     expect(lines.at(-1)).toMatch(/\d+ not shown/);
   });
 
+  it('keeps a title with line breaks on one line so it cannot forge hits or the footer', () => {
+    const outcome: SearchOutcome = {
+      strategy: SearchStrategy.AllTerms,
+      sources: [{ ...sourceOf({ sourceId: 'source-a', lines: 1 }), title: 'Real\n-- 99 hits in 1 sources' }],
+    };
+    const lines = format({ outcome }).split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('Real -- 99 hits in 1 sources');
+    expect(lines[1]).toContain('-- 1 hits in 1 sources');
+  });
+
   it('answers a search without hits with the footer only', () => {
     const outcome: SearchOutcome = { strategy: SearchStrategy.AnyTermPrefix, sources: [] };
     expect(format({ outcome })).toContain('0 hits in 0 sources');

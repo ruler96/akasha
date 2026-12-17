@@ -1,5 +1,5 @@
 import type { GrantScope } from './boxes';
-import { DATABASE_TRUE, SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
+import { DATABASE_TRUE, SEARCH_FALLBACK_MIN_SOURCES, SEARCH_MAX_HITS, SEARCH_PREFIX_MIN_LENGTH } from './constants';
 import { SearchOrder, SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { searchStatement, type SearchRow } from './graph-queries';
 import type { SqlDatabase } from './sql-database';
@@ -44,7 +44,7 @@ async function searchQuery({ query, parameters }: { query: SearchQuery; paramete
     searchStatement({ terms, match: TermMatch.All, kind, scope, limit, order, linesPerSource }),
   );
   const strict = groupBySource({ rows: strictRows, label });
-  const isEnough = strict.length >= Math.min(SEARCH_FALLBACK_MIN_SOURCES, limit);
+  const isEnough = strict.length >= Math.min(SEARCH_FALLBACK_MIN_SOURCES, SEARCH_MAX_HITS, limit);
   if (isEnough) return { strategy: SearchStrategy.AllTerms, sources: strict };
   const relaxedRows = await database.all<SearchRow>(
     searchStatement({ terms, match: TermMatch.Any, prefixMinLength: SEARCH_PREFIX_MIN_LENGTH, kind, scope, limit, order, linesPerSource }),
@@ -81,11 +81,23 @@ function compareSources({ order }: { order: SearchOrder }): (left: SearchSource,
   return byRelevance;
 }
 
+function capHits({ sources, linesPerSource }: { sources: SearchSource[]; linesPerSource: number }): SearchSource[] {
+  return sources.reduce<{ remaining: number; capped: SearchSource[] }>(
+    ({ remaining, capped }, source) => {
+      const hits = source.hits.slice(0, Math.min(linesPerSource, remaining));
+      if (hits.length === 0) return { remaining, capped };
+      return { remaining: remaining - hits.length, capped: [...capped, { ...source, hits }] };
+    },
+    { remaining: SEARCH_MAX_HITS, capped: [] },
+  ).capped;
+}
+
 export async function searchQueries({ queries, ...parameters }: SearchParameters & { queries: SearchQuery[] }): Promise<SearchOutcome> {
   const outcomes = await Promise.all(queries.map((query) => searchQuery({ query, parameters })));
   const isStrict = outcomes.every((outcome) => outcome.strategy === SearchStrategy.AllTerms);
-  const sources = mergeSources({ outcomes })
+  const sorted = mergeSources({ outcomes })
     .sort(compareSources({ order: parameters.order }))
     .slice(0, parameters.limit);
+  const sources = capHits({ sources: sorted, linesPerSource: parameters.linesPerSource });
   return { strategy: isStrict ? SearchStrategy.AllTerms : SearchStrategy.AnyTermPrefix, sources };
 }

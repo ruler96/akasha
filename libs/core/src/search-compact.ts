@@ -1,4 +1,4 @@
-import { SEARCH_COMPACT_MAX_HITS, SEARCH_COMPACT_SEPARATOR } from './constants';
+import { SEARCH_MAX_HITS, SEARCH_COMPACT_SEPARATOR } from './constants';
 import { SearchKind, type SearchOrder, type SearchStrategy } from './graph-enums';
 import type { SearchHit, SearchOutcome, SearchSource } from './search-sources';
 import { Tool } from './tool';
@@ -14,14 +14,19 @@ function locatorOf({ hit }: { hit: SearchHit }): string {
   return `L${hit.position}`;
 }
 
+function oneLine({ text }: { text: string }): string {
+  return text.replace(WHITESPACE_PATTERN, ' ').trim();
+}
+
 function titleOf({ source }: { source: SearchSource }): string {
-  if (source.supersededBy === null) return source.title;
-  return `${source.title} [superseded by ${source.supersededBy}]`;
+  const title = oneLine({ text: source.title });
+  if (source.supersededBy === null) return title;
+  return `${title} [superseded by ${source.supersededBy}]`;
 }
 
 function lineOf({ source, hit, queries }: CompactHit & { queries: string[] }): string {
   const matched = queries.length > 1 ? ` {${hit.matchedQueries.join('|')}}` : '';
-  const snippet = hit.snippet.replace(WHITESPACE_PATTERN, ' ').trim();
+  const snippet = oneLine({ text: hit.snippet });
   const fields = [source.sourceId, source.box, source.sourceDate, titleOf({ source })];
   return `${fields.join(SEARCH_COMPACT_SEPARATOR)}${SEARCH_COMPACT_SEPARATOR}${locatorOf({ hit })}: ${snippet}${matched}`;
 }
@@ -53,7 +58,7 @@ export function formatCompactSearch({
   order: SearchOrder;
 }): string {
   const hits = outcome.sources.flatMap((source) => source.hits.map((hit): CompactHit => ({ source, hit })));
-  const shown = hits.slice(0, SEARCH_COMPACT_MAX_HITS);
+  const shown = hits.slice(0, SEARCH_MAX_HITS);
   const lines = shown.map(({ source, hit }) => lineOf({ source, hit, queries }));
   const footer = footerOf({
     total: hits.length,
