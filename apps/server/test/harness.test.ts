@@ -82,12 +82,11 @@ describe('the memory protocol surface', () => {
   });
 
   it('prompts/list returns the three prompts for every role', async () => {
-    const names = await Promise.all(
-      [AgentRole.Owner, AgentRole.Content].map(async (role) => {
-        const response = await protocolResult({ token: await tokenOf({ role }), method: 'prompts/list' });
-        return response.result?.prompts?.map((prompt) => prompt.name).sort();
-      }),
-    );
+    const names = [];
+    for (const role of [AgentRole.Owner, AgentRole.Content]) {
+      const response = await protocolResult({ token: await tokenOf({ role }), method: 'prompts/list' });
+      names.push(response.result?.prompts?.map((prompt) => prompt.name).sort());
+    }
     const expected = Object.values(PromptName).sort();
     expect(expected).toHaveLength(PROMPT_COUNT);
     expect(names).toEqual([expected, expected]);
