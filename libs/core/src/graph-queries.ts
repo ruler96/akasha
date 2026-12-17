@@ -1,4 +1,5 @@
-import type { AgentRole } from './contract';
+import { boxVisibility, type GrantScope } from './boxes';
+import type { RelationKind } from './contract';
 import { CommitmentStatus, EvidenceKind, FactStatus, SearchKind, TermMatch } from './graph-enums';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import type { SqlParameter, SqlStatement } from './sql-database';
@@ -11,17 +12,19 @@ function placeholders({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
 }
 
-export function scopeCondition({ role, prefix }: { role: AgentRole; prefix: string }): SqlStatement {
-  const domains = domainsAllowedFor({ role });
-  const sensitivities = sensitivitiesAllowedFor({ role });
+export function scopeCondition({ scope, prefix }: { scope: GrantScope; prefix: string }): SqlStatement {
+  const domains = domainsAllowedFor({ role: scope.role });
+  const sensitivities = sensitivitiesAllowedFor({ role: scope.role });
+  const visibility = boxVisibility({ scope, alias: 'visible_box.' });
   return {
-    sql: `${prefix}domain IN (${placeholders({ values: domains })}) AND ${prefix}sensitivity IN (${placeholders({ values: sensitivities })})`,
-    params: [...domains, ...sensitivities],
+    sql: `${prefix}domain IN (${placeholders({ values: domains })}) AND ${prefix}sensitivity IN (${placeholders({ values: sensitivities })})
+      AND ${prefix}box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE ${visibility.sql})`,
+    params: [...domains, ...sensitivities, ...visibility.params],
   };
 }
 
-export function scopeClause({ role, prefix }: { role: AgentRole; prefix: string }): SqlStatement {
-  const condition = scopeCondition({ role, prefix });
+export function scopeClause({ scope, prefix }: { scope: GrantScope; prefix: string }): SqlStatement {
+  const condition = scopeCondition({ scope, prefix });
   return { sql: ` AND ${condition.sql}`, params: condition.params };
 }
 
@@ -93,29 +96,128 @@ export function ownerCommitmentsStatement({
   };
 }
 
+const EDGE_COLUMNS = `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId, f.canonical_name AS fromName,
+  t.canonical_name AS toName, e.relation AS relation, e.label AS label, e.valid_from AS validFrom, e.valid_to AS validTo,
+  e.status AS status, e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`;
+const EDGE_JOINS = 'edges e JOIN entities f ON f.id = e.from_entity_id JOIN entities t ON t.id = e.to_entity_id';
+const NEXT_ENTITY_SQL = 'CASE WHEN a.from_entity_id = p.entity_id THEN a.to_entity_id ELSE a.from_entity_id END';
+
+function activeEdgeCondition({ prefix }: { prefix: string }): string {
+  return `${prefix}status = '${FactStatus.Accepted}' AND ${prefix}valid_from <= ? AND (${prefix}valid_to IS NULL OR ${prefix}valid_to > ?)`;
+}
+
 export function pathsStatement({
   entityId,
   depth,
   limit,
-  role,
+  boxId,
+  asOf,
+  targetEntityId,
+  scope,
 }: {
   entityId: number;
   depth: number;
   limit: number;
-  role?: AgentRole;
+  boxId: number;
+  asOf: string;
+  targetEntityId?: number;
+  scope?: GrantScope;
 }): SqlStatement {
-  const scope = role === undefined ? { sql: '', params: [] } : scopeClause({ role, prefix: 'a.' });
+  const scopeFilter = scope === undefined ? { sql: '', params: [] } : scopeClause({ scope, prefix: 'a.' });
+  const targetFilter: { sql: string; params: SqlParameter[] } =
+    targetEntityId === undefined ? { sql: '', params: [] } : { sql: ' AND entity_id = ?', params: [targetEntityId] };
   return {
-    sql: `WITH RECURSIVE walk (entity_id, depth, trail) AS (
-        SELECT CAST(? AS INTEGER), 0, ',' || CAST(? AS INTEGER) || ','
+    sql: `WITH RECURSIVE walk (entity_id, depth, trail, edge_trail) AS (
+        SELECT CAST(? AS INTEGER), 0, ',' || CAST(? AS INTEGER) || ',', ','
         UNION ALL
-        SELECT a.to_entity_id, p.depth + 1, p.trail || a.to_entity_id || ','
-        FROM walk p JOIN edges a ON a.from_entity_id = p.entity_id
-        WHERE p.depth < ? AND instr(p.trail, ',' || a.to_entity_id || ',') = 0${scope.sql}
+        SELECT ${NEXT_ENTITY_SQL}, p.depth + 1, p.trail || ${NEXT_ENTITY_SQL} || ',', p.edge_trail || a.id || ','
+        FROM walk p JOIN edges a ON a.from_entity_id = p.entity_id OR a.to_entity_id = p.entity_id
+        WHERE p.depth < ? AND a.box_id = ? AND ${activeEdgeCondition({ prefix: 'a.' })}
+          AND instr(p.trail, ',' || ${NEXT_ENTITY_SQL} || ',') = 0${scopeFilter.sql}
       )
-      SELECT entity_id AS entityId, MIN(depth) AS depth FROM walk
-      WHERE depth > 0 GROUP BY entity_id ORDER BY depth, entity_id LIMIT ?`,
-    params: [entityId, entityId, depth, ...scope.params, limit],
+      SELECT entity_id AS entityId, MIN(depth) AS depth, edge_trail AS edgeTrail FROM walk
+      WHERE depth > 0${targetFilter.sql} GROUP BY entity_id ORDER BY depth, entity_id LIMIT ?`,
+    params: [entityId, entityId, depth, boxId, asOf, asOf, ...scopeFilter.params, ...targetFilter.params, limit],
+  };
+}
+
+export function neighborEdgesStatement({
+  entityId,
+  boxId,
+  asOf,
+  relation,
+  limit,
+  scope,
+}: {
+  entityId: number;
+  boxId: number;
+  asOf: string;
+  relation?: RelationKind;
+  limit: number;
+  scope: GrantScope;
+}): SqlStatement {
+  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+  const relationFilter: { sql: string; params: SqlParameter[] } =
+    relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
+  return {
+    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
+      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?) AND e.box_id = ? AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}
+      ORDER BY e.valid_from, e.id LIMIT ?`,
+    params: [entityId, entityId, boxId, asOf, asOf, ...relationFilter.params, ...scopeFilter.params, limit],
+  };
+}
+
+export function edgesBetweenStatement({
+  entityId,
+  otherEntityId,
+  boxId,
+  limit,
+  scope,
+}: {
+  entityId: number;
+  otherEntityId: number;
+  boxId: number;
+  limit: number;
+  scope: GrantScope;
+}): SqlStatement {
+  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+  return {
+    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
+      WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))
+        AND e.box_id = ? AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}
+      ORDER BY e.valid_from, e.id LIMIT ?`,
+    params: [entityId, otherEntityId, otherEntityId, entityId, boxId, ...scopeFilter.params, limit],
+  };
+}
+
+export function edgesByIdsStatement({ edgeIds, scope }: { edgeIds: number[]; scope: GrantScope }): SqlStatement {
+  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+  return {
+    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE e.id IN (${placeholders({ values: edgeIds })})${scopeFilter.sql}`,
+    params: [...edgeIds, ...scopeFilter.params],
+  };
+}
+
+export function edgeByIdStatement({ edgeId, scope }: { edgeId: number; scope: GrantScope }): SqlStatement {
+  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+  return {
+    sql: `SELECT e.id AS id, e.status AS status, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
+      FROM edges e WHERE e.id = ?${scopeFilter.sql}`,
+    params: [edgeId, ...scopeFilter.params],
+  };
+}
+
+export function identityLinksOfStatement({ entityId, scope }: { entityId: number; scope: GrantScope }): SqlStatement {
+  const ownScope = scopeClause({ scope, prefix: 's.' });
+  const otherScope = scopeClause({ scope, prefix: 'o.' });
+  return {
+    sql: `SELECT o.id AS entityId, o.canonical_name AS name, b.slug AS box
+      FROM entities s JOIN identity_links l ON l.entity_a_id = s.id OR l.entity_b_id = s.id
+        JOIN entities o ON o.id = CASE WHEN l.entity_a_id = s.id THEN l.entity_b_id ELSE l.entity_a_id END
+        JOIN boxes b ON b.id = o.box_id
+      WHERE s.id = ?${ownScope.sql}${otherScope.sql}
+      ORDER BY o.id`,
+    params: [entityId, ...ownScope.params, ...otherScope.params],
   };
 }
 
@@ -123,22 +225,22 @@ export function searchStatement({
   terms,
   match,
   kind,
-  role,
+  scope,
   limit,
 }: {
   terms: string[];
   match: TermMatch;
   kind?: SearchKind;
-  role?: AgentRole;
+  scope?: GrantScope;
   limit: number;
 }): SqlStatement {
   if (terms.length === 0) throw new Error('Search without terms');
   const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND kind = ?', params: [kind] };
-  const scope = role === undefined ? { sql: '', params: [] } : scopeClause({ role, prefix: '' });
+  const scopeFilter = scope === undefined ? { sql: '', params: [] } : scopeClause({ scope, prefix: '' });
   return {
     sql: `SELECT kind, reference, source_id AS sourceId, domain, sensitivity, text
-      FROM search_index WHERE search_index MATCH ?${kindFilter.sql}${scope.sql} ORDER BY rank LIMIT ?`,
-    params: [quoteFtsTerms({ terms, match }), ...kindFilter.params, ...scope.params, limit],
+      FROM search_index WHERE search_index MATCH ?${kindFilter.sql}${scopeFilter.sql} ORDER BY rank LIMIT ?`,
+    params: [quoteFtsTerms({ terms, match }), ...kindFilter.params, ...scopeFilter.params, limit],
   };
 }
 
@@ -156,7 +258,10 @@ export function entityNameStatement({ entityId }: { entityId: number }): SqlStat
 }
 
 export function entityScopeStatement({ entityId }: { entityId: number }): SqlStatement {
-  return { sql: 'SELECT canonical_name AS canonicalName, domain, sensitivity FROM entities WHERE id = ?', params: [entityId] };
+  return {
+    sql: 'SELECT canonical_name AS canonicalName, domain, sensitivity, box_id AS boxId FROM entities WHERE id = ?',
+    params: [entityId],
+  };
 }
 
 export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {

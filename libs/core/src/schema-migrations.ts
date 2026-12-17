@@ -1,0 +1,6 @@
+import { BOXES_SCHEMA_SQL } from './boxes-schema';
+import { GRAPH_SCHEMA_SQL } from './graph-schema';
+import { SERVER_SCHEMA_SQL } from './server-schema';
+
+// NB ADR 0008: the list is append-only; a schema change is a new entry, never an edit of an applied one.
+export const SCHEMA_MIGRATIONS: string[] = [GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, BOXES_SCHEMA_SQL];
