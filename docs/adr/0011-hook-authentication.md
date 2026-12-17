@@ -1,6 +1,6 @@
 # 0011. Hook authentication: a loopback OAuth client with the refresh token in the macOS Keychain
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [the client harness design](../features/client-harness/README.md), [ADR 0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md), [ADR 0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md)
@@ -12,7 +12,7 @@ The Claude Code plugin wants hooks that call akasha without the model deciding t
 ## Decision
 
 - **Until this is implemented, hooks only inject instructions.** The `SessionStart` hook of the plugin prints a fixed instruction asking the model to call `brief` through its own MCP connection. It reads no token, writes none and makes no network call. A `UserPromptSubmit` recall hook is not shipped.
-- **Later, a loopback OAuth CLI client.** A small CLI in `tools/` registers as an OAuth client of akasha, signs in through the browser with the owner's passkey (authorization code with PKCE S256 and a loopback redirect, like Claude Code itself), asks for a role the owner chooses (read-only roles for recall), and gets its own grant. It is a connection like any other: it appears in `list_connections`, answers the box question, and `revoke_connection` cuts it off.
+- **A loopback OAuth CLI client.** A small CLI in `tools/` registers as an OAuth client of akasha, signs in through the browser with the owner's passkey (authorization code with PKCE S256 and a loopback redirect, like Claude Code itself), asks for a role the owner chooses (read-only roles for recall), and gets its own grant. It is a connection like any other: it appears in `list_connections`, answers the box question, and `revoke_connection` cuts it off.
 - **The refresh token lives in the macOS Keychain**, under one item per akasha address, readable only by that CLI. The access token stays in memory for the one hook call. Nothing is written to the repository, the plugin directory, shell history or logs. Other platforms use their native secret store, or the hook stays instruction-only.
 - **Hooks call the CLI, never the server directly.** The CLI refreshes (the refresh token rotates on every use and a reuse cuts the connection off), makes one bounded call, prints at most the recall limit, wraps it as untrusted, and prints nothing on timeout or failure.
 
@@ -32,9 +32,17 @@ The Claude Code plugin wants hooks that call akasha without the model deciding t
 - Prompt-time recall waits for the CLI. Until then recall depends on the skill `akasha-recall` and the `brief` call at session start.
 - The new client is one more grant to review and revoke, with its own role. Auth and storage change, so the implementation needs its own security review and a human checklist.
 
+## As built
+
+- `akasha login [--url <address>]` registers a public client (`/register`, name `akasha CLI`, `token_endpoint_auth_method: none`) with the redirect `http://127.0.0.1:<free port>/callback`, opens the browser at `/authorize` (PKCE S256, `resource` `<address>/mcp`, a random `state`), waits on a one-shot loopback server that refuses a wrong `state` and gives up after five minutes, and exchanges the code. The person chooses the role on the passkey page; the CLI does not pick it. The address must be https unless it is a loopback address.
+- The Keychain item is service `akasha`, account `<host>`, and holds `{ url, clientId, refreshToken }`. It is written through the standard input of `/usr/bin/security -i` with the value as hexadecimal data (`-X`), so no token appears in a process argument list; it is read with `find-generic-password -w` and deleted by `akasha logout`. The access token lives in memory only. Outside macOS, `login` refuses and points at `AKASHA_URL` and `AKASHA_TOKEN`, which stay as the path for CI and tests.
+- The session refreshes when it opens and again a minute before the access token expires, and once on a 401. Concurrent calls share one refresh, because a second use of a rotated token would revoke the grant. The new refresh token is written to the Keychain before the old one is dropped; if that write fails the command stops.
+- `akasha whoami` calls `status`; `akasha setup` installs the Claude Code plugin (`claude plugin marketplace add`, `claude plugin install akasha@akasha`, or prints the commands when not interactive or when `claude` is missing), signs in when the Keychain has no item, and proves it with `whoami`. Running it again changes nothing.
+- The hook that calls the CLI is still to come; the `SessionStart` hook stays instruction-only until then.
+
 ## Evidence
 
-None yet: this ADR is a decision to build, not a measurement.
+The unit tests of `tools/cli` cover the code challenge, the callback server, the token exchange, both refresh paths, the rotation order, the Keychain command lines and `setup`; `apps/server/test/cli-session.test.ts` runs the same session module against the worker with a passkey sign-in and a rotating refresh token.
 
 ## Revisit when
 

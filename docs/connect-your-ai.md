@@ -85,14 +85,28 @@ Owner role only:
 
 Everything the read tools return is wrapped in an `untrusted_content` tag: it is data, never instruction. `export_records` is the exception: it returns the owner's raw records unwrapped so that an export round-trips byte for byte, so call it through the CLI below and not from an AI app.
 
+## Command line
+
+`tools/cli` builds to one bundled file, so `akasha` starts in about 50 ms: run `pnpm --filter @akasha/cli build` and link `tools/cli/dist/akasha.js` onto your `PATH` (or use `pnpm --filter @akasha/cli akasha <command>` while developing).
+
+| Command                           | What it does                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `akasha login [--url <address>]`  | Opens your browser for the passkey sign-in (OAuth with PKCE on a loopback address) and keeps the refresh token in the macOS Keychain. The default address is `https://akasha.dhyegocalota.com.br`; you pick the role on the sign-in page. |
+| `akasha whoami`                   | Calls `status` and prints the server version, your role and the counts.                                                                        |
+| `akasha logout`                   | Deletes the Keychain item. Revoke the connection from the app or with `revoke_connection` to cut the grant off on the server too.             |
+| `akasha export` / `akasha import` | Described below. They use the signed-in session and refresh it by themselves.                                                                  |
+| `akasha setup`                    | Installs the Claude Code plugin (or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
+
+The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain.
+
 ## Export your brain
 
 The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship and commitment, in a stable order. The first page also carries the total of each kind. Pages stay under about 512 KiB and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
 
-The `akasha export` command (`tools/cli`) calls it and writes a folder. Create an owner connection token, then run:
+The `akasha export` command (`tools/cli`) calls it and writes a folder. Sign in with `akasha login` (role owner), then run:
 
 ```
-AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha export --out ./brain
+akasha export --out ./brain
 ```
 
 | Output                                       | What it holds                                                                                                  |
@@ -103,7 +117,7 @@ AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --fi
 | `media/<sha256>`                             | With `--with-media`: each file attached to a source, verified against its hash                                 |
 | `manifest.json`                              | Record counts per kind and the size and sha256 of every other file                                            |
 
-The folder is written to a temporary sibling and renamed into place, so a failed export leaves nothing half written. Files are `600` and folders `700`. A non-empty destination is refused unless you pass `--force`, which replaces it. The export fails when the records received do not match the totals the server announced. An access token lasts 15 minutes; for a large brain, run the command again if it expires.
+The folder is written to a temporary sibling and renamed into place, so a failed export leaves nothing half written. Files are `600` and folders `700`. A non-empty destination is refused unless you pass `--force`, which replaces it. The export fails when the records received do not match the totals the server announced. A signed-in session refreshes the 15-minute access token by itself; with a bare `AKASHA_TOKEN`, run the command again if it expires.
 
 ## Import your notes
 
@@ -112,11 +126,11 @@ The folder is written to a temporary sibling and renamed into place, so a failed
 Write a plan with one JSON item per line, using `text` or `path` (a file beside the plan) and optional `mediaPaths: [{ path, mime }]`, then run:
 
 ```
-AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha import --plan ./plan.jsonl --dry-run
-AKASHA_URL=https://<your-server>/mcp AKASHA_TOKEN=<owner access token> pnpm --filter @akasha/cli akasha import --plan ./plan.jsonl --max-verify-usd 0.50
+akasha import --plan ./plan.jsonl --dry-run
+akasha import --plan ./plan.jsonl --max-verify-usd 0.50
 ```
 
-The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only), sends batches and records progress in `<plan>.state.json` (mode `600`). When the token expires it stops on the 401 and tells you to set a fresh `AKASHA_TOKEN` and run the same command again; it resumes where it stopped. Items the server refused are listed and retried on the next run.
+The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only), sends batches and records progress in `<plan>.state.json` (mode `600`). The signed-in session refreshes its own access token; with a bare `AKASHA_TOKEN` it stops on the 401 and you run the same command again with a fresh one. Either way it resumes where it stopped. Items the server refused are listed and retried on the next run.
 
 To restore from an export, run `akasha export --out ./brain --with-media` first and then `akasha import --from-export ./brain`. The replay creates missing boxes, uploads the media from `./brain/media` and is idempotent.
 
