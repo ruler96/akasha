@@ -10,6 +10,7 @@ const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
 const REMOTE_FLAG = '--remote';
 const ARGUMENT_SEPARATOR = '--';
+const PERSIST_TO_FLAG = '--persist-to';
 const VALUE_FLAGS = [LABEL_FLAG, OWNER_FLAG];
 const KNOWN_FLAGS = [...VALUE_FLAGS, REMOTE_FLAG];
 const OWNER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -65,9 +66,18 @@ export function inviteStatement({ tokenHash, label, ownerId, createdAt }: Invite
   return `INSERT INTO invites (token_hash, label, owner_id, created_at, expires_at) VALUES (${values.join(', ')})`;
 }
 
-export function wranglerExecuteArguments({ statement, isRemote }: { statement: string; isRemote: boolean }): string[] {
+export function wranglerExecuteArguments({
+  statement,
+  isRemote,
+  persistTo = null,
+}: {
+  statement: string;
+  isRemote: boolean;
+  persistTo?: string | null;
+}): string[] {
   const target = isRemote ? ['--remote', '--env', PRODUCTION_ENVIRONMENT] : ['--local'];
-  return ['exec', 'wrangler', 'd1', 'execute', DIRECTORY_BINDING, ...target, '--command', statement];
+  const persistence = persistTo === null ? [] : [PERSIST_TO_FLAG, persistTo];
+  return ['exec', 'wrangler', 'd1', 'execute', DIRECTORY_BINDING, ...target, ...persistence, '--command', statement];
 }
 
 export function publicOriginOf({ configuration, isRemote }: { configuration: string; isRemote: boolean }): string {

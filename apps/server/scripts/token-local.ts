@@ -17,6 +17,7 @@ const LOCAL_ADDRESS = '127.0.0.1';
 const PACKAGE_RUNNER = 'pnpm';
 const HEX_BYTE_WIDTH = 2;
 const ORIGIN_FLAG = '--origin';
+const PERSIST_TO_FLAG = '--persist-to';
 
 type VerifierPair = { verifier: string; challenge: string };
 
@@ -38,11 +39,17 @@ function readRole({ args }: { args: string[] }): AgentRole {
   return role;
 }
 
+function readFlagValue({ args, flag }: { args: string[]; flag: string }): string | null {
+  const index = args.indexOf(flag);
+  if (index === -1) return null;
+  const value = args[index + 1];
+  if (value === undefined) throw new Error(`${flag} needs a value`);
+  return value;
+}
+
 function readOrigin({ args }: { args: string[] }): string {
-  const index = args.indexOf(ORIGIN_FLAG);
-  if (index === -1) return DEFAULT_ORIGIN;
-  const origin = args[index + 1];
-  if (origin === undefined) throw new Error(`${ORIGIN_FLAG} needs a value`);
+  const origin = readFlagValue({ args, flag: ORIGIN_FLAG });
+  if (origin === null) return DEFAULT_ORIGIN;
   return origin;
 }
 
@@ -61,7 +68,15 @@ function hexOf({ bytes }: { bytes: Uint8Array }): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(HEX_BYTE_WIDTH, '0')).join('');
 }
 
-function createLocalOwner({ authenticator, ownerId }: { authenticator: SoftwareAuthenticator; ownerId: string }): void {
+function createLocalOwner({
+  authenticator,
+  ownerId,
+  persistTo,
+}: {
+  authenticator: SoftwareAuthenticator;
+  ownerId: string;
+  persistTo: string | null;
+}): void {
   const statement = ownerStatements({
     ownerId,
     displayName: LOCAL_DISPLAY_NAME,
@@ -69,7 +84,9 @@ function createLocalOwner({ authenticator, ownerId }: { authenticator: SoftwareA
     publicKeyHex: hexOf({ bytes: authenticator.publicKeyCose }),
     createdAt: new Date().toISOString(),
   });
-  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote: false }), { stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote: false, persistTo }), {
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
 }
 
 async function registerClient({ origin }: { origin: string }): Promise<string> {
@@ -135,10 +152,18 @@ async function requestAuthorizationCode({
   return code;
 }
 
-async function issueToken({ origin, role }: { origin: string; role: AgentRole }): Promise<IssuedToken> {
+async function issueToken({
+  origin,
+  role,
+  persistTo,
+}: {
+  origin: string;
+  role: AgentRole;
+  persistTo: string | null;
+}): Promise<IssuedToken> {
   const ownerId = crypto.randomUUID();
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
-  createLocalOwner({ authenticator, ownerId });
+  createLocalOwner({ authenticator, ownerId, persistTo });
   const resource = `${origin}${RESOURCE_ROUTE}`;
   const clientId = await registerClient({ origin });
   const { verifier, challenge } = await generateVerifierPair();
@@ -163,7 +188,8 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const role = readRole({ args });
   const origin = assertLocalOrigin({ origin: readOrigin({ args }) }).origin;
-  console.log(JSON.stringify(await issueToken({ origin, role }), null, 2));
+  const persistTo = readFlagValue({ args, flag: PERSIST_TO_FLAG });
+  console.log(JSON.stringify(await issueToken({ origin, role, persistTo }), null, 2));
 }
 
 main().catch((error: unknown) => {

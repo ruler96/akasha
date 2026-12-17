@@ -107,6 +107,21 @@ describe('invite wrangler call and link', () => {
     ]);
   });
 
+  it('passes the persistence directory to the local database when given', () => {
+    expect(wranglerExecuteArguments({ statement: 'SELECT 1', isRemote: false, persistTo: '/scratch/state' })).toEqual([
+      'exec',
+      'wrangler',
+      'd1',
+      'execute',
+      'DIRECTORY',
+      '--local',
+      '--persist-to',
+      '/scratch/state',
+      '--command',
+      'SELECT 1',
+    ]);
+  });
+
   it('reads the public origin of the chosen environment and builds the link', () => {
     expect(publicOriginOf({ configuration: CONFIGURATION, isRemote: false })).toBe('http://localhost:8787');
     expect(publicOriginOf({ configuration: CONFIGURATION, isRemote: true })).toBe('https://akasha.example.com');

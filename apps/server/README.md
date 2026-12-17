@@ -9,7 +9,7 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `pnpm --filter @akasha/server dev` | `wrangler dev --local` on http://localhost:8787 (set `TYPESAFE_API_KEY` with `--var TYPESAFE_API_KEY:<key>` or a gitignored `.dev.vars`) |
 | `pnpm --filter @akasha/server migrate` | applies the D1 directory migrations to the local database |
 | `pnpm --filter @akasha/server invite -- --label "Mom" [--owner <ownerId>] [--remote]` | creates an invite and prints its link |
-| `pnpm --filter @akasha/server token:local <role> [--origin <local url>]` | creates a local owner with a software passkey and prints an OAuth grant; refuses any non-local origin |
+| `pnpm --filter @akasha/server token:local <role> [--origin <local url>] [--persist-to <dir>]` | creates a local owner with a software passkey and prints an OAuth grant; refuses any non-local origin; `--persist-to` writes the owner into the local database of a server started with the same `--persist-to` directory |
 | `pnpm --filter @akasha/server test` | the Workers Vitest suite (real passkey crypto, Durable Objects, D1, KV) |
 | `pnpm --filter @akasha/server typecheck` | `tsc --noEmit` |
 
