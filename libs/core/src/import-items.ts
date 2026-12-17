@@ -1,8 +1,16 @@
 import { z } from 'zod';
-import { EXPORT_REFERENCE_PREFIX, IMPORT_BATCH_MAX_BYTES, IMPORT_BATCH_MAX_ITEMS, ISO_DATE_LENGTH } from './constants';
+import {
+  EXPORT_REFERENCE_PREFIX,
+  IMPORT_BATCH_MAX_BYTES,
+  IMPORT_BATCH_MAX_ITEMS,
+  ISO_DATE_LENGTH,
+  RESTORE_BATCH_MAX_RECORDS,
+} from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, type ExportRecord } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
+import type { RestoreRecord } from './restore-records';
+import { restoreOrdered } from './restore-statements';
 
 const nullableText = z.string().nullable();
 
@@ -230,12 +238,26 @@ export function importBatchBytes({ items }: { items: unknown[] }): number {
   return textEncoder.encode(JSON.stringify(items)).length;
 }
 
-export function importBatchesOf<Item>({ items }: { items: Item[] }): Item[][] {
+function batchesOf<Item>({ items, maxItems }: { items: Item[]; maxItems: number }): Item[][] {
   return items.reduce<Item[][]>((batches, item) => {
     const current = batches.at(-1);
     if (current === undefined) return [[item]];
-    const isFull = current.length >= IMPORT_BATCH_MAX_ITEMS || importBatchBytes({ items: [...current, item] }) > IMPORT_BATCH_MAX_BYTES;
+    const isFull = current.length >= maxItems || importBatchBytes({ items: [...current, item] }) > IMPORT_BATCH_MAX_BYTES;
     if (isFull) return [...batches, [item]];
     return [...batches.slice(0, -1), [...current, item]];
   }, []);
+}
+
+export function importBatchesOf<Item>({ items }: { items: Item[] }): Item[][] {
+  return batchesOf({ items, maxItems: IMPORT_BATCH_MAX_ITEMS });
+}
+
+export function restoreBatchesOf({
+  records,
+  maxRecords = RESTORE_BATCH_MAX_RECORDS,
+}: {
+  records: RestoreRecord[];
+  maxRecords?: number;
+}): RestoreRecord[][] {
+  return batchesOf({ items: restoreOrdered({ records }), maxItems: maxRecords });
 }

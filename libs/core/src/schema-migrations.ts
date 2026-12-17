@@ -1,7 +1,14 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
+import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
 
 // NB ADR 0008: the list is append-only; a schema change is a new entry, never an edit of an applied one.
-export const SCHEMA_MIGRATIONS: string[] = [GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, BOXES_SCHEMA_SQL, PROVENANCE_SCHEMA_SQL];
+export const SCHEMA_MIGRATIONS: string[] = [
+  GRAPH_SCHEMA_SQL,
+  SERVER_SCHEMA_SQL,
+  BOXES_SCHEMA_SQL,
+  PROVENANCE_SCHEMA_SQL,
+  RESTORE_SCHEMA_SQL,
+];

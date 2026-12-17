@@ -32,7 +32,7 @@ An owner has thousands of notes, files and photos elsewhere and needs them in ak
 
 ## Consequences
 
-- A replay from an export is lossless for sources, people, facts, dates, commitments, relationships and media. It does not carry entity kinds other than person, identity links, superseded history, the original `occurred_at` (it becomes `original_date`), and texts are stored as non-blank trimmed lines, so a hash can differ for texts with blank lines or leading spaces.
+- A replay of an export through `import_sources` is lossless for sources, people, facts, dates, commitments, relationships and media. It does not carry entity kinds other than person, identity links, superseded history, the original `occurred_at` (it becomes `original_date`), and texts are stored as non-blank trimmed lines, so a hash can differ for texts with blank lines or leading spaces. The amendment below replaces it as the way to restore.
 - `forget` deletes the link rows, not the R2 object; an unreferenced object stays until the owner removes it.
 - The cost estimate uses 3.5 characters per token, the core constant, which is more cautious than 4.
 - The binding needs the bucket created once by the owner before a deploy.
@@ -44,3 +44,14 @@ Tests: idempotency and supersede, the restricted-box spy (it fails when the guar
 ## Revisit when
 
 An owner needs object lifecycle (garbage collection of unreferenced media), files above 100 MiB, or media readable by a non-owner role.
+
+## Amendment 2026-12-17: restore is not an intake
+
+The consequence above that a replay cannot carry entity kinds, identity links, superseded history and `occurred_at` made an export unable to restore a brain, and the owner makes akasha the source of truth. A restore therefore stops going through `import_sources`.
+
+- The owner-only tool `restore_records` takes up to 200 exported records and 768 KiB per call, plus `isLastBatch`. It writes every column of every exported record kind verbatim: boxes (restriction, archive and names), sources with all versions, supersede links, queue state and text, evidence of every kind, entities with their kind, aliases, identity links, facts of every status with validity and supersession, relationships with label and validity, commitments with status, and the media pointers. It does not classify, apply the keyword floor, call Jev or write an intake audit row; it is a restore, not an intake.
+- It writes only into an empty brain: the first call is refused when the brain already has sources. Later calls are accepted while the restore session is open and the session closes on `isLastBatch`, so a finished brain refuses another restore.
+- Source ids are kept as exported, since they are random UUIDs that links outside akasha may hold. Integer ids (boxes, entities, evidence, facts, relationships, commitments) are remapped through `restore_map`, so references stay consistent across batches; the default boxes are updated in place by slug. A fact that points to a superseding fact sent in a later batch waits in `restore_pending`, and closing the restore with one still waiting is refused. Both tables and the session row are DO schema version 5 and are empty outside a restore.
+- A record is validated with a strict schema: an unknown field or enum value refuses the batch, so a new exported column cannot be dropped silently. A batch that points to a record not restored yet is refused whole. The search index is rebuilt for excerpts and facts.
+- `akasha import --from-export` orders records so that what is referenced comes first (box, source, entity, evidence, alias, identity link, fact, relationship, commitment, source media), sends them with `restore_records`, uploads the media in the export first and says how many media files the export lacked. `--plan` stays on `import_sources`.
+- Evidence: a Durable Object test seeds every record kind and field, exports, restores into a fresh brain and exports again; the records are equal after replacing only the remapped integer ids and their references by their order, and the exact list of those fields is asserted. The same test against the old replay path restores 49 of 71 records.

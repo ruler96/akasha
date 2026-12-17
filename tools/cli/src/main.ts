@@ -1,7 +1,16 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command } from './constants';
 import { parseCommandLine, runExport } from './export-command';
-import { parseImportCommandLine, planImport, prepareImport, runImport, statePathOf, type ImportReport } from './import-command';
+import {
+  ImportSourceKind,
+  parseImportCommandLine,
+  planImport,
+  prepareImport,
+  runImport,
+  statePathOf,
+  type ImportReport,
+} from './import-command';
+import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
 import packageDescriptor from '../package.json';
 
 const FAILURE_EXIT_CODE = 1;
@@ -25,6 +34,34 @@ function reportLines({ report }: { report: ImportReport }): string[] {
   ];
 }
 
+function restoreReportLines({ report }: { report: RestoreReport }): string[] {
+  const prefix = report.dryRun ? 'Dry run: ' : '';
+  return [
+    `${prefix}${report.records} records, ${report.batches} batches, ${report.alreadyDone} already done, ${report.mediaToUpload} media files to upload`,
+    ...(report.mediaMissing === 0
+      ? []
+      : [`${report.mediaMissing} media files are not in the export; the records point to them but the files stay missing`]),
+    ...(report.dryRun ? [] : [`restored ${report.restored} records`]),
+  ];
+}
+
+async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
+  const preparation = await readRestorePreparation({ directory });
+  const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
+  const { state, report } = await planRestore({ preparation, statePath, dryRun });
+  const finished = dryRun
+    ? report
+    : await runRestore({
+        ...(await openProcessSession()),
+        preparation,
+        state,
+        report,
+        statePath,
+        progress: (line) => process.stdout.write(`${line}\n`),
+      });
+  process.stdout.write(`${restoreReportLines({ report: finished }).join('\n')}\n`);
+}
+
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
   const { session, fetcher } = await openProcessSession();
@@ -35,7 +72,8 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: importArguments } = parseImportCommandLine({ argv });
   const { kind, path, dryRun, maxVerifyUsd } = importArguments;
-  const preparation = await prepareImport({ kind, path });
+  if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
+  const preparation = await prepareImport({ path });
   const statePath = statePathOf({ kind, path });
   const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
   const report = dryRun

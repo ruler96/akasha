@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { BOX_EXISTS_MESSAGE, ImportOutcome, Tool } from '@akasha/core';
+import { ImportOutcome, Tool } from '@akasha/core';
 import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
@@ -8,7 +8,7 @@ export type FakeImportServer = {
   fetcher: Fetcher;
   calls: FakeImportCall[];
   references: Map<string, string>;
-  boxes: Set<string>;
+  restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean }[];
   media: Map<string, { mime: string; size: number; authorization: string | null }>;
 };
 
@@ -27,7 +27,7 @@ function answer({ payload, isError = false }: { payload: unknown; isError?: bool
 export function createFakeImportServer({ expireAfterBatches = null }: { expireAfterBatches?: number | null }): FakeImportServer {
   const calls: FakeImportCall[] = [];
   const references = new Map<string, string>();
-  const boxes = new Set<string>();
+  const restoreBatches: FakeImportServer['restoreBatches'] = [];
   const media: FakeImportServer['media'] = new Map();
 
   function importItems({ items }: { items: FakeItem[] }): Response {
@@ -58,19 +58,20 @@ export function createFakeImportServer({ expireAfterBatches = null }: { expireAf
     const body = JSON.parse(String(init?.body)) as { params: { name: string; arguments: Record<string, unknown> } };
     const { name, arguments: toolArguments } = body.params;
     const items = Array.isArray(toolArguments.items) ? (toolArguments.items as FakeItem[]) : [];
-    calls.push({ name, itemCount: items.length });
+    const records = Array.isArray(toolArguments.records) ? (toolArguments.records as Record<string, unknown>[]) : [];
+    calls.push({ name, itemCount: items.length + records.length });
     if (name === Tool.ImportSources) {
       const importCalls = calls.filter((call) => call.name === Tool.ImportSources).length;
       if (expireAfterBatches !== null && importCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
       return importItems({ items });
     }
-    if (name === Tool.CreateBox) {
-      const slug = String(toolArguments.slug);
-      if (boxes.has(slug)) return answer({ payload: BOX_EXISTS_MESSAGE, isError: true });
-      boxes.add(slug);
-      return answer({ payload: { slug } });
+    if (name === Tool.RestoreRecords) {
+      const restoreCalls = calls.filter((call) => call.name === Tool.RestoreRecords).length;
+      if (expireAfterBatches !== null && restoreCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
+      restoreBatches.push({ records, isLastBatch: toolArguments.isLastBatch === true });
+      return answer({ payload: { restored: records.length, finished: toolArguments.isLastBatch === true } });
     }
     return answer({ payload: `Unknown tool ${name}`, isError: true });
   };
-  return { fetcher, calls, references, boxes, media };
+  return { fetcher, calls, references, restoreBatches, media };
 }

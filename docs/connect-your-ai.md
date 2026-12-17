@@ -79,6 +79,7 @@ Owner role only:
 | `archive_box`       | `slug`                                 | Stops new writes and hides the box from everyone but the owner                  |
 | `import_sources`    | `items` (1 to 50, at most 768 KiB) | Imports items with `externalReference`, `originalDate`, `box`, `title`, `text`, `model`, `sourceType`, optional `facts`, `relationships`, `verify`, `media` (sha256 list); per-item result |
 | `accept_facts`      | `sourceIds?` (at most 50), `externalReferencePrefix?`, `dryRun?` | Accepts the proposed facts and relationships of those sources in bulk, audited |
+| `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
 | `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
@@ -132,7 +133,7 @@ akasha import --plan ./plan.jsonl --max-verify-usd 0.50
 
 The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only), sends batches and records progress in `<plan>.state.json` (mode `600`). The signed-in session refreshes its own access token; with a bare `AKASHA_TOKEN` it stops on the 401 and you run the same command again with a fresh one. Either way it resumes where it stopped. Items the server refused are listed and retried on the next run.
 
-To restore from an export, run `akasha export --out ./brain --with-media` first and then `akasha import --from-export ./brain`. The replay creates missing boxes, uploads the media from `./brain/media` and is idempotent.
+To restore from an export, run `akasha export --out ./brain --with-media` first and then `akasha import --from-export ./brain` against an empty brain. The restore writes every record back as exported (box state, entity kinds, identity links, superseded versions, original and occurred dates, fact and relationship status and validity, commitments, media pointers), uploads the media from `./brain/media`, keeps a resume file and runs no classification, keyword floor or Jev. `restore_records` refuses a brain that already has sources, and a restore left open stays open until its last batch.
 
 ## Memory protocol block
 

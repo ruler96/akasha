@@ -1,0 +1,18 @@
+// NB ADR 0010: a restore keeps its session, the map from exported ids to new ids and the supersession links not yet resolvable only until the last batch.
+export const RESTORE_SCHEMA_SQL = `CREATE TABLE restore_session (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  started_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE restore_map (
+  kind TEXT NOT NULL,
+  old_id INTEGER NOT NULL,
+  new_id INTEGER NOT NULL,
+  PRIMARY KEY (kind, old_id)
+) STRICT;
+
+CREATE TABLE restore_pending (
+  fact_old_id INTEGER PRIMARY KEY,
+  target_old_id INTEGER NOT NULL
+) STRICT;
+`;

@@ -32,4 +32,5 @@ export enum Tool {
   ExportRecords = 'export_records',
   ImportSources = 'import_sources',
   AcceptFacts = 'accept_facts',
+  RestoreRecords = 'restore_records',
 }

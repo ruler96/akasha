@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
-import { access, readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { MEDIA_SHA256_PATTERN, replayOf, type ReplayBox } from '@akasha/core';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { MEDIA_SHA256_PATTERN } from '@akasha/core';
 import { z } from 'zod';
-import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY } from './constants';
+import { JSON_LINES_SEPARATOR } from './constants';
 import { describeMediaFile, type MediaFile } from './media-client';
-import { exportRecordSchema } from './records';
 
 export type PreparedItem = {
   item: Record<string, unknown>;
@@ -16,7 +15,7 @@ export type PreparedItem = {
   mediaFiles: MediaFile[];
 };
 
-export type Preparation = { items: PreparedItem[]; boxes: ReplayBox[] };
+export type Preparation = { items: PreparedItem[] };
 
 const mediaPathSchema = z.object({ path: z.string().min(1), mime: z.string().min(1) });
 const planLineSchema = z.looseObject({
@@ -83,40 +82,5 @@ export async function readPlan({ path }: { path: string }): Promise<Preparation>
       }
     }),
   );
-  return { items, boxes: [] };
-}
-
-async function assertPresent({ path }: { path: string }): Promise<void> {
-  try {
-    await access(path);
-  } catch {
-    throw new Error(`${path} is missing; export with --with-media to replay the media`);
-  }
-}
-
-export async function readExportReplay({ directory }: { directory: string }): Promise<Preparation> {
-  const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
-  const replay = replayOf({ records: lines.map((line) => exportRecordSchema.parse(JSON.parse(line))) });
-  const items = await Promise.all(
-    replay.items.map(async (replayItem): Promise<PreparedItem> => {
-      const mediaFiles = await Promise.all(
-        replayItem.media.map(async (sha256): Promise<MediaFile> => {
-          const entry = replay.media.find((candidate) => candidate.sha256 === sha256);
-          if (entry === undefined) throw new Error(`Media ${sha256} has no record in the export`);
-          const path = join(directory, MEDIA_DIRECTORY, sha256);
-          await assertPresent({ path });
-          return { sha256, mime: entry.mime, path };
-        }),
-      );
-      return {
-        item: { ...replayItem },
-        externalReference: replayItem.externalReference,
-        contentHash: contentHashOf({ text: replayItem.text }),
-        verify: false,
-        textLength: replayItem.text.length,
-        mediaFiles,
-      };
-    }),
-  );
-  return { items, boxes: replay.boxes };
+  return { items };
 }

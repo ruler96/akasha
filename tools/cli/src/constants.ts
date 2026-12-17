@@ -46,3 +46,4 @@ export const EXPORT_STATE_FILE = 'import.state.json';
 export const STATE_SEPARATOR = '#';
 export const STATE_INDENT = 2;
 export const JSON_LINES_SEPARATOR = '\n';
+export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';
