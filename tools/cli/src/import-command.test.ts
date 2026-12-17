@@ -85,7 +85,7 @@ async function executeImport({
   server: FakeImportServer;
   maxVerifyUsd?: number | null;
 }): Promise<ImportReport> {
-  const preparation = await prepareImport({ kind: ImportSourceKind.Plan, path: planPath });
+  const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd });
   return runImport({ session: SESSION, fetcher: server.fetcher, preparation, plan, statePath, progress: () => undefined });
@@ -140,16 +140,16 @@ describe('akasha import --plan', () => {
     await writeFile(join(workspace, 'page.md'), 'x');
     const both = lineOf({ reference: 'a', extra: { path: 'page.md' } });
     await writePlan({ lines: [lineOf({ reference: 'ok' }), both] });
-    await expect(prepareImport({ kind: ImportSourceKind.Plan, path: planPath })).rejects.toThrow('Plan line 2: give either text or path');
+    await expect(prepareImport({ path: planPath })).rejects.toThrow('Plan line 2: give either text or path');
     await writePlan({ lines: ['{"externalReference":"a"}'] });
-    await expect(prepareImport({ kind: ImportSourceKind.Plan, path: planPath })).rejects.toThrow('Plan line 1: give text or path');
+    await expect(prepareImport({ path: planPath })).rejects.toThrow('Plan line 1: give text or path');
     await writePlan({ lines: ['not json'] });
-    await expect(prepareImport({ kind: ImportSourceKind.Plan, path: planPath })).rejects.toThrow('Plan line 1');
+    await expect(prepareImport({ path: planPath })).rejects.toThrow('Plan line 1');
   });
 
   it('sends nothing on a dry run, writes no state and reports what it would do', async () => {
     await writePlan({ lines: [lineOf({ reference: 'a' }), lineOf({ reference: 'b' })] });
-    const preparation = await prepareImport({ kind: ImportSourceKind.Plan, path: planPath });
+    const preparation = await prepareImport({ path: planPath });
     const { report } = await planImport({
       preparation,
       statePath: statePathOf({ kind: ImportSourceKind.Plan, path: planPath }),
@@ -178,7 +178,7 @@ describe('akasha import --plan', () => {
     await expect(executeImport({ server, maxVerifyUsd: 0.04 })).rejects.toThrow('above --max-verify-usd 0.04; nothing was sent');
     expect(server.calls).toEqual([]);
     expect(await readdir(workspace)).toEqual(['plan.jsonl']);
-    const preparation = await prepareImport({ kind: ImportSourceKind.Plan, path: planPath });
+    const preparation = await prepareImport({ path: planPath });
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const { report } = await planImport({ preparation, statePath, dryRun: true, maxVerifyUsd: 0.05 });
     expect(report.estimatedVerifyUsd).toBeCloseTo(0.0432, 3);
@@ -265,33 +265,5 @@ describe('akasha import --from-export', () => {
   it('leaves the media alone when it is not asked for', async () => {
     const directory = await exportedDirectory({ withMedia: false });
     expect(await readdir(directory)).not.toContain('media');
-  });
-
-  it('replays the export records with their provenance, creates the custom boxes and uploads the media', async () => {
-    const directory = await exportedDirectory({ withMedia: true });
-    const preparation = await prepareImport({ kind: ImportSourceKind.Export, path: directory });
-    expect(preparation.items.map((prepared) => prepared.externalReference)).toEqual(['notion:roadmap', 'akasha-export:source-vault-0002']);
-    expect(preparation.items[0]?.item).toMatchObject({ originalDate: '2019-03-04', box: 'work-personal', media: [MEDIA_SHA] });
-    const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-    const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
-    const server = createFakeImportServer({});
-    const report = await runImport({ session: SESSION, fetcher: server.fetcher, preparation, plan, statePath, progress: () => undefined });
-    expect(report).toMatchObject({ created: 2, skipped: 0, failures: [] });
-    expect(server.boxes).toEqual(new Set(['vault']));
-    expect(server.media.has(MEDIA_SHA)).toBe(true);
-    const again = createFakeImportServer({});
-    const second = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
-    expect(
-      await runImport({ session: SESSION, fetcher: again.fetcher, preparation, plan: second, statePath, progress: () => undefined }),
-    ).toMatchObject({
-      alreadyDone: 2,
-      created: 0,
-    });
-    expect(again.calls).toEqual([]);
-  });
-
-  it('refuses a replay whose media was not downloaded and says how to fix it', async () => {
-    const directory = await exportedDirectory({ withMedia: false });
-    await expect(prepareImport({ kind: ImportSourceKind.Export, path: directory })).rejects.toThrow('export with --with-media');
   });
 });

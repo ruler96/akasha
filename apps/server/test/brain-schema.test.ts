@@ -100,6 +100,7 @@ const PREVIOUS_SHAPE_TABLES = [
   'sources',
   'boxes',
 ];
+const RESTORE_TABLES = ['restore_pending', 'restore_map', 'restore_session'];
 const LEGACY_SOURCES = [
   { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },
@@ -107,6 +108,7 @@ const LEGACY_SOURCES = [
 
 async function revertToPreviousShape({ storage }: { storage: DurableObjectStorage }): Promise<void> {
   PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
+  RESTORE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
   storage.sql.exec(GRAPH_SCHEMA_SQL);
   storage.sql.exec(SERVER_SCHEMA_SQL);
   storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_BEFORE_BOXES);
@@ -254,9 +256,12 @@ describe('migrating a brain of the previous version to boxes', () => {
     const result = await withBrain({
       owner: primaryOwner(),
       work: async (database, storage) => {
-        ['DROP INDEX sources_by_external_reference', 'DROP TABLE source_media', 'DROP TABLE media'].forEach((statement) =>
-          storage.sql.exec(statement),
-        );
+        [
+          ...RESTORE_TABLES.map((table) => `DROP TABLE ${table}`),
+          'DROP INDEX sources_by_external_reference',
+          'DROP TABLE source_media',
+          'DROP TABLE media',
+        ].forEach((statement) => storage.sql.exec(statement));
         ['original_date', 'external_reference', 'superseded_by'].forEach((column) =>
           storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
         );

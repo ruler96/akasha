@@ -1,10 +1,10 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { BOX_EXISTS_MESSAGE, defaultBoxSlug, importBatchesOf, ImportOutcome, Tool, type ReplayBox } from '@akasha/core';
+import { importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
 import { z } from 'zod';
 import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, STATE_FILE_SUFFIX } from './constants';
 import { estimateVerifyUsd } from './import-cost';
-import { readExportReplay, readPlan, type Preparation, type PreparedItem } from './import-plan';
+import { readPlan, type Preparation, type PreparedItem } from './import-plan';
 import { completionKey, loadState, saveState, type ImportState } from './import-state';
 import { uploadMedia, type MediaFile } from './media-client';
 import { callTool, type Fetcher } from './protocol-client';
@@ -44,7 +44,6 @@ const importAnswerSchema = z.object({
     }),
   ),
 });
-const boxAnswerSchema = z.looseObject({ slug: z.string() });
 const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, failures: [] };
 
 export function parseImportCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ImportArguments } {
@@ -77,9 +76,8 @@ export function statePathOf({ kind, path }: { kind: ImportSourceKind; path: stri
   return resolve(path, EXPORT_STATE_FILE);
 }
 
-export function prepareImport({ kind, path }: { kind: ImportSourceKind; path: string }): Promise<Preparation> {
-  if (kind === ImportSourceKind.Plan) return readPlan({ path });
-  return readExportReplay({ directory: path });
+export function prepareImport({ path }: { path: string }): Promise<Preparation> {
+  return readPlan({ path });
 }
 
 function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportState }): boolean {
@@ -89,30 +87,6 @@ function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportS
 function mediaToUpload({ items, state }: { items: PreparedItem[]; state: ImportState }): MediaFile[] {
   const files = items.flatMap((prepared) => prepared.mediaFiles).filter((file) => !state.uploadedMedia.includes(file.sha256));
   return [...new Map(files.map((file) => [file.sha256, file])).values()];
-}
-
-function isBoxToCreate({ box }: { box: ReplayBox }): boolean {
-  return box.slug !== defaultBoxSlug({ domain: box.domain, sensitivity: box.sensitivity });
-}
-
-async function createMissingBoxes({ session, fetcher, boxes }: { session: Session; fetcher: Fetcher; boxes: ReplayBox[] }): Promise<void> {
-  await boxes
-    .filter((box) => isBoxToCreate({ box }))
-    .reduce(async (previous, box) => {
-      await previous;
-      const toolArguments = {
-        slug: box.slug,
-        name: box.name,
-        domain: box.domain,
-        sensitivity: box.sensitivity,
-        restricted: box.restricted === 1,
-        ...(box.description === null ? {} : { description: box.description }),
-      };
-      await callTool({ session, fetcher, name: Tool.CreateBox, toolArguments, answer: boxAnswerSchema }).catch((error: unknown) => {
-        const isExisting = error instanceof Error && error.message === BOX_EXISTS_MESSAGE;
-        if (!isExisting) throw error;
-      });
-    }, Promise.resolve());
 }
 
 async function uploadAll({
@@ -238,8 +212,6 @@ export async function runImport({
   progress: (line: string) => void;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
-  const boxes = batches.length === 0 ? [] : preparation.boxes;
-  await createMissingBoxes({ session, fetcher, boxes });
   const uploaded = await uploadAll({ session, fetcher, files, state, statePath });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {

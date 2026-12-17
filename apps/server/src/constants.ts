@@ -65,3 +65,4 @@ export const SERVER_INSTRUCTIONS = MEMORY_PROTOCOL;
 export const ACCEPT_SOURCE_IDS_MAX_COUNT = 50;
 export const MEDIA_MIME_MAX_LENGTH = 255;
 export const MEDIA_MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
+export const SQL_PARAMETER_CHUNK_SIZE = 90;

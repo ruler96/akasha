@@ -31,3 +31,6 @@ export const MEDIA_MAX_BYTES = 100 * 1024 * 1024;
 export const MEDIA_SHA256_PATTERN = /^[0-9a-f]{64}$/;
 export const ISO_DATE_LENGTH = 10;
 export const BOX_EXISTS_MESSAGE = 'A box with this slug already exists';
+export const RESTORE_BATCH_MAX_RECORDS = 200;
+export const FACT_INDEX_SEPARATOR = ' ';
+export const PREDICATE_SEPARATOR_CHARACTER = '_';
