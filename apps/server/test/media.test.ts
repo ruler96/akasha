@@ -185,4 +185,32 @@ describe('media in R2', () => {
     const source = exported.records.find((record) => record.record === ExportRecordKind.Source && record.id === link?.sourceId);
     expect(source).toMatchObject({ externalReference: 'drive:whiteboard', originalDate: '2021-05-06', supersededBy: null });
   });
+
+  it('links the same media once when an item names it twice', async () => {
+    const owner = primaryOwner();
+    const token = await tokenOf({ owner });
+    const sha256 = shaOf({ bytes: BYTES });
+    await put({ token, sha256, bytes: BYTES });
+    const response = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: {
+        items: [
+          {
+            externalReference: 'drive:twice',
+            originalDate: '2021-05-06',
+            box: 'work-personal',
+            sourceType: MediaType.ChatScreenshot,
+            title: 'Twice',
+            text: 'The same capture attached two times',
+            model: 'importer-test',
+            media: [sha256, sha256],
+          },
+        ],
+      },
+    });
+    expect(toolError(response)).toBeNull();
+    expect((toolContent(response) as { counts: { created: number } }).counts.created).toBe(1);
+    expect(await queryBrain({ owner, sql: 'SELECT sha256 FROM source_media', params: [] })).toEqual([{ sha256 }]);
+  });
 });

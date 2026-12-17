@@ -38,7 +38,11 @@ export const importItemSchema = z.object({
     .array(relationshipSchema.extend({ status: reviewedStatusSchema.optional() }))
     .max(listMax)
     .default([]),
-  media: z.array(z.string().regex(MEDIA_SHA256_PATTERN)).max(IMPORT_MEDIA_MAX_COUNT).default([]),
+  media: z
+    .array(z.string().regex(MEDIA_SHA256_PATTERN))
+    .max(IMPORT_MEDIA_MAX_COUNT)
+    .default([])
+    .transform((hashes) => [...new Set(hashes)]),
 });
 
 export type ImportItem = z.infer<typeof importItemSchema>;

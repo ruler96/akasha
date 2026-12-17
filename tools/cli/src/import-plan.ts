@@ -56,7 +56,7 @@ async function prepareLine({ line, directory }: { line: PlanLine; directory: str
   const mediaFiles = await Promise.all(
     listOf({ items: mediaPaths }).map((file) => describeMediaFile({ path: resolve(directory, file.path), mime: file.mime })),
   );
-  const hashes = [...listOf({ items: media }), ...mediaFiles.map((file) => file.sha256)];
+  const hashes = [...new Set([...listOf({ items: media }), ...mediaFiles.map((file) => file.sha256)])];
   return {
     item: { ...fields, text, media: hashes },
     externalReference: line.externalReference,

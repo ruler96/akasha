@@ -136,6 +136,14 @@ describe('akasha import --plan', () => {
     expect(server.references.get('drive:page')).toBe(createHash('sha256').update('text kept in a file').digest('hex'));
   });
 
+  it('sends a file named twice in one item once', async () => {
+    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    const mediaPath = { path: 'receipt.png', mime: 'image/png' };
+    await writePlan({ lines: [lineOf({ reference: 'twice', extra: { mediaPaths: [mediaPath, mediaPath], media: [MEDIA_SHA] } })] });
+    const [prepared] = (await prepareImport({ path: planPath })).items;
+    expect(prepared?.item.media).toEqual([MEDIA_SHA]);
+  });
+
   it('refuses a line with both text and path, with neither, and with broken JSON, naming the line', async () => {
     await writeFile(join(workspace, 'page.md'), 'x');
     const both = lineOf({ reference: 'a', extra: { path: 'page.md' } });
