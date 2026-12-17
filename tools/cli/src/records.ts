@@ -29,6 +29,9 @@ const sourceSchema = z.looseObject({
   title: z.string(),
   occurredAt: nullableText,
   url: nullableText,
+  originalDate: nullableText,
+  externalReference: nullableText,
+  supersededBy: nullableText,
   text: nullableText,
 });
 
@@ -89,6 +92,14 @@ const commitmentSchema = z.looseObject({
   sourceId: z.string(),
 });
 
+const sourceMediaSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.SourceMedia),
+  sourceId: z.string(),
+  sha256: z.string(),
+  mime: z.string(),
+  size: z.number(),
+});
+
 export const exportRecordSchema = z.discriminatedUnion('record', [
   boxSchema,
   sourceSchema,
@@ -99,6 +110,7 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   factSchema,
   edgeSchema,
   commitmentSchema,
+  sourceMediaSchema,
 ]);
 
 export const exportPageSchema = z.object({

@@ -4,19 +4,18 @@ import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
 import { DIRECTORY_MODE, ExportFileName, FILE_MODE, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 import type { ExportFile } from './export-files';
+import { isMissingFile } from './file-errors';
 
 export type ManifestFile = { path: string; sha256: string; bytes: number };
 export type Manifest = { counts: Record<ExportRecordKind, number>; files: ManifestFile[] };
 
-const FILE_NOT_FOUND_CODE = 'ENOENT';
 const MANIFEST_INDENT = 2;
 
 async function isNonEmptyDirectory({ directory }: { directory: string }): Promise<boolean> {
   try {
     return (await readdir(directory)).length > 0;
   } catch (error) {
-    const isMissing = error instanceof Error && 'code' in error && error.code === FILE_NOT_FOUND_CODE;
-    if (isMissing) return false;
+    if (isMissingFile({ error })) return false;
     throw error;
   }
 }

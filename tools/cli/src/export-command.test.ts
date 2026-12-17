@@ -36,7 +36,7 @@ async function permissionsOf({ path }: { path: string }): Promise<number> {
 }
 
 async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
-  return runExport({ session: SESSION, fetcher: createFakeServer({}).fetcher, directory: target, force });
+  return runExport({ session: SESSION, fetcher: createFakeServer({}).fetcher, directory: target, force, withMedia: false });
 }
 
 describe('akasha export', () => {
@@ -111,7 +111,7 @@ describe('akasha export', () => {
 
   it('pages through the server with the bearer token and the cursor it was given', async () => {
     const server = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false });
+    await runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false });
     expect(server.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
     server.requests.forEach((request) => expect(request.authorization).toBe(`Bearer ${TOKEN}`));
   });
@@ -144,7 +144,9 @@ describe('akasha export', () => {
 
   it('leaves nothing behind when the server announces more records than it sends', async () => {
     const server = createFakeServer({ announced: [...FAKE_RECORDS, ...FAKE_RECORDS] });
-    await expect(runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false })).rejects.toThrow('incomplete');
+    await expect(
+      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false }),
+    ).rejects.toThrow('incomplete');
     expect(await readdir(workspace)).toEqual([]);
   });
 
@@ -153,12 +155,16 @@ describe('akasha export', () => {
       new Response(JSON.stringify({ result: { isError: true, content: [{ type: 'text', text: 'Invalid export cursor' }] } }), {
         headers: { 'content-type': 'application/json' },
       });
-    await expect(runExport({ session: SESSION, fetcher, directory: target, force: false })).rejects.toThrow('Invalid export cursor');
+    await expect(runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false })).rejects.toThrow(
+      'Invalid export cursor',
+    );
   });
 
   it('fails on a rejected token without echoing the body', async () => {
     const fetcher = async () => new Response('secret detail', { status: 401 });
-    await expect(runExport({ session: SESSION, fetcher, directory: target, force: false })).rejects.toThrow('Server answered 401');
+    await expect(runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false })).rejects.toThrow(
+      'Server answered 401',
+    );
   });
 });
 

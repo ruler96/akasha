@@ -1,5 +1,5 @@
 import { Domain, EntityKind, ExportRecordKind, MediaType, RelationKind, Sensitivity } from '@akasha/core';
-import type { Fetcher } from './export-client';
+import type { Fetcher } from './protocol-client';
 import type { ExportedRecord } from './records';
 
 export const TOKEN = 'test-token';
@@ -44,6 +44,10 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     title: 'Roadmap review: Q1',
     occurredAt: '2026-11-30',
     url: null,
+    originalDate: '2019-03-04',
+    externalReference: 'notion:roadmap',
+    supersededBy: null,
+    intakeModel: 'claude-app',
     text: 'Marta Dias leads the roadmap review.',
   },
   {
@@ -59,14 +63,26 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     title: 'Vault memo',
     occurredAt: null,
     url: 'https://example.com/memo',
+    originalDate: null,
+    externalReference: null,
+    supersededBy: null,
+    intakeModel: 'claude-app',
     text: null,
   },
-  { record: ExportRecordKind.Evidence, id: 1, sourceId: 'source-roadmap-0001' },
+  {
+    record: ExportRecordKind.Evidence,
+    id: 1,
+    sourceId: 'source-roadmap-0001',
+    evidenceKind: 'excerpt',
+    quote: 'Marta Dias leads the roadmap review.',
+    isoDate: null,
+  },
   {
     record: ExportRecordKind.Entity,
     id: 10,
     canonicalName: 'Marta Dias',
     entityKind: EntityKind.Person,
+    originSourceId: 'source-roadmap-0001',
     domain: Domain.Work,
     sensitivity: Sensitivity.Personal,
     boxId: 1,
@@ -76,6 +92,7 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     id: 11,
     canonicalName: 'Paulo Reis',
     entityKind: EntityKind.Person,
+    originSourceId: 'source-roadmap-0001',
     domain: Domain.Work,
     sensitivity: Sensitivity.Personal,
     boxId: 1,
@@ -117,6 +134,7 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     validTo: null,
     confidence: 0.8,
     status: 'proposed',
+    evidence: 'Paulo works with Marta',
     sourceId: 'source-roadmap-0001',
   },
   {
@@ -141,12 +159,17 @@ export type FakeServer = { fetcher: Fetcher; requests: { authorization: string |
 export function createFakeServer({
   records = FAKE_RECORDS,
   announced = records,
+  media = {},
 }: {
   records?: ExportedRecord[];
   announced?: ExportedRecord[];
+  media?: Record<string, string>;
 }): FakeServer {
   const requests: FakeServer['requests'] = [];
-  const fetcher: Fetcher = async (_input, init) => {
+  const fetcher: Fetcher = async (input, init) => {
+    const mediaMatch = /\/media\/([0-9a-f]{64})$/.exec(String(input));
+    const served = mediaMatch === null || mediaMatch[1] === undefined ? undefined : media[mediaMatch[1]];
+    if (mediaMatch !== null) return served === undefined ? new Response('missing', { status: 404 }) : new Response(served);
     const headers = new Headers(init?.headers);
     const body = JSON.parse(String(init?.body)) as { params: { arguments: { cursor?: string } } };
     const cursor = body.params.arguments.cursor === undefined ? null : body.params.arguments.cursor;

@@ -5,6 +5,7 @@ export enum EnvironmentVariable {
 
 export enum Command {
   Export = 'export',
+  Import = 'import',
 }
 
 export enum ExportFileName {
@@ -27,4 +28,15 @@ export const EVENT_DATA_PREFIX = 'data: ';
 export const SLUG_SEPARATOR = '-';
 export const NO_END_DATE_LABEL = 'present';
 export const LINE_SEPARATOR = '\n';
-export const USAGE = 'usage: akasha export --out <directory> [--force]';
+export const HTTP_UNAUTHORIZED = 401;
+export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
+export const IMPORT_USAGE =
+  'usage: akasha import (--plan <plan.jsonl> | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
+export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}`;
+export const MEDIA_DIRECTORY = 'media';
+export const MEDIA_ROUTE_SEGMENT = 'media';
+export const STATE_FILE_SUFFIX = '.state.json';
+export const EXPORT_STATE_FILE = 'import.state.json';
+export const STATE_SEPARATOR = '#';
+export const STATE_INDENT = 2;
+export const JSON_LINES_SEPARATOR = '\n';

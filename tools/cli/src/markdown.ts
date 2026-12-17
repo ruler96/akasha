@@ -74,6 +74,8 @@ export function renderSourceDocument({
       content_hash: source.contentHash,
       ingested_at: source.ingestedAt,
       occurred_at: source.occurredAt,
+      original_date: source.originalDate,
+      external_reference: source.externalReference,
       media_type: source.mediaType,
       url: source.url,
       domain: source.domain,

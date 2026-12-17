@@ -1,0 +1,58 @@
+import { z } from 'zod';
+import { EVENT_DATA_PREFIX, EVENT_STREAM_TYPE, HTTP_UNAUTHORIZED, LINE_SEPARATOR, MCP_ACCEPT_HEADER } from './constants';
+import type { Session } from './session';
+
+export type Fetcher = typeof fetch;
+
+export class AuthenticationExpiredError extends Error {
+  constructor() {
+    super(
+      `Server answered ${HTTP_UNAUTHORIZED}: the token was rejected or has expired; set a fresh AKASHA_TOKEN and run the same command again`,
+    );
+  }
+}
+
+const protocolResponseSchema = z.object({
+  result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })).min(1) }),
+});
+
+export function assertAnswered({ response }: { response: Response }): void {
+  if (response.status === HTTP_UNAUTHORIZED) throw new AuthenticationExpiredError();
+  if (!response.ok) throw new Error(`Server answered ${response.status}`);
+}
+
+async function protocolBodyOf({ response }: { response: Response }): Promise<unknown> {
+  const text = await response.text();
+  const contentType = response.headers.get('content-type');
+  const isEventStream = contentType !== null && contentType.includes(EVENT_STREAM_TYPE);
+  if (!isEventStream) return JSON.parse(text);
+  const dataLine = text.split(LINE_SEPARATOR).find((line) => line.startsWith(EVENT_DATA_PREFIX));
+  if (dataLine === undefined) throw new Error('Server answered with an event stream without data');
+  return JSON.parse(dataLine.slice(EVENT_DATA_PREFIX.length));
+}
+
+export async function callTool<Schema extends z.ZodType>({
+  session,
+  fetcher,
+  name,
+  toolArguments,
+  answer,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  name: string;
+  toolArguments: Record<string, unknown>;
+  answer: Schema;
+}): Promise<z.infer<Schema>> {
+  const response = await fetcher(session.serverUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
+  });
+  assertAnswered({ response });
+  const { result } = protocolResponseSchema.parse(await protocolBodyOf({ response }));
+  const [first] = result.content;
+  if (first === undefined) throw new Error('Server answered without content');
+  if (result.isError === true) throw new Error(first.text);
+  return answer.parse(JSON.parse(first.text));
+}
