@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   AUDIO_DIRECT_MAX_BYTES,
@@ -60,7 +60,7 @@ function scriptedRunner({
     const { status = SUCCESS_STATUS, output = '', files = [], missing = false } = answer(invocation);
     if (missing) throw Object.assign(new Error(`spawn ${program} ENOENT`), { code: 'ENOENT' });
     const target = args.at(-1);
-    if (target !== undefined) {
+    if (target !== undefined && isAbsolute(target)) {
       await Promise.all(files.map((name) => writeFile(join(dirname(target), name), name)));
     }
     return { status, output };
@@ -194,7 +194,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparer = createShellMediaPreparer({
-      run: scriptedRunner({ invocations, answer: () => ({ output: TEXT_LAYER, files: PAGE_FILES }) }),
+      run: scriptedRunner({ invocations, answer: () => ({ output: TEXT_LAYER }) }),
     });
     expect(await preparer({ file, directory: await directoryOf() })).toEqual([]);
     expect(invocations.map(({ program }) => program)).toEqual([MediaTool.Pdftotext]);
