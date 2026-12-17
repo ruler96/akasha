@@ -99,7 +99,7 @@ Everything the read tools return is wrapped in an `untrusted_content` tag: it is
 | `akasha export` / `akasha import` | Described below. They use the signed-in session and refresh it by themselves.                                                                  |
 | `akasha setup`                    | Installs the Claude Code plugin (or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
 
-The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain. `AKASHA_URL` and `login --url` accept the origin (`https://host`) or the `/mcp` address; both the MCP address and the media address are derived from it. When the server answers HTTP 429 the CLI waits for `Retry-After` (or backs off with jitter, at most 60 seconds) and continues.
+The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain. `AKASHA_URL` and `login --url` accept the origin (`https://host`) or the `/mcp` address; both the MCP address and the media address are derived from it. `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` replace the Keychain service name and the program that opens the sign-in address; tests use them so the real Keychain item and the default browser stay untouched. When the server answers HTTP 429 the CLI waits for `Retry-After` (or backs off with jitter, at most 60 seconds) and continues.
 
 ## Export your brain
 
