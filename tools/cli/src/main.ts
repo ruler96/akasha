@@ -100,9 +100,16 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
 }
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { boxSlug, dryRun } = parseVerifyCommandLine({ argv });
+  const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
   const { session, fetcher } = await openProcessSession();
-  const report = await runVerify({ session, fetcher, boxSlug, dryRun, progress: (line) => process.stdout.write(`${line}\n`) });
+  const report = await runVerify({
+    session,
+    fetcher,
+    boxSlug,
+    dryRun,
+    includeUnrecorded,
+    progress: (line) => process.stdout.write(`${line}\n`),
+  });
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
 

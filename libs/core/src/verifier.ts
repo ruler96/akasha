@@ -1,10 +1,14 @@
 import { CHARACTERS_PER_TOKEN, VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
-import { buildJevBody, decideByJev, type JevDecision } from './jev';
+import { buildJevBody, decideByJev, type JevBody, type JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
 import { SENSITIVITY_ORDER } from './policy';
-import { jevCostUsd, runJev, TypeSafeStatusError } from './typesafe';
+import { estimateJevCostUsd, jevCostUsd, runJev, TypeSafeStatusError } from './typesafe';
+
+function verifierBodyOf({ text, language }: { text: string; language: JevLanguage }): JevBody {
+  return buildJevBody({ text: text.slice(0, VERIFIER_CHARACTER_LIMIT), language });
+}
 
 export async function verifyWithJev({
   text,
@@ -19,7 +23,7 @@ export async function verifyWithJev({
 }): Promise<JevDecision | null> {
   if (key === null) return null;
   try {
-    const body = buildJevBody({ text: text.slice(0, VERIFIER_CHARACTER_LIMIT), language });
+    const body = verifierBodyOf({ text, language });
     const { answers } = await runJev({ body, key, fetcher });
     return decideByJev({ answers });
   } catch (error) {
@@ -56,4 +60,8 @@ export function verificationCostUsd({ textLengths }: { textLengths: number[] }):
     .map((length) => Math.ceil(Math.min(length, VERIFIER_CHARACTER_LIMIT) / CHARACTERS_PER_TOKEN))
     .reduce((sum, tokens) => sum + tokens, 0);
   return jevCostUsd({ inputTokens });
+}
+
+export function verificationRequestCostUsd({ texts, language }: { texts: string[]; language: JevLanguage }): number {
+  return texts.map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, language }) })).reduce((sum, cost) => sum + cost, 0);
 }

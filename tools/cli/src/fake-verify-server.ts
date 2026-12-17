@@ -1,6 +1,6 @@
 import type { Fetcher } from './protocol-client';
 
-export type FakeVerifyRequest = { boxSlug: string; dryRun: boolean; cursor: string | null; maxSources: number };
+export type FakeVerifyRequest = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean; cursor: string | null; maxSources: number };
 
 export type FakeVerifyServer = { fetcher: Fetcher; requests: FakeVerifyRequest[] };
 
@@ -22,10 +22,11 @@ export function createFakeVerifyServer({
     answered += 1;
     if (answered <= rateLimitedCalls) return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: { 'retry-after': '1' } });
     const { params } = JSON.parse(String(init?.body)) as { params: { arguments: Record<string, unknown> } };
-    const { boxSlug, dryRun, cursor, maxSources } = params.arguments;
+    const { boxSlug, dryRun, includeUnrecorded, cursor, maxSources } = params.arguments;
     requests.push({
       boxSlug: String(boxSlug),
       dryRun: dryRun === true,
+      includeUnrecorded: includeUnrecorded === true,
       cursor: typeof cursor === 'string' ? cursor : null,
       maxSources: Number(maxSources),
     });

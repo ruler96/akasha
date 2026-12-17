@@ -70,3 +70,5 @@ export const SQL_PARAMETER_CHUNK_SIZE = 90;
 
 export const OWNER_SELECTION_LIMITED_MESSAGE =
   'This connection is limited to some boxes; use an unrestricted owner connection for account-wide tools';
+export const VERIFICATION_RUNNING_MESSAGE = 'Verification already running; wait for it to finish';
+export const VERIFICATION_RATE_LIMITED_MESSAGE = 'Verification rate limit reached; try again in a minute';

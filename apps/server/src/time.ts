@@ -7,3 +7,7 @@ export function todayIsoDate(): string {
 export function nowInstant(): string {
   return new Date().toISOString();
 }
+
+export function instantBefore({ milliseconds }: { milliseconds: number }): string {
+  return new Date(Date.now() - milliseconds).toISOString();
+}

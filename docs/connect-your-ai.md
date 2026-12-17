@@ -81,7 +81,7 @@ Owner role only:
 | `archive_box`       | `slug`                                 | Stops new writes and hides the box from everyone but the owner                  |
 | `import_sources`    | `items` (1 to 50, at most 768 KiB) | Imports items with `externalReference`, `originalDate`, `box`, `title`, `text`, `model`, `sourceType`, optional `facts`, `relationships`, `verify`, `media` (sha256 list); per-item result |
 | `accept_facts`      | `sourceIds?` (at most 50), `externalReferencePrefix?`, `dryRun?` | Accepts the proposed facts and relationships of those sources in bulk, audited |
-| `verify_sources`    | `maxSources` (1 to 20), `boxSlug?`, `sourceIds?`, `cursor?`, `dryRun?` | Runs Jev on stored sources not verified yet, in id order; answers `nextCursor` while more remain; with `dryRun` only counts and estimates the cost |
+| `verify_sources`    | `maxSources` (1 to 20), `boxSlug?`, `sourceIds?`, `cursor?`, `dryRun?`, `includeUnrecorded?` | Runs Jev on the stored text of sources whose verification was requested at intake and is not done, in id order (`includeUnrecorded` also takes sources stored before requests were recorded); one run at a time per owner and at most 40 sources a minute; answers `nextCursor` while more remain; with `dryRun` only counts and estimates the cost |
 | `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
 | `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
 
@@ -138,14 +138,14 @@ Add `--boxes ./boxes.json` (an array of `{ slug, name, domain, sensitivity, rest
 
 The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only; files above 100 MiB, up to 5 GiB, go in parts of 50 MiB through `/mcp/media/<sha256>/uploads` and resume from the parts already stored), sends batches and records progress in `<plan>.state.json` (mode `600`). The signed-in session refreshes its own access token; with a bare `AKASHA_TOKEN` it stops on the 401 and you run the same command again with a fresh one. Either way it resumes where it stopped. Items the server refused are listed and retried on the next run.
 
-To verify sources that were stored without verification (for example the restricted boxes, which used to be skipped), run:
+To verify sources whose verification was requested at intake but not answered, run:
 
 ```
 akasha verify --box work-vault --dry-run
 akasha verify --box work-vault
 ```
 
-The dry run sends nothing and prints how many sources are left and the estimated cost. The real run calls `verify_sources` page by page until nothing is left, waits out HTTP 429, and can be run again: verified sources are not sent twice. A source Jev could not answer for stays unverified and is counted as unavailable.
+Sources stored before requests were recorded (a brain imported before ADR 0013, for example the restricted boxes, which used to be skipped) carry no record: add `--include-unrecorded` to verify them too, and read the dry-run cost first. The dry run sends nothing and prints how many sources are left and the estimated cost. The real run calls `verify_sources` page by page until nothing is left, waits out HTTP 429, and can be run again: verified sources are not sent twice. A source Jev could not answer for stays unverified and is counted as unavailable.
 
 To restore from an export, run `akasha export --out ./brain --with-media` first and then `akasha import --from-export ./brain` against an empty brain. The restore writes every record back as exported (box state, entity kinds, identity links, superseded versions, original and occurred dates, fact and relationship status and validity, commitments, media pointers), uploads the media from `./brain/media`, keeps a resume file and runs no classification, keyword floor or Jev. `restore_records` refuses a brain that already has sources, and a restore left open stays open until its last batch.
 

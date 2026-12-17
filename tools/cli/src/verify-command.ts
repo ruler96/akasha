@@ -5,7 +5,7 @@ import { Command, VERIFY_USAGE } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
-export type VerifyArguments = { boxSlug: string; dryRun: boolean };
+export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
 
 export type VerifyReport = { pages: number; sources: number; verified: number; unavailable: number; estimatedUsd: number };
 
@@ -22,9 +22,13 @@ const EMPTY_REPORT: VerifyReport = { pages: 0, sources: 0, verified: 0, unavaila
 export function parseVerifyCommandLine({ argv }: { argv: string[] }): VerifyArguments {
   const [command, ...rest] = argv;
   if (command !== Command.Verify) throw new Error(VERIFY_USAGE);
-  const { values } = parseArgs({ args: rest, options: { box: { type: 'string' }, 'dry-run': { type: 'boolean' } }, strict: true });
+  const { values } = parseArgs({
+    args: rest,
+    options: { box: { type: 'string' }, 'dry-run': { type: 'boolean' }, 'include-unrecorded': { type: 'boolean' } },
+    strict: true,
+  });
   if (values.box === undefined) throw new Error(VERIFY_USAGE);
-  return { boxSlug: values.box, dryRun: values['dry-run'] === true };
+  return { boxSlug: values.box, dryRun: values['dry-run'] === true, includeUnrecorded: values['include-unrecorded'] === true };
 }
 
 export async function runVerify({
@@ -32,16 +36,24 @@ export async function runVerify({
   fetcher,
   boxSlug,
   dryRun,
+  includeUnrecorded,
   progress,
 }: {
   session: Session;
   fetcher: Fetcher;
   boxSlug: string;
   dryRun: boolean;
+  includeUnrecorded: boolean;
   progress: (line: string) => void;
 }): Promise<VerifyReport> {
   const step = async ({ cursor, report }: { cursor: string | null; report: VerifyReport }): Promise<VerifyReport> => {
-    const toolArguments = { boxSlug, dryRun, maxSources: VERIFY_SOURCES_MAX_COUNT, ...(cursor === null ? {} : { cursor }) };
+    const toolArguments = {
+      boxSlug,
+      dryRun,
+      includeUnrecorded,
+      maxSources: VERIFY_SOURCES_MAX_COUNT,
+      ...(cursor === null ? {} : { cursor }),
+    };
     const page = await callTool({ session, fetcher, name: Tool.VerifySources, toolArguments, answer: verifyPageSchema });
     const next: VerifyReport = {
       pages: report.pages + 1,
