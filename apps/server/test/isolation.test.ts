@@ -220,6 +220,13 @@ describe('routing refuses owners that are suspended or gone', () => {
     ).toBeNull();
     expect(
       await openBrain({ env, helpers: oauthHelpers(), props: { ownerId: primaryOwner().ownerId, role, clientId: 'client' } }),
+    ).toBeNull();
+    expect(
+      await openBrain({
+        env,
+        helpers: oauthHelpers(),
+        props: { ownerId: primaryOwner().ownerId, role, clientId: 'client', signedInAt: new Date().toISOString() },
+      }),
     ).not.toBeNull();
   });
 });

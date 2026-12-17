@@ -25,10 +25,12 @@ export async function openBrain({
 }): Promise<OpenBrain | null> {
   const parsed = propsSchema.safeParse(props);
   if (!parsed.success) return null;
-  const { ownerId, role, clientId } = parsed.data;
+  const { ownerId, role, clientId, signedInAt } = parsed.data;
   const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
   if (owner === null) return null;
   if (owner.suspendedAt !== null) return null;
+  const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
+  if (isSignedInBeforeCutOff) return null;
   const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: env.DIRECTORY, helpers }) : null;
   return { brain: env.BRAIN.get(env.BRAIN.idFromName(ownerId)), grant: { role, clientId }, ownerId, account };
 }

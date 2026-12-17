@@ -20,7 +20,6 @@ import { readJsonBody } from './request-body';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
-import { nowInstant } from './time';
 import type { TokenProps } from './token-props';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
@@ -178,15 +177,14 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
   if (isOtherOwnerHandle) return refusal();
   const counter = await verifyAuthentication({ env, response: body.response, expectedChallenge: challenge, passkey });
   if (counter === null) return refusal();
-  const isRecorded = await recordPasskeyUse({
+  const signedInAt = await recordPasskeyUse({
     directory: env.DIRECTORY,
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
-    at: nowInstant(),
   });
-  if (!isRecorded) return refusal();
-  const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId };
+  if (signedInAt === null) return refusal();
+  const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await helpers.completeAuthorization({
     request: authRequest,
     userId: props.ownerId,

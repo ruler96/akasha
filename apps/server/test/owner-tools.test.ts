@@ -5,7 +5,18 @@ import { describe, expect, it } from 'vitest';
 import { AccountCapability, PasskeyRevocation } from '../src/account-capability';
 import { CREDENTIAL_ID_PREFIX_LENGTH, RESOURCE_ROUTE } from '../src/constants';
 import { createAuthorizationOptions } from '../src';
-import { callProtocol, callTool, type IssuedToken, listTools, obtainToken, refreshToken, toolContent, toolError, toolText } from './client';
+import {
+  callProtocol,
+  callTool,
+  type IssuedToken,
+  listTools,
+  oauthHelpers,
+  obtainToken,
+  refreshToken,
+  toolContent,
+  toolError,
+  toolText,
+} from './client';
 import { queryBrain } from './brain';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
@@ -306,6 +317,40 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       lateSessions.map(async (late) => (await callProtocol({ token: late.access_token, method: 'tools/list', params: {} })).status),
     );
     expect(statuses).toEqual([401]);
+  });
+
+  it('cuts off every session signed in before the revocation even when the grant list lags', async () => {
+    const existing = await createOwner();
+    const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
+    const { owner: added } = await enroll({ token, flaws: {} });
+    const before = await obtainToken({ owner: added, role: AgentRole.Owner });
+    const origin = new URL(env.PUBLIC_ORIGIN).origin;
+    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
+    const laggingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
+      listUserGrants: async () => ({ items: [], cursor: undefined }),
+    });
+    const account = new AccountCapability({ ownerId: existing.ownerId, directory: env.DIRECTORY, helpers: laggingHelpers });
+    const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
+    expect((await callProtocol({ token: before.access_token, method: 'tools/list', params: {} })).status).toBe(401);
+    const refreshed = await refreshToken({ clientId: before.clientId, refreshToken: before.refresh_token });
+    const { access_token: refreshedAccess } = await refreshed.json<{ access_token: string }>();
+    expect((await callProtocol({ token: refreshedAccess, method: 'tools/list', params: {} })).status).toBe(401);
+    const after = await obtainToken({ owner: existing, role: AgentRole.Owner });
+    expect((await callProtocol({ token: after.access_token, method: 'tools/list', params: {} })).status).toBe(200);
+  });
+
+  it('leaves sessions alone when the last passkey is refused', async () => {
+    const owner = await createOwner();
+    const session = await obtainToken({ owner, role: AgentRole.Mentor });
+    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers: oauthHelpers() });
+    const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
+    expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
+    const row = await env.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
+      .bind(owner.ownerId)
+      .first<{ sessions_valid_after: string | null }>();
+    expect(row).toEqual({ sessions_valid_after: null });
+    expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 
   it('revokes no grant when the passkey is the last one', async () => {

@@ -2,7 +2,8 @@ CREATE TABLE IF NOT EXISTS owners (
   id TEXT PRIMARY KEY,
   display_name TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  suspended_at TEXT
+  suspended_at TEXT,
+  sessions_valid_after TEXT
 );
 
 CREATE TABLE IF NOT EXISTS passkeys (

@@ -1,6 +1,6 @@
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
 
-export type OwnerRecord = { id: string; displayName: string; suspendedAt: string | null };
+export type OwnerRecord = { id: string; displayName: string; suspendedAt: string | null; sessionsValidAfter: string | null };
 
 export type PasskeyRecord = {
   credentialId: string;
@@ -15,7 +15,7 @@ export type PasskeySummary = { credentialId: string; createdAt: string; lastUsed
 
 export type InviteRecord = { tokenHash: string; label: string; ownerId: string | null };
 
-type OwnerRow = { id: string; display_name: string; suspended_at: string | null };
+type OwnerRow = { id: string; display_name: string; suspended_at: string | null; sessions_valid_after: string | null };
 
 type PasskeyRow = {
   credential_id: string;
@@ -37,13 +37,14 @@ export type NewPasskey = {
   transports: AuthenticatorTransport[];
 };
 
-const OWNER_COLUMNS = 'id, display_name, suspended_at';
+const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after';
+const DATABASE_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const SINGLE_CHANGE = 1;
 
 export async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
   const row = await directory.prepare(`SELECT ${OWNER_COLUMNS} FROM owners WHERE id = ?`).bind(ownerId).first<OwnerRow>();
   if (row === null) return null;
-  return { id: row.id, displayName: row.display_name, suspendedAt: row.suspended_at };
+  return { id: row.id, displayName: row.display_name, suspendedAt: row.suspended_at, sessionsValidAfter: row.sessions_valid_after };
 }
 
 export async function findPasskey({
@@ -88,11 +89,18 @@ export async function deletePasskey({
   ownerId: string;
   credentialId: string;
 }): Promise<boolean> {
-  const result = await directory
-    .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
-    .bind(credentialId, ownerId, ownerId)
-    .run();
-  return result.meta.changes === SINGLE_CHANGE;
+  const results = await directory.batch([
+    directory
+      .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
+      .bind(credentialId, ownerId, ownerId),
+    directory
+      .prepare(
+        `UPDATE owners SET sessions_valid_after = ${DATABASE_NOW} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ?)`,
+      )
+      .bind(ownerId, credentialId),
+  ]);
+  const deletion = results[0];
+  return deletion !== undefined && deletion.meta.changes === SINGLE_CHANGE;
 }
 
 export async function recordPasskeyUse({
@@ -100,19 +108,20 @@ export async function recordPasskeyUse({
   credentialId,
   previousCounter,
   counter,
-  at,
 }: {
   directory: D1Database;
   credentialId: string;
   previousCounter: number;
   counter: number;
-  at: string;
-}): Promise<boolean> {
-  const result = await directory
-    .prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE credential_id = ? AND counter = ?')
-    .bind(counter, at, credentialId, previousCounter)
-    .run();
-  return result.meta.changes === SINGLE_CHANGE;
+}): Promise<string | null> {
+  const row = await directory
+    .prepare(
+      `UPDATE passkeys SET counter = ?, last_used_at = ${DATABASE_NOW} WHERE credential_id = ? AND counter = ? RETURNING last_used_at`,
+    )
+    .bind(counter, credentialId, previousCounter)
+    .first<{ last_used_at: string }>();
+  if (row === null) return null;
+  return row.last_used_at;
 }
 
 export async function findOpenInvite({
