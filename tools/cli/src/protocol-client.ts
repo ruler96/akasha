@@ -35,7 +35,7 @@ export function assertAnswered({ response }: { response: Response }): void {
   if (!response.ok) throw new Error(`Server answered ${response.status}`);
 }
 
-async function protocolBodyOf({ response }: { response: Response }): Promise<unknown> {
+export async function protocolBodyOf({ response }: { response: Response }): Promise<unknown> {
   const text = await response.text();
   const contentType = response.headers.get('content-type');
   const isEventStream = contentType !== null && contentType.includes(EVENT_STREAM_TYPE);
