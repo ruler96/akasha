@@ -19,14 +19,33 @@ Probes on the owner's Cloudflare account with synthetic files (a screenshot with
 | PNG screenshot | vision chat, `image_url` data URL, pt-BR prompt | Verbatim transcription of every line, without the accents the image lacks; about 13 s, reasoning tokens billed |
 | WAV 16 kHz mono, speech | Whisper large v3 turbo, base64 `audio`, `language: 'pt'` | Exact transcript with segments, about 2.8 s for 6 s of audio |
 
-Not probed: maximum payload sizes for each model, accepted containers beyond WAV, and quota behaviour under load. The limits in code are conservative choices, not probed values.
+Size probe (real Workers AI calls, synthetic files, `wrangler dev --remote`, personal account):
+
+| File | Path | Result | Latency | Chars out |
+| ---- | ---- | ------ | ------- | --------- |
+| PNG 3000x2000 screenshot, 4.5 MB | vision | ok | 6.2 s | 223 |
+| JPEG 1280 px, 1.2 MB | vision | ok | 16.6 s | 217 |
+| JPEG large, 12.1 MB | vision | ok | 14.1 s | 213 |
+| PNG A4 at 150 DPI, 15.0 MB | vision | ok | 24.1 s | 222 |
+| PNG 81 MB | vision | worker error 1102 (resource limit) | n/a | n/a |
+| JPEG 20.9 MB | vision | fail: 8006 request body exceeds the maximum supported size | 0.7 s | n/a |
+| MP3 16 kHz mono 32 kbps, 10 min, 2.4 MB | Whisper | ok | 53.1 s | 4182 |
+| WAV 16 kHz mono, 13 min, 25.0 MB | Whisper | ok | 46.0 s | 5452 |
+| PDF text layer, 8.1 MB | toMarkdown | ok | 0.2 s | 8222 |
+| DOCX, 4.7 MB | toMarkdown | ok | 0.3 s | 118905 |
+| XLSX, 4.8 MB | toMarkdown | ok | 0.2 s | 99027 |
+| HTML, 0.65 MB / 1.97 MB / 3.9 MB | toMarkdown | ok | 3.0 s / 31.2 s / 222.5 s | not captured |
+
+The image fixtures carry short text, so these counts show whether a call completes, not how well large images transcribe. Quality was spot-checked on the 4.5 MB screenshot only (exact lines). HTML conversion time grows faster than its size, which is why the document limit is not the only guard against it. The 15 MB PDF target was not reached; the largest PDF probed is 8.1 MB.
+
+Limits that follow from the probe: images 15 MiB (the largest accepted size), audio 25 MiB (the largest accepted size, measured to 13 minutes), text 10 MiB, documents 20 MiB. Quota (code 4006) and rate-limit behaviour under load are not probed.
 
 ## Decision
 
 Extraction is a port, `MediaTextExtractor`, in `libs/core`. It takes bytes, a mime, a kind and a name and returns either text, or no text, and throws `TransientExtractionError` for quota, rate and timeout failures. The Workers AI adapter lives in `apps/server` and is injected into the Durable Object's runner. Tests inject fakes.
 
 - Routing is by mime, in `libs/core`: text decodes directly; PDF, Office and HTML documents go to `toMarkdown`; PNG, JPEG and WebP go to the vision model with a pt-BR prompt that asks for verbatim transcription first; WAV, MP3 and MP4 audio go to Whisper with `language: 'pt'`; everything else is `unsupported`. Video is `unsupported` on the server because the CLI renders audio for it.
-- Per-kind server byte limits (text 10 MiB, document 20 MiB, image 10 MiB, audio 25 MiB) mark a job `too_large` at link time without reading the object.
+- Per-kind server byte limits (text 10 MiB, document 20 MiB, image 15 MiB, audio 25 MiB) mark a job `too_large` at link time without reading the object.
 - A link creates a `media_jobs` row (schema version 8) with status `pending | done | failed | unsupported | too_large`, attempts, last error, extracted characters, next attempt instant and update instant. The migration backfills a pending job for every existing `source_media` row.
 - Jobs run in the Durable Object alarm, in a time-boxed slice. A slice stops starting jobs after its box and returns the next wake instant. No tool call waits on extraction; `attach_media` and imports only schedule the alarm.
 - A transient failure is retried with exponential backoff (30 s doubling to one hour) up to five attempts, then `failed`. Any other failure is `failed` at once. An empty result from a document, image or audio is `failed` with a reason that says a text layer is missing, so the CLI can render pages and attach them.
@@ -46,8 +65,9 @@ Extraction is a port, `MediaTextExtractor`, in `libs/core`. It takes bytes, a mi
 
 ## Consequences
 
-- Restore does not call AI. The exported source text and search rows restore with the source, so search and read work after a restore. Job rows are not exported in this change, so a restored brain shows no extraction status for old media. That gap is recorded in Revisit when.
-- Jev verification of extracted text is not in this change. A source that asked for verification keeps its verification flag, but its extracted text is not yet verified.
+- Restore does not call AI. The exported source text and search rows restore with the source, and the `media_job` records carry status, attempts, last error and extracted characters, so a restored brain shows the same extraction status and never re-extracts done media.
+- Daily allocation errors (code 4006) reschedule the job to the next UTC midnight with a jitter of up to five minutes and do not count an attempt; rate limits and timeouts back off and count.
+- Jev runs on the extracted block only when the source asked for verification; its divergences merge into the source in the same transaction as the text.ed in Revisit when.
 - Costs (estimated from the probe, per item, before any batching): text and PDF with a text layer, zero neurons under the free allocation; a screenshot through the vision model is roughly one request of a few thousand input tokens plus reasoning output, about US$0.001 at the published token prices; a minute of audio through Whisper is about US$0.0005.
 - A `wrangler.toml` `[ai]` binding is required in both environments.
 
@@ -58,7 +78,7 @@ Extraction is a port, `MediaTextExtractor`, in `libs/core`. It takes bytes, a mi
 
 ## Revisit when
 
-- Export and restore carry `media_jobs` rows, so extraction status survives a restore without re-running AI.
-- Jev verification runs on extracted text for sources that asked for it.
-- The payload limits and the vision and Whisper container support are measured with real files at each size class.
+- The HTML conversion time (222 s at 3.9 MB) needs a size or a pre-conversion step before the document limit is raised.
+- The 20.9 MB image rejection puts the vision request body limit between 15 MB and 21 MB of file; a Cloudflare Images resize would lift the limit.
+- Large-image transcription quality needs a fixture with dense real text.
 - Workers AI pricing or model availability changes.
