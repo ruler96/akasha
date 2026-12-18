@@ -53,7 +53,7 @@ type FileReport = {
   containerPeakMebibytes: number;
 };
 
-const FIXTURE_FILES = ['video-speech.mp4', 'scanned.pdf', 'photo.heic', 'noise-25mb.png'];
+const FIXTURE_FILES = ['video-speech.mp4', 'screen-silent.mp4', 'scanned.pdf', 'photo.heic', 'noise-25mb.png', 'audio-40min.wav'];
 
 function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((done) => setTimeout(done, milliseconds));
