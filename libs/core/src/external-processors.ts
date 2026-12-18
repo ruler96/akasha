@@ -1,0 +1,27 @@
+import { TYPESAFE_SYSTEM_ONE_URL, VERIFIER_CHARACTER_LIMIT } from './constants';
+
+export enum ExternalProcessor {
+  TypeSafe = 'TypeSafe',
+  CloudflareWorkersAi = 'Cloudflare Workers AI',
+  CloudflareContainers = 'Cloudflare Containers',
+}
+
+export type ExternalProcessorDisclosure = { where: string; receives: string; when: string };
+
+export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalProcessorDisclosure> = {
+  [ExternalProcessor.TypeSafe]: {
+    where: new URL(TYPESAFE_SYSTEM_ONE_URL).host,
+    receives: `the first ${VERIFIER_CHARACTER_LIMIT.toLocaleString('en-US')} characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection`,
+    when: 'only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, and on `verify_sources`',
+  },
+  [ExternalProcessor.CloudflareWorkersAi]: {
+    where: 'your Cloudflare account, through its AI binding',
+    receives: 'document, image and audio bytes to read, and the text of every source chunk and every search query to embed',
+    when: 'when a document, image or audio file is read, when a source chunk is embedded, and on every search',
+  },
+  [ExternalProcessor.CloudflareContainers]: {
+    where: 'your Cloudflare account, through the media container binding',
+    receives: 'the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions',
+    when: 'only for media that needs preparation',
+  },
+};

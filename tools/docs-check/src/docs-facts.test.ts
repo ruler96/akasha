@@ -1,0 +1,95 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { Command, USAGE } from '@akasha/cli/src/constants';
+import {
+  ARCHITECTURE_FILE,
+  COMMAND_LINE_DOCUMENT,
+  COMMAND_LINE_PREFIX,
+  CONFIGURATION_HEADING,
+  CONFIGURATION_TABLE_ROW_PREFIX,
+  DECISION_RECORD_INDEX_FILE,
+  DECISION_RECORDS_DIRECTORY,
+  DOCUMENTED_NAME_PATTERN,
+  ENVIRONMENT_NAME_PATTERN,
+  REPOSITORY_ROOT,
+  REQUIRED_GENERATED_BLOCKS,
+  SERVER_ENVIRONMENT_FILE,
+  TEMPLATE_DIRECTORY_NAME,
+} from './constants';
+import { brokenLinksOf, flagsOf, markdownFilesOf, sectionOf } from './documents';
+import { decisionRecordNumbersOf, indexRowsOf, recordStatusOf } from './decision-records';
+import { generatedBlockOpening, generatedBlocksIn, regenerate } from './markers';
+
+const documents = markdownFilesOf({ directory: REPOSITORY_ROOT })
+  .filter((file) => !relative(REPOSITORY_ROOT, file).split('/').includes(TEMPLATE_DIRECTORY_NAME))
+  .map((file) => ({ path: relative(REPOSITORY_ROOT, file), file, text: readFileSync(file, 'utf8') }));
+
+const textOf = ({ path }: { path: string }): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8');
+
+describe('generated blocks', () => {
+  it('match what the code renders today; run pnpm docs:generate to refresh them', () => {
+    const stale = documents
+      .filter(({ text }) => generatedBlocksIn({ text }).length > 0)
+      .filter(({ text }) => regenerate({ text }) !== text)
+      .map(({ path }) => path);
+    expect(stale).toEqual([]);
+  });
+
+  it.each(REQUIRED_GENERATED_BLOCKS)('keeps the $block block in $file', ({ file, block }) => {
+    expect(textOf({ path: file })).toContain(generatedBlockOpening({ block }));
+  });
+});
+
+describe('internal links', () => {
+  it('resolve to files that exist', () => {
+    const broken = documents.flatMap(({ path, file, text }) => brokenLinksOf({ file, text }).map((target) => `${path} -> ${target}`));
+    expect(broken).toEqual([]);
+  });
+});
+
+describe('decision record index', () => {
+  const recordFiles = readdirSync(join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY));
+  const indexText = textOf({ path: DECISION_RECORD_INDEX_FILE });
+  const rows = indexRowsOf({ text: indexText });
+
+  it('lists every record file and no missing one', () => {
+    const numbers = decisionRecordNumbersOf({ directory: join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY) });
+    expect([...rows.map((row) => row.number)].sort()).toEqual([...numbers].sort());
+  });
+
+  it('states for each record the status its file states', () => {
+    const mismatched = rows.flatMap(({ number, statusKind }) => {
+      const name = recordFiles.find((candidate) => candidate.startsWith(`${number}-`));
+      if (name === undefined) return [];
+      const recordStatus = recordStatusOf({ text: readFileSync(join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY, name), 'utf8') });
+      return recordStatus === statusKind ? [] : [`${number}: index ${statusKind}, file ${recordStatus}`];
+    });
+    expect(mismatched).toEqual([]);
+  });
+});
+
+describe('configuration', () => {
+  it('documents exactly the environment names the server declares', () => {
+    const declared = [...textOf({ path: SERVER_ENVIRONMENT_FILE }).matchAll(ENVIRONMENT_NAME_PATTERN)].map(([, name]) => name);
+    const section = sectionOf({ text: textOf({ path: ARCHITECTURE_FILE }), heading: CONFIGURATION_HEADING });
+    const documented = section
+      .split('\n')
+      .filter((line) => line.startsWith(CONFIGURATION_TABLE_ROW_PREFIX))
+      .flatMap((line) => [...line.matchAll(DOCUMENTED_NAME_PATTERN)].map(([, name]) => name));
+    expect([...new Set(documented)].sort()).toEqual([...new Set(declared)].sort());
+  });
+});
+
+describe('command line', () => {
+  const commandLineText = textOf({ path: COMMAND_LINE_DOCUMENT });
+
+  it.each(Object.values(Command))('documents the %s command', (command) => {
+    expect(commandLineText).toContain(`${COMMAND_LINE_PREFIX}${command}`);
+  });
+
+  it('documents every flag the usage text declares', () => {
+    const undocumented = flagsOf({ text: USAGE }).filter((flag) => !commandLineText.includes(flag));
+    expect(undocumented).toEqual([]);
+  });
+});

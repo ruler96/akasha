@@ -1,0 +1,19 @@
+{
+  "name": "@akasha/docs-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "generate": "tsx src/generate.ts"
+  },
+  "dependencies": {
+    "@akasha/cli": "workspace:*",
+    "@akasha/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5"
+  }
+}
