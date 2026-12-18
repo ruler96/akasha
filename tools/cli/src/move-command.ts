@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, MOVE_USAGE } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
+import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import type { Session } from './session';
 
 export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
@@ -88,6 +89,9 @@ export async function runMove({
 export function moveReportLines({ report }: { report: MoveReport }): string[] {
   return [
     `moved ${report.moved}, ${report.unchanged} already in the box, ${report.failures.length} failed`,
-    ...report.failures.map((failure) => `${failure.requested}: ${failure.reason}`),
+    ...report.failures.map(
+      (failure) =>
+        `${shortReferenceOf({ reference: failure.requested })}: ${redactedReasonOf({ reason: failure.reason, reference: failure.requested })}`,
+    ),
   ];
 }
