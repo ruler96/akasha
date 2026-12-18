@@ -321,6 +321,7 @@ describe('source vectors', () => {
     const outcome = await hybridSearchSources({
       database: database as SqlDatabase,
       terms: ['vendor'],
+      vectorQuery: 'alpha',
       scope: scopeOf({ role: AgentRole.Owner }),
       limit: 5,
       embedder,

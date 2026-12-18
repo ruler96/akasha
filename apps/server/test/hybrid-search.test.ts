@@ -1,0 +1,71 @@
+import {
+  AgentRole,
+  backfillSourceVectors,
+  Domain,
+  type Embedder,
+  hybridSearchSources,
+  intakeStatements,
+  MediaType,
+  segmentsOf,
+  Sensitivity,
+  type SqlStatement,
+} from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { withBrain } from './brain';
+import { createOwner } from './owners';
+import { defaultBoxIdOf } from './default-boxes';
+
+const SOURCE_COUNT = 120;
+const SOURCES_PER_BACKFILL = 10;
+const SEED_INSTANT = '2026-12-01T00:00:00.000Z';
+const WORK_PERSONAL = { domain: Domain.Work, sensitivity: Sensitivity.Personal };
+const CONSTANT_EMBEDDER: Embedder = { model: 'constant-test', embed: async ({ texts }) => texts.map(() => [1, 0]) };
+
+function sourceStatementsOf({ index }: { index: number }): SqlStatement[] {
+  const text = `Roadmap note number ${index}`;
+  return intakeStatements({
+    sourceId: `source-${index}`,
+    mediaType: MediaType.Note,
+    contentHash: `hash-${index}`,
+    ...WORK_PERSONAL,
+    boxId: defaultBoxIdOf(WORK_PERSONAL),
+    at: SEED_INSTANT,
+    excerpts: segmentsOf({ text }),
+    title: `Note ${index}`,
+    occurredAt: null,
+    url: null,
+    intakeModel: 'seed',
+    injectionSuspected: false,
+    divergences: [],
+    originalDate: null,
+    externalReference: null,
+  });
+}
+
+describe('hybrid search over more sources than the bound parameter limit', () => {
+  it('returns every fused source when the vector leg finds more than 100 of them', async () => {
+    const owner = await createOwner();
+    const sourceIds = Array.from({ length: SOURCE_COUNT }, (_, index) => `source-${index}`);
+    const outcome = await withBrain({
+      owner,
+      work: async (database) => {
+        const statements = Array.from({ length: SOURCE_COUNT }, (_, index) => sourceStatementsOf({ index })).flat();
+        await database.transaction(statements);
+        const backfillRuns = Array.from({ length: SOURCE_COUNT / SOURCES_PER_BACKFILL }, () => undefined);
+        await backfillRuns.reduce(async (previous) => {
+          await previous;
+          await backfillSourceVectors({ database, embedder: CONSTANT_EMBEDDER });
+        }, Promise.resolve());
+        return hybridSearchSources({
+          database,
+          terms: ['absent'],
+          vectorQuery: 'roadmap',
+          scope: { role: AgentRole.Owner, allowedBoxes: null },
+          limit: SOURCE_COUNT + 1,
+          embedder: CONSTANT_EMBEDDER,
+        });
+      },
+    });
+    expect(outcome.sources.map((source) => source.sourceId).sort()).toEqual([...sourceIds].sort());
+  });
+});

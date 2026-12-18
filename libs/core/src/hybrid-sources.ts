@@ -21,6 +21,7 @@ function sourceSummariesStatement({ sourceIds, scope }: { sourceIds: string[]; s
 export async function hybridSearchSources({
   database,
   terms,
+  vectorQuery,
   kind,
   scope,
   limit,
@@ -28,6 +29,7 @@ export async function hybridSearchSources({
 }: {
   database: SqlDatabase;
   terms: string[];
+  vectorQuery: string;
   kind?: SearchKind;
   scope: GrantScope;
   limit: number;
@@ -35,7 +37,7 @@ export async function hybridSearchSources({
 }): Promise<SearchOutcome> {
   const outcome = await searchSources({ database, terms, kind, scope, limit });
   const lexicalIds = outcome.sources.map(({ sourceId }) => sourceId);
-  const vectorIds = await vectorSourceIds({ database, scope, embedder, query: terms.join(' '), limit });
+  const vectorIds = await vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit });
   const fusedIds = reciprocalRankFusion({ rankings: [lexicalIds, vectorIds], constant: RECIPROCAL_RANK_FUSION_CONSTANT })
     .map(({ id }) => id)
     .slice(0, limit);

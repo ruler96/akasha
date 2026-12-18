@@ -36,6 +36,7 @@ export {
   CLASSIFICATION_LIST_MAX_COUNT,
 } from '@akasha/core';
 export const TERM_MAX_LENGTH = 100;
+export const QUESTION_MAX_LENGTH = 500;
 export const QUERY_MAX_LENGTH = 500;
 export const IDENTIFIER_MAX_LENGTH = 64;
 export const CREDENTIAL_ID_PREFIX_LENGTH = 12;

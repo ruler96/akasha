@@ -69,7 +69,9 @@ async function entryOf({
   runner: SearchRunner;
 }): Promise<Entry> {
   const queries = strategy.queriesOf({ question: question.question });
-  const ranking = fuseRankings({ rankings: await Promise.all(queries.map((terms) => runner.search({ terms }))) });
+  const ranking = fuseRankings({
+    rankings: await Promise.all(queries.map((terms) => runner.search({ terms, question: question.question }))),
+  });
   const { id, category, restricted } = question;
   return {
     outcome: { id, category, restricted, queries: queries.length, goldRank: goldRankOf({ ranking, gold }), gold: gold.length },

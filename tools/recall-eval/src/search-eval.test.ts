@@ -68,7 +68,9 @@ describe('search evaluation', () => {
   it('searches each term and reads each gold source only once', async () => {
     const { fake, runner } = runnerOf({});
     await runSearchEval({ questions: QUESTIONS, gold: GOLD, runner, strategies: BUILT_IN_STRATEGIES });
-    const searches = fake.calls.filter((call) => call.tool === Tool.Search).map((call) => JSON.stringify(call.args.terms));
+    const searches = fake.calls
+      .filter((call) => call.tool === Tool.Search)
+      .map((call) => JSON.stringify([call.args.question, call.args.terms]));
     expect(new Set(searches).size).toBe(searches.length);
     const readPages = fake.calls.filter((call) => call.tool === Tool.ReadSource && call.args.offset === 0);
     expect(readPages).toHaveLength(2);
