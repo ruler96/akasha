@@ -107,6 +107,7 @@ export const MEDIA_PREPARATION_RENDITIONS_PATH = '/renditions/';
 export const MEDIA_PREPARATION_ROOT_PATH = '/';
 export const MEDIA_PREPARATION_UNAVAILABLE_REASON = 'Media preparation is not configured on this server';
 export const MEDIA_PREPARATION_FAILED_REASON = 'Media preparation failed';
+export const MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE = 'Media preparation reported failure without a reason';
 export const MEDIA_PREPARATION_EMPTY_REASON = 'Media preparation produced no renditions';
 export const MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE = 'Media preparation container did not accept connections';
 export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'Container is not enabled for this Durable Object';

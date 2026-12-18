@@ -52,7 +52,14 @@ describe('export_records', () => {
       new Set(
         Object.values(ExportRecordKind).filter(
           (kind) =>
-            ![ExportRecordKind.Edge, ExportRecordKind.IdentityLink, ExportRecordKind.SourceMedia, ExportRecordKind.MediaJob].includes(kind),
+            ![
+              ExportRecordKind.Edge,
+              ExportRecordKind.IdentityLink,
+              ExportRecordKind.SourceMedia,
+              ExportRecordKind.MediaJob,
+              ExportRecordKind.MediaPreparation,
+              ExportRecordKind.MediaRendition,
+            ].includes(kind),
         ),
       ),
     );

@@ -26,6 +26,7 @@ import {
   MEDIA_PREPARATION_EMPTY_REASON,
   MEDIA_PREPARATION_FAILED_REASON,
   MEDIA_PREPARATION_PART_BYTES,
+  MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE,
   MEDIA_PREPARATION_POLL_MILLISECONDS,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
 } from './constants';
@@ -287,8 +288,8 @@ async function poll({
     return;
   }
   if (status.status === PreparationContainerStatus.Failed) {
-    const reason = status.reason === null ? MEDIA_PREPARATION_FAILED_REASON : status.reason;
-    await failPermanently({ database, row, attempts: row.attempts + 1, reason });
+    if (status.reason === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
+    await failPermanently({ database, row, attempts: row.attempts + 1, reason: status.reason });
     return;
   }
   if (status.renditions.length === 0) {
@@ -332,8 +333,10 @@ export async function runPreparation({
   const existing = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: original.sha256 }));
   if (existing !== null && existing.status === MediaPreparationStatus.Done) return renderSources({ database, original });
   if (existing !== null && existing.status === MediaPreparationStatus.Failed) {
-    const reason = existing.lastError === null ? MEDIA_PREPARATION_FAILED_REASON : existing.lastError;
-    await database.run(failPendingMediaJobsStatement({ sha256: original.sha256, attempts: existing.attempts, reason, at: nowInstant() }));
+    if (existing.lastError === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
+    await database.run(
+      failPendingMediaJobsStatement({ sha256: original.sha256, attempts: existing.attempts, reason: existing.lastError, at: nowInstant() }),
+    );
     return;
   }
   if (environment === null) {
