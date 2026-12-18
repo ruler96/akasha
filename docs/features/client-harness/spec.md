@@ -1,9 +1,9 @@
 # Client harness
 
-**Status:** Draft
+**Status:** Building
 **Tier:** 🟡 for the server surface (prompts, resources, two read tools); 🔴 for the Claude Code plugin hook token and any capture hook (auth and storage). Each 🔴 part needs its own ADR before it is built.
 **Owner approval:** pending
-**ADRs:** none yet. Required before the plugin hook token: see [Open questions](#open-questions).
+**ADRs:** [0011 — hook authentication](../../adr/0011-hook-authentication.md), required before any hook that reads a token; see [Open questions](#open-questions).
 **Not changing:** the sensitivity floor, the role policy, the per-owner Durable Object, the OAuth flow, the `remember` validation rules, and the rule that the client AI classifies and the server validates ([ADR 0002](../../adr/0002-client-ais-classify-the-server-validates.md)).
 
 ## Problem

@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
-- Inspired by: [ADR 0008](0008-boxes-and-relationships-inside-one-owner.md), the import rules in `docs/features/scopes-and-relationships/README.md`, the export in `docs/connect-your-ai.md`
+- Inspired by: [ADR 0008](0008-boxes-and-relationships-inside-one-owner.md), the import rules in `docs/features/scopes-and-relationships/spec.md`, the export in `docs/connect-your-ai.md`
 
 ## Context
 
