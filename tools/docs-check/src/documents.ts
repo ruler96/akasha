@@ -2,9 +2,11 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   COMMAND_LINE_FLAG_PATTERN,
+  INLINE_CODE_PATTERN,
   MARKDOWN_EXTENSION,
   MARKDOWN_FENCE,
   PLACEHOLDER_TARGET_MARKER,
+  SECTION_HEADING_PREFIX,
   SKIPPED_DIRECTORY_NAMES,
 } from './constants';
 
@@ -36,7 +38,20 @@ export function outsideCodeFencesOf({ text }: { text: string }): string {
   return text
     .split(MARKDOWN_FENCE)
     .filter((_part, index) => index % 2 === 0)
-    .join('\n');
+    .join('\n')
+    .replace(INLINE_CODE_PATTERN, '');
+}
+
+export function firstCellOf({ line }: { line: string }): string {
+  return line.split('|').slice(1, 2).join('');
+}
+
+export function mentionsWordOf({ text, word }: { text: string; word: string }): boolean {
+  return new RegExp(`${escapedRegularExpressionOf({ text: word })}(?![\\w-])`).test(text);
+}
+
+function escapedRegularExpressionOf({ text }: { text: string }): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function flagsOf({ text }: { text: string }): string[] {
@@ -56,7 +71,7 @@ export function sectionOf({ text, heading }: { text: string; heading: string }):
   const lines = text.split('\n');
   const start = lines.indexOf(heading);
   if (start === -1) throw new Error(`Missing section: ${heading}`);
-  const following = lines.slice(start + 1).findIndex((line) => line.startsWith('## '));
+  const following = lines.slice(start + 1).findIndex((line) => line.startsWith(SECTION_HEADING_PREFIX));
   const end = following === -1 ? lines.length : start + 1 + following;
   return lines.slice(start, end).join('\n');
 }

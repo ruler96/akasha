@@ -6,7 +6,8 @@ on:
   #   - cron: '0 12 * * 1'
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 concurrency:
   group: docs-audit
@@ -16,23 +17,34 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/install
       - run: pnpm docs:generate
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
           prompt: |
             Run the docs-sweep skill in full-audit mode: /docs-sweep all.
             Read every surface the skill lists, not only a diff. Fix each stale claim against the code.
             Never edit an accepted ADR's decision; add an amendment note instead.
             Run pnpm docs:generate, then pnpm docs:check, until both are green.
-            Create the branch docs/audit-<UTC date>, commit only the files you changed by their paths (never git add -A), push it, and open a pull request against main whose body is the Docs sweep table.
+            Commit your changes on a new branch named docs/audit-<UTC date>, adding files by their paths (never git add -A). Do not push and do not open a pull request: a later step does both.
+            Write the Docs sweep table as the pull request body to /tmp/docs-audit-body.md.
             Never run wrangler, never deploy, never read or edit .env files.
-          claude_args: --allowedTools "Read,Edit,Write,Grep,Glob,Bash(git:*),Bash(gh pr create:*),Bash(pnpm:*),Bash(rg:*)"
+          claude_args: --allowedTools "Read,Edit,Write,Grep,Glob,Bash(pnpm docs:generate),Bash(pnpm docs:check),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git checkout -b docs/audit-*),Bash(git add:*),Bash(git commit:*)"
+      - name: Push the audit branch and open the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=$(git branch --show-current)
+          if [[ "$branch" != docs/audit-* ]]; then
+            echo "The audit committed nothing; no pull request to open."
+            exit 0
+          fi
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
+          gh pr create --base main --head "$branch" --title "docs: weekly audit ${branch#docs/audit-}" --body-file /tmp/docs-audit-body.md

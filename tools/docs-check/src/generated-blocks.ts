@@ -31,7 +31,7 @@ const LIMIT_ROWS: LimitRow[] = [
   { label: 'Characters in a statement', value: STATEMENT_MAX_LENGTH, unit: LimitUnit.Characters },
   { label: 'Characters in a title', value: TITLE_MAX_LENGTH, unit: LimitUnit.Characters },
   { label: 'Items per import batch', value: IMPORT_BATCH_MAX_ITEMS, unit: LimitUnit.Items },
-  { label: 'Bytes per import batch', value: IMPORT_BATCH_MAX_BYTES, unit: LimitUnit.Kibibytes },
+  { label: 'Size of one import batch', value: IMPORT_BATCH_MAX_BYTES, unit: LimitUnit.Kibibytes },
   { label: 'Media files per import', value: IMPORT_MEDIA_MAX_COUNT, unit: LimitUnit.Items },
   { label: 'Sources per `verify_sources` call', value: VERIFY_SOURCES_MAX_COUNT, unit: LimitUnit.Items },
   { label: 'Sources per `move_sources` call', value: MOVE_SOURCES_MAX_COUNT, unit: LimitUnit.Items },

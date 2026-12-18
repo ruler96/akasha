@@ -43,3 +43,5 @@ Run `/verify`, then print this table and paste it into the PR body under `## Doc
 ```
 
 Every row of the map appears once. A `yes` row names the paths it changed; a `no` row says why the diff leaves it true. The sweep fails while any affected surface is neither updated nor assigned to a named branch or PR.
+
+The scheduled audit opens its pull request with the workflow token, which does not start `verify.yml`: a person pushes to that branch or re-opens the pull request to start its checks.

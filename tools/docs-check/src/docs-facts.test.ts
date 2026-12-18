@@ -17,7 +17,7 @@ import {
   SERVER_ENVIRONMENT_FILE,
   TEMPLATE_DIRECTORY_NAME,
 } from './constants';
-import { brokenLinksOf, flagsOf, markdownFilesOf, sectionOf } from './documents';
+import { brokenLinksOf, capturesOf, firstCellOf, flagsOf, markdownFilesOf, mentionsWordOf, sectionOf } from './documents';
 import { decisionRecordNumbersOf, indexRowsOf, recordStatusOf } from './decision-records';
 import { generatedBlockOpening, generatedBlocksIn, regenerate } from './markers';
 
@@ -37,7 +37,7 @@ describe('generated blocks', () => {
   });
 
   it.each(REQUIRED_GENERATED_BLOCKS)('keeps the $block block in $file', ({ file, block }) => {
-    expect(textOf({ path: file })).toContain(generatedBlockOpening({ block }));
+    expect(generatedBlocksIn({ text: textOf({ path: file }) })).toContain(block);
   });
 });
 
@@ -76,7 +76,7 @@ describe('configuration', () => {
     const documented = section
       .split('\n')
       .filter((line) => line.startsWith(CONFIGURATION_TABLE_ROW_PREFIX))
-      .flatMap((line) => [...line.matchAll(DOCUMENTED_NAME_PATTERN)].map(([, name]) => name));
+      .flatMap((line) => capturesOf({ pattern: DOCUMENTED_NAME_PATTERN, text: firstCellOf({ line }) }));
     expect([...new Set(documented)].sort()).toEqual([...new Set(declared)].sort());
   });
 });
@@ -85,11 +85,11 @@ describe('command line', () => {
   const commandLineText = textOf({ path: COMMAND_LINE_DOCUMENT });
 
   it.each(Object.values(Command))('documents the %s command', (command) => {
-    expect(commandLineText).toContain(`${COMMAND_LINE_PREFIX}${command}`);
+    expect(mentionsWordOf({ text: commandLineText, word: `${COMMAND_LINE_PREFIX}${command}` })).toBe(true);
   });
 
   it('documents every flag the usage text declares', () => {
-    const undocumented = flagsOf({ text: USAGE }).filter((flag) => !commandLineText.includes(flag));
+    const undocumented = flagsOf({ text: USAGE }).filter((flag) => !mentionsWordOf({ text: commandLineText, word: flag }));
     expect(undocumented).toEqual([]);
   });
 });

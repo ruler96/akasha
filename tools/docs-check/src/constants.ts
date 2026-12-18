@@ -18,6 +18,7 @@ export const BYTES_PER_MEBIBYTE = 1024 * 1024;
 export const LOCALE = 'en-US';
 export const MARKDOWN_FENCE = '```';
 export const PLACEHOLDER_TARGET_MARKER = 'NNNN';
+export const INLINE_CODE_PATTERN = /`[^`\n]*`/g;
 export const ENVIRONMENT_NAME_PATTERN = /^\s+([A-Z][A-Z0-9_]*)\??:/gm;
 export const DOCUMENTED_NAME_PATTERN = /`([A-Z][A-Z0-9_]*)`/g;
 export const COMMAND_LINE_FLAG_PATTERN = /(--[a-z][a-z-]*)/g;

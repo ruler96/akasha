@@ -2,7 +2,7 @@ import { GeneratedBlock } from './constants';
 import { capturesOf } from './documents';
 import { renderGeneratedBlock } from './generated-blocks';
 
-const BLOCK_PATTERN = /<!-- generated:([a-z-]+) -->\n[\s\S]*?<!-- \/generated:\1 -->/g;
+const BLOCK_PATTERN = /<!-- generated:([a-z-]+) -->\n?[\s\S]*?<!-- \/generated:\1 -->/g;
 
 export function generatedBlockOpening({ block }: { block: GeneratedBlock }): string {
   return `<!-- generated:${block} -->`;

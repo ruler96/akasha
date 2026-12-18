@@ -23,6 +23,11 @@ describe('generated blocks', () => {
     expect(regenerate({ text: regenerated })).toBe(regenerated);
   });
 
+  it('regenerates a block whose body is empty', () => {
+    const text = '<!-- generated:media-job-statuses -->\n<!-- /generated:media-job-statuses -->';
+    expect(regenerate({ text })).toContain('`pending`');
+  });
+
   it('refuses a block name that the generator does not know', () => {
     const text = '<!-- generated:unknown-block -->\nx\n<!-- /generated:unknown-block -->';
     expect(() => regenerate({ text })).toThrow('Unknown generated block: unknown-block');

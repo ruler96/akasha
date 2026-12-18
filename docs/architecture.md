@@ -84,7 +84,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Characters in a statement                   | 2,000 characters   |
 | Characters in a title                       | 300 characters     |
 | Items per import batch                      | 50 items           |
-| Bytes per import batch                      | 768 KiB            |
+| Size of one import batch                    | 768 KiB            |
 | Media files per import                      | 20 items           |
 | Sources per `verify_sources` call           | 20 items           |
 | Sources per `move_sources` call             | 50 items           |
