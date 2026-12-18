@@ -1,5 +1,5 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -34,6 +34,20 @@ const CONTEXT_DIRECTORY = join(BUILD_DIRECTORY, 'context');
 const SIDECAR_DIRECTORY = join(BUILD_DIRECTORY, 'sidecar');
 const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
+const SERVER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'server');
+const REAL_DEV_PORT = 8790;
+const REAL_PROXY_PORT = 8787;
+const REAL_ORIGIN = `http://localhost:${REAL_PROXY_PORT}`;
+const REAL_TARGET_HOST = 'host.docker.internal';
+const REAL_DEV_READY_LINE = 'Ready on';
+const REAL_PROXY_READY_LINE = 'forwarder listening';
+const FORWARDER_PATH = '/fwd/tcp-forwarder.mjs';
+const REAL_STARTUP_TIMEOUT_MILLISECONDS = 180_000;
+const REAL_PROXY_NAME_PREFIX = 'akasha-real-proxy';
+const REAL_PERSIST_PREFIX = 'real-persist-';
+const EMPTY_OUTPUT = '';
+
+type RealServer = { child: ChildProcess; persistDirectory: string; output: () => string };
 const RUN_IDENTIFIER = `${process.pid}`;
 const NETWORK_NAME = `akasha-matrix-${RUN_IDENTIFIER}`;
 const SIDECAR_NAME = `akasha-fake-${RUN_IDENTIFIER}`;
@@ -80,10 +94,12 @@ const BARE_GROUPS: GroupRun[] = [
     faults: { ...NO_FAULTS, rateLimitedCalls: 2, retryAfter: '0', delayMilliseconds: 150, failPartOnce: '2' },
   },
   { group: ScenarioGroup.Expired, faults: { ...NO_FAULTS, expireAfterBatches: '1' } },
+  { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
 const TOOLED_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.Cli, faults: NO_FAULTS },
   { group: ScenarioGroup.MediaPresent, faults: NO_FAULTS },
+  { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
 
 const MATRIX: MatrixImage[] = [
@@ -96,7 +112,6 @@ const MATRIX: MatrixImage[] = [
     toolState: ToolState.Absent,
     groups: BARE_GROUPS,
   },
-  { label: 'node-18-slim', base: 'node:18-slim', platform: null, prepare: '', tools: '', toolState: ToolState.Absent, groups: BARE_GROUPS },
   { label: 'node-20-slim', base: 'node:20-slim', platform: null, prepare: '', tools: '', toolState: ToolState.Absent, groups: BARE_GROUPS },
   { label: 'node-22-slim', base: 'node:22-slim', platform: null, prepare: '', tools: '', toolState: ToolState.Absent, groups: BARE_GROUPS },
   { label: 'node-24-slim', base: 'node:24-slim', platform: null, prepare: '', tools: '', toolState: ToolState.Absent, groups: BARE_GROUPS },
@@ -184,6 +199,15 @@ async function bundleInputs(): Promise<void> {
     logLevel: 'silent',
   });
   await build({
+    entryPoints: [join(DOCKER_DIRECTORY, 'tcp-forwarder.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node24',
+    outfile: join(SIDECAR_DIRECTORY, 'tcp-forwarder.mjs'),
+    logLevel: 'silent',
+  });
+  await build({
     entryPoints: [join(DOCKER_DIRECTORY, 'fake-akasha-server.ts')],
     bundle: true,
     platform: 'node',
@@ -239,8 +263,14 @@ function buildImage({ image }: { image: MatrixImage }): { tag: string; output: s
   return { tag, output: result.output };
 }
 
-async function waitUntil({ condition }: { condition: () => boolean }): Promise<boolean> {
-  const deadline = Date.now() + READY_TIMEOUT_MILLISECONDS;
+async function waitUntil({
+  condition,
+  timeoutMilliseconds = READY_TIMEOUT_MILLISECONDS,
+}: {
+  condition: () => boolean;
+  timeoutMilliseconds?: number;
+}): Promise<boolean> {
+  const deadline = Date.now() + timeoutMilliseconds;
   while (Date.now() < deadline) {
     if (condition()) return true;
     await new Promise((resolveDelay) => setTimeout(resolveDelay, POLL_MILLISECONDS));
@@ -303,15 +333,28 @@ function parseChecks({ output }: { output: string }): CheckResult[] {
     .map((line) => JSON.parse(line) as CheckResult);
 }
 
-function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; groupRun: GroupRun }): GroupResult {
+function runClient({
+  tag,
+  image,
+  group,
+  networkArguments,
+  environmentArguments,
+  mountArguments,
+}: {
+  tag: string;
+  image: MatrixImage;
+  group: ScenarioGroup;
+  networkArguments: string[];
+  environmentArguments: string[];
+  mountArguments: string[];
+}): GroupResult {
   const client = spawnSync(
     'docker',
     [
       'run',
       '--rm',
       ...platformArgumentsOf({ image }),
-      '--network',
-      NETWORK_NAME,
+      ...networkArguments,
       '--read-only',
       '--tmpfs',
       `/tmp:rw,size=${CLIENT_TMP_SIZE}`,
@@ -322,32 +365,158 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
       '-e',
       'HOME=/nonexistent/home',
       '-e',
-      `AKASHA_MATRIX_SERVER=${SERVER_URL}`,
-      '-e',
       `AKASHA_MATRIX_TOOLS=${image.toolState}`,
-      '-e',
-      `NODE_EXTRA_CA_CERTS=${CLIENT_CERTIFICATE}`,
-      '-v',
-      `${CERTIFICATE_DIRECTORY}:/certs:ro`,
+      ...environmentArguments,
+      ...mountArguments,
       tag,
       'node',
       '/opt/akasha-matrix/scenarios.mjs',
-      groupRun.group,
+      group,
     ],
     { encoding: 'utf8', timeout: CLIENT_TIMEOUT_MILLISECONDS, maxBuffer: MAX_OUTPUT_BYTES },
   );
   const checks = parseChecks({ output: client.stdout });
   const problem = checks.length === 0 ? `no results; ${client.stderr.slice(-500)}` : null;
-  return { image: image.label, group: groupRun.group, checks, problem };
+  return { image: image.label, group, checks, problem };
 }
 
-async function runImage({ image }: { image: MatrixImage }): Promise<GroupResult[]> {
+function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; groupRun: GroupRun }): GroupResult {
+  return runClient({
+    tag,
+    image,
+    group: groupRun.group,
+    networkArguments: ['--network', NETWORK_NAME],
+    environmentArguments: ['-e', `AKASHA_MATRIX_SERVER=${SERVER_URL}`, '-e', `NODE_EXTRA_CA_CERTS=${CLIENT_CERTIFICATE}`],
+    mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`],
+  });
+}
+
+function startRealServer(): RealServer {
+  const persistDirectory = mkdtempSync(join(BUILD_DIRECTORY, REAL_PERSIST_PREFIX));
+  run({
+    program: 'pnpm',
+    args: ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DIRECTORY', '--local', '--persist-to', persistDirectory],
+    cwd: SERVER_DIRECTORY,
+  });
+  const child = spawn(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'dev',
+      '--local',
+      '--persist-to',
+      persistDirectory,
+      '--ip',
+      '0.0.0.0',
+      '--port',
+      `${REAL_DEV_PORT}`,
+      '--var',
+      `PUBLIC_ORIGIN:${REAL_ORIGIN}`,
+    ],
+    { cwd: SERVER_DIRECTORY, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  let output = EMPTY_OUTPUT;
+  child.stdout.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    output += chunk.toString();
+  });
+  return { child, persistDirectory, output: () => output };
+}
+
+async function waitForRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
+  const isReady = await waitUntil({
+    condition: () => realServer.output().includes(REAL_DEV_READY_LINE),
+    timeoutMilliseconds: REAL_STARTUP_TIMEOUT_MILLISECONDS,
+  });
+  if (!isReady) throw new Error(`wrangler dev did not start: ${realServer.output().slice(-1000)}`);
+}
+
+async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
+  realServer.child.kill();
+  await waitUntil({
+    condition: () => realServer.child.exitCode !== null || realServer.child.signalCode !== null,
+    timeoutMilliseconds: REAL_STARTUP_TIMEOUT_MILLISECONDS,
+  });
+  rmSync(realServer.persistDirectory, { recursive: true, force: true });
+}
+
+function issueOwnerAccessToken({ persistDirectory }: { persistDirectory: string }): string {
+  const output = run({
+    program: 'pnpm',
+    args: ['exec', 'tsx', 'scripts/token-local.ts', 'owner', '--origin', REAL_ORIGIN, '--persist-to', persistDirectory],
+    cwd: SERVER_DIRECTORY,
+  });
+  return (JSON.parse(output) as { access_token: string }).access_token;
+}
+
+async function runRealGroup({ tag, image, realServer }: { tag: string; image: MatrixImage; realServer: RealServer }): Promise<GroupResult> {
+  const proxyName = `${REAL_PROXY_NAME_PREFIX}-${RUN_IDENTIFIER}`;
+  dockerStatus({ args: ['rm', '-f', proxyName] });
+  try {
+    const started = dockerStatus({
+      args: [
+        'run',
+        '-d',
+        '--name',
+        proxyName,
+        '-p',
+        `127.0.0.1:${REAL_PROXY_PORT}:${REAL_PROXY_PORT}`,
+        '--add-host',
+        `${REAL_TARGET_HOST}:host-gateway`,
+        '-v',
+        `${SIDECAR_DIRECTORY}:/fwd:ro`,
+        '-e',
+        `FORWARD_LISTEN_PORT=${REAL_PROXY_PORT}`,
+        '-e',
+        `FORWARD_TARGET_HOST=${REAL_TARGET_HOST}`,
+        '-e',
+        `FORWARD_TARGET_PORT=${REAL_DEV_PORT}`,
+        SIDECAR_IMAGE,
+        'node',
+        FORWARDER_PATH,
+      ],
+    });
+    if (started.status !== SUCCESS_STATUS) return { image: image.label, group: ScenarioGroup.Real, checks: [], problem: started.output };
+    const isProxyReady = await waitUntil({
+      condition: () => dockerStatus({ args: ['logs', proxyName] }).output.includes(REAL_PROXY_READY_LINE),
+    });
+    if (!isProxyReady) return { image: image.label, group: ScenarioGroup.Real, checks: [], problem: 'forwarder did not start' };
+    const ownerToken = issueOwnerAccessToken({ persistDirectory: realServer.persistDirectory });
+    const restoreToken = issueOwnerAccessToken({ persistDirectory: realServer.persistDirectory });
+    return runClient({
+      tag,
+      image,
+      group: ScenarioGroup.Real,
+      networkArguments: ['--network', `container:${proxyName}`],
+      environmentArguments: [
+        '-e',
+        `AKASHA_MATRIX_SERVER=${REAL_ORIGIN}`,
+        '-e',
+        `AKASHA_MATRIX_OWNER_TOKEN=${ownerToken}`,
+        '-e',
+        `AKASHA_MATRIX_RESTORE_TOKEN=${restoreToken}`,
+      ],
+      mountArguments: [],
+    });
+  } finally {
+    dockerStatus({ args: ['rm', '-f', proxyName] });
+  }
+}
+
+async function runImage({ image, realServer }: { image: MatrixImage; realServer: RealServer }): Promise<GroupResult[]> {
   const built = buildImage({ image });
   if ('error' in built) {
     return [{ image: image.label, group: ScenarioGroup.Cli, checks: [], problem: `image build failed: ${built.error}` }];
   }
   const results: GroupResult[] = [];
   for (const groupRun of image.groups) {
+    if (groupRun.group === ScenarioGroup.Real) {
+      results.push(await runRealGroup({ tag: built.tag, image, realServer }));
+      continue;
+    }
     const startProblem = await startSidecar({ faults: groupRun.faults });
     if (startProblem !== null) {
       results.push({ image: image.label, group: groupRun.group, checks: [], problem: startProblem });
@@ -392,10 +561,16 @@ async function main(): Promise<void> {
   await bundleInputs();
   dockerStatus({ args: ['network', 'rm', NETWORK_NAME] });
   run({ program: 'docker', args: ['network', 'create', '--internal', NETWORK_NAME] });
+  const realServer = startRealServer();
   const results: GroupResult[] = [];
-  for (const image of selected) {
-    process.stdout.write(`building and running ${image.label}\n`);
-    results.push(...(await runImage({ image })));
+  try {
+    await waitForRealServer({ realServer });
+    for (const image of selected) {
+      process.stdout.write(`building and running ${image.label}\n`);
+      results.push(...(await runImage({ image, realServer })));
+    }
+  } finally {
+    await stopRealServer({ realServer });
   }
   stopSidecar();
   dockerStatus({ args: ['network', 'rm', NETWORK_NAME] });

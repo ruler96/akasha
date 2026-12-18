@@ -44,15 +44,16 @@ The CLI is developed on a Mac with a Keychain, Homebrew, ffmpeg and poppler. A s
 
 ## Consequences
 
-- The matrix runs ten rows: eight bare (one of them amd64 under emulation) and two with ffmpeg and poppler installed. Every row runs the 33 CLI checks; bare rows add the media-absent checks, the fault group (429s, a failed part, a kill after the first batch, a kill after a part checkpoint) and the expiry check; tools rows add the media-present checks. All pass on Node 18, 20, 22 and 24, on Debian, Ubuntu, Alpine and Node's official images.
-- `engines` still declares Node `>=24`, which matches the esbuild target and what the owner runs. The matrix shows the bundle also runs on 18 to 22. Lowering `engines` is an owner decision and is not made here.
+- The matrix runs nine rows: seven bare (one of them amd64 under emulation) and two with ffmpeg and poppler installed. Every row runs the 33 CLI checks and the 14 real-server checks; bare rows add the media-absent checks, the fault group (429s, a failed part, a kill after the first batch, a kill after a part checkpoint) and the expiry check; tools rows add the media-present checks. All pass on Node 20, 22 and 24, on Debian, Ubuntu, Alpine and Node's official images.
+- `tools/cli/package.json` declares Node `>=20`, the lowest supported line that the matrix runs (18 is end of life). The repository root still declares `>=24`; the CLI bundle targets Node 24 in esbuild, so the floor is a promise checked by the 20 row, not a build setting.
 - A plan with one bad file imports nothing. This is stricter than per-item failure; the owner gets the line and file name before any upload, and a dry run shows the same.
-- The matrix talks to a fake server (`tools/cli/docker/fake-akasha-server.ts`) that wraps the CLI's own in-process fakes. It proves the client, not the server. The server's real export format is not modelled: the restore round trip is checked with records written in the restore contract instead of the fake export.
+- The 33 CLI checks talk to a fake server (`tools/cli/docker/fake-akasha-server.ts`) that wraps the CLI's own in-process fakes. The 14 real-server checks run the CLI against `wrangler dev --local` on the host, through a forwarder container; they cover import, rerun, oversized text, media with and without tools, extraction, move, export, restore into a second owner, and verify dry run. The real group shares the forwarder container's network, so it is not isolated from the internet the way the fake rows are.
+- A server export with `media_job` records failed in the CLI's export schema. The CLI now accepts them; restore of those records is covered by the real-server restore check.
 - HEIC on Linux is only as good as the installed ffmpeg. A build without HEIF support fails each HEIC file's rendition by hash.
 
 ## Evidence
 
-- Unit tests: `session-lock.test.ts` (lock does not touch the home directory until used), `keychain.test.ts` (no Keychain reads as nothing stored, refuses writes), `login-command.test.ts` (refuses before the browser), `session.test.ts` (no session for a plain http address), `import-command.test.ts` (non-UTF-8 text refused by name), `retry-fetcher.test.ts` (5xx retried on PUT only, bounded), `media-preparer.test.ts` (per-platform hints and conversion).
+- Unit tests: `session-lock.test.ts` (lock does not touch the home directory until used), `keychain.test.ts` (no Keychain reads as nothing stored, refuses writes), `login-command.test.ts` (refuses before the browser), `session.test.ts` (no session for a plain http address), `import-command.test.ts` (non-UTF-8 text refused by name; oversized text sent with a media type the server accepts), `records.test.ts` (export page with media jobs), `retry-fetcher.test.ts` (5xx retried on PUT only, bounded), `media-preparer.test.ts` (per-platform hints and conversion).
 - Matrix: `pnpm --filter @akasha/cli test:docker` prints one row per image and writes `tools/cli/docker/.build/matrix-results.json`. Result on this branch: every row PASS (see the PR description).
 
 ## Revisit when

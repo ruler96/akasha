@@ -35,13 +35,17 @@ function requiredVariable(name: string): string {
   return value;
 }
 
-function baseEnvironment(): NodeJS.ProcessEnv {
+function cleanEnvironment(): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {};
   CLEAN_ENVIRONMENT_KEYS.forEach((key) => {
     environment[key] = process.env[key];
   });
+  return environment;
+}
+
+function baseEnvironment(): NodeJS.ProcessEnv {
   return {
-    ...environment,
+    ...cleanEnvironment(),
     AKASHA_URL: serverUrl,
     AKASHA_TOKEN: 'matrix-token',
     NODE_EXTRA_CA_CERTS: requiredVariable('NODE_EXTRA_CA_CERTS'),
@@ -935,12 +939,269 @@ function expiredScenarios(): Scenario[] {
   ];
 }
 
+const REAL_ORIGINAL_DATE = '2020-01-01';
+const REAL_MODEL = 'synthetic-importer';
+const REAL_MOVE_TARGET_BOX = 'home-personal';
+const REAL_LONG_TEXT_BYTES = 300 * 1024;
+const REAL_EXTRACTION_FAILED = /failed [1-9]/;
+const REAL_EXTRACTION_WAIT_MILLISECONDS = 60_000;
+const REAL_POLL_MILLISECONDS = 1000;
+const REAL_RESTORED = /restored \d+ records/;
+const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_UTF8_REFUSED = 'is not UTF-8 text';
+const REAL_FFMPEG_HINT = 'ffmpeg is not installed';
+
+function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
+  return { ...cleanEnvironment(), AKASHA_URL: serverUrl, AKASHA_TOKEN: token };
+}
+
+function realLine({ reference, body }: { reference: string; body: Record<string, unknown> }): Record<string, unknown> {
+  return {
+    externalReference: reference,
+    originalDate: REAL_ORIGINAL_DATE,
+    box: BOX_SLUG,
+    sourceType: MediaType.Note,
+    title: reference,
+    model: REAL_MODEL,
+    ...body,
+  };
+}
+
+async function pollUntil({ isDone, deadline }: { isDone: () => boolean; deadline: number }): Promise<boolean> {
+  if (isDone()) return true;
+  if (Date.now() >= deadline) return false;
+  await new Promise((resolveDelay) => setTimeout(resolveDelay, REAL_POLL_MILLISECONDS));
+  return pollUntil({ isDone, deadline });
+}
+
+function realScenarios(): Scenario[] {
+  const group = ScenarioGroup.Real;
+  const owner = (): NodeJS.ProcessEnv => realEnvironment({ token: requiredVariable('AKASHA_MATRIX_OWNER_TOKEN') });
+  const restore = (): NodeJS.ProcessEnv => realEnvironment({ token: requiredVariable('AKASHA_MATRIX_RESTORE_TOKEN') });
+  const realWork = workDirectory('real');
+  const exportDirectory = join(realWork, 'export');
+  const textPlan = (directory: string): string =>
+    writePlan({
+      directory,
+      lines: [
+        realLine({ reference: 'diary:one', body: { title: 'one', text: 'Texto simples com acentos: café, São Paulo 🎉' } }),
+        realLine({ reference: 'diary:two', body: { title: 'two', text: 'Segunda nota' } }),
+        realLine({ reference: 'diary:three', body: { title: 'three', text: 'Terceira nota' } }),
+      ],
+    });
+  const textPlanPath = textPlan(workDirectory('real-text'));
+  return [
+    {
+      name: 'real-whoami-answers-as-owner',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('role: owner'),
+          detail: 'whoami reports owner',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-rejected-token-fails-without-stack',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: realEnvironment({ token: 'not-a-real-token' }) });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(REAL_TOKEN_REJECTED),
+          detail: 'a made-up token is refused with the sign-in hint',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-text-import-creates-items',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('created 3') && outcome.stdout.includes('failed 0'),
+          detail: 'three text items created',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-rerun-skips-every-item',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('3 already done') && outcome.stdout.includes('created 0'),
+          detail: 'second run creates nothing',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-oversized-text-becomes-attachment',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-long');
+        writeFileSync(join(directory, 'long.txt'), 'a'.repeat(REAL_LONG_TEXT_BYTES));
+        const planPath = writePlan({
+          directory,
+          lines: [realLine({ reference: 'diary:long', body: { path: 'long.txt' } })],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('created 1') && outcome.stdout.includes('failed 0'),
+          detail: 'a 300 KiB text is stored as a text attachment',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-non-utf8-file-stops-plan-with-message',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-latin1');
+        writeFileSync(join(directory, 'latin1.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+        const planPath = writePlan({ directory, lines: [realLine({ reference: 'latin:one', body: { path: 'latin1.txt' } })] });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(REAL_UTF8_REFUSED),
+          detail: 'a Latin-1 file is refused with the save-as-UTF-8 message',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-png-attaches-without-tools',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-png');
+        writeFileSync(join(directory, 'nota fiscal ção 📄.png'), Buffer.from('fake png bytes for a receipt'));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            realLine({
+              reference: 'receipt:png',
+              body: { text: 'receipt', mediaPaths: [{ path: 'nota fiscal ção 📄.png', mime: 'image/png' }] },
+            }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('attached 1 of 1'),
+          detail: 'a PNG needs no conversion, so it attaches on a bare image',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-tiff-attaches-with-tools-and-stops-without',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-tiff');
+        if (toolState === ToolState.Present) mediaFixtures({ directory });
+        if (toolState === ToolState.Absent) writeFileSync(join(directory, 'photo.tiff'), Buffer.from('II*\0 not a real tiff'));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            realLine({
+              reference: 'photo:tiff',
+              body: { text: 'photo', mediaPaths: [{ path: 'photo.tiff', mime: 'image/tiff' }] },
+            }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        const isPassing =
+          toolState === ToolState.Present
+            ? outcome.status === 0 && outcome.stdout.includes('attached 1 of 1')
+            : outcome.status !== 0 && outcome.stderr.includes(REAL_FFMPEG_HINT);
+        return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
+      },
+    },
+    {
+      name: 'real-extraction-reports-jobs-cleanly',
+      group,
+      run: async () => {
+        const deadline = Date.now() + REAL_EXTRACTION_WAIT_MILLISECONDS;
+        const isFailed = await pollUntil({
+          isDone: () => akasha({ args: ['extraction'], environment: owner() }).stdout.match(REAL_EXTRACTION_FAILED) !== null,
+          deadline,
+        });
+        const outcome = akasha({ args: ['extraction'], environment: owner() });
+        return verdict({
+          condition: isFailed && outcome.status === 0 && outcome.stdout.includes('extraction: pending'),
+          detail: 'extraction jobs are listed and fail with a reason when the AI binding is unavailable',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-move-changes-box',
+      group,
+      run: async () => {
+        const outcome = akasha({
+          args: ['move', '--to', REAL_MOVE_TARGET_BOX, '--reference', 'diary:one'],
+          environment: owner(),
+        });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('moved 1'), detail: 'one item moves box', outcome });
+      },
+    },
+    {
+      name: 'real-export-writes-manifest-and-records',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['export', '--out', exportDirectory], environment: owner() });
+        const isWritten = existsSync(join(exportDirectory, 'manifest.json')) && existsSync(join(exportDirectory, 'records.jsonl'));
+        return verdict({ condition: outcome.status === 0 && isWritten, detail: 'export writes manifest and records', outcome });
+      },
+    },
+    {
+      name: 'real-restore-into-second-owner',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
+        return verdict({
+          condition: outcome.status === 0 && REAL_RESTORED.test(outcome.stdout),
+          detail: 'the export restores into a fresh owner',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-restore-rerun-restores-nothing',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('restored 0 records'),
+          detail: 'a second restore finds every record already there',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-verify-dry-run-calls-no-verifier',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['verify', '--box', BOX_SLUG, '--dry-run'], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('Dry run'),
+          detail: 'verify dry run plans only',
+          outcome,
+        });
+      },
+    },
+  ];
+}
+
 export function scenariosOf({ group }: { group: ScenarioGroup }): Scenario[] {
   if (group === ScenarioGroup.Cli) return cliScenarios();
   if (group === ScenarioGroup.MediaAbsent) return mediaAbsentScenarios();
   if (group === ScenarioGroup.MediaPresent) return mediaPresentScenarios();
   if (group === ScenarioGroup.Faults) return faultScenarios();
   if (group === ScenarioGroup.Expired) return expiredScenarios();
+  if (group === ScenarioGroup.Real) return realScenarios();
   throw new Error(`unknown scenario group ${group}`);
 }
 
