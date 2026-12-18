@@ -99,6 +99,26 @@ describe('export_records', () => {
     expect(paged).toEqual(whole);
   });
 
+  it('exports the brain as of the first page while it keeps being written to', async () => {
+    const token = await ownerToken();
+    const first = await exportPageOf({ token, limit: SMALL_PAGE });
+    const remembered = await callTool({
+      token,
+      name: Tool.Remember,
+      args: { ...BASIC_INTAKE, text: 'Written while the export pages', domain: Domain.Work, sensitivity: Sensitivity.Personal },
+    });
+    expect(toolError(remembered)).toBeNull();
+    if (first.nextCursor === null) throw new Error('Expected a second page');
+    const rest = await exportEverything({ token, limit: SMALL_PAGE, cursor: first.nextCursor });
+    const everything = [...first.records, ...rest];
+    expect(everything.some((record) => record.text === 'Written while the export pages')).toBe(false);
+    const counts = first.counts;
+    if (counts === null) throw new Error('First page without totals');
+    Object.values(ExportRecordKind).forEach((kind) =>
+      expect(everything.filter((record) => record.record === kind)).toHaveLength(counts[kind]),
+    );
+  });
+
   it('refuses a cursor it did not issue', async () => {
     const response = await callTool({ token: await ownerToken(), name: Tool.ExportRecords, args: { cursor: 'forged' } });
     expect(toolError(response)).toContain('Invalid export cursor');

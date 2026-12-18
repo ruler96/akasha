@@ -8,10 +8,20 @@ import { Command, EnvironmentVariable, ExportFileName } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
+import type { Fetcher } from './protocol-client';
 import type { ExportedRecord } from './records';
 import { sessionFromEnvironment } from './session';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
+const PARTIAL_NAME = 'export.partial.jsonl';
+const EXPORTED_FILES = [
+  'entities/work-personal/marta-dias.md',
+  'entities/work-personal/paulo-reis.md',
+  'manifest.json',
+  'records.jsonl',
+  'vault/2026-12-02-vault-memo.md',
+  'work-personal/2026-11-30-roadmap-review-q1.md',
+];
 const FILE_PERMISSIONS = 0o600;
 const DIRECTORY_PERMISSIONS = 0o700;
 const PERMISSION_MASK = 0o777;
@@ -177,6 +187,25 @@ describe('akasha export', () => {
       runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false }),
     ).rejects.toThrow('incomplete');
     expect(await readdir(workspace)).toEqual([]);
+  });
+
+  it('keeps every page it received on disk and resumes from the last one after a failed page', async () => {
+    const server = createFakeServer({});
+    let requestCount = 0;
+    const failsOnSecondPage: Fetcher = async (input, init) => {
+      requestCount += 1;
+      if (requestCount === 2) throw new Error('connection reset');
+      return server.fetcher(input, init);
+    };
+    await expect(
+      runExport({ session: SESSION, fetcher: failsOnSecondPage, directory: target, force: false, withMedia: false }),
+    ).rejects.toThrow('connection reset');
+    expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
+    const resumed = createFakeServer({});
+    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false });
+    expect(resumed.requests.map((request) => request.cursor)).toEqual(['4', '8', '12']);
+    expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
+    expect(await readdir(workspace)).toEqual(['export']);
   });
 
   it('refuses a box slug that would leave the export directory before writing anything', async () => {

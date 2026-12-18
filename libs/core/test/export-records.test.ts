@@ -164,6 +164,14 @@ describe('export pages', () => {
     expect(paged).toEqual(whole);
   });
 
+  it('keep out the records written after the first page, so the counts still hold', async () => {
+    const whole = (await pageOf({ cursor: null, limit: WHOLE_EXPORT })).records;
+    const first = await pageOf({ cursor: null, limit: SMALL_PAGE });
+    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana Lima', fact: 'joined after the export started' });
+    const rest = await recordsAfter({ cursor: first.nextCursor, limit: SMALL_PAGE });
+    expect([...first.records, ...rest]).toEqual(whole);
+  });
+
   it('end a page at the byte budget and still deliver every record, at least one per page', async () => {
     const whole = (await pageOf({ cursor: null, limit: WHOLE_EXPORT })).records;
     const first = await pageOf({ cursor: null, limit: WHOLE_EXPORT, byteBudget: TINY_BUDGET });
