@@ -3,6 +3,7 @@ import {
   IMPORT_BATCH_MAX_ITEMS,
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
+  MEDIA_TEXT_MAX_BYTES,
   MEDIA_VISION_TILE_COUNT,
   MediaKind,
   VisionTruncatedError,
@@ -380,7 +381,13 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId: fontSource })).toMatchObject({ status: MediaJobStatus.Unsupported });
     expect(await jobOf({ owner, sourceId: largeSource })).toMatchObject({ status: MediaJobStatus.TooLarge });
     const status = await extractionStatus({ token });
-    expect(status.items).toEqual([expect.objectContaining({ sourceId: largeSource, status: MediaJobStatus.TooLarge })]);
+    expect(status.items).toEqual([
+      expect.objectContaining({
+        sourceId: largeSource,
+        status: MediaJobStatus.TooLarge,
+        reason: `text of ${ELEVEN_MEGABYTES} bytes is over the ${MEDIA_TEXT_MAX_BYTES} bytes limit`,
+      }),
+    ]);
   });
 
   it('lists a source whose full text is only a pointer until that text is attached', async () => {
