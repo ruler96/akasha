@@ -4,6 +4,7 @@ import {
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
   MEDIA_VISION_TILE_COUNT,
+  MediaKind,
   VisionTruncatedError,
   MEDIA_ATTENTION_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
@@ -1211,5 +1212,24 @@ describe('classifyAiError', () => {
     const internal = classifyAiError({ error: new Error('8005: Internal server error') });
     expect(internal).toBeInstanceOf(TransientExtractionError);
     expect(internal.message).toBe('8005: Internal server error');
+  });
+});
+
+describe('media bytes are read by what they are, not by the declared mime', () => {
+  it('reads an HTML page declared as a JPEG as a document, and indexes its text', async () => {
+    const { owner, token } = await setupOwner();
+    const html = '<HTML><HEAD><TITLE>Recibo</TITLE></HEAD><BODY>Valor total do recibo</BODY></HTML>';
+    const sha = await storeMedia({ owner, mime: 'image/jpeg', bytes: new TextEncoder().encode(html) });
+    const sourceId = await importWithMedia({ token, externalReference: 'html-as-jpeg', media: [sha] });
+    const calls: ExtractionInput[] = [];
+    const extractor: MediaTextExtractor = {
+      async extract(input: ExtractionInput): Promise<ExtractedText> {
+        calls.push(input);
+        return { outcome: ExtractionOutcome.Text, text: 'Valor total do recibo' };
+      },
+    };
+    await runSlice({ owner, extractor });
+    expect(calls.map(({ kind, mime }) => ({ kind, mime }))).toEqual([{ kind: MediaKind.Document, mime: 'text/html' }]);
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
   });
 });
