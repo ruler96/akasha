@@ -1,5 +1,8 @@
 import {
   AgentRole,
+  Tool,
+  type SearchOutcome,
+  type SqlDatabase,
   backfillSourceVectors,
   createChunkMatrixCache,
   Domain,
@@ -13,7 +16,9 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
-import { createOwner } from './owners';
+import { createOwner, primaryOwner } from './owners';
+import { HASHING_EMBEDDER } from './hashing-embedder';
+import { callTool, obtainToken, toolContent } from './client';
 import { defaultBoxIdOf } from './default-boxes';
 
 const SOURCE_COUNT = 120;
@@ -69,5 +74,21 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
       },
     });
     expect(outcome.sources.map((source) => source.sourceId).sort()).toEqual([...sourceIds].sort());
+  });
+});
+
+async function embedEverySource({ database }: { database: SqlDatabase }): Promise<void> {
+  const embeddedCount = await backfillSourceVectors({ database, embedder: HASHING_EMBEDDER });
+  if (embeddedCount > 0) await embedEverySource({ database });
+}
+
+describe('hybrid search is always on', () => {
+  it('finds a source by the question when no term matches its text', async () => {
+    await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database }) });
+    const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
+    const outcome = toolContent(
+      await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question: 'budget memo for the roadmap' } }),
+    ) as SearchOutcome;
+    expect(outcome.sources.length).toBeGreaterThan(0);
   });
 });
