@@ -14,11 +14,13 @@ usage: akasha export --out <directory> [--force] [--with-media]
        usage: akasha extraction
        usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...
        usage: akasha login [--url <address>]
-       akasha logout
-       akasha whoami
+       usage: akasha logout
+       usage: akasha whoami
        usage: akasha setup [--marketplace <repository or path>] [--url <address>]
 ```
 <!-- /generated:cli-usage -->
+
+Every command prints its own usage for `--help`, for example `akasha move --help`.
 
 ## Sign-in and the session
 
@@ -27,11 +29,14 @@ usage: akasha export --out <directory> [--force] [--with-media]
 - `akasha logout` deletes the Keychain item. Revoke the connection in the app or with `revoke_connection` to cut the grant off on the server too.
 - `akasha setup [--marketplace <repository or path>] [--url <address>]` installs the Claude Code plugin, signs in if needed and runs `whoami`. It is safe to repeat.
 - The access token lasts 15 minutes and the CLI refreshes it a minute before it expires. Each refresh rotates the refresh token. A refresh token unused for 30 days expires.
-- `Token request refused with status 400` means the server refused the stored refresh token. Run `akasha login` again.
+- If the server refuses the stored refresh token, or the Keychain cannot save the rotated one, the command stops with `The session has ended and cannot be renewed: run \`akasha login\` to sign in again`. Run `akasha login`, then the command again.
+- Commands that run at the same time share one lock, so they never rotate the same refresh token twice. A command waits for the lock for up to a minute before it stops with `Another akasha process is refreshing the session`.
 - With `AKASHA_URL` and `AKASHA_TOKEN` set (outside macOS, or in CI) the CLI skips the Keychain and does not refresh. When the token expires, the command stops on the 401: set a new `AKASHA_TOKEN` and run the same command again.
 - `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` replace the Keychain service name and the program that opens the sign-in page.
 
 ## Rate limits and retries
+
+`akasha verify` has its own owner rate limit, described in [Verify](#verify).
 
 When the server answers HTTP 429 the CLI waits for the `Retry-After` header when it has one, otherwise it backs off exponentially from 2 seconds with jitter. No single wait exceeds 60 seconds, and a request gives up after 12 retries. A media upload (a PUT) that fails with a 5xx status is retried up to 3 times. You do not need to back off yourself: let the command run, or run it again later, and it resumes.
 
@@ -99,11 +104,11 @@ Content is deduplicated by its hash within a box. A second item with the same co
 
 ## Extraction
 
-`akasha extraction` prints the count of inputs per extraction status and lists each `failed` and `too_large` input with its reason. The statuses are listed in [the import section](connect-your-ai.md#import-your-notes).
+`akasha extraction` prints the count of inputs per extraction status and lists each `failed` and `too_large` input with its reason. Its summary also prints `awaiting attachment N`: the number of sources whose full text is only a pointer until its text file is attached. Each one is listed by source id and text file hash, so you can find them. Running the same `akasha import` plan again attaches the missing files. The statuses are listed in [the import section](connect-your-ai.md#import-your-notes).
 
 ## Verify
 
-`akasha verify --box <slug> [--dry-run] [--include-unrecorded]` asks the Jev verifier to read the sources of a box whose verification was requested at intake but not answered. `--dry-run` prints the number of sources and the estimated cost and sends nothing. The real run goes page by page, waits out HTTP 429, and can be run again: sources already verified are not sent twice. Sources the verifier could not answer for stay unverified and are counted as `unavailable`. `--include-unrecorded` also verifies sources stored before verification requests were recorded; read the dry run's cost first.
+`akasha verify --box <slug> [--dry-run] [--include-unrecorded]` asks the Jev verifier to read the sources of a box whose verification was requested at intake but not answered. `--dry-run` prints the number of sources and the estimated cost and sends nothing. The real run goes page by page. When the owner rate limit is reached it prints `rate limit reached: waiting <N>s, then continuing from the same page`, waits the seconds the server names and continues from the same page. It waits at most 10 times in one run; then it stops with the refusal, and running the command again resumes where it stopped. Sources already verified are not sent twice. Sources the verifier could not answer for stay unverified and are counted as `unavailable`. `--include-unrecorded` also verifies sources stored before verification requests were recorded; read the dry run's cost first.
 
 ## Move
 
@@ -112,5 +117,7 @@ Content is deduplicated by its hash within a box. A second item with the same co
 The report prints `moved N, M already in the box, K failed`, then one line per failure with the reason the server gave: for example `Source not found`, `Target box is archived`, `The target box already holds the same content or the same external reference`, or `The external reference matches sources in more than one box; move by source id`.
 
 ## Errors and local paths
+
+The report lines of `akasha import` and `akasha move` name each file by its basename, never its full local path. A failure reason that repeats a path is shown with the basename too. The full path stays in the state file, which is written with mode `600`.
 
 Errors from a plan name the file they read, and a file that is not UTF-8 is reported with its full local path. Before you paste an error into a bug report or a chat, remove the paths you do not want to share.
