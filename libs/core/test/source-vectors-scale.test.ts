@@ -25,12 +25,14 @@ const MEMORY_BUDGET_BYTES = 64 * 1024 * 1024;
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
 const MILLISECONDS_PER_PERCENT = 100;
 const MEDIAN_PERCENT = 50;
-const SCALE_SIZES = [50_000, 100_000];
+const OWNER_SIZED_CHUNKS = 18_800;
+const PRODUCTION_P50_MILLISECONDS = 500;
+const SCALE_SIZES = [OWNER_SIZED_CHUNKS, 50_000, 100_000];
 
 setFlagsFromString('--expose-gc');
 const garbageCollect = runInNewContext('gc') as () => void;
 
-type Measurement = { peakBytes: number; medianMilliseconds: number };
+type Measurement = { peakBytes: number; coldMilliseconds: number; medianMilliseconds: number };
 
 function syntheticVector({ seed }: { seed: number }): number[] {
   return Array.from({ length: DIMENSIONS }, (_, dimension) => Math.sin(seed * 31 + dimension * 0.7) + (dimension % 3) * 0.1);
@@ -115,6 +117,7 @@ function medianOf({ values }: { values: number[] }): number {
 async function measureSearch({ database }: { database: NodeSqliteDatabase }): Promise<Measurement> {
   const peakBytes = { value: 0 };
   const measured = measuredDatabase({ database, peakBytes });
+  const cache = createSourceVectorCache();
   garbageCollect();
   const baselineUsage = process.memoryUsage();
   const baselineBytes = baselineUsage.heapUsed + baselineUsage.arrayBuffers;
@@ -127,11 +130,16 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
       embedder: syntheticEmbedder(),
       query: `question ${run}`,
       limit: 10,
-      cache: createSourceVectorCache(),
+      cache,
     });
     return [...durationsSoFar, performance.now() - started];
   }, Promise.resolve([]));
-  return { peakBytes: peakBytes.value - baselineBytes, medianMilliseconds: medianOf({ values: durations }) };
+  const [coldMilliseconds, ...warmDurations] = durations;
+  return {
+    peakBytes: peakBytes.value - baselineBytes,
+    coldMilliseconds: coldMilliseconds ?? 0,
+    medianMilliseconds: medianOf({ values: warmDurations }),
+  };
 }
 
 describe('source vector scan at scale', () => {
@@ -141,10 +149,11 @@ describe('source vector scan at scale', () => {
       await seedChunks({ database, chunkCount });
       const measurement = await measureSearch({ database });
       console.info(
-        `chunks=${chunkCount} peak=${(measurement.peakBytes / BYTES_PER_MEBIBYTE).toFixed(1)} MiB p50=${measurement.medianMilliseconds.toFixed(1)} ms`,
+        `chunks=${chunkCount} peak=${(measurement.peakBytes / BYTES_PER_MEBIBYTE).toFixed(1)} MiB cold=${measurement.coldMilliseconds.toFixed(1)} ms p50=${measurement.medianMilliseconds.toFixed(1)} ms`,
       );
       expect(measurement.peakBytes).toBeLessThan(MEMORY_BUDGET_BYTES);
       expect(measurement.medianMilliseconds).toBeLessThan(VECTOR_LEG_TIME_BUDGET_MS);
+      if (chunkCount === OWNER_SIZED_CHUNKS) expect(measurement.medianMilliseconds).toBeLessThan(PRODUCTION_P50_MILLISECONDS);
     }, 600_000);
   });
 });

@@ -9,7 +9,9 @@ import { VectorLegStatus, type SearchKind } from './graph-enums';
 
 export type SourceSummary = Omit<SearchSource, 'hits'>;
 
-export type HybridSearchOutcome = SearchOutcome & { vectorLeg: VectorLegStatus };
+export type SearchTimings = { lexicalMilliseconds: number; embeddingMilliseconds: number; vectorMilliseconds: number };
+
+export type HybridSearchOutcome = SearchOutcome & { vectorLeg: VectorLegStatus; timings: SearchTimings };
 
 type VectorLegOutcome = { status: VectorLegStatus; sourceIds: string[] };
 
@@ -26,6 +28,18 @@ function withinBudget<Value>({ work, budgetMilliseconds }: { work: Promise<Value
     expiry = setTimeout(() => reject(new Error(VECTOR_LEG_BUDGET_EXCEEDED_MESSAGE)), budgetMilliseconds);
   });
   return Promise.race([work, timeout]).finally(() => clearTimeout(expiry));
+}
+
+function measuredEmbedder({ embedder, embedding }: { embedder: Embedder; embedding: { milliseconds: number } }): Embedder {
+  return {
+    model: embedder.model,
+    embed: async (input) => {
+      const started = performance.now();
+      const vectors = await embedder.embed(input);
+      embedding.milliseconds += performance.now() - started;
+      return vectors;
+    },
+  };
 }
 
 async function vectorLegOf({
@@ -86,12 +100,16 @@ export async function hybridSearchSources({
   cache: SourceVectorCache;
   vectorBudgetMilliseconds?: number;
 }): Promise<HybridSearchOutcome> {
+  const lexicalStarted = performance.now();
   const outcome = await searchSources({ database, terms, kind, scope, limit });
+  const lexicalMilliseconds = performance.now() - lexicalStarted;
   const lexicalIds = outcome.sources.map(({ sourceId }) => sourceId);
+  const embedding = { milliseconds: 0 };
+  const vectorStarted = performance.now();
   const vectorOutcome = await vectorLegOf({
     database,
     scope,
-    embedder,
+    embedder: measuredEmbedder({ embedder, embedding }),
     vectorQuery,
     limit,
     cache,
@@ -112,5 +130,10 @@ export async function hybridSearchSources({
     if (summary === undefined) return [];
     return [{ ...summary, score: 0, hits: [] }];
   });
-  return { strategy: outcome.strategy, sources, vectorLeg: vectorOutcome.status };
+  const timings = {
+    lexicalMilliseconds,
+    embeddingMilliseconds: embedding.milliseconds,
+    vectorMilliseconds: performance.now() - vectorStarted,
+  };
+  return { strategy: outcome.strategy, sources, vectorLeg: vectorOutcome.status, timings };
 }

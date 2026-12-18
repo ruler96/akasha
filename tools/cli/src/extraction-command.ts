@@ -27,6 +27,7 @@ const extractionAnswerSchema = z.object({
   items: z.array(extractionItemSchema),
   itemTotal: z.number().int(),
   awaitingAttachment: z.array(awaitingAttachmentSchema),
+  awaitingAttachmentTotal: z.number().int(),
   preparesMedia: z.boolean().optional(),
 });
 
@@ -39,8 +40,24 @@ function reasonOf({ item }: { item: ExtractionReport['items'][number] }): string
 
 type ExtractionPage = z.infer<typeof extractionAnswerSchema>;
 
-function extractionPageOf({ session, fetcher, offset }: { session: Session; fetcher: Fetcher; offset: number }): Promise<ExtractionPage> {
-  return callTool({ session, fetcher, name: Tool.ExtractionStatus, toolArguments: { offset }, answer: extractionAnswerSchema });
+function extractionPageOf({
+  session,
+  fetcher,
+  offset,
+  awaitingOffset = FIRST_PAGE_OFFSET,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  offset: number;
+  awaitingOffset?: number;
+}): Promise<ExtractionPage> {
+  return callTool({
+    session,
+    fetcher,
+    name: Tool.ExtractionStatus,
+    toolArguments: { offset, awaitingOffset },
+    answer: extractionAnswerSchema,
+  });
 }
 
 async function allPagesOf({
@@ -63,6 +80,23 @@ async function allPagesOf({
   return allPagesOf({ session, fetcher, progress, page: nextPage, items: [...items, ...nextPage.items] });
 }
 
+async function allAwaitingOf({
+  session,
+  fetcher,
+  page,
+  awaiting,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  page: ExtractionPage;
+  awaiting: ExtractionPage['awaitingAttachment'];
+}): Promise<ExtractionPage['awaitingAttachment']> {
+  const hasEveryAwaiting = page.awaitingAttachment.length === 0 || awaiting.length >= page.awaitingAttachmentTotal;
+  if (hasEveryAwaiting) return awaiting;
+  const nextPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET, awaitingOffset: awaiting.length });
+  return allAwaitingOf({ session, fetcher, page: nextPage, awaiting: [...awaiting, ...nextPage.awaitingAttachment] });
+}
+
 export async function runExtractionStatus({
   session,
   fetcher,
@@ -73,7 +107,9 @@ export async function runExtractionStatus({
   progress: ProgressReporter;
 }): Promise<ExtractionReport> {
   const firstPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET });
-  return allPagesOf({ session, fetcher, progress, page: firstPage, items: firstPage.items });
+  const report = await allPagesOf({ session, fetcher, progress, page: firstPage, items: firstPage.items });
+  const awaitingAttachment = await allAwaitingOf({ session, fetcher, page: firstPage, awaiting: firstPage.awaitingAttachment });
+  return { ...report, awaitingAttachment };
 }
 
 export async function runExtractionRetryFailed({

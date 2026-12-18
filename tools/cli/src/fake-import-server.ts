@@ -194,7 +194,18 @@ export function createFakeImportServer({
       );
       const offset = toolArguments.offset as number;
       const page = extractionItems.slice(offset, offset + MEDIA_ATTENTION_LIST_LIMIT);
-      return answer({ payload: { counts, items: page, itemTotal: extractionItems.length, awaitingAttachment, preparesMedia } });
+      const awaitingOffset = toolArguments.awaitingOffset as number;
+      const awaitingPage = awaitingAttachment.slice(awaitingOffset, awaitingOffset + MEDIA_ATTENTION_LIST_LIMIT);
+      return answer({
+        payload: {
+          counts,
+          items: page,
+          itemTotal: extractionItems.length,
+          awaitingAttachment: awaitingPage,
+          awaitingAttachmentTotal: awaitingAttachment.length,
+          preparesMedia,
+        },
+      });
     }
     if (name === Tool.ExtractionRetryFailed) {
       return answer({ payload: { retried: extractionItems.filter((item) => item.status === MediaJobStatus.Failed).length } });

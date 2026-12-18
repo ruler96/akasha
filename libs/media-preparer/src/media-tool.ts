@@ -5,6 +5,7 @@ import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS,
 export enum MediaTool {
   Ffmpeg = 'ffmpeg',
   Ffprobe = 'ffprobe',
+  Pdfinfo = 'pdfinfo',
   Pdftoppm = 'pdftoppm',
   Sips = 'sips',
   Magick = 'magick',
@@ -20,6 +21,7 @@ const IMAGEMAGICK_HINT =
 const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Ffmpeg]: FFMPEG_HINT,
   [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
+  [MediaTool.Pdfinfo]: POPPLER_HINT,
   [MediaTool.Pdftoppm]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,

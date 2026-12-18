@@ -5,6 +5,8 @@ import {
   QUERY_SEPARATOR_PATTERN,
   QUERY_VECTOR_CACHE_CAPACITY,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  VECTOR_CACHE_BYTE_BUDGET,
+  VECTOR_CACHE_CHUNK_OVERHEAD_BYTES,
   VECTOR_LEG_TIME_BUDGET_MS,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
@@ -24,15 +26,25 @@ type ScannedChunk = { rowId: number; sourceId: string; vector: string };
 
 const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
 
+export type ChunkVectorCache = {
+  fingerprint: string;
+  dimensions: number;
+  values: Int8Array;
+  sourceIds: string[];
+  slotByRowId: Map<number, number>;
+};
+
 export type SourceVectorCache = {
   queryVectors: Map<string, number[]>;
   queryCapacity: number;
+  chunks: ChunkVectorCache | null;
+  loading: { fingerprint: string; chunks: Promise<ChunkVectorCache> } | null;
 };
 
 export function createSourceVectorCache({
   queryCapacity = QUERY_VECTOR_CACHE_CAPACITY,
 }: { queryCapacity?: number } = {}): SourceVectorCache {
-  return { queryVectors: new Map(), queryCapacity };
+  return { queryVectors: new Map(), queryCapacity, chunks: null, loading: null };
 }
 
 export function normalizedQueryOf({ query }: { query: string }): string {
@@ -105,6 +117,163 @@ function scanPageStatement({ scope, model, afterRowId }: { scope: GrantScope; mo
   };
 }
 
+function fingerprintStatement({ model }: { model: string }): SqlStatement {
+  return {
+    sql: 'SELECT COUNT(*) AS count, COALESCE(MAX(rowid), 0) AS newest, COALESCE(SUM(rowid), 0) AS total FROM source_chunks WHERE model = ?',
+    params: [model],
+  };
+}
+
+function visibleRowIdsStatement({ scope, model }: { scope: GrantScope; model: string }): SqlStatement {
+  const visibility = scopeClause({ scope, prefix: 'sc.' });
+  return {
+    sql: `SELECT json_group_array(json_array(sc.rowid, sc.source_id)) AS rows FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
+    params: [model, ...visibility.params],
+  };
+}
+
+function loadPageStatement({ model, afterRowId }: { model: string; afterRowId: number }): SqlStatement {
+  return {
+    sql: 'SELECT rowid AS rowId, source_id AS sourceId, vector AS vector FROM source_chunks WHERE model = ? AND rowid > ? ORDER BY rowid LIMIT ?',
+    params: [model, afterRowId, VECTOR_SCAN_PAGE_ROWS],
+  };
+}
+
+type Fingerprint = { count: number; newest: number; total: number };
+
+async function fingerprintOf({ database, model }: { database: SqlDatabase; model: string }): Promise<{ key: string; count: number }> {
+  const row = await database.first<Fingerprint>(fingerprintStatement({ model }));
+  if (row === null) throw new Error('Chunk count returned no row');
+  return { key: `${model}:${row.count}:${row.newest}:${row.total}`, count: row.count };
+}
+
+function assertWithinDeadline({ deadline }: { deadline: number }): void {
+  if (Date.now() >= deadline) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
+}
+
+async function loadPagesInto({
+  database,
+  model,
+  chunks,
+  afterRowId,
+  deadline,
+}: {
+  database: SqlDatabase;
+  model: string;
+  chunks: ChunkVectorCache;
+  afterRowId: number;
+  deadline: number;
+}): Promise<void> {
+  assertWithinDeadline({ deadline });
+  const page = await database.all<ScannedChunk>(loadPageStatement({ model, afterRowId }));
+  page.forEach(({ rowId, sourceId, vector }) => {
+    const slot = chunks.sourceIds.length;
+    const decoded = decodeQuantizedVector({ encoded: vector });
+    if (decoded.length !== chunks.dimensions) throw new Error('Query vector size differs from the stored vectors');
+    chunks.values.set(decoded, slot * chunks.dimensions);
+    chunks.sourceIds.push(sourceId);
+    chunks.slotByRowId.set(rowId, slot);
+  });
+  const lastRow = page.at(-1);
+  const hasMorePages = lastRow !== undefined && page.length === VECTOR_SCAN_PAGE_ROWS;
+  if (!hasMorePages) return;
+  return loadPagesInto({ database, model, chunks, afterRowId: lastRow.rowId, deadline });
+}
+
+async function loadChunkCache({
+  database,
+  cache,
+  model,
+  fingerprint,
+  count,
+  dimensions,
+  deadline,
+}: {
+  database: SqlDatabase;
+  cache: SourceVectorCache;
+  model: string;
+  fingerprint: string;
+  count: number;
+  dimensions: number;
+  deadline: number;
+}): Promise<ChunkVectorCache> {
+  const chunks: ChunkVectorCache = {
+    fingerprint,
+    dimensions,
+    values: new Int8Array(count * dimensions),
+    sourceIds: [],
+    slotByRowId: new Map(),
+  };
+  await loadPagesInto({ database, model, chunks, afterRowId: 0, deadline });
+  if (chunks.sourceIds.length !== count) throw new Error('Chunks changed while the cache was loading');
+  cache.chunks = chunks;
+  return chunks;
+}
+
+async function chunkCacheOf({
+  database,
+  cache,
+  model,
+  dimensions,
+  cacheByteBudget,
+  deadline,
+}: {
+  database: SqlDatabase;
+  cache: SourceVectorCache;
+  model: string;
+  dimensions: number;
+  cacheByteBudget: number;
+  deadline: number;
+}): Promise<ChunkVectorCache | null> {
+  const { key, count } = await fingerprintOf({ database, model });
+  if (cache.chunks !== null && cache.chunks.fingerprint === key && cache.chunks.dimensions === dimensions) return cache.chunks;
+  cache.chunks = null;
+  if (count * (dimensions + VECTOR_CACHE_CHUNK_OVERHEAD_BYTES) > cacheByteBudget) return null;
+  if (cache.loading === null || cache.loading.fingerprint !== key) {
+    const loading = loadChunkCache({ database, cache, model, fingerprint: key, count, dimensions, deadline }).finally(() => {
+      cache.loading = null;
+    });
+    cache.loading = { fingerprint: key, chunks: loading };
+  }
+  return cache.loading.chunks;
+}
+
+async function scoreCachedChunks({
+  database,
+  scope,
+  model,
+  query,
+  chunks,
+  bestBySource,
+  deadline,
+}: {
+  database: SqlDatabase;
+  scope: GrantScope;
+  model: string;
+  query: Int8Array;
+  chunks: ChunkVectorCache;
+  bestBySource: Map<string, number>;
+  deadline: number;
+}): Promise<boolean> {
+  assertWithinDeadline({ deadline });
+  const [row] = await database.all<{ rows: string }>(visibleRowIdsStatement({ scope, model }));
+  if (row === undefined) throw new Error('Visible chunk count returned no row');
+  const visibleRows = JSON.parse(row.rows) as Array<[number, string]>;
+  const isConsistent = visibleRows.every(([rowId, sourceId]) => {
+    const slot = chunks.slotByRowId.get(rowId);
+    return slot !== undefined && chunks.sourceIds[slot] === sourceId;
+  });
+  if (!isConsistent) return false;
+  visibleRows.forEach(([rowId, sourceId]) => {
+    const slot = chunks.slotByRowId.get(rowId);
+    if (slot === undefined) throw new Error('Consistent chunk lost its slot');
+    const similarity = similarityAt({ values: chunks.values, offset: slot * chunks.dimensions, query });
+    const best = bestBySource.get(sourceId);
+    if (best === undefined || similarity > best) bestBySource.set(sourceId, similarity);
+  });
+  return true;
+}
+
 function valueAt({ values, index }: { values: Int8Array; index: number }): number {
   const value = values[index];
   if (value === undefined) throw new Error('Index out of range');
@@ -112,11 +281,10 @@ function valueAt({ values, index }: { values: Int8Array; index: number }): numbe
 }
 
 // NB ADR 0019: the dot product runs as a plain loop, the reduce form costs about ten times more per chunk.
-function similarityOf({ stored, query }: { stored: Int8Array; query: Int8Array }): number {
-  if (stored.length !== query.length) throw new Error('Query vector size differs from the stored vectors');
+function similarityAt({ values, offset, query }: { values: Int8Array; offset: number; query: Int8Array }): number {
   let total = 0;
   for (let dimension = 0; dimension < query.length; dimension += 1) {
-    total += valueAt({ values: stored, index: dimension }) * valueAt({ values: query, index: dimension });
+    total += valueAt({ values, index: offset + dimension }) * valueAt({ values: query, index: dimension });
   }
   return total;
 }
@@ -178,10 +346,12 @@ async function scanFrom({
   bestBySource: Map<string, number>;
   deadline: number;
 }): Promise<void> {
-  if (Date.now() >= deadline) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
+  assertWithinDeadline({ deadline });
   const page = await database.all<ScannedChunk>(scanPageStatement({ scope, model, afterRowId }));
   page.forEach(({ sourceId, vector }) => {
-    const similarity = similarityOf({ stored: decodeQuantizedVector({ encoded: vector }), query });
+    const stored = decodeQuantizedVector({ encoded: vector });
+    if (stored.length !== query.length) throw new Error('Query vector size differs from the stored vectors');
+    const similarity = similarityAt({ values: stored, offset: 0, query });
     const best = bestBySource.get(sourceId);
     if (best === undefined || similarity > best) bestBySource.set(sourceId, similarity);
   });
@@ -199,6 +369,7 @@ export async function vectorSourceIds({
   limit,
   cache,
   budgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
+  cacheByteBudget = VECTOR_CACHE_BYTE_BUDGET,
 }: {
   database: SqlDatabase;
   scope: GrantScope;
@@ -207,19 +378,28 @@ export async function vectorSourceIds({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds?: number;
+  cacheByteBudget?: number;
 }): Promise<string[]> {
   const deadline = Date.now() + budgetMilliseconds;
   const queryVector = await queryVectorOf({ embedder, cache, query });
+  const quantizedQuery = quantizeVector({ vector: queryVector });
   const bestBySource = new Map<string, number>();
-  await scanFrom({
+  const chunks = await chunkCacheOf({
     database,
-    scope,
+    cache,
     model: embedder.model,
-    query: quantizeVector({ vector: queryVector }),
-    afterRowId: 0,
-    bestBySource,
+    dimensions: quantizedQuery.length,
+    cacheByteBudget,
     deadline,
   });
+  const isCacheConsistent =
+    chunks !== null &&
+    (await scoreCachedChunks({ database, scope, model: embedder.model, query: quantizedQuery, chunks, bestBySource, deadline }));
+  if (!isCacheConsistent) {
+    cache.chunks = null;
+    bestBySource.clear();
+    await scanFrom({ database, scope, model: embedder.model, query: quantizedQuery, afterRowId: 0, bestBySource, deadline });
+  }
   return [...bestBySource]
     .sort((left, right) => right[1] - left[1])
     .slice(0, limit)

@@ -98,10 +98,20 @@ export function mediaJobStatusStatement({ sourceId, sha256 }: { sourceId: string
   return { sql: 'SELECT status AS status FROM media_jobs WHERE source_id = ? AND sha256 = ?', params: [sourceId, sha256] };
 }
 
-export function renderedMediaJobStatement({ sourceId, sha256, at }: { sourceId: string; sha256: string; at: string }): SqlStatement {
+export function renderedMediaJobStatement({
+  sourceId,
+  sha256,
+  at,
+  note,
+}: {
+  sourceId: string;
+  sha256: string;
+  at: string;
+  note: string | null;
+}): SqlStatement {
   return {
-    sql: 'UPDATE media_jobs SET status = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
-    params: [MediaJobStatus.Rendered, at, sourceId, sha256],
+    sql: 'UPDATE media_jobs SET status = ?, last_error = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Rendered, note, at, sourceId, sha256],
   };
 }
 

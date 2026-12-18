@@ -87,20 +87,21 @@ function shaOf({ bytes }: { bytes: Uint8Array }): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function doneStatus({ renditions }: { renditions: Rendition[] }): PreparationStatus {
+function doneStatus({ renditions, note = null }: { renditions: Rendition[]; note?: string | null }): PreparationStatus {
   return {
     status: PreparationContainerStatus.Done,
     reason: null,
+    note,
     renditions: renditions.map(({ name, mime, bytes }) => ({ name, mime, size: bytes.byteLength })),
   };
 }
 
 function runningStatus(): PreparationStatus {
-  return { status: PreparationContainerStatus.Running, reason: null, renditions: [] };
+  return { status: PreparationContainerStatus.Running, reason: null, note: null, renditions: [] };
 }
 
 function failedStatus({ reason }: { reason: string }): PreparationStatus {
-  return { status: PreparationContainerStatus.Failed, reason, renditions: [] };
+  return { status: PreparationContainerStatus.Failed, reason, note: null, renditions: [] };
 }
 
 function fakeContainer({ renditions, script }: { renditions: Rendition[]; script: PreparationStatus[] }): FakeContainer {
@@ -392,7 +393,7 @@ describe('server media preparation', () => {
 
   it.each([
     ['answers not found', null],
-    ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, renditions: [] }],
+    ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, note: null, renditions: [] }],
   ])('uploads again when the container restarted and %s', async (_name, lost) => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('short clip') });
@@ -609,6 +610,30 @@ describe('server media preparation', () => {
     );
   });
 
+  it('marks a PDF longer than the page limit rendered, with the note of the pages it read, and lists it', async () => {
+    const { owner, token } = await setupOwner();
+    const longBytes = new TextEncoder().encode('long scanned pdf');
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: longBytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'long-scan', media: [scan] });
+    const note = 'rendered 100 of 150 pages';
+    const container = fakeContainer({ renditions: [PAGE_ONE], script: [doneStatus({ renditions: [PAGE_ONE], note })] });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: longBytes }) })).toMatchObject({
+      status: MediaJobStatus.Rendered,
+      lastError: note,
+    });
+    const listed = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      items: Row[];
+      itemTotal: number;
+    };
+    expect(listed.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Rendered, reason: note })]);
+    expect(listed.itemTotal).toBe(1);
+  });
+
   it('keeps video unsupported with a reason when the server cannot prepare, and oversized or convertible images by kind', async () => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('clip') });
@@ -797,10 +822,13 @@ describe('attach_media with renditionOf', () => {
 
 describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
-    const handlers = new Map<string, (args: { offset: number }) => Promise<{ content: { text: string }[] }>>();
+    const handlers = new Map<string, (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>>();
     const server = {
-      registerTool: (name: string, _config: unknown, handler: (args: { offset: number }) => Promise<{ content: { text: string }[] }>) =>
-        handlers.set(name, handler),
+      registerTool: (
+        name: string,
+        _config: unknown,
+        handler: (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>,
+      ) => handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
     const handler = handlers.get(Tool.ExtractionStatus);
@@ -812,7 +840,7 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0 })).content[0]?.text),
+      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0 })).content[0]?.text),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });

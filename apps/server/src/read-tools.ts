@@ -1,4 +1,5 @@
 import {
+  AgentRole,
   DEFAULT_LIMIT,
   OVERDUE_WINDOW_DAYS,
   neighborEdgesStatement,
@@ -17,6 +18,7 @@ import {
   SOURCE_PAGE_MAX_CHARACTERS,
   subtractDays,
   tokenize,
+  searchRateLimitMessage,
   Tool,
   UNBOUNDED_DATE,
   VectorLegStatus,
@@ -29,6 +31,7 @@ import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, QUESTION_MAX_LENGTH, SOURCE_NOT_FOU
 import type { RoleContext } from './context';
 import { enrichmentHintsOf } from './enrichment-hints';
 import { resolveEntity } from './entities';
+import { searchRetryAfterSeconds } from './search-rate-limit';
 import { relationshipView, type EdgeRow } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
 import { identifierSchema, readingQuerySchema } from './schemas';
@@ -57,6 +60,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     async ({ terms, question, kind, limit }) => {
       const words = terms.flatMap((term) => tokenize({ text: term }));
       if (words.length === 0) throw new Error('Provide at least one term with letters or numbers');
+      const retryAfterSeconds = await searchRetryAfterSeconds({ database });
+      if (retryAfterSeconds !== null) return errorResult({ message: searchRateLimitMessage({ retryAfterSeconds }) });
       const outcome = await hybridSearchSources({
         database,
         terms: words,
@@ -70,8 +75,10 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
+      const { timings, ...outcomeWithoutTimings } = outcome;
+      const visibleOutcome = scope.role === AgentRole.Owner ? outcome : outcomeWithoutTimings;
       const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: outcome.sources.map((source) => source.sourceId) });
-      return resultWithSource({ tool: Tool.Search, content: { ...outcome, enrichmentHints } });
+      return resultWithSource({ tool: Tool.Search, content: { ...visibleOutcome, enrichmentHints } });
     },
   );
 

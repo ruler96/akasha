@@ -22,7 +22,12 @@ const BAND_MIME = 'image/png';
 const BAND_COUNT = 3;
 const TILING_FAILURE_REASON = 'magick failed on media original: crop refused';
 
-type StatusBody = { status: PreparationStatus; reason: string | null; renditions: { name: string; mime: string; size: number }[] };
+type StatusBody = {
+  status: PreparationStatus;
+  reason: string | null;
+  note: string | null;
+  renditions: { name: string; mime: string; size: number }[];
+};
 
 type Gate = { release: () => void; fail: (reason: string) => void; promise: Promise<void> };
 
@@ -44,6 +49,7 @@ describe('media service', () => {
   let gate: Gate;
   let preparedInputs: PreparationInput[];
   let tilingFailure: string | null;
+  let renderNote: string | null;
 
   const preparer: MediaPreparer = async (input) => {
     preparedInputs.push(input);
@@ -78,7 +84,8 @@ describe('media service', () => {
     gate = createGate();
     preparedInputs = [];
     tilingFailure = null;
-    server = createServer(createMediaService({ preparer, tiler, workDirectory }));
+    renderNote = null;
+    server = createServer(createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -89,7 +96,7 @@ describe('media service', () => {
   });
 
   it('is idle before any input', async () => {
-    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
   });
 
   it('appends parts in order and reports the received bytes', async () => {
@@ -146,8 +153,19 @@ describe('media service', () => {
     expect(await status()).toEqual({
       status: PreparationStatus.Done,
       reason: null,
+      note: null,
       renditions: [{ name: RENDITION_NAME, mime: RENDITION_MIME, size: RENDITION_CONTENT.length }],
     });
+  });
+
+  it('reports the note of a PDF longer than the pages it renders, once it is done', async () => {
+    const note = 'rendered 100 of 150 pages';
+    renderNote = note;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect((await status()).note).toBe(note);
   });
 
   it('reports the reason when the preparer fails', async () => {
@@ -155,7 +173,7 @@ describe('media service', () => {
     await start({ size: ORIGINAL.length });
     gate.fail(FAILURE_REASON);
     await waitFor(PreparationStatus.Failed);
-    expect(await status()).toEqual({ status: PreparationStatus.Failed, reason: FAILURE_REASON, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Failed, reason: FAILURE_REASON, note: null, renditions: [] });
   });
 
   it('streams a rendition with its mime and answers 404 for an unknown one', async () => {
@@ -245,7 +263,7 @@ describe('media service', () => {
     const response = await fetch(`${baseUrl}/`, { method: 'DELETE' });
     expect(response.status).toBe(HttpStatus.Ok);
     expect(await readdir(workDirectory)).toEqual([]);
-    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
     expect((await put({ offset: 0, body: FIRST_PART })).status).toBe(HttpStatus.Ok);
   });
 
@@ -255,6 +273,6 @@ describe('media service', () => {
     await fetch(`${baseUrl}/`, { method: 'DELETE' });
     gate.fail(FAILURE_REASON);
     await expect.poll(async () => preparedInputs.length).toBe(1);
-    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
   });
 });
