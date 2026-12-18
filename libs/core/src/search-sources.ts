@@ -1,5 +1,5 @@
 import type { GrantScope } from './boxes';
-import { SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
+import { DATABASE_TRUE, SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { searchStatement, type SearchRow } from './graph-queries';
 import { passageSourceIds } from './search-passages';
@@ -7,15 +7,18 @@ import type { SqlDatabase } from './sql-database';
 
 export type SearchHit = Pick<SearchRow, 'kind' | 'reference' | 'snippet' | 'position'>;
 
-export type SearchSource = Pick<SearchRow, 'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'score'> & { hits: SearchHit[] };
+export type SearchSource = Pick<SearchRow, 'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'score'> & {
+  injectionSuspected: boolean;
+  hits: SearchHit[];
+};
 
 export type SearchOutcome = { strategy: SearchStrategy; sources: SearchSource[] };
 
 function groupBySource({ rows }: { rows: SearchRow[] }): SearchSource[] {
-  return rows.reduce<SearchSource[]>((sources, { kind, reference, snippet, position, ...source }) => {
+  return rows.reduce<SearchSource[]>((sources, { kind, reference, snippet, position, injectionSuspected, ...source }) => {
     const hit: SearchHit = { kind, reference, snippet, position };
     const current = sources.find((candidate) => candidate.sourceId === source.sourceId);
-    if (current === undefined) return [...sources, { ...source, hits: [hit] }];
+    if (current === undefined) return [...sources, { ...source, injectionSuspected: injectionSuspected === DATABASE_TRUE, hits: [hit] }];
     current.hits.push(hit);
     return sources;
   }, []);

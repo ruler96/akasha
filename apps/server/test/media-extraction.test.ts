@@ -806,9 +806,9 @@ describe('injection flags of extracted text', () => {
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('anexo') });
     const sourceId = await importWithMedia({ token, externalReference: 'extracted-injection', media: [sha] });
     await runSlice({ owner, extractor: fixedExtractor({ outcome: { outcome: ExtractionOutcome.Text, text: INJECTION_TEXT } }) });
-    expect(await queryBrain({ owner, sql: 'SELECT injection_suspected AS injection FROM sources WHERE id = ?', params: [sourceId] })).toEqual([
-      { injection: 1 },
-    ]);
+    expect(
+      await queryBrain({ owner, sql: 'SELECT injection_suspected AS injection FROM sources WHERE id = ?', params: [sourceId] }),
+    ).toEqual([{ injection: 1 }]);
     expect(toolContent(await callTool({ token, name: Tool.ReadSource, args: { sourceId } }))).toMatchObject({ injectionSuspected: true });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['notes'] } })) });
     expect(found).toEqual([expect.objectContaining({ sourceId, injectionSuspected: true })]);

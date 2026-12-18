@@ -123,26 +123,33 @@ export function extractedFlagStatements({
   decision: JevDecision | null;
   at: string;
 }): SqlStatement[] {
-  const { isRaised } = assessExtracted({ current, extracted });
+  const assessment = assessExtracted({ current, extracted });
   const stored = JSON.parse(current.divergences) as Divergence[];
-  const floorFlags = isRaised ? [Divergence.HigherSensitivity] : [];
+  const floorFlags = assessment.isRaised ? [Divergence.HigherSensitivity] : [];
   const verifierFlags =
     decision === null ? [] : verifierDivergences({ decision, domain: current.domain, sensitivity: current.sensitivity });
   const divergences = [...new Set([...stored, ...floorFlags, ...verifierFlags])];
+  const injectionSuspected =
+    current.injectionSuspected === DATABASE_TRUE || assessment.injectionSuspected || (decision !== null && decision.injection);
   const verificationStatements =
     decision === null
       ? []
       : verifiedSourceStatements({
           sourceId: current.sourceId,
           divergences,
-          injectionSuspected: current.injectionSuspected === DATABASE_TRUE || decision.injection,
+          injectionSuspected,
           at,
         });
-  const divergenceStatements: SqlStatement[] =
-    decision === null && isRaised
-      ? [{ sql: 'UPDATE sources SET divergences = ? WHERE id = ?', params: [JSON.stringify(divergences), current.sourceId] }]
+  const flagStatements: SqlStatement[] =
+    decision === null && (assessment.isRaised || injectionSuspected)
+      ? [
+          {
+            sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
+            params: [JSON.stringify(divergences), injectionSuspected ? DATABASE_TRUE : DATABASE_FALSE, current.sourceId],
+          },
+        ]
       : [];
-  const auditStatements = isRaised
+  const auditStatements = assessment.isRaised
     ? [
         auditStatement({
           role: AgentRole.Owner,
@@ -157,5 +164,5 @@ export function extractedFlagStatements({
         }),
       ]
     : [];
-  return [...verificationStatements, ...divergenceStatements, ...auditStatements];
+  return [...verificationStatements, ...flagStatements, ...auditStatements];
 }
