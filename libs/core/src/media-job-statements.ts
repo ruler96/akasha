@@ -12,7 +12,14 @@ export type MediaJobCount = { status: MediaJobStatus; count: number };
 
 export type LiveSourceReference = { sourceId: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-export type AttentionMediaJob = { sourceId: string; sha256: string; mime: string; status: MediaJobStatus; reason: string | null };
+export type AttentionMediaJob = {
+  sourceId: string;
+  sha256: string;
+  mime: string;
+  size: number;
+  status: MediaJobStatus;
+  reason: string | null;
+};
 
 function placeholdersOf({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
@@ -72,7 +79,7 @@ export function mediaJobCountsStatement(): SqlStatement {
 
 export function attentionMediaJobsStatement({ statuses, offset }: { statuses: MediaJobStatus[]; offset: number }): SqlStatement {
   return {
-    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, j.status AS status, j.last_error AS reason
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.status AS status, j.last_error AS reason
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
       WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
     params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT, offset],

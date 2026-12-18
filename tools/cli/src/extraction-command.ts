@@ -51,7 +51,13 @@ function extractionPageOf({
   offset: number;
   awaitingOffset?: number;
 }): Promise<ExtractionPage> {
-  return callTool({ session, fetcher, name: Tool.ExtractionStatus, toolArguments: { offset, awaitingOffset }, answer: extractionAnswerSchema });
+  return callTool({
+    session,
+    fetcher,
+    name: Tool.ExtractionStatus,
+    toolArguments: { offset, awaitingOffset },
+    answer: extractionAnswerSchema,
+  });
 }
 
 async function allPagesOf({

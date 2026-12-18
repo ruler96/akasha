@@ -5,6 +5,7 @@ import {
   awaitingAttachmentStatement,
   type AwaitingAttachment,
   OVERSIZED_TEXT_POINTER_PREFIX,
+  tooLargeReasonOf,
   AttachmentOutcome,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
@@ -194,7 +195,13 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
       const attention = await database.all<AttentionMediaJob>(attentionMediaJobsStatement({ statuses: attentionStatuses, offset }));
-      const items = await Promise.all(attention.map(async (item) => ({ ...item, hold: await mediaHoldOf({ database, scope, item }) })));
+      const items = await Promise.all(
+        attention.map(async (item) => ({
+          ...item,
+          reason: item.status === MediaJobStatus.TooLarge ? tooLargeReasonOf({ mime: item.mime, size: item.size }) : item.reason,
+          hold: await mediaHoldOf({ database, scope, item }),
+        })),
+      );
       const itemTotal = attentionStatuses.reduce((total, status) => total + countOf({ counts, status }), 0);
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
       const awaitingAttachment = await database.all<AwaitingAttachment>(
