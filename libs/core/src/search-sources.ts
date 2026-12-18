@@ -1,8 +1,14 @@
 import type { GrantScope } from './boxes';
-import { SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
+import {
+  SEARCH_FALLBACK_MIN_SOURCES,
+  SEARCH_PASSAGE_SOURCES_COUNT,
+  SEARCH_PASSAGES_BUDGET_BYTES,
+  SEARCH_PREFIX_MIN_LENGTH,
+} from './constants';
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { searchStatement, type SearchRow } from './graph-queries';
 import { passageSourceIds } from './search-passages';
+import { readSourcePassages, type SourcePassages } from './source-page';
 import type { SqlDatabase } from './sql-database';
 
 export type SearchHit = Pick<SearchRow, 'kind' | 'reference' | 'snippet' | 'position'>;
@@ -10,6 +16,12 @@ export type SearchHit = Pick<SearchRow, 'kind' | 'reference' | 'snippet' | 'posi
 export type SearchSource = Pick<SearchRow, 'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'score'> & { hits: SearchHit[] };
 
 export type SearchOutcome = { strategy: SearchStrategy; sources: SearchSource[] };
+
+export type SearchPassages = Pick<SourcePassages, 'length' | 'matchCount' | 'passages' | 'passagesLeftOut' | 'otherMatchOffsets'>;
+
+export type SearchSourceWithPassages = SearchSource & { passages: SearchPassages | null };
+
+export type SearchOutcomeWithPassages = { strategy: SearchStrategy; sources: SearchSourceWithPassages[] };
 
 function groupBySource({ rows }: { rows: SearchRow[] }): SearchSource[] {
   return rows.reduce<SearchSource[]>((sources, { kind, reference, snippet, position, ...source }) => {
@@ -56,4 +68,34 @@ export async function searchSources({
   const prioritizedIds = new Set(prioritized.map((source) => source.sourceId));
   const sources = [...prioritized, ...relaxed.filter((source) => !prioritizedIds.has(source.sourceId))].slice(0, limit);
   return { strategy: SearchStrategy.PassageTerms, sources };
+}
+
+function passagesOf({ passages }: { passages: SourcePassages | null }): SearchPassages | null {
+  if (passages === null) return null;
+  const { length, matchCount, passages: kept, passagesLeftOut, otherMatchOffsets } = passages;
+  return { length, matchCount, passages: kept, passagesLeftOut, otherMatchOffsets };
+}
+
+export async function searchWithPassages({
+  database,
+  scope,
+  terms,
+  outcome,
+}: {
+  database: SqlDatabase;
+  scope: GrantScope;
+  terms: string[];
+  outcome: SearchOutcome;
+}): Promise<SearchOutcomeWithPassages> {
+  const budgetBytes = Math.floor(SEARCH_PASSAGES_BUDGET_BYTES / SEARCH_PASSAGE_SOURCES_COUNT);
+  const sources = await Promise.all(
+    outcome.sources.map(async (source, index) => ({
+      ...source,
+      passages:
+        index < SEARCH_PASSAGE_SOURCES_COUNT
+          ? passagesOf({ passages: await readSourcePassages({ database, scope, sourceId: source.sourceId, terms, budgetBytes }) })
+          : null,
+    })),
+  );
+  return { strategy: outcome.strategy, sources };
 }

@@ -38,3 +38,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0015](0015-media-text-extraction-as-durable-jobs.md) | Media text extraction as durable jobs behind a port | Accepted | 2026-12-17 |
 | [0016](0016-cli-renditions-are-made-locally-and-attached.md) | The CLI makes renditions locally and attaches them to the source | Accepted | 2026-12-17 |
 | [0017](0017-cli-behaviour-in-bare-containers.md) | The CLI behaves the same in bare containers: no Keychain, no media tools, no locale | Accepted | 2026-12-18 |
+| [0019](0019-search-carries-the-passages-of-its-first-sources.md) | Search carries the passages of its first sources | Proposed | 2026-12-18 |
