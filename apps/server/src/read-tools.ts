@@ -7,6 +7,7 @@ import {
   roleTimelineStatement,
   READ_SOURCES_MAX_COUNT,
   hybridSearchSources,
+  vectorQueryOf,
   readingTerms,
   TERMS_MAX_COUNT,
   readSourcePage,
@@ -34,11 +35,6 @@ import { todayIsoDate } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 
-function vectorQueryOf({ question, words }: { question: string | undefined; words: string[] }): string {
-  if (question === undefined) return words.join(' ');
-  return question;
-}
-
 export function registerReadTools({ server, context }: { server: McpServer; context: RoleContext }): void {
   const { database, scope } = context;
 
@@ -64,11 +60,12 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
           : await hybridSearchSources({
               database,
               terms: words,
-              vectorQuery: vectorQueryOf({ question, words }),
+              vectorQuery: vectorQueryOf({ question, terms }),
               kind,
               scope,
               limit,
               embedder: context.embedder,
+              cache: context.vectorCache,
             });
       await context.scheduleSourceVectors();
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });

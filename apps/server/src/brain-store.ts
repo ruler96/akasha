@@ -17,7 +17,13 @@ import { SourceEmbeddingSwitch } from './enums';
 import { workersAiEmbedder } from './source-embedder';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
-import { backfillSourceVectors, SOURCE_BACKFILL_SOURCES_PER_ALARM, type Embedder } from '@akasha/core';
+import {
+  backfillSourceVectors,
+  createChunkMatrixCache,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  type ChunkMatrixCache,
+  type Embedder,
+} from '@akasha/core';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -34,6 +40,7 @@ export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: Medi
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
+  private readonly chunkMatrixCache: ChunkMatrixCache = createChunkMatrixCache();
 
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
@@ -152,6 +159,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
+            vectorCache: this.chunkMatrixCache,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,

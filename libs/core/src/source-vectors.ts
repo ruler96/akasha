@@ -1,7 +1,7 @@
 import type { GrantScope } from './boxes';
 import { EMBEDDING_BATCH_SIZE, SOURCE_BACKFILL_SOURCES_PER_ALARM } from './constants';
 import { scopeClause } from './graph-queries';
-import { chunkText, decodeVector, encodeVector, quantizedSimilarity } from './source-chunks';
+import { chunkText, decodeVector, encodeVector, normalizedVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
 
 export type Embedder = { model: string; embed: (input: { texts: string[] }) => Promise<number[][]> };
@@ -12,7 +12,24 @@ type SourceText = { text: string | null };
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
-type StoredChunk = { sourceId: string; vector: string };
+type StoredChunk = { rowId: number; sourceId: string; vector: string };
+
+type Fingerprint = { count: number; newest: number; total: number };
+
+type ChunkSlot = { index: number; sourceId: string };
+
+export type ChunkMatrix = {
+  fingerprint: string;
+  dimensions: number;
+  values: Float32Array;
+  slotByRowId: Map<number, ChunkSlot>;
+};
+
+export type ChunkMatrixCache = { matrix: ChunkMatrix | null };
+
+export function createChunkMatrixCache(): ChunkMatrixCache {
+  return { matrix: null };
+}
 
 function unembeddedSourcesStatement({ limit }: { limit: number }): SqlStatement {
   return {
@@ -41,12 +58,74 @@ function insertChunkStatement({ chunk, model, vector }: { chunk: ChunkToStore; m
   };
 }
 
-function visibleChunksStatement({ scope, model }: { scope: GrantScope; model: string }): SqlStatement {
+function fingerprintStatement({ model }: { model: string }): SqlStatement {
+  return {
+    sql: 'SELECT COUNT(*) AS count, COALESCE(MAX(rowid), 0) AS newest, COALESCE(SUM(rowid), 0) AS total FROM source_chunks WHERE model = ?',
+    params: [model],
+  };
+}
+
+function storedChunksStatement({ model }: { model: string }): SqlStatement {
+  return {
+    sql: 'SELECT rowid AS rowId, source_id AS sourceId, vector FROM source_chunks WHERE model = ? ORDER BY rowid',
+    params: [model],
+  };
+}
+
+function visibleRowIdsStatement({ scope, model }: { scope: GrantScope; model: string }): SqlStatement {
   const visibility = scopeClause({ scope, prefix: 'sc.' });
   return {
-    sql: `SELECT sc.source_id AS sourceId, sc.vector AS vector FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
+    sql: `SELECT sc.rowid AS rowId FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
     params: [model, ...visibility.params],
   };
+}
+
+function fingerprintOf({ fingerprint }: { fingerprint: Fingerprint | null }): string {
+  if (fingerprint === null) throw new Error('Chunk count returned no row');
+  return `${fingerprint.count}:${fingerprint.newest}:${fingerprint.total}`;
+}
+
+function matrixFrom({ fingerprint, chunks }: { fingerprint: string; chunks: StoredChunk[] }): ChunkMatrix {
+  const decoded = chunks.map(({ vector }) => decodeVector({ encoded: vector }));
+  const [first] = decoded;
+  const dimensions = first === undefined ? 0 : first.length;
+  const values = new Float32Array(decoded.length * dimensions);
+  decoded.forEach((vector, index) => values.set(vector, index * dimensions));
+  const slotByRowId = new Map(chunks.map(({ rowId, sourceId }, index) => [rowId, { index, sourceId }]));
+  return { fingerprint, dimensions, values, slotByRowId };
+}
+
+async function matrixOf({
+  database,
+  cache,
+  model,
+}: {
+  database: SqlDatabase;
+  cache: ChunkMatrixCache;
+  model: string;
+}): Promise<ChunkMatrix> {
+  const fingerprint = fingerprintOf({
+    fingerprint: await database.first<Fingerprint>(fingerprintStatement({ model })),
+  });
+  if (cache.matrix !== null && cache.matrix.fingerprint === fingerprint) return cache.matrix;
+  const chunks = await database.all<StoredChunk>(storedChunksStatement({ model }));
+  const matrix = matrixFrom({ fingerprint, chunks });
+  cache.matrix = matrix;
+  return matrix;
+}
+
+function valueAt({ values, index }: { values: Float32Array; index: number }): number {
+  const value = values[index];
+  if (value === undefined) throw new Error('Index out of range');
+  return value;
+}
+
+function dotProductAt({ values, offset, query }: { values: Float32Array; offset: number; query: Float32Array }): number {
+  let total = 0;
+  for (let dimension = 0; dimension < query.length; dimension += 1) {
+    total += valueAt({ values, index: offset + dimension }) * valueAt({ values: query, index: dimension });
+  }
+  return total;
 }
 
 function fullTextOf({ rows }: { rows: SourceText[] }): string {
@@ -95,22 +174,30 @@ export async function vectorSourceIds({
   embedder,
   query,
   limit,
+  cache,
 }: {
   database: SqlDatabase;
   scope: GrantScope;
   embedder: Embedder;
   query: string;
   limit: number;
+  cache: ChunkMatrixCache;
 }): Promise<string[]> {
   const [queryVector] = await embedder.embed({ texts: [query] });
   if (queryVector === undefined) throw new Error('Embedder answered no query vector');
-  const queryCode = decodeVector({ encoded: encodeVector({ vector: queryVector }) });
-  const stored = await database.all<StoredChunk>(visibleChunksStatement({ scope, model: embedder.model }));
+  const matrix = await matrixOf({ database, cache, model: embedder.model });
+  const unitQuery = normalizedVector({ vector: queryVector });
+  const hasStoredVectors = matrix.slotByRowId.size > 0;
+  const sizesDiffer = unitQuery.length !== matrix.dimensions;
+  if (hasStoredVectors && sizesDiffer) throw new Error('Query vector size differs from the stored vectors');
+  const visibleRows = await database.all<{ rowId: number }>(visibleRowIdsStatement({ scope, model: embedder.model }));
   const bestBySource = new Map<string, number>();
-  stored.forEach(({ sourceId, vector }) => {
-    const similarity = quantizedSimilarity({ left: queryCode, right: decodeVector({ encoded: vector }) });
-    const best = bestBySource.get(sourceId);
-    if (best === undefined || similarity > best) bestBySource.set(sourceId, similarity);
+  visibleRows.forEach(({ rowId }) => {
+    const slot = matrix.slotByRowId.get(rowId);
+    if (slot === undefined) return;
+    const similarity = dotProductAt({ values: matrix.values, offset: slot.index * matrix.dimensions, query: unitQuery });
+    const best = bestBySource.get(slot.sourceId);
+    if (best === undefined || similarity > best) bestBySource.set(slot.sourceId, similarity);
   });
   return [...bestBySource]
     .sort((left, right) => right[1] - left[1])

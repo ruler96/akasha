@@ -1,5 +1,5 @@
 import type { ConnectionCapability } from './connection-capability';
-import type { Embedder, GrantScope, JevLanguage, SqlDatabase } from '@akasha/core';
+import type { ChunkMatrixCache, Embedder, GrantScope, JevLanguage, SqlDatabase } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
 
@@ -14,5 +14,6 @@ export type RoleContext = {
   scheduleMediaExtraction: () => Promise<void>;
   preparesMedia: boolean;
   embedder: Embedder | null;
+  vectorCache: ChunkMatrixCache;
   scheduleSourceVectors: () => Promise<void>;
 };

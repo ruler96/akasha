@@ -4,10 +4,15 @@ import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { SqlDatabase, SqlStatement } from './sql-database';
-import { vectorSourceIds, type Embedder } from './source-vectors';
+import { vectorSourceIds, type ChunkMatrixCache, type Embedder } from './source-vectors';
 import type { SearchKind } from './graph-enums';
 
 export type SourceSummary = Omit<SearchSource, 'hits'>;
+
+export function vectorQueryOf({ question, terms }: { question: string | undefined; terms: string[] }): string {
+  if (question === undefined) return terms.join(' ');
+  return question;
+}
 
 function sourceSummariesStatement({ sourceIds, scope }: { sourceIds: string[]; scope: GrantScope }): SqlStatement {
   const visibility = scopeClause({ scope, prefix: 's.' });
@@ -26,6 +31,7 @@ export async function hybridSearchSources({
   scope,
   limit,
   embedder,
+  cache,
 }: {
   database: SqlDatabase;
   terms: string[];
@@ -34,10 +40,11 @@ export async function hybridSearchSources({
   scope: GrantScope;
   limit: number;
   embedder: Embedder;
+  cache: ChunkMatrixCache;
 }): Promise<SearchOutcome> {
   const outcome = await searchSources({ database, terms, kind, scope, limit });
   const lexicalIds = outcome.sources.map(({ sourceId }) => sourceId);
-  const vectorIds = await vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit });
+  const vectorIds = await vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache });
   const fusedIds = reciprocalRankFusion({ rankings: [lexicalIds, vectorIds], constant: RECIPROCAL_RANK_FUSION_CONSTANT })
     .map(({ id }) => id)
     .slice(0, limit);
