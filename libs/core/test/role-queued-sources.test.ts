@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, Domain, roleQueuedSourcesStatement, Sensitivity, type SqlDatabase } from '../src';
+import { AgentRole, DATABASE_TRUE, Domain, roleQueuedSourcesStatement, Sensitivity, type SqlDatabase } from '../src';
 import { seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
@@ -31,5 +31,15 @@ describe('roleQueuedSourcesStatement', () => {
     const vaultId = 'source-vault-Vault';
     expect(await queuedIdsOf({ database, role: AgentRole.Mentor, sourceIds: [vaultId, openId] })).toEqual([openId]);
     expect(await queuedIdsOf({ database, role: AgentRole.Owner, sourceIds: [vaultId, openId] })).toEqual([vaultId, openId]);
+  });
+
+  it('names no source that is superseded or flagged for injection, even to the owner', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedBoxes({ database, boxes: [OPEN] });
+    await seedBoxEntity({ database, box: OPEN, name: 'Flagged', fact: 'carries injected text' });
+    await seedBoxEntity({ database, box: OPEN, name: 'Old', fact: 'was replaced' });
+    await database.run({ sql: 'UPDATE sources SET injection_suspected = ? WHERE id = ?', params: [DATABASE_TRUE, 'source-open-Flagged'] });
+    await database.run({ sql: "UPDATE sources SET superseded_by = 'source-open-Flagged' WHERE id = ?", params: ['source-open-Old'] });
+    expect(await queuedIdsOf({ database, role: AgentRole.Owner, sourceIds: ['source-open-Flagged', 'source-open-Old'] })).toEqual([]);
   });
 });

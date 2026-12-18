@@ -1,4 +1,4 @@
-import { HIDDEN_OWNER_NAME } from './constants';
+import { DATABASE_FALSE, HIDDEN_OWNER_NAME } from './constants';
 import type { GrantScope } from './boxes';
 import type { AgentRole, Domain, MediaType, Sensitivity } from './contract';
 import type { MediaExtractionAction } from './media-extraction';
@@ -167,8 +167,10 @@ export function roleQueuedSourcesStatement({
 }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 'q.' });
   return {
-    sql: `SELECT q.source_id AS itemId FROM json_each(?) AS ids JOIN enrichment_queue q ON q.source_id = ids.value
-      WHERE q.status = ?${filter.sql}
+    sql: `SELECT q.source_id AS itemId FROM json_each(?) AS ids
+      JOIN enrichment_queue q ON q.source_id = ids.value
+      JOIN sources s ON s.id = q.source_id
+      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
       ORDER BY ids.key LIMIT ?`,
     params: [JSON.stringify(sourceIds), EnrichmentStatus.Pending, ...filter.params, limit],
   };
