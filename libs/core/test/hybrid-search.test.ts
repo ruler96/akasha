@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reciprocalRankFusion, vectorQueryOf } from '../src';
+import { normalizedQueryOf, reciprocalRankFusion, vectorQueryOf } from '../src';
 
 describe('reciprocal rank fusion', () => {
   it('scores an id by the sum of 1 over its rank plus the constant in every ranking', () => {
@@ -34,5 +34,14 @@ describe('vectorQueryOf', () => {
 
   it('embeds the raw terms joined as the agent wrote them when no question is given', () => {
     expect(vectorQueryOf({ question: undefined, terms: ['Vendor,', 'renewal'] })).toBe('Vendor, renewal');
+  });
+});
+
+describe('normalizedQueryOf', () => {
+  it('folds case, accents, punctuation and spacing into one key', () => {
+    expect(normalizedQueryOf({ query: '  Quem  renovou o contrato da Vendor?' })).toBe(
+      normalizedQueryOf({ query: 'quem renovou o CONTRATO da vendor' }),
+    );
+    expect(normalizedQueryOf({ query: 'Renovação' })).toBe('renovacao');
   });
 });

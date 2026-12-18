@@ -131,7 +131,7 @@ We migrated one person's real archive into akasha with the product's own import:
 | Questions from restricted boxes (mean, max 2) | **1.74** | 1.60 | 1.72 |
 | Tool calls per question | 4.5 | 4.3 | **3.4** |
 
-akasha is at parity with the raw archive, within the judge's ±2 points, and ahead of the previous akasha build, which scored 165. Search now finds the right source for a question more often: on 80 questions with known gold sources, recall@20 rose from 74.7% to 85.2% and MRR from 0.50 to 0.65. A search over the whole archive takes about 8 ms at the median inside the Worker. The arms' answers come from earlier fresh runs; they were judged together with the hybrid answers, blind. [Method, history and caveats](docs/recall-benchmark.md).
+akasha is at parity with the raw archive, within the judge's ±2 points, and ahead of the previous akasha build, which scored 165. Search now finds the right source for a question more often: on 80 questions with known gold sources, recall@20 rose from 74.7% to 85.2% and MRR from 0.50 to 0.65. Search is slower than the other arms per call: in the round 6 trace, a search took a median of 306 ms and a p95 of 1,021 ms end to end in local dev, mostly the remote embedding of the question. The ranking itself takes 8 ms at the median. ai-memory took 123 ms per call. The arms' answers come from earlier fresh runs; they were judged together with the hybrid answers, blind. [Method, history and caveats](docs/recall-benchmark.md).
 
 
 ### 🏷️ Classifier

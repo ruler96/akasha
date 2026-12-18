@@ -4,7 +4,7 @@ import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { SqlDatabase, SqlStatement } from './sql-database';
-import { vectorSourceIds, type ChunkMatrixCache, type Embedder } from './source-vectors';
+import { vectorSourceIds, type SourceVectorCache, type Embedder } from './source-vectors';
 import type { SearchKind } from './graph-enums';
 
 export type SourceSummary = Omit<SearchSource, 'hits'>;
@@ -40,7 +40,7 @@ export async function hybridSearchSources({
   scope: GrantScope;
   limit: number;
   embedder: Embedder;
-  cache: ChunkMatrixCache;
+  cache: SourceVectorCache;
 }): Promise<SearchOutcome> {
   const outcome = await searchSources({ database, terms, kind, scope, limit });
   const lexicalIds = outcome.sources.map(({ sourceId }) => sourceId);

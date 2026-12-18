@@ -4,7 +4,7 @@ import {
   type SearchOutcome,
   type SqlDatabase,
   backfillSourceVectors,
-  createChunkMatrixCache,
+  createSourceVectorCache,
   Domain,
   type Embedder,
   hybridSearchSources,
@@ -69,7 +69,7 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
           scope: { role: AgentRole.Owner, allowedBoxes: null },
           limit: SOURCE_COUNT + 1,
           embedder: CONSTANT_EMBEDDER,
-          cache: createChunkMatrixCache(),
+          cache: createSourceVectorCache(),
         });
       },
     });

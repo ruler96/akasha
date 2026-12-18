@@ -53,7 +53,9 @@ The 90% recall@20 target was not met. The agent benchmark above is the decision 
 How the hybrid search works:
 - The vector leg scores each source by its best chunk. A source's full text is split into chunks of 1,800 characters with 200 overlap.
 - Vectors are embedded with `@cf/baai/bge-m3` on Workers AI and stored in the owner's database, int8 quantized.
-- Only the chunks the caller may see are scored. A search over the local archive, about 4,900 chunks, takes 8 ms at the median and 13 ms at the 95th percentile, measured inside the Worker.
+- Only the chunks the caller may see are scored. Scoring about 4,900 chunks of the local archive takes 8 ms at the median and 13 ms at the 95th percentile, measured inside the Worker. That is the scan alone, not search latency.
+- Latency end to end, from the round 6 trace (local dev, remote Workers AI for the question embedding): search took a median of 306 ms and a p95 of 1,021 ms. ai-memory took 123 ms per call. The question embedding dominates.
+- Query embeddings are cached per owner in a bounded LRU keyed by the normalized question (case, accents and punctuation folded). In round 6, 11 of 198 search calls (5.6%) repeated an earlier normalized question, so the cache saves only a few embedding calls in this workload.
 - The lexical and vector rankings are fused with reciprocal rank fusion.
 
 Because the vector leg always returns up to the limit, a search can list sources whose text does not match the terms.

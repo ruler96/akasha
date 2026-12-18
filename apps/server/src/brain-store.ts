@@ -18,9 +18,9 @@ import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
-  createChunkMatrixCache,
+  createSourceVectorCache,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
-  type ChunkMatrixCache,
+  type SourceVectorCache,
   type Embedder,
 } from '@akasha/core';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
@@ -39,7 +39,7 @@ export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: Medi
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
-  private readonly chunkMatrixCache: ChunkMatrixCache = createChunkMatrixCache();
+  private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
 
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
@@ -152,7 +152,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
-            vectorCache: this.chunkMatrixCache,
+            vectorCache: this.sourceVectorCache,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,
