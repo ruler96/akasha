@@ -58,6 +58,17 @@ Transient failures are retried, with an exponential backoff plus up to ten secon
 - `8005` and "internal server error" are transient; attempts stay bounded, so a job cannot wait forever.
 - Retry-failed does not re-run a job whose media preparation failed; those keep their reason and stay failed.
 
+## Preparation failures of the backfill
+
+Four media failed in preparation, not in vision, and each now ends as a success or a precise reason:
+
+- An audio-only `video/mp4` failed with `ffmpeg ... exited with status 234`: keyframes need a video stream. A video with sound and no picture is now read as its speech; a video with neither stream fails with `no audio or video stream`.
+- The ffmpeg, ffprobe and pdftoppm reasons keep the last stderr lines with paths removed, so the next failure names its cause (`Output file does not contain any stream`).
+- Three PDFs failed with `Media preparation produced no renditions`: a PDF whose text layer is present was not rendered, because the probe returned it as "already readable". A PDF is now always rendered to pages, since vision reads the page images, and a PDF that renders no page fails with `no pages rendered`.
+- `extraction_retry_failed` re-runs the failed preparations too, in the same transaction as the jobs, capped at the same number of jobs per request.
+
+Held items in `akasha extraction` show their current box, their floor and the box that fits them, as import suggests. The listing pages through every item with `offset` and `itemTotal`, so no item is cut at the page size.
+
 ## Open questions → answers
 
 | Question | Options | Owner's answer | Date |
