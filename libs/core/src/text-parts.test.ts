@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEXT_MAX_LENGTH } from './constants';
-import { cutTextPartOf, textPartTitleOf } from './text-parts';
+import { completeUtf8LengthOf, cutTextPartOf, takeTextPartsOf, textPartTitleOf } from './text-parts';
 
 describe('cutTextPartOf', () => {
   it('waits for more text while the text fits and more is coming', () => {
@@ -37,5 +37,26 @@ describe('cutTextPartOf', () => {
 describe('textPartTitleOf', () => {
   it('names the part and the count after the title', () => {
     expect(textPartTitleOf({ title: 'Relatório', index: 2, count: 5 })).toBe('Relatório (parte 2 de 5)');
+  });
+});
+
+describe('takeTextPartsOf', () => {
+  it('takes at most the count asked for and says how much text is left', () => {
+    const text = 'w'.repeat(TEXT_MAX_LENGTH * 3 + 7);
+    expect(takeTextPartsOf({ text, isLast: false, maxCount: 2 })).toEqual({
+      parts: ['w'.repeat(TEXT_MAX_LENGTH), 'w'.repeat(TEXT_MAX_LENGTH)],
+      restLength: TEXT_MAX_LENGTH + 7,
+    });
+  });
+});
+
+describe('completeUtf8LengthOf', () => {
+  it('keeps a whole window when it ends on a character boundary', () => {
+    expect(completeUtf8LengthOf({ bytes: new TextEncoder().encode('açaí') })).toBe(new TextEncoder().encode('açaí').length);
+  });
+
+  it('stops before a multi-byte character that the window cuts in half', () => {
+    const bytes = new TextEncoder().encode('ab€');
+    expect(completeUtf8LengthOf({ bytes: bytes.subarray(0, 4) })).toBe(2);
   });
 });

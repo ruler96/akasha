@@ -44,6 +44,8 @@ const restoreSourceSchema = z
     originalDate: nullableText,
     externalReference: nullableText,
     supersededBy: nullableText,
+    partOfSourceId: nullableText,
+    partIndex: z.number().int().positive().nullable(),
     text: nullableText,
     queueStatus: z.enum(EnrichmentStatus).nullable(),
     queuedAt: nullableText,
