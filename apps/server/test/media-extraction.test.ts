@@ -869,6 +869,15 @@ describe('held extracted text in an open box', () => {
     ]);
   });
 
+  it('reads the first page when an agent calls the status without an offset', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print no offset') });
+    const sourceId = await importWithMedia({ token, externalReference: 'no-offset', media: [sha] });
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as { items: Row[] };
+    expect(content.items).toEqual([expect.objectContaining({ sourceId })]);
+  });
+
   it('pages through every failed item and counts them all, so no item is silently cut at the page size', async () => {
     const { owner, token } = await setupOwner();
     const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;

@@ -44,8 +44,10 @@ export class MediaToolFailedError extends Error {
 
 const BRACKETED_PREFIX_PATTERN = /\[[^\]]*\]\s*/g;
 
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/g;
+
 function sanitizedLineOf({ line }: { line: string }): string {
-  const withoutPrefix = line.replace(BRACKETED_PREFIX_PATTERN, '');
+  const withoutPrefix = line.replace(BRACKETED_PREFIX_PATTERN, '').replace(CONTROL_CHARACTER_PATTERN, '');
   return withoutPrefix
     .split(' ')
     .filter((token) => !token.includes('/') && !token.includes('\\'))
