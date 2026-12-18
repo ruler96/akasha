@@ -9,8 +9,10 @@ import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswe
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
 import { completionKey, loadState, saveState, type ImportState } from './import-state';
 import type { MediaFile, MediaLimits } from './media-client';
+import type { MediaPreparer } from './media-preparer';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
+import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
 
 export enum ImportSourceKind {
@@ -43,6 +45,10 @@ export type ImportReport = {
   moved: BoxMove[];
   boxesCreated: string[];
   boxesDiffering: string[];
+  attachable: number;
+  attached: number;
+  renditionFailures: RenditionFailure[];
+  attachFailures: AttachFailure[];
 };
 
 type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'failures' | 'moved'>;
@@ -50,6 +56,7 @@ type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'failure
 const importAnswerSchema = z.object({ results: z.array(itemAnswerSchema) });
 const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, failures: [], moved: [] };
 const NO_BOXES_REPORT = { boxesCreated: NO_BOXES_OUTCOME.created, boxesDiffering: NO_BOXES_OUTCOME.differing };
+const NO_ATTACHMENTS = { attached: 0, renditionFailures: [], attachFailures: [] };
 const FLOOR_OPTION = 'on-floor-above-box';
 
 function floorPolicyOf({ value }: { value: string | undefined }): FloorPolicy {
@@ -104,6 +111,18 @@ export function prepareImport({ path }: { path: string }): Promise<Preparation> 
 
 function isPending({ prepared, state }: { prepared: PreparedItem; state: ImportState }): boolean {
   return !state.completed.includes(completionKey(prepared));
+}
+
+function attachWorksOf({ preparation, state }: { preparation: Preparation; state: ImportState }): AttachWork[] {
+  return preparation.items
+    .map((prepared) => ({
+      completionKey: completionKey(prepared),
+      externalReference: prepared.externalReference,
+      mediaFiles: prepared.mediaFiles,
+    }))
+    .filter(
+      ({ completionKey: key, mediaFiles }) => state.completed.includes(key) && !state.attached.includes(key) && mediaFiles.length > 0,
+    );
 }
 
 function mediaToUpload({ items, state }: { items: PreparedItem[]; state: ImportState }): MediaFile[] {
@@ -217,6 +236,8 @@ export async function planImport({
     estimatedVerifyUsd,
     ...NO_TOTALS,
     ...NO_BOXES_REPORT,
+    attachable: attachWorksOf({ preparation, state }).length,
+    ...NO_ATTACHMENTS,
   };
   return { state, batches, files, report };
 }
@@ -230,6 +251,7 @@ export async function runImport({
   boxes,
   floorPolicy,
   limits,
+  preparer,
   progress,
 }: {
   session: Session;
@@ -240,6 +262,7 @@ export async function runImport({
   boxes: BoxDefinition[];
   floorPolicy: FloorPolicy;
   limits?: MediaLimits;
+  preparer: MediaPreparer;
   progress: (line: string) => void;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
@@ -260,5 +283,17 @@ export async function runImport({
     },
     Promise.resolve({ state: uploaded, totals: NO_TOTALS }),
   );
-  return { ...report, ...outcome.totals, boxesCreated: boxesOutcome.created, boxesDiffering: boxesOutcome.differing };
+  const works = attachWorksOf({ preparation, state: outcome.state });
+  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer });
+  progress(`attached ${attachment.attached} of ${works.length} items`);
+  return {
+    ...report,
+    ...outcome.totals,
+    boxesCreated: boxesOutcome.created,
+    boxesDiffering: boxesOutcome.differing,
+    attachable: works.length,
+    attached: attachment.attached,
+    renditionFailures: attachment.renditionFailures,
+    attachFailures: attachment.attachFailures,
+  };
 }

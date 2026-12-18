@@ -1,4 +1,5 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
+import { runCommand } from './command-runner';
 import { Command } from './constants';
 import { readBoxDefinitions } from './import-boxes';
 import { parseCommandLine, runExport } from './export-command';
@@ -11,6 +12,8 @@ import {
   statePathOf,
   type ImportReport,
 } from './import-command';
+import { extractionReportLines, runExtractionStatus } from './extraction-command';
+import { createShellMediaPreparer } from './media-preparer';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
@@ -33,12 +36,16 @@ function reportLines({ report }: { report: ImportReport }): string[] {
       : [
           `created ${report.created}, skipped ${report.skipped}, superseded ${report.superseded}, moved ${report.moved.length}, failed ${report.failures.length}`,
           `boxes created ${report.boxesCreated.length}, different from the boxes file ${report.boxesDiffering.length}`,
+          `attached ${report.attached} of ${report.attachable} items, rendition failures ${report.renditionFailures.length}, attach failures ${report.attachFailures.length}`,
         ]),
+    `${prefix}${report.attachable} items to attach renditions and media`,
     ...report.boxesDiffering.map((difference) => `box differs, left unchanged: ${difference}`),
     ...report.moved.map((move) => `moved ${move.externalReference}: ${move.from} -> ${move.to}`),
     ...report.failures.map(
       (failure) => `failed ${failure.externalReference === null ? 'item' : failure.externalReference}: ${failure.reason}`,
     ),
+    ...report.renditionFailures.map((failure) => `rendition failed for media ${failure.sha256}: ${failure.reason}`),
+    ...report.attachFailures.map((failure) => `attach failed for ${failure.externalReference}: ${failure.reason}`),
   ];
 }
 
@@ -94,10 +101,17 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
         statePath,
         boxes,
         floorPolicy,
+        preparer: createShellMediaPreparer({ run: runCommand }),
         progress: (line) => process.stdout.write(`${line}\n`),
       });
   process.stdout.write(`${reportLines({ report }).join('\n')}\n`);
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
+}
+
+async function extractionCommand(): Promise<void> {
+  const { session, fetcher } = await openProcessSession();
+  const report = await runExtractionStatus({ session, fetcher });
+  process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
 }
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -135,6 +149,7 @@ async function main(): Promise<void> {
   if (command === VERSION_FLAG) return announceVersion();
   if (command === Command.Import) return importCommand({ argv });
   if (command === Command.Verify) return verifyCommand({ argv });
+  if (command === Command.Extraction) return extractionCommand();
   if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();

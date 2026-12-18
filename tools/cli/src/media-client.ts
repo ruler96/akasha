@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { chmod, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, open, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_MULTIPART_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
@@ -21,7 +21,14 @@ import { recordsOfKind, type ExportedRecord } from './records';
 import type { Session } from './session';
 import { runWorkerPool } from './worker-pool';
 
-export type MediaFile = { sha256: string; mime: string; path: string };
+export enum MediaLocationKind {
+  File = 'file',
+  Memory = 'memory',
+}
+
+export type MediaLocation = { kind: MediaLocationKind.File; path: string } | { kind: MediaLocationKind.Memory; bytes: Buffer<ArrayBuffer> };
+
+export type MediaFile = { sha256: string; mime: string; size: number; location: MediaLocation };
 
 export type MediaLimits = { singleMaxBytes: number; partBytes: number };
 
@@ -54,21 +61,24 @@ export async function hashFile({ path }: { path: string }): Promise<string> {
 export async function describeMediaFile({ path, mime }: { path: string; mime: string }): Promise<MediaFile> {
   const { size } = await stat(path);
   if (size > MEDIA_MULTIPART_MAX_BYTES) throw new Error(`${path} is larger than ${MEDIA_MULTIPART_MAX_BYTES} bytes`);
-  return { sha256: await hashFile({ path }), mime, path };
+  return { sha256: await hashFile({ path }), mime, size, location: { kind: MediaLocationKind.File, path } };
 }
 
-async function uploadSingle({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<void> {
-  const bytes = await readFile(file.path);
-  const response = await fetcher(mediaAddress({ session, sha256: file.sha256 }), {
-    method: 'PUT',
-    headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
-    body: bytes,
-  });
-  assertAnswered({ response });
+export function filePathOf({ file }: { file: MediaFile }): string {
+  const { location } = file;
+  if (location.kind === MediaLocationKind.Memory) throw new Error(`media ${file.sha256} is not on disk`);
+  return location.path;
 }
 
-async function readSlice({ path, start, length }: { path: string; start: number; length: number }): Promise<Buffer<ArrayBuffer>> {
-  const handle = await open(path, 'r');
+export function describeMemoryFile({ bytes, mime }: { bytes: Buffer<ArrayBuffer>; mime: string }): MediaFile {
+  const sha256 = createHash(HASH_ALGORITHM).update(bytes).digest(DIGEST_ENCODING);
+  return { sha256, mime, size: bytes.length, location: { kind: MediaLocationKind.Memory, bytes } };
+}
+
+export async function readRange({ file, start, length }: { file: MediaFile; start: number; length: number }): Promise<Buffer<ArrayBuffer>> {
+  const { location } = file;
+  if (location.kind === MediaLocationKind.Memory) return location.bytes.subarray(start, start + length);
+  const handle = await open(location.path, 'r');
   try {
     const buffer = Buffer.alloc(length);
     await handle.read(buffer, 0, length, start);
@@ -76,6 +86,16 @@ async function readSlice({ path, start, length }: { path: string; start: number;
   } finally {
     await handle.close();
   }
+}
+
+async function uploadSingle({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<void> {
+  const bytes = await readRange({ file, start: 0, length: file.size });
+  const response = await fetcher(mediaAddress({ session, sha256: file.sha256 }), {
+    method: 'PUT',
+    headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
+    body: bytes,
+  });
+  assertAnswered({ response });
 }
 
 async function answeredOrForgotten({ response, checkpoint }: { response: Response; checkpoint: Checkpoint }): Promise<void> {
@@ -118,7 +138,7 @@ async function uploadMultipart({
   const progress = await remaining.reduce<Promise<MultipartProgress>>(async (previous, partNumber) => {
     const current = await previous;
     const start = (partNumber - 1) * limits.partBytes;
-    const bytes = await readSlice({ path: file.path, start, length: Math.min(limits.partBytes, size - start) });
+    const bytes = await readRange({ file, start, length: Math.min(limits.partBytes, size - start) });
     const response = await fetcher(`${uploadAddress}/${partNumber}`, {
       method: 'PUT',
       headers: { ...authorization({ session }), 'content-length': String(bytes.length) },
@@ -152,9 +172,8 @@ export async function uploadMedia({
   resume: MultipartProgress | null;
   checkpoint: Checkpoint;
 }): Promise<void> {
-  const { size } = await stat(file.path);
-  if (size <= limits.singleMaxBytes) return uploadSingle({ session, fetcher, file });
-  return uploadMultipart({ session, fetcher, file, size, limits, resume, checkpoint });
+  if (file.size <= limits.singleMaxBytes) return uploadSingle({ session, fetcher, file });
+  return uploadMultipart({ session, fetcher, file, size: file.size, limits, resume, checkpoint });
 }
 
 export async function downloadExportMedia({
