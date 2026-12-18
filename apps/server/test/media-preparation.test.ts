@@ -797,10 +797,13 @@ describe('attach_media with renditionOf', () => {
 
 describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
-    const handlers = new Map<string, (args: { offset: number }) => Promise<{ content: { text: string }[] }>>();
+    const handlers = new Map<string, (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>>();
     const server = {
-      registerTool: (name: string, _config: unknown, handler: (args: { offset: number }) => Promise<{ content: { text: string }[] }>) =>
-        handlers.set(name, handler),
+      registerTool: (
+        name: string,
+        _config: unknown,
+        handler: (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>,
+      ) => handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
     const handler = handlers.get(Tool.ExtractionStatus);
@@ -812,7 +815,7 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0 })).content[0]?.text),
+      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0 })).content[0]?.text),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });
