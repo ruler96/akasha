@@ -17,15 +17,18 @@ import {
   MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
-  MEDIA_VISION_MAX_TOKENS,
+  MEDIA_VISION_MAX_COMPLETION_TOKENS,
   MEDIA_VISION_MODEL,
   MEDIA_VISION_PROMPT,
+  MEDIA_VISION_THINKING_ENABLED,
+  MEDIA_VISION_TRUNCATED_MESSAGE,
 } from './constants';
+import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
 
 type WorkersAiTranscript = { text: string };
 
-type WorkersAiVision = { choices: { message: { content: string | null } }[] };
+type WorkersAiVision = { choices: { finish_reason: string; message: { content: string | null } }[] };
 
 type WorkersAiMarkdown = { format: string; data?: string }[];
 
@@ -86,15 +89,19 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
             ],
           },
         ],
-        max_tokens: MEDIA_VISION_MAX_TOKENS,
+        max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS,
+        chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
       })
       .catch((error: unknown) => {
         throw classifyAiError({ error });
       })) as WorkersAiVision;
     const choice = response.choices[0];
     if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
-    if (choice.message.content === null) return { outcome: ExtractionOutcome.NoText };
-    return textOutcome({ text: choice.message.content });
+    const isTruncated = choice.finish_reason === VisionFinishReason.Length;
+    if (isTruncated) throw new TransientExtractionError(MEDIA_VISION_TRUNCATED_MESSAGE);
+    const answer = choice.message.content;
+    if (answer === null) return { outcome: ExtractionOutcome.NoText };
+    return textOutcome({ text: answer });
   }
 
   async function audioText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {

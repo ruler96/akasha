@@ -1,9 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { ExtractionOutcome, MediaKind } from '@akasha/core';
-import { MEDIA_VISION_MAX_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import { ExtractionOutcome, MediaKind, TransientExtractionError } from '@akasha/core';
+import { MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
 
-type VisionRequest = { chat_template_kwargs?: { enable_thinking?: boolean }; max_tokens?: number };
+type VisionRequest = { chat_template_kwargs?: { enable_thinking?: boolean }; max_completion_tokens?: number };
+
+type VisionAnswer = { content: string | null; finish_reason: string };
+
+const TRUNCATED_BY_REASONING = {
+  id: 'chatcmpl-truncated',
+  object: 'chat.completion',
+  choices: [
+    {
+      index: 0,
+      message: { role: 'assistant', content: '', reasoning_content: 'Vou transcrever linha por linha...' },
+      finish_reason: VisionFinishReason.Length,
+    },
+  ],
+  usage: { prompt_tokens: 321, completion_tokens: 2048, total_tokens: 2369 },
+};
+
+function visionResponseOf({ answer }: { answer: VisionAnswer }): unknown {
+  return {
+    id: 'chatcmpl-probe',
+    object: 'chat.completion',
+    choices: [{ index: 0, message: { role: 'assistant', content: answer.content }, finish_reason: answer.finish_reason }],
+    usage: { prompt_tokens: 318, completion_tokens: 71, total_tokens: 389 },
+  };
+}
 
 function visionAiReturning({ response }: { response: unknown }): { ai: Ai; requests: { model: string; body: VisionRequest }[] } {
   const requests: { model: string; body: VisionRequest }[] = [];
@@ -21,20 +46,56 @@ function imageInput(): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name
 }
 
 describe('workers ai vision extraction', () => {
-  it('asks the vision model for the transcription with thinking disabled', async () => {
+  it('asks the vision model for the transcription with thinking disabled and a completion budget', async () => {
     const { ai, requests } = visionAiReturning({
-      response: { choices: [{ message: { content: 'Item 1' } }] },
+      response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
     await workersAiExtractor({ ai }).extract(imageInput());
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       model: MEDIA_VISION_MODEL,
-      body: { chat_template_kwargs: { enable_thinking: false }, max_tokens: MEDIA_VISION_MAX_TOKENS },
+      body: { chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS },
     });
+    expect(requests[0]?.body).not.toHaveProperty('max_tokens');
   });
 
-  it('returns the transcribed text when the model answers', async () => {
-    const { ai } = visionAiReturning({ response: { choices: [{ message: { content: 'Item 1' } }] } });
+  it('returns the transcribed text when the model stops on its own', async () => {
+    const { ai } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
+    });
     expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.Text, text: 'Item 1' });
+  });
+
+  it('reports no text when the model stops with an empty answer', async () => {
+    const { ai } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: '', finish_reason: VisionFinishReason.Stop } }),
+    });
+    expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
+  });
+
+  it('reports no text when the model stops with a null answer', async () => {
+    const { ai } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Stop } }),
+    });
+    expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
+  });
+
+  it('retries as transient when reasoning used the whole budget and the answer is empty', async () => {
+    const { ai } = visionAiReturning({ response: TRUNCATED_BY_REASONING });
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(TransientExtractionError);
+  });
+
+  it('retries as transient when the answer is cut at the limit with a null content', async () => {
+    const { ai } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Length } }),
+    });
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(TransientExtractionError);
+  });
+
+  it('retries as transient when the answer is cut at the limit even with text, so no partial transcript is kept', async () => {
+    const { ai } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Length } }),
+    });
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(TransientExtractionError);
   });
 });
