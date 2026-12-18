@@ -5,6 +5,8 @@ import {
   CODE_CHALLENGE_METHOD,
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
+  HTTP_BAD_REQUEST,
+  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
   GrantType,
   INSECURE_ADDRESS_MESSAGE,
   LOOPBACK_HOSTNAMES,
@@ -16,10 +18,34 @@ import {
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
 } from './auth-constants';
+import { HTTP_UNAUTHORIZED } from './constants';
 import type { Fetcher } from './protocol-client';
 import { requestSignal } from './request-signal';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
+
+export class TokenRequestRefusedError extends Error {
+  readonly status: number;
+  readonly isAfterLostResponse: boolean;
+
+  constructor({ status, isAfterLostResponse = false }: { status: number; isAfterLostResponse?: boolean }) {
+    super(`Token request refused with status ${status}`);
+    this.status = status;
+    this.isAfterLostResponse = isAfterLostResponse;
+  }
+}
+
+export class TokenRequestFailedError extends Error {
+  constructor({ status }: { status: number }) {
+    super(`Token request failed with status ${status}`);
+  }
+}
+
+function tokenFailureOf({ status }: { status: number }): Error {
+  const isRefusal = status === HTTP_BAD_REQUEST || status === HTTP_UNAUTHORIZED;
+  if (isRefusal) return new TokenRequestRefusedError({ status });
+  return new TokenRequestFailedError({ status });
+}
 
 const registrationSchema = z.object({ client_id: z.string() });
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
@@ -98,10 +124,11 @@ async function requestTokens({
   const response = await fetcher(`${origin}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': FORM_CONTENT_TYPE },
-    signal: requestSignal(),
+    signal: requestSignal({ timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS }),
+    timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
     body: new URLSearchParams(form).toString(),
   });
-  if (!response.ok) throw new Error(`Token request refused with status ${response.status}`);
+  if (!response.ok) throw tokenFailureOf({ status: response.status });
   const tokens = tokenSchema.parse(await response.json());
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token, expiresInSeconds: tokens.expires_in };
 }

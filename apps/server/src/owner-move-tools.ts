@@ -33,6 +33,7 @@ type Plan = { requested: string; chain: ChainSource[] };
 const SELECTION_REQUIRED_MESSAGE = 'Pass sourceIds or externalReferences';
 const ARCHIVED_TARGET_MESSAGE = 'Target box is archived';
 const NOT_FOUND_MESSAGE = 'Source not found';
+const REFERENCE_NOT_FOUND_MESSAGE = 'Source not found: if this content was imported under another reference, move it by source id';
 const AMBIGUOUS_MESSAGE = 'The external reference matches sources in more than one box; move by source id';
 const COLLISION_MESSAGE = 'The target box already holds the same content or the same external reference';
 const SOURCE_MOVED_DETAIL = 'moved';
@@ -79,7 +80,10 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
     target: BoxRecord;
   }): Promise<Plan | MoveResult> {
     const located = await locate({ requested, isReference });
-    if (located.length === 0) return result({ requested, outcome: MoveOutcome.Error, sourceId: null, reason: NOT_FOUND_MESSAGE });
+    if (located.length === 0) {
+      const reason = isReference ? REFERENCE_NOT_FOUND_MESSAGE : NOT_FOUND_MESSAGE;
+      return result({ requested, outcome: MoveOutcome.Error, sourceId: null, reason });
+    }
     if (located.length > 1) return result({ requested, outcome: MoveOutcome.Error, sourceId: null, reason: AMBIGUOUS_MESSAGE });
     const [only] = located;
     if (only === undefined) throw new Error('Located source vanished');

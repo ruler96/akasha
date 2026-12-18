@@ -1,11 +1,13 @@
 import { runCommand } from '@akasha/media-preparer';
+import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { withRateLimitRetry } from './retry-fetcher';
 import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
+import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
-import { fetchWhoami, whoamiLines } from './whoami-command';
+import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-command';
 
 const OPEN_SUCCESS_STATUS = 0;
 
@@ -32,6 +34,7 @@ export function openProcessSession(): Promise<OpenedSession> {
     keychain,
     lock,
     fetcher: withRateLimitRetry({ fetcher: fetch }),
+    attempts: createProcessSessionLog(),
   });
 }
 
@@ -44,9 +47,12 @@ export function logoutCommand(): Promise<void> {
   return runLogout({ url: originOfEnvironment({ environment: process.env }), keychain, announce });
 }
 
-export async function whoamiCommand(): Promise<void> {
+export async function whoamiCommand({ argv }: { argv: string[] }): Promise<void> {
+  const { isVerbose } = parseWhoamiCommandLine({ argv });
   const { session, fetcher } = await openProcessSession();
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) }).forEach(announce);
+  if (!isVerbose) return;
+  (await createProcessSessionLog().tail({ lines: SESSION_LOG_TAIL_LINES })).forEach(announce);
 }
 
 export function setupCommand({ argv }: { argv: string[] }): Promise<void> {

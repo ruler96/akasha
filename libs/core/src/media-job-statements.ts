@@ -1,4 +1,4 @@
-import { MEDIA_ATTENTION_LIST_LIMIT } from './constants';
+import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_SHA256_LENGTH } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
 import type { SqlParameter, SqlStatement } from './sql-database';
@@ -75,6 +75,21 @@ export function attentionMediaJobsStatement({ statuses }: { statuses: MediaJobSt
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
       WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.updated_at DESC LIMIT ?`,
     params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT],
+  };
+}
+
+export type AwaitingAttachment = { sourceId: string; sha256: string };
+
+export function awaitingAttachmentStatement({ pointerPrefix }: { pointerPrefix: string }): SqlStatement {
+  return {
+    sql: `SELECT p.sourceId AS sourceId, p.sha256 AS sha256
+      FROM (SELECT q.source_id AS sourceId, substr(q.text, length(?) + 1, ?) AS sha256
+        FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
+        WHERE s.superseded_by IS NULL AND substr(q.text, 1, length(?)) = ?) p
+      WHERE length(p.sha256) = ? AND p.sha256 NOT GLOB '*[^0-9a-f]*'
+        AND NOT EXISTS (SELECT 1 FROM source_media m WHERE m.source_id = p.sourceId AND m.sha256 = p.sha256)
+      ORDER BY p.sourceId LIMIT ?`,
+    params: [pointerPrefix, MEDIA_SHA256_LENGTH, pointerPrefix, pointerPrefix, MEDIA_SHA256_LENGTH, MEDIA_ATTENTION_LIST_LIMIT],
   };
 }
 

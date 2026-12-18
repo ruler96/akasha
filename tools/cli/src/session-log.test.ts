@@ -1,0 +1,51 @@
+import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createSessionLog, KeychainWriteOutcome, LockState, RefreshTimeout, reportingFailures } from './session-log';
+
+const LOG_FILE_NAME = 'session.log';
+const OWNER_ONLY_MODE = 0o600;
+const PERMISSION_BITS = 0o777;
+const TAIL_LINES = 2;
+
+async function logPathInTemporaryDirectory(): Promise<string> {
+  return join(await mkdtemp(join(tmpdir(), 'akasha-log-')), LOG_FILE_NAME);
+}
+
+const ATTEMPT = {
+  lockWaitMilliseconds: 3,
+  lockState: LockState.Held,
+  answer: 200,
+  keychainWrite: KeychainWriteOutcome.Ok,
+  elapsedMilliseconds: 950,
+};
+
+describe('session log', () => {
+  it('appends one JSON line per attempt with its fields and an owner-only mode', async () => {
+    const path = await logPathInTemporaryDirectory();
+    await createSessionLog({ path, pid: 42, command: 'verify' }).append(ATTEMPT);
+    const [line] = (await readFile(path, 'utf8')).trim().split('\n');
+    expect(JSON.parse(line ?? '')).toMatchObject({ ...ATTEMPT, pid: 42, command: 'verify', lockState: 'held', keychainWrite: 'ok' });
+    expect((await stat(path)).mode & PERMISSION_BITS).toBe(OWNER_ONLY_MODE);
+  });
+
+  it('tails the last lines and answers nothing before the first attempt', async () => {
+    const path = await logPathInTemporaryDirectory();
+    const log = createSessionLog({ path, pid: 1, command: 'whoami' });
+    expect(await log.tail({ lines: TAIL_LINES })).toEqual([]);
+    await log.append({ ...ATTEMPT, answer: 400 });
+    await log.append({ ...ATTEMPT, answer: 200 });
+    await log.append({ ...ATTEMPT, answer: RefreshTimeout.Timeout });
+    const lines = await log.tail({ lines: TAIL_LINES });
+    expect(lines.map((line) => JSON.parse(line).answer)).toEqual([200, 'timeout']);
+  });
+
+  it('reports a failed append and keeps the refresh going', async () => {
+    const reports: string[] = [];
+    const failing = { append: () => Promise.reject(new Error('disk is full')), tail: async () => [] };
+    const log = reportingFailures({ log: failing, report: (message) => reports.push(message) });
+    await expect(log.append(ATTEMPT)).resolves.toBeUndefined();
+    expect(reports).toEqual([expect.stringContaining('disk is full')]);
+  });
+});

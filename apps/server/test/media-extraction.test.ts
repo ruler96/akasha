@@ -1,4 +1,8 @@
 import {
+  IMPORT_BATCH_MAX_ITEMS,
+  MEDIA_ATTENTION_LIST_LIMIT,
+  MEDIA_SHA256_LENGTH,
+  OVERSIZED_TEXT_POINTER_PREFIX,
   AgentRole,
   Domain,
   ExportRecordKind,
@@ -207,10 +211,15 @@ async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: str
   });
 }
 
-async function extractionStatus({ token }: { token: string }): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[] }> {
+async function extractionStatus({
+  token,
+}: {
+  token: string;
+}): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[]; awaitingAttachment: Row[] }> {
   const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as {
     counts: Record<MediaJobStatus, number>;
     items: Row[];
+    awaitingAttachment: Row[];
   };
   return content;
 }
@@ -329,6 +338,49 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId: largeSource })).toMatchObject({ status: MediaJobStatus.TooLarge });
     const status = await extractionStatus({ token });
     expect(status.items).toEqual([expect.objectContaining({ sourceId: largeSource, status: MediaJobStatus.TooLarge })]);
+  });
+
+  it('lists a source whose full text is only a pointer until that text is attached', async () => {
+    const { owner, token } = await setupOwner();
+    const fullText = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('full text of a long note') });
+    const pointerText = `${OVERSIZED_TEXT_POINTER_PREFIX}${fullText}`;
+    const response = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: { items: [importItem({ externalReference: 'long-note', title: 'Long note', text: pointerText, media: [] })] },
+    });
+    expect(toolError(response)).toBeNull();
+    const [result] = (toolContent(response) as { results: { sourceId: string | null }[] }).results;
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([{ sourceId: result?.sourceId, sha256: fullText }]);
+    const attach = { attachments: [{ externalReference: 'long-note', sha256s: [fullText] }] };
+    expect(toolError(await callTool({ token, name: Tool.AttachMedia, args: attach }))).toBeNull();
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
+    const { extractor } = echoExtractor();
+    await runSlice({ owner, extractor });
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
+  });
+
+  it('lists only a pointer whose sha256 is well formed, at most the attention limit', async () => {
+    const { token } = await setupOwner();
+    const forgedText = `${OVERSIZED_TEXT_POINTER_PREFIX}${'z'.repeat(MEDIA_SHA256_LENGTH)}`;
+    await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: { items: [importItem({ externalReference: 'forged', title: 'Forged', text: forgedText, media: [] })] },
+    });
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
+    const pointers = Array.from({ length: MEDIA_ATTENTION_LIST_LIMIT + 1 }, (_, index) =>
+      importItem({
+        externalReference: `note-${index}`,
+        title: `Note ${index}`,
+        text: `${OVERSIZED_TEXT_POINTER_PREFIX}${String(index).padStart(MEDIA_SHA256_LENGTH, '0')}`,
+        media: [],
+      }),
+    );
+    for (const batch of [pointers.slice(0, IMPORT_BATCH_MAX_ITEMS), pointers.slice(IMPORT_BATCH_MAX_ITEMS)]) {
+      await callTool({ token, name: Tool.ImportSources, args: { items: batch } });
+    }
+    expect((await extractionStatus({ token })).awaitingAttachment).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
   });
 
   it('shows the extracted text in read_source with the origin media label', async () => {

@@ -16,7 +16,7 @@ export type Pause = (wait: { milliseconds: number }) => Promise<void>;
 
 type RetryOptions = { fetcher: Fetcher; pause?: Pause; jitter?: () => number; clock?: () => number };
 
-function defaultPause({ milliseconds }: { milliseconds: number }): Promise<void> {
+export function defaultPause({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 

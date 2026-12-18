@@ -1,17 +1,22 @@
 import {
   DEFAULT_URL,
+  HTTP_OK,
   KEYCHAIN_SERVICE,
+  LOST_RESPONSE_MESSAGE,
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
   NOT_SIGNED_IN_MESSAGE,
   OPEN_PROGRAM,
   REFRESH_MARGIN_MILLISECONDS,
+  SESSION_ENDED_MESSAGE,
+  TIMEOUT_ERROR_NAME,
 } from './auth-constants';
 import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
-import { originOfAddress, refreshTokens, resourceOf } from './oauth-client';
+import { type IssuedTokens, originOfAddress, refreshTokens, resourceOf, TokenRequestRefusedError } from './oauth-client';
 import type { Fetcher } from './protocol-client';
-import type { SessionLock } from './session-lock';
+import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
+import type { LockAcquisition, SessionLock } from './session-lock';
 
 export type Session = { serverUrl: string; token: string };
 
@@ -54,18 +59,50 @@ export function openProgramOfEnvironment({ environment }: { environment: NodeJS.
   return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
 
+function isRequestTimeout({ error }: { error: unknown }): boolean {
+  return error instanceof Error && error.name === TIMEOUT_ERROR_NAME;
+}
+
+function answerOf({ error }: { error: unknown }): number | RefreshTimeout | null {
+  if (error instanceof TokenRequestRefusedError) return error.status;
+  if (isRequestTimeout({ error })) return RefreshTimeout.Timeout;
+  return null;
+}
+
+function sessionErrorOf({ error }: { error: unknown }): unknown {
+  if (!(error instanceof TokenRequestRefusedError)) return error;
+  const message = error.isAfterLostResponse ? LOST_RESPONSE_MESSAGE : SESSION_ENDED_MESSAGE;
+  return new Error(message, { cause: error });
+}
+
+function markAfterLostResponse(error: unknown): never {
+  if (error instanceof TokenRequestRefusedError) throw new TokenRequestRefusedError({ status: error.status, isAfterLostResponse: true });
+  throw error;
+}
+
+async function refreshAfterLostResponse({ stored, fetcher }: { stored: StoredCredentials; fetcher: Fetcher }): Promise<IssuedTokens> {
+  const request = (): Promise<IssuedTokens> =>
+    refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
+  return request().catch(async (error: unknown) => {
+    if (!isRequestTimeout({ error })) throw error;
+    return request().catch(markAfterLostResponse);
+  });
+}
+
 export async function authorizedSession({
   credentials,
   keychain,
   lock,
   fetcher,
   clock,
+  attempts = DISCARDING_SESSION_LOG,
 }: {
   credentials: StoredCredentials;
   keychain: Keychain;
   lock: SessionLock;
   fetcher: Fetcher;
   clock: () => number;
+  attempts?: SessionLog;
 }): Promise<OpenedSession> {
   const { host } = new URL(credentials.url);
   let current = credentials;
@@ -73,20 +110,40 @@ export async function authorizedSession({
   let expiresAt = 0;
   let refreshing: Promise<string> | null = null;
 
-  async function rotate(): Promise<string> {
-    const stored = await keychain.read({ host });
-    if (stored === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
-    const tokens = await refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
-    const rotated = { ...stored, refreshToken: tokens.refreshToken };
-    await keychain.write({ host, credentials: rotated });
-    current = rotated;
-    accessToken = tokens.accessToken;
-    expiresAt = clock() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;
-    return accessToken;
+  async function rotate({ acquisition }: { acquisition: LockAcquisition }): Promise<string> {
+    const startedAt = clock();
+    const facts: AttemptFacts = {
+      lockWaitMilliseconds: acquisition.waitedMilliseconds,
+      lockState: acquisition.isTakenOver ? LockState.TakenOver : LockState.Held,
+      answer: null,
+      keychainWrite: KeychainWriteOutcome.Skipped,
+      elapsedMilliseconds: 0,
+    };
+    try {
+      const stored = await keychain.read({ host });
+      if (stored === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
+      const tokens = await refreshAfterLostResponse({ stored, fetcher });
+      facts.answer = HTTP_OK;
+      const rotated = { ...stored, refreshToken: tokens.refreshToken };
+      facts.keychainWrite = KeychainWriteOutcome.Failed;
+      await keychain.write({ host, credentials: rotated }).catch((error: unknown) => {
+        throw new Error(SESSION_ENDED_MESSAGE, { cause: error });
+      });
+      facts.keychainWrite = KeychainWriteOutcome.Ok;
+      current = rotated;
+      accessToken = tokens.accessToken;
+      expiresAt = clock() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;
+      return accessToken;
+    } catch (error) {
+      if (facts.answer === null) facts.answer = answerOf({ error });
+      throw sessionErrorOf({ error });
+    } finally {
+      await attempts.append({ ...facts, elapsedMilliseconds: clock() - startedAt });
+    }
   }
 
   function refresh(): Promise<string> {
-    return lock.run(rotate);
+    return lock.run((acquisition) => rotate({ acquisition }));
   }
 
   function refreshOnce(): Promise<string> {
@@ -134,6 +191,7 @@ export async function openSession({
   lock,
   fetcher,
   clock = Date.now,
+  attempts = DISCARDING_SESSION_LOG,
 }: {
   environment: NodeJS.ProcessEnv;
   origin: string;
@@ -141,11 +199,12 @@ export async function openSession({
   lock: SessionLock;
   fetcher: Fetcher;
   clock?: () => number;
+  attempts?: SessionLog;
 }): Promise<OpenedSession> {
   if (hasEnvironmentToken({ environment })) {
     return { session: sessionFromEnvironment({ environment }), fetcher };
   }
   const credentials = await keychain.read({ host: new URL(origin).host });
   if (credentials === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
-  return authorizedSession({ credentials, keychain, lock, fetcher, clock });
+  return authorizedSession({ credentials, keychain, lock, fetcher, clock, attempts });
 }

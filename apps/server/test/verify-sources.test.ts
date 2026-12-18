@@ -18,6 +18,8 @@ import { callToolWithGrant } from './grant-client';
 import { primaryOwner } from './owners';
 import { RENDEZVOUS_MARKER } from './typesafe-fake';
 
+const FIFTY_SECONDS_MILLISECONDS = 50_000;
+
 type Verified = {
   dryRun: boolean;
   sources: number;
@@ -272,6 +274,23 @@ describe('verify_sources', () => {
     expect(await verify({ token, args })).toMatchObject({ verified: VERIFY_SOURCES_MAX_COUNT });
     expect(toolError(await callTool({ token, name: Tool.VerifySources, args }))).toContain('rate limit');
     expect(await verify({ token, args: { ...args, dryRun: true } })).toMatchObject({ dryRun: true });
+  });
+
+  it('says when the window reopens, counted from the oldest run still in it', async () => {
+    const token = await ownerToken();
+    const items = Array.from({ length: VERIFY_SOURCES_RATE_LIMIT }, (_, index) => itemOf({ reference: `timed-${index}`, box: WORK_BOX }));
+    expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items } }))).toBeNull();
+    const args = { maxSources: VERIFY_SOURCES_MAX_COUNT, includeUnrecorded: true };
+    await verify({ token, args });
+    await verify({ token, args });
+    const fiftySecondsAgo = new Date(Date.now() - FIFTY_SECONDS_MILLISECONDS).toISOString();
+    await queryBrain({
+      owner: primaryOwner(),
+      sql: 'UPDATE audit SET happened_at = ? WHERE action = ?',
+      params: [fiftySecondsAgo, Tool.VerifySources],
+    });
+    const refused = toolError(await callTool({ token, name: Tool.VerifySources, args }));
+    expect(refused).toMatch(/try again in (9|10) seconds/);
   });
 
   it('remember from a role limited to a restricted box sends its text to Jev', async () => {

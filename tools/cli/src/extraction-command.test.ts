@@ -7,6 +7,7 @@ import { SERVER_URL, TOKEN } from './fake-server';
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const FAILED_SHA = 'a'.repeat(64);
 const LARGE_SHA = 'b'.repeat(64);
+const AWAITING_SHA = 'c'.repeat(64);
 const EXTRACTION_ITEMS: FakeExtractionItem[] = [
   {
     sourceId: 'source-scan-0001',
@@ -24,9 +25,18 @@ describe('akasha extraction', () => {
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
     expect(report.counts).toEqual({ pending: 0, done: 0, held: 0, failed: 1, rendered: 0, unsupported: 0, too_large: 1 });
     expect(extractionReportLines({ report })).toEqual([
-      'extraction: pending 0, done 0, held 0, failed 1, rendered 0, unsupported 0, too_large 1',
+      'extraction: pending 0, done 0, held 0, failed 1, rendered 0, unsupported 0, too_large 1, awaiting attachment 0',
       `failed source-scan-0001 ${FAILED_SHA} application/pdf: vision model timed out`,
       `too_large source-clip-0002 ${LARGE_SHA} video/mp4: no reason given`,
+    ]);
+  });
+
+  it('counts and lists the sources whose full text still waits for its attachment', async () => {
+    const server = createFakeImportServer({ awaitingAttachment: [{ sourceId: 'source-long-0003', sha256: AWAITING_SHA }] });
+    const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
+    expect(extractionReportLines({ report })).toEqual([
+      'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 1',
+      `awaiting attachment source-long-0003 ${AWAITING_SHA}: its full text is not attached yet`,
     ]);
   });
 
@@ -34,14 +44,14 @@ describe('akasha extraction', () => {
     const report = await runExtractionStatus({ session: SESSION, fetcher: createFakeImportServer({}).fetcher });
     expect(report.preparesMedia).toBeUndefined();
     expect(extractionReportLines({ report })).toEqual([
-      'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0',
+      'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
     ]);
   });
 
   it('answers with nothing to act on when every input is searchable', async () => {
     const report = await runExtractionStatus({ session: SESSION, fetcher: createFakeImportServer({}).fetcher });
     expect(extractionReportLines({ report })).toEqual([
-      'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0',
+      'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
     ]);
   });
 });

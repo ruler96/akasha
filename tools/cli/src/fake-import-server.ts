@@ -20,6 +20,7 @@ export type FakeImportServer = {
 type FakeAttachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
 export type FakeExtractionItem = { sourceId: string; sha256: string; mime: string; status: MediaJobStatus; reason: string | null };
+export type FakeAwaitingAttachment = { sourceId: string; sha256: string };
 
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
@@ -49,6 +50,7 @@ export function createFakeImportServer({
   failPartNumberOnce = null,
   delayMilliseconds = 0,
   extractionItems = [],
+  awaitingAttachment = [],
   preparesMedia,
 }: {
   expireAfterBatches?: number | null;
@@ -58,6 +60,7 @@ export function createFakeImportServer({
   failPartNumberOnce?: number | null;
   delayMilliseconds?: number;
   extractionItems?: FakeExtractionItem[];
+  awaitingAttachment?: FakeAwaitingAttachment[];
   preparesMedia?: boolean;
 }): FakeImportServer {
   let answered = 0;
@@ -181,7 +184,7 @@ export function createFakeImportServer({
       const counts = Object.fromEntries(
         Object.values(MediaJobStatus).map((status) => [status, status === MediaJobStatus.Done ? media.size : countOf(status)]),
       );
-      return answer({ payload: { counts, items: extractionItems, preparesMedia } });
+      return answer({ payload: { counts, items: extractionItems, awaitingAttachment, preparesMedia } });
     }
     if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
     if (name === Tool.CreateBox) {

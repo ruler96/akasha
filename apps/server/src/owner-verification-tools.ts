@@ -9,6 +9,7 @@ import {
   verificationRequestCostUsd,
   verifiedSourceStatements,
   verifierDivergences,
+  verificationRateLimitMessage,
   verifyWithJev,
   VERIFY_SOURCES_MAX_COUNT,
   VERIFY_SOURCES_RATE_LIMIT,
@@ -19,7 +20,12 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
-import { ACCEPT_SOURCE_IDS_MAX_COUNT, VERIFICATION_RATE_LIMITED_MESSAGE, VERIFICATION_RUNNING_MESSAGE } from './constants';
+import {
+  ACCEPT_SOURCE_IDS_MAX_COUNT,
+  MILLISECONDS_PER_SECOND,
+  VERIFICATION_BATCH_OVER_WINDOW_MESSAGE,
+  VERIFICATION_RUNNING_MESSAGE,
+} from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
@@ -70,18 +76,23 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
     return { isVerified: true, isInjection: decision.injection };
   }
 
-  async function isOverVerificationRate(): Promise<boolean> {
+  async function verificationRetryAfterSeconds({ batchSize }: { batchSize: number }): Promise<number | null> {
     const since = instantBefore({ milliseconds: VERIFY_SOURCES_RATE_WINDOW_MS });
-    const recent = await database.first<{ count: number }>(recentVerificationsStatement({ since }));
-    return recent !== null && recent.count >= VERIFY_SOURCES_RATE_LIMIT;
+    const recent = await database.all<{ happenedAt: string }>(recentVerificationsStatement({ since, limit: VERIFY_SOURCES_RATE_LIMIT }));
+    const runsToRelease = recent.length + batchSize - VERIFY_SOURCES_RATE_LIMIT;
+    if (runsToRelease <= 0) return null;
+    const releasingRun = recent[runsToRelease - 1];
+    if (releasingRun === undefined) throw new Error(VERIFICATION_BATCH_OVER_WINDOW_MESSAGE);
+    const releaseInstant = Date.parse(releasingRun.happenedAt) + VERIFY_SOURCES_RATE_WINDOW_MS;
+    return Math.max(1, Math.ceil((releaseInstant - Date.now()) / MILLISECONDS_PER_SECOND));
   }
 
   async function verifyPage({ maxSources, boxSlug, sourceIds, cursor, dryRun, includeUnrecorded }: VerifyInput) {
     if (boxSlug !== undefined && (await findVisibleBox({ context, slug: boxSlug })) === null) {
       return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
     }
-    const isRateLimited = dryRun !== true && (await isOverVerificationRate());
-    if (isRateLimited) return errorResult({ message: VERIFICATION_RATE_LIMITED_MESSAGE });
+    const retryAfterSeconds = dryRun === true ? null : await verificationRetryAfterSeconds({ batchSize: maxSources });
+    if (retryAfterSeconds !== null) return errorResult({ message: verificationRateLimitMessage({ retryAfterSeconds }) });
     const sources = await database.all<UnverifiedSource>(
       unverifiedSourcesStatement({
         scope,

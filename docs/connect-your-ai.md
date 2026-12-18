@@ -167,12 +167,16 @@ To see what is still not searchable, run `akasha extraction`. It prints the coun
 
 It lists each `failed` and `too_large` input with its reason.
 
+The report lines of `akasha import` and `akasha move` show each file by its basename, never its full local path, and a failure reason that repeats a path is shown with the basename too. The full path stays in the import state file, which is written with mode 600 beside the plan. Every command prints its own usage for `--help`, for example `akasha move --help`.
+
 To verify sources whose verification was requested at intake but not answered, run:
 
 ```
 akasha verify --box work-vault --dry-run
 akasha verify --box work-vault
 ```
+
+When the owner rate limit is reached, `akasha verify` prints each wait, sleeps for the seconds the server names and resumes from the same page, up to ten waits; then it stops and says so, and the same command resumes where it stopped.
 
 To move sources to another box, run `akasha move --to work-vault --source-id <id> --reference <external reference>` (both flags repeat). A restricted box also accepts content whose keyword floor is above its sensitivity: it is stored at the box's sensitivity with a divergence and an audit row, never re-routed to an open box.
 

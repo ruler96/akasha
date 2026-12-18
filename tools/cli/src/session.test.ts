@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
+import { createFakeSessionLog } from './fake-session-log';
+import {
+  REQUEST_TIMEOUT_MILLISECONDS,
+  SESSION_LOCK_TIMEOUT_MILLISECONDS,
+  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
+  HTTP_OK,
+} from './auth-constants';
+import { KeychainWriteOutcome, LockState } from './session-log';
 import { createTemporaryLock } from './fake-session-lock';
 import { callToolText } from './protocol-client';
 import {
@@ -11,6 +19,7 @@ import {
   originOfEnvironment,
   sessionFromEnvironment,
 } from './session';
+import type { Fetcher } from './protocol-client';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
@@ -141,10 +150,27 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = createFakeKeychain({ failWrites: true });
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
-    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow(
-      'Keychain write failed',
-    );
+    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow('akasha login');
     expect(server.requests.filter(({ path }) => path === '/mcp')).toEqual([]);
+  });
+
+  it('reports a token endpoint that is busy as a failure, not as an ended session', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const busy: Fetcher = async (input, init) =>
+      String(input).endsWith('/token') ? new Response('busy', { status: 503 }) : server.fetcher(input, init);
+    const failure = openSession({ lock, environment: {}, origin: ORIGIN, keychain: signedInKeychain(), fetcher: busy });
+    await expect(failure).rejects.toThrow('503');
+    await expect(failure).rejects.not.toThrow('akasha login');
+  });
+
+  it('says to sign in again when the server refuses the saved refresh token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    await openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
+    keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
+    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow('akasha login');
   });
 
   it('shares one refresh among concurrent calls so the rotating token is used once', async () => {
@@ -190,6 +216,65 @@ describe('session', () => {
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
 });
+
+describe('session attempts log and lost responses', () => {
+  it('logs each refresh with its answer and keychain outcome, never the token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const attempts = createFakeSessionLog();
+    await openSession({ lock, environment: {}, origin: ORIGIN, keychain: signedInKeychain(), fetcher: server.fetcher, attempts });
+    expect(attempts.entries).toEqual([
+      expect.objectContaining({ answer: HTTP_OK, keychainWrite: KeychainWriteOutcome.Ok, lockState: LockState.Held }),
+    ]);
+    expect(JSON.stringify(attempts.entries)).not.toContain('refresh-');
+  });
+
+  it('retries a refresh that timed out before the server got it, once, with the same token', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    await openSession({
+      lock,
+      environment: {},
+      origin: ORIGIN,
+      keychain,
+      fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
+    });
+    expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('says the session may have been rotated by a lost response when the retry is refused', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    const lost = openSession({
+      lock,
+      environment: {},
+      origin: ORIGIN,
+      keychain,
+      fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
+    });
+    await expect(lost).rejects.toThrow('lost response');
+    await expect(lost).rejects.toThrow('akasha login');
+  });
+
+  it('gives the token request more time than the default request and the lock more than two attempts', () => {
+    expect(TOKEN_REQUEST_TIMEOUT_MILLISECONDS).toBeGreaterThan(REQUEST_TIMEOUT_MILLISECONDS);
+    expect(SESSION_LOCK_TIMEOUT_MILLISECONDS).toBeGreaterThan(2 * TOKEN_REQUEST_TIMEOUT_MILLISECONDS);
+  });
+});
+
+function timingOutOnce({ inner, delivered }: { inner: Fetcher; delivered: boolean }): Fetcher {
+  let isFirst = true;
+  return async (input, init) => {
+    const isTokenRequest = String(input).endsWith('/token');
+    if (!isTokenRequest || !isFirst) return inner(input, init);
+    isFirst = false;
+    if (delivered) await inner(input, init);
+    throw new DOMException('The operation timed out.', 'TimeoutError');
+  };
+}
 
 describe('test overrides of the environment', () => {
   it('keeps the production keychain service and the system open program unless the environment names others', () => {

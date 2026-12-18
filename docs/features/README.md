@@ -28,6 +28,7 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Scopes and relationships](scopes-and-relationships/spec.md) | Boxes and relationships inside one owner: `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, relationship review and grants with a box set | Shipped 2026-12-17 |
 | [Recall eval](recall-eval/spec.md) | `recall-eval`: gold mapping, model-free search recall, a tracing proxy and the failure classifier | Building |
 | [CLI in bare containers](cli-docker-matrix/spec.md) | `pnpm --filter @akasha/cli test:docker`: the CLI in bare Linux, Alpine and Ubuntu containers against a fake server, and the fixes it found | In review |
+| [CLI for a returning user](cli-returning-user/spec.md) | the CLI after a long gap: session refresh under concurrency, verify backoff, `--help`, basename-only report lines, awaiting-attachment count | Building |
 | [Query-guided reading](query-guided-reading/spec.md) | `read_source` with a query, `read_sources` and passage-level search, from the reading failures of the traced run | Building |
 | [Owner deletion](owner-deletion/spec.md) | `delete:owner`: an operator removes a suspended owner's brain, objects, containers, OAuth keys and directory rows, resumable and audited | In review |
 | [Security review of program 3](security-review-program-3/spec.md) | Seven findings of the program 3 review: held extracted media in open boxes, injection flags on extracted text, container hardening, HTML entities, `renditionOf` checks and CLI error redaction | In review |

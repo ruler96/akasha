@@ -3,7 +3,7 @@ import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-ser
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { openSession } from './session';
-import { fetchWhoami, whoamiLines } from './whoami-command';
+import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-command';
 
 describe('whoami', () => {
   it('calls the status tool through the session and summarises role, scope and counts', async () => {
@@ -23,5 +23,11 @@ describe('whoami', () => {
       'role: owner (everything)',
       '1 boxes visible, 2 waiting for enrichment',
     ]);
+  });
+
+  it('reads the verbose flag and nothing else', () => {
+    expect(parseWhoamiCommandLine({ argv: ['whoami', '--verbose'] })).toEqual({ isVerbose: true });
+    expect(parseWhoamiCommandLine({ argv: ['whoami'] })).toEqual({ isVerbose: false });
+    expect(() => parseWhoamiCommandLine({ argv: ['whoami', '--unknown'] })).toThrow('usage: akasha whoami');
   });
 });

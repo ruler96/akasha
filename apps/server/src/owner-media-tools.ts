@@ -1,6 +1,9 @@
 import {
   attentionMediaJobsStatement,
   auditStatement,
+  awaitingAttachmentStatement,
+  type AwaitingAttachment,
+  OVERSIZED_TEXT_POINTER_PREFIX,
   AttachmentOutcome,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
@@ -175,7 +178,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists the failed, too large and held ones with their reason, so they can be acted on. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
+        'Counts media extraction jobs by status and lists the failed, too large and held ones with their reason, so they can be acted on. awaitingAttachment lists the sources whose full text is only a pointer until its text file is attached. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -185,7 +188,12 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held] }),
       );
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
-      return simpleResult({ content: { counts: countByStatus, items: attention, preparesMedia: context.preparesMedia } });
+      const awaitingAttachment = await database.all<AwaitingAttachment>(
+        awaitingAttachmentStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX }),
+      );
+      return simpleResult({
+        content: { counts: countByStatus, items: attention, awaitingAttachment, preparesMedia: context.preparesMedia },
+      });
     },
   );
 }

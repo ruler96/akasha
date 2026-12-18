@@ -11,6 +11,7 @@ import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswe
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
 import { completionKey, loadState, saveState, type ImportState } from './import-state';
 import type { MediaFile, MediaLimits } from './media-client';
+import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
@@ -136,6 +137,40 @@ export async function preparerOf({
 export function statePathOf({ kind, path }: { kind: ImportSourceKind; path: string }): string {
   if (kind === ImportSourceKind.Plan) return `${path}${STATE_FILE_SUFFIX}`;
   return resolve(path, EXPORT_STATE_FILE);
+}
+
+export function importReportLines({ report }: { report: ImportReport }): string[] {
+  const prefix = report.dryRun ? 'Dry run: ' : '';
+  return [
+    `${prefix}${report.planned} items, ${report.alreadyDone} already done, ${report.batches} batches, ${report.mediaToUpload} media files to upload`,
+    `${prefix}estimated verification cost US$${report.estimatedVerifyUsd.toFixed(6)}`,
+    ...(report.dryRun
+      ? []
+      : [
+          `created ${report.created}, skipped ${report.skipped}, superseded ${report.superseded}, moved ${report.moved.length}, failed ${report.failures.length}`,
+          `boxes created ${report.boxesCreated.length}, different from the boxes file ${report.boxesDiffering.length}`,
+          `attached ${report.attached} of ${report.attachable} items, rendition failures ${report.renditionFailures.length}, attach failures ${report.attachFailures.length}`,
+        ]),
+    `${prefix}${report.attachable} items to attach renditions and media`,
+    ...report.boxesDiffering.map((difference) => `box differs, left unchanged: ${difference}`),
+    ...report.moved.map((move) => `moved ${shortReferenceOf({ reference: move.externalReference })}: ${move.from} -> ${move.to}`),
+    ...report.failures.map((failure) => failureLineOf({ failure })),
+    ...report.renditionFailures.map((failure) => `rendition failed for media ${failure.sha256}: ${failure.reason}`),
+    ...report.attachFailures.map(
+      (failure) =>
+        `attach failed for ${shortReferenceOf({ reference: failure.externalReference })}: ${redactedReasonOf({ reason: failure.reason, reference: failure.externalReference })}`,
+    ),
+    ...report.duplicatesNotAttached.map(
+      (externalReference) =>
+        `not attached ${shortReferenceOf({ reference: externalReference })}: its content is already registered under another reference`,
+    ),
+  ];
+}
+
+function failureLineOf({ failure }: { failure: ImportFailure }): string {
+  if (failure.externalReference === null) return `failed item: ${failure.reason}`;
+  const reference = failure.externalReference;
+  return `failed ${shortReferenceOf({ reference })}: ${redactedReasonOf({ reason: failure.reason, reference })}`;
 }
 
 export function prepareImport({ path }: { path: string }): Promise<Preparation> {
