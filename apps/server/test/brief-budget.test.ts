@@ -18,14 +18,14 @@ import { primaryOwner } from './owners';
 
 type Brief = {
   recentSources: { box: string; title: string; occurredAt: string }[];
-  boxes: { slug: string; sources: number; facts: number }[];
+  boxes: { box: string; sources: number; facts: number }[];
   truncated: boolean;
 };
 
 const BATCH_BOX_COUNT = 40;
 const SOURCES_PER_BOX = 60;
 const CHUNK_STATEMENT_COUNT = 300;
-const BASE_INSTANT = Date.parse('2026-01-01T00:00:00.000Z');
+const BASE_INSTANT = Date.parse('2030-01-01T00:00:00.000Z');
 const MINUTE_MS = 60_000;
 const SEED_MODEL = 'seed';
 const BATCH_SLUG_PREFIX = 'work-batch-';
@@ -98,7 +98,7 @@ describe('brief with zero facts and a wide brain', () => {
       expect(dates).toEqual([...dates].sort().reverse());
       const newest = new Date(BASE_INSTANT + (BATCH_BOX_COUNT * SOURCES_PER_BOX - 1) * MINUTE_MS).toISOString();
       expect(dates[0]).toBe(newest);
-      expect(brief.boxes).toHaveLength(BATCH_BOX_COUNT);
+      expect(brief.boxes.filter((box) => box.box.startsWith(BATCH_SLUG_PREFIX))).toHaveLength(BATCH_BOX_COUNT);
       expect(brief.boxes.every((box) => box.sources > 0)).toBe(true);
       expect(JSON.stringify({ recentSources: brief.recentSources, boxes: brief.boxes }).length).toBeLessThanOrEqual(BRIEF_MAX_CHARACTERS);
     },

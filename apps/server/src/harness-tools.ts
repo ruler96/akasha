@@ -28,6 +28,7 @@ import {
   BRIEF_COMMITMENT_WINDOW_DAYS,
   BRIEF_FACT_LIMIT,
   BRIEF_MAX_CHARACTERS,
+  BRIEF_RECENT_SOURCES_LIMIT,
   BRIEF_SOURCES_PER_BOX,
   BRIEF_TEXT_MAX_CHARACTERS,
 } from './harness-constants';
@@ -35,8 +36,7 @@ import { todayIsoDate } from './time';
 
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
-type RecentSource = { box: string; title: string; occurredAt: string | null };
-type RecentSourceRow = Omit<RecentSource, 'box'>;
+type RecentSourceRow = { title: string; occurredAt: string | null; ingestedAt: string };
 type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
 function shortened({ text }: { text: string }): string {
@@ -93,15 +93,21 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           ),
         )
       ).flat();
-      const boxes = withinBudget({ items: boxRows, budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used });
+      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt));
       const sources = withinBudget({
-        items: sourceRows.map((row) => ({ box: row.box, title: shortened({ text: row.title }), occurredAt: row.occurredAt })),
-        budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used - boxes.used,
+        items: newestSourceRows
+          .slice(0, BRIEF_RECENT_SOURCES_LIMIT)
+          .map((row) => ({ box: row.box, title: shortened({ text: row.title }), occurredAt: row.occurredAt })),
+        budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used,
+      });
+      const boxes = withinBudget({
+        items: boxRows.filter((row) => row.sources > 0).map((row) => ({ box: row.slug, sources: row.sources, facts: row.facts })),
+        budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used - sources.used,
       });
       const isTruncated =
         commitments.kept.length < commitmentRows.length ||
         facts.kept.length < factRows.length ||
-        boxes.kept.length < boxRows.length ||
+        boxes.kept.length < boxRows.filter((row) => row.sources > 0).length ||
         sources.kept.length < sourceRows.length;
       await recordRead({ context, tool: Tool.Brief, count: commitments.kept.length + facts.kept.length + sources.kept.length });
       return resultWithSource({
