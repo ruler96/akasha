@@ -176,17 +176,13 @@ export function roleQueuedSourcesStatement({
   };
 }
 
-export function roleRecentSourcesStatement({ scope, perBox }: { scope: GrantScope; perBox: number }): SqlStatement {
+export function roleRecentSourcesStatement({ scope, boxId, limit }: { scope: GrantScope; boxId: number; limit: number }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 's.' });
   return {
-    sql: `SELECT ranked.box AS box, ranked.title AS title, ranked.occurredAt AS occurredAt
-      FROM (SELECT b.slug AS box, s.title AS title, s.occurred_at AS occurredAt,
-          ROW_NUMBER() OVER (PARTITION BY s.box_id ORDER BY s.ingested_at DESC, s.id DESC) AS position
-        FROM sources s JOIN boxes b ON b.id = s.box_id
-        WHERE s.superseded_by IS NULL${filter.sql}) ranked
-      WHERE ranked.position <= ?
-      ORDER BY ranked.box, ranked.position`,
-    params: [...filter.params, perBox],
+    sql: `SELECT s.title AS title, s.occurred_at AS occurredAt FROM sources s
+      WHERE s.box_id = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      ORDER BY s.ingested_at DESC, s.id DESC LIMIT ?`,
+    params: [boxId, ...filter.params, limit],
   };
 }
 

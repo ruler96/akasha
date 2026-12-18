@@ -1,6 +1,7 @@
 import {
   addDays,
   boxCountsStatement,
+  type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
   rolePendingCountStatement,
@@ -9,6 +10,7 @@ import {
   roleDescription,
   roleRecentFactsStatement,
   roleRecentSourcesStatement,
+  visibleBoxesStatement,
   subtractDays,
   Tool,
 } from '@akasha/core';
@@ -34,6 +36,7 @@ import { todayIsoDate } from './time';
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
 type RecentSource = { box: string; title: string; occurredAt: string | null };
+type RecentSourceRow = Omit<RecentSource, 'box'>;
 type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
 function shortened({ text }: { text: string }): string {
@@ -63,8 +66,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         }),
       );
       const factRows = await database.all<Fact>(roleRecentFactsStatement({ scope, limit: BRIEF_FACT_LIMIT }));
-      const sourceRows = await database.all<RecentSource>(roleRecentSourcesStatement({ scope, perBox: BRIEF_SOURCES_PER_BOX }));
       const boxRows = await database.all<BoxCount>(boxCountsStatement({ scope }));
+      const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
       if (enrichment === null || proposed === null) throw new Error('Count query returned no row');
@@ -81,6 +84,15 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         })),
         budget: BRIEF_MAX_CHARACTERS - commitments.used,
       });
+      const sourceRows = (
+        await Promise.all(
+          visibleBoxes.map(async (box) =>
+            (await database.all<RecentSourceRow>(roleRecentSourcesStatement({ scope, boxId: box.id, limit: BRIEF_SOURCES_PER_BOX }))).map(
+              (row) => ({ box: box.slug, ...row }),
+            ),
+          ),
+        )
+      ).flat();
       const boxes = withinBudget({ items: boxRows, budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used });
       const sources = withinBudget({
         items: sourceRows.map((row) => ({ box: row.box, title: shortened({ text: row.title }), occurredAt: row.occurredAt })),
