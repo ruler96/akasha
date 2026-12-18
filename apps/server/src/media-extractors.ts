@@ -1,6 +1,7 @@
 import {
   ExtractionOutcome,
   MediaKind,
+  PDF_MIME,
   QuotaExhaustedError,
   TransientExtractionError,
   type ExtractedText,
@@ -8,6 +9,10 @@ import {
   type MediaTextExtractor,
 } from '@akasha/core';
 import {
+  PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
+  PDF_MARKDOWN_METADATA_PATTERN,
+  PDF_MARKDOWN_PAGE_HEADING_PATTERN,
+  PDF_MARKDOWN_TITLE_PATTERN,
   MEDIA_BASE64_CHUNK_BYTES,
   MEDIA_CONVERSION_FAILED_MESSAGE,
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
@@ -48,6 +53,14 @@ export function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
   return btoa(chunks.join(''));
 }
 
+function pdfBodyTextOf({ markdown }: { markdown: string }): string {
+  return markdown
+    .replace(PDF_MARKDOWN_TITLE_PATTERN, '')
+    .replace(PDF_MARKDOWN_METADATA_PATTERN, '')
+    .replace(PDF_MARKDOWN_CONTENTS_HEADING_PATTERN, '')
+    .replace(PDF_MARKDOWN_PAGE_HEADING_PATTERN, '');
+}
+
 function textOutcome({ text }: { text: string }): ExtractedText {
   if (text.trim().length === 0) return { outcome: ExtractionOutcome.NoText };
   return { outcome: ExtractionOutcome.Text, text };
@@ -73,6 +86,7 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
       });
     const result = (converted as WorkersAiMarkdown)[0];
     if (result === undefined || result.data === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
+    if (input.mime.toLowerCase() === PDF_MIME) return textOutcome({ text: pdfBodyTextOf({ markdown: result.data }) });
     return textOutcome({ text: result.data });
   }
 
