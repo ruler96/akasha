@@ -213,6 +213,8 @@ describe('move_sources', () => {
       ['staying', MoveOutcome.Error],
     ]);
     expect(result.results[1]?.reason).toContain('more than one box');
+    const unknownReference = await move({ token, args: { externalReferences: ['never-imported'], toBox: WORK_BOX } });
+    expect(unknownReference.results[0]?.reason).toContain('move it by source id');
     const sameBox = await move({ token, args: { externalReferences: ['moving'], toBox: WORK_BOX } });
     expect(sameBox.results[0]).toMatchObject({ outcome: MoveOutcome.Unchanged });
     await importItems({
