@@ -29,6 +29,7 @@ export const VERIFY_SOURCES_MAX_COUNT = 20;
 export const MOVE_SOURCES_MAX_COUNT = 50;
 export const VERIFY_SOURCES_RATE_LIMIT = 40;
 export const VERIFY_SOURCES_RATE_WINDOW_MS = 60_000;
+export const OVERSIZED_TEXT_POINTER_PREFIX = 'Full text is in the attached text file, sha256 ';
 export const VERIFY_SOURCES_RETRY_PATTERN = /try again in (\d+) seconds/;
 export const IMPORT_MEDIA_MAX_COUNT = 20;
 export const EXTERNAL_REFERENCE_MAX_LENGTH = 200;

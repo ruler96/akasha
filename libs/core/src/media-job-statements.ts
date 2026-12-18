@@ -78,6 +78,19 @@ export function attentionMediaJobsStatement({ statuses }: { statuses: MediaJobSt
   };
 }
 
+export type AwaitingAttachment = { sourceId: string; sha256: string };
+
+export function awaitingAttachmentStatement({ pointerPrefix }: { pointerPrefix: string }): SqlStatement {
+  return {
+    sql: `SELECT q.source_id AS sourceId, substr(q.text, length(?) + 1) AS sha256
+      FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
+      WHERE s.superseded_by IS NULL AND substr(q.text, 1, length(?)) = ?
+        AND NOT EXISTS (SELECT 1 FROM source_media m WHERE m.source_id = q.source_id AND m.sha256 = substr(q.text, length(?) + 1))
+      ORDER BY q.source_id`,
+    params: [pointerPrefix, pointerPrefix, pointerPrefix, pointerPrefix],
+  };
+}
+
 export function holdMediaJobStatement({
   sourceId,
   sha256,

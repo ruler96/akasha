@@ -12,9 +12,12 @@ const extractionItemSchema = z.object({
   reason: z.string().nullable(),
 });
 
+const awaitingAttachmentSchema = z.object({ sourceId: z.string(), sha256: z.string() });
+
 const extractionAnswerSchema = z.object({
   counts: z.record(z.enum(MediaJobStatus), z.number().int()),
   items: z.array(extractionItemSchema),
+  awaitingAttachment: z.array(awaitingAttachmentSchema),
   preparesMedia: z.boolean().optional(),
 });
 
@@ -32,7 +35,10 @@ export function runExtractionStatus({ session, fetcher }: { session: Session; fe
 export function extractionReportLines({ report }: { report: ExtractionReport }): string[] {
   const counts = Object.values(MediaJobStatus).map((status) => `${status} ${report.counts[status]}`);
   return [
-    `extraction: ${counts.join(', ')}`,
+    `extraction: ${counts.join(', ')}, awaiting attachment ${report.awaitingAttachment.length}`,
     ...report.items.map((item) => `${item.status} ${item.sourceId} ${item.sha256} ${item.mime}: ${reasonOf({ item })}`),
+    ...report.awaitingAttachment.map(
+      (item) => `awaiting attachment ${item.sourceId} ${item.sha256}: its full text is not attached yet`,
+    ),
   ];
 }

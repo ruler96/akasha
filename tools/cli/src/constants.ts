@@ -75,7 +75,6 @@ export const STATE_INDENT = 2;
 export const JSON_LINES_SEPARATOR = '\n';
 export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';
 export const RENDITION_DIRECTORY_PREFIX = 'akasha-renditions-';
-export const OVERSIZED_TEXT_POINTER_PREFIX = 'Full text is in the attached text file, sha256 ';
 export const INLINE_TEXT_MAX_BYTES = 256 * 1024;
 export const ATTACHMENT_SHA256_MAX_COUNT = 20;
 export const ATTACH_ATTACHMENTS_MAX_COUNT = 50;
