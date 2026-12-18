@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { MEDIA_SHA256_PATTERN } from '@akasha/core';
+import { MEDIA_SHA256_PATTERN, TEXT_MAX_LENGTH } from '@akasha/core';
 import { z } from 'zod';
-import { JSON_LINES_SEPARATOR } from './constants';
-import { describeMediaFile, type MediaFile } from './media-client';
+import { INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, MediaMime, OVERSIZED_TEXT_POINTER_PREFIX } from './constants';
+import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-client';
 
 export type PreparedItem = {
   item: Record<string, unknown>;
@@ -49,16 +49,31 @@ async function textOf({ line, directory }: { line: PlanLine; directory: string }
   return fromFile;
 }
 
+function isOversizedText({ text }: { text: string }): boolean {
+  return text.length > TEXT_MAX_LENGTH || Buffer.byteLength(text, 'utf8') > INLINE_TEXT_MAX_BYTES;
+}
+
+function pointerTextOf({ textFile }: { textFile: MediaFile }): string {
+  return `${OVERSIZED_TEXT_POINTER_PREFIX}${textFile.sha256}`;
+}
+
+function oversizedTextFileOf({ text }: { text: string }): MediaFile {
+  return describeMemoryFile({ bytes: Buffer.from(text, 'utf8'), mime: MediaMime.Text });
+}
+
 async function prepareLine({ line, directory }: { line: PlanLine; directory: string }): Promise<PreparedItem> {
   const { mediaPaths, media } = line;
   const fields = Object.fromEntries(Object.entries(line).filter(([key]) => !PLAN_ONLY_FIELDS.includes(key)));
   const text = await textOf({ line, directory });
-  const mediaFiles = await Promise.all(
+  const fileMedia = await Promise.all(
     listOf({ items: mediaPaths }).map((file) => describeMediaFile({ path: resolve(directory, file.path), mime: file.mime })),
   );
+  const textFile = isOversizedText({ text }) ? oversizedTextFileOf({ text }) : null;
+  const mediaFiles = textFile === null ? fileMedia : [...fileMedia, textFile];
+  const itemText = textFile === null ? text : pointerTextOf({ textFile });
   const hashes = [...new Set([...listOf({ items: media }), ...mediaFiles.map((file) => file.sha256)])];
   return {
-    item: { ...fields, text, media: hashes },
+    item: { ...fields, text: itemText, media: hashes },
     externalReference: line.externalReference,
     contentHash: contentHashOf({ text }),
     verify: line.verify === true,

@@ -36,3 +36,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0013](0013-jev-verification-reaches-every-box.md) | Jev verification reaches every box, and stored sources can be verified later | Accepted | 2026-12-17 |
 | [0014](0014-restricted-boxes-never-reject-by-floor-and-sources-move-between-boxes.md) | Restricted boxes never reject by floor, and the owner moves sources between boxes | Accepted | 2026-12-17 |
 | [0015](0015-media-text-extraction-as-durable-jobs.md) | Media text extraction as durable jobs behind a port | Accepted | 2026-12-17 |
+| [0016](0016-cli-renditions-are-made-locally-and-attached.md) | The CLI makes renditions locally and attaches them to the source | Accepted | 2026-12-17 |

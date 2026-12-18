@@ -25,7 +25,7 @@ export const REQUEST_BODY_MAX_BYTES = 16 * 1024;
 export const MCP_BODY_MAX_BYTES = 1024 * 1024;
 export const CLIENT_NAME_MAX_LENGTH = 64;
 export const REDIRECT_URIS_MAX_COUNT = 5;
-export const TEXT_MAX_LENGTH = 200_000;
+export { TEXT_MAX_LENGTH } from '@akasha/core';
 export const TITLE_MAX_LENGTH = 300;
 export const TERM_MAX_LENGTH = 100;
 export const QUERY_MAX_LENGTH = 500;
