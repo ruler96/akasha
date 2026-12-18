@@ -22,6 +22,11 @@ describe('cutTextPartOf', () => {
     expect(cutTextPartOf({ text, isLast: false })).toEqual({ part: 'x'.repeat(TEXT_MAX_LENGTH), rest: 'x'.repeat(10) });
   });
 
+  it('never splits a surrogate pair at the limit', () => {
+    const text = `${'z'.repeat(TEXT_MAX_LENGTH - 1)}😀${'z'.repeat(10)}`;
+    expect(cutTextPartOf({ text, isLast: false })).toEqual({ part: 'z'.repeat(TEXT_MAX_LENGTH - 1), rest: `😀${'z'.repeat(10)}` });
+  });
+
   it('never returns a part longer than the limit', () => {
     const text = 'y'.repeat(TEXT_MAX_LENGTH * 2 + 1);
     const cut = cutTextPartOf({ text, isLast: false });
