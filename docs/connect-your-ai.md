@@ -92,7 +92,7 @@ Owner role only:
 | `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
 | `export_records`    | `cursor?`, `limit?` (default 100, at most 1000) | One page of raw records of everything the owner has; see Export your brain |
 | `attach_media`      | `attachments` (1 to 50)                | Links uploaded media (or renditions of an original) to sources by external reference and extracts their text in the background |
-| `extraction_status` | none                                   | Media extraction jobs counted by status, the failed, too large and held ones with their reason, and `preparesMedia` |
+| `extraction_status` | `offset` (optional, default 0)         | Media extraction jobs counted by status, one page of the failed, too large and held ones with their reason, a held item's box, floor and fitting box, `itemTotal` and `preparesMedia` |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 

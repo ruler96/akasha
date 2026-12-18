@@ -25,7 +25,7 @@ There was no owner action to run failed jobs again.
 
 - Raising `max_completion_tokens`.
 - Tiling more than one level: a band that is cut too fails with the cut reason.
-- Re-running failed media preparations. Their jobs are listed and not re-run; see the plan.
+- Re-running failed media preparations beyond the retry of failed jobs. The retry resets the failed preparation and its container too, see Preparation failures.
 - Changing the attempt bound, the quota rule or the extraction slice.
 
 ## Design
@@ -56,7 +56,7 @@ Transient failures are retried, with an exponential backoff plus up to ten secon
 - A tiling failure in the container answers `422` with the reason, which the server treats as a non-transient error, so it is not retried as if the provider were down.
 - A tiling that loses its container mid-run (`5xx`) is transient and retried.
 - `8005` and "internal server error" are transient; attempts stay bounded, so a job cannot wait forever.
-- Retry-failed does not re-run a job whose media preparation failed; those keep their reason and stay failed.
+- Retry-failed also re-runs a job whose media preparation failed: the failed preparation and its container are reset with the job, and the job renders on the next run.
 
 ## Preparation failures of the backfill
 
@@ -74,7 +74,7 @@ Held items in `akasha extraction` show their current box, their floor and the bo
 | Question | Options | Owner's answer | Date |
 | -------- | ------- | -------------- | ---------- |
 | Band count and overlap | 2 bands, 3 bands, a height rule | 3 bands, 10% overlap, from the lead's brief | 2026-12-18 |
-| Re-run preparation failures too | include them, or leave them listed | Left listed; a follow-up if the backfill shows it | 2026-12-18 |
+| Re-run preparation failures too | include them, or leave them listed | Included: the retry resets the failed preparation and its container in one step | 2026-12-18 |
 
 ## Test strategy summary
 

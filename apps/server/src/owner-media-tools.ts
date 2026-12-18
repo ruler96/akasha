@@ -185,7 +185,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     {
       description:
         'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists the sources whose full text is only a pointer until its text file is attached. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
-      inputSchema: z.object({ offset: z.number().int().nonnegative() }),
+      inputSchema: z.object({ offset: z.number().int().min(0).default(0) }),
       annotations: READ_ANNOTATIONS,
     },
     async ({ offset }) => {
