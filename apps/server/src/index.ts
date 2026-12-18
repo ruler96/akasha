@@ -23,7 +23,7 @@ import { bearerTokenOf } from './issued-token';
 import { handleInvite } from './invites';
 import { handleOwnerDeletionOperator } from './operator-route';
 import { serveMedia } from './media';
-import { MediaPreparationContainer, MediaPreparationDurableContainer } from './media-preparation-container';
+import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
@@ -175,7 +175,7 @@ export function createApplication({ resource, origin }: { resource: string; orig
   return new OAuthProvider(createAuthorizationOptions({ resource, origin }));
 }
 
-export { BrainStore, MediaPreparationContainer, MediaPreparationDurableContainer };
+export { BrainStore, MediaPreparationDurableContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {

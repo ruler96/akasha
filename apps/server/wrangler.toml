@@ -50,6 +50,10 @@ new_sqlite_classes = ["MediaPreparationContainer"]
 tag = "v3"
 new_sqlite_classes = ["MediaPreparationDurableContainer"]
 
+[[migrations]]
+tag = "v4"
+deleted_classes = ["MediaPreparationContainer"]
+
 [[containers]]
 class_name = "MediaPreparationDurableContainer"
 scheduling_policy = "durable_object"
@@ -129,6 +133,10 @@ new_sqlite_classes = ["MediaPreparationContainer"]
 [[env.production.migrations]]
 tag = "v3"
 new_sqlite_classes = ["MediaPreparationDurableContainer"]
+
+[[env.production.migrations]]
+tag = "v4"
+deleted_classes = ["MediaPreparationContainer"]
 
 [[env.production.containers]]
 class_name = "MediaPreparationDurableContainer"

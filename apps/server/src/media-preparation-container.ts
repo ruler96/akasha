@@ -65,6 +65,3 @@ export class MediaPreparationDurableContainer extends DurableObject<Cloudflare.E
     return response;
   }
 }
-
-// NB ADR 0024: this class only keeps its migration applied; it is deleted with a deleted_classes migration once the old container application is gone.
-export class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {}

@@ -15,7 +15,7 @@ type WranglerEnvironment = {
   kv_namespaces: Binding[];
   r2_buckets: (Binding & { bucket_name: string })[];
   durable_objects: { bindings: { name: string; class_name: string }[] };
-  migrations: { tag: string; new_sqlite_classes?: string[] }[];
+  migrations: { tag: string; new_sqlite_classes?: string[]; deleted_classes?: string[] }[];
   containers: { class_name: string; scheduling_policy: string; images: { base: { dockerfile: string } } }[];
   ratelimits: { name: string; simple: { limit: number; period: number } }[];
   ai?: Binding;
@@ -80,6 +80,10 @@ describe('wrangler configs', () => {
         images: { base: { dockerfile: '../media-container/Dockerfile' } },
       },
     ]);
+  });
+
+  it('delete the legacy media container class with a migration in every copy, once its application is gone', () => {
+    expect(production.migrations.at(-1)).toEqual({ tag: 'v4', deleted_classes: ['MediaPreparationContainer'] });
   });
 
   it('bind the ai model only in production and local, never in the test and e2e copies', () => {
