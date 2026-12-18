@@ -14,7 +14,7 @@ import type { MediaFile, MediaLimits } from './media-client';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
-import { ProgressUnit, type ProgressReporter } from './progress';
+import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
 
@@ -131,7 +131,7 @@ export async function preparerOf({
   localPreparer: MediaPreparer;
 }): Promise<MediaPreparer> {
   if (prepareLocally) return localPreparer;
-  const { preparesMedia } = await runExtractionStatus({ session, fetcher });
+  const { preparesMedia } = await runExtractionStatus({ session, fetcher, progress: SILENT_PROGRESS });
   return preparesMedia === true ? SERVER_PREPARES_MEDIA : localPreparer;
 }
 

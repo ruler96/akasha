@@ -124,14 +124,14 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
       label: Command.Extraction,
-      run: async () => runExtractionRetryFailed({ ...(await openProcessSession()) }),
+      run: async (progress) => runExtractionRetryFailed({ ...(await openProcessSession()), progress }),
     });
     process.stdout.write(`${extractionRetryLines({ retried }).join('\n')}\n`);
     return;
   }
   const report = await runWithProgress({
     label: Command.Extraction,
-    run: async () => runExtractionStatus({ ...(await openProcessSession()) }),
+    run: async (progress) => runExtractionStatus({ ...(await openProcessSession()), progress }),
   });
   process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
 }

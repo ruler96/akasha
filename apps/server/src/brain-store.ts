@@ -57,7 +57,6 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   async deleteAll(): Promise<void> {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
-    this.sourceVectorCache.matrix = null;
     this.sourceVectorCache.queryVectors.clear();
     await applyBrainSchema({ storage: this.ctx.storage, migrations: BRAIN_MIGRATIONS });
   }
