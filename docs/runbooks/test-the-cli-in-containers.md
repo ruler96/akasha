@@ -1,6 +1,6 @@
 # Test the CLI in bare containers
 
-Runs the akasha command line the way a stranger would: the built bundle installed in a bare image (no Keychain, no media tools unless the row says so, no locale, a non-root user, a read-only root filesystem, a small `/tmp`), talking to a fake server on a network with no route out. The matrix is listed in `tools/cli/docker/run-matrix.ts`; the rows and their meaning are in [ADR 0017](../adr/0017-cli-behaviour-in-bare-containers.md).
+Runs the akasha command line the way a stranger would: the built bundle installed in a bare image (no Keychain, no media tools unless the row says so, no locale, a non-root user, a read-only root filesystem, a small `/tmp`). The fake rows talk to a fake server on a network with no route out; the real rows talk to `wrangler dev --local` on this machine through a forwarder container, with a throwaway local database and no Cloudflare credentials. The matrix is listed in `tools/cli/docker/run-matrix.ts`; the rows and their meaning are in [ADR 0017](../adr/0017-cli-behaviour-in-bare-containers.md).
 
 1. **Check the machine.** Run `docker version --format '{{.Server.Version}}'` and `openssl version` from the repository root.
    Expected: a Docker server version (20.10 or later) and an OpenSSL version are printed.
@@ -12,10 +12,11 @@ Runs the akasha command line the way a stranger would: the built bundle installe
 
 3. **Run the whole matrix.** Run `pnpm --filter @akasha/cli test:docker`. The first run pulls the base images and installs ffmpeg and poppler in the tools rows, so it takes several minutes; later runs reuse the images.
    Expected: a table with one row per image, each with `PASS` in the verdict column, then the exit status is 0.
+   Requirements: Docker, OpenSSL, Node 24 and the repository dependencies. Ports 8787 and 8790 on this machine must be free. No Cloudflare login is needed; the AI binding fails locally and the extraction checks expect that.
    If it fails: the `Failures:` list under the table names the image, the group and the check, with the stderr or stdout that the check saw. The full results are in `tools/cli/docker/.build/matrix-results.json`. Run one row with `pnpm --filter @akasha/cli test:docker node-22-slim` (any row label works) to repeat it quickly.
 
 4. **Run the rows a change can break.** After a change to the CLI, run: `pnpm --filter @akasha/cli test:docker node-22-slim` and `pnpm --filter @akasha/cli test:docker node-24-slim+tools`.
    Expected: both rows print `PASS`.
    If it fails: fix the cause in the CLI, add a unit test in `tools/cli/src` that fails without the fix, then run this step again.
 
-The runner removes its sidecar container and its internal network when it finishes, including when a row fails. Nothing here touches Cloudflare, the production server or the owner's files: every fixture is synthetic and written inside the container.
+The runner removes its sidecar and forwarder containers, its internal network and its throwaway database when it finishes, including when a row fails. Nothing here touches Cloudflare, the production server or the owner's files: every fixture is synthetic and written inside the container or under `tools/cli/docker/.build/`.

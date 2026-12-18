@@ -4,9 +4,9 @@ Executed by the author of the change, not by an independent tester. Evidence is 
 
 ## Matrix (`pnpm --filter @akasha/cli test:docker`)
 
-- [x] Bare images: node 18, 20, 22, 24 (slim); node 22 alpine; debian stable with distro nodejs; ubuntu 24.04 with NodeSource node 24; node 24 slim on amd64 (emulated).
+- [x] Bare images: node 20, 22, 24 (slim); node 22 alpine; debian stable with distro nodejs; ubuntu 24.04 with NodeSource node 24; node 24 slim on amd64 (emulated).
 - [x] Tools images: node 24 slim and node 22 alpine with ffmpeg and poppler installed.
-- [x] Groups: `cli` (33 checks), `media-absent` (6), `media-present` (7, tools rows), `faults` (4), `expired` (1).
+- [x] Groups: `cli` (33 checks), `media-absent` (6), `media-present` (7, tools rows), `faults` (4), `expired` (1), `real` (14, against `wrangler dev --local` with a throwaway database).
 - [x] Each row passes on the final code (see the PR description for the table and the run).
 
 ## Edge cases (each one is a check in `tools/cli/docker/scenarios.ts`)
@@ -22,6 +22,7 @@ Executed by the author of the change, not by an independent tester. Evidence is 
 - [x] speech and keyframes from a video with sound; keyframes from a silent video; scanned PDF to pages; TIFF and HEIC converted or failed per file; a corrupt video fails its rendition only; rerun attaches nothing new
 - [x] 429s retried; a 5xx on a multipart part retried; killed after the first batch and resumed; killed after a part checkpoint and resumed; expired token names `akasha login`
 - [x] extraction, move, verify dry run, restore dry run, setup without claude
+- [x] real server: whoami, rejected token, text import, rerun, oversized text as attachment, Latin-1 refused, PNG without tools, TIFF with and without tools, extraction jobs failing cleanly, move, export, restore into a second owner, restore rerun, verify dry run, photos added to a finished item attach on rerun
 
 ## Unit suite (`pnpm --filter @akasha/cli test`)
 
@@ -29,6 +30,5 @@ Executed by the author of the change, not by an independent tester. Evidence is 
 
 ## Not covered
 
-- [ ] Restore round trip of records produced by the real server export (the CLI's fake export records are outside the restore contract; the restore scenario writes contract records instead).
-- [ ] Real server behaviour for `attach_media` and `extraction_status` (PR #14 not merged).
+- [ ] Extraction that succeeds: the local server has no Workers AI, so every job ends failed.
 - [ ] A real network partition (the kill is a process kill at a checkpoint).

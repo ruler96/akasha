@@ -4,7 +4,7 @@
 **Tier:** 🟡
 **Owner approval:** pending (requested by the owner in program 3, track E; the matrix and the fixes are the request)
 **ADRs:** [0017](../../adr/0017-cli-behaviour-in-bare-containers.md)
-**Not changing:** the server, its tools and its export format; the CLI's command names and flags; the Node floor declared in `engines`.
+**Not changing:** the server, its tools and its export format; the CLI's command names and flags. The CLI's Node floor moves to `>=20` in `tools/cli/package.json`.
 
 ## Problem
 
@@ -17,7 +17,7 @@ The CLI is developed on a Mac. A stranger may run it on Linux, in a container, w
 
 ## Data flow
 
-No data-flow change in production. The matrix runs locally against a fake server on an internal Docker network; every fixture is synthetic and created inside the container. The fake server wraps the CLI's own in-process fakes.
+No data-flow change in production. The matrix runs locally: the fake rows against a fake server on an internal Docker network, the real rows against `wrangler dev --local` on the host with a throwaway database. Every fixture is synthetic and created inside the container. The fake server wraps the CLI's own in-process fakes.
 
 ## Failure handling
 
@@ -27,5 +27,4 @@ No data-flow change in production. The matrix runs locally against a fake server
 
 ## Open questions
 
-- Node floor: `engines` says `>=24`; the matrix also passes on 18, 20 and 22. Owner decides whether to lower it.
-- Server integration: the matrix talks to the CLI's fakes; it does not exercise PR #14's `attach_media` and `extraction_status` on a real `wrangler dev`.
+- Extraction success needs Workers AI, which local dev does not have; the real rows check the failure path only.

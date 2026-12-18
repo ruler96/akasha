@@ -6,6 +6,7 @@ export enum ScenarioGroup {
   MediaPresent = 'media-present',
   Faults = 'faults',
   Expired = 'expired',
+  Real = 'real',
 }
 
 export enum ToolState {
