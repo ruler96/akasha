@@ -8,6 +8,7 @@ import {
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { searchStatement, type SearchRow } from './graph-queries';
 import { passageSourceIds } from './search-passages';
+import { holdsEveryTerm } from './source-passages';
 import { readSourcePassages, type SourcePassages } from './source-page';
 import type { SqlDatabase } from './sql-database';
 
@@ -70,10 +71,11 @@ export async function searchSources({
   return { strategy: SearchStrategy.PassageTerms, sources };
 }
 
-function passagesOf({ passages }: { passages: SourcePassages | null }): SearchPassages | null {
+function passagesOf({ passages, terms }: { passages: SourcePassages | null; terms: string[] }): SearchPassages | null {
   if (passages === null) return null;
   const { length, matchCount, passages: kept, passagesLeftOut, otherMatchOffsets } = passages;
-  return { length, matchCount, passages: kept, passagesLeftOut, otherMatchOffsets };
+  const covering = kept.filter((passage) => holdsEveryTerm({ text: passage.text, terms }));
+  return { length, matchCount, passages: covering, passagesLeftOut, otherMatchOffsets };
 }
 
 export async function searchWithPassages({
@@ -93,7 +95,7 @@ export async function searchWithPassages({
       ...source,
       passages:
         index < SEARCH_PASSAGE_SOURCES_COUNT
-          ? passagesOf({ passages: await readSourcePassages({ database, scope, sourceId: source.sourceId, terms, budgetBytes }) })
+          ? passagesOf({ passages: await readSourcePassages({ database, scope, sourceId: source.sourceId, terms, budgetBytes }), terms })
           : null,
     })),
   );

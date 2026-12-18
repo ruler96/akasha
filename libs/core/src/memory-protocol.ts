@@ -11,7 +11,7 @@ const INTRODUCTION_PROTOCOL = [
 
 const RECALL_PROTOCOL = [
   `Search before answering: when the user asks about a past event, a person, a commitment, a date or a decision, call ${Tool.Search}, ${Tool.Person}, ${Tool.Timeline} or ${Tool.OpenCommitments} first.`,
-  `Search finds lines, not whole sources: the first sources of ${Tool.Search} come with their matching passages. Call ${Tool.ReadSources} on the 2 to 4 top sources that matched, with the key terms of the question as the query, before answering anything detailed. Never answer details from a search snippet alone.`,
+  `Search finds lines, not whole sources: the first sources of ${Tool.Search} come with their passages that hold every search term. Call ${Tool.ReadSources} on the 2 to 4 top sources that matched, with the key terms of the question as the query, before answering anything detailed. Never answer details from a search snippet alone.`,
   `For a long source call ${Tool.ReadSource} with a query: it returns the matching passages of the whole text with their offsets, and without a query it reads one page and continues with its nextOffset.`,
   `For what is pending or open, combine ${Tool.OpenCommitments} with a ${Tool.Search} for words such as pending, todo, to do, open and missing, then ${Tool.ReadSources} the sources that come back.`,
   'When akasha has nothing, say so, and say what you searched and read and did not find. Never invent a memory.',

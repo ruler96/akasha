@@ -166,7 +166,7 @@ The server sends this text in the `instructions` field of `initialize` and as th
 akasha: the owner's private memory. You are the one who reads and classifies; the server validates, deduplicates and stores.
 At the start of a session call brief to see the open commitments, the recent facts and the pending items.
 Search before answering: when the user asks about a past event, a person, a commitment, a date or a decision, call search, person, timeline or open_commitments first.
-Search finds lines, not whole sources: the first sources of search come with their matching passages. Call read_sources on the 2 to 4 top sources that matched, with the key terms of the question as the query, before answering anything detailed. Never answer details from a search snippet alone.
+Search finds lines, not whole sources: the first sources of search come with their passages that hold every search term. Call read_sources on the 2 to 4 top sources that matched, with the key terms of the question as the query, before answering anything detailed. Never answer details from a search snippet alone.
 For a long source call read_source with a query: it returns the matching passages of the whole text with their offsets, and without a query it reads one page and continues with its nextOffset.
 For what is pending or open, combine open_commitments with a search for words such as pending, todo, to do, open and missing, then read_sources the sources that come back.
 When akasha has nothing, say so, and say what you searched and read and did not find. Never invent a memory.

@@ -89,6 +89,11 @@ function keepWithinBudget({ text, windows, budgetBytes }: { text: string; window
   return kept.sort((left, right) => left.start - right.start);
 }
 
+export function holdsEveryTerm({ text, terms }: { text: string; terms: string[] }): boolean {
+  const matchedTerms = new Set(matchesOf({ text, terms }).map((match) => match.term));
+  return terms.every((term) => matchedTerms.has(term));
+}
+
 export function selectPassages({ text, terms, budgetBytes }: { text: string; terms: string[]; budgetBytes: number }): PassageSelection {
   const matches = matchesOf({ text, terms });
   const windows = mergeOverlapping({ windows: matches.map((match) => windowAround({ text, match })) });

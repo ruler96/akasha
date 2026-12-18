@@ -11,7 +11,7 @@ In the blind run of 80 questions, akasha failed 19 answers at least partially. T
 
 ## Decision
 
-- `search` returns, for its first `SEARCH_PASSAGE_SOURCES_COUNT` (2) sources, the matching passages of the whole text for the search terms, in the same shape and with the same offsets as `read_source` with a query. Each of those sources gets an equal share of `SEARCH_PASSAGES_BUDGET_BYTES` (16,000). Other sources carry `passages: null`.
+- `search` returns, for its first `SEARCH_PASSAGE_SOURCES_COUNT` (2) sources, the passages of the whole text that hold every search term, in the same shape and with the same offsets as `read_source` with a query. Each of those sources gets an equal share of `SEARCH_PASSAGES_BUDGET_BYTES` (16,000). Other sources carry `passages: null`. A source whose matches never fall in one passage carries an empty list.
 - Ranking, strategy and the snippets are unchanged.
 - The memory protocol says that the first sources of a search come with their passages, and keeps the rule to read the 2 to 4 top sources with the question's terms before answering in detail.
 
