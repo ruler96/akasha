@@ -1,7 +1,8 @@
 import { MediaJobStatus, Tool } from '@akasha/core';
 import { z } from 'zod';
-import { NO_FITTING_BOX_LABEL, NO_REASON_LABEL } from './constants';
+import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE, NO_FITTING_BOX_LABEL, NO_REASON_LABEL } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 
 const holdSchema = z.object({ currentBox: z.string(), floor: z.string(), suggestedBox: z.string().nullable() });
@@ -45,27 +46,48 @@ function extractionPageOf({ session, fetcher, offset }: { session: Session; fetc
 async function allPagesOf({
   session,
   fetcher,
+  progress,
   page,
   items,
 }: {
   session: Session;
   fetcher: Fetcher;
+  progress: ProgressReporter;
   page: ExtractionPage;
   items: ExtractionPage['items'];
 }): Promise<ExtractionReport> {
+  progress.update({ phase: EXTRACTION_PAGE_PHASE, unit: ProgressUnit.Items, done: items.length, total: page.itemTotal, alreadyDone: 0 });
   const hasEveryItem = page.items.length === 0 || items.length >= page.itemTotal;
   if (hasEveryItem) return { ...page, items };
   const nextPage = await extractionPageOf({ session, fetcher, offset: items.length });
-  return allPagesOf({ session, fetcher, page: nextPage, items: [...items, ...nextPage.items] });
+  return allPagesOf({ session, fetcher, progress, page: nextPage, items: [...items, ...nextPage.items] });
 }
 
-export async function runExtractionStatus({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<ExtractionReport> {
+export async function runExtractionStatus({
+  session,
+  fetcher,
+  progress,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  progress: ProgressReporter;
+}): Promise<ExtractionReport> {
   const firstPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET });
-  return allPagesOf({ session, fetcher, page: firstPage, items: firstPage.items });
+  return allPagesOf({ session, fetcher, progress, page: firstPage, items: firstPage.items });
 }
 
-export function runExtractionRetryFailed({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<{ retried: number }> {
-  return callTool({ session, fetcher, name: Tool.ExtractionRetryFailed, toolArguments: {}, answer: retryAnswerSchema });
+export async function runExtractionRetryFailed({
+  session,
+  fetcher,
+  progress,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  progress: ProgressReporter;
+}): Promise<{ retried: number }> {
+  const answer = await callTool({ session, fetcher, name: Tool.ExtractionRetryFailed, toolArguments: {}, answer: retryAnswerSchema });
+  progress.update({ phase: EXTRACTION_RETRY_PHASE, unit: ProgressUnit.Items, done: answer.retried, total: answer.retried, alreadyDone: 0 });
+  return answer;
 }
 
 export function extractionRetryLines({ retried }: { retried: number }): string[] {

@@ -104,3 +104,14 @@ export const SOURCE_BACKFILL_SOURCES_PER_ALARM = 10;
 export const QUERY_VECTOR_CACHE_CAPACITY = 256;
 export const QUERY_DIACRITICS_PATTERN = /\p{Diacritic}/gu;
 export const QUERY_SEPARATOR_PATTERN = /[^\p{L}\p{N}]+/u;
+
+export const HTML_SNIFF_BYTES = 1024;
+export const HTML_SNIFF_STARTS: string[] = ['<!doctype html', '<html'];
+export const PNG_SIGNATURE: number[] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+export const JPEG_SIGNATURE: number[] = [0xff, 0xd8, 0xff];
+export const GIF_SIGNATURE: string = 'GIF8';
+export const BMP_SIGNATURE: string = 'BM';
+export const ICON_SIGNATURE: number[] = [0x00, 0x00, 0x01, 0x00];
+export const RIFF_SIGNATURE: string = 'RIFF';
+export const WEBP_SIGNATURE: string = 'WEBP';
+export const WEBP_FORM_OFFSET = 8;

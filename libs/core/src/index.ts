@@ -59,3 +59,4 @@ export * from './text';
 export { Tool } from './tool';
 export * from './typesafe';
 export * from './verifier';
+export * from './media-sniff';
