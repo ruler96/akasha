@@ -80,4 +80,4 @@ export const NO_REASON_LABEL = 'no reason given';
 export const SERVER_DETAIL_MAX_CHARACTERS = 300;
 export const REDACTED_TEXT = '[redacted]';
 export const BEARER_TOKEN_PATTERN = /Bearer\s+\S+/gi;
-export const ACCESS_TOKEN_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+/g;
+export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}/g;

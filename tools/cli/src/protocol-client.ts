@@ -96,7 +96,7 @@ export async function callToolText({
   const { result } = protocolResponseSchema.parse(await protocolBodyOf({ response }));
   const [first] = result.content;
   if (first === undefined) throw new Error('Server answered without content');
-  if (result.isError === true) throw new Error(first.text);
+  if (result.isError === true) throw new Error(detailOf({ text: first.text }));
   return first.text;
 }
 
