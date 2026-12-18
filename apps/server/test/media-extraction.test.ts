@@ -231,7 +231,7 @@ async function extractionStatus({
 }: {
   token: string;
 }): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[]; awaitingAttachment: Row[] }> {
-  const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as {
+  const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
     counts: Record<MediaJobStatus, number>;
     items: Row[];
     awaitingAttachment: Row[];
@@ -730,6 +730,7 @@ describe('held extracted text in an open box', () => {
   const HELD_MARKER_QUERY = 'quelbrimax';
   const DIARY = { slug: 'diario', name: 'Diario', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true };
   const ARCHIVE = { slug: 'arquivo', name: 'Arquivo', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+  const WORK_INTIMATE_BOX_SLUG = 'work-intimate';
   const HELD_REASON = `sensitivity floor ${Sensitivity.Intimate} above open box ${CAREER.slug}`;
   const HEALTH_DECISION = { domains: [Domain.Health], sensitivity: Sensitivity.Intimate, injection: false, commitment: false };
 
@@ -849,6 +850,46 @@ describe('held extracted text in an open box', () => {
     const status = await extractionStatus({ token });
     expect(status.counts[MediaJobStatus.Held]).toBe(1);
     expect(status.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Held, reason: HELD_REASON })]);
+  });
+
+  it('shows a held item with its current box, its floor and the first open box that fits it, as import suggests', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-hold-view' });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      items: Row[];
+      itemTotal: number;
+    };
+    expect(content.itemTotal).toBe(1);
+    expect(content.items).toEqual([
+      expect.objectContaining({
+        sourceId,
+        status: MediaJobStatus.Held,
+        hold: { currentBox: CAREER.slug, floor: Sensitivity.Intimate, suggestedBox: WORK_INTIMATE_BOX_SLUG },
+      }),
+    ]);
+  });
+
+  it('pages through every failed item and counts them all, so no item is silently cut at the page size', async () => {
+    const { owner, token } = await setupOwner();
+    const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
+    const sourceIds = await Array.from({ length: pageCount }, (_, index) => index).reduce<Promise<string[]>>(async (previous, index) => {
+      const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(`page item ${index}`) });
+      return [...(await previous), await importWithMedia({ token, externalReference: `page-${index}`, media: [sha] })];
+    }, Promise.resolve([]));
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+    const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      items: Row[];
+      itemTotal: number;
+    };
+    const secondPage = toolContent(
+      await callTool({ token, name: Tool.ExtractionStatus, args: { offset: MEDIA_ATTENTION_LIST_LIMIT } }),
+    ) as {
+      items: Row[];
+    };
+    expect(firstPage.itemTotal).toBe(pageCount);
+    expect(firstPage.items).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
+    expect(secondPage.items).toHaveLength(1);
+    expect([...firstPage.items, ...secondPage.items].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
   });
 
   it('indexes held text only once it is released into a box that fits it', async () => {

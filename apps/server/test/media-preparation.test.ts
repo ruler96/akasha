@@ -421,7 +421,7 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port });
     expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Failed, lastError: SCAN_FAILURE });
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Failed, lastError: SCAN_FAILURE });
-    const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as { items: Row[] };
+    const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as { items: Row[] };
     expect(status.items).toEqual([expect.objectContaining({ sourceId, sha256: video, reason: SCAN_FAILURE })]);
   });
 
@@ -440,9 +440,12 @@ describe('server media preparation', () => {
       attempts: 0,
       lastError: null,
     });
-    const working = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
-    await makeDueNow({ owner });
-    await runSlice({ owner, port: working.port });
+    const working = fakeContainer({ renditions: [FRAME], script: [runningStatus(), doneStatus({ renditions: [FRAME] })] });
+    await Array.from({ length: 3 }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await makeDueNow({ owner });
+      await runSlice({ owner, port: working.port });
+    }, Promise.resolve());
     expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
   });
 
@@ -808,14 +811,14 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) => String((await handlerOf({ preparesMedia, database })()).content[0]?.text),
+      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0 })).content[0]?.text),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });
 
   it('is true for a brain served with the media preparer binding', async () => {
     const { token } = await setupOwner();
-    expect(toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} }))).toMatchObject({ preparesMedia: true });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } }))).toMatchObject({ preparesMedia: true });
   });
 });
 

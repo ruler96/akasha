@@ -17,6 +17,7 @@ import {
   mediaJobCountsStatement,
   retryableFailedMediaJobCountStatement,
   retryFailedMediaJobsStatement,
+  retryFailedMediaPreparationsStatement,
   mediaRenditionStatement,
   MediaJobStatus,
   mediaSha256Schema,
@@ -27,6 +28,7 @@ import {
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
+  MEDIA_RETRY_FAILED_MAX_JOBS,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -43,6 +45,7 @@ import {
 } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
+import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { nowInstant } from './time';
 
@@ -155,7 +158,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database } = context;
+  const { database, scope } = context;
 
   server.registerTool(
     Tool.AttachMedia,
@@ -181,21 +184,22 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists the failed, too large and held ones with their reason, so they can be acted on. awaitingAttachment lists the sources whose full text is only a pointer until its text file is attached. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
-      inputSchema: z.object({}),
+        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists the sources whose full text is only a pointer until its text file is attached. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
+      inputSchema: z.object({ offset: z.number().int().nonnegative() }),
       annotations: READ_ANNOTATIONS,
     },
-    async () => {
+    async ({ offset }) => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
-      const attention = await database.all<AttentionMediaJob>(
-        attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held] }),
-      );
+      const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
+      const attention = await database.all<AttentionMediaJob>(attentionMediaJobsStatement({ statuses: attentionStatuses, offset }));
+      const items = await Promise.all(attention.map(async (item) => ({ ...item, hold: await mediaHoldOf({ database, scope, item }) })));
+      const itemTotal = attentionStatuses.reduce((total, status) => total + countOf({ counts, status }), 0);
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
       const awaitingAttachment = await database.all<AwaitingAttachment>(
         awaitingAttachmentStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX }),
       );
       return simpleResult({
-        content: { counts: countByStatus, items: attention, awaitingAttachment, preparesMedia: context.preparesMedia },
+        content: { counts: countByStatus, items, itemTotal, awaitingAttachment, preparesMedia: context.preparesMedia },
       });
     },
   );
@@ -203,15 +207,15 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
   server.registerTool(
     Tool.ExtractionRetryFailed,
     {
-      description:
-        'Runs the failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is not retried. Owner only.',
+      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too. Owner only.`,
       inputSchema: z.object({}),
       annotations: WRITE_ANNOTATIONS,
     },
     async () => {
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
-      await database.run(retryFailedMediaJobsStatement({ at: nowInstant() }));
+      const at = nowInstant();
+      await database.transaction([retryFailedMediaPreparationsStatement({ at }), retryFailedMediaJobsStatement({ at })]);
       if (counted.count > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried: counted.count } });
     },
