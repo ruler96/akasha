@@ -551,3 +551,106 @@ describe('source vector leg under failure and scale', () => {
     expect(ids).toEqual(['source-career']);
   });
 });
+
+describe('source vector cache, search timings and budgets', () => {
+  function keywordEmbedder(): Embedder {
+    return {
+      model: 'keyword-test',
+      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+    };
+  }
+
+  function recordingDatabase({ real }: { real: SqlDatabase }): { database: SqlDatabase; statements: string[] } {
+    const statements: string[] = [];
+    const database: SqlDatabase = {
+      all: async <Row>(statement: SqlStatement) => {
+        statements.push(statement.sql);
+        return real.all<Row>(statement);
+      },
+      first: (statement) => real.first(statement),
+      run: (statement) => real.run(statement),
+      transaction: (statements) => real.transaction(statements),
+    };
+    return { database, statements };
+  }
+
+  function readsVectors({ sql }: { sql: string }): boolean {
+    return sql.includes('vector AS vector');
+  }
+
+  it('answers a repeated search from the cache without reading the stored vectors again', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const cache = createSourceVectorCache();
+    const recorder = recordingDatabase({ real: database as SqlDatabase });
+    const scope = scopeOf({ role: AgentRole.Owner });
+    await vectorSourceIds({ database: recorder.database, scope, embedder: keywordEmbedder(), query: 'alpha', limit: 5, cache });
+    expect(recorder.statements.some((sql) => readsVectors({ sql }))).toBe(true);
+    recorder.statements.splice(0);
+    const ids = await vectorSourceIds({ database: recorder.database, scope, embedder: keywordEmbedder(), query: 'beta', limit: 5, cache });
+    expect(recorder.statements.filter((sql) => readsVectors({ sql }))).toEqual([]);
+    expect(ids[0]).toBe('source-beta');
+  });
+
+  it('never ranks a hidden source from a cache filled by a wider scope', async () => {
+    await seedSource({ sourceId: 'source-secret', title: 'alpha secret', text: 'alpha in the client box', boxSlug: CLIENT_BOX.slug });
+    await seedSource({ sourceId: 'source-career', title: 'beta career', text: 'beta at work' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const cache = createSourceVectorCache();
+    await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    const ids = await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    expect(ids).toEqual(['source-career']);
+  });
+
+  it('streams the scan, reading the stored vectors on every search, when the chunks exceed the cache byte budget', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const cache = createSourceVectorCache();
+    const recorder = recordingDatabase({ real: database as SqlDatabase });
+    const ask = () =>
+      vectorSourceIds({
+        database: recorder.database,
+        scope: scopeOf({ role: AgentRole.Owner }),
+        embedder: keywordEmbedder(),
+        query: 'alpha',
+        limit: 5,
+        cache,
+        cacheByteBudget: 1,
+      });
+    await ask();
+    recorder.statements.splice(0);
+    await ask();
+    expect(recorder.statements.some((sql) => readsVectors({ sql }))).toBe(true);
+  });
+
+  it('reports the time spent in the lexical leg and in the vector leg', async () => {
+    await seedSource({ sourceId: 'source-lexical', title: 'contract', text: 'the vendor renewal was signed' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const outcome = await hybridSearchSources({
+      database: database as SqlDatabase,
+      terms: ['vendor'],
+      vectorQuery: 'alpha',
+      cache: createSourceVectorCache(),
+      scope: scopeOf({ role: AgentRole.Owner }),
+      limit: 5,
+      embedder: keywordEmbedder(),
+    });
+    expect(outcome.timings.lexicalMilliseconds).toBeGreaterThanOrEqual(0);
+    expect(outcome.timings.vectorMilliseconds).toBeGreaterThanOrEqual(0);
+  });
+});
