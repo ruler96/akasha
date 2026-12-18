@@ -55,12 +55,12 @@ export function openProgramOfEnvironment({ environment }: { environment: NodeJS.
   return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
 
-function endSession(): never {
-  throw new Error(SESSION_ENDED_MESSAGE);
+function endSession({ cause }: { cause: unknown }): never {
+  throw new Error(SESSION_ENDED_MESSAGE, { cause });
 }
 
 function endSessionOnRefusal(error: unknown): never {
-  if (error instanceof TokenRequestRefusedError) endSession();
+  if (error instanceof TokenRequestRefusedError) endSession({ cause: error });
   throw error;
 }
 
@@ -90,7 +90,7 @@ export async function authorizedSession({
       endSessionOnRefusal,
     );
     const rotated = { ...stored, refreshToken: tokens.refreshToken };
-    await keychain.write({ host, credentials: rotated }).catch(endSession);
+    await keychain.write({ host, credentials: rotated }).catch((error: unknown) => endSession({ cause: error }));
     current = rotated;
     accessToken = tokens.accessToken;
     expiresAt = clock() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;

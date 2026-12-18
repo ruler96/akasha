@@ -38,6 +38,7 @@ export const MEDIA_MAX_BYTES = 100 * 1024 * 1024;
 export const MEDIA_PART_MAX_BYTES = 50 * 1024 * 1024;
 export const MEDIA_MULTIPART_MAX_BYTES = 5 * 1024 * 1024 * 1024;
 export const MEDIA_MULTIPART_MAX_PARTS = Math.ceil(MEDIA_MULTIPART_MAX_BYTES / MEDIA_PART_MAX_BYTES);
+export const MEDIA_SHA256_LENGTH = 64;
 export const MEDIA_SHA256_PATTERN = /^[0-9a-f]{64}$/;
 export const BOX_SLUG_MAX_LENGTH = 64;
 export const BOX_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;

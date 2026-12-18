@@ -5,6 +5,7 @@ import {
   CODE_CHALLENGE_METHOD,
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
+  HTTP_BAD_REQUEST,
   GrantType,
   INSECURE_ADDRESS_MESSAGE,
   LOOPBACK_HOSTNAMES,
@@ -16,6 +17,7 @@ import {
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
 } from './auth-constants';
+import { HTTP_UNAUTHORIZED } from './constants';
 import type { Fetcher } from './protocol-client';
 import { requestSignal } from './request-signal';
 
@@ -25,6 +27,18 @@ export class TokenRequestRefusedError extends Error {
   constructor({ status }: { status: number }) {
     super(`Token request refused with status ${status}`);
   }
+}
+
+export class TokenRequestFailedError extends Error {
+  constructor({ status }: { status: number }) {
+    super(`Token request failed with status ${status}`);
+  }
+}
+
+function tokenFailureOf({ status }: { status: number }): Error {
+  const isRefusal = status === HTTP_BAD_REQUEST || status === HTTP_UNAUTHORIZED;
+  if (isRefusal) return new TokenRequestRefusedError({ status });
+  return new TokenRequestFailedError({ status });
 }
 
 const registrationSchema = z.object({ client_id: z.string() });
@@ -107,7 +121,7 @@ async function requestTokens({
     signal: requestSignal(),
     body: new URLSearchParams(form).toString(),
   });
-  if (!response.ok) throw new TokenRequestRefusedError({ status: response.status });
+  if (!response.ok) throw tokenFailureOf({ status: response.status });
   const tokens = tokenSchema.parse(await response.json());
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token, expiresInSeconds: tokens.expires_in };
 }

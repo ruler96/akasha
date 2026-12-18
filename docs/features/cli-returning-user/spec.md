@@ -54,6 +54,8 @@ A zero-context owner ran the real CLI against production. Six behaviours broke:
 - A refused refresh or a failed Keychain write ends the session with `SESSION_ENDED_MESSAGE`.
 - A verify wait is bounded by `VERIFY_RATE_LIMIT_MAX_WAITS`; past it the run throws the last refusal.
 - A heartbeat that fails with anything other than a missing lock file is swallowed for that tick; a stale lock is then taken over as before.
+- A holder that hangs while its process lives keeps the lock. The others wait the lock timeout (60 s) and then say another akasha process is refreshing the session; they never rotate the token. This is the chosen trade-off: a stuck `security` call costs a retry, not the grant.
+- A heartbeat that keeps failing is silent, so a persistently unwritable lock can still go stale. Known gap, not addressed here.
 
 ## Open questions → answers
 
