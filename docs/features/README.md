@@ -38,3 +38,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Restricted intake and move](restricted-intake-and-move/spec.md) | Restricted boxes accept raised content and the owner moves sources between boxes | Building |
 | [Media text extraction](media-extraction/spec.md) | Durable jobs that extract text from screenshots, scanned PDFs, video, audio and long text so every input is searchable | In review |
 | [Export of a live brain](export-live-writes/spec.md) | `akasha export` and `export_records` stay consistent while the brain is written to, page in 1000 records and resume after a failed page | In review |
+| [CLI progress every 5 seconds](cli-progress/spec.md) | Every long CLI command writes a progress line to stderr at least every 5 seconds; export stops at the first page with an excess record | In review |
