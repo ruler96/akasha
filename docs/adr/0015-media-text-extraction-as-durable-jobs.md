@@ -1,6 +1,6 @@
 # 0015. Media text extraction as durable jobs behind a port
 
-- Status: Accepted; amended by [ADR 0018](0018-server-prepares-media-in-a-container.md): video, oversized images and audio, HEIC/HEIF/TIFF and scanned PDFs are prepared by the server when it has the container binding
+- Status: Accepted; open-box holding amended by [ADR 0020](0020-extracted-text-that-raises-an-open-box-is-held.md); amended by [ADR 0018](0018-server-prepares-media-in-a-container.md): video, oversized images and audio, HEIC/HEIF/TIFF and scanned PDFs are prepared by the server when it has the container binding
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0010](0010-import-provenance-and-media-in-r2.md), [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0012](0012-query-guided-reading-and-passage-level-search.md), Cloudflare Workers AI docs (`toMarkdown`, `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/whisper-large-v3-turbo`)
@@ -49,8 +49,8 @@ Extraction is a port, `MediaTextExtractor`, in `libs/core`. It takes bytes, a mi
 - A link creates a `media_jobs` row (schema version 8) with status `pending | done | failed | unsupported | too_large`, attempts, last error, extracted characters, next attempt instant and update instant. The migration backfills a pending job for every existing `source_media` row.
 - Jobs run in the Durable Object alarm, in a time-boxed slice. A slice stops starting jobs after its box and returns the next wake instant. No tool call waits on extraction; `attach_media` and imports only schedule the alarm.
 - A transient failure is retried with exponential backoff (30 s doubling to one hour) up to five attempts, then `failed`. Any other failure is `failed` at once. An empty result from a document, image or audio is `failed` with a reason that says a text layer is missing, so the CLI can render pages and attach them.
-- Extracted text joins its source as one block labelled `[media <first 12 hex of sha256>]`, appended to the source's stored text, and indexed with the same excerpt rows that intake writes. It therefore carries the source's domain, sensitivity and box, and it is visible exactly where the source is visible.
-- The sensitivity floor on extracted text never moves anything. When the extracted text would raise the source above its box, a `higher_sensitivity` divergence is recorded on the source and an audit row is written.
+- Extracted text joins its source as one block labelled `[media <first 12 hex of sha256>]`, appended to the source's stored text, and indexed with the same excerpt rows that intake writes. It therefore carries the source's domain, sensitivity and box, and it is visible exactly where the source is visible, except that an open box does not index text its floor puts above the box (held, ADR 0020).
+- The sensitivity floor on extracted text never moves anything. When the extracted text would raise the source above its box, a `higher_sensitivity` divergence is recorded on the source and an audit row is written. In an open box that case is held instead: nothing is indexed until the owner moves the source to a box that fits ([ADR 0020](0020-extracted-text-that-raises-an-open-box-is-held.md)).
 - Owner tools: `attach_media` links registered media to the live source with an external reference, idempotently, and reports `attached | unchanged | error` per attachment. `extraction_status` counts the jobs per status and lists failed and too-large jobs with their reasons.
 
 ## Alternatives considered

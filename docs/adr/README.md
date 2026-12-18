@@ -39,3 +39,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0016](0016-cli-renditions-are-made-locally-and-attached.md) | The CLI makes renditions locally and attaches them to the source | Accepted | 2026-12-17 |
 | [0017](0017-cli-behaviour-in-bare-containers.md) | The CLI behaves the same in bare containers: no Keychain, no media tools, no locale | Accepted | 2026-12-18 |
 | [0018](0018-server-prepares-media-in-a-container.md) | The server prepares media in a Cloudflare container; the CLI uploads originals | Accepted | 2026-12-18 |
+| [0020](0020-extracted-text-that-raises-an-open-box-is-held.md) | Extracted text that raises an open box is held until a box fits it | Accepted | 2026-12-18 |
