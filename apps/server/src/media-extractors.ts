@@ -1,5 +1,6 @@
 import {
   ExtractionOutcome,
+  unrecognizedKindOf,
   MediaKind,
   PDF_MIME,
   QuotaExhaustedError,
@@ -22,6 +23,7 @@ import {
   MEDIA_TRANSCRIPTION_LANGUAGE,
   MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
+  MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
   MEDIA_VISION_MODEL,
@@ -92,6 +94,8 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
   }
 
   async function imageText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
+    const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
+    if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
     const response = (await ai
       .run(MEDIA_VISION_MODEL, {

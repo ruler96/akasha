@@ -43,12 +43,18 @@ function visionAiReturning({ response }: { response: unknown }): { ai: Ai; reque
 
 const JPEG_HEADER = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
-function imageInput(): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string } {
-  return { bytes: new Uint8Array([...JPEG_HEADER, 0x00, 0x10]).buffer, mime: 'image/jpeg', kind: MediaKind.Image, name: 'sha' };
+function bufferOf({ bytes }: { bytes: Uint8Array }): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
 }
 
 function imageInputOf({ bytes }: { bytes: Uint8Array }): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string } {
-  return { bytes: bytes.buffer, mime: 'image/jpeg', kind: MediaKind.Image, name: 'sha' };
+  return { bytes: bufferOf({ bytes }), mime: 'image/jpeg', kind: MediaKind.Image, name: 'sha' };
+}
+
+function imageInput(): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string } {
+  return imageInputOf({ bytes: new Uint8Array([...JPEG_HEADER, 0x00, 0x10]) });
 }
 
 describe('workers ai vision extraction', () => {
