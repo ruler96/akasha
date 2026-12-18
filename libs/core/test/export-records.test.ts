@@ -79,6 +79,10 @@ beforeEach(async () => {
   await database.transaction([
     registerMediaStatement({ sha256: MEDIA_SHA, mime: 'image/png', size: 12, at: NOW }),
     ...sourceMediaStatements({ sourceId: 'source-career-Marta Dias', sha256s: [MEDIA_SHA] }),
+    {
+      sql: 'INSERT INTO media_jobs (source_id, sha256, status, attempts, last_error, extracted_characters, next_attempt_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      params: ['source-career-Marta Dias', MEDIA_SHA, 'done', 1, null, 42, NOW, NOW],
+    },
   ]);
   await database.run({
     sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
@@ -126,6 +130,19 @@ describe('export pages', () => {
     expect(source).toMatchObject({ originalDate: null, externalReference: null, supersededBy: null });
     expect(records.filter((record) => record.record === ExportRecordKind.SourceMedia)).toEqual([
       { record: ExportRecordKind.SourceMedia, sourceId: 'source-career-Marta Dias', sha256: MEDIA_SHA, mime: 'image/png', size: 12 },
+    ]);
+    expect(records.filter((record) => record.record === ExportRecordKind.MediaJob)).toEqual([
+      {
+        record: ExportRecordKind.MediaJob,
+        sourceId: 'source-career-Marta Dias',
+        sha256: MEDIA_SHA,
+        status: 'done',
+        attempts: 1,
+        lastError: null,
+        extractedCharacters: 42,
+        nextAttemptAt: NOW,
+        updatedAt: NOW,
+      },
     ]);
   });
 

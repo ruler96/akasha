@@ -72,3 +72,23 @@ export const OWNER_SELECTION_LIMITED_MESSAGE =
   'This connection is limited to some boxes; use an unrestricted owner connection for account-wide tools';
 export const VERIFICATION_RUNNING_MESSAGE = 'Verification already running; wait for it to finish';
 export const VERIFICATION_RATE_LIMITED_MESSAGE = 'Verification rate limit reached; try again in a minute';
+export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
+export const MEDIA_TRANSCRIPTION_LANGUAGE = 'pt';
+export const MEDIA_VISION_PROMPT =
+  'Transcreva literalmente todo o texto visível nesta imagem, linha por linha, sem corrigir acentos. Depois, em uma frase, descreva a imagem. Responda só com a transcrição e a descrição.';
+export const MEDIA_VISION_MAX_TOKENS = 2048;
+export const MEDIA_BASE64_CHUNK_BYTES = 8192;
+export const MEDIA_DATA_URL_PREFIX = 'data:';
+export const MEDIA_ERROR_REASON_MAX_LENGTH = 200;
+export const MEDIA_QUOTA_EXHAUSTED_PATTERN = /4006|daily.*allocation|used up your daily/i;
+export const MEDIA_TRANSIENT_ERROR_PATTERN = /rate limit|quota|neuron|429|timed? ?out|overload|capacity|unavailable/i;
+export const MEDIA_MISSING_OBJECT_REASON = 'Media object is missing from storage';
+export const MEDIA_OWNER_ID_KEY = 'mediaOwnerId';
+export const MEDIA_NOT_UPLOADED_REASON = 'Media is not uploaded';
+export const MEDIA_SOURCE_NOT_FOUND_REASON = 'No live source has this external reference';
+export const MEDIA_SOURCE_AMBIGUOUS_REASON = 'More than one live source has this external reference';
+export const MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS = 1000;
+export const MEDIA_CONVERSION_FAILED_MESSAGE = 'Document conversion failed';
+export const MEDIA_UNSUPPORTED_KIND_MESSAGE = 'Unsupported media kind';
+export const MEDIA_SOURCE_MISSING_REASON = 'Source is missing its text';

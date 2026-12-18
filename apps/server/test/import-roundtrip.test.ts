@@ -28,7 +28,7 @@ const CLIENT_BOX = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.
 const BYTES = new TextEncoder().encode('bytes of the contract photo');
 const MEDIA_SHA = createHash('sha256').update(BYTES).digest('hex');
 const MEDIA_MIME = 'image/jpeg';
-const DROPPED_FIELDS = ['id', 'ingestedAt', 'queuedAt', 'createdAt', 'storageKey', 'evidenceId', 'position'];
+const DROPPED_FIELDS = ['id', 'ingestedAt', 'queuedAt', 'createdAt', 'storageKey', 'evidenceId', 'position', 'nextAttemptAt', 'updatedAt'];
 const REFERENCE_FIELDS = ['sourceId', 'originSourceId'];
 
 const PEOPLE = [

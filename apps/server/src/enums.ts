@@ -49,3 +49,9 @@ export enum ChallengeKind {
   Authentication = 'authentication',
   Approval = 'approval',
 }
+
+export enum AttachmentOutcome {
+  Attached = 'attached',
+  Unchanged = 'unchanged',
+  Error = 'error',
+}

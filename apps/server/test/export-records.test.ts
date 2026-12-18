@@ -51,7 +51,8 @@ describe('export_records', () => {
     expect(kinds).toEqual(
       new Set(
         Object.values(ExportRecordKind).filter(
-          (kind) => ![ExportRecordKind.Edge, ExportRecordKind.IdentityLink, ExportRecordKind.SourceMedia].includes(kind),
+          (kind) =>
+            ![ExportRecordKind.Edge, ExportRecordKind.IdentityLink, ExportRecordKind.SourceMedia, ExportRecordKind.MediaJob].includes(kind),
         ),
       ),
     );

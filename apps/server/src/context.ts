@@ -11,4 +11,5 @@ export type RoleContext = {
   jevLanguage: JevLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;
+  scheduleMediaExtraction: () => Promise<void>;
 };

@@ -1,0 +1,254 @@
+import {
+  backoffMillisecondsOf,
+  dueMediaJobStatement,
+  extractedFlagStatements,
+  extractedTextStatements,
+  ExtractionOutcome,
+  finishMediaJobStatement,
+  MEDIA_EXTRACTION_SLICE_MILLISECONDS,
+  DATABASE_TRUE,
+  MEDIA_JOB_MAX_ATTEMPTS,
+  MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
+  nextUtcMidnightOf,
+  QuotaExhaustedError,
+  rescheduleMediaJobStatement,
+  MEDIA_MISSING_TEXT_REASON,
+  mediaJobStatusOf,
+  mediaKindOf,
+  MediaJobStatus,
+  nextMediaJobAttemptStatement,
+  retryMediaJobStatement,
+  sourceTextStatement,
+  TransientExtractionError,
+  type DueMediaJob,
+  type ExtractedText,
+  type JevDecision,
+  type MediaTextExtractor,
+  type SourceTextRow,
+  type SqlDatabase,
+} from '@akasha/core';
+import {
+  MEDIA_ERROR_REASON_MAX_LENGTH,
+  MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS,
+  MEDIA_MISSING_OBJECT_REASON,
+  MEDIA_SOURCE_MISSING_REASON,
+} from './constants';
+import { mediaKeyOf } from './media-key';
+import { nowInstant } from './time';
+
+export type ReadMedia = ({ sha256 }: { sha256: string }) => Promise<ArrayBuffer | null>;
+
+export type MediaVerifier = ({ text }: { text: string }) => Promise<JevDecision | null>;
+
+export function readMediaOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): ReadMedia {
+  return async ({ sha256 }) => {
+    const object = await bucket.get(mediaKeyOf({ ownerId, sha256 }));
+    if (object === null) return null;
+    return object.arrayBuffer();
+  };
+}
+
+function reasonOf({ error }: { error: unknown }): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.slice(0, MEDIA_ERROR_REASON_MAX_LENGTH);
+}
+
+async function finishJob({
+  database,
+  job,
+  status,
+  attempts,
+  reason,
+  extractedCharacters,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  status: MediaJobStatus;
+  attempts: number;
+  reason: string | null;
+  extractedCharacters: number | null;
+}): Promise<void> {
+  await database.run(
+    finishMediaJobStatement({
+      sourceId: job.sourceId,
+      sha256: job.sha256,
+      status,
+      attempts,
+      reason,
+      extractedCharacters,
+      at: nowInstant(),
+    }),
+  );
+}
+
+async function completeJob({
+  database,
+  job,
+  extracted,
+  verify,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  extracted: ExtractedText;
+  verify: MediaVerifier;
+}): Promise<void> {
+  const attempts = job.attempts + 1;
+  if (extracted.outcome === ExtractionOutcome.NoText) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Failed,
+      attempts,
+      reason: MEDIA_MISSING_TEXT_REASON,
+      extractedCharacters: null,
+    });
+    return;
+  }
+  const isVerifiable = extracted.text.length > 0;
+  const requested = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  if (requested === null) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Failed,
+      attempts,
+      reason: MEDIA_SOURCE_MISSING_REASON,
+      extractedCharacters: null,
+    });
+    return;
+  }
+  const isVerificationAsked = isVerifiable && requested.isVerificationRequested === DATABASE_TRUE;
+  const decision = isVerificationAsked ? await verify({ text: extracted.text }) : null;
+  const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  const at = nowInstant();
+  if (current === null) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Failed,
+      attempts,
+      reason: MEDIA_SOURCE_MISSING_REASON,
+      extractedCharacters: null,
+    });
+    return;
+  }
+  const appendStatements = isVerifiable ? extractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text }) : [];
+  const flagStatements = isVerifiable ? extractedFlagStatements({ current, extracted: extracted.text, decision, at }) : [];
+  await database.transaction([
+    ...appendStatements,
+    ...flagStatements,
+    finishMediaJobStatement({
+      sourceId: job.sourceId,
+      sha256: job.sha256,
+      status: MediaJobStatus.Done,
+      attempts,
+      reason: null,
+      extractedCharacters: extracted.outcome === ExtractionOutcome.Text ? extracted.text.length : null,
+      at,
+    }),
+  ]);
+}
+
+async function failJob({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
+  if (error instanceof QuotaExhaustedError) {
+    await rescheduleForQuota({ database, job, error });
+    return;
+  }
+  const attempts = job.attempts + 1;
+  const isRetryable = error instanceof TransientExtractionError && attempts < MEDIA_JOB_MAX_ATTEMPTS;
+  if (!isRetryable) {
+    await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });
+    return;
+  }
+  const nextAttemptAt = new Date(Date.now() + backoffMillisecondsOf({ attempts })).toISOString();
+  await database.run(
+    retryMediaJobStatement({
+      sourceId: job.sourceId,
+      sha256: job.sha256,
+      attempts,
+      nextAttemptAt,
+      reason: reasonOf({ error }),
+      at: nowInstant(),
+    }),
+  );
+}
+
+async function rescheduleForQuota({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
+  const resetAt = nextUtcMidnightOf({ at: new Date() }).getTime();
+  const jitter = Math.floor(Math.random() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  await database.run(
+    rescheduleMediaJobStatement({
+      sourceId: job.sourceId,
+      sha256: job.sha256,
+      nextAttemptAt: new Date(resetAt + jitter).toISOString(),
+      reason: reasonOf({ error }),
+      at: nowInstant(),
+    }),
+  );
+}
+
+async function runJob({
+  database,
+  job,
+  extractor,
+  readMedia,
+  verify,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  extractor: MediaTextExtractor;
+  readMedia: ReadMedia;
+  verify: MediaVerifier;
+}): Promise<void> {
+  const status = mediaJobStatusOf({ mime: job.mime, size: job.size });
+  if (status !== MediaJobStatus.Pending) {
+    await finishJob({ database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
+    return;
+  }
+  const bytes = await readMedia({ sha256: job.sha256 });
+  if (bytes === null) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Failed,
+      attempts: job.attempts + 1,
+      reason: MEDIA_MISSING_OBJECT_REASON,
+      extractedCharacters: null,
+    });
+    return;
+  }
+  const kind = mediaKindOf({ mime: job.mime });
+  try {
+    const extracted = await extractor.extract({ bytes, mime: job.mime, kind, name: job.sha256 });
+    await completeJob({ database, job, extracted, verify });
+  } catch (error) {
+    await failJob({ database, job, error });
+  }
+}
+
+// NB ADR 0015: a slice stops starting jobs after its time box, so one alarm never holds the owner's object for long.
+export async function runExtractionSlice({
+  database,
+  extractor,
+  readMedia,
+  verify,
+}: {
+  database: SqlDatabase;
+  extractor: MediaTextExtractor;
+  readMedia: ReadMedia;
+  verify: MediaVerifier;
+}): Promise<string | null> {
+  const startedAt = Date.now();
+  async function drain(): Promise<void> {
+    if (Date.now() - startedAt >= MEDIA_EXTRACTION_SLICE_MILLISECONDS) return;
+    const [job] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
+    if (job === undefined) return;
+    await runJob({ database, job, extractor, readMedia, verify });
+    return drain();
+  }
+  await drain();
+  const next = await database.first<{ nextAttemptAt: string | null }>(nextMediaJobAttemptStatement());
+  if (next === null || next.nextAttemptAt === null) return null;
+  const wakeAt = Math.max(Date.parse(next.nextAttemptAt), Date.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
+  return new Date(wakeAt).toISOString();
+}

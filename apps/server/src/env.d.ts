@@ -4,6 +4,7 @@ declare namespace Cloudflare {
     BRAIN: DurableObjectNamespace<import('./brain-store').BrainStore>;
     OAUTH_KV: KVNamespace;
     MEDIA: R2Bucket;
+    AI: Ai;
     INVITE_LIMITER: RateLimit;
     AUTHORIZE_LIMITER: RateLimit;
     REGISTER_LIMITER: RateLimit;

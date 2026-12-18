@@ -1,12 +1,21 @@
-import { AgentRole, registerMediaStatement, visibleBoxesStatement, type BoxRecord } from '@akasha/core';
+import {
+  AgentRole,
+  registerMediaStatement,
+  verifyWithJev,
+  visibleBoxesStatement,
+  type BoxRecord,
+  type MediaTextExtractor,
+} from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
 import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
-import { RESOURCE_ROUTE } from './constants';
+import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
+import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
+import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
@@ -32,16 +41,52 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
   }
 
+  async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
+    await this.ctx.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
+    await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  async runMediaExtractionSlice({
+    extractor,
+    verify = this.jevVerifier(),
+  }: {
+    extractor: MediaTextExtractor;
+    verify?: MediaVerifier;
+  }): Promise<string | null> {
+    const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
+    if (ownerId === undefined) return null;
+    return runExtractionSlice({
+      database: createDurableDatabase({ storage: this.ctx.storage }),
+      extractor,
+      readMedia: readMediaOf({ bucket: this.env.MEDIA, ownerId }),
+      verify,
+    });
+  }
+
+  private jevVerifier(): MediaVerifier {
+    const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
+    const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
+    return ({ text }) => verifyWithJev({ text, key, language });
+  }
+
+  async alarm(): Promise<void> {
+    const nextWake = await this.runMediaExtractionSlice({ extractor: workersAiExtractor({ ai: this.env.AI }) });
+    if (nextWake === null) return;
+    await this.ctx.storage.setAlarm(Date.parse(nextWake));
+  }
+
   async serveMcp({
     request,
     grant,
     account,
     connection,
+    ownerId,
   }: {
     request: Request;
     grant: BrainGrant;
     account: AccountCapability | null;
     connection: ConnectionCapability;
+    ownerId: string;
   }): Promise<Response> {
     const handler = createMcpHandler(
       () =>
@@ -54,6 +99,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,
+            scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

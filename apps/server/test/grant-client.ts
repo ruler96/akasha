@@ -32,6 +32,6 @@ export async function callToolWithGrant({
     origin: new URL(env.PUBLIC_ORIGIN).origin,
   });
   const grant = { role, clientId: GRANT_CLIENT_ID, allowedBoxes, isSetupNeeded: false };
-  const response = await brain.serveMcp({ request, grant, account: null, connection });
+  const response = await brain.serveMcp({ request, grant, account: null, connection, ownerId: owner.ownerId });
   return readProtocolBody(response);
 }

@@ -76,7 +76,13 @@ async function handleResource({
   if (opened instanceof Response) return opened;
   const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
-  return opened.brain.serveMcp({ request: bounded, grant: opened.grant, account: opened.account, connection: opened.connection });
+  return opened.brain.serveMcp({
+    request: bounded,
+    grant: opened.grant,
+    account: opened.account,
+    connection: opened.connection,
+    ownerId: opened.ownerId,
+  });
 }
 
 async function handleMedia({

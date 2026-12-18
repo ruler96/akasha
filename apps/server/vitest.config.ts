@@ -9,6 +9,8 @@ export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: './wrangler.toml' },
+      main: './test/worker-entry.ts',
+      remoteBindings: false,
       miniflare: {
         bindings: {
           TYPESAFE_API_KEY: 'test-key',
