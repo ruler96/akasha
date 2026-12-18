@@ -87,6 +87,10 @@ function assessExtracted({ current, extracted }: { current: SourceTextRow; extra
   };
 }
 
+export function heldFloorOf({ current, extracted }: { current: SourceTextRow; extracted: string }): Sensitivity {
+  return assessExtracted({ current, extracted }).floor;
+}
+
 // NB ADR 0020: extracted text whose floor is above an open box is not indexed; it is held until a move to a box that fits it.
 export function holdReasonOf({ current, extracted }: { current: SourceTextRow; extracted: string }): string | null {
   const assessment = assessExtracted({ current, extracted });

@@ -1,16 +1,20 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
 import type { CommandRunner } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
-  AUDIO_PROBE_ENTRY,
+  STREAM_PROBE_ENTRY,
+  BAND_IDENTIFY_FORMAT,
+  BAND_NAME_DIGITS,
+  BAND_NAME_PREFIX,
   CONVERTIBLE_IMAGE_MIMES,
   CSV_VALUE_ONLY,
   DURATION_PROBE_ENTRY,
   FFMPEG_FLAGS,
   FFPROBE_FLAGS,
   IMAGE_MIME_PREFIX,
+  IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
   KEYFRAME_INTERVAL_SECONDS,
@@ -22,8 +26,11 @@ import {
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
   PDF_PAGE_NAME_PREFIX,
+  NO_AUDIO_OR_VIDEO_STREAM_REASON,
+  NO_AUDIO_STREAM_REASON,
+  NO_PAGES_RENDERED_REASON,
   PDF_RENDER_DPI,
-  PDF_TEXT_PROBE_PAGES,
+  VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
   SPEECH_CHANNELS,
   SPEECH_CHUNK_NAME_PATTERN,
@@ -42,6 +49,12 @@ export type PreparationInput = { inputPath: string; mime: string; size: number; 
 export type PreparedRendition = { path: string; mime: string };
 
 export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
+
+export type TilingInput = PreparationInput & { bandCount: number };
+
+export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
+
+export type BandBounds = { top: number; bottom: number };
 
 const IMAGE_FIT_TOOL = 'image conversion';
 
@@ -66,7 +79,26 @@ async function hasAudio({ run, input }: { run: CommandRunner; input: Preparation
     run,
     tool: MediaTool.Ffprobe,
     label: input.label,
-    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', AUDIO_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', STREAM_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+  });
+  return probe.output.trim() !== '';
+}
+
+async function hasVideo({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<boolean> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    label: input.label,
+    args: [
+      ...FFPROBE_FLAGS,
+      '-select_streams',
+      VIDEO_STREAM_SELECTOR,
+      '-show_entries',
+      STREAM_PROBE_ENTRY,
+      '-of',
+      CSV_VALUE_ONLY,
+      input.inputPath,
+    ],
   });
   return probe.output.trim() !== '';
 }
@@ -155,25 +187,31 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
 
 async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
   const speech = (await hasAudio({ run, input })) ? await speechChunks({ run, input }) : [];
-  const frames = await keyframes({ run, input });
+  const frames = (await hasVideo({ run, input })) ? await keyframes({ run, input }) : [];
+  if (speech.length + frames.length === 0) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: NO_AUDIO_OR_VIDEO_STREAM_REASON });
+  }
   return [...speech, ...frames];
 }
 
+async function speechSourceRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  if (!(await hasAudio({ run, input }))) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: NO_AUDIO_STREAM_REASON });
+  }
+  return speechChunks({ run, input });
+}
+
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
-  const probe = await invoke({
-    run,
-    tool: MediaTool.Pdftotext,
-    label: input.label,
-    args: ['-f', '1', '-l', String(PDF_TEXT_PROBE_PAGES), input.inputPath, '-'],
-  });
-  if (probe.output.trim() !== '') return [];
   await invoke({
     run,
     tool: MediaTool.Pdftoppm,
     label: input.label,
     args: ['-png', '-r', String(PDF_RENDER_DPI), input.inputPath, join(input.directory, PDF_PAGE_NAME_PREFIX)],
   });
-  return outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  if (pages.length === 0)
+    throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
+  return pages;
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
@@ -219,11 +257,51 @@ async function jpegOf({
   return [{ path: outputPath, mime: MediaMime.Jpeg }];
 }
 
+export function tileBandsOf({ height, bandCount }: { height: number; bandCount: number }): BandBounds[] {
+  const stride = height / bandCount;
+  const halfOverlap = Math.round((stride * MEDIA_VISION_TILE_OVERLAP_RATIO) / 2);
+  return Array.from({ length: bandCount }, (_, index) => ({
+    top: Math.max(0, Math.round(index * stride) - halfOverlap),
+    bottom: Math.min(height, Math.round((index + 1) * stride) + halfOverlap),
+  }));
+}
+
+async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingInput }): Promise<{ width: number; height: number }> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Magick,
+    label: input.label,
+    args: ['identify', '-format', BAND_IDENTIFY_FORMAT, `${input.inputPath}[0]`],
+  });
+  const match = IMAGE_SIZE_PATTERN.exec(probe.output.trim());
+  if (match?.[1] === undefined || match[2] === undefined) {
+    throw new MediaToolFailedError({ tool: MediaTool.Magick, label: input.label, reason: 'no image size' });
+  }
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
+  return async (input) => {
+    const { width, height } = await imageSizeOf({ run, input });
+    const bands = tileBandsOf({ height, bandCount: input.bandCount });
+    return bands.reduce<Promise<PreparedRendition[]>>(async (previous, band, index) => {
+      const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
+      await invoke({
+        run,
+        tool: MediaTool.Magick,
+        label: input.label,
+        args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
+      });
+      return [...(await previous), { path: outputPath, mime: MediaMime.Png }];
+    }, Promise.resolve([]));
+  };
+}
+
 export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     if (isVideo({ input })) return videoRenditions({ run, input });
-    if (isSpeechSource({ input })) return (await hasAudio({ run, input })) ? speechChunks({ run, input }) : [];
+    if (isSpeechSource({ input })) return speechSourceRenditions({ run, input });
     if (input.mime === MediaMime.Pdf) return pdfPages({ run, input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input })) return jpegOf({ imageConverter, input });
     return [];

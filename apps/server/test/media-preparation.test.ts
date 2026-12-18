@@ -148,6 +148,9 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
         if (rendition === undefined) throw new Error('unknown rendition');
         return rendition.bytes.slice().buffer;
       },
+      async tile() {
+        throw new Error('tiling is not scripted for this container');
+      },
       async cleanup({ instance }) {
         container.instances.push(instance);
         container.cleanups += 1;
@@ -173,6 +176,9 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
     },
     async download() {
       return FRAME.bytes.slice().buffer;
+    },
+    async tile() {
+      throw new Error('tiling is not scripted for this container');
     },
     async cleanup() {},
   };
@@ -415,8 +421,33 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port });
     expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Failed, lastError: SCAN_FAILURE });
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Failed, lastError: SCAN_FAILURE });
-    const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as { items: Row[] };
+    const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as { items: Row[] };
     expect(status.items).toEqual([expect.objectContaining({ sourceId, sha256: video, reason: SCAN_FAILURE })]);
+  });
+
+  it('runs a failed preparation again when the owner retries the failed jobs, and renders it', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('retried clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'retried', media: [video] });
+    const failing = fakeContainer({ renditions: [], script: [failedStatus({ reason: SCAN_FAILURE })] });
+    await runSlice({ owner, port: failing.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: failing.port });
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Failed });
+    expect(failing.cleanups).toBeGreaterThan(0);
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({
+      status: MediaPreparationStatus.Pending,
+      attempts: 0,
+      lastError: null,
+    });
+    const working = fakeContainer({ renditions: [FRAME], script: [runningStatus(), doneStatus({ renditions: [FRAME] })] });
+    await Array.from({ length: 3 }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await makeDueNow({ owner });
+      await runSlice({ owner, port: working.port });
+    }, Promise.resolve());
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
   });
 
   it('fails an original whose preparation produced nothing', async () => {
@@ -766,9 +797,9 @@ describe('attach_media with renditionOf', () => {
 
 describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
-    const handlers = new Map<string, () => Promise<{ content: { text: string }[] }>>();
+    const handlers = new Map<string, (args: { offset: number }) => Promise<{ content: { text: string }[] }>>();
     const server = {
-      registerTool: (name: string, _config: unknown, handler: () => Promise<{ content: { text: string }[] }>) =>
+      registerTool: (name: string, _config: unknown, handler: (args: { offset: number }) => Promise<{ content: { text: string }[] }>) =>
         handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
@@ -781,14 +812,14 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) => String((await handlerOf({ preparesMedia, database })()).content[0]?.text),
+      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0 })).content[0]?.text),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });
 
   it('is true for a brain served with the media preparer binding', async () => {
     const { token } = await setupOwner();
-    expect(toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} }))).toMatchObject({ preparesMedia: true });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } }))).toMatchObject({ preparesMedia: true });
   });
 });
 

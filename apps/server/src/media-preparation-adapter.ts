@@ -5,6 +5,7 @@ import {
   MEDIA_PREPARATION_ROOT_PATH,
   MEDIA_PREPARATION_START_PATH,
   MEDIA_PREPARATION_STATUS_PATH,
+  MEDIA_PREPARATION_TILES_PATH,
 } from './constants';
 import { ContentType, HttpHeader, HttpMethod, HttpStatus } from './enums';
 import {
@@ -12,6 +13,7 @@ import {
   type MediaPreparationPort,
   type PreparationInstance,
   type PreparationStatus,
+  type PreparedRenditionInfo,
 } from './media-preparation-port';
 
 const SERVER_ERROR_FLOOR = 500;
@@ -69,6 +71,22 @@ export function containerPreparationPort({
       if (response.status === HttpStatus.NotFound) return null;
       if (!response.ok) throw failureOf({ response });
       return (await response.json()) as PreparationStatus;
+    },
+    async tile({ instance, mime, size, bandCount }) {
+      const response = await send({
+        instance,
+        path: MEDIA_PREPARATION_TILES_PATH,
+        method: HttpMethod.Post,
+        body: JSON.stringify({ mime, size, bandCount }),
+        headers: { [HttpHeader.ContentType]: ContentType.Json },
+      });
+      if (response.status === HttpStatus.UnprocessableEntity) {
+        const { reason } = (await response.json()) as { reason: string };
+        throw new Error(reason);
+      }
+      if (!response.ok) throw failureOf({ response });
+      const { renditions } = (await response.json()) as { renditions: PreparedRenditionInfo[] };
+      return renditions;
     },
     async download({ instance, name }) {
       const response = await send({

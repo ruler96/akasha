@@ -1,8 +1,10 @@
 import { MediaJobStatus, Tool } from '@akasha/core';
 import { z } from 'zod';
-import { NO_REASON_LABEL } from './constants';
+import { NO_FITTING_BOX_LABEL, NO_REASON_LABEL } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
+
+const holdSchema = z.object({ currentBox: z.string(), floor: z.string(), suggestedBox: z.string().nullable() });
 
 const extractionItemSchema = z.object({
   sourceId: z.string(),
@@ -10,13 +12,19 @@ const extractionItemSchema = z.object({
   mime: z.string(),
   status: z.enum(MediaJobStatus),
   reason: z.string().nullable(),
+  hold: holdSchema.nullable(),
 });
 
 const awaitingAttachmentSchema = z.object({ sourceId: z.string(), sha256: z.string() });
 
+const retryAnswerSchema = z.object({ retried: z.number().int() });
+
+const FIRST_PAGE_OFFSET = 0;
+
 const extractionAnswerSchema = z.object({
   counts: z.record(z.enum(MediaJobStatus), z.number().int()),
   items: z.array(extractionItemSchema),
+  itemTotal: z.number().int(),
   awaitingAttachment: z.array(awaitingAttachmentSchema),
   preparesMedia: z.boolean().optional(),
 });
@@ -28,15 +36,59 @@ function reasonOf({ item }: { item: ExtractionReport['items'][number] }): string
   return item.reason;
 }
 
-export function runExtractionStatus({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<ExtractionReport> {
-  return callTool({ session, fetcher, name: Tool.ExtractionStatus, toolArguments: {}, answer: extractionAnswerSchema });
+type ExtractionPage = z.infer<typeof extractionAnswerSchema>;
+
+function extractionPageOf({ session, fetcher, offset }: { session: Session; fetcher: Fetcher; offset: number }): Promise<ExtractionPage> {
+  return callTool({ session, fetcher, name: Tool.ExtractionStatus, toolArguments: { offset }, answer: extractionAnswerSchema });
+}
+
+async function allPagesOf({
+  session,
+  fetcher,
+  page,
+  items,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  page: ExtractionPage;
+  items: ExtractionPage['items'];
+}): Promise<ExtractionReport> {
+  const hasEveryItem = page.items.length === 0 || items.length >= page.itemTotal;
+  if (hasEveryItem) return { ...page, items };
+  const nextPage = await extractionPageOf({ session, fetcher, offset: items.length });
+  return allPagesOf({ session, fetcher, page: nextPage, items: [...items, ...nextPage.items] });
+}
+
+export async function runExtractionStatus({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<ExtractionReport> {
+  const firstPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET });
+  return allPagesOf({ session, fetcher, page: firstPage, items: firstPage.items });
+}
+
+export function runExtractionRetryFailed({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<{ retried: number }> {
+  return callTool({ session, fetcher, name: Tool.ExtractionRetryFailed, toolArguments: {}, answer: retryAnswerSchema });
+}
+
+export function extractionRetryLines({ retried }: { retried: number }): string[] {
+  return [`queued ${retried} failed media jobs for another attempt`];
+}
+
+function fittingBoxLabelOf({ suggestedBox }: { suggestedBox: string | null }): string {
+  if (suggestedBox === null) return NO_FITTING_BOX_LABEL;
+  return suggestedBox;
+}
+
+function itemLineOf({ item }: { item: ExtractionReport['items'][number] }): string {
+  const line = `${item.status} ${item.sourceId} ${item.sha256} ${item.mime}: ${reasonOf({ item })}`;
+  if (item.hold === null) return line;
+  const fitting = fittingBoxLabelOf({ suggestedBox: item.hold.suggestedBox });
+  return `${line}; box ${item.hold.currentBox}, floor ${item.hold.floor}, box that fits: ${fitting}`;
 }
 
 export function extractionReportLines({ report }: { report: ExtractionReport }): string[] {
   const counts = Object.values(MediaJobStatus).map((status) => `${status} ${report.counts[status]}`);
   return [
     `extraction: ${counts.join(', ')}, awaiting attachment ${report.awaitingAttachment.length}`,
-    ...report.items.map((item) => `${item.status} ${item.sourceId} ${item.sha256} ${item.mime}: ${reasonOf({ item })}`),
+    ...report.items.map((item) => itemLineOf({ item })),
     ...report.awaitingAttachment.map((item) => `awaiting attachment ${item.sourceId} ${item.sha256}: its full text is not attached yet`),
   ];
 }

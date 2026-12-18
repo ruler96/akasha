@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AttachmentOutcome, IMPORT_DUPLICATE_REASON, ImportOutcome, MediaJobStatus, Tool } from '@akasha/core';
+import { AttachmentOutcome, IMPORT_DUPLICATE_REASON, ImportOutcome, MEDIA_ATTENTION_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
 import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
@@ -19,7 +19,15 @@ export type FakeImportServer = {
 
 type FakeAttachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
-export type FakeExtractionItem = { sourceId: string; sha256: string; mime: string; status: MediaJobStatus; reason: string | null };
+export type FakeHold = { currentBox: string; floor: string; suggestedBox: string | null };
+export type FakeExtractionItem = {
+  sourceId: string;
+  sha256: string;
+  mime: string;
+  status: MediaJobStatus;
+  reason: string | null;
+  hold: FakeHold | null;
+};
 export type FakeAwaitingAttachment = { sourceId: string; sha256: string };
 
 const UNAUTHORIZED = 401;
@@ -184,7 +192,12 @@ export function createFakeImportServer({
       const counts = Object.fromEntries(
         Object.values(MediaJobStatus).map((status) => [status, status === MediaJobStatus.Done ? media.size : countOf(status)]),
       );
-      return answer({ payload: { counts, items: extractionItems, awaitingAttachment, preparesMedia } });
+      const offset = toolArguments.offset as number;
+      const page = extractionItems.slice(offset, offset + MEDIA_ATTENTION_LIST_LIMIT);
+      return answer({ payload: { counts, items: page, itemTotal: extractionItems.length, awaitingAttachment, preparesMedia } });
+    }
+    if (name === Tool.ExtractionRetryFailed) {
+      return answer({ payload: { retried: extractionItems.filter((item) => item.status === MediaJobStatus.Failed).length } });
     }
     if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
     if (name === Tool.CreateBox) {
