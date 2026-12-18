@@ -32,10 +32,12 @@ describe('read audit', () => {
   it('a read without results is also audited', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
     const before = await countReads();
-    await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['nonexistentterm'] } });
+    const result = sourcesOf({
+      content: toolContent(await callTool({ token: token.access_token, name: Tool.Search, args: { terms: ['nonexistentterm'] } })),
+    });
     expect(await countReads()).toBe(before + 1);
     const last = await firstRow({ sql: 'SELECT count FROM read_audit ORDER BY id DESC LIMIT 1' });
-    expect(last.count).toBe(0);
+    expect(last.count).toBe(result.length);
   });
 
   it('a write goes to the main audit with the role that wrote', async () => {

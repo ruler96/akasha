@@ -17,9 +17,9 @@ import {
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';
-import { HASHING_EMBEDDER } from './hashing-embedder';
 import { callTool, obtainToken, toolContent } from './client';
 import { defaultBoxIdOf } from './default-boxes';
+import { embedEverySource } from './seed';
 
 const SOURCE_COUNT = 120;
 const SOURCES_PER_BACKFILL = 10;
@@ -76,11 +76,6 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
     expect(outcome.sources.map((source) => source.sourceId).sort()).toEqual([...sourceIds].sort());
   });
 });
-
-async function embedEverySource({ database }: { database: SqlDatabase }): Promise<void> {
-  const embeddedCount = await backfillSourceVectors({ database, embedder: HASHING_EMBEDDER });
-  if (embeddedCount > 0) await embedEverySource({ database });
-}
 
 describe('hybrid search is always on', () => {
   it('finds a source by the question when no term matches its text', async () => {

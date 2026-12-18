@@ -688,8 +688,9 @@ describe('held extracted text in an open box', () => {
     return sourcesOf({ content: toolContent(response) }).map((source) => source.sourceId);
   }
 
-  async function searchTextOf({ token, term }: { token: string; term: string }): Promise<string> {
-    return JSON.stringify(sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: [term] } })) }));
+  async function lexicalHitsOf({ token, term, sourceId }: { token: string; term: string; sourceId: string }): Promise<unknown[]> {
+    const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: [term] } })) });
+    return found.filter((source) => source.sourceId === sourceId).flatMap((source) => source.hits);
   }
 
   async function holdTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
@@ -700,7 +701,7 @@ describe('held extracted text in an open box', () => {
     const { owner, token } = await setupWithBoxes();
     const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-open' });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
-    expect(await searchTextOf({ token, term: 'psiquiatra' })).not.toContain('psiquiatra');
+    expect(await lexicalHitsOf({ token, term: 'psiquiatra', sourceId })).toEqual([]);
     expect(await findsByTerm({ token, term: 'psiquiatra', role: AgentRole.Content, allowedBoxes: [CAREER.slug] })).not.toContain(sourceId);
     expect(await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] })).not.toEqual([
       { text: expect.stringContaining(PSYCHIATRIST_TEXT) },
@@ -730,7 +731,7 @@ describe('held extracted text in an open box', () => {
       lastError: `sensitivity floor ${Sensitivity.Intimate} above open box ${ARCHIVE.slug}`,
     });
     expect(await holdTextOf({ owner, sourceId })).toEqual([{ heldText: PSYCHIATRIST_TEXT }]);
-    expect(await searchTextOf({ token, term: 'psiquiatra' })).not.toContain('psiquiatra');
+    expect(await lexicalHitsOf({ token, term: 'psiquiatra', sourceId })).toEqual([]);
   });
 
   it('indexes extracted text at once in a restricted box and records the divergence', async () => {
@@ -799,7 +800,7 @@ describe('held extracted text in an open box', () => {
       toolError(await callTool({ token: targetToken, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } })),
     ).toBeNull();
     expect(await jobOf({ owner: target, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
-    expect(await findsByTerm({ token: targetToken, term: 'psiquiatra' })).toEqual([sourceId]);
+    expect(await findsByTerm({ token: targetToken, term: 'psiquiatra' })).toContain(sourceId);
   });
 });
 

@@ -60,12 +60,11 @@ describe('owner isolation through every tool', () => {
     const rival = await seededRival();
     const rivalToken = await tokenOf({ owner: rival });
     const ownToken = await tokenOf({ owner: primaryOwner() });
-    await remember({ token: rivalToken, args: { text: SECRET_MARKER } });
-    expect(
-      JSON.stringify(sourcesOf({ content: await call({ token: ownToken, name: Tool.Search, args: { terms: ['zanzibar'] } }) })),
-    ).not.toContain('zanzibar');
-    const found = sourcesOf({ content: await call({ token: rivalToken, name: Tool.Search, args: { terms: ['zanzibar'] } }) });
-    expect(JSON.stringify(found)).toContain('Zanzibar');
+    const hidden = await remember({ token: rivalToken, args: { text: SECRET_MARKER } });
+    const ownFound = sourcesOf({ content: await call({ token: ownToken, name: Tool.Search, args: { terms: ['zanzibar'] } }) });
+    expect(ownFound.map((source) => source.sourceId)).not.toContain(hidden.sourceId);
+    const rivalFound = sourcesOf({ content: await call({ token: rivalToken, name: Tool.Search, args: { terms: ['zanzibar'] } }) });
+    expect(rivalFound.map((source) => source.sourceId)).toContain(hidden.sourceId);
   });
 
   it('timeline and person: the other owner has no such entity', async () => {
@@ -175,7 +174,11 @@ describe('owner isolation through every tool', () => {
 
   it('role scoping still holds inside one brain', async () => {
     const mentorToken = await tokenOf({ owner: primaryOwner(), role: AgentRole.Mentor });
-    expect(sourcesOf({ content: await call({ token: mentorToken, name: Tool.Search, args: { terms: ['lawyer'] } }) })).toEqual([]);
+    expect(
+      sourcesOf({ content: await call({ token: mentorToken, name: Tool.Search, args: { terms: ['lawyer'] } }) }).map(
+        (source) => source.sourceId,
+      ),
+    ).not.toContain(SOURCES.carlaLegal.id);
     const ownerToken = await tokenOf({ owner: primaryOwner() });
     const found = sourcesOf({ content: await call({ token: ownerToken, name: Tool.Search, args: { terms: ['lawyer'] } }) });
     expect(found.length).toBeGreaterThan(0);

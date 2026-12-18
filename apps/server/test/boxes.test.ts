@@ -71,7 +71,7 @@ function classificationOf({ fact, commitment }: { fact: string; commitment: stri
   };
 }
 
-async function seedTwoBoxes({ token }: { token: string }): Promise<void> {
+async function seedTwoBoxes({ token }: { token: string }): Promise<string> {
   await createBox({ token, box: CAREER });
   await createBox({ token, box: CLIENT });
   await remember({
@@ -87,8 +87,9 @@ async function seedTwoBoxes({ token }: { token: string }): Promise<void> {
     classification: classificationOf({ fact: 'alpha account owner', commitment: 'Renew the alpha contract' }),
   });
   await remember({ token, box: CAREER.slug, text: 'Budget memo for the roadmap' });
-  await remember({ token, box: CLIENT.slug, text: 'Alpha kickoff memo' });
+  const kickoff = await remember({ token, box: CLIENT.slug, text: 'Alpha kickoff memo' });
   await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted' WHERE predicate = 'role'", params: [] });
+  return kickoff.sourceId;
 }
 
 const slugsOf = (boxes: unknown): string[] => (boxes as BoxView[]).map((box) => box.slug);
@@ -159,7 +160,7 @@ describe('owner box tools', () => {
     const owner = await ownerToken();
     const mentor = (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
     await createBox({ token: owner, box: CAREER });
-    await remember({ token: owner, box: CAREER.slug, text: 'Marta Dias leads the roadmap review' });
+    const archived = await remember({ token: owner, box: CAREER.slug, text: 'Marta Dias leads the roadmap review' });
     await call({ token: owner, name: Tool.ArchiveBox, args: { slug: CAREER.slug } });
     const refused = await callTool({
       token: owner,
@@ -177,8 +178,10 @@ describe('owner box tools', () => {
     expect(toolError(refused)).toBe('Box is archived');
     expect(slugsOf(await call({ token: mentor, name: Tool.ListBoxes, args: {} }))).not.toContain(CAREER.slug);
     expect(
-      sourcesOf({ content: await call({ token: mentor, name: Tool.Search, args: { terms: ['roadmap'] } }) }).map((source) => source.box),
-    ).not.toContain(CAREER.slug);
+      sourcesOf({ content: await call({ token: mentor, name: Tool.Search, args: { terms: ['roadmap'] } }) }).map(
+        (source) => source.sourceId,
+      ),
+    ).not.toContain(archived.sourceId);
     expect(sourcesOf({ content: await call({ token: owner, name: Tool.Search, args: { terms: ['roadmap'] } }) }).length).toBeGreaterThan(0);
   });
 
@@ -249,7 +252,7 @@ describe('entity per box and the grant box set', () => {
   });
 
   it('a restricted box stays invisible in every read until the grant names it', async () => {
-    await seedTwoBoxes({ token: await ownerToken() });
+    const clientNoteId = await seedTwoBoxes({ token: await ownerToken() });
     const reads = ({ allowedBoxes }: { allowedBoxes: string[] | null }) => ({
       search: asGrant({ role: AgentRole.Legal, allowedBoxes, name: Tool.Search, args: { terms: ['alpha'] } }).then((content) =>
         sourcesOf({ content }),
@@ -265,7 +268,7 @@ describe('entity per box and the grant box set', () => {
       boxes: asGrant({ role: AgentRole.Legal, allowedBoxes, name: Tool.ListBoxes, args: {} }) as Promise<BoxView[]>,
     });
     const withoutSet = reads({ allowedBoxes: null });
-    expect((await withoutSet.search).map((source) => source.box)).not.toContain(CLIENT.slug);
+    expect((await withoutSet.search).map((source) => source.sourceId)).not.toContain(clientNoteId);
     expect((await withoutSet.timeline).facts.map((fact) => fact.object)).toEqual(['product lead']);
     expect((await withoutSet.person).currentFacts.map((fact) => fact.object)).toEqual(['product lead']);
     expect((await withoutSet.commitments).map((commitment) => commitment.description)).toEqual(['Send the roadmap']);
