@@ -12,6 +12,8 @@ export function mediaJobsTableSql({ name }: { name: string }): string {
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   last_error TEXT,
   extracted_characters INTEGER CHECK (extracted_characters >= 0),
+  held_text TEXT,
+  held_decision TEXT,
   next_attempt_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (source_id, sha256)

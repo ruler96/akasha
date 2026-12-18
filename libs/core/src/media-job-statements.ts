@@ -78,6 +78,38 @@ export function attentionMediaJobsStatement({ statuses }: { statuses: MediaJobSt
   };
 }
 
+export function holdMediaJobStatement({
+  sourceId,
+  sha256,
+  attempts,
+  reason,
+  heldText,
+  heldDecision,
+  at,
+}: {
+  sourceId: string;
+  sha256: string;
+  attempts: number;
+  reason: string;
+  heldText: string;
+  heldDecision: string | null;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: `UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, extracted_characters = ?, held_text = ?, held_decision = ?, updated_at = ?
+      WHERE source_id = ? AND sha256 = ?`,
+    params: [MediaJobStatus.Held, attempts, reason, heldText.length, heldText, heldDecision, at, sourceId, sha256],
+  };
+}
+
+export function heldMediaJobsStatement({ sourceIds }: { sourceIds: string[] }): SqlStatement {
+  return {
+    sql: `SELECT source_id AS sourceId, sha256 AS sha256, attempts AS attempts, held_text AS heldText, held_decision AS heldDecision
+      FROM media_jobs WHERE status = ? AND source_id IN (${placeholdersOf({ values: sourceIds })})`,
+    params: [MediaJobStatus.Held, ...sourceIds],
+  };
+}
+
 export function finishMediaJobStatement({
   sourceId,
   sha256,
@@ -96,7 +128,7 @@ export function finishMediaJobStatement({
   at: string;
 }): SqlStatement {
   return {
-    sql: `UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, extracted_characters = ?, updated_at = ?
+    sql: `UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, extracted_characters = ?, held_text = NULL, held_decision = NULL, updated_at = ?
       WHERE source_id = ? AND sha256 = ?`,
     params: [status, attempts, reason, extractedCharacters, at, sourceId, sha256],
   };

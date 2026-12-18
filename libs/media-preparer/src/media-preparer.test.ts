@@ -6,7 +6,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { runCommand } from './command-runner';
-import { IMAGE_STEPS, KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, MediaMime, PDF_RENDER_DPI, SPEECH_CHUNK_SECONDS } from './constants';
+import {
+  IMAGE_STEPS,
+  KEYFRAME_INTERVAL_SECONDS,
+  KEYFRAME_MAX_COUNT,
+  LOCAL_PROTOCOL_FLAGS,
+  MediaMime,
+  PDF_RENDER_DPI,
+  SPEECH_CHUNK_SECONDS,
+} from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 import { createMediaPreparer, keyframeTimesOf, type MediaPreparer } from './media-preparer';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
@@ -41,9 +49,25 @@ afterEach(async () => {
   await rm(workspace, { recursive: true, force: true });
 });
 
+const SAMPLE_HEADERS: Record<string, Buffer> = {
+  [MediaMime.Png]: Buffer.from('89504e470d0a1a0a', 'hex'),
+  [MediaMime.Jpeg]: Buffer.from('ffd8ffe0', 'hex'),
+  [MediaMime.Pdf]: Buffer.from('%PDF-1.4\n'),
+  [MediaMime.Heic]: Buffer.from('000000186674797068656963', 'hex'),
+  [MediaMime.Tiff]: Buffer.from('49492a00', 'hex'),
+  'audio/wav': Buffer.from('RIFF\0\0\0\0WAVE'),
+  'video/mp4': Buffer.from('00000018667479706d703432', 'hex'),
+  'video/quicktime': Buffer.from('000000146674797071742020', 'hex'),
+};
+
+function bytesOf({ name, mime }: { name: string; mime: string }): Buffer {
+  const header = SAMPLE_HEADERS[mime];
+  return header === undefined ? Buffer.from(name) : Buffer.concat([header, Buffer.from(name)]);
+}
+
 async function fileOf({ name, mime }: { name: string; mime: string }): Promise<StoredFile> {
   const path = join(workspace, name);
-  await writeFile(path, name);
+  await writeFile(path, bytesOf({ name, mime }));
   return { inputPath: path, mime, size: (await stat(path)).size, label: `media-${name}` };
 }
 
@@ -105,7 +129,97 @@ describe('keyframe times', () => {
   });
 });
 
+const TRANSPORT_PACKET_BYTES = 188;
+const TRANSPORT_SYNC_BYTE = 0x47;
+
+function transportStreamBytesOf({ packetStarts }: { packetStarts: number[] }): Buffer {
+  const bytes = Buffer.alloc(TRANSPORT_PACKET_BYTES * 2 + 1);
+  packetStarts.forEach((start) => bytes.writeUInt8(TRANSPORT_SYNC_BYTE, start));
+  return bytes;
+}
+
+describe('media type check', () => {
+  it('refuses an svg saved as png and runs no converter on it', async () => {
+    const path = join(workspace, 'logo.png');
+    await writeFile(path, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    const file: StoredFile = { inputPath: path, mime: MediaMime.Png, size: (await stat(path)).size, label: 'logo' };
+    const invocations: Invocation[] = [];
+    const run = scriptedRunner({ invocations });
+    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      `media type check failed on media logo: the bytes are not ${MediaMime.Png}`,
+    );
+    expect(invocations).toEqual([]);
+  });
+
+  it('refuses png bytes declared as heic before the converter runs', async () => {
+    const path = join(workspace, 'photo.heic');
+    await writeFile(path, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('photo')]));
+    const file: StoredFile = { inputPath: path, mime: MediaMime.Heic, size: (await stat(path)).size, label: 'photo' };
+    const invocations: Invocation[] = [];
+    const run = scriptedRunner({ invocations });
+    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
+    expect(invocations).toEqual([]);
+  });
+
+  it('lets an mpeg program stream declared as video through', async () => {
+    const path = join(workspace, 'camera.mpg');
+    await writeFile(path, Buffer.concat([Buffer.from('000001ba44', 'hex'), Buffer.from('camera')]));
+    const file: StoredFile = { inputPath: path, mime: 'video/mpeg', size: (await stat(path)).size, label: 'camera' };
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
+    await preparer({ ...file, directory: await directoryOf() });
+    expect(invocations.map(({ program }) => program)).toContain(MediaTool.Ffmpeg);
+  });
+
+  it('lets a transport stream declared as video through', async () => {
+    const path = join(workspace, 'camcorder.ts');
+    await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188, 376] }));
+    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'camcorder' };
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
+    await preparer({ ...file, directory: await directoryOf() });
+    expect(invocations.map(({ program }) => program)).toContain(MediaTool.Ffmpeg);
+  });
+
+  it('refuses a transport stream whose third packet does not start with the sync byte', async () => {
+    const path = join(workspace, 'broken.ts');
+    await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188] }));
+    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'broken' };
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations }) });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      'media type check failed on media broken: the bytes are not video/mp2t',
+    );
+    expect(invocations).toEqual([]);
+  });
+
+  it('lets a png whose bytes match through without a rendition', async () => {
+    const file = await fileOf({ name: 'print.png', mime: MediaMime.Png });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations }) });
+    expect(await preparer({ ...file, directory: await directoryOf() })).toEqual([]);
+    expect(invocations).toEqual([]);
+  });
+});
+
 describe('the shell media preparer', () => {
+  it('lets ffmpeg read only local files: the protocol whitelist comes right before every input', async () => {
+    const file = await fileOf({ name: 'clip.mp4', mime: 'video/mp4' });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }),
+    });
+    await preparer({ ...file, directory: await directoryOf() });
+    const ffmpegCalls = invocations.filter(({ program }) => program === MediaTool.Ffmpeg);
+    expect(ffmpegCalls.length).toBeGreaterThan(0);
+    ffmpegCalls.forEach(({ args }) => {
+      const inputIndex = args.indexOf('-i');
+      expect(args.slice(inputIndex - LOCAL_PROTOCOL_FLAGS.length, inputIndex)).toEqual(LOCAL_PROTOCOL_FLAGS);
+    });
+  });
+
   it('cuts a video with sound into speech chunks and keyframes', async () => {
     const file = await fileOf({ name: 'clip.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];

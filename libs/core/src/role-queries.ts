@@ -104,6 +104,7 @@ export type ReadableSourceRow = {
   ingestedAt: string;
   url: string | null;
   supersededBy: string | null;
+  injectionSuspected: number;
   text: string | null;
 };
 
@@ -114,7 +115,7 @@ export function readableSourceStatement({ scope, sourceId }: { scope: GrantScope
   const successorScope = scopeCondition({ scope, prefix: 'successor.' });
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.media_type AS mediaType, s.original_date AS originalDate,
-        s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url,
+        s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url, s.injection_suspected AS injectionSuspected,
         (SELECT successor.id FROM sources successor WHERE successor.id = s.superseded_by AND ${successorScope.sql}) AS supersededBy, q.text AS text
       FROM sources s JOIN boxes b ON b.id = s.box_id LEFT JOIN enrichment_queue q ON q.source_id = s.id
       WHERE s.id = ?${filter.sql}`,

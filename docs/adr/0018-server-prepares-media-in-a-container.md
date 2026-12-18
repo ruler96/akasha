@@ -1,6 +1,6 @@
 # 0018. The server prepares media in a Cloudflare container; the CLI uploads originals
 
-- Status: Accepted
+- Status: Accepted; hardened by [ADR 0021](0021-media-container-trusts-no-bytes.md)
 - Date: 2026-12-18
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0015](0015-media-text-extraction-as-durable-jobs.md), [ADR 0016](0016-cli-renditions-are-made-locally-and-attached.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0010](0010-import-provenance-and-media-in-r2.md), Cloudflare Containers docs (Durable Object container API, instance types, limits)

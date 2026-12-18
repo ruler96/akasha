@@ -11,6 +11,7 @@ import {
 export enum MediaJobStatus {
   Pending = 'pending',
   Done = 'done',
+  Held = 'held',
   Failed = 'failed',
   Rendered = 'rendered',
   Unsupported = 'unsupported',
@@ -93,6 +94,10 @@ export function isPreparationNeeded({ mime, size }: { mime: string; size: number
   const maxBytes = MAX_BYTES_BY_KIND[kind];
   const isSizedKind = kind === MediaKind.Image || kind === MediaKind.Audio;
   return isSizedKind && maxBytes !== null && size > maxBytes;
+}
+
+export function isPreparableMediaOf({ mime, size }: { mime: string; size: number }): boolean {
+  return isPreparationNeeded({ mime, size }) || mime.toLowerCase() === PDF_MIME;
 }
 
 export function unpreparedJobStatusOf({ mime }: { mime: string }): MediaJobStatus {

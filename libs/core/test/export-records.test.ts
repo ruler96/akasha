@@ -150,6 +150,8 @@ describe('export pages', () => {
         attempts: 1,
         lastError: null,
         extractedCharacters: 42,
+        heldText: null,
+        heldDecision: null,
         nextAttemptAt: NOW,
         updatedAt: NOW,
       },

@@ -1,11 +1,11 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MediaPreparer, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HttpStatus, PreparationStatus } from './constants';
+import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES } from './constants';
 import { createMediaService } from './media-service';
 
 const ORIGINAL = 'original-bytes';
@@ -155,6 +155,28 @@ describe('media service', () => {
     expect((await fetch(`${baseUrl}/renditions/..%2Finput`)).status).toBe(HttpStatus.NotFound);
   });
 
+  it('refuses a start body over the bounded size and starts nothing', async () => {
+    const padding = 'x'.repeat(START_BODY_MAX_BYTES);
+    const response = await fetch(`${baseUrl}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: 0, padding }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.BadRequest);
+    expect((await status()).status).toBe(PreparationStatus.Idle);
+  });
+
+  it('keeps serving when a rendition file disappears after it was announced', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    await rm(join(workDirectory, RENDITIONS_DIRECTORY_NAME, RENDITION_NAME));
+    const response = await fetch(`${baseUrl}/renditions/${RENDITION_NAME}`).catch(() => null);
+    expect(response === null || !response.ok || (await response.text().catch(() => '')) !== RENDITION_CONTENT).toBe(true);
+    expect((await status()).status).toBe(PreparationStatus.Done);
+  });
+
   it('wipes the work directory and goes back to idle on delete', async () => {
     await put({ offset: 0, body: ORIGINAL });
     await start({ size: ORIGINAL.length });
@@ -162,7 +184,7 @@ describe('media service', () => {
     await waitFor(PreparationStatus.Done);
     const response = await fetch(`${baseUrl}/`, { method: 'DELETE' });
     expect(response.status).toBe(HttpStatus.Ok);
-    await expect(stat(workDirectory)).rejects.toThrow();
+    expect(await readdir(workDirectory)).toEqual([]);
     expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, renditions: [] });
     expect((await put({ offset: 0, body: FIRST_PART })).status).toBe(HttpStatus.Ok);
   });

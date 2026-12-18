@@ -1,5 +1,5 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -17,6 +17,7 @@ import {
   RENDITIONS_DIRECTORY_NAME,
   RENDITION_ROUTE_PREFIX,
   Route,
+  START_BODY_MAX_BYTES,
 } from './constants';
 
 type Rendition = { name: string; mime: string; size: number; path: string };
@@ -42,9 +43,16 @@ function sendStatus({ response, status }: { response: ServerResponse; status: Ht
   response.end();
 }
 
-async function readJson(request: IncomingMessage): Promise<unknown> {
+class BodyTooLargeError extends Error {}
+
+async function readJson({ request, maxBytes }: { request: IncomingMessage; maxBytes: number }): Promise<unknown> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(chunk as Buffer);
+  let receivedBytes = 0;
+  for await (const chunk of request) {
+    receivedBytes += (chunk as Buffer).length;
+    if (receivedBytes > maxBytes) throw new BodyTooLargeError(`body is over ${maxBytes} bytes`);
+    chunks.push(chunk as Buffer);
+  }
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
@@ -109,7 +117,7 @@ export function createMediaService({ preparer, workDirectory }: { preparer: Medi
   }
 
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
-    const body = await readJson(request).catch(() => null);
+    const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
     const isStartable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
     if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
@@ -127,12 +135,20 @@ export function createMediaService({ preparer, workDirectory }: { preparer: Medi
     const rendition = state.renditions.find((candidate) => candidate.name === name);
     if (rendition === undefined) return sendStatus({ response, status: HttpStatus.NotFound });
     response.writeHead(HttpStatus.Ok, { [HttpHeader.ContentType]: rendition.mime, [HttpHeader.ContentLength]: rendition.size });
-    createReadStream(rendition.path).pipe(response);
+    const stream = createReadStream(rendition.path);
+    stream.on('error', () => response.destroy());
+    stream.pipe(response);
+  }
+
+  async function emptyWorkDirectory(): Promise<void> {
+    await mkdir(workDirectory, { recursive: true });
+    const names = await readdir(workDirectory);
+    await Promise.all(names.map((name) => rm(join(workDirectory, name), { recursive: true, force: true })));
   }
 
   async function wipe(response: ServerResponse): Promise<void> {
     state.generation += 1;
-    await rm(workDirectory, { recursive: true, force: true });
+    await emptyWorkDirectory();
     state.status = PreparationStatus.Idle;
     state.reason = null;
     state.receivedBytes = 0;

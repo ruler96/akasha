@@ -7,7 +7,8 @@ import { Platform } from './auth-constants';
 import { localPreparerOf } from './local-preparer';
 
 const HEIC_MIME = 'image/heic';
-const HEIC_SIZE = 4;
+const HEIC_SIZE = 12;
+const HEIC_HEADER_HEX = '000000186674797068656963';
 
 let workspace: string;
 
@@ -21,7 +22,7 @@ afterEach(async () => {
 
 async function heicInputOf(): Promise<PreparationInput> {
   const inputPath = join(workspace, 'photo.heic');
-  await writeFile(inputPath, 'heic');
+  await writeFile(inputPath, Buffer.from(HEIC_HEADER_HEX, 'hex'));
   return { inputPath, mime: HEIC_MIME, size: HEIC_SIZE, label: 'photo.heic', directory: workspace };
 }
 
