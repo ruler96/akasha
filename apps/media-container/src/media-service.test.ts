@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MediaPreparer, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES } from './constants';
+import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
 import { createMediaService } from './media-service';
 
 const ORIGINAL = 'original-bytes';
@@ -203,6 +203,16 @@ describe('media service', () => {
     expect(await response.json()).toEqual({ renditions: [{ name: BAND_NAME, mime: BAND_MIME, size: BAND_CONTENT.length }] });
     const band = await fetch(`${baseUrl}/renditions/${BAND_NAME}`);
     expect(await band.text()).toBe(BAND_CONTENT);
+  });
+
+  it('refuses a band count above the bound and tiles nothing', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    const response = await fetch(`${baseUrl}/tiles`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, bandCount: TILES_MAX_BAND_COUNT + 1 }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.BadRequest);
   });
 
   it('refuses to tile before the whole original is uploaded', async () => {

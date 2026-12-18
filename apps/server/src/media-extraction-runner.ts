@@ -41,6 +41,7 @@ import {
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
 import { mediaKeyOf } from './media-key';
+import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
 import { runPreparation, type PreparationEnvironment } from './media-preparation-runner';
 import { nowInstant } from './time';
@@ -234,7 +235,8 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
     return;
   }
   const attempts = job.attempts + 1;
-  const isRetryable = error instanceof TransientExtractionError && attempts < MEDIA_JOB_MAX_ATTEMPTS;
+  const isTransient = error instanceof TransientExtractionError || error instanceof TransientPreparationError;
+  const isRetryable = isTransient && attempts < MEDIA_JOB_MAX_ATTEMPTS;
   if (!isRetryable) {
     await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });
     return;

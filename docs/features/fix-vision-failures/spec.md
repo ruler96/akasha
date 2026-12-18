@@ -36,7 +36,7 @@ There was no owner action to run failed jobs again.
 2. A `length` answer raises `VisionTruncatedError` on that first call. The runner does not retry the call: it asks `mediaTilerOf` (server) for bands.
 3. `mediaTilerOf` cleans the container for the job's original, uploads the bytes, calls `POST /tiles`, downloads each band and cleans the container again.
 4. The container's `/tiles` route cuts the image with ImageMagick (`identify`, then `-crop` for each band, 10% overlap between neighbours) and answers with the bands as renditions.
-5. The bands are read in parallel by the same vision port. `joinBandTextsOf` joins the texts in order. At each seam it drops the lines of the next band that the previous band already holds, found as an exact shared block of at least two lines near both ends (see [ADR 0025](../../adr/0025-dense-images-are-read-in-overlapping-bands.md)).
+5. The bands are read in parallel by the same vision port. `joinBandTextsOf` joins the texts in order. At each seam it drops only the shared block of the next band, an exact run of at least two lines near both ends, because the previous band already holds it; lines the next band adds above the block are kept (blank ones excepted). See [ADR 0025](../../adr/0025-dense-images-are-read-in-overlapping-bands.md).
 6. The job completes with the joined text, indexed like any other extracted text.
 
 Transient failures are retried, with an exponential backoff plus up to ten seconds of jitter, up to five attempts. The owner's retry tool moves failed jobs to pending with no attempts and schedules the alarm.

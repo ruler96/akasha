@@ -49,11 +49,19 @@ describe('joinBandTextsOf', () => {
     expect(joinBandTextsOf({ bandTexts: bands })).toBe(lines.join('\n'));
   });
 
-  it('finds the seam after the lines a band adds above its overlap, and drops them as already read', () => {
+  it('drops only the shared block of the next band and keeps the lines a band adds above it', () => {
     const first = ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063'].join('\n');
-    const second = ['A imagem contém uma lista', 'Linha 001', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Linha 064'].join('\n');
+    const second = ['Cabeçalho novo', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Linha 064'].join('\n');
     expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(
-      ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Linha 064'].join('\n'),
+      ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Cabeçalho novo', 'Linha 064'].join('\n'),
+    );
+  });
+
+  it('keeps the lines a band adds above its shared block, and drops the blank ones', () => {
+    const first = ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063'].join('\n');
+    const second = ['A imagem contém uma lista', '', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Linha 064'].join('\n');
+    expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(
+      ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'A imagem contém uma lista', 'Linha 064'].join('\n'),
     );
   });
 

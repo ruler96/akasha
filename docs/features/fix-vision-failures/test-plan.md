@@ -17,11 +17,14 @@ Evidence is recorded by the tester: the commit, the command and the count. Nothi
 - [ ] The magick crop uses the image width and the band height, and names bands `band-01.png` in order.
 - [ ] `POST /tiles` answers the bands; a band is served as a rendition; `409` before the whole upload; `422` with the reason on failure.
 - [ ] `8005: Internal server error` is transient and keeps its text as the reason.
+- [ ] A longer number that contains 8005 (`18005`) is not taken for the provider error.
+- [ ] `POST /tiles` refuses a band count above `TILES_MAX_BAND_COUNT` with `400` and tiles nothing.
 
 ## Request level and end to end (Durable Object, fake port)
 
 - [ ] A dense image whose answer is cut is tiled, its three bands are read, the joined text is indexed, the job is `done` with one attempt, and the text is searchable.
 - [ ] A dense image with no container fails at once with the cut reason and one attempt.
+- [ ] A tiling the container cannot answer (a transient preparation error) leaves the job pending with one attempt and its reason.
 - [ ] A transient retry waits the backoff plus jitter (the test pins jitter at its ceiling).
 - [ ] `extraction_retry_failed` moves the failed job to pending with zero attempts, reports `{ retried: 1 }`, and a slice then finishes it.
 - [ ] `extraction_retry_failed` reports `{ retried: 0 }` and leaves done jobs alone.

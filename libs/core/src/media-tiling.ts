@@ -16,7 +16,7 @@ function significantLinesOf({ lines }: { lines: string[] }): string[] {
   return lines.map((line) => line.trim()).filter((line) => line.length > 0);
 }
 
-type Seam = { headEnd: number; length: number };
+type Seam = { headStart: number; headEnd: number; length: number };
 
 function sharedBlockAt({
   tailTexts,
@@ -43,7 +43,7 @@ function seamOf({ tailTexts, headTexts }: { tailTexts: string[]; headTexts: stri
       Array.from({ length: Math.min(tailEnd + 1, headTexts.length - headStart) }, (_, index) => index + 1)
         .filter((length) => length >= MEDIA_VISION_TILE_MIN_SHARED_LINES)
         .filter((length) => sharedBlockAt({ tailTexts, tailEnd, headTexts, headStart, length }))
-        .map((length): Seam => ({ headEnd: headStart + length - 1, length })),
+        .map((length): Seam => ({ headStart, headEnd: headStart + length - 1, length })),
     ),
   );
   return seams.reduce<Seam | null>((best, seam) => (best === null || seam.length > best.length ? seam : best), null);
@@ -52,9 +52,12 @@ function seamOf({ tailTexts, headTexts }: { tailTexts: string[]; headTexts: stri
 function appendBandLines({ joined, band }: { joined: string[]; band: string[] }): string[] {
   const seam = seamOf({ tailTexts: significantLinesOf({ lines: joined }), headTexts: significantLinesOf({ lines: band }) });
   if (seam === null) return [...joined, ...band];
-  const lastSharedLineIndex = significantIndexesOf({ lines: band }).at(seam.headEnd);
-  if (lastSharedLineIndex === undefined) return [...joined, ...band];
-  return [...joined, ...band.slice(lastSharedLineIndex + 1)];
+  const significantIndexes = significantIndexesOf({ lines: band });
+  const sharedStartIndex = significantIndexes.at(seam.headStart);
+  const sharedEndIndex = significantIndexes.at(seam.headEnd);
+  if (sharedStartIndex === undefined || sharedEndIndex === undefined) return [...joined, ...band];
+  const linesAbove = band.slice(0, sharedStartIndex).filter((line) => line.trim().length > 0);
+  return [...joined, ...linesAbove, ...band.slice(sharedEndIndex + 1)];
 }
 
 export function joinBandTextsOf({ bandTexts }: { bandTexts: string[] }): string {

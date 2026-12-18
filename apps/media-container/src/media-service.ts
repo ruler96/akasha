@@ -18,6 +18,7 @@ import {
   RENDITION_ROUTE_PREFIX,
   Route,
   START_BODY_MAX_BYTES,
+  TILES_MAX_BAND_COUNT,
 } from './constants';
 
 type Rendition = { name: string; mime: string; size: number; path: string };
@@ -67,7 +68,7 @@ function isStartRequest(value: unknown): value is StartRequest {
 function isTilesRequest(value: unknown): value is TilesRequest {
   if (!isStartRequest(value)) return false;
   const { bandCount } = value as Record<string, unknown>;
-  return typeof bandCount === 'number' && Number.isInteger(bandCount) && bandCount > 0;
+  return typeof bandCount === 'number' && Number.isInteger(bandCount) && bandCount > 0 && bandCount <= TILES_MAX_BAND_COUNT;
 }
 
 function describeFailure(error: unknown): string {

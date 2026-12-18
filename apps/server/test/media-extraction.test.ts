@@ -48,7 +48,7 @@ import { embedEverySource } from './seed';
 import { classifyAiError } from '../src/media-extractors';
 import { MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import type { MediaVerifier } from '../src/media-extraction-runner';
-import type { MediaPreparationPort } from '../src/media-preparation-port';
+import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
@@ -1053,6 +1053,25 @@ describe('dense images are read in bands', () => {
     });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['linha'] } })) });
     expect(found.map((source) => source.sourceId)).toContain(sourceId);
+  });
+
+  it('retries a tiling that the container could not answer as a transient failure', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(DENSE_PAGE) });
+    const sourceId = await importWithMedia({ token, externalReference: 'dense-container-down', media: [sha] });
+    const { port } = tilingPortOf({ bands: DENSE_BANDS });
+    const unavailablePort: MediaPreparationPort = {
+      ...port,
+      tile: async () => {
+        throw new TransientPreparationError('Media preparation container answered 500');
+      },
+    };
+    await runSlice({ owner, extractor: denseExtractor().extractor, port: unavailablePort });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Pending,
+      attempts: 1,
+      lastError: 'Media preparation container answered 500',
+    });
   });
 
   it('fails the job at once with the cut reason when there is no container to tile the image', async () => {

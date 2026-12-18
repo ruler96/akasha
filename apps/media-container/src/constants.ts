@@ -8,6 +8,7 @@ export const RENDITION_ROUTE_PREFIX = '/renditions/';
 export const OFFSET_PARAMETER = 'offset';
 export const BASE_URL = 'http://container';
 export const START_BODY_MAX_BYTES = 1024;
+export const TILES_MAX_BAND_COUNT = 8;
 
 export enum Route {
   Input = '/input',
