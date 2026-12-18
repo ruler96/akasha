@@ -30,6 +30,7 @@ import {
   NO_AUDIO_STREAM_REASON,
   NO_PAGE_COUNT_REASON,
   NO_PAGES_RENDERED_REASON,
+  PDF_FIRST_PAGE,
   PDF_MAX_PAGES,
   PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
@@ -213,23 +214,34 @@ async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: Prepa
 
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
   const pageCount = await pdfPageCountOf({ run, input });
-  if (pageCount > PDF_MAX_PAGES) {
-    throw new MediaToolFailedError({
-      tool: MediaTool.Pdfinfo,
-      label: input.label,
-      reason: `PDF has ${pageCount} pages, more than the ${PDF_MAX_PAGES} this service renders`,
-    });
-  }
+  const lastPage = Math.min(pageCount, PDF_MAX_PAGES);
   await invoke({
     run,
     tool: MediaTool.Pdftoppm,
     label: input.label,
-    args: ['-png', '-r', String(PDF_RENDER_DPI), input.inputPath, join(input.directory, PDF_PAGE_NAME_PREFIX)],
+    args: [
+      '-png',
+      '-r',
+      String(PDF_RENDER_DPI),
+      '-f',
+      String(PDF_FIRST_PAGE),
+      '-l',
+      String(lastPage),
+      input.inputPath,
+      join(input.directory, PDF_PAGE_NAME_PREFIX),
+    ],
   });
   const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
   return pages;
+}
+
+export async function pdfRenderNoteOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string | null> {
+  if (input.mime !== MediaMime.Pdf) return null;
+  const pageCount = await pdfPageCountOf({ run, input });
+  if (pageCount <= PDF_MAX_PAGES) return null;
+  return `rendered ${PDF_MAX_PAGES} of ${pageCount} pages`;
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {

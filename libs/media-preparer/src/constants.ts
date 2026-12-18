@@ -38,6 +38,7 @@ export const VIDEO_MIME_PREFIX = 'video/';
 export const AUDIO_MIME_PREFIX = 'audio/';
 export const PDF_RENDER_DPI = 150;
 export const PDF_MAX_PAGES = 100;
+export const PDF_FIRST_PAGE = 1;
 export const MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT = 3;
 export const COMMAND_ERROR_OUTPUT_MAX_BYTES = 8_192;
 export const MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS = 300;

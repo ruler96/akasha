@@ -77,12 +77,23 @@ export function mediaJobCountsStatement(): SqlStatement {
   return { sql: 'SELECT status AS status, COUNT(*) AS count FROM media_jobs GROUP BY status', params: [] };
 }
 
+function attentionWhereOf({ statuses }: { statuses: MediaJobStatus[] }): string {
+  return `(j.status IN (${placeholdersOf({ values: statuses })}) OR (j.status = ? AND j.last_error IS NOT NULL))`;
+}
+
 export function attentionMediaJobsStatement({ statuses, offset }: { statuses: MediaJobStatus[]; offset: number }): SqlStatement {
   return {
     sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.status AS status, j.last_error AS reason
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
-      WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
-    params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT, offset],
+      WHERE ${attentionWhereOf({ statuses })} ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
+    params: [...statuses, MediaJobStatus.Rendered, MEDIA_ATTENTION_LIST_LIMIT, offset],
+  };
+}
+
+export function attentionMediaJobCountStatement({ statuses }: { statuses: MediaJobStatus[] }): SqlStatement {
+  return {
+    sql: `SELECT COUNT(*) AS count FROM media_jobs j WHERE ${attentionWhereOf({ statuses })}`,
+    params: [...statuses, MediaJobStatus.Rendered],
   };
 }
 

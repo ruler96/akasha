@@ -1,4 +1,5 @@
 import {
+  attentionMediaJobCountStatement,
   attentionMediaJobsStatement,
   auditStatement,
   awaitingAttachmentCountStatement,
@@ -41,6 +42,7 @@ import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
   MEDIA_RENDITION_TYPE_REASON,
+  MEDIA_ATTENTION_COUNT_FAILED_MESSAGE,
   MEDIA_AWAITING_COUNT_FAILED_MESSAGE,
   MEDIA_RETRY_COUNT_FAILED_MESSAGE,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
@@ -102,7 +104,7 @@ async function linkRenditions({
   const isRenditionTypeUnknown = renditions.some((rendition) => !RENDITION_MIMES.includes(rendition.mime));
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
   const at = nowInstant();
-  const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at });
+  const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
   if (!plan.isChanged) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
   await database.transaction([
     ...plan.statements,
@@ -202,7 +204,9 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           hold: await mediaHoldOf({ database, scope, item }),
         })),
       );
-      const itemTotal = attentionStatuses.reduce((total, status) => total + countOf({ counts, status }), 0);
+      const attentionCounted = await database.first<{ count: number }>(attentionMediaJobCountStatement({ statuses: attentionStatuses }));
+      if (attentionCounted === null) throw new Error(MEDIA_ATTENTION_COUNT_FAILED_MESSAGE);
+      const itemTotal = attentionCounted.count;
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
       const awaitingAttachment = await database.all<AwaitingAttachment>(
         awaitingAttachmentStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX, offset: awaitingOffset }),

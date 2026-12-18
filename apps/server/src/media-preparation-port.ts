@@ -4,7 +4,12 @@ export type PreparationInstance = { ownerId: string; sha256: string };
 
 export type PreparedRenditionInfo = { name: string; mime: string; size: number };
 
-export type PreparationStatus = { status: PreparationContainerStatus; reason: string | null; renditions: PreparedRenditionInfo[] };
+export type PreparationStatus = {
+  status: PreparationContainerStatus;
+  reason: string | null;
+  note: string | null;
+  renditions: PreparedRenditionInfo[];
+};
 
 export class TransientPreparationError extends Error {}
 
