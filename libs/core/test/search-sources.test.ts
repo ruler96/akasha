@@ -244,10 +244,10 @@ describe('source vectors', () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
     const calls: string[][] = [];
-    const embedded = await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls }), limit: 10 });
+    const embedded = await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls }) });
     expect(embedded).toBe(2);
     expect(calls.flat().some((text) => text.includes('alpha details'))).toBe(true);
-    const again = await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls }), limit: 10 });
+    const again = await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls }) });
     expect(again).toBe(0);
   });
 
@@ -255,7 +255,7 @@ describe('source vectors', () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
     const embedder = keywordEmbedder({ calls: [] });
-    await backfillSourceVectors({ database: database as SqlDatabase, embedder, limit: 10 });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const ids = await vectorSourceIds({
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
@@ -270,7 +270,7 @@ describe('source vectors', () => {
     await seedSource({ sourceId: 'source-secret', title: 'alpha secret', text: 'alpha in the client box', boxSlug: CLIENT_BOX.slug });
     await seedSource({ sourceId: 'source-career', title: 'beta career', text: 'beta at work' });
     const embedder = keywordEmbedder({ calls: [] });
-    await backfillSourceVectors({ database: database as SqlDatabase, embedder, limit: 10 });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const ids = await vectorSourceIds({
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
@@ -285,7 +285,7 @@ describe('source vectors', () => {
   it('drops the vector of a source that is forgotten', async () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     const embedder = keywordEmbedder({ calls: [] });
-    await backfillSourceVectors({ database: database as SqlDatabase, embedder, limit: 10 });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     await database.transaction(forgetSourceStatements({ sourceId: 'source-alpha' }));
     const ids = await vectorSourceIds({
       database: database as SqlDatabase,
@@ -297,11 +297,27 @@ describe('source vectors', () => {
     expect(ids).toEqual([]);
   });
 
+  it('finds a source by a chunk buried deep in its full text', async () => {
+    const filler = 'routine notes about the house. '.repeat(120);
+    await seedSource({ sourceId: 'source-deep', title: 'long notes', text: `${filler}the alpha clause is at the end` });
+    await seedSource({ sourceId: 'source-shallow', title: 'short', text: 'nothing relevant here' });
+    const embedder = keywordEmbedder({ calls: [] });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    const ids = await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder,
+      query: 'alpha',
+      limit: 2,
+    });
+    expect(ids[0]).toBe('source-deep');
+  });
+
   it('adds the sources that only the vector leg finds, after the lexical hits they rank with', async () => {
     await seedSource({ sourceId: 'source-lexical', title: 'contract', text: 'the vendor renewal was signed' });
     await seedSource({ sourceId: 'source-semantic', title: 'alpha plan', text: 'alpha details without the word' });
     const embedder = keywordEmbedder({ calls: [] });
-    await backfillSourceVectors({ database: database as SqlDatabase, embedder, limit: 10 });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const outcome = await hybridSearchSources({
       database: database as SqlDatabase,
       terms: ['vendor'],

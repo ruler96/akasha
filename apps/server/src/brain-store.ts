@@ -17,7 +17,7 @@ import { SourceEmbeddingSwitch } from './enums';
 import { workersAiEmbedder } from './source-embedder';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
-import { backfillSourceVectors, SOURCE_VECTOR_BACKFILL_LIMIT, type Embedder } from '@akasha/core';
+import { backfillSourceVectors, SOURCE_BACKFILL_SOURCES_PER_ALARM, type Embedder } from '@akasha/core';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -117,11 +117,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         : await backfillSourceVectors({
             database: createDurableDatabase({ storage: this.ctx.storage }),
             embedder,
-            limit: SOURCE_VECTOR_BACKFILL_LIMIT,
           });
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
-    const wake = embeddedCount === SOURCE_VECTOR_BACKFILL_LIMIT ? new Date().toISOString() : nextWake;
+    const wake = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM ? new Date().toISOString() : nextWake;
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
   }
