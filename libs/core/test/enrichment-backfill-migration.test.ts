@@ -5,6 +5,7 @@ import {
   EnrichmentStatus,
   Domain,
   DATABASE_TRUE,
+  RelationKind,
   FactStatus,
   informedDateStatement,
   insertEdgeStatement,
@@ -97,11 +98,24 @@ describe('enrichment backfill migration', () => {
     const bruno = await database.first<{ id: number }>({ sql: "SELECT id FROM entities WHERE canonical_name = 'Bruno'", params: [] });
     if (ana === null || bruno === null) throw new Error('Entities not seeded');
     await database.transaction([
-      informedDateStatement({ sourceId: 'source-dated', date: { iso: '2019-03-04', what: 'start' }, domain: CAREER_BOX.domain, sensitivity: CAREER_BOX.sensitivity, boxId }),
+      informedDateStatement({
+        sourceId: 'source-dated',
+        date: { iso: '2019-03-04', what: 'start' },
+        domain: CAREER_BOX.domain,
+        sensitivity: CAREER_BOX.sensitivity,
+        boxId,
+      }),
       insertEdgeStatement({
         from: { entityId: ana.id },
         to: { entityId: bruno.id },
-        relationship: { relation: 'works_with', label: null, validFrom: '2019-03-04', validTo: null, confidence: 0.8, evidence: 'they ship together' },
+        relationship: {
+          relation: RelationKind.WorksWith,
+          label: null,
+          validFrom: '2019-03-04',
+          validTo: null,
+          confidence: 0.8,
+          evidence: 'they ship together',
+        },
         status: FactStatus.Proposed,
         originModel: 'test',
         sourceId: 'source-linked',

@@ -113,7 +113,7 @@ export async function ingestSource({
 }): Promise<IntakeOutcome> {
   const { database, scope } = context;
   const domain: Domain = box.domain;
-  const assessment = assessIntake({ text, domain, proposedSensitivity });
+  const assessment = assessIntake({ text, title, domain, proposedSensitivity });
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
   const isOpenBox = box.restricted === DATABASE_FALSE;
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
