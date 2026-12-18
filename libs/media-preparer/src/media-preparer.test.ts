@@ -16,6 +16,7 @@ import {
   PDF_RENDER_DPI,
   SPEECH_CHUNK_SECONDS,
   STREAM_PROBE_ENTRY,
+  VIDEO_DURATION_PROBE_ENTRY,
   VIDEO_STREAM_SELECTOR,
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
@@ -118,7 +119,7 @@ function videoAnswer({ audio, duration }: { audio: string; duration: string }): 
   return (invocation) => {
     if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) && invocation.args.includes(VIDEO_STREAM_SELECTOR)) return { output: HAS_VIDEO };
     if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY })) return { output: audio };
-    if (isProbe({ invocation, entry: 'format=duration' })) return { output: duration };
+    if (isProbe({ invocation, entry: VIDEO_DURATION_PROBE_ENTRY })) return { output: duration };
     if (invocation.args.includes('-vn')) return { files: SPEECH_FILES };
     return { files: [basename(String(invocation.args.at(-1)))] };
   };
@@ -270,6 +271,24 @@ describe('the shell media preparer', () => {
     const frames = invocations.filter(({ args }) => args.includes('-frames:v'));
     expect(frames.map(({ args }) => args[args.indexOf('-ss') + 1])).toEqual(['0', '30', '60']);
     expect(frames.every(({ args }) => args.includes(SCALE_FILTER))).toBe(true);
+  });
+
+  it('takes keyframes only within the picture when the container runs longer than the video stream', async () => {
+    const file = await fileOf({ name: 'padded.mp4', mime: 'video/mp4' });
+    const invocations: Invocation[] = [];
+    const videoDuration = videoAnswer({ audio: NO_AUDIO, duration: '150' });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations,
+        answer: (invocation) => {
+          if (isProbe({ invocation, entry: VIDEO_DURATION_PROBE_ENTRY })) return { output: '120' };
+          return videoDuration(invocation);
+        },
+      }),
+    });
+    await preparer({ ...file, directory: await directoryOf() });
+    const frames = invocations.filter(({ args }) => args.includes('-frames:v'));
+    expect(frames.map(({ args }) => args[args.indexOf('-ss') + 1])).toEqual(['0', '30', '60', '90']);
   });
 
   it('caps the keyframes of a long video at the maximum count', async () => {

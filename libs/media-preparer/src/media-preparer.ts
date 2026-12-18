@@ -10,7 +10,7 @@ import {
   BAND_NAME_PREFIX,
   CONVERTIBLE_IMAGE_MIMES,
   CSV_VALUE_ONLY,
-  DURATION_PROBE_ENTRY,
+  VIDEO_DURATION_PROBE_ENTRY,
   FFMPEG_FLAGS,
   FFPROBE_FLAGS,
   IMAGE_MIME_PREFIX,
@@ -112,7 +112,16 @@ async function durationSecondsOf({ run, input }: { run: CommandRunner; input: Pr
     run,
     tool: MediaTool.Ffprobe,
     label: input.label,
-    args: [...FFPROBE_FLAGS, '-show_entries', DURATION_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+    args: [
+      ...FFPROBE_FLAGS,
+      '-select_streams',
+      VIDEO_STREAM_SELECTOR,
+      '-show_entries',
+      VIDEO_DURATION_PROBE_ENTRY,
+      '-of',
+      CSV_VALUE_ONLY,
+      input.inputPath,
+    ],
   });
   const seconds = Number(probe.output.trim());
   if (!Number.isFinite(seconds) || seconds <= 0) {
