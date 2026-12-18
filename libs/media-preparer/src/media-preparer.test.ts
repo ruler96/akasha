@@ -129,6 +129,15 @@ describe('keyframe times', () => {
   });
 });
 
+const TRANSPORT_PACKET_BYTES = 188;
+const TRANSPORT_SYNC_BYTE = 0x47;
+
+function transportStreamBytesOf({ packetStarts }: { packetStarts: number[] }): Buffer {
+  const bytes = Buffer.alloc(TRANSPORT_PACKET_BYTES * 2 + 1);
+  packetStarts.forEach((start) => bytes.writeUInt8(TRANSPORT_SYNC_BYTE, start));
+  return bytes;
+}
+
 describe('media type check', () => {
   it('refuses an svg saved as png and runs no converter on it', async () => {
     const path = join(workspace, 'logo.png');
@@ -151,6 +160,38 @@ describe('media type check', () => {
     const run = scriptedRunner({ invocations });
     const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
+    expect(invocations).toEqual([]);
+  });
+
+  it('lets an mpeg program stream declared as video through', async () => {
+    const path = join(workspace, 'camera.mpg');
+    await writeFile(path, Buffer.concat([Buffer.from('000001ba44', 'hex'), Buffer.from('camera')]));
+    const file: StoredFile = { inputPath: path, mime: 'video/mpeg', size: (await stat(path)).size, label: 'camera' };
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
+    await preparer({ ...file, directory: await directoryOf() });
+    expect(invocations.map(({ program }) => program)).toContain(MediaTool.Ffmpeg);
+  });
+
+  it('lets a transport stream declared as video through', async () => {
+    const path = join(workspace, 'camcorder.ts');
+    await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188, 376] }));
+    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'camcorder' };
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
+    await preparer({ ...file, directory: await directoryOf() });
+    expect(invocations.map(({ program }) => program)).toContain(MediaTool.Ffmpeg);
+  });
+
+  it('refuses a transport stream whose third packet does not start with the sync byte', async () => {
+    const path = join(workspace, 'broken.ts');
+    await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188] }));
+    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'broken' };
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({ run: scriptedRunner({ invocations }) });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      'media type check failed on media broken: the bytes are not video/mp2t',
+    );
     expect(invocations).toEqual([]);
   });
 
