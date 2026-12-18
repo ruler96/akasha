@@ -6,6 +6,7 @@ import {
   factIndexText,
   FactStatus,
   forgetSourceStatements,
+  invalidateChunkCache,
   reviewFactStatement,
   roleFactStatement,
   roleSourceStatement,
@@ -29,7 +30,7 @@ const FACT_CORRECTED_DETAIL = 'fact corrected';
 type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, vectorCache } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -56,6 +57,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           at: nowInstant(),
         }),
       ]);
+      invalidateChunkCache({ cache: vectorCache });
       return simpleResult({ content: { sourceId, forgotten: true } });
     },
   );
