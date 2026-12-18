@@ -1,6 +1,7 @@
 import {
   attentionMediaJobsStatement,
   auditStatement,
+  AttachmentOutcome,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
@@ -35,7 +36,6 @@ import {
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
 import type { RoleContext } from './context';
-import { AttachmentOutcome } from './enums';
 import { simpleResult } from './envelope';
 import { renditionPlanOf } from './media-renditions';
 import { nowInstant } from './time';

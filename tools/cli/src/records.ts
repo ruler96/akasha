@@ -1,10 +1,14 @@
 import {
   boxSlugSchema,
+  CommitmentStatus,
   Domain,
   EntityKind,
   ExportRecordKind,
+  FactStatus,
   MediaJobStatus,
   mediaSha256Schema,
+  MediaPreparationStatus,
+  MediaRenderer,
   MediaType,
   RelationKind,
   Sensitivity,
@@ -74,7 +78,7 @@ const factSchema = z.looseObject({
   validFrom: z.string(),
   validTo: nullableText,
   confidence: z.number(),
-  status: z.string(),
+  status: z.enum(FactStatus),
   sourceId: z.string(),
 });
 
@@ -88,7 +92,7 @@ const edgeSchema = z.looseObject({
   validFrom: z.string(),
   validTo: nullableText,
   confidence: z.number(),
-  status: z.string(),
+  status: z.enum(FactStatus),
   sourceId: z.string(),
 });
 
@@ -98,7 +102,7 @@ const commitmentSchema = z.looseObject({
   ownerEntityId: z.number(),
   description: z.string(),
   dueDate: z.string(),
-  status: z.string(),
+  status: z.enum(CommitmentStatus),
   sourceId: z.string(),
 });
 
@@ -120,6 +124,24 @@ const mediaJobSchema = z.looseObject({
   extractedCharacters: z.number().int().nonnegative().nullable(),
 });
 
+const mediaPreparationSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MediaPreparation),
+  originalSha256: mediaSha256Schema,
+  status: z.enum(MediaPreparationStatus),
+  attempts: z.number().int().nonnegative(),
+  uploadedBytes: z.number().int().nonnegative(),
+  nextAttemptAt: z.string(),
+  lastError: nullableText,
+  renderedBy: z.enum(MediaRenderer),
+  updatedAt: z.string(),
+});
+
+const mediaRenditionSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MediaRendition),
+  originalSha256: mediaSha256Schema,
+  renditionSha256: mediaSha256Schema,
+});
+
 export const exportRecordSchema = z.discriminatedUnion('record', [
   boxSchema,
   sourceSchema,
@@ -132,6 +154,8 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   commitmentSchema,
   sourceMediaSchema,
   mediaJobSchema,
+  mediaPreparationSchema,
+  mediaRenditionSchema,
 ]);
 
 export const exportPageSchema = z.object({
