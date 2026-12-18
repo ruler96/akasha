@@ -121,7 +121,13 @@ export async function runRestore({
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };
       await saveState({ path: statePath, state: next });
-      progress.update({ phase: RESTORE_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: preparation.batches.length });
+      progress.update({
+        phase: RESTORE_PHASE,
+        unit: ProgressUnit.Batches,
+        done: index + 1,
+        total: preparation.batches.length,
+        alreadyDone: 0,
+      });
       return { state: next, restored: current.restored + answer.restored };
     },
     Promise.resolve({ state: uploaded, restored: 0 }),

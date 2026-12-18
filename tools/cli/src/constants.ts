@@ -102,3 +102,5 @@ export const RESTORE_PHASE = 'restoring records';
 export const VERIFY_PHASE = 'verifying sources';
 export const RATE_LIMIT_PHASE = 'rate limited';
 export const MOVE_PHASE = 'moving sources';
+export const MEDIA_DOWNLOAD_PHASE = 'downloading media';
+export const EXPORT_WRITE_PHASE = 'writing export folder';

@@ -1,5 +1,5 @@
 import { ExportRecordKind, Tool } from '@akasha/core';
-import { EXPORT_FETCH_PHASE, EXPORT_PAGE_LIMIT } from './constants';
+import { EXPORT_PAGE_LIMIT } from './constants';
 import { ProgressUnit, type ProgressState } from './progress';
 import { callTool, type Fetcher } from './protocol-client';
 import { exportPageSchema, type ExportedPage, type ExportedRecord } from './records';
@@ -104,11 +104,16 @@ export function assertWithinAnnounced({ tally }: { tally: ExportTally }): void {
   }
 }
 
-export function progressStateOf({ tally }: { tally: ExportTally }): ProgressState {
+export function receivedOf({ tally }: { tally: ExportTally | null }): number {
+  return tally === null ? 0 : sumOf({ counts: tally.received });
+}
+
+export function progressStateOf({ phase, tally, alreadyDone }: { phase: string; tally: ExportTally; alreadyDone: number }): ProgressState {
   return {
-    phase: EXPORT_FETCH_PHASE,
+    phase,
     unit: ProgressUnit.Records,
     done: sumOf({ counts: tally.received }),
     total: sumOf({ counts: tally.announced }),
+    alreadyDone,
   };
 }

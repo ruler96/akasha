@@ -83,6 +83,7 @@ export async function runMove({
       ],
     };
     progress.update({
+      alreadyDone: 0,
       phase: MOVE_PHASE,
       unit: ProgressUnit.Items,
       done: next.moved + next.unchanged + next.failures.length,

@@ -16,7 +16,7 @@ describe('progress line', () => {
   it('shows the phase, the amount over the announced total, the rate and the time left', () => {
     const line = progressLineOf({
       label: LABEL,
-      state: { phase: 'fetching pages', unit: ProgressUnit.Records, done: 500, total: 1000 },
+      state: { phase: 'fetching pages', unit: ProgressUnit.Records, done: 500, total: 1000, alreadyDone: 0 },
       elapsedMilliseconds: 5000,
     });
     expect(line).toBe('export: fetching pages, 500 of 1000 records, 100 per second, ETA 00:05');
@@ -26,19 +26,41 @@ describe('progress line', () => {
     expect(
       progressLineOf({
         label: LABEL,
-        state: { phase: 'verifying', unit: ProgressUnit.Pages, done: 3, total: null },
+        state: { phase: 'verifying', unit: ProgressUnit.Pages, done: 3, total: null, alreadyDone: 0 },
         elapsedMilliseconds: 1000,
       }),
     ).toBe('export: verifying, 3 pages, 3 per second, ETA unknown');
     expect(
-      progressLineOf({ label: LABEL, state: { phase: 'starting', unit: ProgressUnit.Batches, done: 0, total: 4 }, elapsedMilliseconds: 0 }),
+      progressLineOf({
+        label: LABEL,
+        state: { phase: 'starting', unit: ProgressUnit.Batches, done: 0, total: 4, alreadyDone: 0 },
+        elapsedMilliseconds: 0,
+      }),
     ).toBe('export: starting, 0 of 4 batches, 0 per second, ETA unknown');
+  });
+
+  it('computes the rate from the records of this run, not the ones a resumed export already had', () => {
+    const line = progressLineOf({
+      label: LABEL,
+      state: { phase: 'fetching pages', unit: ProgressUnit.Records, done: 600, total: 1000, alreadyDone: 500 },
+      elapsedMilliseconds: 5000,
+    });
+    expect(line).toBe('export: fetching pages, 600 of 1000 records, 20 per second, ETA 00:20');
+  });
+
+  it('never shows a negative time left when more is done than the total', () => {
+    const line = progressLineOf({
+      label: LABEL,
+      state: { phase: 'sending batches', unit: ProgressUnit.Batches, done: 5, total: 4, alreadyDone: 0 },
+      elapsedMilliseconds: 1000,
+    });
+    expect(line).toContain('ETA 00:00');
   });
 
   it('writes hours when the time left is an hour or more', () => {
     const line = progressLineOf({
       label: LABEL,
-      state: { phase: 'fetching pages', unit: ProgressUnit.Records, done: 1, total: 3601 },
+      state: { phase: 'fetching pages', unit: ProgressUnit.Records, done: 1, total: 3601, alreadyDone: 0 },
       elapsedMilliseconds: 1000,
     });
     expect(line).toContain('ETA 1:00:00');
@@ -54,7 +76,7 @@ describe('withProgress', () => {
       now: () => Date.now(),
       intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
       run: async (progress) => {
-        progress.update({ phase: 'fetching pages', unit: ProgressUnit.Records, done: 10, total: 20 });
+        progress.update({ phase: 'fetching pages', unit: ProgressUnit.Records, done: 10, total: 20, alreadyDone: 0 });
         await new Promise<void>((resolve) => setTimeout(resolve, PROGRESS_INTERVAL_MILLISECONDS * 2));
         return 'done';
       },

@@ -370,6 +370,24 @@ describe('akasha export', () => {
     expect(updates.at(-1)).toMatchObject({ done: FAKE_RECORDS.length, total: FAKE_RECORDS.length, unit: ProgressUnit.Records });
   });
 
+  it('counts a resumed export from the records its partial file already holds', async () => {
+    const FIRST_PAGE_RECORDS = 4;
+    await runUntilRequest({ requestNumber: 2, resume: false });
+    const updates: ProgressState[] = [];
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({}).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+      progress: { update: (state) => updates.push(state) },
+    });
+    const [firstUpdate] = updates;
+    expect(firstUpdate).toMatchObject({ alreadyDone: FIRST_PAGE_RECORDS, done: FIRST_PAGE_RECORDS + 4 });
+    expect(updates.at(-1)).toMatchObject({ done: FAKE_RECORDS.length, alreadyDone: FIRST_PAGE_RECORDS });
+  });
+
   it('stops at the first page that receives more records of a kind than the server announced', async () => {
     const announced = FAKE_RECORDS;
     const records = [...FAKE_RECORDS.slice(0, 2), ...FAKE_RECORDS.slice(0, 1), ...FAKE_RECORDS.slice(2)];

@@ -1,3 +1,4 @@
+import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -68,7 +69,7 @@ describe('export media download', () => {
   it('downloads every media through a bounded pool that rides out the rate limit', async () => {
     const { media, records } = mediaFixture();
     const { state, fetcher } = limitedServer({ media });
-    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records });
+    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records, progress: SILENT_PROGRESS });
     expect(await readdir(join(workspace, MEDIA_DIRECTORY))).toHaveLength(MEDIA_COUNT);
     expect(state.rejected).toBeGreaterThan(0);
     expect(state.peak).toBeLessThanOrEqual(MEDIA_DOWNLOAD_CONCURRENCY);
@@ -77,7 +78,7 @@ describe('export media download', () => {
   it('holds every worker back while one of them waits out a rate limit', async () => {
     const { media, records } = mediaFixture();
     const { state, fetcher } = limitedServer({ media });
-    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records });
+    await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records, progress: SILENT_PROGRESS });
     expect(state.sentWhilePaused).toBe(0);
   });
 });

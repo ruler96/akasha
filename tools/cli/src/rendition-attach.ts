@@ -173,7 +173,7 @@ export async function attachRenditions({
         preparer,
         progress,
       });
-      progress.update({ phase: RENDITION_PHASE, unit: ProgressUnit.Files, done: index + 1, total: originals.length });
+      progress.update({ phase: RENDITION_PHASE, unit: ProgressUnit.Files, done: index + 1, total: originals.length, alreadyDone: 0 });
       return { state: next, failures: failure === null ? current.failures : [...current.failures, failure] };
     },
     Promise.resolve({ state, failures: [] }),
@@ -183,7 +183,7 @@ export async function attachRenditions({
   const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch, index) => {
     const current = await previous;
     const batchResults = await attachResultsOf({ session, fetcher, attachments: batch });
-    progress.update({ phase: ATTACH_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: calls.length });
+    progress.update({ phase: ATTACH_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: calls.length, alreadyDone: 0 });
     return [...current, ...batchResults];
   }, Promise.resolve([]));
   const failedReferences = uniqueOf({

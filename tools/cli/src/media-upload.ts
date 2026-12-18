@@ -35,7 +35,7 @@ export function uploadFiles({
       uploadedMedia: [...holder.state.uploadedMedia, sha256],
     };
     await saveState({ path: statePath, state: next });
-    progress.update({ phase: UPLOAD_MEDIA_PHASE, unit: ProgressUnit.Files, done: index + 1, total: files.length });
+    progress.update({ phase: UPLOAD_MEDIA_PHASE, unit: ProgressUnit.Files, done: index + 1, total: files.length, alreadyDone: 0 });
     return next;
   }, Promise.resolve(state));
 }

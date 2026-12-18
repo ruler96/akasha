@@ -9,12 +9,12 @@ export enum ProgressUnit {
   Items = 'items',
 }
 
-export type ProgressState = { phase: string; unit: ProgressUnit; done: number; total: number | null };
+export type ProgressState = { phase: string; unit: ProgressUnit; done: number; total: number | null; alreadyDone: number };
 export type ProgressReporter = { update: (state: ProgressState) => void };
 
 export const SILENT_PROGRESS: ProgressReporter = { update: () => undefined };
 
-const START_STATE: ProgressState = { phase: PROGRESS_START_PHASE, unit: ProgressUnit.Items, done: 0, total: null };
+const START_STATE: ProgressState = { phase: PROGRESS_START_PHASE, unit: ProgressUnit.Items, done: 0, total: null, alreadyDone: 0 };
 const HOUR_SECONDS = SECONDS_PER_MINUTE * MINUTES_PER_HOUR;
 
 function clockOf({ seconds }: { seconds: number }): string {
@@ -35,9 +35,10 @@ export function progressLineOf({
   elapsedMilliseconds: number;
 }): string {
   const elapsedSeconds = elapsedMilliseconds / MILLISECONDS_PER_SECOND;
-  const rate = elapsedSeconds > 0 ? state.done / elapsedSeconds : 0;
+  const doneThisRun = state.done - state.alreadyDone;
+  const rate = elapsedSeconds > 0 ? doneThisRun / elapsedSeconds : 0;
   const amount = state.total === null ? `${state.done} ${state.unit}` : `${state.done} of ${state.total} ${state.unit}`;
-  const secondsLeft = state.total === null || rate === 0 ? null : Math.round((state.total - state.done) / rate);
+  const secondsLeft = state.total === null || rate === 0 ? null : Math.max(0, Math.round((state.total - state.done) / rate));
   const timeLeft = secondsLeft === null ? 'ETA unknown' : `ETA ${clockOf({ seconds: secondsLeft })}`;
   return `${label}: ${state.phase}, ${amount}, ${Math.round(rate)} per second, ${timeLeft}`;
 }

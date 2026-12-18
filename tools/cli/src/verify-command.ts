@@ -66,6 +66,7 @@ async function pageOf({
     const retryAfterMilliseconds = retryAfterMillisecondsOf({ error });
     if (retryAfterMilliseconds === null || waits >= VERIFY_RATE_LIMIT_MAX_WAITS) throw error;
     progress.update({
+      alreadyDone: 0,
       phase: `${RATE_LIMIT_PHASE}, waiting ${retryAfterMilliseconds / MILLISECONDS_PER_SECOND}s`,
       unit: ProgressUnit.Pages,
       done: pagesSoFar,
@@ -109,7 +110,7 @@ export async function runVerify({
       unavailable: report.unavailable + page.unavailable,
       estimatedUsd: report.estimatedUsd + page.estimatedUsd,
     };
-    progress.update({ phase: VERIFY_PHASE, unit: ProgressUnit.Pages, done: next.pages, total: null });
+    progress.update({ phase: VERIFY_PHASE, unit: ProgressUnit.Pages, done: next.pages, total: null, alreadyDone: 0 });
     if (page.nextCursor === null) return next;
     return step({ cursor: page.nextCursor, report: next });
   };
