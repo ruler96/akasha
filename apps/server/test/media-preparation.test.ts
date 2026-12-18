@@ -29,6 +29,7 @@ import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_OWNER_ID_KEY,
   MEDIA_PREPARATION_EMPTY_REASON,
+  MEDIA_PREPARATION_CONCURRENCY_PER_OWNER,
   MEDIA_PREPARATION_PART_BYTES,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
   MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON,
@@ -154,6 +155,28 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
     },
   };
   return container;
+}
+
+function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
+  const started = new Set<string>();
+  const finished = new Set<string>();
+  const port: MediaPreparationPort = {
+    async upload({ offset, bytes }) {
+      return { receivedBytes: offset + bytes.byteLength };
+    },
+    async start({ instance }) {
+      started.add(instance.sha256);
+    },
+    async status({ instance }) {
+      if (!started.has(instance.sha256)) return null;
+      return finished.has(instance.sha256) ? doneStatus({ renditions }) : runningStatus();
+    },
+    async download() {
+      return FRAME.bytes.slice().buffer;
+    },
+    async cleanup() {},
+  };
+  return { port, started, finish: (sha256: string) => finished.add(sha256) };
 }
 
 function brainOf({ owner }: { owner: TestOwner }) {
@@ -452,6 +475,27 @@ describe('server media preparation', () => {
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port });
     expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+  });
+
+  it('keeps at most the concurrency limit of preparations running for one owner and starts the next when a slot frees', async () => {
+    const { owner, token } = await setupOwner();
+    const originals = await Promise.all(
+      Array.from({ length: MEDIA_PREPARATION_CONCURRENCY_PER_OWNER + 1 }, (_, index) =>
+        storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode(`concurrent clip ${index}`) }),
+      ),
+    );
+    await importLinked({ owner, token, externalReference: 'concurrent', media: originals });
+    const containers = containersOfEachOriginal({ renditions: [FRAME] });
+    await runSlice({ owner, port: containers.port });
+    expect(containers.started.size).toBe(MEDIA_PREPARATION_CONCURRENCY_PER_OWNER);
+    const waiting = originals.find((sha256) => !containers.started.has(sha256));
+    const [first] = [...containers.started];
+    if (waiting === undefined || first === undefined) throw new Error('expected one waiting and one running original');
+    containers.finish(first);
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: containers.port });
+    expect(containers.started.has(waiting)).toBe(true);
+    expect(containers.started.size).toBe(MEDIA_PREPARATION_CONCURRENCY_PER_OWNER + 1);
   });
 
   it('moves a job in flight to the replacement container when the binding is cut over, and finishes it there', async () => {
