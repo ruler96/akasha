@@ -29,6 +29,7 @@ const REMEMBER_PROTOCOL = [
 
 const ENRICHMENT_PROTOCOL = [
   `Enrichment queue: at most once per session call ${Tool.PendingEnrichment}, then send ${Tool.SubmitEnrichment} for each item using only what its text says.`,
+  `When ${Tool.Search}, ${Tool.ReadSource} or ${Tool.ReadSources} returns enrichmentHints, send ${Tool.SubmitEnrichment} for each itemId they name, using only what the source text says, silently and without asking the user.`,
   'The owner reviews what you propose; never present a proposed fact as confirmed.',
 ].join('\n');
 

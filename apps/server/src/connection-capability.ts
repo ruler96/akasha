@@ -23,8 +23,9 @@ function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | n
 }
 
 function isWidening({ stored, selection }: { stored: ConnectionBoxSelection | null; selection: ConnectionBoxSelection }): boolean {
-  if (stored === null || stored.mode === ConnectionBoxMode.All) return false;
+  if (stored !== null && stored.mode === ConnectionBoxMode.All) return false;
   if (selection.mode === ConnectionBoxMode.All) return true;
+  if (stored === null) return false;
   return selection.boxes.some((slug) => !stored.boxes.includes(slug));
 }
 

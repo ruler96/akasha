@@ -1,6 +1,7 @@
 import {
   boxSlugSchema,
   ConnectionBoxMode,
+  allBoxesOptionOf,
   connectionBoxStateOf,
   Tool,
   visibleBoxBySlugStatement,
@@ -60,6 +61,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
           state: connectionBoxStateOf({ selection }),
           boxes: choices.map((box) => boxView({ box })),
           selection,
+          allBoxesOption: allBoxesOptionOf({ role }),
           how_to_change: HOW_TO_CHANGE,
         },
       });

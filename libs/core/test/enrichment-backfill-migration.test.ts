@@ -1,17 +1,63 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { ENRICHMENT_BACKFILL_SCHEMA_SQL, EnrichmentStatus, FactStatus, SCHEMA_MIGRATIONS } from '../src';
-import { CAREER_BOX } from './box-fixture';
-import { sourceStatements, type SeedSource } from './graph-fixture';
+import {
+  ENRICHMENT_BACKFILL_SCHEMA_SQL,
+  EnrichmentStatus,
+  intakeStatements,
+  MediaType,
+  SCHEMA_MIGRATIONS,
+  segmentsOf,
+  type SqlDatabase,
+} from '../src';
+import { boxIdBySlug, CAREER_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
+import { NOW } from './graph-fixture';
+import { NodeSqliteDatabase } from './node-sqlite-database';
 
-type Row = Record<string, unknown>;
+const IMPORTED_ID = 'source-imported';
+const REMEMBERED_ID = 'source-remembered';
+const IMPORTED_WITH_FACT_ID = 'source-career-Ana';
+const IMPORTED_REFERENCE = 'notion:imported';
+const FACT_REFERENCE = 'notion:fact';
 
-const IMPORTED: SeedSource = { id: 'source-imported', text: 'Imported note without facts', domain: CAREER_BOX.domain, sensitivity: CAREER_BOX.sensitivity };
-const REMEMBERED: SeedSource = { id: 'source-remembered', text: 'Remembered note, classified', domain: CAREER_BOX.domain, sensitivity: CAREER_BOX.sensitivity };
-const IMPORTED_WITH_FACT: SeedSource = { id: 'source-with-fact', text: 'Imported note with a fact', domain: CAREER_BOX.domain, sensitivity: CAREER_BOX.sensitivity };
+async function seedSource({
+  database,
+  sourceId,
+  text,
+  externalReference,
+}: {
+  database: SqlDatabase;
+  sourceId: string;
+  text: string;
+  externalReference: string | null;
+}): Promise<void> {
+  await database.transaction(
+    intakeStatements({
+      sourceId,
+      mediaType: MediaType.Note,
+      contentHash: createHash('sha256').update(text).digest('hex'),
+      domain: CAREER_BOX.domain,
+      sensitivity: CAREER_BOX.sensitivity,
+      boxId: await boxIdBySlug({ database, slug: CAREER_BOX.slug }),
+      at: NOW,
+      excerpts: segmentsOf({ text }),
+      title: sourceId,
+      occurredAt: null,
+      url: null,
+      intakeModel: 'test',
+      injectionSuspected: false,
+      divergences: [],
+      originalDate: null,
+      externalReference,
+    }),
+  );
+}
 
-function statusOf({ database, sourceId }: { database: DatabaseSync; sourceId: string }): unknown {
-  return (database.prepare('SELECT status FROM enrichment_queue WHERE source_id = ?').get(sourceId) as Row).status;
+async function statusOf({ database, sourceId }: { database: SqlDatabase; sourceId: string }): Promise<unknown> {
+  const row = await database.first<{ status: string }>({
+    sql: 'SELECT status FROM enrichment_queue WHERE source_id = ?',
+    params: [sourceId],
+  });
+  return row?.status;
 }
 
 describe('enrichment backfill migration', () => {
@@ -19,28 +65,17 @@ describe('enrichment backfill migration', () => {
     expect(SCHEMA_MIGRATIONS.at(-1)).toBe(ENRICHMENT_BACKFILL_SCHEMA_SQL);
   });
 
-  it('queues again every imported source that has no facts and leaves the other queue items alone', () => {
-    const database = new DatabaseSync(':memory:');
-    SCHEMA_MIGRATIONS.slice(0, -1).forEach((migration) => database.exec(migration));
-    [IMPORTED, REMEMBERED, IMPORTED_WITH_FACT].forEach((source) =>
-      sourceStatements({ source }).forEach((statement) => database.prepare(statement.sql).run(...statement.params)),
-    );
-    database.prepare("UPDATE sources SET external_reference = 'notion:imported' WHERE id = ?").run(IMPORTED.id);
-    database.prepare("UPDATE sources SET external_reference = 'notion:fact' WHERE id = ?").run(IMPORTED_WITH_FACT.id);
-    database.prepare("UPDATE enrichment_queue SET status = ?").run(EnrichmentStatus.Done);
-    database
-      .prepare(
-        "INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (1, 'Ana', 'person', ?, ?, ?, ?)",
-      )
-      .run(CAREER_BOX.domain, CAREER_BOX.sensitivity, 1, IMPORTED_WITH_FACT.id);
-    database
-      .prepare(
-        "INSERT INTO facts (subject_entity_id, predicate, object_text, valid_from, valid_to, confidence, origin_model, status, source_id, domain, sensitivity, box_id, superseded_by) VALUES (1, 'role', 'lead', '2019-03-04', NULL, 0.9, 'test', ?, ?, ?, ?, 1, NULL)",
-      )
-      .run(FactStatus.Accepted, IMPORTED_WITH_FACT.id, CAREER_BOX.domain, CAREER_BOX.sensitivity);
-    database.exec(ENRICHMENT_BACKFILL_SCHEMA_SQL);
-    expect(statusOf({ database, sourceId: IMPORTED.id })).toBe(EnrichmentStatus.Pending);
-    expect(statusOf({ database, sourceId: REMEMBERED.id })).toBe(EnrichmentStatus.Done);
-    expect(statusOf({ database, sourceId: IMPORTED_WITH_FACT.id })).toBe(EnrichmentStatus.Done);
+  it('queues again every imported source that has no facts and leaves the other queue items alone', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedBoxes({ database, boxes: [CAREER_BOX] });
+    await seedSource({ database, sourceId: IMPORTED_ID, text: 'Imported note without facts', externalReference: IMPORTED_REFERENCE });
+    await seedSource({ database, sourceId: REMEMBERED_ID, text: 'Remembered note', externalReference: null });
+    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana', fact: 'leads the product team' });
+    await database.run({ sql: 'UPDATE sources SET external_reference = ? WHERE id = ?', params: [FACT_REFERENCE, IMPORTED_WITH_FACT_ID] });
+    await database.run({ sql: 'UPDATE enrichment_queue SET status = ?', params: [EnrichmentStatus.Done] });
+    await database.run({ sql: ENRICHMENT_BACKFILL_SCHEMA_SQL, params: [] });
+    expect(await statusOf({ database, sourceId: IMPORTED_ID })).toBe(EnrichmentStatus.Pending);
+    expect(await statusOf({ database, sourceId: REMEMBERED_ID })).toBe(EnrichmentStatus.Done);
+    expect(await statusOf({ database, sourceId: IMPORTED_WITH_FACT_ID })).toBe(EnrichmentStatus.Done);
   });
 });

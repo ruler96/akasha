@@ -240,7 +240,11 @@ describe('the box question of an owner and of every other role', () => {
     };
     expect(owner.allBoxesOption).toBe('every box, including restricted (asks for your passkey once)');
     const mentor = toolContent(
-      await callTool({ token: (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token, name: Tool.ConnectionSetup, args: {} }),
+      await callTool({
+        token: (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token,
+        name: Tool.ConnectionSetup,
+        args: {},
+      }),
     ) as { allBoxesOption: string };
     expect(mentor.allBoxesOption).toBe('every non-restricted box this role allows');
   });

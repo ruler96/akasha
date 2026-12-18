@@ -8,6 +8,7 @@ import {
   roleProposedCountStatement,
   roleDescription,
   roleRecentFactsStatement,
+  roleRecentSourcesStatement,
   subtractDays,
   Tool,
 } from '@akasha/core';
@@ -19,17 +20,21 @@ import { withinBudget } from './budget';
 import { TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
 import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
+import { enrichmentBriefLineOf } from './enrichment-hints';
 import {
   BRIEF_COMMITMENT_LIMIT,
   BRIEF_COMMITMENT_WINDOW_DAYS,
   BRIEF_FACT_LIMIT,
   BRIEF_MAX_CHARACTERS,
+  BRIEF_SOURCES_PER_BOX,
   BRIEF_TEXT_MAX_CHARACTERS,
 } from './harness-constants';
 import { todayIsoDate } from './time';
 
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
+type RecentSource = { box: string; title: string; occurredAt: string | null };
+type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
@@ -58,6 +63,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         }),
       );
       const factRows = await database.all<Fact>(roleRecentFactsStatement({ scope, limit: BRIEF_FACT_LIMIT }));
+      const sourceRows = await database.all<RecentSource>(roleRecentSourcesStatement({ scope, perBox: BRIEF_SOURCES_PER_BOX }));
+      const boxes = await database.all<BoxCount>(boxCountsStatement({ scope }));
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
       if (enrichment === null || proposed === null) throw new Error('Count query returned no row');
@@ -74,15 +81,23 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         })),
         budget: BRIEF_MAX_CHARACTERS - commitments.used,
       });
-      const isTruncated = commitments.kept.length < commitmentRows.length || facts.kept.length < factRows.length;
-      await recordRead({ context, tool: Tool.Brief, count: commitments.kept.length + facts.kept.length });
+      const sources = withinBudget({
+        items: sourceRows.map((row) => ({ box: row.box, title: shortened({ text: row.title }), occurredAt: row.occurredAt })),
+        budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used,
+      });
+      const isTruncated =
+        commitments.kept.length < commitmentRows.length || facts.kept.length < factRows.length || sources.kept.length < sourceRows.length;
+      await recordRead({ context, tool: Tool.Brief, count: commitments.kept.length + facts.kept.length + sources.kept.length });
       return resultWithSource({
         tool: Tool.Brief,
         content: {
           today,
           openCommitments: commitments.kept,
           recentFacts: facts.kept,
+          recentSources: sources.kept,
+          boxes,
           pending: { enrichment: enrichment.count, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
+          enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
           truncated: isTruncated,
         },
       });

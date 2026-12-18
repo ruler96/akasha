@@ -26,6 +26,7 @@ import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, QUESTION_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
+import { enrichmentHintsOf } from './enrichment-hints';
 import { resolveEntity } from './entities';
 import { relationshipView, type EdgeRow } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
@@ -65,7 +66,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       });
       await context.scheduleSourceVectors();
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
-      return resultWithSource({ tool: Tool.Search, content: outcome });
+      const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: outcome.sources.map((source) => source.sourceId) });
+      return resultWithSource({ tool: Tool.Search, content: { ...outcome, enrichmentHints } });
     },
   );
 
@@ -89,7 +91,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
           : await readSourcePassages({ database, scope, sourceId, terms: readingTerms({ query }) });
       await recordRead({ context, tool: Tool.ReadSource, count: reading === null ? 0 : 1 });
       if (reading === null) return errorResult({ message: SOURCE_NOT_FOUND_MESSAGE });
-      return resultWithSource({ tool: Tool.ReadSource, content: reading });
+      const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: [reading.sourceId] });
+      return resultWithSource({ tool: Tool.ReadSource, content: { ...reading, enrichmentHints } });
     },
   );
 
@@ -108,7 +111,9 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       const entries = await readSourcesPassages({ database, scope, sourceIds, terms });
       await recordRead({ context, tool: Tool.ReadSources, count: entries.filter(({ reading }) => reading !== null).length });
       const sources = entries.map(({ sourceId, reading }) => (reading === null ? { sourceId, error: SOURCE_NOT_FOUND_MESSAGE } : reading));
-      return resultWithSource({ tool: Tool.ReadSources, content: { terms, sources } });
+      const readIds = entries.flatMap(({ sourceId, reading }) => (reading === null ? [] : [sourceId]));
+      const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: readIds });
+      return resultWithSource({ tool: Tool.ReadSources, content: { terms, sources, enrichmentHints } });
     },
   );
 
