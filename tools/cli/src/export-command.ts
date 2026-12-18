@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ExportRecordKind } from '@akasha/core';
 import { Command, EXPORT_USAGE, USAGE } from './constants';
-import { fetchAllRecords } from './export-client';
+import { brainOf, fetchRemainingPages } from './export-client';
+import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
 import type { Fetcher } from './protocol-client';
 import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
 import { buildExportFiles } from './export-files';
@@ -41,11 +42,23 @@ export async function runExport({
   withMedia: boolean;
 }): Promise<Manifest> {
   await assertWritable({ directory, force });
-  const { records, counts } = await fetchAllRecords({ session, fetcher });
-  Object.values(ExportRecordKind).forEach((kind) =>
-    assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
-  );
-  const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ records }), counts, force });
-  if (withMedia) await downloadExportMedia({ session, fetcher, directory, records });
-  return manifest;
+  const partialPath = partialExportPathOf({ directory });
+  const pages = await readPartialPages({ path: partialPath });
+  const fetched = await fetchRemainingPages({
+    session,
+    fetcher,
+    pages,
+    onPage: (page) => appendPartialPage({ path: partialPath, page }),
+  });
+  try {
+    const { records, counts } = brainOf({ pages: fetched });
+    Object.values(ExportRecordKind).forEach((kind) =>
+      assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
+    );
+    const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ records }), counts, force });
+    if (withMedia) await downloadExportMedia({ session, fetcher, directory, records });
+    return manifest;
+  } finally {
+    await removePartialExport({ path: partialPath });
+  }
 }

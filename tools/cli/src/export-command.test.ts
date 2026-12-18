@@ -229,7 +229,7 @@ describe('akasha export', () => {
     await expect(
       runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: true }),
     ).rejects.toThrow();
-    expect(await readdir(workspace)).toEqual([]);
+    expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
   });
 
   it('fails with the server message when the tool answers an error', async () => {

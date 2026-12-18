@@ -49,7 +49,8 @@ When the server answers HTTP 429 the CLI waits for the `Retry-After` header when
 - The folder is written beside its destination and renamed into place, so a failed export leaves nothing half written.
 - Files are created with mode `600` and folders with `700`.
 - A non-empty destination is refused unless you pass `--force`, which replaces it.
-- The export fails when the records received do not match the totals the server announced.
+- The export reads the brain as it was at its first page: records written while it runs are left for the next export. It fails only when records are deleted while it runs, in which case run it again.
+- Each page received is kept in `<directory>.partial.jsonl` (mode `600`, plain text of your records). If the export stops partway, run the same command again and it resumes from the last page. The file is removed once every page is received; delete it by hand if you will not resume.
 
 ## Import
 

@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { callTool, toolContent, toolError } from './client';
 
 export type ExportedRecord = { record: ExportRecordKind } & Record<string, unknown>;
-export type ExportedPage = { records: ExportedRecord[]; nextCursor: string | null; counts: Record<string, number> | null };
+export type ExportedPage = { records: ExportedRecord[]; nextCursor: string | null; counts: Record<ExportRecordKind, number> | null };
 
 export async function exportPageOf({ token, cursor, limit }: { token: string; cursor?: string; limit?: number }): Promise<ExportedPage> {
   const response = await callTool({ token, name: Tool.ExportRecords, args: { cursor, limit } });

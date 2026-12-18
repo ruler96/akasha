@@ -26,11 +26,12 @@ export enum ExportFileName {
 export const MARKDOWN_EXTENSION = '.md';
 export const FILE_MODE = 0o600;
 export const DIRECTORY_MODE = 0o700;
-export const EXPORT_PAGE_LIMIT = 100;
+export const EXPORT_PAGE_LIMIT = 1000;
 export const SHORT_IDENTIFIER_LENGTH = 8;
 export const SLUG_MAX_LENGTH = 60;
 export const ISO_DATE_LENGTH = 10;
 export const TEMPORARY_DIRECTORY_PREFIX = '.akasha-export-';
+export const PARTIAL_EXPORT_SUFFIX = '.partial.jsonl';
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 export const EVENT_STREAM_TYPE = 'text/event-stream';
 export const EVENT_DATA_PREFIX = 'data: ';
