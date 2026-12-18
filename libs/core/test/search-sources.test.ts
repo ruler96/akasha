@@ -230,6 +230,22 @@ describe('search with every term inside one passage', () => {
 });
 
 describe('search with the passages of its first sources', () => {
+  it('keeps only the passages that hold every search term', async () => {
+    const apart = `The vendor was mentioned first${'\n'.repeat(1)}${'filler line. '.repeat(200)}\nThe renewal came much later`;
+    await seedSource({ sourceId: 'source-apart', title: 'apart', text: apart });
+    await seedSource({ sourceId: 'source-together', title: 'together', text: 'The vendor renewal was signed' });
+    const outcome = await search({ terms: ['vendor', 'renewal'] });
+    const withPassages = await searchWithPassages({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      terms: ['vendor', 'renewal'],
+      outcome,
+    });
+    const apartSource = withPassages.sources.find((source) => source.sourceId === 'source-apart');
+    const togetherSource = withPassages.sources.find((source) => source.sourceId === 'source-together');
+    expect(apartSource?.passages?.passages).toEqual([]);
+    expect(togetherSource?.passages?.passages.map((passage) => passage.text).join('')).toContain('The vendor renewal was signed');
+  });
   it('attaches the matching passages to the first two sources only', async () => {
     await seedSource({ sourceId: 'source-first', title: 'first', text: 'Kickoff notes\nThe vendor renewal was signed' });
     await seedSource({ sourceId: 'source-second', title: 'second', text: 'The vendor asked for a call' });
