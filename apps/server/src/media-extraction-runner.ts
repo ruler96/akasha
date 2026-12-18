@@ -23,6 +23,7 @@ import {
   PDF_MIME,
   queueMediaPreparationStatement,
   mediaJobStatusOf,
+  contentMimeOf,
   mediaKindOf,
   MediaJobStatus,
   nextMediaJobAttemptStatement,
@@ -308,13 +309,14 @@ async function runJob({
     });
     return;
   }
-  const kind = mediaKindOf({ mime: job.mime });
+  const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(bytes) });
+  const kind = mediaKindOf({ mime });
   try {
     const tiler = preparation === null ? null : mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId });
     const extracted = await extractWithTilesOf({
       extractor,
       tiler,
-      input: { bytes, mime: job.mime, kind, name: job.sha256 },
+      input: { bytes, mime, kind, name: job.sha256 },
     });
     await completeJob({ database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {

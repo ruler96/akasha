@@ -29,16 +29,20 @@ describe('sniffedMimeOf', () => {
 
 describe('contentMimeOf', () => {
   it('reads an HTML page declared as a JPEG as HTML', () => {
-    const mime = contentMimeOf({ declaredMime: 'image/jpeg', sniffedMime: 'text/html' });
+    const mime = contentMimeOf({ declaredMime: 'image/jpeg', bytes: bytesOf('<HTML><HEAD>') });
     expect(mime).toBe('text/html');
     expect(mediaKindOf({ mime })).toBe(MediaKind.Document);
   });
 
-  it('keeps the declared mime when the bytes are a real image of the declared kind', () => {
-    expect(contentMimeOf({ declaredMime: 'image/png', sniffedMime: 'image/png' })).toBe('image/png');
+  it('reads a WebP image declared as a JPEG as WebP', () => {
+    expect(contentMimeOf({ declaredMime: 'image/jpeg', bytes: WEBP_BYTES })).toBe('image/webp');
   });
 
   it('keeps the declared mime when the bytes are not recognised', () => {
-    expect(contentMimeOf({ declaredMime: 'image/jpeg', sniffedMime: null })).toBe('image/jpeg');
+    expect(contentMimeOf({ declaredMime: 'image/jpeg', bytes: bytesOf('plain words') })).toBe('image/jpeg');
+  });
+
+  it('keeps a declared text mime when the bytes look like a JPEG', () => {
+    expect(contentMimeOf({ declaredMime: 'text/plain', bytes: JPEG_BYTES })).toBe('text/plain');
   });
 });
