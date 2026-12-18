@@ -1,5 +1,13 @@
 import { open } from 'node:fs/promises';
-import { MEDIA_TYPE_CHECK_REASON_PREFIX, MEDIA_TYPE_CHECK_TOOL, MediaMime, SIGNATURE_READ_BYTES, VIDEO_MIME_PREFIX } from './constants';
+import {
+  MEDIA_TYPE_CHECK_REASON_PREFIX,
+  MEDIA_TYPE_CHECK_TOOL,
+  MediaMime,
+  SIGNATURE_READ_BYTES,
+  TRANSPORT_PACKET_BYTES,
+  TRANSPORT_PACKETS_CHECKED,
+  VIDEO_MIME_PREFIX,
+} from './constants';
 import { MediaToolFailedError } from './media-tool';
 
 export enum MediaFamily {
@@ -10,6 +18,7 @@ export enum MediaFamily {
   Tiff = 'tiff',
   Pdf = 'pdf',
   Mpeg = 'mpeg',
+  MpegVideo = 'mpeg_video',
   Wave = 'wave',
   IsoBase = 'iso_base',
   Matroska = 'matroska',
@@ -24,6 +33,9 @@ const TIFF_LITTLE_ENDIAN_MAGIC = Buffer.from('49492a00', 'hex');
 const TIFF_BIG_ENDIAN_MAGIC = Buffer.from('4d4d002a', 'hex');
 const MATROSKA_MAGIC = Buffer.from('1a45dfa3', 'hex');
 const ID3_MAGIC = Buffer.from('ID3', 'ascii');
+const MPEG_PROGRAM_PACK_MAGIC = Buffer.from('000001ba', 'hex');
+const MPEG_PROGRAM_SEQUENCE_MAGIC = Buffer.from('000001b3', 'hex');
+const TRANSPORT_SYNC_BYTE = 0x47;
 const MPEG_SYNC_FIRST_BYTE = 0xff;
 const MPEG_SYNC_SECOND_MASK = 0xe0;
 const RIFF_TAG = 'RIFF';
@@ -50,7 +62,7 @@ const FAMILIES_BY_MIME: Partial<Record<string, MediaFamily[]>> = {
   [MediaMime.Mp4Audio]: [MediaFamily.IsoBase],
 };
 
-const VIDEO_FAMILIES: MediaFamily[] = [MediaFamily.IsoBase, MediaFamily.Matroska, MediaFamily.Avi];
+const VIDEO_FAMILIES: MediaFamily[] = [MediaFamily.IsoBase, MediaFamily.Matroska, MediaFamily.Avi, MediaFamily.MpegVideo];
 
 function startsWithBytes({ header, magic }: { header: Buffer; magic: Buffer }): boolean {
   return header.subarray(0, magic.length).equals(magic);
@@ -78,6 +90,11 @@ function isMpegSync({ header }: { header: Buffer }): boolean {
   return header.readUInt8(0) === MPEG_SYNC_FIRST_BYTE && (header.readUInt8(1) & MPEG_SYNC_SECOND_MASK) === MPEG_SYNC_SECOND_MASK;
 }
 
+function isTransportStream({ header }: { header: Buffer }): boolean {
+  const packetStarts = Array.from({ length: TRANSPORT_PACKETS_CHECKED }, (_, index) => index * TRANSPORT_PACKET_BYTES);
+  return packetStarts.every((start) => header.length > start && header.readUInt8(start) === TRANSPORT_SYNC_BYTE);
+}
+
 export function familyOf({ header }: { header: Buffer }): MediaFamily {
   if (startsWithBytes({ header, magic: PNG_MAGIC })) return MediaFamily.Png;
   if (startsWithBytes({ header, magic: JPEG_MAGIC })) return MediaFamily.Jpeg;
@@ -89,6 +106,10 @@ export function familyOf({ header }: { header: Buffer }): MediaFamily {
   if (textAt({ header, start: 0, length: TAG_LENGTH }) === RIFF_TAG) return riffFamilyOf({ header });
   if (textAt({ header, start: FTYP_TAG_OFFSET, length: TAG_LENGTH }) === FTYP_TAG) return isoBaseFamilyOf({ header });
   if (startsWithBytes({ header, magic: ID3_MAGIC }) || isMpegSync({ header })) return MediaFamily.Mpeg;
+  if (startsWithBytes({ header, magic: MPEG_PROGRAM_PACK_MAGIC }) || startsWithBytes({ header, magic: MPEG_PROGRAM_SEQUENCE_MAGIC })) {
+    return MediaFamily.MpegVideo;
+  }
+  if (isTransportStream({ header })) return MediaFamily.MpegVideo;
   return MediaFamily.Unknown;
 }
 
