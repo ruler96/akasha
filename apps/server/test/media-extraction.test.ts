@@ -352,6 +352,9 @@ describe('media text extraction', () => {
     const attach = { attachments: [{ externalReference: 'long-note', sha256s: [fullText] }] };
     expect(toolError(await callTool({ token, name: Tool.AttachMedia, args: attach }))).toBeNull();
     expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
+    const { extractor } = echoExtractor();
+    await runSlice({ owner, extractor });
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
   });
 
   it('shows the extracted text in read_source with the origin media label', async () => {

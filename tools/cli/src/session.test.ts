@@ -11,6 +11,7 @@ import {
   originOfEnvironment,
   sessionFromEnvironment,
 } from './session';
+import type { Fetcher } from './protocol-client';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
@@ -143,6 +144,16 @@ describe('session', () => {
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
     await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow('akasha login');
     expect(server.requests.filter(({ path }) => path === '/mcp')).toEqual([]);
+  });
+
+  it('reports a token endpoint that is busy as a failure, not as an ended session', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const busy: Fetcher = async (input, init) =>
+      String(input).endsWith('/token') ? new Response('busy', { status: 503 }) : server.fetcher(input, init);
+    const failure = openSession({ lock, environment: {}, origin: ORIGIN, keychain: signedInKeychain(), fetcher: busy });
+    await expect(failure).rejects.toThrow('503');
+    await expect(failure).rejects.not.toThrow('akasha login');
   });
 
   it('says to sign in again when the server refuses the saved refresh token', async () => {
