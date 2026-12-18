@@ -17,17 +17,20 @@ import {
   SplitPhase,
   type SplitProgress,
   sourceByHashStatement,
+  sourceVerifiedStatement,
   splitParentStatement,
   splitProgressStatement,
   takeTextPartsOf,
   textPartTitleOf,
+  verifierDivergences,
   type DueMediaJob,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
-import type { ReadMedia } from './media-extraction-runner';
+import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
   MEDIA_DUPLICATE_PARTS_REASON,
+  MEDIA_PART_VERIFICATION_REASON,
   MEDIA_SOURCE_MISSING_REASON,
   MEDIA_SPLIT_COUNT_MISSING_REASON,
   MEDIA_SPLIT_WINDOW_EMPTY_REASON,
@@ -73,11 +76,13 @@ export async function runTextSplitStep({
   job,
   original,
   readMedia,
+  verify,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   original: SourceTextRow;
   readMedia: ReadMedia;
+  verify: MediaVerifier;
 }): Promise<SplitOutcome> {
   const parent = await database.first<SplitParent>(splitParentStatement({ sourceId: job.sourceId }));
   if (parent === null) throw new Error(MEDIA_SOURCE_MISSING_REASON);
@@ -129,11 +134,19 @@ export async function runTextSplitStep({
         ? false
         : (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
       if (isBatchDuplicate || isStoredDuplicate) return { ...previous, duplicates: previous.duplicates + 1 };
+      const decision = await verify({ text: part });
+      if (decision === null) throw new Error(MEDIA_PART_VERIFICATION_REASON);
       const partIndex = progress.partsDone + index + 1;
       const partId = crypto.randomUUID();
       const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
       const assessment = assessIntake({ text: part, title, domain: original.domain, proposedSensitivity: original.sensitivity });
       const isRaised = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(original.sensitivity);
+      const divergences = [
+        ...new Set([
+          ...(isRaised ? [Divergence.HigherSensitivity] : []),
+          ...verifierDivergences({ decision, domain: original.domain, sensitivity: original.sensitivity }),
+        ]),
+      ];
       return {
         hashes: [...previous.hashes, contentHash],
         duplicates: previous.duplicates,
@@ -152,12 +165,13 @@ export async function runTextSplitStep({
             occurredAt: parent.occurredAt,
             url: parent.url,
             intakeModel: parent.intakeModel,
-            injectionSuspected: assessment.injectionSuspected,
-            divergences: isRaised ? [Divergence.HigherSensitivity] : [],
+            injectionSuspected: assessment.injectionSuspected || decision.injection,
+            divergences,
             originalDate: parent.originalDate,
             externalReference: null,
           }),
           partLinkStatement({ partId, parentId: job.sourceId, partIndex }),
+          sourceVerifiedStatement({ sourceId: partId, at }),
         ],
       };
     },

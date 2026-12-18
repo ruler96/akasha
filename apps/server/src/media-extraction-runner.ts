@@ -283,7 +283,17 @@ async function rescheduleForQuota({ database, job, error }: { database: SqlDatab
   );
 }
 
-async function runSplitJob({ database, job, readMedia }: { database: SqlDatabase; job: DueMediaJob; readMedia: ReadMedia }): Promise<void> {
+async function runSplitJob({
+  database,
+  job,
+  readMedia,
+  verify,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  readMedia: ReadMedia;
+  verify: MediaVerifier;
+}): Promise<void> {
   const original = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (original === null) {
     await finishJob({
@@ -297,7 +307,7 @@ async function runSplitJob({ database, job, readMedia }: { database: SqlDatabase
     return;
   }
   try {
-    const outcome = await runTextSplitStep({ database, job, original, readMedia });
+    const outcome = await runTextSplitStep({ database, job, original, readMedia, verify });
     if (outcome === SplitOutcome.Missing) {
       await finishJob({
         database,
@@ -341,7 +351,7 @@ async function runJob({
     return;
   }
   if (mediaKindOf({ mime: job.mime }) === MediaKind.Text && job.size > TEXT_MAX_LENGTH) {
-    await runSplitJob({ database, job, readMedia });
+    await runSplitJob({ database, job, readMedia, verify });
     return;
   }
   const bytes = await readMedia({ sha256: job.sha256, range: null });
