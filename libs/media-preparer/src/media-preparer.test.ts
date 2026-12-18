@@ -119,7 +119,7 @@ function videoAnswer({ audio, duration }: { audio: string; duration: string }): 
   return (invocation) => {
     if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) && invocation.args.includes(VIDEO_STREAM_SELECTOR)) return { output: HAS_VIDEO };
     if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY })) return { output: audio };
-    if (isProbe({ invocation, entry: 'format=duration' })) return { output: duration };
+    if (isProbe({ invocation, entry: VIDEO_DURATION_PROBE_ENTRY })) return { output: duration };
     if (invocation.args.includes('-vn')) return { files: SPEECH_FILES };
     return { files: [basename(String(invocation.args.at(-1)))] };
   };
