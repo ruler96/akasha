@@ -9,6 +9,7 @@ import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
 import type { Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressState } from './progress';
 import type { ExportedRecord } from './records';
 import { sessionFromEnvironment } from './session';
 
@@ -278,6 +279,31 @@ describe('akasha export', () => {
       }),
     ).rejects.toThrow();
     expect(await readFile(victim, 'utf8')).toBe('');
+  });
+
+  it('reports the records so far over the announced total while it pages', async () => {
+    const updates: ProgressState[] = [];
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({}).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: { update: (state) => updates.push(state) },
+    });
+    expect(updates.at(-1)).toMatchObject({ done: FAKE_RECORDS.length, total: FAKE_RECORDS.length, unit: ProgressUnit.Records });
+  });
+
+  it('stops at the first page that receives more records of a kind than the server announced', async () => {
+    const announced = FAKE_RECORDS;
+    const records = [...FAKE_RECORDS.slice(0, 2), ...FAKE_RECORDS.slice(0, 1), ...FAKE_RECORDS.slice(2)];
+    const server = createFakeServer({ records, announced });
+    await expect(
+      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false, resume: false }),
+    ).rejects.toThrow('more records of a kind than the server announced');
+    expect(server.requests).toHaveLength(1);
+    expect(await readdir(workspace)).toEqual([]);
   });
 
   it('refuses a box slug that would leave the export directory before writing anything', async () => {
