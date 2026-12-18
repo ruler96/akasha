@@ -28,6 +28,7 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Scopes and relationships](scopes-and-relationships/spec.md) | Boxes and relationships inside one owner: `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, relationship review and grants with a box set | Shipped 2026-12-17 |
 | [Recall eval](recall-eval/spec.md) | `recall-eval`: gold mapping, model-free search recall, a tracing proxy and the failure classifier | Building |
 | [CLI in bare containers](cli-docker-matrix/spec.md) | `pnpm --filter @akasha/cli test:docker`: the CLI in bare Linux, Alpine and Ubuntu containers against a fake server, and the fixes it found | In review |
+| [Search memory bounded](search-memory-bounded/spec.md) | The vector leg scans chunks in pages and degrades to the lexical sources, never a 500 | Building |
 | [CLI for a returning user](cli-returning-user/spec.md) | the CLI after a long gap: session refresh under concurrency, verify backoff, `--help`, basename-only report lines, awaiting-attachment count | Building |
 | [Query-guided reading](query-guided-reading/spec.md) | `read_source` with a query, `read_sources` and passage-level search, from the reading failures of the traced run | Building |
 | [Owner deletion](owner-deletion/spec.md) | `delete:owner`: an operator removes a suspended owner's brain, objects, containers, OAuth keys and directory rows, resumable and audited | In review |
@@ -37,6 +38,7 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Source reading](source-reading/spec.md) | `read_source`, search grouped by source with titles and a prefix fallback | Building |
 | [Restricted intake and move](restricted-intake-and-move/spec.md) | Restricted boxes accept raised content and the owner moves sources between boxes | Building |
 | [Media text extraction](media-extraction/spec.md) | Durable jobs that extract text from screenshots, scanned PDFs, video, audio and long text so every input is searchable | In review |
+| [Vision failures](fix-vision-failures/spec.md) | Dense images read in overlapping bands when one answer is cut, provider internal errors retried with jitter, and `akasha extraction --retry-failed` | In review |
 | [Export of a live brain](export-live-writes/spec.md) | `akasha export` and `export_records` stay consistent while the brain is written to, page in 1000 records and resume after a failed page | In review |
 | [Hybrid enrichment](hybrid-enrichment/spec.md) | Imports wait in the enrichment queue, reads hint the client AI to classify what they read, `brief` falls back to sources, and the owner's `all` needs a passkey and says every box | Building |
 | [CLI progress every 5 seconds](cli-progress/spec.md) | Every long CLI command writes a progress line to stderr at least every 5 seconds; export stops at the first page with an excess record | In review |

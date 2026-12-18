@@ -1,4 +1,4 @@
-# 0026. Hybrid enrichment: imports wait in the queue, reads hint the client AI to classify what it reads, and an owner connection can reach every box after a passkey
+# 0028. Hybrid enrichment: imports wait in the queue, reads hint the client AI to classify what it reads, and an owner connection can reach every box after a passkey
 
 - Status: Accepted; amends [ADR 0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md) for the owner's `all` answer and the protocol text
 - Date: 2026-12-18

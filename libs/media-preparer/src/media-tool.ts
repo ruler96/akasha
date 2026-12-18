@@ -1,11 +1,10 @@
 import { isMissingFile } from './file-errors';
 import type { CommandResult, CommandRunner } from './command-runner';
-import { SUCCESS_STATUS } from './constants';
+import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from './constants';
 
 export enum MediaTool {
   Ffmpeg = 'ffmpeg',
   Ffprobe = 'ffprobe',
-  Pdftotext = 'pdftotext',
   Pdftoppm = 'pdftoppm',
   Sips = 'sips',
   Magick = 'magick',
@@ -21,7 +20,6 @@ const IMAGEMAGICK_HINT =
 const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Ffmpeg]: FFMPEG_HINT,
   [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
-  [MediaTool.Pdftotext]: POPPLER_HINT,
   [MediaTool.Pdftoppm]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
@@ -44,6 +42,34 @@ export class MediaToolFailedError extends Error {
   }
 }
 
+const BRACKETED_PREFIX_PATTERN = /\[[^\]]*\]\s*/g;
+
+const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/g;
+
+function sanitizedLineOf({ line }: { line: string }): string {
+  const withoutPrefix = line.replace(BRACKETED_PREFIX_PATTERN, '').replace(CONTROL_CHARACTER_PATTERN, '');
+  return withoutPrefix
+    .split(' ')
+    .filter((token) => !token.includes('/') && !token.includes('\\'))
+    .join(' ')
+    .trim();
+}
+
+function diagnosticOf({ errorOutput }: { errorOutput: string }): string {
+  const lines = errorOutput
+    .split('\n')
+    .map((line) => sanitizedLineOf({ line }))
+    .filter((line) => line !== '');
+  return lines.slice(-MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT).join('; ').slice(0, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS);
+}
+
+function failureReasonOf({ status, errorOutput }: { status: number; errorOutput: string }): string {
+  const exitReason = `exited with status ${status}`;
+  const diagnostic = diagnosticOf({ errorOutput });
+  if (diagnostic === '') return exitReason;
+  return `${exitReason}: ${diagnostic}`;
+}
+
 export async function invoke({
   run,
   tool,
@@ -60,7 +86,7 @@ export async function invoke({
     throw error;
   });
   if (result.status !== SUCCESS_STATUS) {
-    throw new MediaToolFailedError({ tool, label, reason: `exited with status ${result.status}` });
+    throw new MediaToolFailedError({ tool, label, reason: failureReasonOf({ status: result.status, errorOutput: result.errorOutput }) });
   }
   return result;
 }

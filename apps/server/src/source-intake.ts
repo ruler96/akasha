@@ -58,9 +58,17 @@ export async function chooseBox({ context, slug }: { context: RoleContext; slug:
   return { box, message: null };
 }
 
-function fittingBoxOf({ box, sensitivity, boxes }: { box: BoxRecord; sensitivity: Sensitivity; boxes: BoxRecord[] }): BoxRecord | null {
+export function fittingBoxOf({
+  domain,
+  sensitivity,
+  boxes,
+}: {
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxes: BoxRecord[];
+}): BoxRecord | null {
   const fitting = boxes.find((candidate) => {
-    const isFitting = candidate.domain === box.domain && candidate.sensitivity === sensitivity;
+    const isFitting = candidate.domain === domain && candidate.sensitivity === sensitivity;
     return isFitting && candidate.restricted === DATABASE_FALSE && candidate.archivedAt === null;
   });
   if (fitting === undefined) return null;
@@ -111,7 +119,7 @@ export async function ingestSource({
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
   if (isRejectedByFloor) {
     const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
-    const fitting = fittingBoxOf({ box, sensitivity: assessment.sensitivity, boxes });
+    const fitting = fittingBoxOf({ domain, sensitivity: assessment.sensitivity, boxes });
     return {
       status: IntakeStatus.Rejected,
       message: fittingBoxMessage({ box, sensitivity: assessment.sensitivity, fitting }),

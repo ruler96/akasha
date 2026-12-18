@@ -50,7 +50,7 @@ function failed({ reason, suggestedBox = null }: { reason: string; suggestedBox?
   return { outcome: ImportOutcome.Error, sourceId: null, reason, suggestedBox };
 }
 
-// NB ADR 0026: an import with nothing to classify stays in the enrichment queue; only a classification that carries content completes it.
+// NB ADR 0028: an import with nothing to classify stays in the enrichment queue; only a classification that carries content completes it.
 function carriesClassification({ item }: { item: ImportItem }): boolean {
   return [item.people, item.facts, item.dates, item.commitments, item.relationships].some((list) => list.length > 0);
 }

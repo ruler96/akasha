@@ -298,10 +298,12 @@ async function poll({
   }
   if (status.status === PreparationContainerStatus.Failed) {
     if (status.reason === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
+    await environment.port.cleanup({ instance }).catch(() => undefined);
     await failPermanently({ database, row, attempts: row.attempts + 1, reason: status.reason });
     return;
   }
   if (status.renditions.length === 0) {
+    await environment.port.cleanup({ instance }).catch(() => undefined);
     await failPermanently({ database, row, attempts: row.attempts + 1, reason: MEDIA_PREPARATION_EMPTY_REASON });
     return;
   }

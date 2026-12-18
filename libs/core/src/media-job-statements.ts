@@ -1,6 +1,7 @@
-import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_SHA256_LENGTH } from './constants';
+import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_RETRY_FAILED_MAX_JOBS, MEDIA_SHA256_LENGTH } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
+import { MediaPreparationStatus } from './media-preparation';
 import type { SqlParameter, SqlStatement } from './sql-database';
 
 export type LinkableMedia = { sha256: string; mime: string; size: number };
@@ -69,12 +70,12 @@ export function mediaJobCountsStatement(): SqlStatement {
   return { sql: 'SELECT status AS status, COUNT(*) AS count FROM media_jobs GROUP BY status', params: [] };
 }
 
-export function attentionMediaJobsStatement({ statuses }: { statuses: MediaJobStatus[] }): SqlStatement {
+export function attentionMediaJobsStatement({ statuses, offset }: { statuses: MediaJobStatus[]; offset: number }): SqlStatement {
   return {
     sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, j.status AS status, j.last_error AS reason
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
-      WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.updated_at DESC LIMIT ?`,
-    params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT],
+      WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.updated_at DESC, j.source_id, j.sha256 LIMIT ? OFFSET ?`,
+    params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT, offset],
   };
 }
 
@@ -186,5 +187,29 @@ export function retryMediaJobStatement({
   return {
     sql: 'UPDATE media_jobs SET attempts = ?, next_attempt_at = ?, last_error = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
     params: [attempts, nextAttemptAt, reason, at, sourceId, sha256],
+  };
+}
+
+const FAILED_JOB_KEYS_CAPPED = `SELECT source_id, sha256 FROM media_jobs WHERE status = ? ORDER BY updated_at, source_id, sha256 LIMIT ?`;
+
+export function retryableFailedMediaJobCountStatement(): SqlStatement {
+  return {
+    sql: `SELECT COUNT(*) AS count FROM (${FAILED_JOB_KEYS_CAPPED})`,
+    params: [MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
+  };
+}
+
+export function retryFailedMediaPreparationsStatement({ at }: { at: string }): SqlStatement {
+  return {
+    sql: `UPDATE media_preparations SET status = ?, attempts = 0, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
+      WHERE status = ? AND original_sha256 IN (SELECT sha256 FROM (${FAILED_JOB_KEYS_CAPPED}))`,
+    params: [MediaPreparationStatus.Pending, at, at, MediaPreparationStatus.Failed, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
+  };
+}
+
+export function retryFailedMediaJobsStatement({ at }: { at: string }): SqlStatement {
+  return {
+    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
+    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }

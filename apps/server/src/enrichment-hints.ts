@@ -1,7 +1,7 @@
 import { roleQueuedSourcesStatement, Tool, type GrantScope, type SqlDatabase } from '@akasha/core';
 import { ENRICHMENT_HINT_MAX_COUNT } from './harness-constants';
 
-// NB ADR 0026: a read names at most ENRICHMENT_HINT_MAX_COUNT queued sources, only those in the connection's scope, so a hint never reveals a box the connection cannot reach.
+// NB ADR 0028: a read names at most ENRICHMENT_HINT_MAX_COUNT queued sources, only those in the connection's scope, so a hint never reveals a box the connection cannot reach.
 export function enrichmentHintOf({ itemId }: { itemId: string }): string {
   return `enrichment: pending, call ${Tool.SubmitEnrichment} for itemId ${itemId}`;
 }

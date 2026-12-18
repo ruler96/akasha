@@ -22,6 +22,7 @@ One section per area, rows in date order.
 | 2026-12-16 | Durable Object SQLite fails a six-term UNION with "too many terms in compound SELECT" | [2026-12-16-durable-object-sqlite-limits-a-compound-select-to-five-terms.md](2026-12-16-durable-object-sqlite-limits-a-compound-select-to-five-terms.md) | 2026-12-16 |
 | 2026-12-17 | A stub passed over Durable Object RPC is disposed when the call returns, so a streamed response outlives it | [2026-12-17-a-stub-passed-over-durable-object-rpc-is-disposed-when-the-call-returns.md](2026-12-17-a-stub-passed-over-durable-object-rpc-is-disposed-when-the-call-returns.md) | 2026-12-17 |
 | 2026-12-18 | Durable Object storage.deleteAll keeps a scheduled alarm, and the instance keeps running with no schema | [2026-12-18-durable-object-delete-all-keeps-the-alarm-and-drops-the-schema.md](2026-12-18-durable-object-delete-all-keeps-the-alarm-and-drops-the-schema.md) | 2026-12-18 |
+| 2026-12-18 | A cut vision answer and a provider internal error were classified wrong: the first retried the same call, the second was not transient | [2026-12-18-a-cut-vision-answer-and-a-provider-internal-error-were-classified-wrong.md](2026-12-18-a-cut-vision-answer-and-a-provider-internal-error-were-classified-wrong.md) | 2026-12-18 |
 
 ### testing
 

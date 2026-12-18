@@ -3,7 +3,7 @@
 **Status:** Building
 **Tier:** 🔴 (owner isolation and the owner's box answer are touched; sensitive PR)
 **Owner approval:** approved 2026-12-18 (the owner's decision: "hybrid: if the person uses an AI, it extracts as it goes")
-**ADRs:** [0026](../../adr/0026-hybrid-enrichment-imports-queue-and-reads-hint-the-client.md)
+**ADRs:** [0028](../../adr/0028-hybrid-enrichment-imports-queue-and-reads-hint-the-client.md)
 **Not changing:** the intake of `remember` and `import_sources`, the proposed-fact review, the box selection storage and the approval page
 
 ## Problem
@@ -50,7 +50,7 @@ After the owner's first real import, about 2,466 sources had no facts in any box
 
 | Question | Options | Owner's answer | Date       |
 | -------- | ------- | -------------- | ---------- |
-| Which order serves the queue? | oldest-first, newest-first | oldest-first, justified in ADR 0026 (existing contract; relevance comes from hints) | 2026-12-18 |
+| Which order serves the queue? | oldest-first, newest-first | oldest-first, justified in ADR 0028 (existing contract; relevance comes from hints) | 2026-12-18 |
 | Owner `all` without a passkey? | keep, passkey once | passkey once, with the owner text in the option | 2026-12-18 |
 
 ## Test strategy summary
