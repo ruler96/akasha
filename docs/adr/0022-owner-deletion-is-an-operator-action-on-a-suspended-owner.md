@@ -43,7 +43,8 @@ Wrangler's CLI reaches D1, KV and R2, but it cannot reach a Durable Object's sto
 - The in-memory vector cache of the brain is cleared on the erase; a Durable Object instance that was already evicted is rebuilt from empty storage.
 - A refresh made by the OAuth library during the run could recreate a grant key after the KV step. Such a key is inert: every MCP and media call needs the owner row, which is gone by then, and the key expires on its own TTL. The runbook lists the owner's OAuth keys after the run and reports any left.
 - The deletion does not reach backups that Cloudflare keeps for Durable Object storage, R2 and D1 under their own retention, nor multipart uploads that were started and never completed, which R2 does not list. The runbook says so to the owner before the run.
-- A write admitted before suspension can land after the brain erase; the run checks the brain again before the owner row goes, and fails (leaving its audit row unfinished) if a source is there, so a rerun erases it.
+- A write admitted before suspension can land after the brain erase. The run checks the brain again before the owner row goes and fails if a source is there, but a write that lands between that check and the owner row delete is not caught; the runbook asks for a five-minute wait after suspending to make that window practically empty. A retired flag on every brain write path would close it; that is the next step if the window matters.
+- If the process stops after the owner row is deleted and before the audit row is finished, the owner is gone and the audit row keeps no `finished_at`; every other store was already emptied at that point.
 
 ## Evidence
 

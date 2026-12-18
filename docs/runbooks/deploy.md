@@ -67,6 +67,7 @@ Only for an owner who asked to be removed. Deleting does not erase copies Cloudf
 1. Suspend the owner: `wrangler d1 execute DIRECTORY --remote --env production --command "UPDATE owners SET suspended_at = datetime('now') WHERE id = '<ownerId>'"`.
    Expected: `SELECT suspended_at FROM owners WHERE id = '<ownerId>'` returns a timestamp.
    If it fails: `no such table` means the migrations are not applied; run `pnpm --filter @akasha/server migrate:remote`.
+   Wait at least five minutes after suspending, so requests admitted before the suspension have finished, before step 5.
 2. Set the operator secret once per deployment: `wrangler secret put OPERATOR_TOKEN --env production`, and type the value yourself. Keep it out of files, logs and commits.
    Expected: `Success! Uploaded secret OPERATOR_TOKEN`.
    If it fails: the route answers 404 to everything until the secret exists; run the command again with Cloudflare access.

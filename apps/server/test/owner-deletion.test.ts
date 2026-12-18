@@ -179,7 +179,7 @@ describe('owner deletion plan', () => {
     expect(JSON.parse(String(audit?.removed))).toEqual(planned.counts);
   });
 
-  it('leaves its audit row unfinished when a step fails, and a run after that finishes it', async () => {
+  it('leaves the audit row of an interrupted run unfinished, and writes a finished row for the run after it', async () => {
     const owner = await suspendedStockOwner();
     const interruptedEnv = {
       ...env,
