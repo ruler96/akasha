@@ -1,5 +1,11 @@
 import type { GrantScope } from './boxes';
-import { EMBEDDING_BATCH_SIZE, SOURCE_BACKFILL_SOURCES_PER_ALARM } from './constants';
+import {
+  EMBEDDING_BATCH_SIZE,
+  QUERY_DIACRITICS_PATTERN,
+  QUERY_SEPARATOR_PATTERN,
+  QUERY_VECTOR_CACHE_CAPACITY,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
+} from './constants';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeVector, encodeVector, normalizedVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
@@ -25,10 +31,50 @@ export type ChunkMatrix = {
   slotByRowId: Map<number, ChunkSlot>;
 };
 
-export type ChunkMatrixCache = { matrix: ChunkMatrix | null };
+export type SourceVectorCache = {
+  matrix: ChunkMatrix | null;
+  queryVectors: Map<string, number[]>;
+  queryCapacity: number;
+};
 
-export function createChunkMatrixCache(): ChunkMatrixCache {
-  return { matrix: null };
+export function createSourceVectorCache({
+  queryCapacity = QUERY_VECTOR_CACHE_CAPACITY,
+}: { queryCapacity?: number } = {}): SourceVectorCache {
+  return { matrix: null, queryVectors: new Map(), queryCapacity };
+}
+
+export function normalizedQueryOf({ query }: { query: string }): string {
+  return query
+    .normalize('NFD')
+    .replace(QUERY_DIACRITICS_PATTERN, '')
+    .toLowerCase()
+    .split(QUERY_SEPARATOR_PATTERN)
+    .filter((word) => word.length > 0)
+    .join(' ');
+}
+
+async function queryVectorOf({
+  embedder,
+  cache,
+  query,
+}: {
+  embedder: Embedder;
+  cache: SourceVectorCache;
+  query: string;
+}): Promise<number[]> {
+  const key = normalizedQueryOf({ query });
+  const known = cache.queryVectors.get(key);
+  if (known !== undefined) {
+    cache.queryVectors.delete(key);
+    cache.queryVectors.set(key, known);
+    return known;
+  }
+  const [vector] = await embedder.embed({ texts: [query] });
+  if (vector === undefined) throw new Error('Embedder answered no query vector');
+  cache.queryVectors.set(key, vector);
+  const [oldestKey] = cache.queryVectors.keys();
+  if (cache.queryVectors.size > cache.queryCapacity && oldestKey !== undefined) cache.queryVectors.delete(oldestKey);
+  return vector;
 }
 
 function unembeddedSourcesStatement({ limit }: { limit: number }): SqlStatement {
@@ -101,7 +147,7 @@ async function matrixOf({
   model,
 }: {
   database: SqlDatabase;
-  cache: ChunkMatrixCache;
+  cache: SourceVectorCache;
   model: string;
 }): Promise<ChunkMatrix> {
   const fingerprint = fingerprintOf({
@@ -181,10 +227,9 @@ export async function vectorSourceIds({
   embedder: Embedder;
   query: string;
   limit: number;
-  cache: ChunkMatrixCache;
+  cache: SourceVectorCache;
 }): Promise<string[]> {
-  const [queryVector] = await embedder.embed({ texts: [query] });
-  if (queryVector === undefined) throw new Error('Embedder answered no query vector');
+  const queryVector = await queryVectorOf({ embedder, cache, query });
   const matrix = await matrixOf({ database, cache, model: embedder.model });
   const unitQuery = normalizedVector({ vector: queryVector });
   const hasStoredVectors = matrix.slotByRowId.size > 0;

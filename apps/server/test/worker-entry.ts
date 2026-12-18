@@ -1,4 +1,6 @@
+import type { Embedder } from '@akasha/core';
 import { BrainStore as ProductionBrainStore, type MediaAlarmDependencies } from '../src/brain-store';
+import { HASHING_EMBEDDER } from './hashing-embedder';
 
 export * from '../src/index';
 export { default } from '../src/index';
@@ -12,5 +14,9 @@ export function armMediaAlarm({ dependencies }: { dependencies: MediaAlarmDepend
 export class BrainStore extends ProductionBrainStore {
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
     return armedDependencies;
+  }
+
+  protected sourceEmbedder(): Embedder {
+    return HASHING_EMBEDDER;
   }
 }

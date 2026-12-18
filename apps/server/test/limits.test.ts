@@ -87,7 +87,7 @@ describe('limits on tool arguments', () => {
   it('accepts twenty search terms of a hundred characters and refuses more of either', async () => {
     const token = await mentorToken();
     const terms = Array.from({ length: TERMS_MAX_COUNT }, () => 'a'.repeat(TERM_MAX_LENGTH));
-    expect(sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms } })) })).toEqual([]);
+    expect(toolError(await callTool({ token, name: Tool.Search, args: { terms } }))).toBeNull();
     const tooMany = await callTool({ token, name: Tool.Search, args: { terms: [...terms, 'extra'] } });
     const tooLong = await callTool({ token, name: Tool.Search, args: { terms: ['a'.repeat(TERM_MAX_LENGTH + 1)] } });
     expect(validationFailed(tooMany)).toBe(true);

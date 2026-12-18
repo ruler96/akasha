@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
+  backfillSourceVectors,
   CommitmentStatus,
+  type Embedder,
   Domain,
   EntityKind,
   FactStatus,
@@ -16,6 +18,7 @@ import {
 } from '@akasha/core';
 import { todayIsoDate } from '../src/time';
 import { defaultBoxIdOf } from './default-boxes';
+import { HASHING_EMBEDDER } from './hashing-embedder';
 
 const SEED_INSTANT = '2026-12-01T00:00:00.000Z';
 const SEED_MODEL = 'seed';
@@ -288,4 +291,10 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
     }),
   );
   await database.transaction([...entityStatements(), ...sourceStatements, ...factStatements(), ...commitmentStatements()]);
+  await embedEverySource({ database, embedder: HASHING_EMBEDDER });
+}
+
+export async function embedEverySource({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<void> {
+  const embeddedCount = await backfillSourceVectors({ database, embedder });
+  if (embeddedCount > 0) await embedEverySource({ database, embedder });
 }

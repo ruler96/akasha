@@ -217,7 +217,7 @@ describe('owner writes within scope', () => {
     const forgotten = toolContent(await callTool({ token, name: Tool.Forget, args: { sourceId: SOURCES.rafaelWork.id } }));
     expect(forgotten).toEqual({ sourceId: SOURCES.rafaelWork.id, forgotten: true });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['Mapa'] } })) });
-    expect(found).toEqual([]);
+    expect(found.map((source) => source.sourceId)).not.toContain(SOURCES.rafaelWork.id);
     const sources = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE id = ?', [SOURCES.rafaelWork.id]);
     expect(sources).toEqual([{ total: 0 }]);
     const commitments = await queryDatabase('SELECT COUNT(*) AS total FROM commitments WHERE source_id = ?', [SOURCES.rafaelWork.id]);

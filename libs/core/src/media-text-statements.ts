@@ -1,7 +1,7 @@
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
 import { AuditedTable, Divergence } from './graph-enums';
-import { excerptStatements } from './graph-writes';
+import { excerptStatements, staleChunksStatement } from './graph-writes';
 import { assessIntake, openBoxFloorHoldReason } from './intake-floor';
 import type { JevDecision } from './jev';
 import { MediaExtractionAction } from './media-extraction';
@@ -75,7 +75,7 @@ export function extractedTextStatements({
     sensitivity: current.sensitivity,
     boxId: current.boxId,
   });
-  return [textStatement, ...indexStatements];
+  return [textStatement, staleChunksStatement({ sourceId: current.sourceId }), ...indexStatements];
 }
 
 function assessExtracted({ current, extracted }: { current: SourceTextRow; extracted: string }): ExtractedAssessment {

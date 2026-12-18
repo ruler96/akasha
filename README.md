@@ -27,11 +27,10 @@
 
 | Benchmark | akasha | Raw files + `grep` | [ai-memory](https://github.com/akitaonrails/ai-memory) |
 |---|---|---|---|
-| Recall, 60 questions on a real archive (max 120) | **109** | 107 | 102 |
-| Recall, 20 held-out questions (max 40) | 31 | **34** | 33 |
-| Hallucinations in 80 answers | **2** | 4 | 3 |
-| Questions from restricted boxes (mean, max 2) | **1.87** | 1.74 | 1.61 |
-| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 | 13 / 13 |
+| Recall, 100 questions on a real archive (max 200) | 176 | **177** | 166 |
+| Hallucinations in 100 answers | **1** | 3 | **1** |
+| Questions from restricted boxes (mean, max 2) | 1.72 | **1.74** | 1.60 |
+| Tool calls per question | **3.4** | 4.5 | 4.3 |
 
 | Classifier, 26 labelled items in Portuguese | Dangerous errors | US$ per 1k |
 |---|---|---|
@@ -39,7 +38,7 @@
 | Best hosted LLM (GLM 5.3 Flash) | **0** | 0.12 |
 | Claude Haiku 5.5 | 3 | 0.37 |
 
-One blind judge, three arms, the same corpus and model (Claude Sonnet). Judge variance is about ±2 points, so the recall rows are parity with the raw archive. Details: [recall](docs/recall-benchmark.md) · [classifier](docs/benchmarks.md).
+One blind judge scored all answers together, under shuffled labels, on the same corpus and model (Claude Sonnet). Judge variance is about ±2 points, so akasha and the raw archive are at parity. Details: [recall](docs/recall-benchmark.md) · [classifier](docs/benchmarks.md).
 
 ## 🌌 Why "akasha"
 
@@ -123,20 +122,17 @@ Ready-to-paste instructions for a Claude Project and a Grok routine: [connect yo
 
 ### 🧠 Recall on a real archive
 
-We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 80 questions about that person's life. One AI read the raw files with `grep`. One used only akasha. One used [ai-memory](https://github.com/akitaonrails/ai-memory) loaded with the same texts, set up the way its README recommends. A blind judge saw the three answers under shuffled labels and scored each from 0 to 2.
+We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 100 questions about that person's life. One AI read the raw files with `grep`. One used only akasha, with hybrid search: keyword matching plus a vector leg over the full text, embedded on Workers AI. One used [ai-memory](https://github.com/akitaonrails/ai-memory) loaded with the same texts. A blind judge saw the answers under shuffled labels and scored each from 0 to 2, out of 200.
 
-| | Raw files + grep | ai-memory | akasha |
+| | Raw files + grep | ai-memory | akasha (hybrid) |
 |---|---|---|---|
-| Score, 60 questions | 107 / 120 | 102 / 120 | **109 / 120** |
-| Score, 20 held-out questions | **34 / 40** | 33 / 40 | 31 / 40 |
-| Hallucinations (80 answers) | 4 | 3 | **2** |
-| People and relationships (mean) | 1.8 | 1.6 | **1.9** |
-| Change over time (mean) | **1.7** | 1.5 | **1.7** |
-| Synthesis across files (mean) | **1.7** | 1.5 | **1.7** |
-| Questions from restricted boxes (mean) | 1.74 | 1.61 | **1.87** |
-| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 | 13 / 13 |
+| Score, 100 questions (max 200) | **177** | 166 | 176 |
+| Hallucinations (100 answers) | 3 | **1** | **1** |
+| Questions from restricted boxes (mean, max 2) | **1.74** | 1.60 | 1.72 |
+| Tool calls per question | 4.5 | 4.3 | **3.4** |
 
-akasha matches a full local copy of the archive, leads on people and on restricted boxes, and answers from any MCP client, with boxes, roles and passkey-locked restricted areas. The held-out set is where it still trails, mostly on reading: the agent opens fewer sources than the question needs. We got here by tracing every call and classifying every miss. Query-guided reading took akasha from 106 to 111 against the same judge. [Method, history and caveats](docs/recall-benchmark.md).
+akasha is at parity with the raw archive, within the judge's ±2 points, and ahead of the previous akasha build, which scored 165. Search now finds the right source for a question more often: on 80 questions with known gold sources, recall@20 rose from 74.7% to 85.2% and MRR from 0.50 to 0.65. Search is slower than the other arms per call: in the round 6 trace, a search took a median of 306 ms and a p95 of 1,021 ms end to end in local dev, mostly the remote embedding of the question. The ranking itself takes 8 ms at the median. ai-memory took 123 ms per call. The arms' answers come from earlier fresh runs; they were judged together with the hybrid answers, blind. [Method, history and caveats](docs/recall-benchmark.md).
+
 
 ### 🏷️ Classifier
 

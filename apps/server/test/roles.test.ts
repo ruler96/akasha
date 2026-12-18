@@ -19,7 +19,7 @@ type PendingItem = { itemId: string };
 describe('scope per role at query time', () => {
   it('mentor does not read a fact from a secret legal source', async () => {
     const result = await callAs({ role: AgentRole.Mentor, name: Tool.Search, args: { terms: ['lawyer'] } });
-    expect(sourcesOf({ content: result })).toEqual([]);
+    expect(sourcesOf({ content: result }).map((source) => source.sourceId)).not.toContain(SOURCES.carlaLegal.id);
   });
 
   it('legal reads the secret fact of its own domain', async () => {
@@ -110,7 +110,7 @@ describe('scope per role at query time', () => {
 
   it('content role sees no source of the seed', async () => {
     const result = await callAs({ role: AgentRole.Content, name: Tool.Search, args: { terms: ['Rafael'] } });
-    expect(sourcesOf({ content: result })).toEqual([]);
+    expect(sourcesOf({ content: result }).map((source) => source.sourceId)).not.toContain(SOURCES.rafaelWork.id);
   });
 
   it('mentor cannot forget a secret legal source', async () => {

@@ -85,6 +85,7 @@ describe('brain schema inside the Durable Object', () => {
 const VERSION_BEFORE_BOXES = 2;
 const VERSION_WITH_BOXES = 3;
 const PREVIOUS_SHAPE_TABLES = [
+  'source_chunks',
   'media_renditions',
   'media_preparations',
   'media_jobs',

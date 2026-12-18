@@ -24,9 +24,45 @@ This page answers one question: once a person's real archive is migrated into ak
   - **akasha:** an agent with only the akasha MCP tools, on an owner connection that sees every box. It was told to follow the server's memory protocol.
 - **Judge:** a separate agent scored each question 0, 1 or 2 against the gold answer and its must-include points. It saw the two answers under shuffled labels and found out which arm was which only after scoring. It also flagged hallucinations, correct source citations and correct "not found" answers.
 
-## Results
+## Latest: hybrid search, blind four-way
 
-These are the latest numbers, measured with query-guided reading (`read_source` with `query`, `read_sources` and passage-level search). Each answering run was traced call by call with `tools/recall-eval`.
+Round 6 is the first run with hybrid search. Its akasha arm calls `search` with a `question` and the terms it wants, so the vector leg embeds the question the agent actually asked. The arms are the raw files, ai-memory, the previous akasha build (`main`) and the hybrid build. The hybrid answers were produced fresh. The other arms' answers come from earlier fresh runs, so they are not re-run per round. One blind judge scored all answers together under shuffled labels, out of 200 over 100 questions.
+
+| Metric | Raw files + grep | ai-memory | akasha, previous build | akasha, hybrid |
+| --- | --- | --- | --- | --- |
+| Score, 100 questions (max 200) | **177** | 166 | 165 | 176 |
+| Hallucinations (100 answers) | 3 | **1** | 4 | **1** |
+| Questions from restricted boxes (mean, max 2) | **1.74** | 1.60 | 1.57 | 1.72 |
+| Tool calls per question | 4.5 | 4.3 | 3.7 | **3.4** |
+
+The hybrid build is at parity with the raw archive, within the judge's ±2 points. It scores 11 more than the previous build and uses fewer calls per question. Every search call in the hybrid run passed `question` (198 of 198 calls).
+
+### Retrieval gate
+
+A deterministic check, no model, on the 80 questions that have gold sources. Recall is at source level, under the all-terms strategy the agent path uses first.
+
+| Retrieval | recall@10 | recall@20 | MRR |
+| --- | --- | --- | --- |
+| Lexical only | 64.3 | 74.7 | 0.501 |
+| Hybrid, source vectors, terms as query | 72.5 | 79.1 | 0.589 |
+| Hybrid, chunk vectors, terms as query | 72.7 | 81.6 | 0.631 |
+| Hybrid, chunk vectors, question embedded (shipped) | 75.2 | 85.2 | 0.654 |
+
+The 90% recall@20 target was not met. The agent benchmark above is the decision measure.
+
+How the hybrid search works:
+- The vector leg scores each source by its best chunk. A source's full text is split into chunks of 1,800 characters with 200 overlap.
+- Vectors are embedded with `@cf/baai/bge-m3` on Workers AI and stored in the owner's database, int8 quantized.
+- Only the chunks the caller may see are scored. Scoring about 4,900 chunks of the local archive takes 8 ms at the median and 13 ms at the 95th percentile, measured inside the Worker. That is the scan alone, not search latency.
+- Latency end to end, from the round 6 trace (local dev, remote Workers AI for the question embedding): search took a median of 306 ms and a p95 of 1,021 ms. ai-memory took 123 ms per call. The question embedding dominates.
+- Query embeddings are cached per owner in a bounded LRU keyed by the normalized question (case, accents and punctuation folded). In round 6, 11 of 198 search calls (5.6%) repeated an earlier normalized question, so the cache saves only a few embedding calls in this workload.
+- The lexical and vector rankings are fused with reciprocal rank fusion.
+
+Because the vector leg always returns up to the limit, a search can list sources whose text does not match the terms.
+
+## Earlier results: query-guided reading
+
+These are the numbers before hybrid search, measured with query-guided reading (`read_source` with `query`, `read_sources` and passage-level search). Each answering run was traced call by call with `tools/recall-eval`.
 
 | Metric | Baseline (raw files) | akasha |
 | --- | --- | --- |
@@ -112,3 +148,4 @@ The two rejected changes reshaped search output, and both lowered the score. Tel
 - The judge is a model. It was blind to the arm, though in a few batches source labels hinted at it. It was not checked against human scores, and re-judging the same answers moved totals by up to 2 points.
 - Seconds per question are not reported. Self-reported agent timings proved unreliable.
 - The akasha arm ran on a local instance (`wrangler dev`), not in production. Latency in production adds the network round trip.
+- Round 6 scores 100 questions with one judge run. The other arms' answers are from earlier fresh runs, not re-run for this round.

@@ -16,7 +16,8 @@ import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { createOwner, primaryOwner } from './owners';
-import { SOURCES, seedBrain } from './seed';
+import { HASHING_EMBEDDER } from './hashing-embedder';
+import { embedEverySource, SOURCES, seedBrain } from './seed';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -59,10 +60,12 @@ async function seedBoxes(): Promise<{ careerId: string; clientId: string }> {
   const token = await ownerToken();
   await createBox({ token, box: CAREER });
   await createBox({ token, box: CLIENT });
-  return {
+  const seeded = {
     careerId: await remember({ token, slug: CAREER.slug, text: CAREER_TEXT }),
     clientId: await remember({ token, slug: CLIENT.slug, text: CLIENT_TEXT }),
   };
+  await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+  return seeded;
 }
 
 function asGrant({
@@ -364,7 +367,7 @@ describe('search grouped by source', () => {
   });
 
   it('does not leak the restricted box through snippets, titles or box slugs', async () => {
-    await seedBoxes();
+    const { clientId } = await seedBoxes();
     const response = await asGrant({
       role: AgentRole.Legal,
       allowedBoxes: null,
@@ -372,7 +375,7 @@ describe('search grouped by source', () => {
       args: { terms: ['alpha', 'renew', 'kickoff'] },
     });
     expect(toolText(response)).not.toContain('client-alpha');
-    expect(toolText(response)).not.toContain('kickoff');
+    expect(sourcesOf({ content: toolContent(response) }).map((source) => source.sourceId)).not.toContain(clientId);
     const named = await asGrant({ role: AgentRole.Legal, allowedBoxes: [CLIENT.slug], name: Tool.Search, args: { terms: ['kickoff'] } });
     expect(toolText(named)).toContain('[kickoff]');
   });

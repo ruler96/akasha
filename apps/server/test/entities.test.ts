@@ -128,7 +128,7 @@ describe('ambiguous mentions resolve deterministically', () => {
       },
     });
     expect(toolError(response)).toBeNull();
-    const { sensitivity } = toolContent(response) as { sensitivity: Sensitivity };
+    const { sensitivity, sourceId } = toolContent(response) as { sensitivity: Sensitivity; sourceId: string };
     const created = await queryDatabase("SELECT id, domain, sensitivity FROM entities WHERE canonical_name = 'Ana'");
     expect(created).toEqual([{ id: expect.any(Number), domain: Domain.Ideas, sensitivity }]);
     const facts = await queryDatabase("SELECT subject_entity_id AS subject FROM facts WHERE predicate = 'suggests'");
@@ -137,9 +137,8 @@ describe('ambiguous mentions resolve deterministically', () => {
       const { access_token: accessToken } = await obtainToken({ owner: primaryOwner(), role });
       return sourcesOf({ content: toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) });
     };
-    expect(await searchAs({ role: AgentRole.Content, term: 'Dias' })).toEqual([]);
-    expect(await searchAs({ role: AgentRole.ChiefOfStaff, term: 'Dias' })).toEqual([]);
-    expect((await searchAs({ role: AgentRole.ChiefOfStaff, term: 'newsletter' })).length).toBeGreaterThan(0);
+    expect((await searchAs({ role: AgentRole.Content, term: 'Dias' })).map((source) => source.sourceId)).not.toContain(sourceId);
+    expect((await searchAs({ role: AgentRole.ChiefOfStaff, term: 'newsletter' })).map((source) => source.sourceId)).toContain(sourceId);
   });
 
   it('never answers with the ambiguity error', async () => {

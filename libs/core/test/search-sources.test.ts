@@ -15,7 +15,7 @@ import {
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
 import {
   backfillSourceVectors,
-  createChunkMatrixCache,
+  createSourceVectorCache,
   forgetSourceStatements,
   hybridSearchSources,
   vectorSourceIds,
@@ -269,7 +269,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 2,
-      cache: createChunkMatrixCache(),
+      cache: createSourceVectorCache(),
     });
     expect(ids).toEqual(['source-alpha', 'source-beta']);
   });
@@ -285,7 +285,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 5,
-      cache: createChunkMatrixCache(),
+      cache: createSourceVectorCache(),
     });
     expect(ids).not.toContain('source-secret');
     expect(ids).toEqual(['source-career']);
@@ -302,7 +302,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 5,
-      cache: createChunkMatrixCache(),
+      cache: createSourceVectorCache(),
     });
     expect(ids).toEqual([]);
   });
@@ -310,7 +310,7 @@ describe('source vectors', () => {
   it('ranks a source backfilled after an earlier search through the same cache', async () => {
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
     const embedder = keywordEmbedder({ calls: [] });
-    const cache = createChunkMatrixCache();
+    const cache = createSourceVectorCache();
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     await vectorSourceIds({
       database: database as SqlDatabase,
@@ -336,7 +336,7 @@ describe('source vectors', () => {
   it('drops a forgotten source from a cache filled before the forget', async () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     const embedder = keywordEmbedder({ calls: [] });
-    const cache = createChunkMatrixCache();
+    const cache = createSourceVectorCache();
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     await vectorSourceIds({
       database: database as SqlDatabase,
@@ -358,6 +358,38 @@ describe('source vectors', () => {
     expect(ids).toEqual([]);
   });
 
+  it('embeds a repeated or nearly repeated question once', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const calls: string[][] = [];
+    const embedder = keywordEmbedder({ calls });
+    const cache = createSourceVectorCache();
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    const scope = scopeOf({ role: AgentRole.Owner });
+    await vectorSourceIds({ database: database as SqlDatabase, scope, embedder, query: 'Alpha plan?', limit: 5, cache });
+    await vectorSourceIds({ database: database as SqlDatabase, scope, embedder, query: 'alpha   PLAN', limit: 5, cache });
+    expect(calls.filter((texts) => texts.length === 1 && texts[0] === 'Alpha plan?')).toHaveLength(1);
+    expect(calls.filter((texts) => texts.length === 1 && texts[0] === 'alpha   PLAN')).toHaveLength(0);
+  });
+
+  it('evicts the least recently used question once the cache is full', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const calls: string[][] = [];
+    const embedder = keywordEmbedder({ calls });
+    const cache = createSourceVectorCache({ queryCapacity: 2 });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    calls.splice(0);
+    const scope = scopeOf({ role: AgentRole.Owner });
+    const ask = (query: string) => vectorSourceIds({ database: database as SqlDatabase, scope, embedder, query, limit: 5, cache });
+    await ask('first question');
+    await ask('second question');
+    await ask('first question');
+    await ask('third question');
+    await ask('first question');
+    await ask('second question');
+    const embeddedQuestions = calls.filter((texts) => texts.length === 1).map(([text]) => text);
+    expect(embeddedQuestions).toEqual(['first question', 'second question', 'third question', 'second question']);
+  });
+
   it('finds a source by a chunk buried deep in its full text', async () => {
     const filler = 'routine notes about the house. '.repeat(120);
     await seedSource({ sourceId: 'source-deep', title: 'long notes', text: `${filler}the alpha clause is at the end` });
@@ -370,7 +402,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 2,
-      cache: createChunkMatrixCache(),
+      cache: createSourceVectorCache(),
     });
     expect(ids[0]).toBe('source-deep');
   });
@@ -384,7 +416,7 @@ describe('source vectors', () => {
       database: database as SqlDatabase,
       terms: ['vendor'],
       vectorQuery: 'alpha',
-      cache: createChunkMatrixCache(),
+      cache: createSourceVectorCache(),
       scope: scopeOf({ role: AgentRole.Owner }),
       limit: 5,
       embedder,

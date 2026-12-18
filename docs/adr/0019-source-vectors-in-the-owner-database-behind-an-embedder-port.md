@@ -16,9 +16,9 @@ About 25% of gold sources never reach the top 20 of the lexical search, and the 
 - The scan is brute force over the visible chunks of the current model. The stored vectors decode once into one `Float32Array` per owner, kept in memory by the Durable Object. A fingerprint of the chunk rows (count, newest row, sum of row ids) refreshes it after a backfill or a forget. Visibility is still the scope clause, so only visible chunks are scored.
 - The vector leg embeds the question when the search tool gets one, and the raw terms joined otherwise.
 - Forget removes the chunks with the source. A box move updates them with the other moved rows.
-- The embedder is a port (`Embedder`): a model name and an `embed` function. Tests use a fake. The server uses `@cf/baai/bge-m3` on Workers AI, enabled only by `SOURCE_EMBEDDINGS = "on"`.
+- The embedder is a port (`Embedder`): a model name and an `embed` function. Tests use a fake. The server uses `@cf/baai/bge-m3` on Workers AI. There is no switch: hybrid search is always on. Tests and the e2e worker override the port with a hashing embedder.
 - Backfill embeds `SOURCE_BACKFILL_SOURCES_PER_ALARM` (10) sources per alarm and re-arms while the alarm is full. Batches are `EMBEDDING_BATCH_SIZE` (32) texts.
-- Fusion of the lexical and vector rankings uses reciprocal rank fusion (`RECIPROCAL_RANK_FUSION_CONSTANT`).
+- Fusion of the lexical and vector rankings uses reciprocal rank fusion (`RECIPROCAL_RANK_FUSION_CONSTANT`). The vector leg always returns up to the limit, so a search can list sources whose text does not match the terms. Tests assert that hidden sources stay out, not that results are empty.
 
 ## Alternatives considered
 

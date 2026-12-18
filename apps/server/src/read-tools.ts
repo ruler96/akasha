@@ -13,7 +13,6 @@ import {
   readSourcePage,
   readSourcePassages,
   readSourcesPassages,
-  searchSources,
   SearchKind,
   SOURCE_PAGE_MAX_CHARACTERS,
   subtractDays,
@@ -54,19 +53,16 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     async ({ terms, question, kind, limit }) => {
       const words = terms.flatMap((term) => tokenize({ text: term }));
       if (words.length === 0) throw new Error('Provide at least one term with letters or numbers');
-      const outcome =
-        context.embedder === null
-          ? await searchSources({ database, terms: words, kind, scope, limit })
-          : await hybridSearchSources({
-              database,
-              terms: words,
-              vectorQuery: vectorQueryOf({ question, terms }),
-              kind,
-              scope,
-              limit,
-              embedder: context.embedder,
-              cache: context.vectorCache,
-            });
+      const outcome = await hybridSearchSources({
+        database,
+        terms: words,
+        vectorQuery: vectorQueryOf({ question, terms }),
+        kind,
+        scope,
+        limit,
+        embedder: context.embedder,
+        cache: context.vectorCache,
+      });
       await context.scheduleSourceVectors();
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
       return resultWithSource({ tool: Tool.Search, content: outcome });
