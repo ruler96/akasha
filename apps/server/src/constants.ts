@@ -123,6 +123,10 @@ export const MEDIA_RENDITION_OF_ORIGINAL_REASON = 'A media cannot be a rendition
 export const MEDIA_RENDITION_TYPE_REASON = 'A rendition must be a JPEG, PNG or MP3 made by the media preparer';
 export const MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON = 'The original needs no preparation, so it has no renditions';
 export const MEDIA_HTML_MIMES: string[] = ['text/html', 'application/xhtml+xml'];
+export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
+export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
+export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
+export const PDF_MARKDOWN_PAGE_HEADING_PATTERN = /^### Page \d+$/gm;
 export const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
 export const HTML_BLOCK_SELECTOR =
   'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';
