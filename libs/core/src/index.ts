@@ -2,6 +2,7 @@ export * from './boxes';
 export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export * from './connection-boxes';
 export * from './constants';
+export * from './external-processors';
 export * from './contract';
 export * from './entity-pick';
 export * from './export-records';

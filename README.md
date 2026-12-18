@@ -58,7 +58,7 @@ It is not a *second* brain, a backup of notes you will never reread. It is a **f
 Three beliefs shape it:
 
 - 🔐 **Yours, physically.** Every person gets their own database: not a row with your id on it, a separate one. Getting in takes an invite and a passkey: no passwords, no email links.
-- 🤖 **The AIs you already pay for do the hard part.** Reading, transcribing and understanding happen inside Claude and Grok, on your subscription. The server only validates, verifies and remembers, for cents a month.
+- 🤖 **The AIs you already pay for do the hard part.** Reading, transcribing and understanding happen inside Claude and Grok, on your subscription. The server validates, verifies and remembers, and reads the files an AI does not, for cents a month.
 - 🪶 **Nothing is forgotten, nothing is invented.** Every fact keeps its source. What an AI proposes stays *proposed* until you accept it. Sensitivity can only go up, never down.
 
 ## ✨ What it does
@@ -67,7 +67,9 @@ Three beliefs shape it:
 - 🧭 **A graph of your life.** People and their aliases, facts with a start and an end, dates, and the promises you made, every one linked to the source it came from.
 - 🎭 **Agents with a role.** `mentor`, `legal`, `finance`, `health`, `content`, `chief_of_staff`: each sees only the domains and the sensitivity its role allows. You, as `owner`, see everything.
 - 🛡️ **A second opinion on every memory.** A raise-only sensitivity floor, prompt-injection flags, and the [Jev](https://typesafe.ai) verifier pointing out where it disagrees with the AI that filed it.
-- 🔍 **Ask it anything.** `search`, `read_source`, `timeline`, `person`, `open_commitments`: your agents start each conversation already knowing.
+- 🔗 **Relations between people.** Relationships between people, with dates and evidence, and the same person linked across boxes.
+- 🎙️ **Native intake for audio and scans.** Documents, images and audio are read on Workers AI, and video, long audio and scanned PDFs are prepared by a Cloudflare Container, so no client AI has to be in the loop.
+- 🔍 **Ask it anything.** Hybrid search (keywords plus embeddings, so questions in your own words work), `read_source`, `timeline`, `person`, `open_commitments`: your agents start each conversation already knowing.
 - 🪙 **Cents a month.** One Worker, one Durable Object per person, a verifier that costs US$ 0.04 per thousand memories. [See the benchmark](docs/benchmarks.md).
 
 ## 🧭 How it works
@@ -85,9 +87,15 @@ Every request carries an OAuth token that lasts 15 minutes and names one person 
 
 ## 🔐 Privacy
 
-- 🛰️ **One outbound call.** When `TYPESAFE_API_KEY` is set, the first 90,000 characters of every text you remember are sent to [TypeSafe](https://typesafe.ai) so the Jev verifier can check the classification. Nothing else leaves the server.
-- 🔕 **Opt out by leaving the key unset.** Verification is switched off, nothing is sent, and every memory carries `verifier_unavailable`. The rules floor still applies.
+<!-- generated:processors -->
+- **TypeSafe** (api.typesafe.ai): receives the first 90,000 characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection; only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, on `verify_sources`, and on the text extracted from media when verification was asked for that source.
+- **Cloudflare Workers AI** (your Cloudflare account, through its AI binding): receives document, image and audio bytes to read, and the text of every source chunk and every search query to embed; when a document, image or audio file is read, when a source chunk is embedded, and on every search.
+- **Cloudflare Containers** (your Cloudflare account, through the media container binding): receives the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions; only for media that needs preparation.
+<!-- /generated:processors -->
+
+- 🔕 **Opt out of TypeSafe by leaving the key unset.** Verification is switched off, nothing is sent to TypeSafe, and every memory carries `verifier_unavailable`. The rules floor still applies.
 - 🧾 **No content in logs or audit.** The verifier answer only flags; it never rewrites a memory.
+- 💻 **The CLI talks only to your akasha server.**
 
 ## 🚀 Get started
 
@@ -149,10 +157,7 @@ That is why sensitivity can only go up, and why the AI that files a memory never
 
 ## 🛰️ Where it's going
 
-- 🗂️ **Review inbox:** accept or reject what your AIs proposed, in one place.
-- 🔗 **Relations between people**, not just facts about them.
-- 🧠 **Embeddings** beside full-text search, for questions in your own words.
-- 🎙️ **Native intake** for audio and scans when no AI is in the loop.
+- 🗂️ **Review inbox:** one place to accept or reject what your AIs proposed. Today the owner does it with `review_fact`, `review_relationship` and `accept_facts`.
 
 ## 🤝 Contributing
 

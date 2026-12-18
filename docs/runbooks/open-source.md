@@ -67,7 +67,7 @@ Every command runs from the repository root, one command per call. Steps 1 to 6 
    If it fails: a plan that refuses the change stops here; tell the owner.
 
 8. **Turn on private vulnerability reporting.**
-   Expected: the Security tab shows **Report a vulnerability**, and `https://github.com/dhyegocalota/akasha/security/advisories/new` opens the private form that `.github/SECURITY.md` links.
+   Expected: the Security tab shows **Report a vulnerability**, and `https://github.com/dhyegocalota/akasha/security/advisories/new` opens the private form that `.github/ISSUE_TEMPLATE/config.yml` links.
    If it fails: the setting is under Settings, Code security; repeat step 7 first.
 
 9. **Turn on secret scanning with push protection and Dependabot alerts.** Alerts only: `.github/dependabot.yml` stays absent.

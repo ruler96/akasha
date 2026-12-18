@@ -15,9 +15,9 @@ Routine deploys of the akasha Worker to production, and the invites that let peo
    Expected: the status prints nothing, the hash is the merge commit, and the gate passes on it.
    If it fails: a dirty tree, another branch or a commit that is not on `origin/main` means this is not the reviewed build; stop. A red gate goes back to the feature, never to `--no-verify`.
 
-2. **Check who you are.** Run `wrangler whoami`.
-   Expected: it lists the owner's account and no other.
-   If it fails: a login is the owner's; ask them to run `! pnpm --filter @akasha/server exec wrangler login`. A second account in the list means the token is wider than it should be; stop and ask which one.
+2. **Check who you are.** Run `wrangler whoami`. A stale wrangler OAuth login on the machine can name the wrong account: set `XDG_CONFIG_HOME` to an isolated, empty directory (for example `XDG_CONFIG_HOME=<scratch>/wrangler-config`, created empty) on every wrangler command of this runbook, with `CLOUDFLARE_API_TOKEN` in the environment, so only the owner's token is used.
+   Expected: it lists the owner's account and no other, and no login of another account is read.
+   If it fails: output that names an account that is not the owner's means the isolated directory was not applied to that call; run it again with `XDG_CONFIG_HOME` set. Without a token, a login is the owner's; ask them to run `! pnpm --filter @akasha/server exec wrangler login`. A second account in the list means the token is wider than it should be; stop and ask which one.
 
 3. **Note the live version.** Run `wrangler deployments list --env production`.
    Expected: the newest line is the version serving traffic; write its id down, it is the rollback target.
@@ -27,9 +27,9 @@ Routine deploys of the akasha Worker to production, and the invites that let peo
    Expected: it lists only the new migrations as applied, or says there is nothing to apply.
    If it fails: a failed migration leaves the database as it was and the Worker unchanged; stop and fix the migration in a pull request. Never edit an applied migration file.
 
-5. **Deploy.** Run `pnpm --filter @akasha/server deploy:production`. The script carries `--env production`; a bare `wrangler deploy` would publish the local `akasha-local` Worker.
-   Expected: the output lists the bindings and the custom domain and ends with a Current Version ID; write it in the report.
-   If it fails: an error naming a binding or an id means `wrangler.toml` drifted from the account; compare it with `wrangler d1 list` and `wrangler kv namespace list`. Nothing is half-deployed: the previous version keeps serving.
+5. **Deploy.** Run `pnpm --filter @akasha/server deploy:production`. It builds the media container service first, then wrangler builds and pushes the container image, which needs the Workers Paid plan, Docker with buildx running and a token that can edit Containers. The script carries `--env production`; a bare `wrangler deploy` would publish the local `akasha-local` Worker.
+   Expected: the output lists the bindings, the container image and the custom domain and ends with a Current Version ID; write it in the report.
+   If it fails: an error naming a binding or an id means `wrangler.toml` drifted from the account; compare it with `wrangler d1 list` and `wrangler kv namespace list`. A Docker or buildx error means Docker is not running or is too old; a Containers permission error means the token lacks it. Nothing is half-deployed: the previous version keeps serving.
 
 6. **Check the live server.** Take `<origin>` from `PUBLIC_ORIGIN` under `[env.production.vars]`:
 
@@ -60,4 +60,8 @@ Routine deploys of the akasha Worker to production, and the invites that let peo
    Expected: a link that adds a passkey to that owner and creates no new owner; it expires in 15 minutes.
    If it fails: `--owner must be an owner id (uuid)` is a malformed id; use the one from step 1. An expired link needs a new invite.
 
-To suspend an owner, see [Suspend or remove an owner](../../apps/server/README.md#suspend-or-remove-an-owner).
+## Suspend an owner
+
+1. Run `wrangler d1 execute DIRECTORY --remote --env production --command "UPDATE owners SET suspended_at = datetime('now') WHERE id = '<ownerId>'"`.
+   Expected: the command reports one changed row. Every token of that owner is refused on its next call, and sign-in is refused.
+   If it fails: zero changed rows means the id is wrong; list the owners as in the re-enroll steps above.

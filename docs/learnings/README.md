@@ -35,3 +35,4 @@ One section per area, rows in date order.
 | Date       | Title                                                                           | File                                                                                                 | Last revisited |
 | ---------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------- |
 | 2026-12-16 | A commit from one lane sweeps in files another lane staged in the same worktree | [2026-12-16-parallel-lanes-share-one-git-index.md](2026-12-16-parallel-lanes-share-one-git-index.md) | 2026-12-16     |
+| 2026-12-18 | An empty generated block passes the staleness check, because its pattern needed a line of body | [2026-12-18-an-empty-generated-block-passes-the-staleness-check.md](2026-12-18-an-empty-generated-block-passes-the-staleness-check.md) | 2026-12-18 |

@@ -30,3 +30,7 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [CLI for a returning user](cli-returning-user/spec.md) | the CLI after a long gap: session refresh under concurrency, verify backoff, `--help`, basename-only report lines, awaiting-attachment count | Building |
 | [Query-guided reading](query-guided-reading/spec.md) | `read_source` with a query, `read_sources` and passage-level search, from the reading failures of the traced run | Building |
 | [Security review of program 3](security-review-program-3/spec.md) | Seven findings of the program 3 review: held extracted media in open boxes, injection flags on extracted text, container hardening, HTML entities, `renditionOf` checks and CLI error redaction | In review |
+| [Docs freshness harness](docs-freshness-harness/spec.md) | `pnpm docs:check` and `pnpm docs:generate`, the `docs` gate, the CI check, the `docs-sweep` step in every PR and a dispatch-only weekly audit | In review |
+| [Source reading](source-reading/spec.md) | `read_source`, search grouped by source with titles and a prefix fallback | Building |
+| [Restricted intake and move](restricted-intake-and-move/spec.md) | Restricted boxes accept raised content and the owner moves sources between boxes | Building |
+| [Media text extraction](media-extraction/spec.md) | Durable jobs that extract text from screenshots, scanned PDFs, video, audio and long text so every input is searchable | In review |

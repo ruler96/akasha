@@ -15,7 +15,7 @@ Question: turn any input file into clean markdown plus metadata at zero cost, an
 - Failure modes: MarkItDown failed on 4 of 4 audio files and returned empty output without an error on a scanned PDF, so text versus scanned detection must exist.
 - Only pure parsers (VTT, WhatsApp export, ICS, CSV, email, zip, URL fetch) are Worker-portable. OCR, Whisper and Docling need a machine.
 
-Decision: the server never reads files. The client AI reads the file and sends text. This is the intake model used from PoC 04 on.
+Decision at the time: the server never reads files. The client AI reads the file and sends text. This is the intake model used from PoC 04 on. akasha later added native extraction on Workers AI and media preparation in a Cloudflare Container for files an AI does not read, so the client AI is no longer the only reader.
 
 ## PoC 02: classifier
 
@@ -67,5 +67,6 @@ Decision: amplification is not a core feature. akasha keeps the `proposed` statu
 ## What changed in akasha
 
 - Multi-tenant and invite-only, with English contract names (domains, sensitivities, roles, tool names) instead of pt-BR; only the Jev question sets keep a pt-BR variant.
+- Search is hybrid: full-text plus embeddings (`@cf/baai/bge-m3` on Workers AI), fused by reciprocal rank fusion ([ADR 0019](adr/0019-source-vectors-in-the-owner-database-behind-an-embedder-port.md)).
 - Pure logic lives in `libs/core` with no I/O; the Worker lives in `apps/server`; the benchmark lives in `tools/benchmark`.
 - The PoC limitations above (no validation set, small corpus, unverified D1 billing, FTS cost) remain open and are tracked as risks, not claimed as solved.
