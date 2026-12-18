@@ -190,5 +190,6 @@ export async function ingestSource({
     ),
   ]);
   if (media.length > 0) await context.scheduleMediaExtraction();
+  await context.scheduleSourceVectors();
   return { status: IntakeStatus.Created, sourceId, sensitivity, injectionSuspected, divergences };
 }

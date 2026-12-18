@@ -1,9 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { MediaJobStatus, SCHEMA_MIGRATIONS } from '../src';
+import { MEDIA_PREPARATION_SCHEMA_SQL, MediaJobStatus, SCHEMA_MIGRATIONS } from '../src';
 import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 
-const PREVIOUS_MIGRATION_COUNT = SCHEMA_MIGRATIONS.length - 1;
+const PREVIOUS_MIGRATION_COUNT = SCHEMA_MIGRATIONS.indexOf(MEDIA_PREPARATION_SCHEMA_SQL);
 const MEDIA_HASH = 'a'.repeat(64);
 const RENDITION_HASH = 'b'.repeat(64);
 const PREVIOUS_STATUS_LIST = "'pending', 'done', 'failed', 'unsupported', 'too_large'";

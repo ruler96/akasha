@@ -6,6 +6,7 @@ import {
   roleOpenCommitmentsStatement,
   roleTimelineStatement,
   READ_SOURCES_MAX_COUNT,
+  hybridSearchSources,
   readingTerms,
   TERMS_MAX_COUNT,
   readSourcePage,
@@ -51,7 +52,11 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     async ({ terms, kind, limit }) => {
       const words = terms.flatMap((term) => tokenize({ text: term }));
       if (words.length === 0) throw new Error('Provide at least one term with letters or numbers');
-      const outcome = await searchSources({ database, terms: words, kind, scope, limit });
+      const outcome =
+        context.embedder === null
+          ? await searchSources({ database, terms: words, kind, scope, limit })
+          : await hybridSearchSources({ database, terms: words, kind, scope, limit, embedder: context.embedder });
+      await context.scheduleSourceVectors();
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
       return resultWithSource({ tool: Tool.Search, content: outcome });
     },

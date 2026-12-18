@@ -285,6 +285,7 @@ export function completeQueueStatement({ sourceId }: { sourceId: string }): SqlS
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM source_vectors WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM media_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },
