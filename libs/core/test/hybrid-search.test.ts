@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cosineSimilarity, rankBySimilarity, reciprocalRankFusion } from '../src';
+import { cosineSimilarity, rankBySimilarity, reciprocalRankFusion, vectorQueryOf } from '../src';
 
 describe('reciprocal rank fusion', () => {
   it('scores an id by the sum of 1 over its rank plus the constant in every ranking', () => {
@@ -48,5 +48,17 @@ describe('rank by similarity', () => {
       limit: 2,
     });
     expect(ranked).toEqual(['same', 'near']);
+  });
+});
+
+describe('vectorQueryOf', () => {
+  it('embeds the question when one is given', () => {
+    expect(vectorQueryOf({ question: 'Who renewed the vendor contract?', terms: ['vendor', 'renewal'] })).toBe(
+      'Who renewed the vendor contract?',
+    );
+  });
+
+  it('embeds the raw terms joined as the agent wrote them when no question is given', () => {
+    expect(vectorQueryOf({ question: undefined, terms: ['Vendor,', 'renewal'] })).toBe('Vendor, renewal');
   });
 });

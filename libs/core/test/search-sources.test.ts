@@ -13,7 +13,14 @@ import {
   type SqlDatabase,
 } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
-import { backfillSourceVectors, forgetSourceStatements, hybridSearchSources, vectorSourceIds, type Embedder } from '../src';
+import {
+  backfillSourceVectors,
+  createChunkMatrixCache,
+  forgetSourceStatements,
+  hybridSearchSources,
+  vectorSourceIds,
+  type Embedder,
+} from '../src';
 import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
@@ -262,6 +269,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 2,
+      cache: createChunkMatrixCache(),
     });
     expect(ids).toEqual(['source-alpha', 'source-beta']);
   });
@@ -277,6 +285,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 5,
+      cache: createChunkMatrixCache(),
     });
     expect(ids).not.toContain('source-secret');
     expect(ids).toEqual(['source-career']);
@@ -293,6 +302,58 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 5,
+      cache: createChunkMatrixCache(),
+    });
+    expect(ids).toEqual([]);
+  });
+
+  it('ranks a source backfilled after an earlier search through the same cache', async () => {
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    const embedder = keywordEmbedder({ calls: [] });
+    const cache = createChunkMatrixCache();
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder,
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    const ids = await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder,
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    expect(ids[0]).toBe('source-alpha');
+  });
+
+  it('drops a forgotten source from a cache filled before the forget', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const embedder = keywordEmbedder({ calls: [] });
+    const cache = createChunkMatrixCache();
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder,
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    await database.transaction(forgetSourceStatements({ sourceId: 'source-alpha' }));
+    const ids = await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder,
+      query: 'alpha',
+      limit: 5,
+      cache,
     });
     expect(ids).toEqual([]);
   });
@@ -309,6 +370,7 @@ describe('source vectors', () => {
       embedder,
       query: 'alpha',
       limit: 2,
+      cache: createChunkMatrixCache(),
     });
     expect(ids[0]).toBe('source-deep');
   });
@@ -322,6 +384,7 @@ describe('source vectors', () => {
       database: database as SqlDatabase,
       terms: ['vendor'],
       vectorQuery: 'alpha',
+      cache: createChunkMatrixCache(),
       scope: scopeOf({ role: AgentRole.Owner }),
       limit: 5,
       embedder,

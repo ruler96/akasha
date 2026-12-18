@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOURCE_CHUNK_CHARACTERS, SOURCE_CHUNK_OVERLAP_CHARACTERS } from '../src/constants';
-import { chunkText, decodeVector, encodeVector, quantizedSimilarity } from '../src/source-chunks';
+import { chunkText, decodeVector, encodeVector, normalizedVector } from '../src/source-chunks';
 
 describe('chunkText', () => {
   it('keeps a short text as one chunk', () => {
@@ -18,18 +18,21 @@ describe('chunkText', () => {
   });
 });
 
-describe('encodeVector and quantizedSimilarity', () => {
-  it('scores a vector against itself as 1 and an orthogonal vector as 0', () => {
-    const same = decodeVector({ encoded: encodeVector({ vector: [3, 4] }) });
-    const orthogonal = decodeVector({ encoded: encodeVector({ vector: [-4, 3] }) });
-    expect(quantizedSimilarity({ left: same, right: same })).toBeCloseTo(1, 1);
-    expect(quantizedSimilarity({ left: same, right: orthogonal })).toBeCloseTo(0, 1);
+describe('encodeVector, decodeVector and normalizedVector', () => {
+  it('decodes a stored vector back to its unit direction', () => {
+    const decoded = Array.from(decodeVector({ encoded: encodeVector({ vector: [3, 4] }) }));
+    expect(decoded[0]).toBeCloseTo(0.6, 2);
+    expect(decoded[1]).toBeCloseTo(0.8, 2);
   });
 
-  it('refuses a zero vector and vectors of different sizes', () => {
+  it('normalizes a query vector to unit length', () => {
+    const normalized = Array.from(normalizedVector({ vector: [3, 4] }));
+    expect(normalized[0]).toBeCloseTo(0.6, 6);
+    expect(normalized[1]).toBeCloseTo(0.8, 6);
+  });
+
+  it('refuses a zero vector', () => {
     expect(() => encodeVector({ vector: [0, 0] })).toThrow('Zero vector');
-    expect(() =>
-      quantizedSimilarity({ left: decodeVector({ encoded: encodeVector({ vector: [1, 0] }) }), right: new Int8Array([1]) }),
-    ).toThrow('different sizes');
+    expect(() => normalizedVector({ vector: [0, 0] })).toThrow('Zero vector');
   });
 });
