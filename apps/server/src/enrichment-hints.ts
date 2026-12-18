@@ -15,10 +15,13 @@ export async function enrichmentHintsOf({
   scope: GrantScope;
   sourceIds: string[];
 }): Promise<string[]> {
-  const queued = await database.all<{ itemId: string }>(roleQueuedSourcesStatement({ scope, sourceIds }));
-  return queued.slice(0, ENRICHMENT_HINT_MAX_COUNT).map(({ itemId }) => enrichmentHintOf({ itemId }));
+  const queued = await database.all<{ itemId: string }>(
+    roleQueuedSourcesStatement({ scope, sourceIds: [...new Set(sourceIds)], limit: ENRICHMENT_HINT_MAX_COUNT }),
+  );
+  return queued.map(({ itemId }) => enrichmentHintOf({ itemId }));
 }
 
-export function enrichmentBriefLineOf({ pending }: { pending: number }): string {
-  return `${pending} sources wait for enrichment: while you read one, call ${Tool.SubmitEnrichment} for its itemId with the facts its text states.`;
+export function enrichmentBriefLineOf({ pending }: { pending: number }): string | null {
+  if (pending === 0) return null;
+  return `enrichment pending: ${pending} in the queue; while you read a source, call ${Tool.SubmitEnrichment} for its itemId with the facts its text states.`;
 }

@@ -156,13 +156,21 @@ export function rolePendingStatement({ scope, limit }: { scope: GrantScope; limi
   };
 }
 
-export function roleQueuedSourcesStatement({ scope, sourceIds }: { scope: GrantScope; sourceIds: string[] }): SqlStatement {
+export function roleQueuedSourcesStatement({
+  scope,
+  sourceIds,
+  limit,
+}: {
+  scope: GrantScope;
+  sourceIds: string[];
+  limit: number;
+}): SqlStatement {
   const filter = scopeClause({ scope, prefix: 'q.' });
   return {
     sql: `SELECT q.source_id AS itemId FROM json_each(?) AS ids JOIN enrichment_queue q ON q.source_id = ids.value
       WHERE q.status = ?${filter.sql}
-      ORDER BY ids.key`,
-    params: [JSON.stringify(sourceIds), EnrichmentStatus.Pending, ...filter.params],
+      ORDER BY ids.key LIMIT ?`,
+    params: [JSON.stringify(sourceIds), EnrichmentStatus.Pending, ...filter.params, limit],
   };
 }
 
@@ -171,7 +179,7 @@ export function roleRecentSourcesStatement({ scope, perBox }: { scope: GrantScop
   return {
     sql: `SELECT ranked.box AS box, ranked.title AS title, ranked.occurredAt AS occurredAt
       FROM (SELECT b.slug AS box, s.title AS title, s.occurred_at AS occurredAt,
-          ROW_NUMBER() OVER (PARTITION BY s.box_id ORDER BY s.occurred_at DESC, s.ingested_at DESC) AS position
+          ROW_NUMBER() OVER (PARTITION BY s.box_id ORDER BY s.ingested_at DESC, s.id DESC) AS position
         FROM sources s JOIN boxes b ON b.id = s.box_id
         WHERE s.superseded_by IS NULL${filter.sql}) ranked
       WHERE ranked.position <= ?

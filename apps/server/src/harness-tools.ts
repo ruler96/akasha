@@ -47,7 +47,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
     Tool.Brief,
     {
       description:
-        'Compact state for the start of a session: open commitments due soon, the most recent accepted facts and how many items wait for review, inside the boxes of this connection. Call it once at the start.',
+        'Compact state for the start of a session: open commitments due soon, the most recent accepted facts, the most recent sources per box, the counts per box and how many items wait for review or enrichment, inside the boxes of this connection. Call it once at the start.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -64,7 +64,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       );
       const factRows = await database.all<Fact>(roleRecentFactsStatement({ scope, limit: BRIEF_FACT_LIMIT }));
       const sourceRows = await database.all<RecentSource>(roleRecentSourcesStatement({ scope, perBox: BRIEF_SOURCES_PER_BOX }));
-      const boxes = await database.all<BoxCount>(boxCountsStatement({ scope }));
+      const boxRows = await database.all<BoxCount>(boxCountsStatement({ scope }));
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
       if (enrichment === null || proposed === null) throw new Error('Count query returned no row');
@@ -81,12 +81,16 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         })),
         budget: BRIEF_MAX_CHARACTERS - commitments.used,
       });
+      const boxes = withinBudget({ items: boxRows, budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used });
       const sources = withinBudget({
         items: sourceRows.map((row) => ({ box: row.box, title: shortened({ text: row.title }), occurredAt: row.occurredAt })),
-        budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used,
+        budget: BRIEF_MAX_CHARACTERS - commitments.used - facts.used - boxes.used,
       });
       const isTruncated =
-        commitments.kept.length < commitmentRows.length || facts.kept.length < factRows.length || sources.kept.length < sourceRows.length;
+        commitments.kept.length < commitmentRows.length ||
+        facts.kept.length < factRows.length ||
+        boxes.kept.length < boxRows.length ||
+        sources.kept.length < sourceRows.length;
       await recordRead({ context, tool: Tool.Brief, count: commitments.kept.length + facts.kept.length + sources.kept.length });
       return resultWithSource({
         tool: Tool.Brief,
@@ -95,7 +99,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           openCommitments: commitments.kept,
           recentFacts: facts.kept,
           recentSources: sources.kept,
-          boxes,
+          boxes: boxes.kept,
           pending: { enrichment: enrichment.count, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
           enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
           truncated: isTruncated,

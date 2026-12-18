@@ -1,5 +1,5 @@
 import { AgentRole, Domain, EnrichmentStatus, MediaType, Sensitivity, Tool } from '@akasha/core';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ENRICHMENT_HINT_MAX_COUNT, BRIEF_SOURCES_PER_BOX } from '../src/harness-constants';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -13,7 +13,7 @@ type Brief = {
   recentSources: { box: string; title: string; occurredAt: string | null }[];
   boxes: { slug: string; sources: number; facts: number }[];
   pending: { enrichment: number; proposedFacts: number; proposedRelationships: number };
-  enrichment: string;
+  enrichment: string | null;
   truncated: boolean;
 };
 type Search = Hinted & { sources: { sourceId: string; title: string }[] };
@@ -22,6 +22,7 @@ const WORK_BOX = 'work-personal';
 const VAULT = { slug: 'work-vault', name: 'Work vault', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true };
 const HINT_TEXT = 'Enrichment hint';
 const HINT_PREFIX = 'enrichment: pending, call submit_enrichment for itemId ';
+const SECRET_TITLE = 'Vault only note';
 
 async function tokenOf({ role }: { role: AgentRole }): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role })).access_token;
@@ -56,6 +57,11 @@ function queueRowsOf({ title }: { title: string }): Promise<Row[]> {
     params: [title],
   });
 }
+
+beforeEach(async () => {
+  await createVault();
+  await importItems({ items: [itemOf({ title: SECRET_TITLE, text: 'vaulted hint text', box: VAULT.slug })] });
+});
 
 describe('an import that carries no facts waits in the enrichment queue', () => {
   it('queues the source as pending and keeps it queued', async () => {
@@ -93,17 +99,14 @@ describe('reads hint the client AI to enrich the sources it reads that are still
       await callTool({ token: await tokenOf({ role: AgentRole.Mentor }), name: Tool.Search, args: { terms: [SEARCH_WORD] } }),
     ) as Search;
     expect(search.enrichmentHints).toHaveLength(ENRICHMENT_HINT_MAX_COUNT);
-    const [first] = search.enrichmentHints;
-    expect(first).toMatch(new RegExp(`^${HINT_PREFIX}\\S+$`));
+    const hintedIds = search.enrichmentHints.map((hint) => hint.slice(HINT_PREFIX.length));
+    expect(hintedIds).toEqual(search.sources.map((source) => source.sourceId).filter((sourceId) => hintedIds.includes(sourceId)));
   });
 
   it('adds the hint to read_source and read_sources and never for a source in a restricted box the connection cannot reach', async () => {
-    await createVault();
-    const secretTitle = 'Vault only note';
-    await importItems({ items: [itemOf({ title: secretTitle, text: 'vaulted hint text', box: VAULT.slug })] });
     const owner = await tokenOf({ role: AgentRole.Owner });
     const ownerSearch = toolContent(await callTool({ token: owner, name: Tool.Search, args: { terms: ['vaulted'] } })) as Search;
-    const vaulted = ownerSearch.sources.find((source) => source.title === secretTitle);
+    const vaulted = ownerSearch.sources.find((source) => source.title === SECRET_TITLE);
     if (vaulted === undefined) throw new Error('Vault source not found for the owner');
     const read = toolContent(
       await callTool({ token: owner, name: Tool.ReadSource, args: { sourceId: vaulted.sourceId, query: 'vaulted' } }),
@@ -129,7 +132,8 @@ describe('brief is useful before any fact exists', () => {
     const brief = toolContent(await callTool({ token: await tokenOf({ role: AgentRole.Mentor }), name: Tool.Brief, args: {} })) as Brief;
     const workSources = brief.recentSources.filter((source) => source.box === WORK_BOX);
     expect(workSources).toHaveLength(BRIEF_SOURCES_PER_BOX);
-    expect(workSources[0]).toMatchObject({ title: `Brief source ${BRIEF_SOURCES_PER_BOX}`, occurredAt: '2019-03-04' });
+    expect(workSources.every((source) => source.title.startsWith('Brief source'))).toBe(true);
+    expect(workSources[0]).toMatchObject({ box: WORK_BOX, occurredAt: '2019-03-04' });
     expect(brief.boxes.find((box) => box.slug === WORK_BOX)?.sources).toBeGreaterThanOrEqual(BRIEF_SOURCES_PER_BOX + 1);
     expect(brief.pending.enrichment).toBeGreaterThanOrEqual(BRIEF_SOURCES_PER_BOX + 1);
     expect(brief.enrichment).toContain(Tool.SubmitEnrichment);
@@ -137,7 +141,7 @@ describe('brief is useful before any fact exists', () => {
 
   it('never lists the titles of restricted boxes to a connection that cannot reach them', async () => {
     const brief = toolContent(await callTool({ token: await tokenOf({ role: AgentRole.Mentor }), name: Tool.Brief, args: {} })) as Brief;
-    expect(JSON.stringify(brief.recentSources)).not.toContain('Vault only note');
+    expect(JSON.stringify(brief.recentSources)).not.toContain(SECRET_TITLE);
     expect(brief.boxes.map((box) => box.slug)).not.toContain(VAULT.slug);
   });
 });

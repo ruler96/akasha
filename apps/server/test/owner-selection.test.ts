@@ -41,6 +41,13 @@ async function ownerToken(): Promise<string> {
   return (await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner })).access_token;
 }
 
+async function answerAllWithPasskey({ token }: { token: string }): Promise<void> {
+  const { approval_url: approvalUrl } = toolContent(await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } })) as {
+    approval_url: string;
+  };
+  expect((await approve({ id: approvalUrl.slice(approvalUrl.lastIndexOf('/') + 1), owner: primaryOwner() })).status).toBe(200);
+}
+
 async function limitedOwnerToken(): Promise<string> {
   const token = await ownerToken();
   await callTool({ token, name: Tool.CreateBox, args: CAREER });
@@ -91,7 +98,7 @@ describe('an unrestricted owner connection', () => {
     const token = await ownerToken();
     const unanswered = await callTool({ token, name: Tool.ExportRecords, args: {} });
     expect(toolError(unanswered)).toBeNull();
-    await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } });
+    await answerAllWithPasskey({ token });
     const answered = await Promise.all(
       [Tool.ExportRecords, Tool.ListConnections, Tool.ListPasskeys].map((name) => callTool({ token, name, args: {} })),
     );
@@ -103,7 +110,7 @@ describe('an unrestricted owner connection', () => {
   it('keeps media routes, answered or not', async () => {
     const token = await ownerToken();
     expect((await mediaRequest({ token, method: 'GET' })).status).toBe(STATUS_NOT_FOUND);
-    await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } });
+    await answerAllWithPasskey({ token });
     expect((await mediaRequest({ token, method: 'GET' })).status).toBe(STATUS_NOT_FOUND);
   });
 });
