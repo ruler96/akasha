@@ -60,7 +60,9 @@ describe('the queue and the brief leave out flagged and superseded sources', () 
     await seedBoxEntity({ database, box: OPEN, name: 'Flagged', fact: 'carries injected text' });
     await seedBoxEntity({ database, box: OPEN, name: 'Clean', fact: 'is harmless' });
     await database.run({ sql: 'UPDATE sources SET injection_suspected = ? WHERE id = ?', params: [DATABASE_TRUE, 'source-open-Flagged'] });
-    const rows = await database.all<{ itemId: string }>(rolePendingStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null }, limit: 10 }));
+    const rows = await database.all<{ itemId: string }>(
+      rolePendingStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null }, limit: 10 }),
+    );
     expect(rows.map((row) => row.itemId)).toEqual(['source-open-Clean']);
   });
 
@@ -73,7 +75,11 @@ describe('the queue and the brief leave out flagged and superseded sources', () 
     await database.run({ sql: 'UPDATE sources SET injection_suspected = ? WHERE id = ?', params: [DATABASE_TRUE, 'source-open-Flagged'] });
     await database.run({ sql: "UPDATE sources SET superseded_by = 'x' WHERE id = ?", params: ['source-open-Old'] });
     const rows = await database.all<{ title: string }>(
-      roleRecentSourcesStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null }, boxId: await boxIdBySlug({ database, slug: OPEN.slug }), limit: 10 }),
+      roleRecentSourcesStatement({
+        scope: { role: AgentRole.Owner, allowedBoxes: null },
+        boxId: await boxIdBySlug({ database, slug: OPEN.slug }),
+        limit: 10,
+      }),
     );
     expect(rows.map((row) => row.title)).toEqual(['source-open-Clean']);
   });
@@ -82,7 +88,10 @@ describe('the queue and the brief leave out flagged and superseded sources', () 
 describe('the sources index', () => {
   it('indexes sources by box and ingestion time for the brief', async () => {
     const database = new NodeSqliteDatabase();
-    const indexes = await database.all<{ name: string }>({ sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'sources'", params: [] });
+    const indexes = await database.all<{ name: string }>({
+      sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'sources'",
+      params: [],
+    });
     expect(indexes.map((index) => index.name)).toContain('sources_by_box_ingested');
   });
 });
