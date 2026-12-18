@@ -94,6 +94,21 @@ describe('session lock', () => {
     expect(events).toEqual(['first:start', 'first:end', 'second:start']);
   });
 
+  it('tells the work whether it took over a stale lock', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    const lock = createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    expect(await lock.run(async (acquisition) => acquisition.isTakenOver)).toBe(true);
+  });
+
+  it('tells the work it did not take over a free lock and how long it waited', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({ path });
+    expect(await lock.run(async (acquisition) => acquisition)).toEqual({ waitedMilliseconds: expect.any(Number), isTakenOver: false });
+  });
+
   it('takes over a lock whose owner is gone', async () => {
     const path = await lockPathInTemporaryDirectory();
     await writeFile(path, '');
