@@ -5,6 +5,7 @@ import {
   currentSourceByReferenceStatement,
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
+  IMPORT_DUPLICATE_REASON,
   importBatchBytes,
   ImportOutcome,
   proposedBySourceStatement,
@@ -38,7 +39,6 @@ type ImportResult = {
 type ItemVerdict = Pick<ImportResult, 'outcome' | 'sourceId' | 'reason'> & Partial<Pick<ImportResult, 'suggestedBox'>>;
 
 const UNCHANGED_REASON = 'Same external reference and same content';
-const DUPLICATE_REASON = 'Same content is already registered in this box';
 const BATCH_TOO_LARGE_MESSAGE = `The items exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer items per call`;
 const SELECTION_REQUIRED_MESSAGE = 'Pass sourceIds or externalReferencePrefix';
 const FACTS_ACCEPTED_DETAIL = 'proposed facts and relationships accepted';
@@ -91,7 +91,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     });
     if (outcome.status === IntakeStatus.Rejected) return failed({ reason: outcome.message, suggestedBox: outcome.suggestedBox });
     if (outcome.status === IntakeStatus.Duplicate)
-      return { outcome: ImportOutcome.Skipped, sourceId: outcome.sourceId, reason: DUPLICATE_REASON };
+      return { outcome: ImportOutcome.Skipped, sourceId: outcome.sourceId, reason: IMPORT_DUPLICATE_REASON };
     const created = existing === null ? ImportOutcome.Created : ImportOutcome.Superseded;
     return { outcome: created, sourceId: outcome.sourceId, reason: null };
   }

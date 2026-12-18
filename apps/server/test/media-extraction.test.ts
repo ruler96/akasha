@@ -9,6 +9,7 @@ import {
   linkMediaStatements,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_LABEL_HASH_LENGTH,
+  MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
   MediaJobStatus,
   Divergence,
@@ -241,6 +242,14 @@ describe('media text extraction', () => {
     const status = await extractionStatus({ token });
     expect(status.counts[MediaJobStatus.Failed]).toBe(1);
     expect(status.items).toEqual([expect.objectContaining({ sourceId, sha256: sha, reason: MEDIA_MISSING_TEXT_REASON })]);
+  });
+
+  it('marks an image without text failed with an image reason, not the PDF text layer reason', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/jpeg', bytes: new TextEncoder().encode('photo of a dog') });
+    const sourceId = await importWithMedia({ token, externalReference: 'photo', media: [sha] });
+    await runSlice({ owner, extractor: fixedExtractor({ outcome: { outcome: ExtractionOutcome.NoText } }) });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, lastError: MEDIA_MISSING_IMAGE_TEXT_REASON });
   });
 
   it('retries a rate limited extraction with backoff and finishes once the quota returns', async () => {

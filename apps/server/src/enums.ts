@@ -57,3 +57,8 @@ export enum PreparationContainerStatus {
   Done = 'done',
   Failed = 'failed',
 }
+
+export enum VisionFinishReason {
+  Stop = 'stop',
+  Length = 'length',
+}

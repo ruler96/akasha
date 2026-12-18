@@ -16,7 +16,9 @@ import {
   rescheduleMediaJobStatement,
   isPreparationNeeded,
   mediaPreparationStatement,
+  MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
+  MediaKind,
   PDF_MIME,
   queueMediaPreparationStatement,
   mediaJobStatusOf,
@@ -82,15 +84,22 @@ async function finishJob({
   );
 }
 
+function noTextReasonOf({ kind }: { kind: MediaKind }): string {
+  if (kind === MediaKind.Image) return MEDIA_MISSING_IMAGE_TEXT_REASON;
+  return MEDIA_MISSING_TEXT_REASON;
+}
+
 async function completeJob({
   database,
   job,
+  kind,
   extracted,
   verify,
   isPreparationAvailable,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
+  kind: MediaKind;
   extracted: ExtractedText;
   verify: MediaVerifier;
   isPreparationAvailable: boolean;
@@ -107,7 +116,7 @@ async function completeJob({
       job,
       status: MediaJobStatus.Failed,
       attempts,
-      reason: MEDIA_MISSING_TEXT_REASON,
+      reason: noTextReasonOf({ kind }),
       extractedCharacters: null,
     });
     return;
@@ -296,7 +305,7 @@ async function runJob({
   const kind = mediaKindOf({ mime: job.mime });
   try {
     const extracted = await extractor.extract({ bytes, mime: job.mime, kind, name: job.sha256 });
-    await completeJob({ database, job, extracted, verify, isPreparationAvailable: preparation !== null });
+    await completeJob({ database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
     await failJob({ database, job, error });
   }
