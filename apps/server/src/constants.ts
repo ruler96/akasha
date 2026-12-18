@@ -26,15 +26,18 @@ export const MCP_BODY_MAX_BYTES = 1024 * 1024;
 export const CLIENT_NAME_MAX_LENGTH = 64;
 export const REDIRECT_URIS_MAX_COUNT = 5;
 export { TEXT_MAX_LENGTH } from '@akasha/core';
-export const TITLE_MAX_LENGTH = 300;
+export {
+  TITLE_MAX_LENGTH,
+  MODEL_MAX_LENGTH,
+  URL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  STATEMENT_MAX_LENGTH,
+  LABEL_MAX_LENGTH,
+  CLASSIFICATION_LIST_MAX_COUNT,
+} from '@akasha/core';
 export const TERM_MAX_LENGTH = 100;
 export const QUERY_MAX_LENGTH = 500;
-export const MODEL_MAX_LENGTH = 100;
-export const URL_MAX_LENGTH = 2048;
-export const NAME_MAX_LENGTH = 200;
-export const STATEMENT_MAX_LENGTH = 2000;
 export const IDENTIFIER_MAX_LENGTH = 64;
-export const CLASSIFICATION_LIST_MAX_COUNT = 200;
 export const CREDENTIAL_ID_PREFIX_LENGTH = 12;
 export const CONNECTIONS_LIMIT = 100;
 export const SOURCE_NOT_FOUND_MESSAGE = 'Source not found';
@@ -53,7 +56,6 @@ export const OWNER_CORRECTION_ORIGIN = 'owner_correction';
 export const TEXT_RESPONSE_TYPE = 'text';
 export const BOX_NAME_MAX_LENGTH = 80;
 export const BOX_DESCRIPTION_MAX_LENGTH = 500;
-export const LABEL_MAX_LENGTH = 80;
 export const DEFAULT_PATH_DEPTH = 3;
 export const MAX_PATH_DEPTH = 4;
 export const EXPORT_DEFAULT_LIMIT = 100;

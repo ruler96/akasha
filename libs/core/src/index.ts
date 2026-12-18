@@ -10,6 +10,7 @@ export * from './graph-queries';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export * from './graph-writes';
 export * from './harness-queries';
+export * from './import-item-schema';
 export * from './import-items';
 export * from './import-statements';
 export { assessIntake, restrictedBoxFloorDivergence, type IntakeAssessment } from './intake-floor';
