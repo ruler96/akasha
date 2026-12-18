@@ -471,6 +471,21 @@ describe('akasha import of oversized text and renditions', () => {
     expect(server.media.size).toBe(0);
   });
 
+  it('does not attach media to an item the server skipped as a duplicate of another reference, and names it', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'diary:first', text: 'same note' })] });
+    const server = createFakeImportServer({});
+    expect(await executeImport({ server })).toMatchObject({ created: 1 });
+    await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
+    await writePlan({
+      lines: [
+        lineOf({ reference: 'diary:second', text: 'same note', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } }),
+      ],
+    });
+    const rerun = await executeImport({ server });
+    expect(rerun).toMatchObject({ skipped: 1, attachable: 0, attached: 0, attachFailures: [], duplicatesNotAttached: ['diary:second'] });
+    expect(server.attachments.map((attachment) => attachment.externalReference)).not.toContain('diary:second');
+  });
+
   it('attaches the renditions of a video to its source and backfills them without creating the source again', async () => {
     await writePlan({ lines: [videoLine()] });
     const renditions = new Map([[VIDEO_SHA, [{ mime: MediaMime.Mp3, content: SPEECH_BYTES }]]]);

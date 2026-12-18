@@ -15,11 +15,20 @@ const stateSchema = z.object({
   moves: z.array(boxMoveSchema).default([]),
   multipart: z.record(z.string(), multipartProgressSchema).default({}),
   attached: z.array(z.string()).default([]),
+  duplicates: z.array(z.string()).default([]),
   renditions: z.record(z.string(), z.array(renditionSchema)).default({}),
 });
 const TEMPORARY_SUFFIX = '.tmp';
 
-export const EMPTY_STATE: ImportState = { completed: [], uploadedMedia: [], moves: [], multipart: {}, attached: [], renditions: {} };
+export const EMPTY_STATE: ImportState = {
+  completed: [],
+  uploadedMedia: [],
+  moves: [],
+  multipart: {},
+  attached: [],
+  duplicates: [],
+  renditions: {},
+};
 
 export function completionKey({ externalReference, contentHash }: { externalReference: string; contentHash: string }): string {
   return `${externalReference}${STATE_SEPARATOR}${contentHash}`;

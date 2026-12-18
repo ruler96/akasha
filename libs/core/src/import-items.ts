@@ -83,6 +83,8 @@ export enum ImportOutcome {
   Error = 'error',
 }
 
+export const IMPORT_DUPLICATE_REASON = 'Same content is already registered in this box';
+
 export type ReplayItem = {
   externalReference: string;
   originalDate: string;

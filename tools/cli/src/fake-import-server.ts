@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ImportOutcome, MediaJobStatus, Tool } from '@akasha/core';
+import { IMPORT_DUPLICATE_REASON, ImportOutcome, MediaJobStatus, Tool } from '@akasha/core';
 import { AttachOutcome } from './rendition-attach';
 import type { Fetcher } from './protocol-client';
 
@@ -107,6 +107,10 @@ export function createFakeImportServer({
       if (item.text.includes(REJECTED_MARKER)) return { ...base, outcome: ImportOutcome.Error, reason: 'Rejected by the fake server' };
       const hash = createHash('sha256').update(item.text).digest('hex');
       const known = references.get(item.externalReference);
+      const isDuplicate = [...references.entries()].some(
+        ([reference, knownHash]) => reference !== item.externalReference && knownHash === hash,
+      );
+      if (known === undefined && isDuplicate) return { ...base, outcome: ImportOutcome.Skipped, reason: IMPORT_DUPLICATE_REASON };
       references.set(item.externalReference, hash);
       if (known === undefined) return { ...base, outcome: ImportOutcome.Created, reason: null };
       if (known === hash) return { ...base, outcome: ImportOutcome.Skipped, reason: 'unchanged' };
