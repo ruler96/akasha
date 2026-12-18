@@ -145,7 +145,9 @@ export function linkedMediaOfSourceStatement({ sourceId }: { sourceId: string })
 
 export function activeMediaPreparationCountStatement(): SqlStatement {
   return {
-    sql: 'SELECT COUNT(*) AS count FROM media_preparations WHERE status = ? OR (status = ? AND uploaded_bytes > 0)',
-    params: [MediaPreparationStatus.Running, MediaPreparationStatus.Pending],
+    sql: `SELECT COUNT(*) AS count FROM media_preparations p
+      WHERE EXISTS (SELECT 1 FROM media_jobs j WHERE j.sha256 = p.original_sha256 AND j.status = ?)
+        AND (p.status = ? OR (p.status = ? AND p.uploaded_bytes > 0))`,
+    params: [MediaJobStatus.Pending, MediaPreparationStatus.Running, MediaPreparationStatus.Pending],
   };
 }

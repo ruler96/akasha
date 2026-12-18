@@ -498,6 +498,28 @@ describe('server media preparation', () => {
     expect(containers.started.size).toBe(MEDIA_PREPARATION_CONCURRENCY_PER_OWNER + 1);
   });
 
+  it('lets a waiting original start when the source of a running one is forgotten, so its slot is not held', async () => {
+    const { owner, token } = await setupOwner();
+    const originals = await Promise.all(
+      Array.from({ length: MEDIA_PREPARATION_CONCURRENCY_PER_OWNER + 1 }, (_, index) =>
+        storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode(`forgotten clip ${index}`) }),
+      ),
+    );
+    await importLinked({ owner, token, externalReference: 'forgotten', media: originals });
+    const containers = containersOfEachOriginal({ renditions: [FRAME] });
+    await runSlice({ owner, port: containers.port });
+    const waiting = originals.find((sha256) => !containers.started.has(sha256));
+    const [running] = [...containers.started];
+    if (waiting === undefined || running === undefined) throw new Error('expected one waiting and one running original');
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'DELETE FROM media_jobs WHERE sha256 = ?', params: [running] }),
+    });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: containers.port });
+    expect(containers.started.has(waiting)).toBe(true);
+  });
+
   it('moves a job in flight to the replacement container when the binding is cut over, and finishes it there', async () => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('cut over clip') });
