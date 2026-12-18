@@ -79,7 +79,7 @@ export function extractedTextStatements({
 }
 
 function assessExtracted({ current, extracted }: { current: SourceTextRow; extracted: string }): ExtractedAssessment {
-  const assessment = assessIntake({ text: extracted, domain: current.domain, proposedSensitivity: current.sensitivity });
+  const assessment = assessIntake({ text: extracted, title: null, domain: current.domain, proposedSensitivity: current.sensitivity });
   return {
     isRaised: SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(current.sensitivity),
     floor: assessment.sensitivity,

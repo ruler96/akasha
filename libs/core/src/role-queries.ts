@@ -1,4 +1,4 @@
-import { HIDDEN_OWNER_NAME } from './constants';
+import { DATABASE_FALSE, HIDDEN_OWNER_NAME } from './constants';
 import type { GrantScope } from './boxes';
 import type { AgentRole, Domain, MediaType, Sensitivity } from './contract';
 import type { MediaExtractionAction } from './media-extraction';
@@ -150,9 +150,39 @@ export function rolePendingStatement({ scope, limit }: { scope: GrantScope; limi
     sql: `SELECT q.source_id AS itemId, s.media_type AS mediaType, q.text AS text, q.queued_at AS queuedAt,
         q.domain AS domain, q.sensitivity AS sensitivity
       FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
-      WHERE q.status = ?${filter.sql}
+      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
       ORDER BY q.queued_at, q.source_id LIMIT ?`,
     params: [EnrichmentStatus.Pending, ...filter.params, limit],
+  };
+}
+
+export function roleQueuedSourcesStatement({
+  scope,
+  sourceIds,
+  limit,
+}: {
+  scope: GrantScope;
+  sourceIds: string[];
+  limit: number;
+}): SqlStatement {
+  const filter = scopeClause({ scope, prefix: 'q.' });
+  return {
+    sql: `SELECT q.source_id AS itemId FROM json_each(?) AS ids
+      JOIN enrichment_queue q ON q.source_id = ids.value
+      JOIN sources s ON s.id = q.source_id
+      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      ORDER BY ids.key LIMIT ?`,
+    params: [JSON.stringify(sourceIds), EnrichmentStatus.Pending, ...filter.params, limit],
+  };
+}
+
+export function roleRecentSourcesStatement({ scope, boxId, limit }: { scope: GrantScope; boxId: number; limit: number }): SqlStatement {
+  const filter = scopeClause({ scope, prefix: 's.' });
+  return {
+    sql: `SELECT s.title AS title, s.occurred_at AS occurredAt FROM sources s
+      WHERE s.box_id = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      ORDER BY s.ingested_at DESC, s.id DESC LIMIT ?`,
+    params: [boxId, ...filter.params, limit],
   };
 }
 

@@ -1,6 +1,6 @@
 # 0009. Per-connection box selection, and a passkey to widen it to a restricted box
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0028](0028-hybrid-enrichment-imports-queue-and-reads-hint-the-client.md) for the owner's `all` answer and the protocol text
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0008](0008-boxes-and-relationships-inside-one-owner.md), [ADR 0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md), [the scopes and relationships design](../features/scopes-and-relationships/spec.md)

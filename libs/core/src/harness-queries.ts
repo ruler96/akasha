@@ -1,5 +1,5 @@
 import { boxVisibility, type GrantScope } from './boxes';
-import { HIDDEN_OWNER_NAME } from './constants';
+import { DATABASE_FALSE, HIDDEN_OWNER_NAME } from './constants';
 import { EnrichmentStatus, FactStatus } from './graph-enums';
 import { scopeClause, scopeCondition } from './graph-queries';
 import type { SqlStatement } from './sql-database';
@@ -20,7 +20,8 @@ export function roleRecentFactsStatement({ scope, limit }: { scope: GrantScope; 
 export function rolePendingCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 'q.' });
   return {
-    sql: `SELECT COUNT(*) AS count FROM enrichment_queue q WHERE q.status = ?${filter.sql}`,
+    sql: `SELECT COUNT(*) AS count FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
+      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}`,
     params: [EnrichmentStatus.Pending, ...filter.params],
   };
 }

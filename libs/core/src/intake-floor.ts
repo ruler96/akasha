@@ -9,12 +9,19 @@ function higherSensitivity({ first, second }: { first: Sensitivity; second: Sens
   return SENSITIVITY_ORDER.indexOf(first) >= SENSITIVITY_ORDER.indexOf(second) ? first : second;
 }
 
+function isInjectedTitle({ title }: { title: string | null }): boolean {
+  if (title === null) return false;
+  return detectInjection({ normalizedText: normalizeText({ text: title }) });
+}
+
 export function assessIntake({
   text,
+  title,
   domain,
   proposedSensitivity,
 }: {
   text: string;
+  title: string | null;
   domain: Domain;
   proposedSensitivity: Sensitivity;
 }): IntakeAssessment {
@@ -22,7 +29,7 @@ export function assessIntake({
   const floor = detectSensitivity({ normalizedText, domains: [domain, ...detectDomains({ normalizedText })] });
   return {
     sensitivity: higherSensitivity({ first: proposedSensitivity, second: floor }),
-    injectionSuspected: detectInjection({ normalizedText }),
+    injectionSuspected: detectInjection({ normalizedText }) || isInjectedTitle({ title }),
   };
 }
 

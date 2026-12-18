@@ -50,6 +50,11 @@ function failed({ reason, suggestedBox = null }: { reason: string; suggestedBox?
   return { outcome: ImportOutcome.Error, sourceId: null, reason, suggestedBox };
 }
 
+// NB ADR 0028: an import with nothing to classify stays in the enrichment queue; only a classification that carries content completes it.
+function carriesClassification({ item }: { item: ImportItem }): boolean {
+  return [item.people, item.facts, item.dates, item.commitments, item.relationships].some((list) => list.length > 0);
+}
+
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
@@ -80,7 +85,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
       url: item.url === undefined ? null : item.url,
       model: item.model,
       proposedSensitivity: box.sensitivity,
-      classification: item,
+      classification: carriesClassification({ item }) ? item : null,
       provenance: {
         originalDate: item.originalDate,
         externalReference,

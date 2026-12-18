@@ -11,6 +11,7 @@ import {
   MEDIA_HELD_SCHEMA_SQL,
   MEDIA_PREPARATION_SCHEMA_SQL,
   SOURCE_CHUNK_SCHEMA_SQL,
+  SOURCES_INDEX_SCHEMA_SQL,
 } from '../src';
 import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
@@ -46,11 +47,12 @@ function unverifiedIds({
 
 describe('source verification', () => {
   it('is an appended migration', () => {
-    expect(SCHEMA_MIGRATIONS.at(-5)).toBe(VERIFICATION_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-4)).toBe(MEDIA_JOBS_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-3)).toBe(MEDIA_PREPARATION_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-2)).toBe(MEDIA_HELD_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-1)).toBe(SOURCE_CHUNK_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-7)).toBe(VERIFICATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-6)).toBe(MEDIA_JOBS_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-5)).toBe(MEDIA_PREPARATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-4)).toBe(MEDIA_HELD_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-3)).toBe(SOURCE_CHUNK_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-2)).toBe(SOURCES_INDEX_SCHEMA_SQL);
   });
 
   it('lists unverified sources in id order after the cursor and drops a verified one', async () => {
