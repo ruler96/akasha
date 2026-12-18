@@ -17,6 +17,7 @@ import {
   SOURCE_PAGE_MAX_CHARACTERS,
   subtractDays,
   tokenize,
+  searchRateLimitMessage,
   Tool,
   UNBOUNDED_DATE,
   VectorLegStatus,
@@ -28,6 +29,7 @@ import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, QUESTION_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
+import { searchRetryAfterSeconds } from './search-rate-limit';
 import { relationshipView, type EdgeRow } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
 import { identifierSchema, readingQuerySchema } from './schemas';
@@ -56,6 +58,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     async ({ terms, question, kind, limit }) => {
       const words = terms.flatMap((term) => tokenize({ text: term }));
       if (words.length === 0) throw new Error('Provide at least one term with letters or numbers');
+      const retryAfterSeconds = await searchRetryAfterSeconds({ database });
+      if (retryAfterSeconds !== null) return errorResult({ message: searchRateLimitMessage({ retryAfterSeconds }) });
       const outcome = await hybridSearchSources({
         database,
         terms: words,
