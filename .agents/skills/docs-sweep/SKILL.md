@@ -1,11 +1,17 @@
 ---
 name: docs-sweep
-description: Uncompiled-artifact gate — finds every document that describes what the branch changed, updates each one in the same branch or states why it still holds, and prints the sweep table for the PR body. Run before every /open-pr, after any change the owner or an agent can see, and whenever the owner says "update the docs".
-argument-hint: [<base ref>]
+description: Uncompiled-artifact gate — regenerates the code-derived sections of the docs, finds every document that describes what the branch changed, updates each one in the same branch or states why it still holds, and prints the sweep table for the PR body. Run before every /open-pr, after any change the owner or an agent can see, and whenever the owner says "update the docs".
+argument-hint: [<base ref> | all]
 allowed-tools: Bash(git:*), Bash(rg:*), Bash(ls:*), Bash(pnpm:*), Read, Edit, Write, Agent
 ---
 
-Nothing below is compiled, so no test catches it going stale: this sweep does. Base: the first token of `$ARGUMENTS`, else `origin/main` after `git fetch origin`. The changed paths are `git diff --name-only <base>...HEAD` plus the uncommitted ones. Every branch runs it, the docs lane and tooling changes included, and every PR carries its table.
+Nothing below is compiled, so no test catches it going stale: this sweep does, and `pnpm docs:check` catches the facts that can be checked mechanically. Base: the first token of `$ARGUMENTS`, else `origin/main` after `git fetch origin`. The changed paths are `git diff --name-only <base>...HEAD` plus the uncommitted ones. Every branch runs it, the docs lane and tooling changes included, and every PR carries its table.
+
+`all` as the argument reads every surface in section 1 in full, not only the diff: the scheduled audit (`.github/workflows/docs-audit.yml`) runs it that way.
+
+## 0. Mechanical facts first
+
+Run `pnpm docs:generate` once: it rewrites every `<!-- generated:<name> -->` block from the code (the processors list in the README, the tools, the limits, the record kinds and the job statuses). It never edits prose. Then run `pnpm docs:check`: it fails on a stale block, a broken internal link, a decision record missing from the index or with a different status, and an environment name or CLI command or flag that the docs do not state. Fix each failure it names in the same branch.
 
 ## 1. Map each changed path to the surfaces that describe it
 
@@ -17,6 +23,8 @@ Nothing below is compiled, so no test catches it going stale: this sweep does. B
 | Runbooks | `docs/runbooks/` | a setup, deploy, invite or open-source step, a command, a variable, an expected output |
 | ADRs | `docs/adr/` | a decision the diff contradicts: write a new ADR that supersedes it, never edit the old one |
 | Environment | `.env.example` | a variable the code reads |
+| Generated sections | the blocks between `<!-- generated:<name> -->` markers | a fact the generator reads (`libs/core`, `tools/cli/src/constants.ts`, `apps/server/src/env.d.ts`); run `pnpm docs:generate` |
+| External processors | `libs/core/src/external-processors.ts`, the README Privacy section | a service the server or the CLI sends bytes or text to |
 
 For each surface, `rg` the old wording, the old identifiers, commands and routes the diff renamed or removed. A hit that is now false is affected even when no row above names it.
 

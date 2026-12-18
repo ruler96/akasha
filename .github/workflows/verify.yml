@@ -48,6 +48,7 @@ jobs:
       - uses: ./.github/actions/install
       - run: pnpm format:check
       - run: pnpm -r typecheck
+      - run: pnpm docs:check
       - run: pnpm test:hooks
       - run: bash scripts/verify.test.sh
       - run: .agents/hooks/doctor.sh

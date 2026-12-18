@@ -33,7 +33,7 @@ flowchart LR
 
 ## Docs sweep
 
-<!-- The table `/docs-sweep` prints: one row per uncompiled surface (READMEs, agent guide, architecture, runbooks), each `yes` with the paths it updated or `no` with why the diff leaves it true. -->
+<!-- The table `/docs-sweep` prints: one row per uncompiled surface (READMEs, agent guide, architecture, runbooks, generated sections), each `yes` with the paths it updated or `no` with why the diff leaves it true. -->
 
 | Surface | Affected | Action |
 |---|---|---|
@@ -60,6 +60,7 @@ flowchart LR
 - [ ] ✍️ I agree to the [Contributor License Agreement](CLA.md)
 - [ ] 🧪 Tests for every behaviour, red first
 - [ ] 🌍 Everything in English; no comments, no `?? default`, no `else`
+- [ ] 📚 `/docs-sweep` run: its table is under Docs sweep, and `pnpm docs:check` is green
 
 ## Human checklist
 
