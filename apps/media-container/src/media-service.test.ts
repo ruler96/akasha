@@ -109,8 +109,9 @@ describe('media service', () => {
     expect(first.status).toBe(HttpStatus.Accepted);
     expect(await first.json()).toEqual({ status: PreparationStatus.Running });
     expect(second.status).toBe(HttpStatus.Conflict);
-    expect(preparedInputs).toHaveLength(1);
     gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect(preparedInputs).toHaveLength(1);
   });
 
   it('refuses more input once the preparation started', async () => {
