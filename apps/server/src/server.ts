@@ -11,6 +11,7 @@ import { registerOwnerDataTools } from './owner-data-tools';
 import { registerOwnerExportTools } from './owner-export-tools';
 import { registerOwnerImportTools } from './owner-import-tools';
 import { registerOwnerMoveTools } from './owner-move-tools';
+import { registerOwnerMediaTools } from './owner-media-tools';
 import { registerOwnerVerificationTools } from './owner-verification-tools';
 import { registerOwnerRestoreTools } from './owner-restore-tools';
 import { registerOwnerRelationshipTools } from './owner-relationship-tools';
@@ -47,6 +48,7 @@ export function createToolsServer({
   registerOwnerBoxTools({ server, context });
   registerOwnerExportTools({ server, context });
   registerOwnerImportTools({ server, context });
+  registerOwnerMediaTools({ server, context });
   registerOwnerVerificationTools({ server, context });
   registerOwnerMoveTools({ server, context });
   registerOwnerRestoreTools({ server, context });

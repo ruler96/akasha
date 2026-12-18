@@ -16,6 +16,10 @@ export { assessIntake, restrictedBoxFloorDivergence, type IntakeAssessment } fro
 export * from './jev';
 export * from './jev-enums';
 export { JEV_TEXTS, type JevTexts } from './jev-texts';
+export * from './media-extraction';
+export * from './media-job-statements';
+export { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
+export * from './media-text-statements';
 export * from './memory-protocol';
 export * from './path-schemas';
 export * from './policy';

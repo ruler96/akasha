@@ -115,7 +115,23 @@ export function intakeStatements({
     sql: 'INSERT INTO enrichment_queue (source_id, text, status, queued_at, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
     params: [sourceId, excerpts.map((excerpt) => excerpt.quote).join('\n'), EnrichmentStatus.Pending, at, domain, sensitivity, boxId],
   };
-  const excerptStatements = excerpts.flatMap(({ quote, spanStart, spanEnd }): SqlStatement[] => [
+  return [source, titleIndex, ...excerptStatements({ sourceId, excerpts, domain, sensitivity, boxId }), queueItem];
+}
+
+export function excerptStatements({
+  sourceId,
+  excerpts,
+  domain,
+  sensitivity,
+  boxId,
+}: {
+  sourceId: string;
+  excerpts: Excerpt[];
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
+}): SqlStatement[] {
+  return excerpts.flatMap(({ quote, spanStart, spanEnd }): SqlStatement[] => [
     {
       sql: `INSERT INTO evidence (${EVIDENCE_COLUMNS}) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)`,
       params: [sourceId, EvidenceKind.Excerpt, quote, spanStart, spanEnd, domain, sensitivity, boxId],
@@ -125,7 +141,6 @@ export function intakeStatements({
       params: [quote, SearchKind.Excerpt, sourceId, domain, sensitivity, boxId],
     },
   ]);
-  return [source, titleIndex, ...excerptStatements, queueItem];
 }
 
 function insertFactStatement({
@@ -270,6 +285,7 @@ export function completeQueueStatement({ sourceId }: { sourceId: string }): SqlS
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM media_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM facts WHERE source_id = ?', params: [sourceId] },

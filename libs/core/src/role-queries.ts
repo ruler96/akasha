@@ -1,6 +1,7 @@
 import { HIDDEN_OWNER_NAME } from './constants';
 import type { GrantScope } from './boxes';
 import type { AgentRole, Domain, MediaType, Sensitivity } from './contract';
+import type { MediaExtractionAction } from './media-extraction';
 import { CommitmentStatus, EnrichmentStatus, FactStatus, type AuditedTable } from './graph-enums';
 import { scopeClause, scopeCondition } from './graph-queries';
 import type { SqlParameter, SqlStatement } from './sql-database';
@@ -194,7 +195,7 @@ export function auditStatement({
   at,
 }: {
   role: AgentRole;
-  action: Tool;
+  action: Tool | MediaExtractionAction;
   table: AuditedTable;
   target: string;
   detail: string;

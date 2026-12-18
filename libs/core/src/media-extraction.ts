@@ -1,0 +1,89 @@
+import {
+  MEDIA_AUDIO_MAX_BYTES,
+  MEDIA_DOCUMENT_MAX_BYTES,
+  MEDIA_IMAGE_MAX_BYTES,
+  MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
+  MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
+  MEDIA_TEXT_MAX_BYTES,
+} from './constants';
+
+export enum MediaJobStatus {
+  Pending = 'pending',
+  Done = 'done',
+  Failed = 'failed',
+  Unsupported = 'unsupported',
+  TooLarge = 'too_large',
+}
+
+export enum MediaKind {
+  Text = 'text',
+  Document = 'document',
+  Image = 'image',
+  Audio = 'audio',
+  Unsupported = 'unsupported',
+}
+
+export enum ExtractionOutcome {
+  Text = 'text',
+  NoText = 'no_text',
+}
+
+export type ExtractedText = { outcome: ExtractionOutcome.Text; text: string } | { outcome: ExtractionOutcome.NoText };
+
+export type ExtractionInput = { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string };
+
+export interface MediaTextExtractor {
+  extract(input: ExtractionInput): Promise<ExtractedText>;
+}
+
+export class TransientExtractionError extends Error {}
+
+const DOCUMENT_MIMES: string[] = [
+  'application/pdf',
+  'text/html',
+  'application/xhtml+xml',
+  'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.apple.numbers',
+];
+const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
+const TEXT_MIME_PREFIX = 'text/';
+const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp'];
+const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a'];
+
+const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
+  [MediaKind.Text]: MEDIA_TEXT_MAX_BYTES,
+  [MediaKind.Document]: MEDIA_DOCUMENT_MAX_BYTES,
+  [MediaKind.Image]: MEDIA_IMAGE_MAX_BYTES,
+  [MediaKind.Audio]: MEDIA_AUDIO_MAX_BYTES,
+  [MediaKind.Unsupported]: null,
+};
+
+export function mediaKindOf({ mime }: { mime: string }): MediaKind {
+  const normalized = mime.toLowerCase();
+  if (DOCUMENT_MIMES.includes(normalized)) return MediaKind.Document;
+  if (normalized.startsWith(TEXT_MIME_PREFIX) || TEXT_MIMES.includes(normalized)) return MediaKind.Text;
+  if (IMAGE_MIMES.includes(normalized)) return MediaKind.Image;
+  if (AUDIO_MIMES.includes(normalized)) return MediaKind.Audio;
+  return MediaKind.Unsupported;
+}
+
+export function mediaJobStatusOf({ mime, size }: { mime: string; size: number }): MediaJobStatus {
+  const kind = mediaKindOf({ mime });
+  if (kind === MediaKind.Unsupported) return MediaJobStatus.Unsupported;
+  const maxBytes = MAX_BYTES_BY_KIND[kind];
+  if (maxBytes !== null && size > maxBytes) return MediaJobStatus.TooLarge;
+  return MediaJobStatus.Pending;
+}
+
+export function backoffMillisecondsOf({ attempts }: { attempts: number }): number {
+  return Math.min(MEDIA_JOB_BACKOFF_BASE_MILLISECONDS * 2 ** attempts, MEDIA_JOB_BACKOFF_MAX_MILLISECONDS);
+}
+
+export enum MediaExtractionAction {
+  Extracted = 'media_extracted',
+}

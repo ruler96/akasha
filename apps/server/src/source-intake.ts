@@ -6,10 +6,11 @@ import {
   DATABASE_FALSE,
   intakeStatements,
   restrictedBoxFloorDivergence,
+  linkMediaStatements,
+  registeredMediaRowsStatement,
   segmentsOf,
   SENSITIVITY_ORDER,
   sourceByHashStatement,
-  sourceMediaStatements,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
   supersedeSourceStatements,
@@ -18,6 +19,7 @@ import {
   visibleBoxesStatement,
   type BoxRecord,
   type Domain,
+  type LinkableMedia,
   type MediaType,
   type Sensitivity,
   type Tool,
@@ -127,6 +129,7 @@ export async function ingestSource({
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
   const sourceId = crypto.randomUUID();
   const at = nowInstant();
+  const media = provenance === null ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: provenance.media }));
   const classified =
     classification === null
       ? NO_CLASSIFICATION
@@ -160,7 +163,7 @@ export async function ingestSource({
     ...(shouldVerify ? [sourceVerificationRequestedStatement({ sourceId, at })] : []),
     ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId, at })]),
     ...classified.statements,
-    ...(provenance === null ? [] : sourceMediaStatements({ sourceId, sha256s: provenance.media })),
+    ...linkMediaStatements({ sourceId, media, at }),
     auditStatement({
       role: scope.role,
       action: tool,
@@ -186,5 +189,6 @@ export async function ingestSource({
       }),
     ),
   ]);
+  if (media.length > 0) await context.scheduleMediaExtraction();
   return { status: IntakeStatus.Created, sourceId, sensitivity, injectionSuspected, divergences };
 }

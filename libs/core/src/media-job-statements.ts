@@ -1,0 +1,124 @@
+import { MEDIA_ATTENTION_LIST_LIMIT } from './constants';
+import type { Domain, Sensitivity } from './contract';
+import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
+import type { SqlParameter, SqlStatement } from './sql-database';
+
+export type LinkableMedia = { sha256: string; mime: string; size: number };
+
+export type DueMediaJob = LinkableMedia & { sourceId: string; attempts: number };
+
+export type MediaJobCount = { status: MediaJobStatus; count: number };
+
+export type LiveSourceReference = { sourceId: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
+
+export type AttentionMediaJob = { sourceId: string; sha256: string; mime: string; status: MediaJobStatus; reason: string | null };
+
+function placeholdersOf({ values }: { values: SqlParameter[] }): string {
+  return values.map(() => '?').join(', ');
+}
+
+export function registeredMediaRowsStatement({ sha256s }: { sha256s: string[] }): SqlStatement {
+  return {
+    sql: `SELECT sha256, mime, size FROM media WHERE sha256 IN (${placeholdersOf({ values: sha256s })})`,
+    params: sha256s,
+  };
+}
+
+export function linkedSha256sStatement({ sourceId, sha256s }: { sourceId: string; sha256s: string[] }): SqlStatement {
+  return {
+    sql: `SELECT sha256 FROM source_media WHERE source_id = ? AND sha256 IN (${placeholdersOf({ values: sha256s })})`,
+    params: [sourceId, ...sha256s],
+  };
+}
+
+export function liveSourcesByReferenceStatement({ externalReference }: { externalReference: string }): SqlStatement {
+  return {
+    sql: `SELECT id AS sourceId, domain AS domain, sensitivity AS sensitivity, box_id AS boxId FROM sources
+      WHERE external_reference = ? AND superseded_by IS NULL`,
+    params: [externalReference],
+  };
+}
+
+export function linkMediaStatements({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): SqlStatement[] {
+  return media.flatMap(({ sha256, mime, size }): SqlStatement[] => [
+    { sql: 'INSERT INTO source_media (source_id, sha256) VALUES (?, ?)', params: [sourceId, sha256] },
+    {
+      sql: 'INSERT INTO media_jobs (source_id, sha256, status, attempts, next_attempt_at, updated_at) VALUES (?, ?, ?, 0, ?, ?)',
+      params: [sourceId, sha256, mediaJobStatusOf({ mime, size }), at, at],
+    },
+  ]);
+}
+
+export function dueMediaJobStatement({ at, limit }: { at: string; limit: number }): SqlStatement {
+  return {
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.attempts AS attempts
+      FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
+      WHERE j.status = ? AND j.next_attempt_at <= ? ORDER BY j.next_attempt_at LIMIT ?`,
+    params: [MediaJobStatus.Pending, at, limit],
+  };
+}
+
+export function nextMediaJobAttemptStatement(): SqlStatement {
+  return {
+    sql: 'SELECT MIN(next_attempt_at) AS nextAttemptAt FROM media_jobs WHERE status = ?',
+    params: [MediaJobStatus.Pending],
+  };
+}
+
+export function mediaJobCountsStatement(): SqlStatement {
+  return { sql: 'SELECT status AS status, COUNT(*) AS count FROM media_jobs GROUP BY status', params: [] };
+}
+
+export function attentionMediaJobsStatement({ statuses }: { statuses: MediaJobStatus[] }): SqlStatement {
+  return {
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, j.status AS status, j.last_error AS reason
+      FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
+      WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.updated_at DESC LIMIT ?`,
+    params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT],
+  };
+}
+
+export function finishMediaJobStatement({
+  sourceId,
+  sha256,
+  status,
+  attempts,
+  reason,
+  extractedCharacters,
+  at,
+}: {
+  sourceId: string;
+  sha256: string;
+  status: MediaJobStatus;
+  attempts: number;
+  reason: string | null;
+  extractedCharacters: number | null;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: `UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, extracted_characters = ?, updated_at = ?
+      WHERE source_id = ? AND sha256 = ?`,
+    params: [status, attempts, reason, extractedCharacters, at, sourceId, sha256],
+  };
+}
+
+export function retryMediaJobStatement({
+  sourceId,
+  sha256,
+  attempts,
+  nextAttemptAt,
+  reason,
+  at,
+}: {
+  sourceId: string;
+  sha256: string;
+  attempts: number;
+  nextAttemptAt: string;
+  reason: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET attempts = ?, next_attempt_at = ?, last_error = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [attempts, nextAttemptAt, reason, at, sourceId, sha256],
+  };
+}

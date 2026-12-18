@@ -1,5 +1,6 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
+import { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
@@ -15,4 +16,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   RESTORE_SCHEMA_SQL,
   TITLE_INDEX_SCHEMA_SQL,
   VERIFICATION_SCHEMA_SQL,
+  MEDIA_JOBS_SCHEMA_SQL,
 ];

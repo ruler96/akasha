@@ -23,6 +23,9 @@ binding = "MEDIA"
 bucket_name = "akasha-media"
 preview_bucket_name = "akasha-media-preview"
 
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "BRAIN"
 class_name = "BrainStore"
@@ -80,6 +83,9 @@ id = "96877220b8344d3c9c9a1c9b769c0973"
 [[env.production.r2_buckets]]
 binding = "MEDIA"
 bucket_name = "akasha-media"
+
+[env.production.ai]
+binding = "AI"
 
 [[env.production.durable_objects.bindings]]
 name = "BRAIN"
