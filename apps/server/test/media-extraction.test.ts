@@ -233,8 +233,10 @@ async function failedItemsOf({ owner, token, count }: { owner: TestOwner; token:
   }, Promise.resolve([]));
 }
 
-async function statusItemsOf({ token, offset }: { token: string; offset: number }): Promise<Row[]> {
-  const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset } })) as { items: Row[] };
+async function statusItemsOf({ token, offset }: { token: string; offset: number }): Promise<{ sourceId: string }[]> {
+  const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset } })) as {
+    items: { sourceId: string }[];
+  };
   return content.items;
 }
 
@@ -913,11 +915,12 @@ describe('held extracted text in an open box', () => {
     await failedItemsOf({ owner, token, count: pageCount });
     await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
     const firstPage = (await statusItemsOf({ token, offset: 0 })).map((item) => item.sourceId);
-    const [nextPageItem] = await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT });
+    const [nextPageSourceId] = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
+    if (nextPageSourceId === undefined) throw new Error('the second page has no item');
     await withBrain({
       owner,
       work: (database) =>
-        database.run({ sql: 'UPDATE media_jobs SET updated_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, nextPageItem?.sourceId] }),
+        database.run({ sql: 'UPDATE media_jobs SET updated_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, nextPageSourceId] }),
     });
     const secondPage = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
     expect(secondPage.filter((sourceId) => firstPage.includes(sourceId))).toEqual([]);

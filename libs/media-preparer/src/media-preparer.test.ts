@@ -567,7 +567,7 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({
       run: scriptedRunner({
         invocations: [],
-        answer: (invocation) => (invocation.program === MediaTool.Pdftoppm ? { missing: true } : {}),
+        answer: (invocation) => (invocation.program === MediaTool.Pdftoppm ? { missing: true } : { output: 'Pages: 1\n' }),
       }),
     });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(

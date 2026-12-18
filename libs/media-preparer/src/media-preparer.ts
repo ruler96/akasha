@@ -28,7 +28,10 @@ import {
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
+  NO_PAGE_COUNT_REASON,
   NO_PAGES_RENDERED_REASON,
+  PDF_MAX_PAGES,
+  PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
@@ -201,7 +204,22 @@ async function speechSourceRenditions({ run, input }: { run: CommandRunner; inpu
   return speechChunks({ run, input });
 }
 
+async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
+  const info = await invoke({ run, tool: MediaTool.Pdfinfo, label: input.label, args: [input.inputPath] });
+  const match = PDF_PAGE_COUNT_PATTERN.exec(info.output);
+  if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdfinfo, label: input.label, reason: NO_PAGE_COUNT_REASON });
+  return Number(match[1]);
+}
+
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  const pageCount = await pdfPageCountOf({ run, input });
+  if (pageCount > PDF_MAX_PAGES) {
+    throw new MediaToolFailedError({
+      tool: MediaTool.Pdfinfo,
+      label: input.label,
+      reason: `PDF has ${pageCount} pages, more than the ${PDF_MAX_PAGES} this service renders`,
+    });
+  }
   await invoke({
     run,
     tool: MediaTool.Pdftoppm,
