@@ -10,6 +10,7 @@ import {
   segmentsOf,
   VECTOR_SCAN_PAGE_ROWS,
   VectorLegStatus,
+  hasUnembeddedSources,
   invalidateChunkCache,
   staleChunksStatement,
   encodeVector,
@@ -707,5 +708,16 @@ describe('source vector cache, search timings and budgets', () => {
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: reversedEmbedder });
     invalidateChunkCache({ cache });
     expect((await ask())[0]).toBe('source-beta');
+  });
+});
+
+describe('unembedded sources', () => {
+  it('reports an unembedded source only until the backfill embeds it', async () => {
+    const embedder: Embedder = { model: 'keyword-test', embed: async ({ texts }) => texts.map(() => [1, 0]) };
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(true);
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
   });
 });
