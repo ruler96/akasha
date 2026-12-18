@@ -107,7 +107,9 @@ export function createFakeImportServer({
       if (item.text.includes(REJECTED_MARKER)) return { ...base, outcome: ImportOutcome.Error, reason: 'Rejected by the fake server' };
       const hash = createHash('sha256').update(item.text).digest('hex');
       const known = references.get(item.externalReference);
-      const isDuplicate = [...references.entries()].some(([reference, knownHash]) => reference !== item.externalReference && knownHash === hash);
+      const isDuplicate = [...references.entries()].some(
+        ([reference, knownHash]) => reference !== item.externalReference && knownHash === hash,
+      );
       if (known === undefined && isDuplicate) return { ...base, outcome: ImportOutcome.Skipped, reason: IMPORT_DUPLICATE_REASON };
       references.set(item.externalReference, hash);
       if (known === undefined) return { ...base, outcome: ImportOutcome.Created, reason: null };

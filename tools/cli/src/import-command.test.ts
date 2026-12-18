@@ -477,7 +477,9 @@ describe('akasha import of oversized text and renditions', () => {
     expect(await executeImport({ server })).toMatchObject({ created: 1 });
     await writeFile(join(workspace, 'receipt.png'), MEDIA_BYTES);
     await writePlan({
-      lines: [lineOf({ reference: 'diary:second', text: 'same note', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } })],
+      lines: [
+        lineOf({ reference: 'diary:second', text: 'same note', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } }),
+      ],
     });
     const rerun = await executeImport({ server });
     expect(rerun).toMatchObject({ skipped: 1, attachable: 0, attached: 0, attachFailures: [], duplicatesNotAttached: ['diary:second'] });
