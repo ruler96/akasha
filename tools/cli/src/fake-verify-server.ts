@@ -23,6 +23,7 @@ export function createFakeVerifyServer({
 }): FakeVerifyServer {
   let answered = 0;
   let calls = 0;
+  let served = 0;
   const requests: FakeVerifyRequest[] = [];
   const fetcher: Fetcher = async (_input, init) => {
     answered += 1;
@@ -44,8 +45,9 @@ export function createFakeVerifyServer({
         result: { isError: true, content: [{ type: 'text', text: `${RATE_LIMIT_TEXT_PREFIX}${RATE_LIMIT_RETRY_SECONDS}${RATE_LIMIT_TEXT_SUFFIX}` }] },
       });
     }
-    const page = pages[requests.length - 1];
+    const page = pages[served];
     if (page === undefined) throw new Error('No page left in the fake server');
+    served += 1;
     const isDryRun = dryRun === true;
     const payload = {
       dryRun: isDryRun,

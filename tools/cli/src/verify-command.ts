@@ -1,8 +1,10 @@
-import { Tool, VERIFY_SOURCES_MAX_COUNT } from '@akasha/core';
+import { Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { Command, VERIFY_USAGE } from './constants';
+import { MILLISECONDS_PER_SECOND } from './auth-constants';
+import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
+import { defaultPause, type Pause } from './retry-fetcher';
 import type { Session } from './session';
 
 export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
@@ -16,6 +18,8 @@ const verifyPageSchema = z.object({
   estimatedUsd: z.number(),
   nextCursor: z.string().nullable(),
 });
+
+type VerifyPage = z.infer<typeof verifyPageSchema>;
 
 const EMPTY_REPORT: VerifyReport = { pages: 0, sources: 0, verified: 0, unavailable: 0, estimatedUsd: 0 };
 
@@ -31,6 +35,39 @@ export function parseVerifyCommandLine({ argv }: { argv: string[] }): VerifyArgu
   return { boxSlug: values.box, dryRun: values['dry-run'] === true, includeUnrecorded: values['include-unrecorded'] === true };
 }
 
+function retryAfterMillisecondsOf({ error }: { error: unknown }): number | null {
+  if (!(error instanceof Error)) return null;
+  const match = VERIFY_SOURCES_RETRY_PATTERN.exec(error.message);
+  if (match === null) return null;
+  return Number(match[1]) * MILLISECONDS_PER_SECOND;
+}
+
+async function pageOf({
+  session,
+  fetcher,
+  toolArguments,
+  progress,
+  pause,
+  waits,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  toolArguments: Record<string, unknown>;
+  progress: (line: string) => void;
+  pause: Pause;
+  waits: number;
+}): Promise<VerifyPage> {
+  try {
+    return await callTool({ session, fetcher, name: Tool.VerifySources, toolArguments, answer: verifyPageSchema });
+  } catch (error) {
+    const retryAfterMilliseconds = retryAfterMillisecondsOf({ error });
+    if (retryAfterMilliseconds === null || waits >= VERIFY_RATE_LIMIT_MAX_WAITS) throw error;
+    progress(`rate limit reached: waiting ${retryAfterMilliseconds / MILLISECONDS_PER_SECOND}s, then continuing from the same page`);
+    await pause({ milliseconds: retryAfterMilliseconds });
+    return pageOf({ session, fetcher, toolArguments, progress, pause, waits: waits + 1 });
+  }
+}
+
 export async function runVerify({
   session,
   fetcher,
@@ -38,6 +75,7 @@ export async function runVerify({
   dryRun,
   includeUnrecorded,
   progress,
+  pause = defaultPause,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -45,6 +83,7 @@ export async function runVerify({
   dryRun: boolean;
   includeUnrecorded: boolean;
   progress: (line: string) => void;
+  pause?: Pause;
 }): Promise<VerifyReport> {
   const step = async ({ cursor, report }: { cursor: string | null; report: VerifyReport }): Promise<VerifyReport> => {
     const toolArguments = {
@@ -54,7 +93,7 @@ export async function runVerify({
       maxSources: VERIFY_SOURCES_MAX_COUNT,
       ...(cursor === null ? {} : { cursor }),
     };
-    const page = await callTool({ session, fetcher, name: Tool.VerifySources, toolArguments, answer: verifyPageSchema });
+    const page = await pageOf({ session, fetcher, toolArguments, progress, pause, waits: 0 });
     const next: VerifyReport = {
       pages: report.pages + 1,
       sources: report.sources + page.sources,
