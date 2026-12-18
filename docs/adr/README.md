@@ -45,3 +45,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0022](0022-docs-facts-are-checked-against-the-code.md) | Facts the docs state are checked against the code, and the sections they copy are generated | Accepted | 2026-12-18 |
 | [0023](0023-owner-deletion-is-an-operator-action-on-a-suspended-owner.md) | Owner deletion is an operator action on a suspended owner: ordered, idempotent steps behind an operator token | Accepted | 2026-12-18 |
 | [0024](0024-media-container-moves-to-the-durable-object-scheduling-policy.md) | The media container moves to the Durable Object scheduling policy in a replacement application | Accepted; amends [ADR 0018](0018-server-prepares-media-in-a-container.md) | 2026-12-18 |
+| [0025](0025-export-reads-the-brain-as-of-its-first-page.md) | The export reads the brain as of its first page, in pages of 1000 records, with a resumable partial file | Accepted | 2026-12-18 |

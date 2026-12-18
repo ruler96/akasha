@@ -24,14 +24,45 @@ export function fetchExportPage({
   });
 }
 
-export async function fetchAllRecords({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<ExportedBrain> {
-  const first = await fetchExportPage({ session, cursor: null, fetcher });
-  if (first.counts === null) throw new Error('Server sent no totals on the first page');
-  const collect = async ({ cursor, records }: { cursor: string | null; records: ExportedRecord[] }): Promise<ExportedRecord[]> => {
-    if (cursor === null) return records;
-    const page = await fetchExportPage({ session, cursor, fetcher });
-    return collect({ cursor: page.nextCursor, records: [...records, ...page.records] });
-  };
-  const records = await collect({ cursor: first.nextCursor, records: first.records });
-  return { records, counts: first.counts };
+export async function fetchRemainingPages({
+  session,
+  fetcher,
+  pages,
+  onPage,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  pages: ExportedPage[];
+  onPage: (page: ExportedPage) => Promise<void>;
+}): Promise<ExportedPage[]> {
+  const last = pages.at(-1);
+  if (last === undefined) return collectFrom({ session, fetcher, cursor: null, pages, onPage });
+  if (last.nextCursor === null) return pages;
+  return collectFrom({ session, fetcher, cursor: last.nextCursor, pages, onPage });
+}
+
+async function collectFrom({
+  session,
+  fetcher,
+  cursor,
+  pages,
+  onPage,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  cursor: string | null;
+  pages: ExportedPage[];
+  onPage: (page: ExportedPage) => Promise<void>;
+}): Promise<ExportedPage[]> {
+  const page = await fetchExportPage({ session, cursor, fetcher });
+  await onPage(page);
+  const collected = [...pages, page];
+  if (page.nextCursor === null) return collected;
+  return collectFrom({ session, fetcher, cursor: page.nextCursor, pages: collected, onPage });
+}
+
+export function brainOf({ pages }: { pages: ExportedPage[] }): ExportedBrain {
+  const [first] = pages;
+  if (first === undefined || first.counts === null) throw new Error('Server sent no totals on the first page');
+  return { records: pages.flatMap((page) => page.records), counts: first.counts };
 }

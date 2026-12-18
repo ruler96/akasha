@@ -37,3 +37,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Source reading](source-reading/spec.md) | `read_source`, search grouped by source with titles and a prefix fallback | Building |
 | [Restricted intake and move](restricted-intake-and-move/spec.md) | Restricted boxes accept raised content and the owner moves sources between boxes | Building |
 | [Media text extraction](media-extraction/spec.md) | Durable jobs that extract text from screenshots, scanned PDFs, video, audio and long text so every input is searchable | In review |
+| [Export of a live brain](export-live-writes/spec.md) | `akasha export` and `export_records` stay consistent while the brain is written to, page in 1000 records and resume after a failed page | In review |

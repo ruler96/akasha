@@ -401,6 +401,7 @@ describe('akasha import --from-export', () => {
       directory,
       force: false,
       withMedia,
+      resume: false,
     });
     return directory;
   }
@@ -414,7 +415,14 @@ describe('akasha import --from-export', () => {
   it('refuses media that arrives altered', async () => {
     const altered = createFakeServer({ records: REPLAYABLE_RECORDS, media: { [MEDIA_SHA]: 'someone else' } });
     await expect(
-      runExport({ session: SESSION, fetcher: altered.fetcher, directory: join(workspace, 'brain'), force: false, withMedia: true }),
+      runExport({
+        session: SESSION,
+        fetcher: altered.fetcher,
+        directory: join(workspace, 'brain'),
+        force: false,
+        withMedia: true,
+        resume: false,
+      }),
     ).rejects.toThrow('arrived altered');
   });
 

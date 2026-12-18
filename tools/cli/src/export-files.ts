@@ -24,12 +24,12 @@ export function buildExportFiles({ records }: { records: ExportedRecord[] }): Ex
 
   const sourceFiles = recordsOfKind({ records, kind: ExportRecordKind.Source }).map((source): ExportFile => {
     const box = requiredOf({ lookup: boxes, key: source.boxId, label: 'Box' });
-    const date = source.occurredAt === null ? source.ingestedAt.slice(0, ISO_DATE_LENGTH) : source.occurredAt;
+    const date = slugify({ text: source.occurredAt === null ? source.ingestedAt.slice(0, ISO_DATE_LENGTH) : source.occurredAt });
     const base = [date, slugify({ text: source.title })].filter((part) => part !== '').join(SLUG_SEPARATOR);
     const name = uniquePath({
       directory: box.slug,
       base,
-      suffix: source.id.slice(0, SHORT_IDENTIFIER_LENGTH),
+      suffix: slugify({ text: source.id.slice(0, SHORT_IDENTIFIER_LENGTH) }),
       taken: takenPaths,
     });
     return {
