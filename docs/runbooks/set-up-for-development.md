@@ -25,3 +25,18 @@ A coding agent follows these steps unattended to take a machine from nothing to 
 6. **Report.** Tell the owner the machine is ready: the branch, the output of step 4 and anything skipped, then ask for the first task.
    Expected: one message with those three facts.
    If it fails: a step that was skipped is named in the message with the reason; nothing is left silent.
+
+## Run the server locally
+
+1. Run `pnpm --filter @akasha/server migrate`.
+   Expected: the directory migrations apply to the local D1 database.
+   If it fails: a missing `wrangler` means step 3 above did not finish; repeat it.
+2. Run `pnpm --filter @akasha/server dev`.
+   Expected: `wrangler dev --local` serves on `http://localhost:8787`. To enable the Jev verifier, pass `--var TYPESAFE_API_KEY:<key>` or put the key in a gitignored `.dev.vars`; without it nothing is verified.
+   If it fails: a busy port 8787 means another server is running; stop it and repeat.
+3. Run `pnpm --filter @akasha/server token:local <role> [--origin <local url>] [--persist-to <directory>]`.
+   Expected: a local owner with a software passkey is created and an OAuth grant is printed. `--persist-to` writes the owner into the local database of a server started with the same `--persist-to` directory.
+   If it fails: the script refuses any non-local origin by design; use the local one.
+4. Run `pnpm --filter @akasha/server test` for the Workers Vitest suite (real passkey crypto, Durable Objects, D1, KV) and `pnpm --filter @akasha/server typecheck` for `tsc --noEmit`.
+   Expected: both exit 0.
+   If it fails: the output names the test or the file.

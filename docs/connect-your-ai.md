@@ -43,9 +43,13 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 
 ## Other tools
 
+<!-- generated:tools -->
+All 40 tools: `search`, `read_source`, `read_sources`, `timeline`, `person`, `open_commitments`, `remember`, `forget`, `correct_fact`, `pending_enrichment`, `submit_enrichment`, `review_fact`, `merge_entities`, `list_connections`, `revoke_connection`, `list_passkeys`, `revoke_passkey`, `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, `review_relationship`, `link_identity`, `create_box`, `rename_box`, `set_box_restriction`, `archive_box`, `connection_setup`, `set_connection_boxes`, `brief`, `status`, `export_records`, `import_sources`, `accept_facts`, `restore_records`, `verify_sources`, `attach_media`, `extraction_status`, `move_sources`.
+<!-- /generated:tools -->
+
 | Tool                 | Input                               | What it does                                              |
 | -------------------- | ----------------------------------- | --------------------------------------------------------- |
-| `search`             | `terms`, `kind?`, `limit?`          | Full-text search inside the role scope, grouped by source: title, box, dates, score and the best lines with their positions; `strategy` says whether every term matched in one line, every term inside one passage of nearby lines, or any term by prefix |
+| `search`             | `terms`, `question?`, `kind?`, `limit?` | Hybrid search (keyword matching plus a vector leg over `question`, embedded on Workers AI) inside the role scope, grouped by source: title, box, dates, score and the best lines with their positions; `strategy` says whether every term matched in one line, every term inside one passage of nearby lines, or any term by prefix |
 | `read_source`        | `sourceId`, `offset?`, `limit?`, `query?` | Title, box, dates, media and the stored text of one visible source, by character window of at most 20000 with `nextOffset`; with `query`, the passages of the whole text that match it, with their offsets, and where the other matches are |
 | `read_sources`       | `sourceIds` (at most 6), `query`    | The query-guided passages of several visible sources in one call, each with title, box, date and superseded mark; an invisible id answers like an unknown one |
 | `timeline`           | `entity`, `limit?`                  | Facts of an entity in order of validity                   |
@@ -60,6 +64,8 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 | `relationship_timeline` | `box`, `entity`, `other`, `limit?` | Every relationship between two entities, accepted and proposed, with dates |
 | `identity_of`        | `box`, `entity`                     | Same-person entities in other boxes, only when the connection sees both boxes |
 | `submit_enrichment`  | `itemId`, `classification`, `model` | Sends proposed facts for a queue item                     |
+| `connection_setup`   | none                                | Whether the box question was answered for this connection (`unanswered`, `all` or `selected`), the boxes to choose from and the selection |
+| `set_connection_boxes` | `mode`, `boxes?`                  | Records which boxes this connection may reach; a restricted box needs the approval link it returns |
 
 Owner role only:
 
@@ -85,6 +91,8 @@ Owner role only:
 | `move_sources`      | `sourceIds?`, `externalReferences?` (at most 50 each), `toBox` | Moves sources with their facts, relationships, media links and verification to another box in one transaction, keeping ids; an entity a staying source also uses is copied, not moved; moving out of a restricted box is audited; ADR 0014 |
 | `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
 | `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
+| `attach_media`      | `attachments` (1 to 50)                | Links uploaded media (or renditions of an original) to sources by external reference and extracts their text in the background |
+| `extraction_status` | none                                   | Media extraction jobs counted by status, the failed, too large and held ones with their reason, and `preparesMedia` |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 
@@ -100,13 +108,19 @@ Everything the read tools return is wrapped in an `untrusted_content` tag: it is
 | `akasha whoami`                   | Calls `status` and prints the server version, your role and the counts.                                                                        |
 | `akasha logout`                   | Deletes the Keychain item. Revoke the connection from the app or with `revoke_connection` to cut the grant off on the server too.             |
 | `akasha export` / `akasha import` | Described below. They use the signed-in session and refresh it by themselves.                                                                  |
-| `akasha setup`                    | Installs the Claude Code plugin (or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
+| `akasha setup [--marketplace <repository or path>]` | Installs the Claude Code plugin from the marketplace (default `dhyegocalota/akasha`; or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
 
 The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain. `AKASHA_URL` and `login --url` accept the origin (`https://host`) or the `/mcp` address; both the MCP address and the media address are derived from it. `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` replace the Keychain service name and the program that opens the sign-in address; tests use them so the real Keychain item and the default browser stay untouched. When the server answers HTTP 429 the CLI waits for `Retry-After` (or backs off with jitter, at most 60 seconds) and continues.
 
 ## Export your brain
 
-The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship and commitment, in a stable order. The first page also carries the total of each kind. Pages stay under about 512 KiB and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
+The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship, commitment, source media, media job, media preparation and media rendition, in a stable order. The record kinds are:
+
+<!-- generated:export-record-kinds -->
+`box`, `source`, `evidence`, `entity`, `alias`, `identity_link`, `fact`, `edge`, `commitment`, `source_media`, `media_job`, `media_preparation`, `media_rendition`
+<!-- /generated:export-record-kinds -->
+
+The first page also carries the total of each kind. Pages stay under about 512 KiB and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
 
 The `akasha export` command (`tools/cli`) calls it and writes a folder. Sign in with `akasha login` (role owner), then run:
 
@@ -126,7 +140,7 @@ The folder is written to a temporary sibling and renamed into place, so a failed
 
 ## Import your notes
 
-`import_sources` loads an archive with its provenance. Each item carries `externalReference` (at most 200 characters, unique per box) and `originalDate`. Running the same plan again skips items whose text is unchanged and, when the text changed, adds a new version that supersedes the old one. Facts enter as proposed; `accept_facts` accepts them in bulk afterwards. The Jev verifier runs for items with `verify: true` in every box, restricted included ([ADR 0013](adr/0013-jev-verification-reaches-every-box.md)): the text, up to 90,000 characters, goes to TypeSafe System One and nothing else does.
+`import_sources` loads an archive with its provenance. Each item carries `externalReference` (at most 200 characters, unique per box) and `originalDate`. Running the same plan again skips items whose text is unchanged and, when the text changed, adds a new version that supersedes the old one. Facts enter as proposed; `accept_facts` accepts them in bulk afterwards. The Jev verifier runs for items with `verify: true` in every box, restricted included ([ADR 0013](adr/0013-jev-verification-reaches-every-box.md)): the text, up to 90,000 characters, goes to TypeSafe System One. The media and the text are also processed on Cloudflare Workers AI (extraction, embeddings) and, when the server prepares media, in a Cloudflare Container, all inside your own Cloudflare account.
 
 Write a plan with one JSON item per line, using `text` or `path` (a file beside the plan) and optional `mediaPaths: [{ path, mime }]`, then run:
 
@@ -139,11 +153,17 @@ Add `--boxes ./boxes.json` (an array of `{ slug, name, domain, sensitivity, rest
 
 Put every file in `mediaPaths`: a scan, a photo, a recording, a video, a PDF or a document. The plan builder needs no local OCR, `pdftotext` or transcription: akasha extracts and indexes the text itself, and text of any length is accepted. A text over 200,000 characters or 256 KiB is sent as a short pointer with its full text attached as a text file.
 
-akasha prepares some files so their text can be read. When the server can prepare media, it does it: the CLI uploads and attaches only the originals, and the server cuts video with a sound track into mono 16 kHz speech chunks of ten minutes, takes one keyframe every 30 seconds of every video (at most 40, scaled to 1280 px wide) so what is on screen is searchable too, cuts audio above 25 MiB into the same speech chunks, renders a PDF with no text layer page by page, converts HEIC and TIFF to JPEG, and downscales an image above 15 MiB until it fits. The renditions are attached to the same source, so the source's searchable text covers them, and an original is never prepared twice. `akasha import` asks the server whether it can prepare media (`preparesMedia` in `extraction_status`); when it cannot, the CLI prepares the same renditions on your machine with `ffmpeg`, `pdftotext`, `pdftoppm` (from poppler) and `sips` (built into macOS): install them with `brew install ffmpeg poppler` (ffmpeg includes ffprobe). Add `--prepare-locally` to keep that local path even when the server can prepare media. A missing tool stops the run and names the tool; the originals already imported stay, and the same command finishes the renditions once the tool is installed.
+akasha prepares some files so their text can be read. When the server can prepare media, it does it: the CLI uploads and attaches only the originals, and the server cuts video with a sound track into mono 16 kHz speech chunks of ten minutes, takes one keyframe every 30 seconds of every video (at most 40, scaled to 1280 px wide) so what is on screen is searchable too, cuts audio above 25 MiB into the same speech chunks, renders a PDF with no text layer page by page, converts HEIC and TIFF to JPEG, and downscales an image above 15 MiB until it fits. The renditions are attached to the same source, so the source's searchable text covers them, and an original is never prepared twice. `akasha import` asks the server whether it can prepare media (`preparesMedia` in `extraction_status`); when it cannot, the CLI prepares the same renditions on your machine with `ffmpeg`, `pdftotext`, `pdftoppm` (from poppler) and `sips` (built into macOS; ImageMagick elsewhere): install them with `brew install ffmpeg poppler` (ffmpeg includes ffprobe). Add `--prepare-locally` to keep that local path even when the server can prepare media. A missing tool stops the run and names the tool; the originals already imported stay, and the same command finishes the renditions once the tool is installed.
 
 The dry run sends nothing and prints the counts and the estimated verification cost. The command uploads media first (`PUT /mcp/media/<sha256>`, owner only; files above 100 MiB, up to 5 GiB, go in parts of 50 MiB through `/mcp/media/<sha256>/uploads` and resume from the parts already stored), sends batches and records progress in `<plan>.state.json` (mode `600`). The signed-in session refreshes its own access token; with a bare `AKASHA_TOKEN` it stops on the 401 and you run the same command again with a fresh one. Either way it resumes where it stopped. Items the server refused are listed and retried on the next run. Running a finished plan again sends no source again; it attaches the media and renditions that are still missing, so it also backfills plans imported before renditions existed.
 
-To see what is still not searchable, run `akasha extraction`. It prints the count of inputs per extraction status (`pending`, `done`, `failed`, `unsupported`, `too_large`) and lists each `failed` and `too_large` input with its reason.
+To see what is still not searchable, run `akasha extraction`. It prints the count of inputs per extraction status, which are:
+
+<!-- generated:media-job-statuses -->
+`pending`, `done`, `held`, `failed`, `rendered`, `unsupported`, `too_large`
+<!-- /generated:media-job-statuses -->
+
+It lists each `failed` and `too_large` input with its reason.
 
 To verify sources whose verification was requested at intake but not answered, run:
 
