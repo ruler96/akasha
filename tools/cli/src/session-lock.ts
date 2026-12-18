@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   NO_HOME_DIRECTORY_MESSAGE,
   SESSION_LOCK_DIRECTORY,
   SESSION_LOCK_FILE,
+  SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
   SESSION_LOCK_TIMEOUT_MESSAGE,
@@ -57,6 +58,13 @@ async function tryCreate({ path, token }: { path: string; token: string }): Prom
     if (isExistingFile({ error })) return false;
     throw error;
   }
+}
+
+async function touch({ path }: { path: string }): Promise<void> {
+  const now = new Date();
+  await utimes(path, now, now).catch((error: unknown) => {
+    if (!isMissingFile({ error })) throw error;
+  });
 }
 
 async function release({ path, token }: { path: string; token: string }): Promise<void> {
@@ -132,9 +140,13 @@ export function createFileLock({
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
       const token = randomUUID();
       await acquire({ options, startedAt: Date.now(), token });
+      const heartbeat = setInterval(() => {
+        touch({ path }).catch(() => undefined);
+      }, staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW);
       try {
         return await work();
       } finally {
+        clearInterval(heartbeat);
         await release({ path, token });
       }
     },

@@ -21,6 +21,12 @@ import { requestSignal } from './request-signal';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 
+export class TokenRequestRefusedError extends Error {
+  constructor({ status }: { status: number }) {
+    super(`Token request refused with status ${status}`);
+  }
+}
+
 const registrationSchema = z.object({ client_id: z.string() });
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
 
@@ -101,7 +107,7 @@ async function requestTokens({
     signal: requestSignal(),
     body: new URLSearchParams(form).toString(),
   });
-  if (!response.ok) throw new Error(`Token request refused with status ${response.status}`);
+  if (!response.ok) throw new TokenRequestRefusedError({ status: response.status });
   const tokens = tokenSchema.parse(await response.json());
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token, expiresInSeconds: tokens.expires_in };
 }

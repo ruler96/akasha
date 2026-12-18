@@ -6,10 +6,11 @@ import {
   NOT_SIGNED_IN_MESSAGE,
   OPEN_PROGRAM,
   REFRESH_MARGIN_MILLISECONDS,
+  SESSION_ENDED_MESSAGE,
 } from './auth-constants';
 import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
-import { originOfAddress, refreshTokens, resourceOf } from './oauth-client';
+import { originOfAddress, refreshTokens, resourceOf, TokenRequestRefusedError } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 import type { SessionLock } from './session-lock';
 
@@ -54,6 +55,15 @@ export function openProgramOfEnvironment({ environment }: { environment: NodeJS.
   return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
 
+function endSession(): never {
+  throw new Error(SESSION_ENDED_MESSAGE);
+}
+
+function endSessionOnRefusal(error: unknown): never {
+  if (error instanceof TokenRequestRefusedError) endSession();
+  throw error;
+}
+
 export async function authorizedSession({
   credentials,
   keychain,
@@ -76,9 +86,11 @@ export async function authorizedSession({
   async function rotate(): Promise<string> {
     const stored = await keychain.read({ host });
     if (stored === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
-    const tokens = await refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher });
+    const tokens = await refreshTokens({ origin: stored.url, clientId: stored.clientId, refreshToken: stored.refreshToken, fetcher }).catch(
+      endSessionOnRefusal,
+    );
     const rotated = { ...stored, refreshToken: tokens.refreshToken };
-    await keychain.write({ host, credentials: rotated });
+    await keychain.write({ host, credentials: rotated }).catch(endSession);
     current = rotated;
     accessToken = tokens.accessToken;
     expiresAt = clock() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;

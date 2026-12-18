@@ -54,6 +54,7 @@ export const REQUEST_TIMEOUT_MILLISECONDS = 20 * 1000;
 export const BATCH_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 60 * 1000;
 export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
+export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;
 export const SESSION_LOCK_DIRECTORY = ['.config', 'akasha'];
 export const SESSION_LOCK_FILE = 'session.lock';
 export const NO_HOME_DIRECTORY_MESSAGE = 'No home directory: set HOME to a writable directory, the session lock lives under it';
@@ -84,6 +85,7 @@ export const PLUGIN_NAME = 'akasha@akasha';
 export const MARKETPLACE_NAME = 'akasha';
 export const MARKETPLACE_SOURCE = 'dhyegocalota/akasha';
 export const TOOL_ARGUMENTS_NONE = {};
+export const SESSION_ENDED_MESSAGE = 'The session has ended and cannot be renewed: run `akasha login` to sign in again';
 export const NOT_SIGNED_IN_MESSAGE = 'Not signed in: run `akasha login`, or set AKASHA_URL and AKASHA_TOKEN';
 export const UNSUPPORTED_PLATFORM_MESSAGE =
   'Signing in stores the refresh token in the macOS Keychain, which is not available here: set AKASHA_URL and AKASHA_TOKEN instead';
