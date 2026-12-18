@@ -7,7 +7,15 @@ import {
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_TEXT_MAX_BYTES,
 } from './constants';
-import { backoffMillisecondsOf, MediaJobStatus, mediaJobStatusOf, MediaKind, mediaKindOf } from './media-extraction';
+import {
+  backoffMillisecondsOf,
+  isPreparationNeeded,
+  MediaJobStatus,
+  mediaJobStatusOf,
+  MediaKind,
+  mediaKindOf,
+  unpreparedJobStatusOf,
+} from './media-extraction';
 
 describe('mediaKindOf', () => {
   it.each([
@@ -21,7 +29,10 @@ describe('mediaKindOf', () => {
     ['image/png', MediaKind.Image],
     ['image/jpeg', MediaKind.Image],
     ['audio/wav', MediaKind.Audio],
-    ['video/mp4', MediaKind.Unsupported],
+    ['video/mp4', MediaKind.Video],
+    ['video/quicktime', MediaKind.Video],
+    ['image/heic', MediaKind.Image],
+    ['image/tiff', MediaKind.Image],
     ['font/woff2', MediaKind.Unsupported],
     ['IMAGE/PNG', MediaKind.Image],
   ])('routes %s to %s', (mime, kind) => {
@@ -34,16 +45,48 @@ describe('mediaJobStatusOf', () => {
     expect(mediaJobStatusOf({ mime: 'font/woff2', size: 10 })).toBe(MediaJobStatus.Unsupported);
   });
 
-  it('marks media over its kind limit as too large', () => {
+  it('marks text and documents over their limit as too large', () => {
     expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_TEXT_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
     expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
-    expect(mediaJobStatusOf({ mime: 'image/png', size: MEDIA_IMAGE_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
-    expect(mediaJobStatusOf({ mime: 'audio/wav', size: MEDIA_AUDIO_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+  });
+
+  it('keeps media that the server can prepare pending', () => {
+    expect(mediaJobStatusOf({ mime: 'image/png', size: MEDIA_IMAGE_MAX_BYTES + 1 })).toBe(MediaJobStatus.Pending);
+    expect(mediaJobStatusOf({ mime: 'audio/wav', size: MEDIA_AUDIO_MAX_BYTES + 1 })).toBe(MediaJobStatus.Pending);
+    expect(mediaJobStatusOf({ mime: 'video/mp4', size: 10 })).toBe(MediaJobStatus.Pending);
+    expect(mediaJobStatusOf({ mime: 'image/heic', size: 10 })).toBe(MediaJobStatus.Pending);
   });
 
   it('keeps media at its kind limit pending', () => {
     expect(mediaJobStatusOf({ mime: 'text/plain', size: 5 * 1024 * 1024 })).toBe(MediaJobStatus.Pending);
     expect(mediaJobStatusOf({ mime: 'image/png', size: MEDIA_IMAGE_MAX_BYTES })).toBe(MediaJobStatus.Pending);
+  });
+});
+
+describe('isPreparationNeeded', () => {
+  it.each([
+    ['video/mp4', 10, true],
+    ['image/heic', 10, true],
+    ['IMAGE/HEIF', 10, true],
+    ['image/tiff', 10, true],
+    ['image/png', MEDIA_IMAGE_MAX_BYTES + 1, true],
+    ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES + 1, true],
+    ['image/png', MEDIA_IMAGE_MAX_BYTES, false],
+    ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES, false],
+    ['text/plain', MEDIA_TEXT_MAX_BYTES + 1, false],
+    ['application/pdf', MEDIA_DOCUMENT_MAX_BYTES + 1, false],
+    ['font/woff2', 10, false],
+  ])('answers %s of %d bytes with %s', (mime, size, expected) => {
+    expect(isPreparationNeeded({ mime, size })).toBe(expected);
+  });
+});
+
+describe('unpreparedJobStatusOf', () => {
+  it('keeps video and convertible images unsupported and oversized media too large', () => {
+    expect(unpreparedJobStatusOf({ mime: 'video/mp4' })).toBe(MediaJobStatus.Unsupported);
+    expect(unpreparedJobStatusOf({ mime: 'image/heic' })).toBe(MediaJobStatus.Unsupported);
+    expect(unpreparedJobStatusOf({ mime: 'image/png' })).toBe(MediaJobStatus.TooLarge);
+    expect(unpreparedJobStatusOf({ mime: 'audio/wav' })).toBe(MediaJobStatus.TooLarge);
   });
 });
 

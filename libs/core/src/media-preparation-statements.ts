@@ -1,0 +1,144 @@
+import { MediaJobStatus } from './media-extraction';
+import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
+import type { SqlStatement } from './sql-database';
+
+export type MediaPreparationRow = {
+  sha256: string;
+  status: MediaPreparationStatus;
+  attempts: number;
+  uploadedBytes: number;
+  renderedBy: MediaRenderer;
+  lastError: string | null;
+};
+
+export function mediaPreparationStatement({ sha256 }: { sha256: string }): SqlStatement {
+  return {
+    sql: `SELECT original_sha256 AS sha256, status AS status, attempts AS attempts, uploaded_bytes AS uploadedBytes,
+        rendered_by AS renderedBy, last_error AS lastError
+      FROM media_preparations WHERE original_sha256 = ?`,
+    params: [sha256],
+  };
+}
+
+export function queueMediaPreparationStatement({ sha256, at }: { sha256: string; at: string }): SqlStatement {
+  return {
+    sql: `INSERT OR IGNORE INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, rendered_by, updated_at)
+      VALUES (?, ?, 0, 0, ?, ?, ?)`,
+    params: [sha256, MediaPreparationStatus.Pending, at, MediaRenderer.Server, at],
+  };
+}
+
+export function progressMediaPreparationStatement({
+  sha256,
+  status,
+  attempts,
+  uploadedBytes,
+  nextAttemptAt,
+  reason,
+  at,
+}: {
+  sha256: string;
+  status: MediaPreparationStatus;
+  attempts: number;
+  uploadedBytes: number;
+  nextAttemptAt: string;
+  reason: string | null;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = ?, next_attempt_at = ?, last_error = ?, updated_at = ?
+      WHERE original_sha256 = ?`,
+    params: [status, attempts, uploadedBytes, nextAttemptAt, reason, at, sha256],
+  };
+}
+
+export function clientRenderedMediaPreparationStatement({ sha256, at }: { sha256: string; at: string }): SqlStatement {
+  return {
+    sql: `INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, rendered_by, updated_at)
+      VALUES (?, ?, 0, 0, ?, ?, ?)
+      ON CONFLICT (original_sha256) DO UPDATE SET status = excluded.status, rendered_by = excluded.rendered_by, last_error = NULL,
+        updated_at = excluded.updated_at WHERE media_preparations.status != excluded.status`,
+    params: [sha256, MediaPreparationStatus.Done, at, MediaRenderer.Client, at],
+  };
+}
+
+export function doneMediaPreparationStatement({ sha256, at }: { sha256: string; at: string }): SqlStatement {
+  return {
+    sql: 'UPDATE media_preparations SET status = ?, last_error = NULL, next_attempt_at = ?, updated_at = ? WHERE original_sha256 = ?',
+    params: [MediaPreparationStatus.Done, at, at, sha256],
+  };
+}
+
+export function mediaRenditionStatement({
+  originalSha256,
+  renditionSha256,
+}: {
+  originalSha256: string;
+  renditionSha256: string;
+}): SqlStatement {
+  return {
+    sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)',
+    params: [originalSha256, renditionSha256],
+  };
+}
+
+export function mediaRenditionsOfStatement({ originalSha256 }: { originalSha256: string }): SqlStatement {
+  return {
+    sql: `SELECT m.sha256 AS sha256, m.mime AS mime, m.size AS size
+      FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? ORDER BY m.sha256`,
+    params: [originalSha256],
+  };
+}
+
+export function sourcesLinkingMediaStatement({ sha256 }: { sha256: string }): SqlStatement {
+  return { sql: 'SELECT source_id AS sourceId FROM source_media WHERE sha256 = ? ORDER BY source_id', params: [sha256] };
+}
+
+export function mediaJobStatusStatement({ sourceId, sha256 }: { sourceId: string; sha256: string }): SqlStatement {
+  return { sql: 'SELECT status AS status FROM media_jobs WHERE source_id = ? AND sha256 = ?', params: [sourceId, sha256] };
+}
+
+export function renderedMediaJobStatement({ sourceId, sha256, at }: { sourceId: string; sha256: string; at: string }): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET status = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Rendered, at, sourceId, sha256],
+  };
+}
+
+export function failPendingMediaJobsStatement({
+  sha256,
+  attempts,
+  reason,
+  at,
+}: {
+  sha256: string;
+  attempts: number;
+  reason: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, updated_at = ? WHERE sha256 = ? AND status = ?',
+    params: [MediaJobStatus.Failed, attempts, reason, at, sha256, MediaJobStatus.Pending],
+  };
+}
+
+export function reschedulePendingMediaJobsStatement({
+  sha256,
+  nextAttemptAt,
+  reason,
+  at,
+}: {
+  sha256: string;
+  nextAttemptAt: string;
+  reason: string | null;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET next_attempt_at = ?, last_error = ?, updated_at = ? WHERE sha256 = ? AND status = ?',
+    params: [nextAttemptAt, reason, at, sha256, MediaJobStatus.Pending],
+  };
+}
+
+export function linkedMediaOfSourceStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return { sql: 'SELECT sha256 AS sha256 FROM source_media WHERE source_id = ?', params: [sourceId] };
+}
