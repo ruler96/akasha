@@ -137,14 +137,24 @@ export function holdMediaJobStatement({
   sha256: string;
   attempts: number;
   reason: string;
-  heldText: string;
+  heldText: string | null;
   heldDecision: string | null;
   at: string;
 }): SqlStatement {
   return {
     sql: `UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, extracted_characters = ?, held_text = ?, held_decision = ?, updated_at = ?
       WHERE source_id = ? AND sha256 = ?`,
-    params: [MediaJobStatus.Held, attempts, reason, heldText.length, heldText, heldDecision, at, sourceId, sha256],
+    params: [
+      MediaJobStatus.Held,
+      attempts,
+      reason,
+      heldText === null ? null : heldText.length,
+      heldText,
+      heldDecision,
+      at,
+      sourceId,
+      sha256,
+    ],
   };
 }
 
@@ -241,5 +251,32 @@ export function retryFailedMediaJobsStatement({ at }: { at: string }): SqlStatem
   return {
     sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (${FAILED_JOB_KEYS_CAPPED})`,
     params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
+  };
+}
+
+export function requeueMediaJobStatement({
+  sourceId,
+  sha256,
+  nextAttemptAt,
+  at,
+}: {
+  sourceId: string;
+  sha256: string;
+  nextAttemptAt: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET status = ?, next_attempt_at = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Pending, nextAttemptAt, at, sourceId, sha256],
+  };
+}
+
+export type TooLargeMediaJob = { sourceId: string; sha256: string; mime: string; size: number };
+
+export function tooLargeMediaJobsStatement(): SqlStatement {
+  return {
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size
+      FROM media_jobs j JOIN media m ON m.sha256 = j.sha256 WHERE j.status = ?`,
+    params: [MediaJobStatus.TooLarge],
   };
 }

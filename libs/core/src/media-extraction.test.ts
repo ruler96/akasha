@@ -5,7 +5,7 @@ import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
-  MEDIA_TEXT_MAX_BYTES,
+  MEDIA_TEXT_CEILING_BYTES,
 } from './constants';
 import {
   backoffMillisecondsOf,
@@ -47,7 +47,8 @@ describe('mediaJobStatusOf', () => {
   });
 
   it('marks text and documents over their limit as too large', () => {
-    expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_TEXT_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+    expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+    expect(mediaJobStatusOf({ mime: 'text/plain', size: 20 * 1024 * 1024 })).toBe(MediaJobStatus.Pending);
     expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
   });
 
@@ -74,7 +75,7 @@ describe('isPreparationNeeded', () => {
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES + 1, true],
     ['image/png', MEDIA_IMAGE_MAX_BYTES, false],
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES, false],
-    ['text/plain', MEDIA_TEXT_MAX_BYTES + 1, false],
+    ['text/plain', MEDIA_TEXT_CEILING_BYTES + 1, false],
     ['application/pdf', MEDIA_DOCUMENT_MAX_BYTES + 1, false],
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
@@ -101,12 +102,12 @@ describe('backoffMillisecondsOf', () => {
 
 describe('tooLargeReasonOf', () => {
   it('names the kind, its size and the limit when the media is over its limit', () => {
-    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_MAX_BYTES + 1 })).toBe(
-      `text of ${MEDIA_TEXT_MAX_BYTES + 1} bytes is over the ${MEDIA_TEXT_MAX_BYTES} bytes limit`,
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(
+      `text of ${MEDIA_TEXT_CEILING_BYTES + 1} bytes is over the ${MEDIA_TEXT_CEILING_BYTES} bytes limit`,
     );
   });
 
   it('answers null when the media is within its limit', () => {
-    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_MAX_BYTES })).toBeNull();
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES })).toBeNull();
   });
 });

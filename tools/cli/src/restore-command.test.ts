@@ -62,6 +62,8 @@ const SOURCE = {
   originalDate: '2019-03-04',
   externalReference: 'notion:roadmap',
   supersededBy: null,
+  partOfSourceId: null,
+  partIndex: null,
   text: 'Marta Dias leads the roadmap review.',
   queueStatus: 'pending',
   queuedAt: '2026-12-01T10:00:00.000Z',

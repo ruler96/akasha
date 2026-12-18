@@ -4,7 +4,7 @@ import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
-  MEDIA_TEXT_MAX_BYTES,
+  MEDIA_TEXT_CEILING_BYTES,
   UTC_DAY_STEP,
 } from './constants';
 
@@ -75,7 +75,7 @@ const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', ...CONVE
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a'];
 
 const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
-  [MediaKind.Text]: MEDIA_TEXT_MAX_BYTES,
+  [MediaKind.Text]: MEDIA_TEXT_CEILING_BYTES,
   [MediaKind.Document]: MEDIA_DOCUMENT_MAX_BYTES,
   [MediaKind.Image]: MEDIA_IMAGE_MAX_BYTES,
   [MediaKind.Audio]: MEDIA_AUDIO_MAX_BYTES,

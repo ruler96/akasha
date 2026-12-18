@@ -46,6 +46,14 @@ const sourceSchema = z.looseObject({
   originalDate: nullableText,
   externalReference: nullableText,
   supersededBy: nullableText,
+  partOfSourceId: nullableText.optional().transform((value) => (value === undefined ? null : value)),
+  partIndex: z
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? null : value)),
   text: nullableText,
 });
 

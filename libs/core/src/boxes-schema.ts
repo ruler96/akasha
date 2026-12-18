@@ -2,7 +2,7 @@ import { defaultBoxSlug } from './boxes';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, CommitmentStatus } from './graph-enums';
 
-function sqlList({ values }: { values: string[] }): string {
+export function sqlList({ values }: { values: string[] }): string {
   return values.map((value) => `'${value}'`).join(', ');
 }
 

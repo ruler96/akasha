@@ -8,6 +8,7 @@ import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
 import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus } from './graph-enums';
 
 const nullableText = z.string().nullable();
+const absentAsNull = <T>(value: T | undefined): T | null => (value === undefined ? null : value);
 const identifier = z.number().int().positive();
 const nullableIdentifier = identifier.nullable();
 const databaseFlag = z.literal([DATABASE_FALSE, DATABASE_TRUE]);
@@ -44,6 +45,14 @@ const restoreSourceSchema = z
     originalDate: nullableText,
     externalReference: nullableText,
     supersededBy: nullableText,
+    partOfSourceId: nullableText.optional().transform((value) => absentAsNull(value)),
+    partIndex: z
+      .number()
+      .int()
+      .positive()
+      .nullable()
+      .optional()
+      .transform((value) => absentAsNull(value)),
     text: nullableText,
     queueStatus: z.enum(EnrichmentStatus).nullable(),
     queuedAt: nullableText,

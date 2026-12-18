@@ -109,6 +109,8 @@ function sourceStatements({ record }: { record: Extract<RestoreRecord, { record:
       original_date: record.originalDate,
       external_reference: record.externalReference,
       superseded_by: record.supersededBy,
+      part_of_source_id: record.partOfSourceId,
+      part_index: record.partIndex,
       ...scopeOf({ record }),
     },
   });

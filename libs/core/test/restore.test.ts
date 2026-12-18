@@ -4,6 +4,7 @@ import {
   EntityKind,
   ExportRecordKind,
   FactStatus,
+  MediaType,
   restoreBatchesOf,
   restoreBatchStatements,
   restoreExternalReferences,
@@ -85,6 +86,31 @@ describe('restore statements', () => {
       [ExportRecordKind.Entity, ExportRecordKind.Entity],
       [ExportRecordKind.Fact],
     ]);
+  });
+
+  it('restores a source exported before the part links existed, with no part', () => {
+    const record = restoreRecordSchema.parse({
+      record: ExportRecordKind.Source,
+      id: 'source-before-parts',
+      mediaType: MediaType.Note,
+      contentHash: 'hash-before-parts',
+      storageKey: 'raw/source-before-parts',
+      ingestedAt: AT,
+      ...SCOPE,
+      injectionSuspected: 0,
+      title: 'Exported before parts',
+      occurredAt: null,
+      url: null,
+      intakeModel: 'test',
+      divergences: '[]',
+      originalDate: null,
+      externalReference: null,
+      supersededBy: null,
+      text: null,
+      queueStatus: null,
+      queuedAt: null,
+    });
+    expect(record).toMatchObject({ record: ExportRecordKind.Source, partOfSourceId: null, partIndex: null });
   });
 
   it('refuses a record with a field the schema does not know or a status that does not exist', () => {

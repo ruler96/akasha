@@ -165,3 +165,12 @@ export const OAUTH_KEY_SEPARATOR = ':';
 export const OAUTH_GRANT_KEY_PREFIX = 'grant';
 export const OAUTH_TOKEN_KEY_PREFIX = 'token';
 export const OBJECT_DELETE_MAX_KEYS = 1000;
+
+export const MEDIA_TEXT_WINDOW_BYTES = 8 * 1024 * 1024;
+export const MEDIA_TEXT_SPLIT_PARTS_PER_SLICE = 8;
+export const MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS = 1_000;
+export const MEDIA_TEXT_ENCODING = 'utf-8';
+export const MEDIA_DUPLICATE_PARTS_REASON = 'duplicate parts skipped';
+export const MEDIA_SPLIT_WINDOW_EMPTY_REASON = 'Text window holds no whole part';
+export const MEDIA_PART_VERIFICATION_REASON = 'Jev verification of a text part is unavailable';
+export const MEDIA_SPLIT_COUNT_MISSING_REASON = 'Text parts are written before they are counted';

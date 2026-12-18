@@ -54,6 +54,7 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
       t.domain AS domain, t.sensitivity AS sensitivity, t.box_id AS boxId, t.injection_suspected AS injectionSuspected, t.title AS title,
       t.occurred_at AS occurredAt, t.url AS url, t.intake_model AS intakeModel, t.divergences AS divergences,
       t.original_date AS originalDate, t.external_reference AS externalReference, t.superseded_by AS supersededBy,
+      t.part_of_source_id AS partOfSourceId, t.part_index AS partIndex,
       q.text AS text, q.status AS queueStatus, q.queued_at AS queuedAt`,
   },
   [ExportRecordKind.Evidence]: {

@@ -32,6 +32,8 @@ function sourceRecord({ id, externalReference, text }: { id: string; externalRef
     originalDate: null,
     externalReference,
     supersededBy: null,
+    partOfSourceId: null,
+    partIndex: null,
     text,
   });
 }
