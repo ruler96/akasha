@@ -1,0 +1,90 @@
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:https';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Tool } from '@akasha/core';
+import { statusText } from '../src/fake-auth-server';
+import { createFakeImportServer } from '../src/fake-import-server';
+import { createFakeMoveServer } from '../src/fake-move-server';
+import { createFakeServer } from '../src/fake-server';
+import { createFakeVerifyServer } from '../src/fake-verify-server';
+import type { Fetcher } from '../src/protocol-client';
+
+const MEDIA_PATH_SEGMENT = '/media/';
+const MCP_PATH = '/mcp';
+const NOT_FOUND_STATUS = 404;
+const VERIFY_PAGE_COUNT = 200;
+const HOST_NAME = 'akasha-fake';
+
+function requiredVariable({ name }: { name: string }): string {
+  const value = process.env[name];
+  if (value === undefined) throw new Error(`${name} is not set`);
+  return value;
+}
+
+function numberVariable({ name }: { name: string }): number {
+  return Number(requiredVariable({ name }));
+}
+
+function optionalNumberVariable({ name }: { name: string }): number | null {
+  const value = requiredVariable({ name });
+  return value.length === 0 ? null : Number(value);
+}
+
+const importFake = createFakeImportServer({
+  rateLimitedCalls: numberVariable({ name: 'FAKE_AKASHA_RATE_LIMITED_CALLS' }),
+  retryAfter: requiredVariable({ name: 'FAKE_AKASHA_RETRY_AFTER' }) || null,
+  delayMilliseconds: numberVariable({ name: 'FAKE_AKASHA_DELAY_MILLISECONDS' }),
+  failPartNumberOnce: optionalNumberVariable({ name: 'FAKE_AKASHA_FAIL_PART_ONCE' }),
+  expireAfterBatches: optionalNumberVariable({ name: 'FAKE_AKASHA_EXPIRE_AFTER_BATCHES' }),
+});
+const exportFake = createFakeServer({});
+const verifyFake = createFakeVerifyServer({
+  pages: Array.from({ length: VERIFY_PAGE_COUNT }, () => ({ sources: 2, nextCursor: null })),
+});
+const moveFake = createFakeMoveServer();
+const statusFetcher: Fetcher = async () =>
+  Response.json({ jsonrpc: '2.0', id: 1, result: { isError: false, content: [{ type: 'text', text: statusText() }] } });
+
+function readBody({ request }: { request: IncomingMessage }): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => resolve(Buffer.concat(chunks)));
+    request.on('error', reject);
+  });
+}
+
+function fetcherOf({ path, body }: { path: string; body: Buffer }): Fetcher {
+  if (path.includes(MEDIA_PATH_SEGMENT)) return importFake.fetcher;
+  if (!path.endsWith(MCP_PATH)) return async () => new Response('not found', { status: NOT_FOUND_STATUS });
+  const { params } = JSON.parse(body.toString('utf8')) as { params: { name: string } };
+  if (params.name === Tool.Status) return statusFetcher;
+  if (params.name === Tool.ExportRecords) return exportFake.fetcher;
+  if (params.name === Tool.VerifySources) return verifyFake.fetcher;
+  if (params.name === Tool.MoveSources) return moveFake.fetcher;
+  return importFake.fetcher;
+}
+
+async function handle({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
+  const body = await readBody({ request });
+  if (request.url === undefined) throw new Error('request has no path');
+  const path = request.url;
+  const init = {
+    method: request.method,
+    headers: Object.entries(request.headers).flatMap(([key, value]) => (typeof value === 'string' ? [[key, value]] : [])),
+    body: body.length === 0 ? undefined : body,
+  } as RequestInit;
+  const answer = await fetcherOf({ path, body })(`https://${HOST_NAME}${path}`, init);
+  response.writeHead(answer.status, Object.fromEntries(answer.headers));
+  response.end(Buffer.from(await answer.arrayBuffer()));
+}
+
+createServer(
+  { cert: readFileSync(requiredVariable({ name: 'FAKE_AKASHA_CERT' })), key: readFileSync(requiredVariable({ name: 'FAKE_AKASHA_KEY' })) },
+  (request, response) => {
+    handle({ request, response }).catch((error: unknown) => {
+      response.writeHead(500);
+      response.end(error instanceof Error ? error.message : String(error));
+    });
+  },
+).listen(numberVariable({ name: 'FAKE_AKASHA_PORT' }), () => process.stdout.write('fake akasha listening\n'));
