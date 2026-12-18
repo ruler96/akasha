@@ -8,9 +8,13 @@ import {
   SearchStrategy,
   searchSources,
   segmentsOf,
+  VECTOR_SCAN_PAGE_ROWS,
+  VectorLegStatus,
+  encodeVector,
   type GrantScope,
   type SearchOutcome,
   type SqlDatabase,
+  type SqlStatement,
 } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
 import {
@@ -423,5 +427,100 @@ describe('source vectors', () => {
     });
     expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical', 'source-semantic']);
     expect(outcome.sources[1]).toMatchObject({ sourceId: 'source-semantic', title: 'alpha plan', hits: [] });
+  });
+});
+
+describe('source vector leg under failure and scale', () => {
+  function keywordEmbedder(): Embedder {
+    return {
+      model: 'keyword-test',
+      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+    };
+  }
+
+  function failingEmbedder(): Embedder {
+    return {
+      model: 'keyword-test',
+      embed: async () => {
+        throw new Error('embedder unreachable');
+      },
+    };
+  }
+
+  function silentEmbedder(): Embedder {
+    return { model: 'keyword-test', embed: () => new Promise<number[][]>(() => undefined) };
+  }
+
+  async function seedLexicalAndSemantic(): Promise<void> {
+    await seedSource({ sourceId: 'source-lexical', title: 'contract', text: 'the vendor renewal was signed' });
+    await seedSource({ sourceId: 'source-semantic', title: 'alpha plan', text: 'alpha details without the word' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+  }
+
+  function hybridSearch({ embedder, vectorBudgetMilliseconds }: { embedder: Embedder; vectorBudgetMilliseconds?: number }) {
+    return hybridSearchSources({
+      database: database as SqlDatabase,
+      terms: ['vendor'],
+      vectorQuery: 'alpha',
+      cache: createSourceVectorCache(),
+      scope: scopeOf({ role: AgentRole.Owner }),
+      limit: 5,
+      embedder,
+      vectorBudgetMilliseconds,
+    });
+  }
+
+  it('answers with the lexical sources and marks the vector leg unavailable when the embedder throws', async () => {
+    await seedLexicalAndSemantic();
+    const outcome = await hybridSearch({ embedder: failingEmbedder() });
+    expect(outcome.vectorLeg).toBe(VectorLegStatus.Unavailable);
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical']);
+  });
+
+  it('answers with the lexical sources and marks the vector leg unavailable when it exceeds its time budget', async () => {
+    await seedLexicalAndSemantic();
+    const outcome = await hybridSearch({ embedder: silentEmbedder(), vectorBudgetMilliseconds: 10 });
+    expect(outcome.vectorLeg).toBe(VectorLegStatus.Unavailable);
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical']);
+  });
+
+  it('marks the vector leg available when it answers in time', async () => {
+    await seedLexicalAndSemantic();
+    const outcome = await hybridSearch({ embedder: keywordEmbedder() });
+    expect(outcome.vectorLeg).toBe(VectorLegStatus.Available);
+  });
+
+  it('reads the chunks in pages no larger than the scan page', async () => {
+    await seedSource({ sourceId: 'source-long', title: 'long contract', text: 'alpha clause' });
+    const chunkCount = VECTOR_SCAN_PAGE_ROWS * 2 + 1;
+    const vector = encodeVector({ vector: [1, 0] });
+    await database.transaction(
+      Array.from({ length: chunkCount }, (_, index) => ({
+        sql: `INSERT INTO source_chunks (source_id, chunk_index, domain, sensitivity, box_id, model, vector)
+          SELECT id, ?, domain, sensitivity, box_id, ?, ? FROM sources WHERE id = ?`,
+        params: [index + 1, 'keyword-test', vector, 'source-long'],
+      })),
+    );
+    let largestPage = 0;
+    const measured: SqlDatabase = {
+      all: async <Row>(statement: SqlStatement) => {
+        const rows = await database.all<Row>(statement);
+        largestPage = Math.max(largestPage, rows.length);
+        return rows;
+      },
+      first: (statement) => database.first(statement),
+      run: (statement) => database.run(statement),
+      transaction: (statements) => database.transaction(statements),
+    };
+    const ids = await vectorSourceIds({
+      database: measured,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache: createSourceVectorCache(),
+    });
+    expect(ids).toEqual(['source-long']);
+    expect(largestPage).toBeLessThanOrEqual(VECTOR_SCAN_PAGE_ROWS);
   });
 });
