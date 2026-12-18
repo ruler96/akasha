@@ -208,7 +208,11 @@ async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: str
   });
 }
 
-async function extractionStatus({ token }: { token: string }): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[]; awaitingAttachment: Row[] }> {
+async function extractionStatus({
+  token,
+}: {
+  token: string;
+}): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[]; awaitingAttachment: Row[] }> {
   const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as {
     counts: Record<MediaJobStatus, number>;
     items: Row[];

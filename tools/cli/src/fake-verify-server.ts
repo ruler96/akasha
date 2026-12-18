@@ -42,7 +42,10 @@ export function createFakeVerifyServer({
       return Response.json({
         jsonrpc: '2.0',
         id: 1,
-        result: { isError: true, content: [{ type: 'text', text: `${RATE_LIMIT_TEXT_PREFIX}${RATE_LIMIT_RETRY_SECONDS}${RATE_LIMIT_TEXT_SUFFIX}` }] },
+        result: {
+          isError: true,
+          content: [{ type: 'text', text: `${RATE_LIMIT_TEXT_PREFIX}${RATE_LIMIT_RETRY_SECONDS}${RATE_LIMIT_TEXT_SUFFIX}` }],
+        },
       });
     }
     const page = pages[served];

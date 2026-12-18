@@ -141,9 +141,7 @@ describe('session', () => {
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = createFakeKeychain({ failWrites: true });
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
-    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow(
-      'akasha login',
-    );
+    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow('akasha login');
     expect(server.requests.filter(({ path }) => path === '/mcp')).toEqual([]);
   });
 
@@ -153,9 +151,7 @@ describe('session', () => {
     const keychain = signedInKeychain();
     await openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher });
     keychain.items.set(HOST, { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: INITIAL_REFRESH_TOKEN });
-    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow(
-      'akasha login',
-    );
+    await expect(openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: server.fetcher })).rejects.toThrow('akasha login');
   });
 
   it('shares one refresh among concurrent calls so the rotating token is used once', async () => {

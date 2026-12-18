@@ -37,8 +37,6 @@ export function extractionReportLines({ report }: { report: ExtractionReport }):
   return [
     `extraction: ${counts.join(', ')}, awaiting attachment ${report.awaitingAttachment.length}`,
     ...report.items.map((item) => `${item.status} ${item.sourceId} ${item.sha256} ${item.mime}: ${reasonOf({ item })}`),
-    ...report.awaitingAttachment.map(
-      (item) => `awaiting attachment ${item.sourceId} ${item.sha256}: its full text is not attached yet`,
-    ),
+    ...report.awaitingAttachment.map((item) => `awaiting attachment ${item.sourceId} ${item.sha256}: its full text is not attached yet`),
   ];
 }
