@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
+import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, STATE_FILE_SUFFIX } from './constants';
@@ -48,6 +48,7 @@ export type ImportReport = {
   boxesCreated: string[];
   boxesDiffering: string[];
   attachable: number;
+  duplicatesNotAttached: string[];
   attached: number;
   renditionFailures: RenditionFailure[];
   attachFailures: AttachFailure[];
@@ -153,8 +154,15 @@ function attachWorksOf({ preparation, state }: { preparation: Preparation; state
       mediaFiles: prepared.mediaFiles,
     }))
     .filter(
-      ({ completionKey: key, mediaFiles }) => state.completed.includes(key) && !state.attached.includes(key) && mediaFiles.length > 0,
+      ({ completionKey: key, mediaFiles }) =>
+        state.completed.includes(key) && !state.attached.includes(key) && !state.duplicates.includes(key) && mediaFiles.length > 0,
     );
+}
+
+function duplicatesNotAttachedOf({ preparation, state }: { preparation: Preparation; state: ImportState }): string[] {
+  return preparation.items
+    .filter((prepared) => state.duplicates.includes(completionKey(prepared)))
+    .map((prepared) => prepared.externalReference);
 }
 
 function mediaToUpload({ items, state }: { items: PreparedItem[]; state: ImportState }): MediaFile[] {
@@ -191,7 +199,7 @@ async function sendBatch({
   fetcher: Fetcher;
   batch: PreparedItem[];
   floorPolicy: FloorPolicy;
-}): Promise<{ completed: PreparedItem[]; totals: Totals }> {
+}): Promise<{ completed: PreparedItem[]; duplicates: PreparedItem[]; totals: Totals }> {
   const sent = await answersOf({ session, fetcher, items: batch });
   const reroutes = floorPolicy === FloorPolicy.Suggested ? reroutesOf({ batch, answers: sent }) : [];
   const resent = reroutes.length === 0 ? [] : await answersOf({ session, fetcher, items: reroutes.map((reroute) => reroute.prepared) });
@@ -203,8 +211,12 @@ async function sendBatch({
   const countOf = (outcome: ImportOutcome): number => results.filter((result) => result.outcome === outcome).length;
   const failed = results.filter((result) => result.outcome === ImportOutcome.Error);
   const failedIndexes = failed.map((result) => result.index);
+  const duplicateIndexes = results
+    .filter((result) => result.outcome === ImportOutcome.Skipped && result.reason === IMPORT_DUPLICATE_REASON)
+    .map((result) => result.index);
   return {
     completed: batch.filter((_, index) => !failedIndexes.includes(index)),
+    duplicates: batch.filter((_, index) => duplicateIndexes.includes(index)),
     totals: {
       created: countOf(ImportOutcome.Created),
       skipped: countOf(ImportOutcome.Skipped),
@@ -270,6 +282,7 @@ export async function planImport({
     ...NO_TOTALS,
     ...NO_BOXES_REPORT,
     attachable: attachWorksOf({ preparation, state }).length,
+    duplicatesNotAttached: duplicatesNotAttachedOf({ preparation, state }),
     ...NO_ATTACHMENTS,
   };
   return { state, batches, files, report };
@@ -304,10 +317,11 @@ export async function runImport({
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
-      const { completed, totals } = await sendBatch({ session, fetcher, batch, floorPolicy });
+      const { completed, duplicates, totals } = await sendBatch({ session, fetcher, batch, floorPolicy });
       const next = {
         ...current.state,
         completed: [...current.state.completed, ...completed.map((prepared) => completionKey(prepared))],
+        duplicates: [...current.state.duplicates, ...duplicates.map((prepared) => completionKey(prepared))],
         moves: [...current.state.moves, ...totals.moved],
       };
       await saveState({ path: statePath, state: next });
@@ -325,6 +339,7 @@ export async function runImport({
     boxesCreated: boxesOutcome.created,
     boxesDiffering: boxesOutcome.differing,
     attachable: works.length,
+    duplicatesNotAttached: duplicatesNotAttachedOf({ preparation, state: outcome.state }),
     attached: attachment.attached,
     renditionFailures: attachment.renditionFailures,
     attachFailures: attachment.attachFailures,

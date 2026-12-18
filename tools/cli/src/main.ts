@@ -55,6 +55,9 @@ function reportLines({ report }: { report: ImportReport }): string[] {
     ),
     ...report.renditionFailures.map((failure) => `rendition failed for media ${failure.sha256}: ${failure.reason}`),
     ...report.attachFailures.map((failure) => `attach failed for ${failure.externalReference}: ${failure.reason}`),
+    ...report.duplicatesNotAttached.map(
+      (externalReference) => `not attached ${externalReference}: its content is already registered under another reference`,
+    ),
   ];
 }
 
