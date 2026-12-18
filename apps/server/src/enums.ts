@@ -62,3 +62,14 @@ export enum VisionFinishReason {
   Stop = 'stop',
   Length = 'length',
 }
+
+export enum OwnerDeletionMode {
+  Plan = 'plan',
+  Delete = 'delete',
+}
+
+export enum OwnerDeletionRefusal {
+  NotFound = 'owner_not_found',
+  NotSuspended = 'owner_not_suspended',
+  ConfirmationMismatch = 'confirmation_mismatch',
+}

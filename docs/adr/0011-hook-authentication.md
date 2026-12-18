@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
-- Inspired by: [the client harness design](../features/client-harness/README.md), [ADR 0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md), [ADR 0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md)
+- Inspired by: [the client harness design](../features/client-harness/spec.md), [ADR 0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md), [ADR 0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md)
 
 ## Context
 

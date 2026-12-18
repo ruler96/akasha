@@ -1,6 +1,6 @@
 # Scopes and relationships
 
-**Status:** Built (see [Owner decisions and deviations](#owner-decisions-and-deviations))
+**Status:** Shipped 2026-12-17
 **Tier:** 🔴 (changes the isolation boundary inside an owner's Durable Object and adds grant narrowing)
 **Owner approval:** decisions below, 2026-12-17
 **ADRs:** [0008 — boxes and relationships inside one owner](../../adr/0008-boxes-and-relationships-inside-one-owner.md), builds on [0003](../../adr/0003-jev-flags-never-changes-data-the-floor-only-rises.md), [0004](../../adr/0004-one-durable-object-sqlite-database-per-owner.md), [0007](../../adr/0007-multi-tenancy-as-built-state-placement-and-owner-tools.md)
@@ -221,7 +221,7 @@ Deviations from the design text:
 
 ## Test strategy summary
 
-Full list in `test-plan.md` (to be written with the plan). Summary:
+Full list in `test-plan.md`. Summary:
 
 - Failing tests first: box visibility for each role and grant set; restricted box invisible to a null-set connection; the owner session sees restricted boxes.
 - Unit: `grantCanSee` table tests; relation enum symmetry; undirected path walk on a small in-memory graph; scope clause for every role.

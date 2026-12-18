@@ -11,6 +11,7 @@ import {
   INVITE_ROUTE_PREFIX,
   MEDIA_ROUTE,
   MCP_BODY_MAX_BYTES,
+  OPERATOR_ROUTE,
   REFRESH_TOKEN_IDLE_SECONDS,
   REGISTER_ROUTE,
   REQUEST_BODY_MAX_BYTES,
@@ -20,6 +21,7 @@ import {
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { bearerTokenOf } from './issued-token';
 import { handleInvite } from './invites';
+import { handleOwnerDeletionOperator } from './operator-route';
 import { serveMedia } from './media';
 import { MediaPreparationContainer } from './media-preparation-container';
 import { serveWithRefreshGuard } from './refresh-reuse';
@@ -144,6 +146,7 @@ export function createAuthorizationOptions({
           serve(servedRequest) {
             const { pathname } = new URL(servedRequest.url);
             if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env });
+            if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request: servedRequest, env });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
               return handleConnectionApproval({ request: servedRequest, env, helpers: getOAuthApi(options, env) });
             }

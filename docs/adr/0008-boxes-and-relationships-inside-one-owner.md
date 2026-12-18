@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
-- Inspired by: [the scopes and relationships design](../features/scopes-and-relationships/README.md), [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md); a test run of the table rebuild under the Workers Vitest pool (Durable Object SQLite with foreign keys and FTS5)
+- Inspired by: [the scopes and relationships design](../features/scopes-and-relationships/spec.md), [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md); a test run of the table rebuild under the Workers Vitest pool (Durable Object SQLite with foreign keys and FTS5)
 
 ## Context
 

@@ -41,6 +41,12 @@ export class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {
     await this.waitForPort({ container, attemptsLeft: MEDIA_PREPARATION_PORT_ATTEMPTS });
   }
 
+  async destroyInstance(): Promise<void> {
+    const { container } = this.ctx;
+    if (container === undefined || !container.running) return;
+    await container.destroy();
+  }
+
   async fetch(request: Request): Promise<Response> {
     const container = this.containerOf();
     if (request.method === HttpMethod.Delete && !container.running) return new Response(null, { status: HttpStatus.Ok });

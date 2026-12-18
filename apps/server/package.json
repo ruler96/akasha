@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "invite": "tsx scripts/invite.ts",
+    "delete:owner": "tsx scripts/delete-owner.ts",
     "e2e": "tsx e2e/run.ts",
     "token:local": "tsx scripts/token-local.ts",
     "migrate:remote": "wrangler d1 migrations apply DIRECTORY --remote --env production",

@@ -35,6 +35,8 @@ import { nowInstant } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
+const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
+
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
@@ -50,6 +52,31 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     const database = createDurableDatabase({ storage: this.ctx.storage });
     const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
     return boxes.map((box) => box.slug);
+  }
+
+  async deleteAll(): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+    this.sourceVectorCache.matrix = null;
+    this.sourceVectorCache.queryVectors.clear();
+    await applyBrainSchema({ storage: this.ctx.storage, migrations: BRAIN_MIGRATIONS });
+  }
+
+  async countSources(): Promise<number> {
+    const row = await createDurableDatabase({ storage: this.ctx.storage }).first<{ count: number }>({
+      sql: 'SELECT COUNT(*) AS count FROM sources',
+      params: [],
+    });
+    if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
+    return row.count;
+  }
+
+  async mediaSha256s(): Promise<string[]> {
+    const rows = await createDurableDatabase({ storage: this.ctx.storage }).all<{ sha256: string }>({
+      sql: 'SELECT sha256 FROM media',
+      params: [],
+    });
+    return rows.map((row) => row.sha256);
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
