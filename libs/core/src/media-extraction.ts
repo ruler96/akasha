@@ -12,6 +12,7 @@ export enum MediaJobStatus {
   Pending = 'pending',
   Done = 'done',
   Failed = 'failed',
+  Rendered = 'rendered',
   Unsupported = 'unsupported',
   TooLarge = 'too_large',
 }
@@ -21,6 +22,7 @@ export enum MediaKind {
   Document = 'document',
   Image = 'image',
   Audio = 'audio',
+  Video = 'video',
   Unsupported = 'unsupported',
 }
 
@@ -45,8 +47,11 @@ export function nextUtcMidnightOf({ at }: { at: Date }): Date {
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + UTC_DAY_STEP));
 }
 
+export const PDF_MIME = 'application/pdf';
+const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
+const VIDEO_MIME_PREFIX = 'video/';
 const DOCUMENT_MIMES: string[] = [
-  'application/pdf',
+  PDF_MIME,
   'text/html',
   'application/xhtml+xml',
   'text/csv',
@@ -59,7 +64,7 @@ const DOCUMENT_MIMES: string[] = [
 ];
 const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
 const TEXT_MIME_PREFIX = 'text/';
-const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp'];
+const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', ...CONVERTIBLE_IMAGE_MIMES];
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a'];
 
 const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
@@ -67,6 +72,7 @@ const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
   [MediaKind.Document]: MEDIA_DOCUMENT_MAX_BYTES,
   [MediaKind.Image]: MEDIA_IMAGE_MAX_BYTES,
   [MediaKind.Audio]: MEDIA_AUDIO_MAX_BYTES,
+  [MediaKind.Video]: null,
   [MediaKind.Unsupported]: null,
 };
 
@@ -76,10 +82,27 @@ export function mediaKindOf({ mime }: { mime: string }): MediaKind {
   if (normalized.startsWith(TEXT_MIME_PREFIX) || TEXT_MIMES.includes(normalized)) return MediaKind.Text;
   if (IMAGE_MIMES.includes(normalized)) return MediaKind.Image;
   if (AUDIO_MIMES.includes(normalized)) return MediaKind.Audio;
+  if (normalized.startsWith(VIDEO_MIME_PREFIX)) return MediaKind.Video;
   return MediaKind.Unsupported;
 }
 
+export function isPreparationNeeded({ mime, size }: { mime: string; size: number }): boolean {
+  const kind = mediaKindOf({ mime });
+  if (kind === MediaKind.Video) return true;
+  if (kind === MediaKind.Image && CONVERTIBLE_IMAGE_MIMES.includes(mime.toLowerCase())) return true;
+  const maxBytes = MAX_BYTES_BY_KIND[kind];
+  const isSizedKind = kind === MediaKind.Image || kind === MediaKind.Audio;
+  return isSizedKind && maxBytes !== null && size > maxBytes;
+}
+
+export function unpreparedJobStatusOf({ mime }: { mime: string }): MediaJobStatus {
+  const isUnconvertible = mediaKindOf({ mime }) === MediaKind.Video || CONVERTIBLE_IMAGE_MIMES.includes(mime.toLowerCase());
+  if (isUnconvertible) return MediaJobStatus.Unsupported;
+  return MediaJobStatus.TooLarge;
+}
+
 export function mediaJobStatusOf({ mime, size }: { mime: string; size: number }): MediaJobStatus {
+  if (isPreparationNeeded({ mime, size })) return MediaJobStatus.Pending;
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Unsupported) return MediaJobStatus.Unsupported;
   const maxBytes = MAX_BYTES_BY_KIND[kind];

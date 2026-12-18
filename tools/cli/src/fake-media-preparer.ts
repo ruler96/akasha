@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MediaToolFailedError, MissingToolError, type MediaPreparer, MediaTool } from './media-preparer';
+import { MediaToolFailedError, MissingToolError, type MediaPreparer, MediaTool } from '@akasha/media-preparer';
 
 export type FakeRendition = { mime: string; content: string };
 
@@ -17,14 +17,14 @@ export function createFakeMediaPreparer({
 }): FakeMediaPreparer {
   const calls: string[] = [];
   const directories: string[] = [];
-  const preparer: MediaPreparer = async ({ file, directory }) => {
-    calls.push(file.sha256);
+  const preparer: MediaPreparer = async ({ label, directory }) => {
+    calls.push(label);
     directories.push(directory);
     if (isToolMissing) throw new MissingToolError({ tool: MediaTool.Ffmpeg });
-    if (failingSha256s.includes(file.sha256)) {
-      throw new MediaToolFailedError({ tool: MediaTool.Ffmpeg, sha256: file.sha256, reason: 'exited with status 1' });
+    if (failingSha256s.includes(label)) {
+      throw new MediaToolFailedError({ tool: MediaTool.Ffmpeg, label, reason: 'exited with status 1' });
     }
-    const produced = renditions.get(file.sha256);
+    const produced = renditions.get(label);
     if (produced === undefined) return [];
     return Promise.all(
       produced.map(async ({ mime, content }, index) => {

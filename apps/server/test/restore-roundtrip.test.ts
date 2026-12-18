@@ -1,18 +1,22 @@
 import { createHash } from 'node:crypto';
-import { SELF } from 'cloudflare:test';
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import {
   AgentRole,
   Domain,
   ExportRecordKind,
   intakeStatements,
+  mediaRenditionStatement,
   MediaType,
   RelationKind,
+  registerMediaStatement,
   restoreBatchesOf,
   restoreRecordSchema,
   SearchKind,
   segmentsOf,
   Sensitivity,
+  sourceMediaStatements,
   Tool,
+  type MediaTextExtractor,
   type RestoreRecord,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -39,6 +43,11 @@ const ARCHIVED_BOX = { slug: 'old-notes', name: 'Old notes', domain: Domain.Home
 const BYTES = new TextEncoder().encode('bytes of the contract photo');
 const MEDIA_SHA = createHash('sha256').update(BYTES).digest('hex');
 const MEDIA_MIME = 'image/jpeg';
+const RENDITION_BYTES = new TextEncoder().encode('frame of the contract photo');
+const RENDITION_SHA = createHash('sha256').update(RENDITION_BYTES).digest('hex');
+const RENDITION_MIME = 'image/jpeg';
+const RENDITION_AT = '2026-12-01T00:00:00.000Z';
+const RENDERED_SOURCE_REFERENCE = 'notion:roadmap';
 const BATCH_SIZE = 5;
 const EXPORT_PAGE_LIMIT = 7;
 const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
@@ -271,6 +280,34 @@ async function seedExtras({ owner }: { owner: TestOwner }): Promise<void> {
   });
 }
 
+async function seedRendition({ owner }: { owner: TestOwner }): Promise<void> {
+  const [source] = await rowsOf({
+    owner,
+    sql: 'SELECT id FROM sources WHERE external_reference = ? AND superseded_by IS NULL',
+    params: [RENDERED_SOURCE_REFERENCE],
+  });
+  const sourceId = String(source?.id);
+  await withBrain({
+    owner,
+    work: async (database) => {
+      await database.transaction([
+        registerMediaStatement({ sha256: RENDITION_SHA, mime: RENDITION_MIME, size: RENDITION_BYTES.byteLength, at: RENDITION_AT }),
+        ...sourceMediaStatements({ sourceId, sha256s: [RENDITION_SHA] }),
+        mediaRenditionStatement({ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }),
+      ]);
+      await database.run({
+        sql: `INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at)
+          VALUES (?, 'done', 0, ?, ?, NULL, 'server', ?)`,
+        params: [MEDIA_SHA, BYTES.byteLength, RENDITION_AT, RENDITION_AT],
+      });
+      await database.run({
+        sql: "UPDATE media_jobs SET status = 'rendered', updated_at = ? WHERE source_id = ? AND sha256 = ?",
+        params: [RENDITION_AT, sourceId, MEDIA_SHA],
+      });
+    },
+  });
+}
+
 async function seedBrain({ owner, token }: { owner: TestOwner; token: string }): Promise<void> {
   await call({ token, name: Tool.CreateBox, args: CLIENT_BOX });
   await call({ token, name: Tool.CreateBox, args: ARCHIVED_BOX });
@@ -295,6 +332,7 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   await call({ token, name: Tool.LinkIdentity, args: { entityAId: workAna, entityBId: vaultAna } });
   const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
   await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
+  await seedRendition({ owner });
 }
 
 function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): RestoreRecord[] {
@@ -370,6 +408,71 @@ describe('restore_records', () => {
     expect(JSON.stringify(after.records)).toBe(JSON.stringify(before.records));
     expect(rebuilt.map((record) => record.id).join()).not.toBe(original.map((record) => record.id).join());
     expect((await exportPageOf({ token: targetToken })).counts).toEqual((await exportPageOf({ token: sourceToken })).counts);
+  });
+
+  it('restores rendered media and its renditions without rendering or extracting them again', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    const exportedPreparations = original.filter((record) => record.record === ExportRecordKind.MediaPreparation);
+    const exportedRenditions = original.filter((record) => record.record === ExportRecordKind.MediaRendition);
+    expect(exportedPreparations).toHaveLength(1);
+    expect(exportedRenditions).toHaveLength(1);
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+
+    const restoredPreparations = await rowsOf({
+      owner: target,
+      sql: 'SELECT original_sha256 AS originalSha256, status, rendered_by AS renderedBy FROM media_preparations',
+    });
+    expect(restoredPreparations).toEqual([{ originalSha256: MEDIA_SHA, status: 'done', renderedBy: 'server' }]);
+    const restoredRenditions = await rowsOf({
+      owner: target,
+      sql: 'SELECT original_sha256 AS originalSha256, rendition_sha256 AS renditionSha256 FROM media_renditions',
+    });
+    expect(restoredRenditions).toEqual([{ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }]);
+
+    const calls: string[] = [];
+    const refusingPort = {
+      async upload() {
+        calls.push('upload');
+        throw new Error('container must not be used');
+      },
+      async start() {
+        calls.push('start');
+        throw new Error('container must not be used');
+      },
+      async status() {
+        calls.push('status');
+        throw new Error('container must not be used');
+      },
+      async download() {
+        calls.push('download');
+        throw new Error('container must not be used');
+      },
+      async cleanup() {
+        calls.push('cleanup');
+        throw new Error('container must not be used');
+      },
+    };
+    const refusingExtractor: MediaTextExtractor = {
+      async extract() {
+        calls.push('extract');
+        throw new Error('extraction must not run');
+      },
+    };
+    await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
+      instance.runMediaExtractionSlice({ extractor: refusingExtractor, port: refusingPort }),
+    );
+    expect(calls).toEqual([]);
+
+    const exportedJobs = (await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT })).filter(
+      (record) => record.record === ExportRecordKind.MediaJob,
+    );
+    expect(exportedJobs).toEqual(original.filter((record) => record.record === ExportRecordKind.MediaJob));
   });
 
   it('keeps what is lost by an import replay: kinds, identity links, superseded history, occurred_at and box state', async () => {

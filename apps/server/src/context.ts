@@ -12,4 +12,5 @@ export type RoleContext = {
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;
   scheduleMediaExtraction: () => Promise<void>;
+  preparesMedia: boolean;
 };

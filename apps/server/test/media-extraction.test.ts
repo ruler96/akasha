@@ -173,7 +173,7 @@ async function importWithMedia({
 }
 
 function runSlice({ owner, extractor }: { owner: TestOwner; extractor: MediaTextExtractor }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor }));
+  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port: null }));
 }
 
 async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row> {
@@ -492,7 +492,7 @@ describe('Jev on extracted text', () => {
     await makeDueNow({ owner, sourceId });
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify }),
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify, port: null }),
     );
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain(EXTRACTED_MARKER);
@@ -517,7 +517,7 @@ describe('Jev on extracted text', () => {
     await makeDueNow({ owner, sourceId });
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify }),
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify, port: null }),
     );
     expect(calls).toEqual([]);
   });
@@ -531,7 +531,7 @@ describe('Jev on extracted text', () => {
     await makeDueNow({ owner, sourceId });
     const { verify } = recordingVerifier(null);
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify }),
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify, port: null }),
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
     expect(

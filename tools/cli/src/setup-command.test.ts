@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandRunner } from './command-runner';
+import type { CommandRunner } from '@akasha/media-preparer';
 import { AUTHORIZATION_CODE, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';

@@ -1,19 +1,23 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
-import { runCommand } from './command-runner';
+import { runCommand } from '@akasha/media-preparer';
 import { Command, HELP_FLAG, USAGE } from './constants';
-import { readBoxDefinitions } from './import-boxes';
+import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
+import type { FloorPolicy } from './import-floor';
+import type { Preparation } from './import-plan';
+import { localPreparerOf } from './local-preparer';
 import { parseCommandLine, runExport } from './export-command';
 import {
   ImportSourceKind,
+  type ImportPlan,
   parseImportCommandLine,
   planImport,
+  preparerOf,
   prepareImport,
   runImport,
   statePathOf,
   type ImportReport,
 } from './import-command';
 import { extractionReportLines, runExtractionStatus } from './extraction-command';
-import { createShellMediaPreparer } from './media-preparer';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
@@ -89,26 +93,46 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
 }
 
+async function runPlannedImport({
+  preparation,
+  plan,
+  statePath,
+  boxes,
+  floorPolicy,
+  prepareLocally,
+}: {
+  preparation: Preparation;
+  plan: ImportPlan;
+  statePath: string;
+  boxes: BoxDefinition[];
+  floorPolicy: FloorPolicy;
+  prepareLocally: boolean;
+}): Promise<ImportReport> {
+  const { session, fetcher } = await openProcessSession();
+  const localPreparer = localPreparerOf({ run: runCommand, platform: process.platform });
+  const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
+  return runImport({
+    session,
+    fetcher,
+    preparation,
+    plan,
+    statePath,
+    boxes,
+    floorPolicy,
+    preparer,
+    progress: (line) => process.stdout.write(`${line}\n`),
+  });
+}
+
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: importArguments } = parseImportCommandLine({ argv });
-  const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy } = importArguments;
+  const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy, prepareLocally } = importArguments;
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
   const preparation = await prepareImport({ path });
   const statePath = statePathOf({ kind, path });
   const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
   const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
-  const report = dryRun
-    ? plan.report
-    : await runImport({
-        ...(await openProcessSession()),
-        preparation,
-        plan,
-        statePath,
-        boxes,
-        floorPolicy,
-        preparer: createShellMediaPreparer({ run: runCommand, platform: process.platform }),
-        progress: (line) => process.stdout.write(`${line}\n`),
-      });
+  const report = dryRun ? plan.report : await runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally });
   process.stdout.write(`${reportLines({ report }).join('\n')}\n`);
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }

@@ -11,10 +11,14 @@ import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
 import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
+import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
+import { containerPreparationPort } from './media-preparation-adapter';
+import type { MediaPreparationPort } from './media-preparation-port';
+import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { verifierKeyOf } from './verifier-key';
@@ -22,6 +26,8 @@ import { createToolsServer } from './server';
 import { nowInstant } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
+
+export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
@@ -49,9 +55,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   async runMediaExtractionSlice({
     extractor,
     verify = this.jevVerifier(),
+    port = this.preparationPort(),
   }: {
     extractor: MediaTextExtractor;
     verify?: MediaVerifier;
+    port?: MediaPreparationPort | null;
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
@@ -60,7 +68,22 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       extractor,
       readMedia: readMediaOf({ bucket: this.env.MEDIA, ownerId }),
       verify,
+      preparation:
+        port === null
+          ? null
+          : {
+              port,
+              ownerId,
+              readRange: readMediaRangeOf({ bucket: this.env.MEDIA, ownerId }),
+              writeMedia: writeMediaOf({ bucket: this.env.MEDIA, ownerId }),
+            },
     });
+  }
+
+  protected preparationPort(): MediaPreparationPort | null {
+    const namespace = this.env.MEDIA_PREPARER;
+    if (namespace === undefined) return null;
+    return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
   }
 
   private jevVerifier(): MediaVerifier {
@@ -69,8 +92,14 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return ({ text }) => verifyWithJev({ text, key, language });
   }
 
+  protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
+    return { extractor: workersAiExtractor({ ai: this.env.AI }), port: this.preparationPort() };
+  }
+
   async alarm(): Promise<void> {
-    const nextWake = await this.runMediaExtractionSlice({ extractor: workersAiExtractor({ ai: this.env.AI }) });
+    const dependencies = this.mediaAlarmDependencies();
+    if (dependencies === null) return;
+    const nextWake = await this.runMediaExtractionSlice(dependencies);
     if (nextWake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(nextWake));
   }
@@ -100,6 +129,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             connection,
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
+            preparesMedia: this.env.MEDIA_PREPARER !== undefined,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

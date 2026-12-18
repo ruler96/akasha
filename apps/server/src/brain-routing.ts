@@ -6,6 +6,9 @@ import { findSelection } from './connection-selection';
 import { issuedTokenPartsOf } from './issued-token';
 import { findOwner } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
+import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
+import type { MediaPreparationContainer } from './media-preparation-container';
+import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
 
 export type OpenBrain = {
@@ -15,6 +18,21 @@ export type OpenBrain = {
   account: AccountCapability | null;
   connection: ConnectionCapability;
 };
+
+// NB ADR 0018: a preparation container is named by its owner and original, so no container is ever shared across owners.
+export function preparationInstanceNameOf({ ownerId, sha256 }: PreparationInstance): string {
+  return `${ownerId}${MEDIA_PREPARATION_INSTANCE_SEPARATOR}${sha256}`;
+}
+
+export function preparationStubOf({
+  namespace,
+  instance,
+}: {
+  namespace: NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
+  instance: PreparationInstance;
+}): DurableObjectStub<MediaPreparationContainer> {
+  return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
+}
 
 // NB ADR 0004: this is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
 // NB ADR 0009: the grant box set is read from the directory on every call, so a change applies at once; no row means unanswered and behaves as every non-restricted box.

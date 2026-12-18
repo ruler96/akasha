@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandResult, CommandRunner } from './command-runner';
+import type { CommandResult, CommandRunner } from '@akasha/media-preparer';
 import { createKeychain, createMacosKeychain, type StoredCredentials } from './keychain';
 
 const CREDENTIALS: StoredCredentials = { url: 'https://akasha.example', clientId: 'client-1', refreshToken: 'secret-refresh-token' };

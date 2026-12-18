@@ -55,7 +55,7 @@ export const RATE_LIMIT_MAX_RETRIES = 12;
 export const MEDIA_DOWNLOAD_CONCURRENCY = 4;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
 export const IMPORT_USAGE =
-  'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>]';
+  'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>] [--prepare-locally]';
 export const EXTRACTION_USAGE = 'usage: akasha extraction';
 export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...';
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
@@ -71,45 +71,7 @@ export const STATE_SEPARATOR = '#';
 export const STATE_INDENT = 2;
 export const JSON_LINES_SEPARATOR = '\n';
 export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';
-export enum MediaMime {
-  Mp3 = 'audio/mpeg',
-  Png = 'image/png',
-  Jpeg = 'image/jpeg',
-  Pdf = 'application/pdf',
-  Heic = 'image/heic',
-  Heif = 'image/heif',
-  Tiff = 'image/tiff',
-  Text = 'text/plain',
-}
-
-export const CONVERTIBLE_IMAGE_MIMES: string[] = [MediaMime.Heic, MediaMime.Heif, MediaMime.Tiff];
-
-export const SPEECH_CHUNK_SECONDS = 10 * 60;
-export const SPEECH_SAMPLE_RATE = 16_000;
-export const SPEECH_BITRATE = '32k';
-export const SPEECH_CHANNELS = 1;
-export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
-export const AUDIO_DIRECT_MAX_BYTES = 20 * 1024 * 1024;
-export const VIDEO_MIME_PREFIX = 'video/';
-export const AUDIO_MIME_PREFIX = 'audio/';
-export const PDF_RENDER_DPI = 150;
-export const PDF_TEXT_PROBE_PAGES = 3;
-export const PDF_PAGE_NAME_PREFIX = 'page';
 export const RENDITION_DIRECTORY_PREFIX = 'akasha-renditions-';
-export const JPEG_NAME = 'converted.jpg';
-export const JPEG_NAME_PREFIX = 'converted';
-export const KEYFRAME_INTERVAL_SECONDS = 30;
-export const KEYFRAME_MAX_COUNT = 40;
-export const KEYFRAME_MAX_WIDTH = 1280;
-export const KEYFRAME_NAME_PREFIX = 'frame';
-export const KEYFRAME_NAME_DIGITS = 3;
-export const KEYFRAME_QUALITY = 4;
-export const SPEECH_NAME_PREFIX = 'speech-';
-export const FFPROBE_FLAGS = ['-v', 'error'];
-export const DURATION_PROBE_ENTRY = 'format=duration';
-export const AUDIO_PROBE_ENTRY = 'stream=index';
-export const CSV_VALUE_ONLY = 'csv=p=0';
-export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const OVERSIZED_TEXT_POINTER_PREFIX = 'Full text is in the attached text file, sha256 ';
 export const INLINE_TEXT_MAX_BYTES = 256 * 1024;
 export const ATTACHMENT_SHA256_MAX_COUNT = 20;

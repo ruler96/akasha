@@ -8,9 +8,10 @@
     "typecheck": "tsc --noEmit",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "invite": "tsx scripts/invite.ts",
+    "e2e": "tsx e2e/run.ts",
     "token:local": "tsx scripts/token-local.ts",
     "migrate:remote": "wrangler d1 migrations apply DIRECTORY --remote --env production",
-    "deploy:production": "wrangler deploy --env production"
+    "deploy:production": "pnpm --filter @akasha/media-container build && wrangler deploy --env production"
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
@@ -24,6 +25,7 @@
     "@cloudflare/vitest-plugin": "1.9.0",
     "@cloudflare/workers-types": "5.20261214.1",
     "@types/node": "24.19.2",
+    "smol-toml": "^1.9.1",
     "tsx": "4.23.15",
     "vite": "8.4.4",
     "vitest": "5.0.5",

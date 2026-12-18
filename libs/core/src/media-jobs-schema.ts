@@ -4,8 +4,8 @@ const STATUS_LIST = Object.values(MediaJobStatus)
   .map((status) => `'${status}'`)
   .join(', ');
 
-// NB ADR 0015: every media linked to a source has one extraction job; a job is retried with backoff and never blocks a tool call.
-export const MEDIA_JOBS_SCHEMA_SQL = `CREATE TABLE media_jobs (
+export function mediaJobsTableSql({ name }: { name: string }): string {
+  return `CREATE TABLE ${name} (
   source_id TEXT NOT NULL REFERENCES sources (id),
   sha256 TEXT NOT NULL REFERENCES media (sha256),
   status TEXT NOT NULL CHECK (status IN (${STATUS_LIST})),
@@ -15,7 +15,11 @@ export const MEDIA_JOBS_SCHEMA_SQL = `CREATE TABLE media_jobs (
   next_attempt_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (source_id, sha256)
-) STRICT;
+) STRICT;`;
+}
+
+// NB ADR 0015: every media linked to a source has one extraction job; a job is retried with backoff and never blocks a tool call.
+export const MEDIA_JOBS_SCHEMA_SQL = `${mediaJobsTableSql({ name: 'media_jobs' })}
 
 CREATE INDEX media_jobs_by_status ON media_jobs (status, next_attempt_at);
 

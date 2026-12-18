@@ -3,21 +3,13 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  AUDIO_DIRECT_MAX_BYTES,
-  FFMPEG_FLAGS,
-  KEYFRAME_INTERVAL_SECONDS,
-  KEYFRAME_MAX_COUNT,
-  KEYFRAME_QUALITY,
-  MediaMime,
-  PDF_RENDER_DPI,
-  SPEECH_CHUNK_SECONDS,
-} from './constants';
-import { Platform } from './auth-constants';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { runCommand } from './command-runner';
-import { describeMediaFile, type MediaFile } from './media-client';
-import { createShellMediaPreparer, keyframeTimesOf, MediaTool, MediaToolFailedError, MissingToolError } from './media-preparer';
+import { IMAGE_STEPS, KEYFRAME_INTERVAL_SECONDS, KEYFRAME_MAX_COUNT, MediaMime, PDF_RENDER_DPI, SPEECH_CHUNK_SECONDS } from './constants';
+import { magickImageConverter, sipsImageConverter } from './image-converters';
+import { createMediaPreparer, keyframeTimesOf, type MediaPreparer } from './media-preparer';
+import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;
 const FAILED_STATUS = 1;
@@ -32,7 +24,12 @@ const LONG_DURATION_SECONDS = 3_000;
 const SCALE_FILTER = "scale='min(1280,iw)':-2";
 
 type Invocation = { program: string; args: string[] };
-type Answer = { status?: number; output?: string; files?: string[]; missing?: boolean };
+type Answer = { status?: number; output?: string; files?: string[]; missing?: boolean; bytes?: number | null };
+type StoredFile = { inputPath: string; mime: string; size: number; label: string };
+
+const SIPS_WIDTH_OUTPUT = (width: number): string => `/photo.heic\n  pixelWidth: ${width}\n`;
+const OVERSIZED_BYTES = MEDIA_IMAGE_MAX_BYTES + 1;
+const FITTING_BYTES = 1024;
 
 let workspace: string;
 
@@ -44,10 +41,14 @@ afterEach(async () => {
   await rm(workspace, { recursive: true, force: true });
 });
 
-async function fileOf({ name, mime }: { name: string; mime: string }): Promise<MediaFile> {
+async function fileOf({ name, mime }: { name: string; mime: string }): Promise<StoredFile> {
   const path = join(workspace, name);
   await writeFile(path, name);
-  return describeMediaFile({ path, mime });
+  return { inputPath: path, mime, size: (await stat(path)).size, label: `media-${name}` };
+}
+
+function preparerOf({ run }: { run: CommandRunner }): MediaPreparer {
+  return createMediaPreparer({ run, imageConverter: sipsImageConverter({ run }) });
 }
 
 function scriptedRunner({
@@ -60,11 +61,11 @@ function scriptedRunner({
   return async ({ program, args }): Promise<CommandResult> => {
     const invocation = { program, args };
     invocations.push(invocation);
-    const { status = SUCCESS_STATUS, output = '', files = [], missing = false } = answer(invocation);
+    const { status = SUCCESS_STATUS, output = '', files = [], missing = false, bytes = null } = answer(invocation);
     if (missing) throw Object.assign(new Error(`spawn ${program} ENOENT`), { code: 'ENOENT' });
     const target = args.at(-1);
     if (target !== undefined && isAbsolute(target)) {
-      await Promise.all(files.map((name) => writeFile(join(dirname(target), name), name)));
+      await Promise.all(files.map((name) => writeFile(join(dirname(target), name), bytes === null ? name : Buffer.alloc(bytes))));
     }
     return { status, output };
   };
@@ -108,11 +109,10 @@ describe('the shell media preparer', () => {
   it('cuts a video with sound into speech chunks and keyframes', async () => {
     const file = await fileOf({ name: 'clip.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }),
     });
-    const renditions = await preparer({ file, directory: await directoryOf() });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Mp3, MediaMime.Jpeg, MediaMime.Jpeg]);
     expect(renditions.slice(0, 2).map(({ path }) => basename(path))).toEqual(SPEECH_FILES);
     const speech = invocations.find(({ args }) => args.includes('-vn'));
@@ -122,11 +122,10 @@ describe('the shell media preparer', () => {
   it('skips the speech chunks of a screen recording without sound, and still takes its keyframes without error', async () => {
     const file = await fileOf({ name: 'screen.mov', mime: 'video/quicktime' });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: '20' }) }),
     });
-    const renditions = await preparer({ file, directory: await directoryOf() });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(invocations.some(({ args }) => args.includes('-vn'))).toBe(false);
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Jpeg]);
   });
@@ -134,11 +133,10 @@ describe('the shell media preparer', () => {
   it('takes one keyframe per interval at the right seconds, scaled to the maximum width', async () => {
     const file = await fileOf({ name: 'slides.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: '61' }) }),
     });
-    await preparer({ file, directory: await directoryOf() });
+    await preparer({ ...file, directory: await directoryOf() });
     const frames = invocations.filter(({ args }) => args.includes('-frames:v'));
     expect(frames.map(({ args }) => args[args.indexOf('-ss') + 1])).toEqual(['0', '30', '60']);
     expect(frames.every(({ args }) => args.includes(SCALE_FILTER))).toBe(true);
@@ -147,53 +145,51 @@ describe('the shell media preparer', () => {
   it('caps the keyframes of a long video at the maximum count', async () => {
     const file = await fileOf({ name: 'lecture.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: String(LONG_DURATION_SECONDS) }) }),
     });
-    const renditions = await preparer({ file, directory: await directoryOf() });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(invocations.filter(({ args }) => args.includes('-frames:v'))).toHaveLength(KEYFRAME_MAX_COUNT);
     expect(renditions).toHaveLength(KEYFRAME_MAX_COUNT);
   });
 
   it('refuses a video whose duration cannot be read, naming ffprobe and the media', async () => {
     const file = await fileOf({ name: 'broken.mp4', mime: 'video/mp4' });
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations: [], answer: videoAnswer({ audio: NO_AUDIO, duration: 'N/A' }) }),
     });
-    await expect(preparer({ file, directory: await directoryOf() })).rejects.toThrow(`ffprobe failed on media ${file.sha256}: no duration`);
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      `ffprobe failed on media ${file.label}: no duration`,
+    );
   });
 
   it('cuts only the audio above the direct limit and leaves a small audio file for the server', async () => {
     const small = await fileOf({ name: 'short.wav', mime: 'audio/wav' });
-    const large: MediaFile = { ...small, size: AUDIO_DIRECT_MAX_BYTES + 1 };
+    const large: StoredFile = { ...small, size: MEDIA_AUDIO_MAX_BYTES + 1 };
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({
         invocations,
         answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: HAS_AUDIO } : { files: SPEECH_FILES }),
       }),
     });
     const directory = await directoryOf();
-    expect(await preparer({ file: small, directory })).toEqual([]);
+    expect(await preparer({ ...small, directory })).toEqual([]);
     expect(invocations).toEqual([]);
-    expect(await preparer({ file: large, directory })).toHaveLength(2);
+    expect(await preparer({ ...large, directory })).toHaveLength(2);
     expect(invocations.map(({ program }) => program)).toEqual([MediaTool.Ffprobe, MediaTool.Ffmpeg]);
   });
 
   it('renders every page of a PDF with no text layer at the render resolution', async () => {
     const file = await fileOf({ name: 'scan.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({
         invocations,
         answer: (invocation) => (invocation.program === MediaTool.Pdftotext ? { output: NO_TEXT_LAYER } : { files: PAGE_FILES }),
       }),
     });
-    const renditions = await preparer({ file, directory: await directoryOf() });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(renditions.map(({ path }) => basename(path))).toEqual(['page-1.png', 'page-2.png', 'page-10.png']);
     expect(renditions.every(({ mime }) => mime === MediaMime.Png)).toBe(true);
     const render = invocations.find(({ program }) => program === MediaTool.Pdftoppm);
@@ -203,64 +199,135 @@ describe('the shell media preparer', () => {
   it('skips a PDF whose text layer is present', async () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations, answer: () => ({ output: TEXT_LAYER }) }),
     });
-    expect(await preparer({ file, directory: await directoryOf() })).toEqual([]);
+    expect(await preparer({ ...file, directory: await directoryOf() })).toEqual([]);
     expect(invocations.map(({ program }) => program)).toEqual([MediaTool.Pdftotext]);
   });
 
-  it('converts heic and tiff to jpeg and leaves other images alone', async () => {
+  it('converts heic and tiff to jpeg through the image converter and leaves small images alone', async () => {
     const heic = await fileOf({ name: 'photo.heic', mime: MediaMime.Heic });
+    const tiff = await fileOf({ name: 'scan.tiff', mime: MediaMime.Tiff });
     const jpeg = await fileOf({ name: 'photo.jpg', mime: MediaMime.Jpeg });
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
-      run: scriptedRunner({ invocations, answer: () => ({ files: ['converted.jpg'] }) }),
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations,
+        answer: (invocation) =>
+          invocation.args.includes('pixelWidth') ? { output: SIPS_WIDTH_OUTPUT(4032) } : { files: ['converted.jpg'], bytes: FITTING_BYTES },
+      }),
     });
     const directory = await directoryOf();
-    expect(await preparer({ file: heic, directory })).toEqual([{ path: join(directory, 'converted.jpg'), mime: MediaMime.Jpeg }]);
-    expect(invocations).toEqual([
-      { program: MediaTool.Sips, args: ['-s', 'format', 'jpeg', join(workspace, 'photo.heic'), '--out', join(directory, 'converted.jpg')] },
-    ]);
-    expect(await preparer({ file: jpeg, directory })).toEqual([]);
-    expect(invocations).toHaveLength(1);
+    expect(await preparer({ ...heic, directory })).toEqual([{ path: join(directory, 'converted.jpg'), mime: MediaMime.Jpeg }]);
+    expect(await preparer({ ...tiff, directory })).toHaveLength(1);
+    expect(await preparer({ ...jpeg, directory })).toEqual([]);
+    expect(invocations.filter(({ program }) => program === MediaTool.Sips)).toHaveLength(4);
   });
 
-  it('converts tiff with ffmpeg off macOS, where sips does not exist', async () => {
-    const tiff = await fileOf({ name: 'photo.tiff', mime: MediaMime.Tiff });
+  it('steps the width and quality down until a downscaled jpeg fits the image limit', async () => {
+    const file = { ...(await fileOf({ name: 'huge.png', mime: MediaMime.Png })), size: OVERSIZED_BYTES };
     const invocations: Invocation[] = [];
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Linux,
-      run: scriptedRunner({ invocations, answer: () => ({ files: ['converted.jpg'] }) }),
+    let attempts = 0;
+    const run = scriptedRunner({
+      invocations,
+      answer: () => {
+        attempts += 1;
+        return { files: ['converted.jpg'], bytes: attempts < 3 ? OVERSIZED_BYTES : FITTING_BYTES };
+      },
     });
+    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
     const directory = await directoryOf();
-    expect(await preparer({ file: tiff, directory })).toEqual([{ path: join(directory, 'converted.jpg'), mime: MediaMime.Jpeg }]);
+    const renditions = await preparer({ ...file, directory });
+    expect(renditions).toEqual([{ path: join(directory, 'converted.jpg'), mime: MediaMime.Jpeg }]);
+    expect((await stat(join(directory, 'converted.jpg'))).size).toBeLessThanOrEqual(MEDIA_IMAGE_MAX_BYTES);
+    const widths = invocations.map(({ args }) => args[args.indexOf('-resize') + 1]);
+    expect(widths).toEqual(IMAGE_STEPS.slice(0, 3).map(({ maxWidth }) => `${maxWidth}x>`));
+  });
+
+  it('refuses an image that no step brings under the image limit', async () => {
+    const file = { ...(await fileOf({ name: 'huge.png', mime: MediaMime.Png })), size: OVERSIZED_BYTES };
+    const run = scriptedRunner({ invocations: [], answer: () => ({ files: ['converted.jpg'], bytes: OVERSIZED_BYTES }) });
+    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(`failed on media ${file.label}`);
+  });
+
+  it('names the media, not its path, when the converter tool fails', async () => {
+    const heic = await fileOf({ name: 'photo.heic', mime: MediaMime.Heic });
+    const run = scriptedRunner({ invocations: [], answer: () => ({ status: FAILED_STATUS }) });
+    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    await expect(preparer({ ...heic, directory: await directoryOf() })).rejects.toThrow(
+      `magick failed on media ${heic.label}: exited with status ${FAILED_STATUS}`,
+    );
+  });
+
+  it('chunks audio above the audio limit and leaves smaller audio alone', async () => {
+    const small = await fileOf({ name: 'short.wav', mime: 'audio/wav' });
+    const run = scriptedRunner({
+      invocations: [],
+      answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: HAS_AUDIO } : { files: SPEECH_FILES }),
+    });
+    const preparer = preparerOf({ run });
+    const directory = await directoryOf();
+    expect(await preparer({ ...small, size: MEDIA_AUDIO_MAX_BYTES, directory })).toEqual([]);
+    expect(await preparer({ ...small, size: MEDIA_AUDIO_MAX_BYTES + 1, directory })).toHaveLength(2);
+  });
+
+  it('builds the sips arguments, resampling only an image wider than the step', async () => {
+    const invocations: Invocation[] = [];
+    const run = scriptedRunner({
+      invocations,
+      answer: (invocation) => (invocation.args.includes('pixelWidth') ? { output: SIPS_WIDTH_OUTPUT(5000) } : {}),
+    });
+    const converter = sipsImageConverter({ run });
+    await converter.toJpeg({ inputPath: '/in/photo.heic', outputPath: '/out/converted.jpg', maxWidth: 4096, quality: 85 });
+    await converter.toJpeg({ inputPath: '/in/photo.heic', outputPath: '/out/converted.jpg', maxWidth: 6000, quality: 90 });
+    expect(invocations.filter(({ args }) => !args.includes('pixelWidth')).map(({ args }) => args)).toEqual([
+      ['-s', 'format', 'jpeg', '-s', 'formatOptions', '85', '--resampleWidth', '4096', '/in/photo.heic', '--out', '/out/converted.jpg'],
+      ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', '/in/photo.heic', '--out', '/out/converted.jpg'],
+    ]);
+  });
+
+  it('builds the magick arguments for the first frame, shrink only, flattened on white', async () => {
+    const invocations: Invocation[] = [];
+    await magickImageConverter({ run: scriptedRunner({ invocations }) }).toJpeg({
+      inputPath: '/in/photo.heic',
+      outputPath: '/out/converted.jpg',
+      maxWidth: 4096,
+      quality: 85,
+    });
     expect(invocations).toEqual([
       {
-        program: MediaTool.Ffmpeg,
+        program: MediaTool.Magick,
         args: [
-          ...FFMPEG_FLAGS,
-          '-i',
-          join(workspace, 'photo.tiff'),
-          '-frames:v',
-          '1',
-          '-q:v',
-          String(KEYFRAME_QUALITY),
-          join(directory, 'converted.jpg'),
+          '/in/photo.heic[0]',
+          '-auto-orient',
+          '-resize',
+          '4096x>',
+          '-background',
+          'white',
+          '-flatten',
+          '-quality',
+          '85',
+          '/out/converted.jpg',
         ],
       },
     ]);
   });
 
+  it('names magick with an install hint when it is missing', async () => {
+    const run = scriptedRunner({ invocations: [], answer: () => ({ missing: true }) });
+    await expect(
+      magickImageConverter({ run }).toJpeg({ inputPath: '/in/a.heic', outputPath: '/out/a.jpg', maxWidth: 10, quality: 10 }),
+    ).rejects.toThrow(
+      'magick is not installed: install imagemagick with `brew install imagemagick` on macOS, `apt-get install imagemagick` on Debian or Ubuntu, or `apk add imagemagick` on Alpine',
+    );
+  });
+
   it('names ffprobe and where it comes from when it is missing, and never answers silently', async () => {
     const file = await fileOf({ name: 'clip.mp4', mime: 'video/mp4' });
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
-      run: scriptedRunner({ invocations: [], answer: () => ({ missing: true }) }),
-    });
-    const attempt = preparer({ file, directory: await directoryOf() });
+    const preparer = preparerOf({ run: scriptedRunner({ invocations: [], answer: () => ({ missing: true }) }) });
+    const attempt = preparer({ ...file, directory: await directoryOf() });
     await expect(attempt).rejects.toThrow(MissingToolError);
     await expect(attempt).rejects.toThrow(
       'ffprobe is not installed: it ships with ffmpeg; install ffmpeg with `brew install ffmpeg` on macOS, `apt-get install ffmpeg` on Debian or Ubuntu, or `apk add ffmpeg` on Alpine',
@@ -269,27 +336,25 @@ describe('the shell media preparer', () => {
 
   it('names the poppler install when pdftotext is missing', async () => {
     const file = await fileOf({ name: 'scan.pdf', mime: MediaMime.Pdf });
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({
         invocations: [],
         answer: (invocation) => (invocation.program === MediaTool.Pdftotext ? { missing: true } : {}),
       }),
     });
-    await expect(preparer({ file, directory: await directoryOf() })).rejects.toThrow(
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
       'pdftotext is not installed: install poppler with `brew install poppler` on macOS, `apt-get install poppler-utils` on Debian or Ubuntu, or `apk add poppler-utils` on Alpine',
     );
   });
 
   it('reports a tool that exits with an error by the media hash, not by its file name', async () => {
     const file = await fileOf({ name: 'broken.mp4', mime: 'video/mp4' });
-    const preparer = createShellMediaPreparer({
-      platform: Platform.Macos,
+    const preparer = preparerOf({
       run: scriptedRunner({ invocations: [], answer: () => ({ status: FAILED_STATUS }) }),
     });
-    const attempt = preparer({ file, directory: await directoryOf() });
+    const attempt = preparer({ ...file, directory: await directoryOf() });
     await expect(attempt).rejects.toThrow(MediaToolFailedError);
-    await expect(attempt).rejects.toThrow(`ffprobe failed on media ${file.sha256}: exited with status ${FAILED_STATUS}`);
+    await expect(attempt).rejects.toThrow(`ffprobe failed on media ${file.label}: exited with status ${FAILED_STATUS}`);
   });
 });
 
@@ -321,11 +386,8 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
       '-y',
       path,
     ]);
-    const file = await describeMediaFile({ path, mime: 'video/mp4' });
-    const renditions = await createShellMediaPreparer({ platform: Platform.Macos, run: runCommand })({
-      file,
-      directory: await directoryOf(),
-    });
+    const file: StoredFile = { inputPath: path, mime: 'video/mp4', size: (await stat(path)).size, label: 'generated' };
+    const renditions = await preparerOf({ run: runCommand })({ ...file, directory: await directoryOf() });
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Jpeg]);
     const sizes = await Promise.all(renditions.map(async ({ path: renditionPath }) => (await stat(renditionPath)).size));
     expect(sizes.every((size) => size > 0)).toBe(true);

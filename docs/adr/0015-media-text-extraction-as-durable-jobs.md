@@ -1,6 +1,6 @@
 # 0015. Media text extraction as durable jobs behind a port
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0018](0018-server-prepares-media-in-a-container.md): video, oversized images and audio, HEIC/HEIF/TIFF and scanned PDFs are prepared by the server when it has the container binding
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0010](0010-import-provenance-and-media-in-r2.md), [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0012](0012-query-guided-reading-and-passage-level-search.md), Cloudflare Workers AI docs (`toMarkdown`, `@cf/google/gemma-4-26b-a4b-it`, `@cf/openai/whisper-large-v3-turbo`)

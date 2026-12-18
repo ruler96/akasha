@@ -1,0 +1,166 @@
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rm, stat } from 'node:fs/promises';
+import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
+import { basename, join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import type { MediaPreparer } from '@akasha/media-preparer';
+import {
+  BASE_URL,
+  FILE_MODE,
+  HttpHeader,
+  HttpStatus,
+  INPUT_FILE_NAME,
+  INPUT_LABEL,
+  JSON_CONTENT_TYPE,
+  OFFSET_PARAMETER,
+  PreparationStatus,
+  RENDITIONS_DIRECTORY_NAME,
+  RENDITION_ROUTE_PREFIX,
+  Route,
+} from './constants';
+
+type Rendition = { name: string; mime: string; size: number; path: string };
+
+type StartRequest = { mime: string; size: number };
+
+type ServiceState = {
+  status: PreparationStatus;
+  reason: string | null;
+  receivedBytes: number;
+  isUploading: boolean;
+  generation: number;
+  renditions: Rendition[];
+};
+
+function sendJson({ response, status, body }: { response: ServerResponse; status: HttpStatus; body: unknown }): void {
+  response.writeHead(status, { [HttpHeader.ContentType]: JSON_CONTENT_TYPE });
+  response.end(JSON.stringify(body));
+}
+
+function sendStatus({ response, status }: { response: ServerResponse; status: HttpStatus }): void {
+  response.writeHead(status);
+  response.end();
+}
+
+async function readJson(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+function isStartRequest(value: unknown): value is StartRequest {
+  if (typeof value !== 'object' || value === null) return false;
+  const { mime, size } = value as Record<string, unknown>;
+  return typeof mime === 'string' && typeof size === 'number' && Number.isInteger(size) && size >= 0;
+}
+
+function describeFailure(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function createMediaService({ preparer, workDirectory }: { preparer: MediaPreparer; workDirectory: string }): RequestListener {
+  const inputPath = join(workDirectory, INPUT_FILE_NAME);
+  const renditionsDirectory = join(workDirectory, RENDITIONS_DIRECTORY_NAME);
+  const state: ServiceState = {
+    status: PreparationStatus.Idle,
+    reason: null,
+    receivedBytes: 0,
+    isUploading: false,
+    generation: 0,
+    renditions: [],
+  };
+
+  async function receiveInput({ request, response, offset }: { request: IncomingMessage; response: ServerResponse; offset: number }) {
+    const isOffsetMismatch = offset !== state.receivedBytes;
+    const isLocked = state.isUploading || state.status !== PreparationStatus.Idle;
+    if (isOffsetMismatch || isLocked)
+      return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
+    state.isUploading = true;
+    try {
+      await mkdir(workDirectory, { recursive: true });
+      await pipeline(request, createWriteStream(inputPath, { flags: 'a', mode: FILE_MODE }));
+      state.receivedBytes = (await stat(inputPath)).size;
+    } finally {
+      state.isUploading = false;
+    }
+    return sendJson({ response, status: HttpStatus.Ok, body: { receivedBytes: state.receivedBytes } });
+  }
+
+  async function prepare({ mime, size, generation }: { mime: string; size: number; generation: number }): Promise<void> {
+    try {
+      await mkdir(renditionsDirectory, { recursive: true });
+      const produced = await preparer({ inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory });
+      const renditions = await Promise.all(
+        produced.map(async ({ path, mime: renditionMime }) => ({
+          name: basename(path),
+          mime: renditionMime,
+          size: (await stat(path)).size,
+          path,
+        })),
+      );
+      if (generation !== state.generation) return;
+      state.renditions = renditions;
+      state.status = PreparationStatus.Done;
+    } catch (error) {
+      if (generation !== state.generation) return;
+      state.reason = describeFailure(error);
+      state.status = PreparationStatus.Failed;
+    }
+  }
+
+  async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
+    const body = await readJson(request).catch(() => null);
+    if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
+    const isStartable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
+    if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
+    state.status = PreparationStatus.Running;
+    void prepare({ mime: body.mime, size: body.size, generation: state.generation });
+    return sendJson({ response, status: HttpStatus.Accepted, body: { status: PreparationStatus.Running } });
+  }
+
+  function reportStatus(response: ServerResponse): void {
+    const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
+    sendJson({ response, status: HttpStatus.Ok, body: { status: state.status, reason: state.reason, renditions } });
+  }
+
+  function sendRendition({ response, name }: { response: ServerResponse; name: string }): void {
+    const rendition = state.renditions.find((candidate) => candidate.name === name);
+    if (rendition === undefined) return sendStatus({ response, status: HttpStatus.NotFound });
+    response.writeHead(HttpStatus.Ok, { [HttpHeader.ContentType]: rendition.mime, [HttpHeader.ContentLength]: rendition.size });
+    createReadStream(rendition.path).pipe(response);
+  }
+
+  async function wipe(response: ServerResponse): Promise<void> {
+    state.generation += 1;
+    await rm(workDirectory, { recursive: true, force: true });
+    state.status = PreparationStatus.Idle;
+    state.reason = null;
+    state.receivedBytes = 0;
+    state.renditions = [];
+    sendStatus({ response, status: HttpStatus.Ok });
+  }
+
+  async function route({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
+    const url = new URL(request.url ?? Route.Root, BASE_URL);
+    const method = request.method;
+    if (method === 'PUT' && url.pathname === Route.Input) {
+      const offset = Number(url.searchParams.get(OFFSET_PARAMETER));
+      if (!Number.isInteger(offset) || offset < 0) return sendStatus({ response, status: HttpStatus.BadRequest });
+      return receiveInput({ request, response, offset });
+    }
+    if (method === 'POST' && url.pathname === Route.Start) return start({ request, response });
+    if (method === 'GET' && url.pathname === Route.Status) return reportStatus(response);
+    if (method === 'GET' && url.pathname.startsWith(RENDITION_ROUTE_PREFIX)) {
+      return sendRendition({ response, name: decodeURIComponent(url.pathname.slice(RENDITION_ROUTE_PREFIX.length)) });
+    }
+    if (method === 'DELETE' && url.pathname === Route.Root) return wipe(response);
+    return sendStatus({ response, status: HttpStatus.NotFound });
+  }
+
+  return (request, response) => {
+    route({ request, response }).catch(() => {
+      if (response.headersSent) return response.destroy();
+      sendStatus({ response, status: HttpStatus.BadRequest });
+    });
+  };
+}

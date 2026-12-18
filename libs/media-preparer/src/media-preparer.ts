@@ -1,0 +1,226 @@
+import { readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
+import type { CommandRunner } from './command-runner';
+import {
+  AUDIO_MIME_PREFIX,
+  AUDIO_PROBE_ENTRY,
+  CONVERTIBLE_IMAGE_MIMES,
+  CSV_VALUE_ONLY,
+  DURATION_PROBE_ENTRY,
+  FFMPEG_FLAGS,
+  FFPROBE_FLAGS,
+  IMAGE_MIME_PREFIX,
+  IMAGE_STEPS,
+  JPEG_NAME,
+  KEYFRAME_INTERVAL_SECONDS,
+  KEYFRAME_MAX_COUNT,
+  KEYFRAME_MAX_WIDTH,
+  KEYFRAME_NAME_DIGITS,
+  KEYFRAME_NAME_PREFIX,
+  KEYFRAME_QUALITY,
+  MediaMime,
+  PDF_PAGE_NAME_PREFIX,
+  PDF_RENDER_DPI,
+  PDF_TEXT_PROBE_PAGES,
+  SPEECH_BITRATE,
+  SPEECH_CHANNELS,
+  SPEECH_CHUNK_NAME_PATTERN,
+  SPEECH_CHUNK_SECONDS,
+  SPEECH_NAME_PREFIX,
+  SPEECH_SAMPLE_RATE,
+  VIDEO_MIME_PREFIX,
+  type ImageStep,
+} from './constants';
+import type { ImageConverter } from './image-converters';
+import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+
+export type PreparationInput = { inputPath: string; mime: string; size: number; label: string; directory: string };
+
+export type PreparedRendition = { path: string; mime: string };
+
+export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
+
+const IMAGE_FIT_TOOL = 'image conversion';
+
+function isSpeechSource({ input }: { input: PreparationInput }): boolean {
+  if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
+  return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
+}
+
+function isVideo({ input }: { input: PreparationInput }): boolean {
+  return input.mime.startsWith(VIDEO_MIME_PREFIX);
+}
+
+async function outputsOf({ directory, prefix, mime }: { directory: string; prefix: string; mime: string }): Promise<PreparedRendition[]> {
+  const names = (await readdir(directory))
+    .filter((name) => name.startsWith(prefix))
+    .sort((first, second) => first.localeCompare(second, 'en', { numeric: true }));
+  return names.map((name) => ({ path: join(directory, name), mime }));
+}
+
+async function hasAudio({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<boolean> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    label: input.label,
+    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', AUDIO_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+  });
+  return probe.output.trim() !== '';
+}
+
+async function durationSecondsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    label: input.label,
+    args: [...FFPROBE_FLAGS, '-show_entries', DURATION_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+  });
+  const seconds = Number(probe.output.trim());
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: 'no duration' });
+  }
+  return seconds;
+}
+
+async function speechChunks({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  await invoke({
+    run,
+    tool: MediaTool.Ffmpeg,
+    label: input.label,
+    args: [
+      ...FFMPEG_FLAGS,
+      '-i',
+      input.inputPath,
+      '-vn',
+      '-ac',
+      String(SPEECH_CHANNELS),
+      '-ar',
+      String(SPEECH_SAMPLE_RATE),
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      SPEECH_BITRATE,
+      '-f',
+      'segment',
+      '-segment_time',
+      String(SPEECH_CHUNK_SECONDS),
+      '-reset_timestamps',
+      '1',
+      join(input.directory, SPEECH_CHUNK_NAME_PATTERN),
+    ],
+  });
+  return outputsOf({ directory: input.directory, prefix: SPEECH_NAME_PREFIX, mime: MediaMime.Mp3 });
+}
+
+export function keyframeTimesOf({ durationSeconds }: { durationSeconds: number }): number[] {
+  const wantedCount = Math.ceil(durationSeconds / KEYFRAME_INTERVAL_SECONDS);
+  if (wantedCount <= KEYFRAME_MAX_COUNT) {
+    return Array.from({ length: wantedCount }, (_, index) => index * KEYFRAME_INTERVAL_SECONDS);
+  }
+  return Array.from({ length: KEYFRAME_MAX_COUNT }, (_, index) => (index * durationSeconds) / KEYFRAME_MAX_COUNT);
+}
+
+async function keyframes({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ run, input }) });
+  await times.reduce<Promise<void>>(async (previous, seconds, index) => {
+    await previous;
+    const name = `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
+    await invoke({
+      run,
+      tool: MediaTool.Ffmpeg,
+      label: input.label,
+      args: [
+        ...FFMPEG_FLAGS,
+        '-ss',
+        String(seconds),
+        '-i',
+        input.inputPath,
+        '-frames:v',
+        '1',
+        '-vf',
+        `scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
+        '-q:v',
+        String(KEYFRAME_QUALITY),
+        join(input.directory, name),
+      ],
+    });
+  }, Promise.resolve());
+  return outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
+}
+
+async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  const speech = (await hasAudio({ run, input })) ? await speechChunks({ run, input }) : [];
+  const frames = await keyframes({ run, input });
+  return [...speech, ...frames];
+}
+
+async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Pdftotext,
+    label: input.label,
+    args: ['-f', '1', '-l', String(PDF_TEXT_PROBE_PAGES), input.inputPath, '-'],
+  });
+  if (probe.output.trim() !== '') return [];
+  await invoke({
+    run,
+    tool: MediaTool.Pdftoppm,
+    label: input.label,
+    args: ['-png', '-r', String(PDF_RENDER_DPI), input.inputPath, join(input.directory, PDF_PAGE_NAME_PREFIX)],
+  });
+  return outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+}
+
+function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
+  return CONVERTIBLE_IMAGE_MIMES.includes(input.mime);
+}
+
+function isOversizedImage({ input }: { input: PreparationInput }): boolean {
+  return input.mime.startsWith(IMAGE_MIME_PREFIX) && input.size > MEDIA_IMAGE_MAX_BYTES;
+}
+
+async function convertStep({
+  imageConverter,
+  input,
+  outputPath,
+  step,
+}: {
+  imageConverter: ImageConverter;
+  input: PreparationInput;
+  outputPath: string;
+  step: ImageStep;
+}): Promise<boolean> {
+  await imageConverter.toJpeg({ inputPath: input.inputPath, outputPath, ...step }).catch((error: unknown) => {
+    if (error instanceof MediaToolFailedError)
+      throw new MediaToolFailedError({ tool: error.tool, label: input.label, reason: error.reason });
+    throw error;
+  });
+  return (await stat(outputPath)).size <= MEDIA_IMAGE_MAX_BYTES;
+}
+
+async function jpegOf({
+  imageConverter,
+  input,
+}: {
+  imageConverter: ImageConverter;
+  input: PreparationInput;
+}): Promise<PreparedRendition[]> {
+  const outputPath = join(input.directory, JPEG_NAME);
+  const fits = await IMAGE_STEPS.reduce<Promise<boolean>>(
+    async (previous, step) => (await previous) || convertStep({ imageConverter, input, outputPath, step }),
+    Promise.resolve(false),
+  );
+  if (!fits) throw new MediaToolFailedError({ tool: IMAGE_FIT_TOOL, label: input.label, reason: 'no size fits the image limit' });
+  return [{ path: outputPath, mime: MediaMime.Jpeg }];
+}
+
+export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
+  return async (input) => {
+    if (isVideo({ input })) return videoRenditions({ run, input });
+    if (isSpeechSource({ input })) return (await hasAudio({ run, input })) ? speechChunks({ run, input }) : [];
+    if (input.mime === MediaMime.Pdf) return pdfPages({ run, input });
+    if (isConvertibleImage({ input }) || isOversizedImage({ input })) return jpegOf({ imageConverter, input });
+    return [];
+  };
+}

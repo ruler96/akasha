@@ -12,6 +12,7 @@ import {
   MEDIA_CONVERSION_FAILED_MESSAGE,
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
+  MEDIA_HTML_MIMES,
   MEDIA_TRANSCRIPTION_LANGUAGE,
   MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
@@ -20,6 +21,7 @@ import {
   MEDIA_VISION_MODEL,
   MEDIA_VISION_PROMPT,
 } from './constants';
+import { htmlTextOf } from './html-text';
 
 type WorkersAiTranscript = { text: string };
 
@@ -60,6 +62,7 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
+    if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlTextOf({ bytes: input.bytes }) });
     const converted = await ai
       .toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }])
       .catch((error: unknown) => {

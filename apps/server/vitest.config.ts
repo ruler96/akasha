@@ -8,7 +8,7 @@ const MIGRATIONS_PATH = fileURLToPath(new URL('./migrations', import.meta.url));
 export default defineConfig(async () => ({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: './wrangler.toml' },
+      wrangler: { configPath: './wrangler.test.toml' },
       main: './test/worker-entry.ts',
       remoteBindings: false,
       miniflare: {

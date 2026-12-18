@@ -2,6 +2,7 @@ import {
   attentionMediaJobsStatement,
   auditStatement,
   AuditedTable,
+  clientRenderedMediaPreparationStatement,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
   EXTERNAL_REFERENCE_MAX_LENGTH,
@@ -9,6 +10,7 @@ import {
   linkMediaStatements,
   liveSourcesByReferenceStatement,
   mediaJobCountsStatement,
+  mediaRenditionStatement,
   MediaJobStatus,
   mediaSha256Schema,
   registeredMediaRowsStatement,
@@ -21,20 +23,28 @@ import {
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
-import { MEDIA_NOT_UPLOADED_REASON, MEDIA_SOURCE_AMBIGUOUS_REASON, MEDIA_SOURCE_NOT_FOUND_REASON } from './constants';
+import {
+  MEDIA_NOT_UPLOADED_REASON,
+  MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
+  MEDIA_RENDITION_OF_ORIGINAL_REASON,
+  MEDIA_SOURCE_AMBIGUOUS_REASON,
+  MEDIA_SOURCE_NOT_FOUND_REASON,
+} from './constants';
 import type { RoleContext } from './context';
 import { AttachmentOutcome } from './enums';
 import { simpleResult } from './envelope';
+import { renditionPlanOf } from './media-renditions';
 import { nowInstant } from './time';
-
-type AttachmentInput = { externalReference: string; sha256s: string[] };
 
 type AttachmentResult = { externalReference: string; outcome: AttachmentOutcome; sourceId: string | null; reason: string | null };
 
 const attachmentSchema = z.object({
   externalReference: z.string().min(1).max(200),
   sha256s: z.array(mediaSha256Schema).min(1).max(ATTACH_MEDIA_MAX_SHA256S),
+  renditionOf: mediaSha256Schema.optional(),
 });
+
+type AttachmentInput = z.infer<typeof attachmentSchema>;
 
 function failureOf({
   externalReference,
@@ -54,17 +64,59 @@ function countOf({ counts, status }: { counts: MediaJobCount[]; status: MediaJob
   return found.count;
 }
 
+async function linkRenditions({
+  context,
+  source,
+  externalReference,
+  renditionOf,
+  renditions,
+}: {
+  context: RoleContext;
+  source: LiveSourceReference;
+  externalReference: string;
+  renditionOf: string;
+  renditions: LinkableMedia[];
+}): Promise<AttachmentResult> {
+  const { database, scope } = context;
+  const [original] = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: [renditionOf] }));
+  if (original === undefined)
+    return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NOT_UPLOADED_REASON });
+  const at = nowInstant();
+  const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at });
+  if (!plan.isChanged) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
+  await database.transaction([
+    ...plan.statements,
+    ...renditions.map(({ sha256 }) => mediaRenditionStatement({ originalSha256: original.sha256, renditionSha256: sha256 })),
+    clientRenderedMediaPreparationStatement({ sha256: original.sha256, at }),
+    auditStatement({
+      role: scope.role,
+      action: Tool.AttachMedia,
+      table: AuditedTable.Sources,
+      target: source.sourceId,
+      detail: `${renditions.length} renditions linked`,
+      domain: source.domain,
+      sensitivity: source.sensitivity,
+      boxId: source.boxId,
+      at,
+    }),
+  ]);
+  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null };
+}
+
 async function attachOne({ context, attachment }: { context: RoleContext; attachment: AttachmentInput }): Promise<AttachmentResult> {
   const { database, scope } = context;
-  const { externalReference } = attachment;
+  const { externalReference, renditionOf } = attachment;
   const sources = await database.all<LiveSourceReference>(liveSourcesByReferenceStatement({ externalReference }));
   const [source, ...otherSources] = sources;
   if (source === undefined) return failureOf({ externalReference, sourceId: null, reason: MEDIA_SOURCE_NOT_FOUND_REASON });
   if (otherSources.length > 0) return failureOf({ externalReference, sourceId: null, reason: MEDIA_SOURCE_AMBIGUOUS_REASON });
   const sha256s = [...new Set(attachment.sha256s)];
+  if (renditionOf !== undefined && sha256s.includes(renditionOf))
+    return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_OF_ORIGINAL_REASON });
   const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s }));
   if (registered.length !== sha256s.length)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOT_UPLOADED_REASON });
+  if (renditionOf !== undefined) return linkRenditions({ context, source, externalReference, renditionOf, renditions: registered });
   const alreadyLinked = (await database.all<{ sha256: string }>(linkedSha256sStatement({ sourceId: source.sourceId, sha256s }))).map(
     (row) => row.sha256,
   );
@@ -95,7 +147,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.AttachMedia,
     {
       description:
-        'Links uploaded media to the live source with each external reference, then extracts its text in the background so it becomes searchable. Idempotent. Owner only.',
+        'Links uploaded media to the live source with each external reference, then extracts its text in the background so it becomes searchable. With renditionOf, the sha256s are renditions of that original, which is linked and marked rendered. Idempotent. Owner only.',
       inputSchema: z.object({
         attachments: z.array(attachmentSchema).min(1).max(ATTACH_MEDIA_MAX_ATTACHMENTS),
       }),
@@ -115,7 +167,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists the failed and too large ones with their reason, so they can be acted on. Owner only.',
+        'Counts media extraction jobs by status and lists the failed and too large ones with their reason, so they can be acted on. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
@@ -125,7 +177,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge] }),
       );
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
-      return simpleResult({ content: { counts: countByStatus, items: attention } });
+      return simpleResult({ content: { counts: countByStatus, items: attention, preparesMedia: context.preparesMedia } });
     },
   );
 }

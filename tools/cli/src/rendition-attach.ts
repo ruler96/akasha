@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { Tool } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
-import { MediaLocationKind, describeMediaFile, type MediaFile, type MediaLimits } from './media-client';
-import { MediaToolFailedError, type MediaPreparer } from './media-preparer';
+import { MediaToolFailedError, type MediaPreparer } from '@akasha/media-preparer';
+import { MediaLocationKind, describeMediaFile, filePathOf, type MediaFile, type MediaLimits } from './media-client';
 import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
@@ -18,6 +18,8 @@ export enum AttachOutcome {
 }
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
+
+export type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
 export type RenditionFailure = { sha256: string; reason: string };
 
@@ -87,7 +89,7 @@ async function renditionsOfOriginal({
 }): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
   const directory = await mkdtemp(join(tmpdir(), RENDITION_DIRECTORY_PREFIX));
   try {
-    const produced = await preparer({ file, directory });
+    const produced = await preparer({ inputPath: filePathOf({ file }), mime: file.mime, size: file.size, label: file.sha256, directory });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
     const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
@@ -102,14 +104,22 @@ async function renditionsOfOriginal({
   }
 }
 
-function attachmentsOf({ works, state }: { works: AttachWork[]; state: ImportState }): { externalReference: string; sha256s: string[] }[] {
+function attachmentsOf({ works, state }: { works: AttachWork[]; state: ImportState }): Attachment[] {
   return works.flatMap((work) => {
-    const originals = work.mediaFiles.map((file) => file.sha256);
-    const renditions = work.mediaFiles.flatMap((file) => renditionHashesOf({ state, file }));
-    return chunksOf({ items: uniqueOf({ items: [...originals, ...renditions] }), size: ATTACHMENT_SHA256_MAX_COUNT }).map((sha256s) => ({
+    const hasRenditions = (file: MediaFile): boolean => renditionHashesOf({ state, file }).length > 0;
+    const plain = work.mediaFiles.filter((file) => !hasRenditions(file)).map((file) => file.sha256);
+    const plainAttachments = chunksOf({ items: uniqueOf({ items: plain }), size: ATTACHMENT_SHA256_MAX_COUNT }).map((sha256s) => ({
       externalReference: work.externalReference,
       sha256s,
     }));
+    const renditionAttachments = work.mediaFiles.filter(hasRenditions).flatMap((file) =>
+      chunksOf({ items: uniqueOf({ items: renditionHashesOf({ state, file }) }), size: ATTACHMENT_SHA256_MAX_COUNT }).map((sha256s) => ({
+        externalReference: work.externalReference,
+        sha256s,
+        renditionOf: file.sha256,
+      })),
+    );
+    return [...plainAttachments, ...renditionAttachments];
   });
 }
 
@@ -120,7 +130,7 @@ async function attachResultsOf({
 }: {
   session: Session;
   fetcher: Fetcher;
-  attachments: { externalReference: string; sha256s: string[] }[];
+  attachments: Attachment[];
 }): Promise<AttachResult[]> {
   const { results } = await callTool({
     session,

@@ -21,6 +21,7 @@ import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { bearerTokenOf } from './issued-token';
 import { handleInvite } from './invites';
 import { serveMedia } from './media';
+import { MediaPreparationContainer } from './media-preparation-container';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
@@ -171,7 +172,7 @@ export function createApplication({ resource, origin }: { resource: string; orig
   return new OAuthProvider(createAuthorizationOptions({ resource, origin }));
 }
 
-export { BrainStore };
+export { BrainStore, MediaPreparationContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {

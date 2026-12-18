@@ -1,15 +1,16 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
+import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, STATE_FILE_SUFFIX } from './constants';
 import { ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition } from './import-boxes';
 import { estimateVerifyUsd } from './import-cost';
+import { runExtractionStatus } from './extraction-command';
 import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswer } from './import-floor';
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
 import { completionKey, loadState, saveState, type ImportState } from './import-state';
 import type { MediaFile, MediaLimits } from './media-client';
-import type { MediaPreparer } from './media-preparer';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
@@ -27,6 +28,7 @@ export type ImportArguments = {
   maxVerifyUsd: number | null;
   boxesPath: string | null;
   floorPolicy: FloorPolicy;
+  prepareLocally: boolean;
 };
 
 export type ImportFailure = { externalReference: string | null; reason: string };
@@ -58,6 +60,7 @@ const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, failures: [],
 const NO_BOXES_REPORT = { boxesCreated: NO_BOXES_OUTCOME.created, boxesDiffering: NO_BOXES_OUTCOME.differing };
 const NO_ATTACHMENTS = { attached: 0, renditionFailures: [], attachFailures: [] };
 const FLOOR_OPTION = 'on-floor-above-box';
+const SERVER_PREPARES_MEDIA: MediaPreparer = async () => [];
 
 function floorPolicyOf({ value }: { value: string | undefined }): FloorPolicy {
   if (value === undefined) return FloorPolicy.Suggested;
@@ -78,6 +81,7 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
       'max-verify-usd': { type: 'string' },
       boxes: { type: 'string' },
       [FLOOR_OPTION]: { type: 'string' },
+      'prepare-locally': { type: 'boolean' },
     },
     strict: true,
   });
@@ -88,16 +92,44 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
   const cap = values['max-verify-usd'] === undefined ? null : Number(values['max-verify-usd']);
   if (cap !== null && !(Number.isFinite(cap) && cap >= 0)) throw new Error(IMPORT_USAGE);
   const dryRun = values['dry-run'] === true;
+  const prepareLocally = values['prepare-locally'] === true;
   const floorPolicy = floorPolicyOf({ value: values[FLOOR_OPTION] });
   const boxesPath = values.boxes === undefined ? null : resolve(values.boxes);
   if (plan !== undefined) {
-    return { command, arguments: { kind: ImportSourceKind.Plan, path: resolve(plan), dryRun, maxVerifyUsd: cap, boxesPath, floorPolicy } };
+    return {
+      command,
+      arguments: { kind: ImportSourceKind.Plan, path: resolve(plan), dryRun, maxVerifyUsd: cap, boxesPath, floorPolicy, prepareLocally },
+    };
   }
   if (fromExport === undefined || boxesPath !== null) throw new Error(IMPORT_USAGE);
   return {
     command,
-    arguments: { kind: ImportSourceKind.Export, path: resolve(fromExport), dryRun, maxVerifyUsd: cap, boxesPath, floorPolicy },
+    arguments: {
+      kind: ImportSourceKind.Export,
+      path: resolve(fromExport),
+      dryRun,
+      maxVerifyUsd: cap,
+      boxesPath,
+      floorPolicy,
+      prepareLocally,
+    },
   };
+}
+
+export async function preparerOf({
+  session,
+  fetcher,
+  prepareLocally,
+  localPreparer,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  prepareLocally: boolean;
+  localPreparer: MediaPreparer;
+}): Promise<MediaPreparer> {
+  if (prepareLocally) return localPreparer;
+  const { preparesMedia } = await runExtractionStatus({ session, fetcher });
+  return preparesMedia === true ? SERVER_PREPARES_MEDIA : localPreparer;
 }
 
 export function statePathOf({ kind, path }: { kind: ImportSourceKind; path: string }): string {

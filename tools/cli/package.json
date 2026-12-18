@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
+    "@akasha/media-preparer": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {

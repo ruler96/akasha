@@ -1,0 +1,657 @@
+import {
+  AgentRole,
+  Domain,
+  ExtractionOutcome,
+  linkMediaStatements,
+  MEDIA_JOB_MAX_ATTEMPTS,
+  MediaJobStatus,
+  MediaKind,
+  MediaPreparationStatus,
+  MediaRenderer,
+  MediaType,
+  Sensitivity,
+  Tool,
+  type ExtractedText,
+  registeredMediaRowsStatement,
+  type LinkableMedia,
+  type MediaTextExtractor,
+} from '@akasha/core';
+import type { McpServer } from '@modelcontextprotocol/server';
+import { env, runInDurableObject } from 'cloudflare:test';
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { queryBrain, withBrain } from './brain';
+import { callTool, obtainToken, toolContent, toolError } from './client';
+import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { preparationInstanceNameOf, preparationStubOf } from '../src/brain-routing';
+import type { RoleContext } from '../src/context';
+import {
+  MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
+  MEDIA_OWNER_ID_KEY,
+  MEDIA_PREPARATION_EMPTY_REASON,
+  MEDIA_PREPARATION_PART_BYTES,
+  MEDIA_PREPARATION_UNAVAILABLE_REASON,
+  MEDIA_RENDITION_OF_ORIGINAL_REASON,
+} from '../src/constants';
+import { PreparationContainerStatus } from '../src/enums';
+import { htmlTextOf } from '../src/html-text';
+import { containerPreparationPort } from '../src/media-preparation-adapter';
+import {
+  TransientPreparationError,
+  type MediaPreparationPort,
+  type PreparationInstance,
+  type PreparationStatus,
+} from '../src/media-preparation-port';
+import { mediaKeyOf } from '../src/media-key';
+import { registerOwnerMediaTools } from '../src/owner-media-tools';
+import { workersAiExtractor } from '../src/media-extractors';
+import { nowInstant } from '../src/time';
+
+const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+const ONE_MEGABYTE = 1024 * 1024;
+const LARGE_VIDEO_BYTES = MEDIA_PREPARATION_PART_BYTES + ONE_MEGABYTE;
+const SIXTEEN_MEGABYTES = 16 * ONE_MEGABYTE;
+const SCAN_FAILURE = 'ffmpeg exited with code 1';
+const FRAME = { name: 'frame-0.jpg', mime: 'image/jpeg', bytes: new TextEncoder().encode('frame zero') };
+const SPEECH = { name: 'speech-0.mp3', mime: 'audio/mpeg', bytes: new TextEncoder().encode('speech zero') };
+
+type Row = Record<string, unknown>;
+
+type Rendition = { name: string; mime: string; bytes: Uint8Array };
+
+type FakeContainer = {
+  port: MediaPreparationPort;
+  uploads: { offset: number; length: number }[];
+  starts: { mime: string; size: number }[];
+  downloads: string[];
+  cleanups: number;
+  instances: PreparationInstance[];
+  restart: () => void;
+  script: PreparationStatus[];
+  uploadFailures: Error[];
+  unstartedAnswer: PreparationStatus | null;
+};
+
+function shaOf({ bytes }: { bytes: Uint8Array }): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function doneStatus({ renditions }: { renditions: Rendition[] }): PreparationStatus {
+  return {
+    status: PreparationContainerStatus.Done,
+    reason: null,
+    renditions: renditions.map(({ name, mime, bytes }) => ({ name, mime, size: bytes.byteLength })),
+  };
+}
+
+function runningStatus(): PreparationStatus {
+  return { status: PreparationContainerStatus.Running, reason: null, renditions: [] };
+}
+
+function failedStatus({ reason }: { reason: string }): PreparationStatus {
+  return { status: PreparationContainerStatus.Failed, reason, renditions: [] };
+}
+
+function fakeContainer({ renditions, script }: { renditions: Rendition[]; script: PreparationStatus[] }): FakeContainer {
+  const state = { received: 0, isStarted: false };
+  const container: FakeContainer = {
+    uploads: [],
+    starts: [],
+    downloads: [],
+    cleanups: 0,
+    instances: [],
+    script,
+    uploadFailures: [],
+    unstartedAnswer: null,
+    restart: () => {
+      state.received = 0;
+      state.isStarted = false;
+    },
+    port: {
+      async upload({ instance, offset, bytes }) {
+        container.instances.push(instance);
+        const failure = container.uploadFailures.shift();
+        if (failure !== undefined) throw failure;
+        container.uploads.push({ offset, length: bytes.byteLength });
+        if (offset !== state.received) return { receivedBytes: state.received };
+        state.received += bytes.byteLength;
+        return { receivedBytes: state.received };
+      },
+      async start({ instance, mime, size }) {
+        container.instances.push(instance);
+        if (size !== state.received) throw new Error('start before the whole input arrived');
+        state.isStarted = true;
+        container.starts.push({ mime, size });
+      },
+      async status({ instance }) {
+        container.instances.push(instance);
+        if (!state.isStarted) return container.unstartedAnswer;
+        const next = container.script.shift();
+        if (next === undefined) throw new Error('no scripted status left');
+        return next;
+      },
+      async download({ instance, name }) {
+        container.instances.push(instance);
+        container.downloads.push(name);
+        const rendition = renditions.find((candidate) => candidate.name === name);
+        if (rendition === undefined) throw new Error('unknown rendition');
+        return rendition.bytes.slice().buffer;
+      },
+      async cleanup({ instance }) {
+        container.instances.push(instance);
+        container.cleanups += 1;
+      },
+    },
+  };
+  return container;
+}
+
+function brainOf({ owner }: { owner: TestOwner }) {
+  return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
+}
+
+function textExtractor(): MediaTextExtractor {
+  return { extract: async (): Promise<ExtractedText> => ({ outcome: ExtractionOutcome.Text, text: 'texto extraido' }) };
+}
+
+function noTextExtractor(): MediaTextExtractor {
+  return { extract: async (): Promise<ExtractedText> => ({ outcome: ExtractionOutcome.NoText }) };
+}
+
+function runSlice({
+  owner,
+  port,
+  extractor = textExtractor(),
+}: {
+  owner: TestOwner;
+  port: MediaPreparationPort | null;
+  extractor?: MediaTextExtractor;
+}): Promise<string | null> {
+  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port }));
+}
+
+async function makeDueNow({ owner }: { owner: TestOwner }): Promise<void> {
+  await withBrain({
+    owner,
+    work: (database) =>
+      database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE status = ?', params: [nowInstant(), MediaJobStatus.Pending] }),
+  });
+}
+
+async function setupOwner(): Promise<{ owner: TestOwner; token: string }> {
+  const owner = primaryOwner();
+  const { access_token: token } = await obtainToken({ owner, role: AgentRole.Owner });
+  expect(toolError(await callTool({ token, name: Tool.CreateBox, args: CAREER }))).toBeNull();
+  return { owner, token };
+}
+
+async function storeMedia({ owner, mime, bytes }: { owner: TestOwner; mime: string; bytes: Uint8Array }): Promise<string> {
+  const sha256 = shaOf({ bytes });
+  await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256 }), bytes, { httpMetadata: { contentType: mime } });
+  await brainOf({ owner }).registerMedia({ sha256, mime, size: bytes.byteLength });
+  return sha256;
+}
+
+async function importSource({ token, externalReference }: { token: string; externalReference: string }): Promise<string> {
+  const response = await callTool({
+    token,
+    name: Tool.ImportSources,
+    args: {
+      items: [
+        {
+          externalReference,
+          originalDate: '2026-03-04',
+          box: CAREER.slug,
+          sourceType: MediaType.Note,
+          title: `Note ${externalReference}`,
+          text: `Nota com anexo ${externalReference}`,
+          model: 'preparation-test',
+          media: [],
+        },
+      ],
+    },
+  });
+  expect(toolError(response)).toBeNull();
+  const [result] = (toolContent(response) as { results: { sourceId: string | null }[] }).results;
+  if (result === undefined || result.sourceId === null) throw new Error('import did not create a source');
+  return result.sourceId;
+}
+
+async function importLinked({
+  owner,
+  token,
+  externalReference,
+  media,
+}: {
+  owner: TestOwner;
+  token: string;
+  externalReference: string;
+  media: string[];
+}): Promise<string> {
+  const sourceId = await importSource({ token, externalReference });
+  const at = nowInstant();
+  await withBrain({
+    owner,
+    work: async (database, storage) => {
+      const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: media }));
+      await database.transaction(linkMediaStatements({ sourceId, media: registered, at }));
+      await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
+    },
+  });
+  return sourceId;
+}
+
+async function jobsOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
+  return queryBrain({
+    owner,
+    sql: 'SELECT sha256, status, attempts, last_error AS lastError FROM media_jobs WHERE source_id = ? ORDER BY sha256',
+    params: [sourceId],
+  });
+}
+
+async function jobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: string; sha256: string }): Promise<Row> {
+  const job = (await jobsOf({ owner, sourceId })).find((candidate) => candidate.sha256 === sha256);
+  if (job === undefined) throw new Error('no media job for the media');
+  return job;
+}
+
+async function preparationOf({ owner, sha256 }: { owner: TestOwner; sha256: string }): Promise<Row | undefined> {
+  const [row] = await queryBrain({
+    owner,
+    sql: 'SELECT status, attempts, uploaded_bytes AS uploadedBytes, rendered_by AS renderedBy, last_error AS lastError FROM media_preparations WHERE original_sha256 = ?',
+    params: [sha256],
+  });
+  return row;
+}
+
+async function renditionsOf({ owner, sha256 }: { owner: TestOwner; sha256: string }): Promise<string[]> {
+  const rows = await queryBrain({
+    owner,
+    sql: 'SELECT rendition_sha256 AS sha256 FROM media_renditions WHERE original_sha256 = ? ORDER BY rendition_sha256',
+    params: [sha256],
+  });
+  return rows.map((row) => String(row.sha256));
+}
+
+function attach({ token, attachment }: { token: string; attachment: Record<string, unknown> }) {
+  return callTool({ token, name: Tool.AttachMedia, args: { attachments: [attachment] } });
+}
+
+describe('server media preparation', () => {
+  it('uploads the original in ordered parts, registers each rendition once, marks the original rendered and extracts the renditions', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new Uint8Array(LARGE_VIDEO_BYTES) });
+    const sourceId = await importLinked({ owner, token, externalReference: 'clip', media: [video] });
+    const container = fakeContainer({
+      renditions: [FRAME, SPEECH],
+      script: [runningStatus(), doneStatus({ renditions: [FRAME, SPEECH] })],
+    });
+    await runSlice({ owner, port: container.port });
+    expect(container.uploads).toEqual([
+      { offset: 0, length: MEDIA_PREPARATION_PART_BYTES },
+      { offset: MEDIA_PREPARATION_PART_BYTES, length: ONE_MEGABYTE },
+    ]);
+    expect(container.starts).toEqual([{ mime: 'video/mp4', size: LARGE_VIDEO_BYTES }]);
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Running });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    const frame = shaOf({ bytes: FRAME.bytes });
+    const speech = shaOf({ bytes: SPEECH.bytes });
+    expect(container.downloads).toEqual([FRAME.name, SPEECH.name]);
+    expect(container.cleanups).toBe(1);
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({
+      status: MediaPreparationStatus.Done,
+      renderedBy: MediaRenderer.Server,
+    });
+    expect(await renditionsOf({ owner, sha256: video })).toEqual([frame, speech].sort());
+    expect((await env.MEDIA.get(mediaKeyOf({ ownerId: owner.ownerId, sha256: frame })))?.size).toBe(FRAME.bytes.byteLength);
+    expect(await jobsOf({ owner, sourceId })).toEqual(
+      [
+        { sha256: video, status: MediaJobStatus.Rendered },
+        { sha256: frame, status: MediaJobStatus.Done },
+        { sha256: speech, status: MediaJobStatus.Done },
+      ]
+        .sort((first, second) => first.sha256.localeCompare(second.sha256))
+        .map((job) => expect.objectContaining(job)),
+    );
+    expect(container.starts).toHaveLength(1);
+  });
+
+  it('prepares an original linked by two sources once and renders both', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('short clip') });
+    const first = await importLinked({ owner, token, externalReference: 'first', media: [video] });
+    const second = await importLinked({ owner, token, externalReference: 'second', media: [video] });
+    const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    const frame = shaOf({ bytes: FRAME.bytes });
+    expect(container.starts).toHaveLength(1);
+    expect(await renditionsOf({ owner, sha256: video })).toEqual([frame]);
+    expect(await jobOf({ owner, sourceId: first, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await jobOf({ owner, sourceId: second, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await jobOf({ owner, sourceId: second, sha256: frame })).toMatchObject({ status: MediaJobStatus.Done });
+  });
+
+  it.each([
+    ['answers not found', null],
+    ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, renditions: [] }],
+  ])('uploads again when the container restarted and %s', async (_name, lost) => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('short clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'restart', media: [video] });
+    const container = fakeContainer({ renditions: [FRAME], script: [runningStatus(), doneStatus({ renditions: [FRAME] })] });
+    await runSlice({ owner, port: container.port });
+    container.restart();
+    container.unstartedAnswer = lost;
+    await Array.from({ length: 3 }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await makeDueNow({ owner });
+      await runSlice({ owner, port: container.port });
+    }, Promise.resolve());
+    expect(container.uploads).toHaveLength(2);
+    expect(container.starts).toHaveLength(2);
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+  });
+
+  it('marks the original failed with the reason of the container when preparation fails for good', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('broken clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'broken', media: [video] });
+    const container = fakeContainer({ renditions: [], script: [failedStatus({ reason: SCAN_FAILURE })] });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Failed, lastError: SCAN_FAILURE });
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Failed, lastError: SCAN_FAILURE });
+    const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as { items: Row[] };
+    expect(status.items).toEqual([expect.objectContaining({ sourceId, sha256: video, reason: SCAN_FAILURE })]);
+  });
+
+  it('fails an original whose preparation produced nothing', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('empty clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'empty', media: [video] });
+    const container = fakeContainer({ renditions: [], script: [doneStatus({ renditions: [] })] });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({
+      status: MediaJobStatus.Failed,
+      lastError: MEDIA_PREPARATION_EMPTY_REASON,
+    });
+  });
+
+  it('retries a transient container error with backoff and gives up after the bounded attempts', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('flaky clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'flaky', media: [video] });
+    const container = fakeContainer({ renditions: [], script: [] });
+    container.uploadFailures.push(
+      ...Array.from({ length: MEDIA_JOB_MAX_ATTEMPTS }, () => new TransientPreparationError('container starting')),
+    );
+    await runSlice({ owner, port: container.port });
+    const waiting = await jobOf({ owner, sourceId, sha256: video });
+    expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, lastError: 'container starting' });
+    const [due] = await queryBrain({
+      owner,
+      sql: 'SELECT next_attempt_at AS nextAttemptAt FROM media_jobs WHERE source_id = ?',
+      params: [sourceId],
+    });
+    expect(Date.parse(String(due?.nextAttemptAt))).toBeGreaterThan(Date.now());
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Pending, attempts: 1 });
+    await Array.from({ length: MEDIA_JOB_MAX_ATTEMPTS - 1 }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await makeDueNow({ owner });
+      await runSlice({ owner, port: container.port });
+    }, Promise.resolve());
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({
+      status: MediaJobStatus.Failed,
+      attempts: MEDIA_JOB_MAX_ATTEMPTS,
+      lastError: 'container starting',
+    });
+  });
+
+  it('recovers from one transient error without losing the preparation', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('second chance clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'recover', media: [video] });
+    const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    container.uploadFailures.push(new TransientPreparationError('container starting'));
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+  });
+
+  it('queues the preparation of a PDF without a text layer instead of failing it, and fails it as before without the binding', async () => {
+    const { owner, token } = await setupOwner();
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned pdf') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'scan', media: [scan] });
+    const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    expect(container.starts).toEqual([{ mime: 'application/pdf', size: 11 }]);
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: scan })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await renditionsOf({ owner, sha256: scan })).toEqual([shaOf({ bytes: FRAME.bytes })]);
+  });
+
+  it('keeps video unsupported with a reason when the server cannot prepare, and oversized or convertible images by kind', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('clip') });
+    const heic = await storeMedia({ owner, mime: 'image/heic', bytes: new TextEncoder().encode('heic photo') });
+    await brainOf({ owner }).registerMedia({ sha256: 'a'.repeat(64), mime: 'image/png', size: SIXTEEN_MEGABYTES });
+    const videoSource = await importLinked({ owner, token, externalReference: 'video', media: [video] });
+    const heicSource = await importLinked({ owner, token, externalReference: 'heic', media: [heic] });
+    const largeSource = await importLinked({ owner, token, externalReference: 'large', media: ['a'.repeat(64)] });
+    await runSlice({ owner, port: null });
+    expect(await jobOf({ owner, sourceId: videoSource, sha256: video })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
+    });
+    expect(await jobOf({ owner, sourceId: heicSource, sha256: heic })).toMatchObject({ status: MediaJobStatus.Unsupported });
+    expect(await jobOf({ owner, sourceId: largeSource, sha256: 'a'.repeat(64) })).toMatchObject({
+      status: MediaJobStatus.TooLarge,
+      lastError: MEDIA_PREPARATION_UNAVAILABLE_REASON,
+    });
+  });
+
+  it('sends oversized audio and images and HEIC to the container when the server can prepare', async () => {
+    const { owner, token } = await setupOwner();
+    const heic = await storeMedia({ owner, mime: 'image/heic', bytes: new TextEncoder().encode('heic photo') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'heic-ok', media: [heic] });
+    const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    expect(container.starts).toEqual([{ mime: 'image/heic', size: 10 }]);
+    expect(await jobOf({ owner, sourceId, sha256: heic })).toMatchObject({ status: MediaJobStatus.Rendered });
+  });
+
+  it('names the container by owner and original so two owners never share one', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('private clip') });
+    await importLinked({ owner, token, externalReference: 'private', media: [video] });
+    const container = fakeContainer({ renditions: [FRAME], script: [] });
+    await runSlice({ owner, port: container.port });
+    expect(container.instances.length).toBeGreaterThan(0);
+    container.instances.forEach((instance) => expect(instance).toEqual({ ownerId: owner.ownerId, sha256: video }));
+    const other = await createOwner();
+    expect(preparationInstanceNameOf({ ownerId: owner.ownerId, sha256: video })).toBe(`${owner.ownerId}:${video}`);
+    expect(preparationInstanceNameOf({ ownerId: other.ownerId, sha256: video })).not.toBe(
+      preparationInstanceNameOf({ ownerId: owner.ownerId, sha256: video }),
+    );
+  });
+
+  it('talks to the container through the object of that instance name, over the HTTP contract', async () => {
+    const names: string[] = [];
+    const requests: { method: string; path: string }[] = [];
+    const namespace = {
+      idFromName: (name: string) => {
+        names.push(name);
+        return name;
+      },
+      get: () => ({
+        fetch: async (url: string, init: RequestInit) => {
+          const { pathname, search } = new URL(url);
+          requests.push({ method: String(init.method), path: `${pathname}${search}` });
+          if (pathname === '/status') return new Response(null, { status: 404 });
+          if (pathname === '/input') return Response.json({ receivedBytes: 3 });
+          return new Response(null, { status: 202 });
+        },
+      }),
+    } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
+    const port = containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+    const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
+    expect(await port.upload({ instance, offset: 0, mime: 'video/mp4', bytes: new Uint8Array(3).buffer })).toEqual({ receivedBytes: 3 });
+    await port.start({ instance, mime: 'video/mp4', size: 3 });
+    expect(await port.status({ instance })).toBeNull();
+    expect(names).toEqual(Array.from({ length: 3 }, () => `owner-one:${'b'.repeat(64)}`));
+    expect(requests).toEqual([
+      { method: 'PUT', path: '/input?offset=0&mime=video%2Fmp4' },
+      { method: 'POST', path: '/start' },
+      { method: 'GET', path: '/status' },
+    ]);
+  });
+});
+
+describe('attach_media with renditionOf', () => {
+  it('links the original and its renditions, renders the original once and is idempotent', async () => {
+    const { owner, token } = await setupOwner();
+    const sourceId = await importSource({ token, externalReference: 'rendered-by-cli' });
+    const original = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('original clip') });
+    const frame = await storeMedia({ owner, mime: FRAME.mime, bytes: FRAME.bytes });
+    const attachment = { externalReference: 'rendered-by-cli', sha256s: [frame], renditionOf: original };
+    expect(toolContent(await attach({ token, attachment }))).toEqual({
+      results: [{ externalReference: 'rendered-by-cli', outcome: 'attached', sourceId, reason: null }],
+    });
+    expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await jobOf({ owner, sourceId, sha256: frame })).toMatchObject({ status: MediaJobStatus.Pending });
+    expect(await renditionsOf({ owner, sha256: original })).toEqual([frame]);
+    expect(await preparationOf({ owner, sha256: original })).toMatchObject({
+      status: MediaPreparationStatus.Done,
+      renderedBy: MediaRenderer.Client,
+    });
+    expect(toolContent(await attach({ token, attachment }))).toEqual({
+      results: [{ externalReference: 'rendered-by-cli', outcome: 'unchanged', sourceId, reason: null }],
+    });
+    expect(await jobsOf({ owner, sourceId })).toHaveLength(2);
+    expect(await renditionsOf({ owner, sha256: original })).toEqual([frame]);
+  });
+
+  it('turns a failed original into rendered once its renditions are attached', async () => {
+    const { owner, token } = await setupOwner();
+    const original = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'failed-scan', media: [original] });
+    await runSlice({ owner, port: null, extractor: noTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Failed });
+    const page = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('page one') });
+    await attach({ token, attachment: { externalReference: 'failed-scan', sha256s: [page], renditionOf: original } });
+    expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Rendered, lastError: null });
+  });
+
+  it('refuses an original that is not registered for this owner and a rendition of itself', async () => {
+    const { owner, token } = await setupOwner();
+    await importSource({ token, externalReference: 'refusals' });
+    const frame = await storeMedia({ owner, mime: FRAME.mime, bytes: FRAME.bytes });
+    const other = await createOwner();
+    const foreign = await storeMedia({ owner: other, mime: 'video/mp4', bytes: new TextEncoder().encode('foreign clip') });
+    const missing = toolContent(
+      await attach({ token, attachment: { externalReference: 'refusals', sha256s: [frame], renditionOf: foreign } }),
+    ) as { results: { outcome: string; reason: string | null }[] };
+    expect(missing.results).toEqual([expect.objectContaining({ outcome: 'error', reason: MEDIA_ORIGINAL_NOT_UPLOADED_REASON })]);
+    const itself = toolContent(
+      await attach({ token, attachment: { externalReference: 'refusals', sha256s: [frame], renditionOf: frame } }),
+    ) as { results: { outcome: string; reason: string | null }[] };
+    expect(itself.results).toEqual([expect.objectContaining({ outcome: 'error', reason: MEDIA_RENDITION_OF_ORIGINAL_REASON })]);
+    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS total FROM media_renditions', params: [] })).toEqual([{ total: 0 }]);
+  });
+
+  it('rejects a renditionOf that is not a sha256', async () => {
+    const { token } = await setupOwner();
+    const response = await attach({
+      token,
+      attachment: { externalReference: 'x', sha256s: ['c'.repeat(64)], renditionOf: 'not-a-digest' },
+    });
+    expect(toolError(response)).not.toBeNull();
+  });
+
+  it('never renders an original again once the server did, only linking the renditions to another source', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('twice clip') });
+    const first = await importLinked({ owner, token, externalReference: 'by-server', media: [video] });
+    const second = await importSource({ token, externalReference: 'by-client' });
+    const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    const frame = shaOf({ bytes: FRAME.bytes });
+    await attach({ token, attachment: { externalReference: 'by-client', sha256s: [frame], renditionOf: video } });
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({
+      status: MediaPreparationStatus.Done,
+      renderedBy: MediaRenderer.Server,
+    });
+    expect(await jobOf({ owner, sourceId: first, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await jobOf({ owner, sourceId: second, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await renditionsOf({ owner, sha256: video })).toEqual([frame]);
+    expect(container.starts).toHaveLength(1);
+  });
+});
+
+describe('extraction_status preparesMedia', () => {
+  function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
+    const handlers = new Map<string, () => Promise<{ content: { text: string }[] }>>();
+    const server = {
+      registerTool: (name: string, _config: unknown, handler: () => Promise<{ content: { text: string }[] }>) =>
+        handlers.set(name, handler),
+    } as unknown as McpServer;
+    registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
+    const handler = handlers.get(Tool.ExtractionStatus);
+    if (handler === undefined) throw new Error('extraction_status is not registered');
+    return handler;
+  }
+
+  it.each([true, false])('reports preparesMedia %s from the binding of the context', async (preparesMedia) => {
+    const owner = await createOwner();
+    const text = await withBrain({
+      owner,
+      work: async (database) => String((await handlerOf({ preparesMedia, database })()).content[0]?.text),
+    });
+    expect(JSON.parse(text)).toMatchObject({ preparesMedia });
+  });
+
+  it('is true for a brain served with the media preparer binding', async () => {
+    const { token } = await setupOwner();
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} }))).toMatchObject({ preparesMedia: true });
+  });
+});
+
+describe('html text extraction', () => {
+  const PAGE = `<html><head><title>Fatura</title><style>.a{color:red}</style><script>var secret = 1;</script></head>
+    <body><noscript>enable js</noscript><template><p>hidden</p></template>
+    <h1>Titulo</h1><p>Primeira &amp; segunda</p><div>Bloco<span> inline</span></div><ul><li>um</li><li>dois</li></ul>linha<br>quebrada</body></html>`;
+
+  it('drops script, style, noscript and template content and puts newlines around block elements', async () => {
+    const text = await htmlTextOf({ bytes: new TextEncoder().encode(PAGE).buffer as ArrayBuffer });
+    expect(text).toBe('Fatura\nTitulo\nPrimeira & segunda\nBloco inline\num\ndois\nlinha\nquebrada');
+  });
+
+  it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
+    const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
+    const extractor = workersAiExtractor({ ai });
+    const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
+    const results = await Promise.all(
+      ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
+    );
+    expect(results).toEqual([
+      { outcome: ExtractionOutcome.Text, text: 'Ola' },
+      { outcome: ExtractionOutcome.Text, text: 'Ola' },
+    ]);
+  });
+});

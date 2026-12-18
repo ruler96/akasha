@@ -18,6 +18,7 @@ export enum HttpStatus {
   Forbidden = 403,
   NotFound = 404,
   MethodNotAllowed = 405,
+  Conflict = 409,
   LengthRequired = 411,
   PayloadTooLarge = 413,
   UnprocessableEntity = 422,
@@ -54,4 +55,11 @@ export enum AttachmentOutcome {
   Attached = 'attached',
   Unchanged = 'unchanged',
   Error = 'error',
+}
+
+export enum PreparationContainerStatus {
+  Idle = 'idle',
+  Running = 'running',
+  Done = 'done',
+  Failed = 'failed',
 }

@@ -1,0 +1,17 @@
+import { PreparationContainerStatus } from './enums';
+
+export type PreparationInstance = { ownerId: string; sha256: string };
+
+export type PreparedRenditionInfo = { name: string; mime: string; size: number };
+
+export type PreparationStatus = { status: PreparationContainerStatus; reason: string | null; renditions: PreparedRenditionInfo[] };
+
+export class TransientPreparationError extends Error {}
+
+export interface MediaPreparationPort {
+  upload(input: { instance: PreparationInstance; offset: number; mime: string; bytes: ArrayBuffer }): Promise<{ receivedBytes: number }>;
+  start(input: { instance: PreparationInstance; mime: string; size: number }): Promise<void>;
+  status(input: { instance: PreparationInstance }): Promise<PreparationStatus | null>;
+  download(input: { instance: PreparationInstance; name: string }): Promise<ArrayBuffer>;
+  cleanup(input: { instance: PreparationInstance }): Promise<void>;
+}
