@@ -10,7 +10,7 @@ An operator route and script delete a suspended owner's data: containers, brain,
 
 ## Red today, green after
 
-The three test files were red before the implementation (20 failing at first run). They are green now.
+At `6e7c46a` (tests only) the three test files fail at load, because the modules they import do not exist yet. At `e0ea2d4` they pass.
 
 ## Hypotheses to attack
 

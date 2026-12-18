@@ -38,7 +38,7 @@ async function isAuthorized({ request, expected }: { request: Request; expected:
 // NB ADR 0022: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
 export async function handleOwnerDeletionOperator({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response> {
   const expected = env.OPERATOR_TOKEN;
-  if (expected === undefined) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
+  if (expected === undefined || expected === '') return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   if (!(await isAuthorized({ request, expected }))) return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const body = await readJsonBody({ request, schema: OPERATOR_BODY_SCHEMA });

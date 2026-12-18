@@ -43,6 +43,20 @@ describe('operator route', () => {
     expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);
   });
 
+  it('answers 404 when the configured operator token is empty, even to an empty bearer', async () => {
+    const owner = await suspendedOwner();
+    const response = await handleOwnerDeletionOperator({
+      request: new Request(ROUTE_URL, {
+        method: HttpMethod.Post,
+        headers: { authorization: 'Bearer ', 'content-type': 'application/json' },
+        body: JSON.stringify({ ownerId: owner.ownerId, mode: OwnerDeletionMode.Delete, confirmation: DISPLAY_NAME }),
+      }),
+      env: { ...env, OPERATOR_TOKEN: '' },
+    });
+    expect(response.status).toBe(HttpStatus.NotFound);
+    expect(await ownerExists({ ownerId: owner.ownerId })).toBe(true);
+  });
+
   it('answers 401 when the bearer token is not the operator token', async () => {
     const owner = await suspendedOwner();
     const response = await SELF.fetch(

@@ -62,7 +62,7 @@ Routine deploys of the akasha Worker to production, and the invites that let peo
 
 ## Delete an owner
 
-Only for an owner who asked to be removed. Deleting does not erase copies Cloudflare keeps under its own backup retention for Durable Objects, R2 and D1; tell the owner that before the run. The decision is [ADR 0022](../adr/0022-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).
+Only for an owner who asked to be removed. Deleting does not erase copies Cloudflare keeps under its own backup retention for Durable Objects, R2 and D1, and it does not abort multipart uploads that were started and never completed (R2 does not list them); tell the owner that before the run. The decision is [ADR 0022](../adr/0022-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).
 
 1. Suspend the owner: `wrangler d1 execute DIRECTORY --remote --env production --command "UPDATE owners SET suspended_at = datetime('now') WHERE id = '<ownerId>'"`.
    Expected: `SELECT suspended_at FROM owners WHERE id = '<ownerId>'` returns a timestamp.
@@ -75,8 +75,8 @@ Only for an owner who asked to be removed. Deleting does not erase copies Cloudf
    If it fails: `owner_not_suspended` is step 1; `confirmation_mismatch` means the name is not exactly `SELECT display_name FROM owners WHERE id = '<ownerId>'`; `Unauthorized` means the token is not the secret of step 2; `owner_not_found` means the id is wrong.
 5. Delete: the same command without `--dry-run`. Expected: JSON with `"mode": "delete"` and the same counts.
    If it fails: run the same command again. It resumes: the owner row is the last thing removed, so a run that stopped earlier leaves the owner findable.
-6. Check the run finished: the same command again. Expected: `owner_not_found`. Then `wrangler kv key list --binding OAUTH_KV --remote --env production --prefix "grant:<ownerId>:"` returns `[]`, and `wrangler d1 execute DIRECTORY --remote --env production --command "SELECT COUNT(*) AS runs FROM owner_deletions WHERE owner_id = '<ownerId>' AND finished_at IS NOT NULL"` returns at least `1`.
-   If it fails: a grant key left after the owner row is inert, because every call needs the owner row, and it expires on its own TTL. Note the key and delete it with `wrangler kv key delete --binding OAUTH_KV --remote --env production "<key>"`.
+6. Check the run finished: the same command again. Expected: `owner_not_found`. Then `wrangler kv key list --binding OAUTH_KV --remote --env production --prefix "grant:<ownerId>:"` and the same with `--prefix "token:<ownerId>:"` each return `[]`, and `wrangler d1 execute DIRECTORY --remote --env production --command "SELECT COUNT(*) AS runs FROM owner_deletions WHERE owner_id = '<ownerId>' AND finished_at IS NOT NULL"` returns at least `1`.
+   If it fails: a key left after the owner row is inert, because every call needs the owner row, and it expires on its own TTL. Note the key and delete it with `wrangler kv key delete --binding OAUTH_KV --remote --env production "<key>"`.
 7. Clear the shell: `unset AKASHA_OPERATOR_TOKEN`.
 
 To suspend an owner without deleting, see [Suspend or remove an owner](../../apps/server/README.md#suspend-or-remove-an-owner).

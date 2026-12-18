@@ -28,13 +28,13 @@ Wrangler's CLI reaches D1, KV and R2, but it cannot reach a Durable Object's sto
 
 ## Alternatives considered
 
-| Option | Pros | Cons | Why not |
-| ------ | ---- | ---- | ------- |
-| Wrangler and REST only, no Worker code | No new route | Cannot reach a Durable Object's storage or a container instance | Half the data would stay |
-| A Queue or cron that reads a deletion row written by the script | No public route | Adds a trigger, a consumer and a cron config; the count still has to come from the Worker | More moving parts for the same trust level |
-| Delete the owner row first, then the rest | Stops sign-in at once, which suspension already does | An interrupted run loses the handle that makes the rest resumable | Resumability is the requirement |
-| Delete the brain before reading its media list | Simpler order | A resumed run cannot find the containers to destroy | The media list is read first and containers are destroyed before the erase |
-| Soft-delete with a retention window | Undo | Keeps the intimate data the owner asked to remove | Not asked for; a later decision if wanted |
+| Option                                                          | Pros                                                 | Cons                                                                                      | Why not                                                                    |
+| --------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Wrangler and REST only, no Worker code                          | No new route                                         | Cannot reach a Durable Object's storage or a container instance                           | Half the data would stay                                                   |
+| A Queue or cron that reads a deletion row written by the script | No public route                                      | Adds a trigger, a consumer and a cron config; the count still has to come from the Worker | More moving parts for the same trust level                                 |
+| Delete the owner row first, then the rest                       | Stops sign-in at once, which suspension already does | An interrupted run loses the handle that makes the rest resumable                         | Resumability is the requirement                                            |
+| Delete the brain before reading its media list                  | Simpler order                                        | A resumed run cannot find the containers to destroy                                       | The media list is read first and containers are destroyed before the erase |
+| Soft-delete with a retention window                             | Undo                                                 | Keeps the intimate data the owner asked to remove                                         | Not asked for; a later decision if wanted                                  |
 
 ## Consequences
 
@@ -42,7 +42,8 @@ Wrangler's CLI reaches D1, KV and R2, but it cannot reach a Durable Object's sto
 - The `OPERATOR_TOKEN` secret is set with `wrangler secret put` by the owner; it is not in `wrangler.toml`.
 - The in-memory vector cache of the brain is cleared on the erase; a Durable Object instance that was already evicted is rebuilt from empty storage.
 - A refresh made by the OAuth library during the run could recreate a grant key after the KV step. Such a key is inert: every MCP and media call needs the owner row, which is gone by then, and the key expires on its own TTL. The runbook lists the owner's OAuth keys after the run and reports any left.
-- The deletion does not reach backups that Cloudflare keeps for Durable Object storage, R2 and D1 under their own retention. The runbook says so to the owner before the run.
+- The deletion does not reach backups that Cloudflare keeps for Durable Object storage, R2 and D1 under their own retention, nor multipart uploads that were started and never completed, which R2 does not list. The runbook says so to the owner before the run.
+- A write admitted before suspension can land after the brain erase; the run checks the brain again before the owner row goes, and fails (leaving its audit row unfinished) if a source is there, so a rerun erases it.
 
 ## Evidence
 

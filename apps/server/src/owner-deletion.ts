@@ -18,6 +18,10 @@ import {
 } from './owner-deletion-stores';
 import { nowInstant } from './time';
 
+const NOTHING_LEFT = 0;
+const BRAIN_NOT_ERASED_MESSAGE = 'Owner brain still holds sources after the erase; run the deletion again';
+const OWNER_ROW_NOT_DELETED_MESSAGE = 'Owner row was not deleted; the owner is no longer suspended or was already deleted';
+
 export type OwnerDeletionCounts = OwnerDirectoryCounts & {
   brainSources: number;
   mediaPreparations: number;
@@ -39,7 +43,7 @@ export async function countOwnerData({ env, ownerId }: { env: Cloudflare.Env; ow
     brainSourceCountOf({ env, ownerId }),
     brainMediaSha256sOf({ env, ownerId }),
     storedKeysOf({ bucket: env.MEDIA, ownerId }),
-    oauthKeysOf({ kv: env.OAUTH_KV, ownerId }),
+    oauthKeysOf({ oauthNamespace: env.OAUTH_KV, ownerId }),
     countOwnerDirectoryRows({ directory: env.DIRECTORY, ownerId }),
   ]);
   return {
@@ -77,6 +81,12 @@ export function planOwnerDeletion({
   return refusedOrCounted({ env, ownerId, confirmation });
 }
 
+// NB ADR 0022: a write admitted before suspension can land after the erase, so the brain is checked again and a run that finds it non-empty fails and is run again.
+async function assertBrainErased({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<void> {
+  const sources = await brainSourceCountOf({ env, ownerId });
+  if (sources !== NOTHING_LEFT) throw new Error(BRAIN_NOT_ERASED_MESSAGE);
+}
+
 // NB ADR 0022: the steps run in the order the ADR gives, and each one is safe to repeat, so an interrupted deletion is resumed by running it again.
 export async function deleteOwner({
   env,
@@ -100,8 +110,10 @@ export async function deleteOwner({
   await eraseBrain({ env, ownerId });
   await deleteStoredObjects({ bucket: env.MEDIA, ownerId });
   await deleteDirectoryRows({ directory: env.DIRECTORY, ownerId });
-  await deleteOauthState({ kv: env.OAUTH_KV, ownerId });
-  await deleteOwnerRow({ directory: env.DIRECTORY, ownerId });
+  await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId });
+  await assertBrainErased({ env, ownerId });
+  const isOwnerRowDeleted = await deleteOwnerRow({ directory: env.DIRECTORY, ownerId });
+  if (!isOwnerRowDeleted) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);
   await finishOwnerDeletionAudit({ directory: env.DIRECTORY, auditId, at: nowInstant() });
   return planned;
 }

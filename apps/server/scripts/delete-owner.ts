@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { OPERATOR_ROUTE } from '../src/constants';
+import { HttpHeader } from '../src/enums';
 import { operatorBodyOf, OPERATOR_TOKEN_VARIABLE, operatorTokenOf, parseOwnerDeletionArguments } from './delete-owner-command';
 import { publicOriginOf } from './invite-command';
 
@@ -11,7 +12,7 @@ async function main(): Promise<void> {
   const operatorToken = operatorTokenOf({ value: process.env[OPERATOR_TOKEN_VARIABLE] });
   const response = await fetch(`${origin}${OPERATOR_ROUTE}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${operatorToken}`, 'content-type': 'application/json' },
+    headers: { [HttpHeader.Authorization]: `Bearer ${operatorToken}`, [HttpHeader.ContentType]: 'application/json' },
     body: operatorBodyOf({ ownerId, confirmation, mode }),
   });
   const text = await response.text();

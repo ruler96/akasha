@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX } from '../src/constants';
+import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { OwnerDeletionRefusal } from '../src/enums';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
 import {
@@ -27,6 +27,10 @@ const SEED_SOURCE_COUNT = 4;
 const TEST_MIME = 'image/png';
 const TEST_SIZE = 11;
 const FAR_FUTURE = '2099-01-01T00:00:00.000Z';
+const ALARM_DELAY_MILLISECONDS = 60000;
+const INTERRUPTION_MESSAGE = 'Connection interrupted during the deletion';
+const PAGE_SIZE = 2;
+const PAGED_OBJECT_COUNT = OBJECT_DELETE_MAX_KEYS + 1;
 const SEEN_AT = '2026-12-18T10:00:00.000Z';
 
 async function stockOwner({ owner }: { owner: TestOwner }): Promise<void> {
@@ -159,11 +163,45 @@ describe('owner deletion plan', () => {
     expect(await sourceCountOf({ owner })).toBe(SEED_SOURCE_COUNT);
   });
 
-  it('counts the same numbers as the deletion removes', async () => {
+  it('counts the same numbers through the store readers as the plan returns', async () => {
     const owner = await suspendedStockOwner();
-    expect(await countOwnerData({ env, ownerId: owner.ownerId })).toEqual(
-      (await planOwnerDeletion({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME })).counts,
+    const planned = await planOwnerDeletion({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
+    expect(await countOwnerData({ env, ownerId: owner.ownerId })).toEqual(planned.counts);
+  });
+
+  it('records in the audit row the counts the plan showed', async () => {
+    const owner = await suspendedStockOwner();
+    const planned = await planOwnerDeletion({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
+    await deleteOwner({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
+    const audit = await env.DIRECTORY.prepare('SELECT removed FROM owner_deletions WHERE owner_id = ?')
+      .bind(owner.ownerId)
+      .first<{ removed: string }>();
+    expect(JSON.parse(String(audit?.removed))).toEqual(planned.counts);
+  });
+
+  it('leaves its audit row unfinished when a step fails, and a run after that finishes it', async () => {
+    const owner = await suspendedStockOwner();
+    const interruptedEnv = {
+      ...env,
+      MEDIA: {
+        list: (options: Parameters<R2Bucket['list']>[0]) => env.MEDIA.list(options),
+        delete: () => Promise.reject(new Error(INTERRUPTION_MESSAGE)),
+      },
+    } as unknown as Cloudflare.Env;
+    await expect(deleteOwner({ env: interruptedEnv, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME })).rejects.toThrow(
+      INTERRUPTION_MESSAGE,
     );
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(1);
+    const interrupted = await env.DIRECTORY.prepare('SELECT finished_at FROM owner_deletions WHERE owner_id = ?')
+      .bind(owner.ownerId)
+      .all<{ finished_at: string | null }>();
+    expect(interrupted.results).toEqual([{ finished_at: null }]);
+    await deleteOwner({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
+    const runs = await env.DIRECTORY.prepare('SELECT finished_at FROM owner_deletions WHERE owner_id = ? ORDER BY id')
+      .bind(owner.ownerId)
+      .all<{ finished_at: string | null }>();
+    expect(runs.results.map((run) => run.finished_at === null)).toEqual([true, false]);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS count FROM owners WHERE id = ?', params: [owner.ownerId] })).toBe(NOTHING_LEFT);
   });
 });
 
@@ -227,7 +265,7 @@ describe('owner deletion', () => {
   it('resumes after an interrupted run: the steps already done count as zero and the rest is removed', async () => {
     const owner = await suspendedStockOwner();
     await deleteStoredObjects({ bucket: env.MEDIA, ownerId: owner.ownerId });
-    await deleteOauthState({ kv: env.OAUTH_KV, ownerId: owner.ownerId });
+    await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId: owner.ownerId });
     const resumed = await planOwnerDeletion({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
     expect(resumed.counts).toMatchObject({
       storedObjects: NOTHING_LEFT,
@@ -243,10 +281,57 @@ describe('owner deletion', () => {
 });
 
 describe('owner deletion stores', () => {
-  it('erases the brain database of the owner, including its alarm state', async () => {
+  it('erases the brain database of the owner, including its scheduled alarm', async () => {
     const owner = await suspendedStockOwner();
+    await withBrain({ owner, work: (_database, storage) => storage.setAlarm(Date.now() + ALARM_DELAY_MILLISECONDS) });
     await eraseBrain({ env, ownerId: owner.ownerId });
     expect(await sourceCountOf({ owner })).toBe(NOTHING_LEFT);
+    expect(await withBrain({ owner, work: (_database, storage) => storage.getAlarm() })).toBeNull();
+  });
+
+  it('pages through every stored key and deletes them in batches of at most the batch limit', async () => {
+    const keys = Array.from({ length: PAGED_OBJECT_COUNT }, (_, index) => `owners/${crypto.randomUUID()}/media/${index}`);
+    const deletedBatches: string[][] = [];
+    const bucket = {
+      list: async ({ cursor }: { cursor?: string }) => {
+        const start = cursor === undefined ? 0 : Number(cursor);
+        const end = start + PAGE_SIZE;
+        const objects = keys.slice(start, end).map((key) => ({ key }));
+        return end < keys.length ? { objects, truncated: true, cursor: String(end) } : { objects, truncated: false };
+      },
+      delete: async (batch: string[]) => {
+        deletedBatches.push(batch);
+      },
+    } as unknown as R2Bucket;
+    const deleted = await deleteStoredObjects({ bucket, ownerId: 'owner-paged' });
+    expect(deleted).toBe(PAGED_OBJECT_COUNT);
+    expect(deletedBatches.map((batch) => batch.length)).toEqual([OBJECT_DELETE_MAX_KEYS, 1]);
+    expect(deletedBatches.flat()).toEqual(keys);
+  });
+
+  it('pages through every OAuth key of the owner before deleting it, and leaves other owners keys', async () => {
+    const ownerId = crypto.randomUUID();
+    const ownKeys = [
+      ...Array.from({ length: 3 }, (_, index) => [OAUTH_GRANT_KEY_PREFIX, ownerId, `grant-${index}`].join(OAUTH_KEY_SEPARATOR)),
+      ...Array.from({ length: 3 }, (_, index) => [OAUTH_TOKEN_KEY_PREFIX, ownerId, 'grant-0', `token-${index}`].join(OAUTH_KEY_SEPARATOR)),
+    ];
+    const rivalKey = [OAUTH_GRANT_KEY_PREFIX, crypto.randomUUID(), 'grant-rival'].join(OAUTH_KEY_SEPARATOR);
+    const names = [...ownKeys, rivalKey];
+    const deleted: string[] = [];
+    const oauthNamespace = {
+      list: async ({ prefix, cursor }: { prefix: string; cursor?: string }) => {
+        const matched = names.filter((name) => name.startsWith(prefix));
+        const start = cursor === undefined ? 0 : Number(cursor);
+        const end = start + PAGE_SIZE;
+        const keys = matched.slice(start, end).map((name) => ({ name }));
+        return end < matched.length ? { keys, list_complete: false, cursor: String(end) } : { keys, list_complete: true };
+      },
+      delete: async (name: string) => {
+        deleted.push(name);
+      },
+    } as unknown as KVNamespace;
+    expect(await deleteOauthState({ oauthNamespace, ownerId })).toBe(ownKeys.length);
+    expect(deleted.toSorted()).toEqual(ownKeys.toSorted());
   });
 
   it('destroys the preparation container of each media original of the owner, named as the owner and original', async () => {
@@ -278,7 +363,7 @@ describe('owner deletion stores', () => {
   it('deletes the OAuth grants and tokens of the owner only', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
-    const deleted = await deleteOauthState({ kv: env.OAUTH_KV, ownerId: owner.ownerId });
+    const deleted = await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId: owner.ownerId });
     expect(deleted).toBe(2);
     expect(await oauthKeysOf({ ownerId: owner.ownerId })).toEqual([]);
     expect(await oauthKeysOf({ ownerId: rival.ownerId })).toHaveLength(2);

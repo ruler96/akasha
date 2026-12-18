@@ -46,4 +46,6 @@ The test files were committed before the implementation: `apps/server/test/owner
 
 ## Coverage honesty
 
+- The brain re-check before the owner row is not exercised by a test: reaching it needs a write that lands after the erase, which the harness does not inject.
+
 - Not covered by automated tests: a real Durable Object container instance (the test binding has none; the destroy path is covered through a fake namespace and a no-container no-op), real R2 and KV eventual consistency, and the production dry run.
