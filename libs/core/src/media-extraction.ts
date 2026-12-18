@@ -11,6 +11,7 @@ import {
 export enum MediaJobStatus {
   Pending = 'pending',
   Done = 'done',
+  Held = 'held',
   Failed = 'failed',
   Rendered = 'rendered',
   Unsupported = 'unsupported',

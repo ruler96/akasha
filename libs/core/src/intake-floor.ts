@@ -29,3 +29,7 @@ export function assessIntake({
 export function restrictedBoxFloorDivergence({ floor, boxSlug }: { floor: Sensitivity; boxSlug: string }): string {
   return `sensitivity floor ${floor} above restricted box ${boxSlug}`;
 }
+
+export function openBoxFloorHoldReason({ floor, boxSlug }: { floor: Sensitivity; boxSlug: string }): string {
+  return `sensitivity floor ${floor} above open box ${boxSlug}`;
+}

@@ -669,7 +669,17 @@ describe('held extracted text in an open box', () => {
     return sourceId;
   }
 
-  async function findsByTerm({ token, term, role, allowedBoxes }: { token: string; term: string; role?: AgentRole; allowedBoxes?: string[] }) {
+  async function findsByTerm({
+    token,
+    term,
+    role,
+    allowedBoxes,
+  }: {
+    token: string;
+    term: string;
+    role?: AgentRole;
+    allowedBoxes?: string[];
+  }) {
     const response =
       role === undefined || allowedBoxes === undefined
         ? await callTool({ token, name: Tool.Search, args: { terms: [term] } })
@@ -721,8 +731,17 @@ describe('held extracted text in an open box', () => {
   it('indexes extracted text at once in a restricted box and records the divergence', async () => {
     const { owner, token } = await setupWithBoxes();
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('receita diario') });
-    const sourceId = await importWithMedia({ token, externalReference: 'diary-text', media: [sha] });
-    await runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor: psychiatristExtractor(), verify: async () => null, port: null }));
+    const response = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: {
+        items: [{ ...importItem({ externalReference: 'diary-text', title: 'Diario', text: 'Diario', media: [sha] }), box: DIARY.slug }],
+      },
+    });
+    expect(toolError(response)).toBeNull();
+    const [result] = (toolContent(response) as { results: { sourceId: string | null }[] }).results;
+    const sourceId = String(result?.sourceId);
+    await runSlice({ owner, extractor: psychiatristExtractor() });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([sourceId]);
     const [source] = await queryBrain({ owner, sql: 'SELECT divergences, box_id AS boxId FROM sources WHERE id = ?', params: [sourceId] });
@@ -765,12 +784,15 @@ describe('held extracted text in an open box', () => {
     await restoreBatches.reduce(async (previous, batch, index) => {
       await previous;
       const isLastBatch = index === restoreBatches.length - 1;
-      expect(toolError(await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })))
-        .toBeNull();
+      expect(
+        toolError(await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })),
+      ).toBeNull();
     }, Promise.resolve());
     expect(await jobOf({ owner: target, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
     expect(await holdTextOf({ owner: target, sourceId })).toEqual([{ heldText: PSYCHIATRIST_TEXT }]);
-    expect(toolError(await callTool({ token: targetToken, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
+    expect(
+      toolError(await callTool({ token: targetToken, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } })),
+    ).toBeNull();
     expect(await jobOf({ owner: target, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await findsByTerm({ token: targetToken, term: 'psiquiatra' })).toEqual([sourceId]);
   });

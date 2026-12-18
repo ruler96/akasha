@@ -103,7 +103,8 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     table: 'media_jobs',
     from: 'media_jobs t',
     columns: `t.source_id AS sourceId, t.sha256 AS sha256, t.status AS status, t.attempts AS attempts, t.last_error AS lastError,
-      t.extracted_characters AS extractedCharacters, t.next_attempt_at AS nextAttemptAt, t.updated_at AS updatedAt`,
+      t.extracted_characters AS extractedCharacters, t.held_text AS heldText, t.held_decision AS heldDecision,
+      t.next_attempt_at AS nextAttemptAt, t.updated_at AS updatedAt`,
   },
   [ExportRecordKind.MediaPreparation]: {
     table: 'media_preparations',

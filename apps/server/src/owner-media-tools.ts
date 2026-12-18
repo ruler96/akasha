@@ -167,14 +167,14 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists the failed and too large ones with their reason, so they can be acted on. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
+        'Counts media extraction jobs by status and lists the failed, too large and held ones with their reason, so they can be acted on. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
     async () => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
       const attention = await database.all<AttentionMediaJob>(
-        attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge] }),
+        attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held] }),
       );
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
       return simpleResult({ content: { counts: countByStatus, items: attention, preparesMedia: context.preparesMedia } });
