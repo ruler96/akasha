@@ -57,7 +57,7 @@ const SAMPLE_HEADERS: Record<string, Buffer> = {
   [MediaMime.Tiff]: Buffer.from('49492a00', 'hex'),
   'audio/wav': Buffer.from('RIFF\0\0\0\0WAVE'),
   'video/mp4': Buffer.from('00000018667479706d703432', 'hex'),
-  'video/quicktime': Buffer.from('0000001466747971742020', 'hex'),
+  'video/quicktime': Buffer.from('000000146674797071742020', 'hex'),
 };
 
 function bytesOf({ name, mime }: { name: string; mime: string }): Buffer {

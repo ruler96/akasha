@@ -19,6 +19,7 @@ import {
   KEYFRAME_NAME_DIGITS,
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
+  LOCAL_PROTOCOL_FLAGS,
   MediaMime,
   PDF_PAGE_NAME_PREFIX,
   PDF_RENDER_DPI,
@@ -33,6 +34,7 @@ import {
   type ImageStep,
 } from './constants';
 import type { ImageConverter } from './image-converters';
+import { assertDeclaredMedia } from './media-signature';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = { inputPath: string; mime: string; size: number; label: string; directory: string };
@@ -90,6 +92,7 @@ async function speechChunks({ run, input }: { run: CommandRunner; input: Prepara
     label: input.label,
     args: [
       ...FFMPEG_FLAGS,
+      ...LOCAL_PROTOCOL_FLAGS,
       '-i',
       input.inputPath,
       '-vn',
@@ -134,6 +137,7 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
         ...FFMPEG_FLAGS,
         '-ss',
         String(seconds),
+        ...LOCAL_PROTOCOL_FLAGS,
         '-i',
         input.inputPath,
         '-frames:v',
@@ -217,6 +221,7 @@ async function jpegOf({
 
 export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
   return async (input) => {
+    await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     if (isVideo({ input })) return videoRenditions({ run, input });
     if (isSpeechSource({ input })) return (await hasAudio({ run, input })) ? speechChunks({ run, input }) : [];
     if (input.mime === MediaMime.Pdf) return pdfPages({ run, input });
