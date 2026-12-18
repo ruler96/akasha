@@ -445,6 +445,18 @@ describe('akasha import of oversized text and renditions', () => {
     expect(server.references.get('diary:long')).toBe(createHash('sha256').update(pointer).digest('hex'));
   });
 
+  it('uploads media added to a finished item, so it attaches without creating the source again', async () => {
+    await writePlan({ lines: [lineOf({ reference: 'diary:photo' })] });
+    const server = createFakeImportServer({});
+    expect(await executeImport({ server })).toMatchObject({ created: 1, mediaToUpload: 0 });
+    const photo = Buffer.from('fake png bytes for a receipt');
+    await writeFile(join(workspace, 'receipt.png'), photo);
+    await writePlan({ lines: [lineOf({ reference: 'diary:photo', extra: { mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] } })] });
+    const backfilled = await executeImport({ server });
+    expect(backfilled).toMatchObject({ created: 0, alreadyDone: 1, mediaToUpload: 1, attachable: 1, attached: 1, attachFailures: [] });
+    expect(server.media.has(createHash('sha256').update(photo).digest('hex'))).toBe(true);
+  });
+
   it('keeps a text that is short enough inline, with no attachment', async () => {
     await writePlan({ lines: [lineOf({ reference: 'note:short' })] });
     const server = createFakeImportServer({});
@@ -491,6 +503,20 @@ describe('akasha import of oversized text and renditions', () => {
     expect(await executeImport({ server, preparer: speechPreparer(new Map([[pdfSha, pages]])) })).toMatchObject({ attached: 1 });
     expect(server.linked.get('scan:letter')?.size).toBe(PAGE_COUNT + 1);
     expect(server.calls.filter((call) => call.name === Tool.AttachMedia)).toHaveLength(1);
+  });
+
+  it('reports every plan line the server would refuse, by number and field, before anything is sent', async () => {
+    await writePlan({
+      lines: [
+        lineOf({ reference: 'ok' }),
+        lineOf({ reference: 'bad:type', extra: { sourceType: 'diary' } }),
+        lineOf({ reference: 'bad:date', extra: { originalDate: 'yesterday' } }),
+      ],
+    });
+    const failure = prepareImport({ path: planPath });
+    await expect(failure).rejects.toThrow('Plan line 2: sourceType');
+    await expect(failure).rejects.toThrow('Plan line 3: originalDate');
+    await expect(failure).rejects.not.toThrow('Plan line 1');
   });
 
   it('refuses a text file that is not UTF-8, naming the file, instead of re-encoding it', async () => {
