@@ -83,3 +83,7 @@ Extraction is a port, `MediaTextExtractor`, in `libs/core`. It takes bytes, a mi
 - The 20.9 MB image rejection puts the vision request body limit between 15 MB and 21 MB of file; a Cloudflare Images resize would lift the limit.
 - Large-image transcription quality needs a fixture with dense real text.
 - Workers AI pricing or model availability changes.
+
+## Amendments
+
+- 2026-12-18: where preparation runs changed with [ADR 0018](0018-server-prepares-media-in-a-container.md). The Decision line "Video is `unsupported` on the server because the CLI renders audio for it" no longer holds when the container binding exists: the container makes renditions of video, long audio, scanned PDFs, HEIC/TIFF and oversized images. Text extraction itself did not move: the Durable Object alarm still extracts text from every rendition and original with Workers AI (`workersAiExtractor` in `apps/server/src/media-extractors.ts`, wired in `apps/server/src/brain-store.ts`), and the container never extracts text.

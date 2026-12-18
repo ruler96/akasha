@@ -40,17 +40,62 @@ sequenceDiagram
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
 | D1 `DIRECTORY`              | `owners` (id, display name, suspended), `passkeys` (credential id, owner, public key, counter, transports), `invites` (token hash, label, optional owner to re-enroll, expiry, used), `challenges` (WebAuthn, 5-minute expiry, consumed atomically), `spent_refresh_tokens` (SHA-256 of every refresh token already presented, pruned after 30 days) | owner id (uuid)             |
 | KV `OAUTH_KV`               | OAuth clients, grants, codes and tokens (library-owned)                                                                                                                                     | token and challenge strings |
-| Durable Object `BrainStore` | the graph (sources, entities, facts, edges, commitments, evidence, audit, full-text index), the enrichment queue, the read audit, `schema_version`                                   | `idFromName(ownerId)`       |
+| Durable Object `BrainStore` | the graph (sources, entities, facts, edges, commitments, evidence, audit, full-text index, source chunk embeddings), the media links, extraction jobs and renditions, the enrichment queue, the read audit, `schema_version` | `idFromName(ownerId)`       |
+| R2 `MEDIA`                  | the uploaded media files (originals and renditions)                                                                                                                                  | owner id and sha256         |
+| Workers AI `AI`             | document, image and audio extraction, and embeddings of every source chunk and search query                                                                                         | none (stateless)            |
+| Container `MEDIA_PREPARER`  | `MediaPreparationContainer` (ffmpeg, poppler, ImageMagick, libheif; `standard-1`, at most 10 instances) prepares video, long audio, scanned PDFs and HEIC/TIFF in the owner's Cloudflare account | none (stateless)            |
 
 A `BrainStore` applies a versioned list of schema statements when it wakes (`schema_version` table, never `PRAGMA user_version`); a new change is appended to the list. The tools run against the object's own SQLite through a small adapter that implements the core `SqlDatabase` port, with transactions on `transactionSync`.
 
 ## Trust boundaries
 
-1. **Internet to Worker.** Every POST that changes state needs `Origin` equal to `PUBLIC_ORIGIN`, a JSON body and a rate limit slot for the client address (client registration has its own limiter, and `GET /authorize` shares the authorize limiter); every body must declare a length within its cap (16 KiB, 1 MiB on `/mcp`) and is read through a size-capped stream. The token endpoint refuses a refresh token that was already used and, when the token was one the grant issued, revokes its grant. `/mcp` has a per-owner limiter. HTML answers carry a nonce-based CSP, `Referrer-Policy: no-referrer`, `nosniff` and `no-store` (`nosniff` and `no-referrer` also on `/mcp`, `/register` and `/token`); invite tokens live in URLs and never leave in a referrer.
+1. **Internet to Worker.** Every POST that changes state needs `Origin` equal to `PUBLIC_ORIGIN`, a JSON body and a rate limit slot for the client address (client registration has its own limiter, and `GET /authorize` shares the authorize limiter); every body must declare a length within its cap (16 KiB, 1 MiB on `/mcp`) and is read through a size-capped stream; media uploads under `/mcp/media` are streamed with a declared length, up to 100 MiB in one request and 5 GiB in parts. The token endpoint refuses a refresh token that was already used and, when the token was one the grant issued, revokes its grant. `/mcp` has a per-owner limiter. HTML answers carry a nonce-based CSP, `Referrer-Policy: no-referrer`, `nosniff` and `no-store` (`nosniff` and `no-referrer` also on `/mcp`, `/register` and `/token`); invite tokens live in URLs and never leave in a referrer.
 2. **Worker to owner.** The owner id enters only through the passkey sign-in (credential to owner in D1) or an invite redemption. After that it travels inside the OAuth token props. `brain-routing.ts` is the single module that turns it into an object stub, and it re-checks the owner row and suspension on every call. A static test fails if any other source file names the binding or `idFromName`.
-3. **Owner to role.** The role is chosen at sign-in and fixed in the token; an app whose redirect URI is neither in `TRUSTED_REDIRECT_URIS` nor a loopback address is approved only after the person types its host. The object builds its tool server for that role; the policy functions in `@akasha/core` limit domains and the sensitivity ceiling. A client cannot widen it. Only the owner role also receives an `AccountCapability`, built in `brain-routing.ts` from the verified props, behind the owner-only tools (connections, passkeys, merge, `forget`, `correct_fact`, `review_fact`). Inside one owner, data is split into boxes ([ADR 0008](adr/0008-boxes-and-relationships-inside-one-owner.md)): every query is limited to the boxes visible to the role and the grant box set, and a box can be restricted so that only a grant that names it, and the owner, can read it.
-4. **Brain to outside.** The only outbound call is the Jev verifier (TypeSafe), made only when `TYPESAFE_API_KEY` is set, with the first 90,000 characters of the text of one `remember`; its answer only flags and never changes data.
+3. **Owner to role.** The role is chosen at sign-in and fixed in the token; an app whose redirect URI is neither in `TRUSTED_REDIRECT_URIS` nor a loopback address is approved only after the person types its host. The object builds its tool server for that role; the policy functions in `@akasha/core` limit domains and the sensitivity ceiling. A client cannot widen it. Only the owner role also receives an `AccountCapability`, built in `brain-routing.ts` from the verified props, behind the owner-only tools (connections, passkeys, merge, `forget`, `correct_fact`, `review_fact`, boxes, import, export, restore, media, verification and move). Inside one owner, data is split into boxes ([ADR 0008](adr/0008-boxes-and-relationships-inside-one-owner.md)): every query is limited to the boxes visible to the role and the grant box set, and a box can be restricted so that only a grant that names it, and the owner, can read it.
+4. **Brain to outside.** One service outside the owner's Cloudflare account: the Jev verifier (TypeSafe), called only when `TYPESAFE_API_KEY` is set, with the first 90,000 characters of the text of a `remember` (always), of an imported item that sets `verify: true`, or of a source named in `verify_sources`; its answer only flags and never changes data. Inside the account, the Worker calls Workers AI (extraction and embeddings) and the media container.
 5. **Operator.** The operator creates invites with `wrangler d1 execute` from a machine with Cloudflare access. There is no admin HTTP surface.
+
+## Configuration
+
+`apps/server/wrangler.toml` has a local default environment (`akasha-local`) and `[env.production]` (`akasha` on `akasha.dhyegocalota.com.br`, with `workers_dev = false`). The compatibility flag `global_fetch_strictly_public` is set so the OAuth provider can fetch client metadata documents. The production ids and the deploy steps are in [Deploy](runbooks/deploy.md).
+
+| Name | Kind | Meaning |
+| ---- | ---- | ------- |
+| `PUBLIC_ORIGIN` | var | the origin users see; the passkey relying party id is its hostname and the expected origin of every ceremony |
+| `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
+| `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
+| `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
+| `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
+| `OAUTH_KV` | KV | OAuth state (library-owned) |
+| `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
+| `MEDIA` | R2 bucket `akasha-media` | owner media at `owners/<ownerId>/media/<sha256>`, served only at `/mcp/media/<sha256>` to the owner |
+| `MEDIA_PREPARER` | Durable Object `MediaPreparationContainer` | the media container that prepares one original per instance |
+| `AI` | Workers AI | extraction and embeddings |
+| `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` and `/connection/approve` request, on `POST /register` and on `POST /token` |
+| `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
+
+## Limits
+
+<!-- generated:limits -->
+| Limit                                       | Value              |
+| ------------------------------------------- | ------------------ |
+| Characters in one remembered text           | 200,000 characters |
+| Characters of a text the Jev verifier reads | 90,000 characters  |
+| Characters in a statement                   | 2,000 characters   |
+| Characters in a title                       | 300 characters     |
+| Items per import batch                      | 50 items           |
+| Bytes per import batch                      | 768 KiB            |
+| Media files per import                      | 20 items           |
+| Sources per `verify_sources` call           | 20 items           |
+| Sources per `move_sources` call             | 50 items           |
+| Attachments per `attach_media` call         | 50 items           |
+| Records per `restore_records` batch         | 200 items          |
+| Text media file                             | 10 MiB             |
+| Document media file                         | 20 MiB             |
+| Image media file                            | 15 MiB             |
+| Audio media file                            | 25 MiB             |
+| Any media file                              | 100 MiB            |
+<!-- /generated:limits -->
 
 ## Where things are
 
@@ -64,6 +109,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
+| Media extraction and preparation     | `apps/server/src/media-extractors.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Source embeddings                    | `apps/server/src/source-embedder.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
 | Body caps                            | `apps/server/src/request-body.ts`                                              |

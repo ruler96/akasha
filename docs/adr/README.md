@@ -21,13 +21,13 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 
 | Number                                                                         | Title                                                                                      | Status                    | Date       |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------- | ---------- |
-| [0001](0001-harness-single-source-in-agents.md)                                | The harness has one source under .agents and a thin adapter per tool                       | Accepted                  | 2026-12-16 |
-| [0002](0002-client-ais-classify-the-server-validates.md)                       | Client AIs classify, the server validates                                                  | Accepted                  | 2026-12-16 |
-| [0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md)              | The Jev verifier only flags, and rules hold a raise-only sensitivity floor                 | Accepted                  | 2026-12-16 |
-| [0004](0004-one-durable-object-sqlite-database-per-owner.md)                   | One Durable Object SQLite database per owner behind a D1 directory                         | Accepted; amended by 0007 | 2026-12-16 |
-| [0005](0005-invite-only-sign-up-with-passkeys-and-no-email.md)                 | Invite-only sign-up with passkeys, no email and no passwords                               | Accepted; amended by 0007 | 2026-12-16 |
-| [0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md)       | OAuth 2.1 with PKCE S256, resource binding and rotating tokens                             | Accepted; amended by 0007 | 2026-12-16 |
-| [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md) | Multi-tenancy as built: state placement, owner tools and what changed from 0004 to 0006 | Accepted; amended by 0008 | 2026-12-16 |
+| [0001](0001-harness-single-source-in-agents.md) | The harness has one source under .agents and a thin adapter per tool | Accepted | 2026-12-16 |
+| [0002](0002-client-ais-classify-the-server-validates.md) | Client AIs classify, the server validates | Accepted | 2026-12-16 |
+| [0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md) | The Jev verifier only flags, and rules hold a raise-only sensitivity floor | Accepted | 2026-12-16 |
+| [0004](0004-one-durable-object-sqlite-database-per-owner.md) | One Durable Object SQLite database per owner behind a D1 directory | Accepted; amended by [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md) | 2026-12-16 |
+| [0005](0005-invite-only-sign-up-with-passkeys-and-no-email.md) | Invite-only sign-up with passkeys, no email and no passwords | Accepted; amended by [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md) | 2026-12-16 |
+| [0006](0006-oauth-2-1-with-pkce-resource-binding-and-rotating-tokens.md) | OAuth 2.1 with PKCE S256, resource binding and rotating tokens | Accepted; amended by [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md) | 2026-12-16 |
+| [0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md) | Multi-tenancy as built: state placement, owner tools and what changed from 0004 to 0006 | Accepted; amended by [0008](0008-boxes-and-relationships-inside-one-owner.md) | 2026-12-16 |
 | [0008](0008-boxes-and-relationships-inside-one-owner.md) | Boxes and relationships inside one owner, and append-only schema migrations | Accepted | 2026-12-17 |
 | [0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md) | Per-connection box selection, and a passkey to widen it to a restricted box | Accepted | 2026-12-17 |
 | [0010](0010-import-provenance-and-media-in-r2.md) | Import with provenance, and media in R2 | Accepted | 2026-12-17 |
@@ -35,10 +35,11 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0012](0012-query-guided-reading-and-passage-level-search.md) | Query-guided reading and passage-level search | Accepted | 2026-12-17 |
 | [0013](0013-jev-verification-reaches-every-box.md) | Jev verification reaches every box, and stored sources can be verified later | Accepted | 2026-12-17 |
 | [0014](0014-restricted-boxes-never-reject-by-floor-and-sources-move-between-boxes.md) | Restricted boxes never reject by floor, and the owner moves sources between boxes | Accepted | 2026-12-17 |
-| [0015](0015-media-text-extraction-as-durable-jobs.md) | Media text extraction as durable jobs behind a port | Accepted | 2026-12-17 |
-| [0016](0016-cli-renditions-are-made-locally-and-attached.md) | The CLI makes renditions locally and attaches them to the source | Accepted | 2026-12-17 |
+| [0015](0015-media-text-extraction-as-durable-jobs.md) | Media text extraction as durable jobs behind a port | Accepted; open-box holding amended by [ADR 0020](0020-extracted-text-that-raises-an-open-box-is-held.md); amended by [ADR 0018](0018-server-prepares-media-in-a-container.md): video, oversized images and audio, HEIC/HEIF/TIFF and scanned PDFs are prepared by the server when it has the container binding | 2026-12-17 |
+| [0016](0016-cli-renditions-are-made-locally-and-attached.md) | The CLI makes renditions locally and attaches them to the source | Accepted; amended by [ADR 0018](0018-server-prepares-media-in-a-container.md): the server prepares renditions when it can, and this CLI path is the fallback and `--prepare-locally` | 2026-12-17 |
 | [0017](0017-cli-behaviour-in-bare-containers.md) | The CLI behaves the same in bare containers: no Keychain, no media tools, no locale | Accepted | 2026-12-18 |
-| [0018](0018-server-prepares-media-in-a-container.md) | The server prepares media in a Cloudflare container; the CLI uploads originals | Accepted | 2026-12-18 |
-| [0019](0019-source-vectors-in-the-owner-database-behind-an-embedder-port.md) | Source chunk vectors live in the owner's database behind an embedder port | Proposed | 2026-12-18 |
-| [0020](0020-extracted-text-that-raises-an-open-box-is-held.md) | Extracted text that raises an open box is held until a box fits it | Accepted | 2026-12-18 |
-| [0021](0021-media-container-trusts-no-bytes.md) | The media container trusts no bytes: type check by magic bytes, local-only tools, a restricted ImageMagick policy and a non-root user | Accepted | 2026-12-18 |
+| [0018](0018-server-prepares-media-in-a-container.md) | The server prepares media in a Cloudflare container; the CLI uploads originals | Accepted; hardened by [ADR 0021](0021-media-container-trusts-no-bytes.md) | 2026-12-18 |
+| [0019](0019-source-vectors-in-the-owner-database-behind-an-embedder-port.md) | Source chunk vectors live in the owner's database behind an embedder port | Accepted | 2026-12-18 |
+| [0020](0020-extracted-text-that-raises-an-open-box-is-held.md) | Extracted text that raises an open box is held until a box fits it | Accepted; amends [ADR 0015](0015-media-text-extraction-as-durable-jobs.md) for open boxes | 2026-12-18 |
+| [0021](0021-media-container-trusts-no-bytes.md) | The media container trusts no bytes: type check by magic bytes, local-only tools, a restricted ImageMagick policy and a non-root user | Accepted; hardens [ADR 0018](0018-server-prepares-media-in-a-container.md) | 2026-12-18 |
+| [0022](0022-docs-facts-are-checked-against-the-code.md) | Facts the docs state are checked against the code, and the sections they copy are generated | Accepted | 2026-12-18 |

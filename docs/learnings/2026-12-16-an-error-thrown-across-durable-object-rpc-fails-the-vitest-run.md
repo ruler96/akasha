@@ -18,4 +18,4 @@ Make expected failures values, not throws. Assert a throw that only a caller's b
 
 ## Anchor
 
-`docs/adr/0004-one-durable-object-sqlite-database-per-owner-behind-a-d1-directory.md`
+`docs/adr/0004-one-durable-object-sqlite-database-per-owner.md`
