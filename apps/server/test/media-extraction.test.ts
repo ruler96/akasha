@@ -23,6 +23,8 @@ import {
   TransientExtractionError,
   type ExtractedText,
   type ExtractionInput,
+  chunkText,
+  encodeVector,
   type MediaTextExtractor,
 } from '@akasha/core';
 import { env, runInDurableObject } from 'cloudflare:test';
@@ -32,6 +34,8 @@ import { queryBrain, withBrain } from './brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
+import { HASHING_EMBEDDER } from './hashing-embedder';
+import { embedEverySource } from './seed';
 import { classifyAiError } from '../src/media-extractors';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -646,11 +650,46 @@ describe('media jobs survive export and restore', () => {
 });
 
 describe('held extracted text in an open box', () => {
-  const PSYCHIATRIST_TEXT = 'consulta com o psiquiatra';
+  const PSYCHIATRIST_TEXT = 'consulta com o psiquiatra Quélbrímax';
+  const HELD_MARKER_QUERY = 'quelbrimax';
   const DIARY = { slug: 'diario', name: 'Diario', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true };
   const ARCHIVE = { slug: 'arquivo', name: 'Arquivo', domain: Domain.Work, sensitivity: Sensitivity.Personal };
   const HELD_REASON = `sensitivity floor ${Sensitivity.Intimate} above open box ${CAREER.slug}`;
   const HEALTH_DECISION = { domains: [Domain.Health], sensitivity: Sensitivity.Intimate, injection: false, commitment: false };
+
+  function foldedOf({ text }: { text: string }): string {
+    return text
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .toLowerCase();
+  }
+
+  async function indexedVectorsOf({
+    owner,
+    sourceId,
+  }: {
+    owner: TestOwner;
+    sourceId: string;
+  }): Promise<{ stored: string[]; expected: string[] }> {
+    await withBrain({ owner, work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+    const stored = await queryBrain({
+      owner,
+      sql: 'SELECT vector FROM source_chunks WHERE source_id = ? ORDER BY chunk_index',
+      params: [sourceId],
+    });
+    const [source] = await queryBrain({ owner, sql: 'SELECT title FROM sources WHERE id = ?', params: [sourceId] });
+    const [queued] = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
+    const vectors = await HASHING_EMBEDDER.embed({ texts: chunkText({ text: `${String(source?.title)}\n${String(queued?.text)}` }) });
+    return {
+      stored: stored.map((row) => String(row.vector)),
+      expected: vectors.map((vector) => encodeVector({ vector })),
+    };
+  }
+
+  async function queuedTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
+    const [queued] = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
+    return foldedOf({ text: String(queued?.text) });
+  }
 
   function psychiatristExtractor(): MediaTextExtractor {
     return fixedExtractor({ outcome: { outcome: ExtractionOutcome.Text, text: PSYCHIATRIST_TEXT } });
@@ -703,12 +742,51 @@ describe('held extracted text in an open box', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
     expect(await lexicalHitsOf({ token, term: 'psiquiatra', sourceId })).toEqual([]);
     expect(await findsByTerm({ token, term: 'psiquiatra', role: AgentRole.Content, allowedBoxes: [CAREER.slug] })).not.toContain(sourceId);
+    const ownerSearch = toolText(await callTool({ token, name: Tool.Search, args: { terms: [HELD_MARKER_QUERY] } }));
+    expect(foldedOf({ text: ownerSearch })).not.toContain(HELD_MARKER_QUERY);
+    const contentSearch = toolText(
+      await callToolWithGrant({
+        owner: primaryOwner(),
+        role: AgentRole.Content,
+        allowedBoxes: [CAREER.slug],
+        name: Tool.Search,
+        args: { terms: [HELD_MARKER_QUERY] },
+      }),
+    );
+    expect(foldedOf({ text: contentSearch })).not.toContain(HELD_MARKER_QUERY);
+    const contentReading = toolText(
+      await callToolWithGrant({
+        owner: primaryOwner(),
+        role: AgentRole.Content,
+        allowedBoxes: [CAREER.slug],
+        name: Tool.ReadSource,
+        args: { sourceId },
+      }),
+    );
+    expect(foldedOf({ text: contentReading })).not.toContain(HELD_MARKER_QUERY);
+    const held = await indexedVectorsOf({ owner, sourceId });
+    expect(held.stored).toEqual(held.expected);
+    expect(await queuedTextOf({ owner, sourceId })).not.toContain(HELD_MARKER_QUERY);
     expect(await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] })).not.toEqual([
       { text: expect.stringContaining(PSYCHIATRIST_TEXT) },
     ]);
     const status = await extractionStatus({ token });
     expect(status.counts[MediaJobStatus.Held]).toBe(1);
     expect(status.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Held, reason: HELD_REASON })]);
+  });
+
+  it('indexes held text only once it is released into a box that fits it', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-embed' });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });
+    const held = await indexedVectorsOf({ owner, sourceId });
+    expect(held.stored).toEqual(held.expected);
+    expect(await queuedTextOf({ owner, sourceId })).not.toContain(HELD_MARKER_QUERY);
+    expect(toolError(await callTool({ token, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+    const released = await indexedVectorsOf({ owner, sourceId });
+    expect(released.stored).toEqual(released.expected);
+    expect(await queuedTextOf({ owner, sourceId })).toContain(HELD_MARKER_QUERY);
   });
 
   it('indexes held text in the restricted box it is moved to and records the divergence', async () => {

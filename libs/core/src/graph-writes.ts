@@ -282,10 +282,14 @@ export function completeQueueStatement({ sourceId }: { sourceId: string }): SqlS
   return { sql: 'UPDATE enrichment_queue SET status = ? WHERE source_id = ?', params: [EnrichmentStatus.Done, sourceId] };
 }
 
+export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return { sql: 'DELETE FROM source_chunks WHERE source_id = ?', params: [sourceId] };
+}
+
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM source_chunks WHERE source_id = ?', params: [sourceId] },
+    staleChunksStatement({ sourceId }),
     { sql: 'DELETE FROM media_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },

@@ -16,6 +16,7 @@ import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, sourcesOf, toolContent, toolError, toolText, type ProtocolResponse } from './client';
 import { callToolWithGrant } from './grant-client';
 import { createOwner, primaryOwner } from './owners';
+import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource, SOURCES, seedBrain } from './seed';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -63,7 +64,7 @@ async function seedBoxes(): Promise<{ careerId: string; clientId: string }> {
     careerId: await remember({ token, slug: CAREER.slug, text: CAREER_TEXT }),
     clientId: await remember({ token, slug: CLIENT.slug, text: CLIENT_TEXT }),
   };
-  await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database }) });
+  await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
   return seeded;
 }
 

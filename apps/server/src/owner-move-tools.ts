@@ -146,6 +146,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
           ...audits,
         ]);
         await reapplyHeldJobs({ database, sourceIds: uniqueChain.map((member) => member.sourceId) });
+        await context.scheduleSourceVectors();
       }
       const moved = plans.map((plan) => {
         const current = plan.chain.find((member) => member.supersededBy === null);

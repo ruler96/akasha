@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   backfillSourceVectors,
   CommitmentStatus,
+  type Embedder,
   Domain,
   EntityKind,
   FactStatus,
@@ -290,10 +291,10 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
     }),
   );
   await database.transaction([...entityStatements(), ...sourceStatements, ...factStatements(), ...commitmentStatements()]);
-  await embedEverySource({ database });
+  await embedEverySource({ database, embedder: HASHING_EMBEDDER });
 }
 
-export async function embedEverySource({ database }: { database: SqlDatabase }): Promise<void> {
-  const embeddedCount = await backfillSourceVectors({ database, embedder: HASHING_EMBEDDER });
-  if (embeddedCount > 0) await embedEverySource({ database });
+export async function embedEverySource({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<void> {
+  const embeddedCount = await backfillSourceVectors({ database, embedder });
+  if (embeddedCount > 0) await embedEverySource({ database, embedder });
 }
