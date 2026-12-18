@@ -15,7 +15,9 @@ import {
 import { DIRECTORY_MODE, FILE_MODE } from './constants';
 import { isMissingFile } from './file-errors';
 
-export type SessionLock = { run: <Result>(work: () => Promise<Result>) => Promise<Result> };
+export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
+
+export type SessionLock = { run: <Result>(work: (acquisition: LockAcquisition) => Promise<Result>) => Promise<Result> };
 
 type LockOptions = {
   path: string;
@@ -92,32 +94,52 @@ async function waitForGuard({
 }
 
 // NB ADR 0011: a stale lock is taken over under a takeover guard that only one process holds; the holder removes the lock only if it still holds the stale token it checked, so a fresh lock is never removed and two takeovers never both create one.
-async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<void> {
+async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
   const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
   const guardToken = randomUUID();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken });
-  if (!isGuarded) return waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds });
+  if (!isGuarded) {
+    await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds });
+    return false;
+  }
+  let isRemoved = false;
   try {
     const isStillStale = (await readFile(path, 'utf8')) === staleHolder;
-    if (isStillStale) await rm(path, { force: true });
+    if (isStillStale) {
+      await rm(path, { force: true });
+      isRemoved = true;
+    }
   } catch (error) {
     if (!isMissingFile({ error })) throw error;
   } finally {
     await release({ path: guardPath, token: guardToken });
   }
+  return isRemoved;
 }
 
-async function acquire({ options, startedAt, token }: { options: LockOptions; startedAt: number; token: string }): Promise<void> {
+async function acquire({
+  options,
+  startedAt,
+  token,
+}: {
+  options: LockOptions;
+  startedAt: number;
+  token: string;
+}): Promise<{ isTakenOver: boolean }> {
   const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds } = options;
-  if (await tryCreate({ path, token })) return;
+  if (await tryCreate({ path, token })) return { isTakenOver: false };
   const isTimedOut = Date.now() - startedAt > timeoutMilliseconds;
   if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
   const staleHolder = await staleHolderOf({ path, staleMilliseconds });
-  if (staleHolder === null) await pause({ milliseconds: retryMilliseconds });
-  else await takeOver({ options, staleHolder });
-  return acquire({ options, startedAt, token });
+  if (staleHolder === null) {
+    await pause({ milliseconds: retryMilliseconds });
+    return acquire({ options, startedAt, token });
+  }
+  const isRemoved = await takeOver({ options, staleHolder });
+  const acquired = await acquire({ options, startedAt, token });
+  return { isTakenOver: isRemoved || acquired.isTakenOver };
 }
 
 // NB ADR 0011: the refresh token rotates on every use, so the read of the Keychain, the refresh and the write of the new token run under one lock shared by every akasha process of the user.
@@ -139,12 +161,13 @@ export function createFileLock({
     async run(work) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
       const token = randomUUID();
-      await acquire({ options, startedAt: Date.now(), token });
+      const startedAt = Date.now();
+      const { isTakenOver } = await acquire({ options, startedAt, token });
       const heartbeat = setInterval(() => {
         touch({ path }).catch(() => undefined);
       }, staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW);
       try {
-        return await work();
+        return await work({ waitedMilliseconds: Date.now() - startedAt, isTakenOver });
       } finally {
         clearInterval(heartbeat);
         await release({ path, token });
@@ -157,7 +180,7 @@ function processLockPathOf(): string {
   return join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
 }
 
-function homeDirectoryOf(): string {
+export function homeDirectoryOf(): string {
   try {
     return homedir();
   } catch {

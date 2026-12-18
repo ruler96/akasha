@@ -1,0 +1,70 @@
+import { appendFile, chmod, mkdir, readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE } from './auth-constants';
+import { DIRECTORY_MODE, FILE_MODE } from './constants';
+import { isMissingFile } from './file-errors';
+import { homeDirectoryOf } from './session-lock';
+
+export enum LockState {
+  Held = 'held',
+  TakenOver = 'taken-over',
+}
+
+export enum KeychainWriteOutcome {
+  Ok = 'ok',
+  Failed = 'failed',
+  Skipped = 'skipped',
+}
+
+export enum RefreshTimeout {
+  Timeout = 'timeout',
+}
+
+export type AttemptFacts = {
+  lockWaitMilliseconds: number;
+  lockState: LockState;
+  answer: number | RefreshTimeout | null;
+  keychainWrite: KeychainWriteOutcome;
+  elapsedMilliseconds: number;
+};
+
+export type SessionLog = {
+  append: (facts: AttemptFacts) => Promise<void>;
+  tail: (target: { lines: number }) => Promise<string[]>;
+};
+
+const JSON_LINE_END = '\n';
+
+export function createSessionLog({ path, pid, command }: { path: string; pid: number; command: string }): SessionLog {
+  return {
+    async append(facts) {
+      await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
+      const line = JSON.stringify({ at: new Date().toISOString(), pid, command, ...facts });
+      await appendFile(path, `${line}${JSON_LINE_END}`, { mode: FILE_MODE });
+      await chmod(path, FILE_MODE);
+    },
+    async tail({ lines }) {
+      const text = await readFile(path, 'utf8').catch((error: unknown) => {
+        if (isMissingFile({ error })) return '';
+        throw error;
+      });
+      return text
+        .split(JSON_LINE_END)
+        .filter((line) => line.length > 0)
+        .slice(-lines);
+    },
+  };
+}
+
+export function createProcessSessionLog(): SessionLog {
+  return createSessionLog({
+    path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+    pid: process.pid,
+    command: process.argv.slice(2, 3).join(''),
+  });
+}
+
+export const DISCARDING_SESSION_LOG: SessionLog = {
+  append: async () => undefined,
+  tail: async () => [],
+};

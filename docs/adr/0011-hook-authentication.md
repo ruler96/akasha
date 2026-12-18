@@ -55,3 +55,11 @@ The unit tests of `tools/cli` cover the code challenge, the callback server, the
 - Amended 2026-12-17: the tombstone rename put a fresh lock back non-atomically, and a third process could create its own in that gap, so two held it. A takeover now runs under a guard file created exclusively, removes the lock only if it still holds the stale token it checked, and a guard older than the stale window is removed by the next contender.
 - The request timeout is created for every attempt of a rate-limited call, not once per call, so a long `Retry-After` wait does not leave the next attempt with an expired signal. Callers pass `timeoutMilliseconds` and `withRateLimitRetry` builds a fresh signal each time.
 - Evidence: `tools/cli/src/session-lock.test.ts` (concurrent takeovers keep one holder), `tools/cli/src/retry-fetcher.test.ts`.
+
+## Amendment 2026-12-18: a live lock holder is never taken over
+
+- The lock holder touches the lock file every third of the stale window (`SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW`), so a lock is stale only when its holder has stopped. Before this, a holder that ran longer than the 30 second stale window, such as a refresh waiting on a slow token request, was taken over by a second process, and both then rotated the same refresh token.
+- The lock timeout is 180 seconds, above two token requests, so a waiter does not give up while a holder retries a lost response.
+- A token request times out after 45 seconds and is retried once with the same refresh token. The retry is the only extra request. If the first request was delivered, the server's reuse rule refuses the retry and revokes the grant, so the CLI tells the user to run `akasha login`.
+- Every refresh attempt is logged to `~/.config/akasha/session.log` (mode 600) without token material, and `akasha whoami --verbose` prints its last 20 lines.
+- Evidence: `tools/cli/src/session-lock.test.ts` (a live holder past the stale window is not taken over), `tools/cli/src/session.test.ts` (lost response retried once), `tools/cli/src/session-log.test.ts`.

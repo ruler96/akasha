@@ -25,12 +25,14 @@ Every command prints its own usage for `--help`, for example `akasha move --help
 ## Sign-in and the session
 
 - `akasha login [--url <address>]` opens your browser for the passkey sign-in and keeps the refresh token in the macOS Keychain. The default address is the production server; pass `--url` for another one.
-- `akasha whoami` prints the server version, your role and the counts.
+- `akasha whoami` prints the server version, your role and the counts. `akasha whoami --verbose` also prints the last 20 lines of the session log.
 - `akasha logout` deletes the Keychain item. Revoke the connection in the app or with `revoke_connection` to cut the grant off on the server too.
 - `akasha setup [--marketplace <repository or path>] [--url <address>]` installs the Claude Code plugin, signs in if needed and runs `whoami`. It is safe to repeat.
 - The access token lasts 15 minutes and the CLI refreshes it a minute before it expires. Each refresh rotates the refresh token. A refresh token unused for 30 days expires.
+- A refresh request that times out (45 seconds) is retried once with the same refresh token, so a lost response does not drop the session. If that retry is refused too, the command stops with `The session may have been rotated by a lost response: run \`akasha login\` to sign in again`.
 - If the server refuses the stored refresh token, or the Keychain cannot save the rotated one, the command stops with `The session has ended and cannot be renewed: run \`akasha login\` to sign in again`. Run `akasha login`, then the command again.
-- Commands that run at the same time share one lock, so they never rotate the same refresh token twice. A command waits for the lock for up to a minute before it stops with `Another akasha process is refreshing the session`.
+- Every refresh attempt appends one line to `~/.config/akasha/session.log` (mode 600): time, process id, command, how long the command waited for the lock, whether it took over a stale lock, the server's answer or `timeout`, whether the Keychain saved the token, and elapsed milliseconds. The log never holds a token.
+- Commands that run at the same time share one lock, so they never rotate the same refresh token twice. A command waits for the lock for up to three minutes before it stops with `Another akasha process is refreshing the session`.
 - With `AKASHA_URL` and `AKASHA_TOKEN` set (outside macOS, or in CI) the CLI skips the Keychain and does not refresh. When the token expires, the command stops on the 401: set a new `AKASHA_TOKEN` and run the same command again.
 - `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` replace the Keychain service name and the program that opens the sign-in page.
 

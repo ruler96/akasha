@@ -61,8 +61,12 @@ A zero-context owner ran the real CLI against production. Six behaviours broke:
 
 | Question | Options | Owner's answer | Date |
 | -------- | ------- | -------------- | ---- |
-| How should `move --reference` find a content duplicate? | (a) store the dropped reference as an alias on the surviving source (schema, ADR); (b) keep it CLI-side in the state file, unusable from `move`; (c) leave "not found" | pending | |
-| Should the lock heartbeat amend ADR 0011? | amend; new ADR | pending | |
+| How should `move --reference` find a content duplicate? | (a) store the dropped reference as an alias on the surviving source (schema, ADR); (b) keep it CLI-side in the state file, unusable from `move`; (c) leave "not found" | (c) in this PR: "not found" now says to move by source id. (a) goes to the backlog below | 2026-12-18 |
+| Should the lock heartbeat amend ADR 0011? | amend; new ADR | Amend: dated note in ADR 0011 | 2026-12-18 |
+
+## Backlog
+
+- Aliases for content duplicates (option a above): store the dropped reference on the surviving source so `move --reference` finds it. Needs a schema change and an ADR.
 
 ## Test strategy summary
 

@@ -6,6 +6,7 @@ import {
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
   HTTP_BAD_REQUEST,
+  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
   GrantType,
   INSECURE_ADDRESS_MESSAGE,
   LOOPBACK_HOSTNAMES,
@@ -24,8 +25,13 @@ import { requestSignal } from './request-signal';
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 
 export class TokenRequestRefusedError extends Error {
-  constructor({ status }: { status: number }) {
+  readonly status: number;
+  readonly isAfterLostResponse: boolean;
+
+  constructor({ status, isAfterLostResponse = false }: { status: number; isAfterLostResponse?: boolean }) {
     super(`Token request refused with status ${status}`);
+    this.status = status;
+    this.isAfterLostResponse = isAfterLostResponse;
   }
 }
 
@@ -118,7 +124,7 @@ async function requestTokens({
   const response = await fetcher(`${origin}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: { 'content-type': FORM_CONTENT_TYPE },
-    signal: requestSignal(),
+    signal: requestSignal({ timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS }),
     body: new URLSearchParams(form).toString(),
   });
   if (!response.ok) throw tokenFailureOf({ status: response.status });

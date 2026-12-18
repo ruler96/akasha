@@ -162,7 +162,7 @@ async function main(): Promise<void> {
   if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();
-  if (command === Command.Whoami) return whoamiCommand();
+  if (command === Command.Whoami) return whoamiCommand({ argv });
   if (command === Command.Setup) return setupCommand({ argv });
   return exportCommand({ argv });
 }

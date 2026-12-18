@@ -52,7 +52,14 @@ export const REFRESH_MARGIN_MILLISECONDS = 60 * 1000;
 export const SESSION_LOCK_STALE_MILLISECONDS = 30 * 1000;
 export const REQUEST_TIMEOUT_MILLISECONDS = 20 * 1000;
 export const BATCH_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
-export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 60 * 1000;
+export const TOKEN_REQUEST_TIMEOUT_MILLISECONDS = 45 * 1000;
+export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * 1000;
+export const TIMEOUT_ERROR_NAME = 'TimeoutError';
+export const HTTP_OK = 200;
+export const LOST_RESPONSE_MESSAGE =
+  'The token request timed out and its retry was refused, so the session may have been rotated by a lost response: run `akasha login` to sign in again';
+export const SESSION_LOG_FILE = 'session.log';
+export const SESSION_LOG_TAIL_LINES = 20;
 export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
 export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;
 export const SESSION_LOCK_DIRECTORY = ['.config', 'akasha'];
