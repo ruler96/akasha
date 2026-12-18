@@ -997,8 +997,8 @@ describe('injection flags of extracted text', () => {
 });
 
 const DENSE_PAGE = 'dense page transcription';
-const DENSE_BANDS = ['Linha 01\nLinha 02\nLinha 03', 'Linha 03\nLinha 04\nLinha 05', 'Linha 05\nLinha 06'];
-const DENSE_JOINED = 'Linha 01\nLinha 02\nLinha 03\nLinha 04\nLinha 05\nLinha 06';
+const DENSE_BANDS = ['Linha 01\nLinha 02\nLinha 03\nLinha 04', 'Linha 03\nLinha 04\nLinha 05\nLinha 06', 'Linha 05\nLinha 06\nLinha 07'];
+const DENSE_JOINED = 'Linha 01\nLinha 02\nLinha 03\nLinha 04\nLinha 05\nLinha 06\nLinha 07';
 const BAND_NAME_PREFIX = 'band-';
 
 function textOfBytes({ bytes }: { bytes: ArrayBuffer }): string {

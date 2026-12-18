@@ -148,6 +148,9 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
         if (rendition === undefined) throw new Error('unknown rendition');
         return rendition.bytes.slice().buffer;
       },
+      async tile() {
+        throw new Error('tiling is not scripted for this container');
+      },
       async cleanup({ instance }) {
         container.instances.push(instance);
         container.cleanups += 1;
@@ -173,6 +176,9 @@ function containersOfEachOriginal({ renditions }: { renditions: Rendition[] }) {
     },
     async download() {
       return FRAME.bytes.slice().buffer;
+    },
+    async tile() {
+      throw new Error('tiling is not scripted for this container');
     },
     async cleanup() {},
   };

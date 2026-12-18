@@ -7,11 +7,16 @@ import {
   type ExtractionInput,
   type MediaTextExtractor,
 } from './media-extraction';
-import { MEDIA_VISION_TILE_COUNT } from './constants';
+import { MEDIA_VISION_TILE_COUNT, MEDIA_VISION_TILE_SEAM_SEARCH_LINES } from './constants';
 import { extractWithTilesOf, joinBandTextsOf } from './media-tiling';
 
 const PAGE_LINES = ['Linha 01', 'Linha 02', 'Linha 03', 'Linha 04', 'Linha 05', 'Linha 06'];
-const INPUT: ExtractionInput = { bytes: new TextEncoder().encode('dense page').buffer, mime: 'image/png', kind: MediaKind.Image, name: 'sha' };
+const INPUT: ExtractionInput = {
+  bytes: new TextEncoder().encode('dense page').buffer,
+  mime: 'image/png',
+  kind: MediaKind.Image,
+  name: 'sha',
+};
 
 function textOf({ bytes }: { bytes: ArrayBuffer }): string {
   return new TextDecoder().decode(bytes);
@@ -24,7 +29,7 @@ describe('joinBandTextsOf', () => {
 
   it('drops the lines that the next band repeats from the end of the previous one', () => {
     const first = PAGE_LINES.slice(0, 4).join('\n');
-    const second = PAGE_LINES.slice(3).join('\n');
+    const second = PAGE_LINES.slice(2).join('\n');
     expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(PAGE_LINES.join('\n'));
   });
 
@@ -40,8 +45,31 @@ describe('joinBandTextsOf', () => {
 
   it('joins three bands in order and drops each overlap once', () => {
     const lines = Array.from({ length: 12 }, (_, index) => `Item ${index + 1}`);
-    const bands = [lines.slice(0, 5), lines.slice(4, 9), lines.slice(8)].map((band) => band.join('\n'));
+    const bands = [lines.slice(0, 6), lines.slice(4, 10), lines.slice(8)].map((band) => band.join('\n'));
     expect(joinBandTextsOf({ bandTexts: bands })).toBe(lines.join('\n'));
+  });
+
+  it('finds the seam after the lines a band adds above its overlap, and drops them as already read', () => {
+    const first = ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063'].join('\n');
+    const second = ['A imagem contém uma lista', 'Linha 001', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Linha 064'].join('\n');
+    expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(
+      ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'Linha 063', 'Linha 064'].join('\n'),
+    );
+  });
+
+  it('finds the seam when the previous band ends with a line of its own that the next band does not repeat', () => {
+    const first = ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'A imagem mostra uma lista'].join('\n');
+    const second = ['Linha 060', 'Linha 061', 'Linha 062', 'Linha 063'].join('\n');
+    expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(
+      ['Linha 059', 'Linha 060', 'Linha 061', 'Linha 062', 'A imagem mostra uma lista', 'Linha 063'].join('\n'),
+    );
+  });
+
+  it('does not look for the seam past its search window', () => {
+    const first = ['Alfa', 'Beta', 'Gama'].join('\n');
+    const filler = Array.from({ length: MEDIA_VISION_TILE_SEAM_SEARCH_LINES }, (_, index) => `Ruido ${index}`);
+    const second = [...filler, 'Alfa', 'Beta'].join('\n');
+    expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(`${first}\n${second}`);
   });
 
   it('ignores blank lines when it looks for the overlap', () => {
@@ -57,7 +85,8 @@ describe('extractWithTilesOf', () => {
       extractor: {
         extract: async (input) => {
           calls.push(input);
-          if (input.bytes.byteLength === INPUT.bytes.byteLength) throw new VisionTruncatedError('Vision answer was cut at the completion limit');
+          if (input.bytes.byteLength === INPUT.bytes.byteLength)
+            throw new VisionTruncatedError('Vision answer was cut at the completion limit');
           return { outcome: ExtractionOutcome.Text, text: textOf({ bytes: input.bytes }) };
         },
       },
@@ -77,7 +106,11 @@ describe('extractWithTilesOf', () => {
 
   it('gives the bands the same source name and kind as the whole image', async () => {
     const { extractor, calls } = truncatingExtractor();
-    await extractWithTilesOf({ extractor, tiler: async () => [{ bytes: new TextEncoder().encode('one').buffer, mime: 'image/png' }], input: INPUT });
+    await extractWithTilesOf({
+      extractor,
+      tiler: async () => [{ bytes: new TextEncoder().encode('one').buffer, mime: 'image/png' }],
+      input: INPUT,
+    });
     expect(calls.slice(1)).toEqual([expect.objectContaining({ name: 'sha', kind: MediaKind.Image })]);
   });
 
@@ -88,7 +121,11 @@ describe('extractWithTilesOf', () => {
         return { outcome: ExtractionOutcome.NoText };
       },
     };
-    const tiled = await extractWithTilesOf({ extractor, tiler: async () => [{ bytes: new TextEncoder().encode('blank').buffer, mime: 'image/png' }], input: INPUT });
+    const tiled = await extractWithTilesOf({
+      extractor,
+      tiler: async () => [{ bytes: new TextEncoder().encode('blank').buffer, mime: 'image/png' }],
+      input: INPUT,
+    });
     expect(tiled).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 

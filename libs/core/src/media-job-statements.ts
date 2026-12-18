@@ -1,6 +1,7 @@
 import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_SHA256_LENGTH } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
+import { MediaPreparationStatus } from './media-preparation';
 import type { SqlParameter, SqlStatement } from './sql-database';
 
 export type LinkableMedia = { sha256: string; mime: string; size: number };
@@ -186,5 +187,22 @@ export function retryMediaJobStatement({
   return {
     sql: 'UPDATE media_jobs SET attempts = ?, next_attempt_at = ?, last_error = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
     params: [attempts, nextAttemptAt, reason, at, sourceId, sha256],
+  };
+}
+
+const RETRYABLE_FAILED_JOBS_WHERE = `media_jobs.status = ? AND NOT EXISTS (
+        SELECT 1 FROM media_preparations p WHERE p.original_sha256 = media_jobs.sha256 AND p.status = ?)`;
+
+export function retryableFailedMediaJobCountStatement(): SqlStatement {
+  return {
+    sql: `SELECT COUNT(*) AS count FROM media_jobs WHERE ${RETRYABLE_FAILED_JOBS_WHERE}`,
+    params: [MediaJobStatus.Failed, MediaPreparationStatus.Failed],
+  };
+}
+
+export function retryFailedMediaJobsStatement({ at }: { at: string }): SqlStatement {
+  return {
+    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE ${RETRYABLE_FAILED_JOBS_WHERE}`,
+    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MediaPreparationStatus.Failed],
   };
 }

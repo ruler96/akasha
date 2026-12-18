@@ -11,7 +11,7 @@ The block below is generated from the CLI's own usage text, so it cannot drift f
 usage: akasha export --out <directory> [--force] [--with-media]
        usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>] [--prepare-locally]
        usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]
-       usage: akasha extraction
+       usage: akasha extraction [--retry-failed]
        usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...
        usage: akasha login [--url <address>]
        usage: akasha logout
@@ -106,7 +106,7 @@ Content is deduplicated by its hash within a box. A second item with the same co
 
 ## Extraction
 
-`akasha extraction` prints the count of inputs per extraction status and lists each `failed` and `too_large` input with its reason. Its summary also prints `awaiting attachment N`: the number of sources whose full text is only a pointer until its text file is attached. Each one is listed by source id and text file hash, so you can find them. Running the same `akasha import` plan again attaches the missing files. The statuses are listed in [the import section](connect-your-ai.md#import-your-notes).
+`akasha extraction` prints the count of inputs per extraction status and lists each `failed` and `too_large` input with its reason. `akasha extraction --retry-failed` runs every `failed` job again from its first attempt, through the same background runner, and prints how many it queued. A job whose media preparation failed is not re-run; its reason still shows. The owner can call the same action from an MCP client with `extraction_retry_failed`. Its summary also prints `awaiting attachment N`: the number of sources whose full text is only a pointer until its text file is attached. Each one is listed by source id and text file hash, so you can find them. Running the same `akasha import` plan again attaches the missing files. The statuses are listed in [the import section](connect-your-ai.md#import-your-notes).
 
 ## Verify
 

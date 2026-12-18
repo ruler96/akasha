@@ -14,6 +14,8 @@ const extractionItemSchema = z.object({
 
 const awaitingAttachmentSchema = z.object({ sourceId: z.string(), sha256: z.string() });
 
+const retryAnswerSchema = z.object({ retried: z.number().int() });
+
 const extractionAnswerSchema = z.object({
   counts: z.record(z.enum(MediaJobStatus), z.number().int()),
   items: z.array(extractionItemSchema),
@@ -30,6 +32,14 @@ function reasonOf({ item }: { item: ExtractionReport['items'][number] }): string
 
 export function runExtractionStatus({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<ExtractionReport> {
   return callTool({ session, fetcher, name: Tool.ExtractionStatus, toolArguments: {}, answer: extractionAnswerSchema });
+}
+
+export function runExtractionRetryFailed({ session, fetcher }: { session: Session; fetcher: Fetcher }): Promise<{ retried: number }> {
+  return callTool({ session, fetcher, name: Tool.ExtractionRetryFailed, toolArguments: {}, answer: retryAnswerSchema });
+}
+
+export function extractionRetryLines({ retried }: { retried: number }): string[] {
+  return [`queued ${retried} failed media jobs for another attempt`];
 }
 
 export function extractionReportLines({ report }: { report: ExtractionReport }): string[] {

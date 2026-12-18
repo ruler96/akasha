@@ -57,7 +57,8 @@ export const VERIFY_RATE_LIMIT_MAX_WAITS = 10;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
 export const IMPORT_USAGE =
   'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>] [--prepare-locally]';
-export const EXTRACTION_USAGE = 'usage: akasha extraction';
+export const RETRY_FAILED_FLAG = '--retry-failed';
+export const EXTRACTION_USAGE = `usage: akasha extraction [${RETRY_FAILED_FLAG}]`;
 export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...';
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';

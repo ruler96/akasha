@@ -15,6 +15,8 @@ import {
   linkMediaStatements,
   liveSourcesByReferenceStatement,
   mediaJobCountsStatement,
+  retryableFailedMediaJobCountStatement,
+  retryFailedMediaJobsStatement,
   mediaRenditionStatement,
   MediaJobStatus,
   mediaSha256Schema,
@@ -35,6 +37,7 @@ import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
   MEDIA_RENDITION_TYPE_REASON,
+  MEDIA_RETRY_COUNT_FAILED_MESSAGE,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
@@ -194,6 +197,23 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       return simpleResult({
         content: { counts: countByStatus, items: attention, awaitingAttachment, preparesMedia: context.preparesMedia },
       });
+    },
+  );
+
+  server.registerTool(
+    Tool.ExtractionRetryFailed,
+    {
+      description:
+        'Runs the failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is not retried. Owner only.',
+      inputSchema: z.object({}),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async () => {
+      const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
+      if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
+      await database.run(retryFailedMediaJobsStatement({ at: nowInstant() }));
+      if (counted.count > 0) await context.scheduleMediaExtraction();
+      return simpleResult({ content: { retried: counted.count } });
     },
   );
 }

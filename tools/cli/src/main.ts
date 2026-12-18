@@ -1,6 +1,6 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { runCommand } from '@akasha/media-preparer';
-import { Command } from './constants';
+import { Command, RETRY_FAILED_FLAG } from './constants';
 import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
 import type { FloorPolicy } from './import-floor';
 import type { Preparation } from './import-plan';
@@ -18,7 +18,7 @@ import {
   statePathOf,
   type ImportReport,
 } from './import-command';
-import { extractionReportLines, runExtractionStatus } from './extraction-command';
+import { extractionReportLines, extractionRetryLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
@@ -116,8 +116,13 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
-async function extractionCommand(): Promise<void> {
+async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
   const { session, fetcher } = await openProcessSession();
+  if (argv.includes(RETRY_FAILED_FLAG)) {
+    const { retried } = await runExtractionRetryFailed({ session, fetcher });
+    process.stdout.write(`${extractionRetryLines({ retried }).join('\n')}\n`);
+    return;
+  }
   const report = await runExtractionStatus({ session, fetcher });
   process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
 }
@@ -158,7 +163,7 @@ async function main(): Promise<void> {
   if (command === VERSION_FLAG) return announceVersion();
   if (command === Command.Import) return importCommand({ argv });
   if (command === Command.Verify) return verifyCommand({ argv });
-  if (command === Command.Extraction) return extractionCommand();
+  if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();

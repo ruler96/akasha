@@ -1,16 +1,20 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
 import type { CommandRunner } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
   AUDIO_PROBE_ENTRY,
+  BAND_IDENTIFY_FORMAT,
+  BAND_NAME_DIGITS,
+  BAND_NAME_PREFIX,
   CONVERTIBLE_IMAGE_MIMES,
   CSV_VALUE_ONLY,
   DURATION_PROBE_ENTRY,
   FFMPEG_FLAGS,
   FFPROBE_FLAGS,
   IMAGE_MIME_PREFIX,
+  IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
   KEYFRAME_INTERVAL_SECONDS,
@@ -42,6 +46,12 @@ export type PreparationInput = { inputPath: string; mime: string; size: number; 
 export type PreparedRendition = { path: string; mime: string };
 
 export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
+
+export type TilingInput = PreparationInput & { bandCount: number };
+
+export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
+
+export type BandBounds = { top: number; bottom: number };
 
 const IMAGE_FIT_TOOL = 'image conversion';
 
@@ -217,6 +227,46 @@ async function jpegOf({
   );
   if (!fits) throw new MediaToolFailedError({ tool: IMAGE_FIT_TOOL, label: input.label, reason: 'no size fits the image limit' });
   return [{ path: outputPath, mime: MediaMime.Jpeg }];
+}
+
+export function tileBandsOf({ height, bandCount }: { height: number; bandCount: number }): BandBounds[] {
+  const stride = height / bandCount;
+  const halfOverlap = Math.round((stride * MEDIA_VISION_TILE_OVERLAP_RATIO) / 2);
+  return Array.from({ length: bandCount }, (_, index) => ({
+    top: Math.max(0, Math.round(index * stride) - halfOverlap),
+    bottom: Math.min(height, Math.round((index + 1) * stride) + halfOverlap),
+  }));
+}
+
+async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingInput }): Promise<{ width: number; height: number }> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Magick,
+    label: input.label,
+    args: ['identify', '-format', BAND_IDENTIFY_FORMAT, `${input.inputPath}[0]`],
+  });
+  const match = IMAGE_SIZE_PATTERN.exec(probe.output.trim());
+  if (match?.[1] === undefined || match[2] === undefined) {
+    throw new MediaToolFailedError({ tool: MediaTool.Magick, label: input.label, reason: 'no image size' });
+  }
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
+  return async (input) => {
+    const { width, height } = await imageSizeOf({ run, input });
+    const bands = tileBandsOf({ height, bandCount: input.bandCount });
+    return bands.reduce<Promise<PreparedRendition[]>>(async (previous, band, index) => {
+      const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
+      await invoke({
+        run,
+        tool: MediaTool.Magick,
+        label: input.label,
+        args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
+      });
+      return [...(await previous), { path: outputPath, mime: MediaMime.Png }];
+    }, Promise.resolve([]));
+  };
 }
 
 export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {

@@ -4,6 +4,7 @@ import {
   PDF_MIME,
   QuotaExhaustedError,
   TransientExtractionError,
+  VisionTruncatedError,
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
@@ -112,7 +113,7 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
     const choice = response.choices[0];
     if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
     const isTruncated = choice.finish_reason === VisionFinishReason.Length;
-    if (isTruncated) throw new TransientExtractionError(MEDIA_VISION_TRUNCATED_MESSAGE);
+    if (isTruncated) throw new VisionTruncatedError(MEDIA_VISION_TRUNCATED_MESSAGE);
     const answer = choice.message.content;
     if (answer === null) return { outcome: ExtractionOutcome.NoText };
     return textOutcome({ text: answer });

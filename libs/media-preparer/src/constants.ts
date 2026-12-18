@@ -25,6 +25,10 @@ export const IMAGE_STEPS: ImageStep[] = [
   { maxWidth: 1024, quality: 60 },
 ];
 export const PIXEL_WIDTH_PATTERN = /pixelWidth:\s*(\d+)/;
+export const IMAGE_SIZE_PATTERN = /^(\d+) (\d+)/;
+export const BAND_NAME_PREFIX = 'band-';
+export const BAND_NAME_DIGITS = 2;
+export const BAND_IDENTIFY_FORMAT = '%w %h';
 export const SPEECH_CHUNK_SECONDS = 10 * 60;
 export const SPEECH_SAMPLE_RATE = 16_000;
 export const SPEECH_BITRATE = '32k';

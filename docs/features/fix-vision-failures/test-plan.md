@@ -1,0 +1,41 @@
+# Test plan: vision failures
+
+Evidence is recorded by the tester: the commit, the command and the count. Nothing is ticked without it.
+
+## Unit
+
+- [ ] A band joins after the previous band with two shared lines: the seam lines are kept once. Input: `Linha 03\nLinha 04` then `Linha 03\nLinha 04\nLinha 05`. Expect one `Linha 03`, one `Linha 04`.
+- [ ] The seam is found after lines a band adds above its overlap, and those lines are dropped as already read.
+- [ ] The seam is found when the previous band ends with a line the next band does not repeat, and that line is kept.
+- [ ] A shared block beyond the search window (ten lines) is not taken as a seam.
+- [ ] A single shared line is kept twice. Input: `Alfa\nTotal: 10` then `Total: 10\nBeta`. Expect both lines.
+- [ ] Three bands join in order, each seam dropped once.
+- [ ] A cut answer tiles the image and joins the band texts; the extractor sees the bands as `image/png` with the same name and kind.
+- [ ] No tiler: the cut answer is rethrown, and the job fails with the cut reason.
+- [ ] A band that is cut too is not tiled again.
+- [ ] Band geometry for 1000 px in 3 bands: `[0,350]`, `[316,684]`, `[650,1000]`.
+- [ ] The magick crop uses the image width and the band height, and names bands `band-01.png` in order.
+- [ ] `POST /tiles` answers the bands; a band is served as a rendition; `409` before the whole upload; `422` with the reason on failure.
+- [ ] `8005: Internal server error` is transient and keeps its text as the reason.
+
+## Request level and end to end (Durable Object, fake port)
+
+- [ ] A dense image whose answer is cut is tiled, its three bands are read, the joined text is indexed, the job is `done` with one attempt, and the text is searchable.
+- [ ] A dense image with no container fails at once with the cut reason and one attempt.
+- [ ] A transient retry waits the backoff plus jitter (the test pins jitter at its ceiling).
+- [ ] `extraction_retry_failed` moves the failed job to pending with zero attempts, reports `{ retried: 1 }`, and a slice then finishes it.
+- [ ] `extraction_retry_failed` reports `{ retried: 0 }` and leaves done jobs alone.
+
+## CLI
+
+- [ ] `akasha extraction --retry-failed` calls `extraction_retry_failed` once and reports the queued count.
+
+## Real model (synthetic data, owner's personal account, US$0.05 budget)
+
+- [x] `wrangler whoami` shows dhyegofernando@gmail.com and account e2035d8e0b7173d520ccf643f6f4661c before any call.
+- [x] A synthetic PNG of 120 lines (1600x2600) through the real `workersAiExtractor`: one call, `stop`, 114 lines transcribed. It does not reach the limit at this density.
+- [x] A synthetic PNG of 200 lines (1600x4200) through the real extractor and `extractWithTilesOf`: the whole call is cut (`length`, `VisionTruncatedError`), three bands are read, and the joined text is 192 lines over four model calls. Bands were cut with ImageMagick locally, the container being absent here. The probe was a throwaway Worker in the scratchpad, not in the repo; the budget was US$0.05 and the calls were about a dozen.
+
+## Evidence
+
+The unit and end-to-end runs are recorded in the commit message and the PR. Real-model results are in the list above. Findings: the model may stop with fewer lines than the page holds (114 of 120) without a cut, the bands' transcriptions differ in wording at the seam, and the model adds commentary lines. The join therefore keeps some seam duplicates; see ADR 0025 consequences.
