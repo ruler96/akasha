@@ -644,6 +644,138 @@ describe('media jobs survive export and restore', () => {
   });
 });
 
+describe('held extracted text in an open box', () => {
+  const PSYCHIATRIST_TEXT = 'consulta com o psiquiatra';
+  const DIARY = { slug: 'diario', name: 'Diario', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true };
+  const ARCHIVE = { slug: 'arquivo', name: 'Arquivo', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+  const HELD_REASON = `sensitivity floor ${Sensitivity.Intimate} above open box ${CAREER.slug}`;
+  const HEALTH_DECISION = { domains: [Domain.Health], sensitivity: Sensitivity.Intimate, injection: false, commitment: false };
+
+  function psychiatristExtractor(): MediaTextExtractor {
+    return fixedExtractor({ outcome: { outcome: ExtractionOutcome.Text, text: PSYCHIATRIST_TEXT } });
+  }
+
+  async function setupWithBoxes(): Promise<{ owner: TestOwner; token: string }> {
+    const setup = await setupOwner();
+    expect(toolError(await callTool({ token: setup.token, name: Tool.CreateBox, args: DIARY }))).toBeNull();
+    expect(toolError(await callTool({ token: setup.token, name: Tool.CreateBox, args: ARCHIVE }))).toBeNull();
+    return setup;
+  }
+
+  async function heldSourceIn({ owner, token, externalReference }: { owner: TestOwner; token: string; externalReference: string }) {
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(`receita ${externalReference}`) });
+    const sourceId = await importWithMedia({ token, externalReference, media: [sha] });
+    await runSlice({ owner, extractor: psychiatristExtractor() });
+    return sourceId;
+  }
+
+  async function findsByTerm({ token, term, role, allowedBoxes }: { token: string; term: string; role?: AgentRole; allowedBoxes?: string[] }) {
+    const response =
+      role === undefined || allowedBoxes === undefined
+        ? await callTool({ token, name: Tool.Search, args: { terms: [term] } })
+        : await callToolWithGrant({ owner: primaryOwner(), role, allowedBoxes, name: Tool.Search, args: { terms: [term] } });
+    return sourcesOf({ content: toolContent(response) }).map((source) => source.sourceId);
+  }
+
+  async function holdTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
+    return queryBrain({ owner, sql: 'SELECT held_text AS heldText FROM media_jobs WHERE source_id = ?', params: [sourceId] });
+  }
+
+  it('holds extracted text that raises an open box: not indexed, invisible to the content role, listed in status', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-open' });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
+    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([]);
+    expect(await findsByTerm({ token, term: 'psiquiatra', role: AgentRole.Content, allowedBoxes: [CAREER.slug] })).toEqual([]);
+    expect(await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] })).not.toEqual([
+      { text: expect.stringContaining(PSYCHIATRIST_TEXT) },
+    ]);
+    const status = await extractionStatus({ token });
+    expect(status.counts[MediaJobStatus.Held]).toBe(1);
+    expect(status.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Held, reason: HELD_REASON })]);
+  });
+
+  it('indexes held text in the restricted box it is moved to and records the divergence', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-move' });
+    expect(toolError(await callTool({ token, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, lastError: null });
+    expect(await holdTextOf({ owner, sourceId })).toEqual([{ heldText: null }]);
+    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([sourceId]);
+    const [source] = await queryBrain({ owner, sql: 'SELECT divergences FROM sources WHERE id = ?', params: [sourceId] });
+    expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
+  });
+
+  it('keeps held text held when the target open box still does not fit it and names that box', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-still' });
+    expect(toolError(await callTool({ token, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: ARCHIVE.slug } }))).toBeNull();
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Held,
+      lastError: `sensitivity floor ${Sensitivity.Intimate} above open box ${ARCHIVE.slug}`,
+    });
+    expect(await holdTextOf({ owner, sourceId })).toEqual([{ heldText: PSYCHIATRIST_TEXT }]);
+    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([]);
+  });
+
+  it('indexes extracted text at once in a restricted box and records the divergence', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('receita diario') });
+    const sourceId = await importWithMedia({ token, externalReference: 'diary-text', media: [sha] });
+    await runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor: psychiatristExtractor(), verify: async () => null, port: null }));
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([sourceId]);
+    const [source] = await queryBrain({ owner, sql: 'SELECT divergences, box_id AS boxId FROM sources WHERE id = ?', params: [sourceId] });
+    expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
+  });
+
+  it('applies a held Jev decision on move without asking Jev again', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('receita verificada') });
+    const sourceId = await importWithMedia({ token, externalReference: 'held-jev', media: [sha] });
+    await withBrain({
+      owner,
+      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: nowInstant() })),
+    });
+    const calls: string[] = [];
+    await runInDurableObject(brainOf({ owner }), (instance) =>
+      instance.runMediaExtractionSlice({
+        extractor: psychiatristExtractor(),
+        verify: async ({ text }) => {
+          calls.push(text);
+          return HEALTH_DECISION;
+        },
+        port: null,
+      }),
+    );
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held });
+    expect(toolError(await callTool({ token, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
+    expect(calls).toHaveLength(1);
+    const [source] = await queryBrain({ owner, sql: 'SELECT divergences FROM sources WHERE id = ?', params: [sourceId] });
+    expect(String(source?.divergences)).toContain(Divergence.DomainMismatch);
+  });
+
+  it('carries held text and its status through export and restore, and indexes it on a later move without AI', async () => {
+    const { owner, token } = await setupWithBoxes();
+    const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-restore' });
+    const exported = await exportEverything({ token });
+    const target = await createOwner();
+    const targetToken = (await obtainToken({ owner: target, role: AgentRole.Owner })).access_token;
+    const restoreBatches = restoreBatchesOf({ records: z.array(restoreRecordSchema).parse(exported), maxRecords: RESTORE_BATCH_SIZE });
+    await restoreBatches.reduce(async (previous, batch, index) => {
+      await previous;
+      const isLastBatch = index === restoreBatches.length - 1;
+      expect(toolError(await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })))
+        .toBeNull();
+    }, Promise.resolve());
+    expect(await jobOf({ owner: target, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
+    expect(await holdTextOf({ owner: target, sourceId })).toEqual([{ heldText: PSYCHIATRIST_TEXT }]);
+    expect(toolError(await callTool({ token: targetToken, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
+    expect(await jobOf({ owner: target, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(await findsByTerm({ token: targetToken, term: 'psiquiatra' })).toEqual([sourceId]);
+  });
+});
+
 describe('classifyAiError', () => {
   it('classifies a daily allocation error as quota and a rate limit as transient', () => {
     expect(classifyAiError({ error: new Error('4006: you have used up your daily free allocation') })).toBeInstanceOf(QuotaExhaustedError);
