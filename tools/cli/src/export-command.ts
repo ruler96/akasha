@@ -10,18 +10,26 @@ import { buildExportFiles } from './export-files';
 import { downloadExportMedia } from './media-client';
 import type { Session } from './session';
 
-export type ExportArguments = { directory: string; force: boolean; withMedia: boolean };
+export type ExportArguments = { directory: string; force: boolean; withMedia: boolean; resume: boolean };
 
 export function parseCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ExportArguments } {
   const [command, ...rest] = argv;
   if (command !== Command.Export) throw new Error(USAGE);
   const { values } = parseArgs({
     args: rest,
-    options: { out: { type: 'string' }, force: { type: 'boolean' }, 'with-media': { type: 'boolean' } },
+    options: { out: { type: 'string' }, force: { type: 'boolean' }, 'with-media': { type: 'boolean' }, resume: { type: 'boolean' } },
     strict: true,
   });
   if (values.out === undefined) throw new Error(EXPORT_USAGE);
-  return { command, arguments: { directory: resolve(values.out), force: values.force === true, withMedia: values['with-media'] === true } };
+  return {
+    command,
+    arguments: {
+      directory: resolve(values.out),
+      force: values.force === true,
+      withMedia: values['with-media'] === true,
+      resume: values.resume === true,
+    },
+  };
 }
 
 function assertCountsMatch({ received, announced }: { received: number; announced: number }): void {
@@ -34,15 +42,18 @@ export async function runExport({
   directory,
   force,
   withMedia,
+  resume,
 }: {
   session: Session;
   fetcher: Fetcher;
   directory: string;
   force: boolean;
   withMedia: boolean;
+  resume: boolean;
 }): Promise<Manifest> {
   await assertWritable({ directory, force });
   const partialPath = partialExportPathOf({ directory });
+  if (!resume) await removePartialExport({ path: partialPath });
   const pages = await readPartialPages({ path: partialPath });
   const fetched = await fetchRemainingPages({
     session,

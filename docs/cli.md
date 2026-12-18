@@ -8,7 +8,7 @@ The block below is generated from the CLI's own usage text, so it cannot drift f
 
 <!-- generated:cli-usage -->
 ```text
-usage: akasha export --out <directory> [--force] [--with-media]
+usage: akasha export --out <directory> [--force] [--with-media] [--resume]
        usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>] [--prepare-locally]
        usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]
        usage: akasha extraction
@@ -44,13 +44,14 @@ When the server answers HTTP 429 the CLI waits for the `Retry-After` header when
 
 ## Export
 
-`akasha export --out <directory> [--force] [--with-media]` writes a folder with one Markdown file per source, one per entity, `records.jsonl` with every raw record and `manifest.json` with the counts. The record kinds are listed in [the export section](connect-your-ai.md#export-your-brain).
+`akasha export --out <directory> [--force] [--with-media] [--resume]` writes a folder with one Markdown file per source, one per entity, `records.jsonl` with every raw record and `manifest.json` with the counts. The record kinds are listed in [the export section](connect-your-ai.md#export-your-brain).
 
 - The folder is written beside its destination and renamed into place, so a failed export leaves nothing half written.
 - Files are created with mode `600` and folders with `700`.
 - A non-empty destination is refused unless you pass `--force`, which replaces it.
 - The export reads the brain as it was at its first page: records written while it runs are left for the next export. It fails only when records are deleted while it runs, in which case run it again.
-- Each page received is kept in `<directory>.partial.jsonl` (mode `600`, plain text of your records). If the export stops partway, run the same command again and it resumes from the last page. The file is removed once every page is received; delete it by hand if you will not resume.
+- Each page received is kept in `<directory>.partial.jsonl` (mode `600`, plain text of your records). If the export stops partway, run it again with `--resume` and it continues from the last page; a run without `--resume` starts over and removes that file. The file is removed once every page is received. If you will not resume, delete it by hand: it holds your records in clear.
+- A resumed export is the brain as it was at the first page of the run that wrote the file: records forgotten since then are still in it. Start over without `--resume` to leave them out.
 
 ## Import
 

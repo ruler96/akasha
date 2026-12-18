@@ -20,7 +20,7 @@ Durable Object SQLite cannot hold a transaction open across requests, so the ser
 - The first page takes a mark per record kind: the largest `rowid` of its table. The cursor carries the marks with the position. Every page returns only rows with `rowid` at or below the mark of their kind, and the first page's counts are `COUNT(*)` over the same rows and join (`WHERE rowid <= mark`). The announced counts and the exported records describe the same set.
 - A page holds up to 1000 records (`EXPORT_MAX_LIMIT`, the CLI's `EXPORT_PAGE_LIMIT`). The byte budget of 512 KiB per page is unchanged, so a page with long source text still ends early.
 - The format does not change: the record shapes, the file layout and the manifest are the same, so no version bump and no new import path. A cursor issued before this change has no marks and is refused with `Invalid export cursor`; cursors are not kept.
-- The CLI appends each received page to `<directory>.partial.jsonl` (mode `600`), one JSON page per line, before it asks for the next one. A re-run finds the file, reads the pages back and continues from the last cursor, so a failed run keeps its progress. The partial file is removed once every page is received, whatever happens to the export after that.
+- The CLI appends each received page to `<directory>.partial.jsonl` (mode `600`), one JSON page per line, before it asks for the next one. `akasha export --resume` reads the pages back and continues from the last cursor, so a failed run keeps its progress; a run without `--resume` removes the file and starts over. A torn last line (a crash mid-write) is cut off when the file is read, and a line that cannot be read is refused with a message that does not echo its content. The partial file is removed once every page is received, whatever happens to the export after that.
 - The count check stays. Records deleted while an export runs make it fail with the existing message; the partial file is removed with it, and the owner runs the export again.
 
 ## Alternatives considered
@@ -36,6 +36,7 @@ Durable Object SQLite cannot hold a transaction open across requests, so the ser
 ## Consequences
 
 - An export is the brain as of its first page. A row written later is left for the next export; a row that existed at the first page and is updated later shows its newer values on the pages not yet read.
+- Resuming keeps the snapshot of the run that wrote the partial file, so a record forgotten after that run is still in a resumed export. The default run starts over, so the owner chooses between the two; the docs say so.
 - A row updated after the mark can point (through `superseded_by` or a source id) at a row written after the mark. That row is not in the export, so restore refuses the batch whole, loudly, instead of restoring a dangling reference. This is rare and the owner re-exports.
 - A 218k-record export is about 225 calls instead of about 2,200.
 - Partial files hold the owner's records in plain text for as long as they exist. They are mode `600`, in the directory beside the destination, and are removed on success.

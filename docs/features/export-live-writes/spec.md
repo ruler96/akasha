@@ -33,13 +33,15 @@
 ### Interfaces
 
 - `export_records`: the cursor is opaque and carries marks; `limit` is at most 1000 (was 200). The format of the page is unchanged.
-- CLI: no new flag. `akasha export` resumes when `<dir>.partial.jsonl` exists.
+- CLI: `akasha export --resume` continues from `<dir>.partial.jsonl`; without it a run starts over and removes that file.
 
 ### Failure handling
 
 | Failure | Result |
 | ------- | ------ |
-| A page request fails | The run stops; the partial file keeps the pages received; re-run resumes |
+| A page request fails | The run stops; the partial file keeps the pages received; a run with `--resume` continues |
+| A torn last line | Cut off when the file is read; the next page is written after the last complete line |
+| A line that cannot be read | Refused with a fixed message; the content is not echoed; a run without `--resume` starts over |
 | Records deleted during the run | The count check fails; the partial file is removed; re-run starts over |
 | The folder is not writable or a record is refused by the writer | The partial file is removed; nothing is written to the destination |
 | A cursor from before this change | Refused with `Invalid export cursor`; the export starts over |
