@@ -58,13 +58,15 @@ export async function openBrain({
   if (token === null) return null;
   const issued = issuedTokenPartsOf({ token });
   if (issued === null || issued.ownerId !== ownerId) return null;
-  const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+  const [owner, selection] = await Promise.all([
+    findOwner({ directory: env.DIRECTORY, ownerId }),
+    findSelection({ directory: env.DIRECTORY, grantId: issued.grantId }),
+  ]);
   if (owner === null) return null;
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
   const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: env.DIRECTORY, helpers }) : null;
-  const selection = await findSelection({ directory: env.DIRECTORY, grantId: issued.grantId });
   const connection = new ConnectionCapability({
     ownerId,
     grantId: issued.grantId,
