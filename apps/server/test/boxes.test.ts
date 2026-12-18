@@ -176,7 +176,9 @@ describe('owner box tools', () => {
     });
     expect(toolError(refused)).toBe('Box is archived');
     expect(slugsOf(await call({ token: mentor, name: Tool.ListBoxes, args: {} }))).not.toContain(CAREER.slug);
-    expect(sourcesOf({ content: await call({ token: mentor, name: Tool.Search, args: { terms: ['roadmap'] } }) })).toEqual([]);
+    expect(
+      sourcesOf({ content: await call({ token: mentor, name: Tool.Search, args: { terms: ['roadmap'] } }) }).map((source) => source.box),
+    ).not.toContain(CAREER.slug);
     expect(sourcesOf({ content: await call({ token: owner, name: Tool.Search, args: { terms: ['roadmap'] } }) }).length).toBeGreaterThan(0);
   });
 
@@ -263,7 +265,7 @@ describe('entity per box and the grant box set', () => {
       boxes: asGrant({ role: AgentRole.Legal, allowedBoxes, name: Tool.ListBoxes, args: {} }) as Promise<BoxView[]>,
     });
     const withoutSet = reads({ allowedBoxes: null });
-    expect(await withoutSet.search).toEqual([]);
+    expect((await withoutSet.search).map((source) => source.box)).not.toContain(CLIENT.slug);
     expect((await withoutSet.timeline).facts.map((fact) => fact.object)).toEqual(['product lead']);
     expect((await withoutSet.person).currentFacts.map((fact) => fact.object)).toEqual(['product lead']);
     expect((await withoutSet.commitments).map((commitment) => commitment.description)).toEqual(['Send the roadmap']);

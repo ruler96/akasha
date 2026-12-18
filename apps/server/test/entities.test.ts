@@ -137,8 +137,8 @@ describe('ambiguous mentions resolve deterministically', () => {
       const { access_token: accessToken } = await obtainToken({ owner: primaryOwner(), role });
       return sourcesOf({ content: toolContent(await callTool({ token: accessToken, name: Tool.Search, args: { terms: [term] } })) });
     };
-    expect(await searchAs({ role: AgentRole.Content, term: 'Dias' })).toEqual([]);
-    expect(await searchAs({ role: AgentRole.ChiefOfStaff, term: 'Dias' })).toEqual([]);
+    expect(JSON.stringify(await searchAs({ role: AgentRole.Content, term: 'Dias' }))).not.toContain('Ana Dias');
+    expect(JSON.stringify(await searchAs({ role: AgentRole.ChiefOfStaff, term: 'Dias' }))).not.toContain('Ana Dias');
     expect((await searchAs({ role: AgentRole.ChiefOfStaff, term: 'newsletter' })).length).toBeGreaterThan(0);
   });
 

@@ -12,7 +12,6 @@ declare namespace Cloudflare {
     TOKEN_LIMITER: RateLimit;
     MCP_LIMITER: RateLimit;
     TYPESAFE_API_KEY?: string;
-    SOURCE_EMBEDDINGS: string;
     PUBLIC_ORIGIN: string;
     JEV_LANGUAGE: string;
     TRUSTED_REDIRECT_URIS: string;

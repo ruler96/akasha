@@ -225,7 +225,7 @@ describe('media text extraction', () => {
     expect(calls.map((call) => call.kind)).toEqual([kind]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 1 });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['vencimento'] } })) });
-    expect(found.map((source) => source.sourceId)).toEqual([sourceId]);
+    expect(found.map((source) => source.sourceId)).toContain(sourceId);
   });
 
   it('marks media without a text layer failed with a reason the owner can act on', async () => {
@@ -337,6 +337,7 @@ describe('media text extraction', () => {
       args: { items: [{ ...importItem({ externalReference: 'vault', title: 'Cofre', text: 'Cofre', media: [sha] }), box: VAULT.slug }] },
     });
     expect(toolError(response)).toBeNull();
+    const [result] = (toolContent(response) as { results: { sourceId: string | null }[] }).results;
     await runSlice({ owner, extractor: echoExtractor().extractor });
     const hidden = await callToolWithGrant({
       owner,
@@ -345,9 +346,9 @@ describe('media text extraction', () => {
       name: Tool.Search,
       args: { terms: ['vencimento'] },
     });
-    expect(sourcesOf({ content: toolContent(hidden) })).toEqual([]);
+    expect(sourcesOf({ content: toolContent(hidden) }).map((source) => source.sourceId)).not.toContain(result?.sourceId);
     const visible = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['vencimento'] } })) });
-    expect(visible).toHaveLength(1);
+    expect(visible.map((source) => source.sourceId)).toContain(result?.sourceId);
   });
 
   it(
@@ -360,7 +361,7 @@ describe('media text extraction', () => {
       await runSlice({ owner, extractor: echoExtractor().extractor });
       expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
       const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['vencimento'] } })) });
-      expect(found.map((source) => source.sourceId)).toEqual([sourceId]);
+      expect(found.map((source) => source.sourceId)).toContain(sourceId);
     },
     STRESS_TIMEOUT_MILLISECONDS,
   );
@@ -578,7 +579,7 @@ describe('media rows follow move_sources and forget', () => {
     });
     expect(lines).toEqual([{ box: VAULT.slug }]);
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['vencimento'] } })) });
-    expect(found.map((source) => source.sourceId)).toEqual([doneSource]);
+    expect(found.map((source) => source.sourceId)).toContain(doneSource);
   });
 
   it('forget removes the media job rows with the source', async () => {
@@ -640,7 +641,7 @@ describe('media jobs survive export and restore', () => {
     const found = sourcesOf({
       content: toolContent(await callTool({ token: targetToken, name: Tool.Search, args: { terms: ['vencimento'] } })),
     });
-    expect(found.map((source) => source.sourceId)).toEqual([doneSource]);
+    expect(found.map((source) => source.sourceId)).toContain(doneSource);
   });
 });
 
@@ -687,6 +688,10 @@ describe('held extracted text in an open box', () => {
     return sourcesOf({ content: toolContent(response) }).map((source) => source.sourceId);
   }
 
+  async function searchTextOf({ token, term }: { token: string; term: string }): Promise<string> {
+    return JSON.stringify(sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: [term] } })) }));
+  }
+
   async function holdTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
     return queryBrain({ owner, sql: 'SELECT held_text AS heldText FROM media_jobs WHERE source_id = ?', params: [sourceId] });
   }
@@ -695,8 +700,8 @@ describe('held extracted text in an open box', () => {
     const { owner, token } = await setupWithBoxes();
     const sourceId = await heldSourceIn({ owner, token, externalReference: 'held-open' });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
-    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([]);
-    expect(await findsByTerm({ token, term: 'psiquiatra', role: AgentRole.Content, allowedBoxes: [CAREER.slug] })).toEqual([]);
+    expect(await searchTextOf({ token, term: 'psiquiatra' })).not.toContain('psiquiatra');
+    expect(await findsByTerm({ token, term: 'psiquiatra', role: AgentRole.Content, allowedBoxes: [CAREER.slug] })).not.toContain(sourceId);
     expect(await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] })).not.toEqual([
       { text: expect.stringContaining(PSYCHIATRIST_TEXT) },
     ]);
@@ -711,7 +716,7 @@ describe('held extracted text in an open box', () => {
     expect(toolError(await callTool({ token, name: Tool.MoveSources, args: { sourceIds: [sourceId], toBox: DIARY.slug } }))).toBeNull();
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, lastError: null });
     expect(await holdTextOf({ owner, sourceId })).toEqual([{ heldText: null }]);
-    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([sourceId]);
+    expect(await findsByTerm({ token, term: 'psiquiatra' })).toContain(sourceId);
     const [source] = await queryBrain({ owner, sql: 'SELECT divergences FROM sources WHERE id = ?', params: [sourceId] });
     expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
   });
@@ -725,7 +730,7 @@ describe('held extracted text in an open box', () => {
       lastError: `sensitivity floor ${Sensitivity.Intimate} above open box ${ARCHIVE.slug}`,
     });
     expect(await holdTextOf({ owner, sourceId })).toEqual([{ heldText: PSYCHIATRIST_TEXT }]);
-    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([]);
+    expect(await searchTextOf({ token, term: 'psiquiatra' })).not.toContain('psiquiatra');
   });
 
   it('indexes extracted text at once in a restricted box and records the divergence', async () => {
@@ -743,7 +748,7 @@ describe('held extracted text in an open box', () => {
     const sourceId = String(result?.sourceId);
     await runSlice({ owner, extractor: psychiatristExtractor() });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
-    expect(await findsByTerm({ token, term: 'psiquiatra' })).toEqual([sourceId]);
+    expect(await findsByTerm({ token, term: 'psiquiatra' })).toContain(sourceId);
     const [source] = await queryBrain({ owner, sql: 'SELECT divergences, box_id AS boxId FROM sources WHERE id = ?', params: [sourceId] });
     expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
   });
@@ -811,7 +816,7 @@ describe('injection flags of extracted text', () => {
     ).toEqual([{ injection: 1 }]);
     expect(toolContent(await callTool({ token, name: Tool.ReadSource, args: { sourceId } }))).toMatchObject({ injectionSuspected: true });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['notes'] } })) });
-    expect(found).toEqual([expect.objectContaining({ sourceId, injectionSuspected: true })]);
+    expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId, injectionSuspected: true })]));
   });
 
   it('surfaces the injection flag of an intake source the same way', async () => {
@@ -824,7 +829,7 @@ describe('injection flags of extracted text', () => {
     expect(toolError(response)).toBeNull();
     const [result] = (toolContent(response) as { results: { sourceId: string | null }[] }).results;
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['notes'] } })) });
-    expect(found).toEqual([expect.objectContaining({ sourceId: result?.sourceId, injectionSuspected: true })]);
+    expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId: result?.sourceId, injectionSuspected: true })]));
   });
 
   it('reports a clean extracted text as not flagged', async () => {
@@ -833,7 +838,7 @@ describe('injection flags of extracted text', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'extracted-clean', media: [sha] });
     await runSlice({ owner, extractor: echoExtractor().extractor });
     const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['vencimento'] } })) });
-    expect(found).toEqual([expect.objectContaining({ sourceId, injectionSuspected: false })]);
+    expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId, injectionSuspected: false })]));
   });
 });
 

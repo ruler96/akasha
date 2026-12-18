@@ -2,11 +2,6 @@ export enum CodeChallengeMethod {
   S256 = 'S256',
 }
 
-export enum SourceEmbeddingSwitch {
-  On = 'on',
-  Off = 'off',
-}
-
 export enum HttpMethod {
   Delete = 'DELETE',
   Get = 'GET',

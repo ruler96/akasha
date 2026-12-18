@@ -13,7 +13,7 @@ export type RoleContext = {
   verificationFlight: VerificationFlight;
   scheduleMediaExtraction: () => Promise<void>;
   preparesMedia: boolean;
-  embedder: Embedder | null;
+  embedder: Embedder;
   vectorCache: ChunkMatrixCache;
   scheduleSourceVectors: () => Promise<void>;
 };

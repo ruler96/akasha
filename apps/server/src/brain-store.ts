@@ -13,7 +13,6 @@ import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
-import { SourceEmbeddingSwitch } from './enums';
 import { workersAiEmbedder } from './source-embedder';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
@@ -107,24 +106,18 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async scheduleSourceVectors(): Promise<void> {
-    if (this.sourceEmbedder() === null) return;
     await this.ctx.storage.setAlarm(Date.now());
   }
 
-  private sourceEmbedder(): Embedder | null {
-    if (this.env.SOURCE_EMBEDDINGS !== SourceEmbeddingSwitch.On) return null;
+  protected sourceEmbedder(): Embedder {
     return workersAiEmbedder({ ai: this.env.AI });
   }
 
   async alarm(): Promise<void> {
-    const embedder = this.sourceEmbedder();
-    const embeddedCount =
-      embedder === null
-        ? 0
-        : await backfillSourceVectors({
-            database: createDurableDatabase({ storage: this.ctx.storage }),
-            embedder,
-          });
+    const embeddedCount = await backfillSourceVectors({
+      database: createDurableDatabase({ storage: this.ctx.storage }),
+      embedder: this.sourceEmbedder(),
+    });
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     const wake = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM ? new Date().toISOString() : nextWake;

@@ -4,10 +4,12 @@ import {
   PDF_MIME,
   type ExtractedText,
   type ExtractionInput,
+  type Embedder,
   type MediaTextExtractor,
   type SqlParameter,
 } from '@akasha/core';
 import index from '../src/index';
+import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { BrainStore as ProductionBrainStore, type MediaAlarmDependencies } from '../src/brain-store';
 import { createDurableDatabase } from '../src/durable-sql-database';
 
@@ -29,6 +31,10 @@ const markerExtractor: MediaTextExtractor = {
 export class BrainStore extends ProductionBrainStore {
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
     return { extractor: markerExtractor, port: this.preparationPort() };
+  }
+
+  protected sourceEmbedder(): Embedder {
+    return HASHING_EMBEDDER;
   }
 
   rows({ sql, params }: { sql: string; params: SqlParameter[] }): Promise<Record<string, unknown>[]> {
