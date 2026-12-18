@@ -2,6 +2,7 @@ import { MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
+import type { ProgressState } from './progress';
 import { SERVER_URL, TOKEN } from './fake-server';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
@@ -30,6 +31,7 @@ const HELD_ITEM: FakeExtractionItem = {
   hold: { currentBox: 'career', floor: 'intimate', suggestedBox: 'work-intimate' },
 };
 const PAGED_HELD_COUNT = 60;
+const EXTRACTION_PAGE_SIZE = 50;
 
 describe('akasha extraction', () => {
   it('prints the counts per status and the items that need action', async () => {
@@ -71,6 +73,44 @@ describe('akasha extraction', () => {
     expect(report.items).toHaveLength(PAGED_HELD_COUNT);
     expect(report.counts.held).toBe(PAGED_HELD_COUNT);
     expect(server.calls.filter((call) => call.name === Tool.ExtractionStatus)).toHaveLength(2);
+  });
+
+  it('reports the items read against the total while it pages', async () => {
+    const heldItems = Array.from({ length: PAGED_HELD_COUNT }, (_, index) => ({
+      ...HELD_ITEM,
+      sourceId: `source-held-${index}`,
+      sha256: String(index).padStart(64, '0'),
+    }));
+    const server = createFakeImportServer({ extractionItems: heldItems });
+    const states: ProgressState[] = [];
+    await runExtractionStatus({
+      session: SESSION,
+      fetcher: server.fetcher,
+      progress: {
+        update: (state) => {
+          states.push(state);
+        },
+      },
+    });
+    expect(states.map(({ done, total }) => ({ done, total }))).toEqual([
+      { done: EXTRACTION_PAGE_SIZE, total: PAGED_HELD_COUNT },
+      { done: PAGED_HELD_COUNT, total: PAGED_HELD_COUNT },
+    ]);
+  });
+
+  it('reports how many jobs the retry queued', async () => {
+    const server = createFakeImportServer({ extractionItems: EXTRACTION_ITEMS });
+    const states: ProgressState[] = [];
+    await runExtractionRetryFailed({
+      session: SESSION,
+      fetcher: server.fetcher,
+      progress: {
+        update: (state) => {
+          states.push(state);
+        },
+      },
+    });
+    expect(states.map(({ done, total }) => ({ done, total }))).toEqual([{ done: 1, total: 1 }]);
   });
 
   it('counts and lists the sources whose full text still waits for its attachment', async () => {
