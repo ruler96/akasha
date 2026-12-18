@@ -2,7 +2,17 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, EntityKind, ExportRecordKind, MediaType, RESTORE_BATCH_MAX_RECORDS, Sensitivity, Tool } from '@akasha/core';
+import {
+  Domain,
+  EntityKind,
+  ExportRecordKind,
+  MediaPreparationStatus,
+  MediaRenderer,
+  MediaType,
+  RESTORE_BATCH_MAX_RECORDS,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EXPORT_STATE_FILE } from './constants';
 import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
@@ -17,6 +27,8 @@ const FILE_PERMISSIONS = 0o600;
 const ENTITY_COUNT = RESTORE_BATCH_MAX_RECORDS + 5;
 const MEDIA_BYTES = Buffer.from('bytes of a scanned receipt');
 const MEDIA_SHA = createHash('sha256').update(MEDIA_BYTES).digest('hex');
+const RENDITION_SHA = 'b'.repeat(64);
+const TIMESTAMP = '2026-01-01T00:00:00.000Z';
 const SOURCE_ID = 'source-roadmap-0001';
 const SCOPE = { domain: Domain.Work, sensitivity: Sensitivity.Personal, boxId: 1 };
 
@@ -102,6 +114,26 @@ describe('akasha import --from-export', () => {
       [RECORDS.length - RESTORE_BATCH_MAX_RECORDS, true],
     ]);
     expect(server.restoreBatches.flatMap((batch) => batch.records)).toEqual([BOX, SOURCE, ...ENTITIES, MEDIA]);
+  });
+
+  it('restores the media preparations and renditions an export carries', async () => {
+    const preparation = {
+      record: ExportRecordKind.MediaPreparation,
+      originalSha256: MEDIA_SHA,
+      status: MediaPreparationStatus.Done,
+      attempts: 1,
+      uploadedBytes: 0,
+      nextAttemptAt: TIMESTAMP,
+      lastError: null,
+      renderedBy: MediaRenderer.Server,
+      updatedAt: TIMESTAMP,
+    };
+    const rendition = { record: ExportRecordKind.MediaRendition, originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA };
+    await writeExport({ records: [...RECORDS, preparation, rendition], withMedia: true });
+    const server = createFakeImportServer({});
+    const report = await executeRestore({ server });
+    expect(report).toMatchObject({ records: RECORDS.length + 2, restored: RECORDS.length + 2 });
+    expect(server.restoreBatches.flatMap((batch) => batch.records)).toEqual(expect.arrayContaining([preparation, rendition]));
   });
 
   it('puts entities before the evidence that points at them, whatever the export order', async () => {

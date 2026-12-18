@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind } from '@akasha/core';
+import { ExportRecordKind, MediaPreparationStatus, MediaRenderer } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Command, EnvironmentVariable, ExportFileName } from './constants';
 import { parseCommandLine, runExport } from './export-command';
@@ -108,6 +108,33 @@ describe('akasha export', () => {
     await exportBrain();
     const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
     expect(rawLines.map((line) => JSON.parse(line))).toEqual(FAKE_RECORDS);
+  });
+
+  it('exports the media preparation and rendition kinds the server sends, losslessly', async () => {
+    const originalSha256 = 'a'.repeat(64);
+    const preparation = {
+      record: ExportRecordKind.MediaPreparation,
+      originalSha256,
+      status: MediaPreparationStatus.Done,
+      attempts: 1,
+      uploadedBytes: 0,
+      nextAttemptAt: '2026-12-18T09:00:00.000Z',
+      lastError: null,
+      renderedBy: MediaRenderer.Server,
+      updatedAt: '2026-12-18T09:00:00.000Z',
+    };
+    const rendition = { record: ExportRecordKind.MediaRendition, originalSha256, renditionSha256: 'b'.repeat(64) };
+    const records = [...FAKE_RECORDS, preparation, rendition];
+    const manifest = await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({ records }).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+    });
+    const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
+    expect(rawLines.map((line) => JSON.parse(line))).toEqual(records);
+    expect(manifest.counts).toMatchObject({ [ExportRecordKind.MediaPreparation]: 1, [ExportRecordKind.MediaRendition]: 1 });
   });
 
   it('pages through the server with the bearer token and the cursor it was given', async () => {
