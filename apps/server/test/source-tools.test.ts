@@ -6,6 +6,7 @@ import {
   Sensitivity,
   Tool,
   type SearchOutcome,
+  type SearchOutcomeWithPassages,
   type SourcePage,
   type SourcePassages,
   type SourceReading,
@@ -351,6 +352,14 @@ describe('search grouped by source', () => {
       await callTool({ token, name: Tool.ReadSource, args: { sourceId: careerId, offset: firstPosition, limit: 7 } }),
     ) as SourcePage;
     expect(page.text).toBe('Pending');
+  });
+
+  it('carries the matching passages of the first sources in the same call', async () => {
+    const { careerId } = await seedBoxes();
+    const token = await ownerToken();
+    const outcome = toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['pending'] } })) as SearchOutcomeWithPassages;
+    const source = outcome.sources.find((candidate) => candidate.sourceId === careerId);
+    expect(source?.passages?.passages.map((passage) => passage.text).join('')).toContain('Pending: send');
   });
 
   it('finds a source by title and marks the fallback strategy', async () => {

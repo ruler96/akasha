@@ -7,6 +7,7 @@ import {
   SearchKind,
   SearchStrategy,
   searchSources,
+  searchWithPassages,
   segmentsOf,
   type GrantScope,
   type SearchOutcome,
@@ -225,5 +226,26 @@ describe('search with every term inside one passage', () => {
     const titles = await search({ terms: ['vendor', 'renewal'], kind: SearchKind.Title });
     expect(single.strategy).not.toBe(SearchStrategy.PassageTerms);
     expect(titles.strategy).not.toBe(SearchStrategy.PassageTerms);
+  });
+});
+
+describe('search with the passages of its first sources', () => {
+  it('attaches the matching passages to the first two sources only', async () => {
+    await seedSource({ sourceId: 'source-first', title: 'first', text: 'Kickoff notes\nThe vendor renewal was signed' });
+    await seedSource({ sourceId: 'source-second', title: 'second', text: 'The vendor asked for a call' });
+    await seedSource({ sourceId: 'source-third', title: 'third', text: 'A vendor reminder' });
+    const outcome = await search({ terms: ['vendor'] });
+    const withPassages = await searchWithPassages({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      terms: ['vendor'],
+      outcome,
+    });
+    expect(withPassages.strategy).toBe(outcome.strategy);
+    expect(withPassages.sources.map((source) => source.sourceId)).toEqual(outcome.sources.map((source) => source.sourceId));
+    expect(withPassages.sources.map((source) => source.passages === null)).toEqual(outcome.sources.map((_, index) => index >= 2));
+    const first = withPassages.sources.find((source) => source.sourceId === 'source-first');
+    expect(first?.passages?.matchCount).toBe(1);
+    expect(first?.passages?.passages.map((passage) => passage.text).join('')).toContain('The vendor renewal was signed');
   });
 });
