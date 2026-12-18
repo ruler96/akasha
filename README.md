@@ -23,6 +23,24 @@
 
 </p>
 
+## 📊 Benchmarks at a glance
+
+| Benchmark | akasha | Raw files + `grep` | [ai-memory](https://github.com/akitaonrails/ai-memory) |
+|---|---|---|---|
+| Recall, 60 questions on a real archive (max 120) | **109** | 107 | 102 |
+| Recall, 20 held-out questions (max 40) | 31 | **34** | 33 |
+| Hallucinations in 80 answers | **2** | 4 | 3 |
+| Questions from restricted boxes (mean, max 2) | **1.87** | 1.74 | 1.61 |
+| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 | 13 / 13 |
+
+| Classifier, 26 labelled items in Portuguese | Dangerous errors | US$ per 1k |
+|---|---|---|
+| akasha rules + Jev verifier | **0** | **0.04** |
+| Best hosted LLM (GLM 5.3 Flash) | **0** | 0.12 |
+| Claude Haiku 5.5 | 3 | 0.37 |
+
+One blind judge, three arms, the same corpus and model (Claude Sonnet). Judge variance is about ±2 points, so the recall rows are parity with the raw archive. Details: [recall](docs/recall-benchmark.md) · [classifier](docs/benchmarks.md).
+
 ## 🌌 Why "akasha"
 
 In Sanskrit, **ākāśa** is the fifth element: the sky, the space between things, the one element that holds all the others. Later traditions imagined the **Akashic records**, a memory woven into the fabric of the cosmos, where every thought, word and feeling that ever happened is kept, and nothing is lost.
@@ -105,17 +123,20 @@ Ready-to-paste instructions for a Claude Project and a Grok routine: [connect yo
 
 ### 🧠 Recall on a real archive
 
-We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 80 questions about that person's life. One AI read the raw files with `grep`. The other used only akasha. A blind judge scored both, with a maximum of 2 points per question.
+We migrated one person's real archive into akasha with the product's own import: 920 sources, 833 media files, 0 missing, and a lossless round trip. Then we asked 80 questions about that person's life. One AI read the raw files with `grep`. One used only akasha. One used [ai-memory](https://github.com/akitaonrails/ai-memory) loaded with the same texts, set up the way its README recommends. A blind judge saw the three answers under shuffled labels and scored each from 0 to 2.
 
-| | Raw files + grep | akasha |
-|---|---|---|
-| Score, 60 questions | 110 / 120 | **111 / 120** |
-| Score, 20 held-out questions | 33 / 40 | 32 / 40 |
-| Hallucinations (80 answers) | 5 | **0** |
-| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 |
-| Questions from restricted boxes (mean) | 1.77 | **1.87** |
+| | Raw files + grep | ai-memory | akasha |
+|---|---|---|---|
+| Score, 60 questions | 107 / 120 | 102 / 120 | **109 / 120** |
+| Score, 20 held-out questions | **34 / 40** | 33 / 40 | 31 / 40 |
+| Hallucinations (80 answers) | 4 | 3 | **2** |
+| People and relationships (mean) | 1.8 | 1.6 | **1.9** |
+| Change over time (mean) | **1.7** | 1.5 | **1.7** |
+| Synthesis across files (mean) | **1.7** | 1.5 | **1.7** |
+| Questions from restricted boxes (mean) | 1.74 | 1.61 | **1.87** |
+| Trap questions answered "not in memory" | 13 / 13 | 13 / 13 | 13 / 13 |
 
-akasha matches a full local copy of the archive and invents nothing. It also answers from any MCP client, with boxes, roles and passkey-locked restricted areas. We got here by tracing every call and classifying every miss. Most misses were reading, not search. Query-guided reading took akasha from 106 to 111. [Method, history and caveats](docs/recall-benchmark.md).
+akasha matches a full local copy of the archive, leads on people and on restricted boxes, and answers from any MCP client, with boxes, roles and passkey-locked restricted areas. The held-out set is where it still trails, mostly on reading: the agent opens fewer sources than the question needs. We got here by tracing every call and classifying every miss. Query-guided reading took akasha from 106 to 111 against the same judge. [Method, history and caveats](docs/recall-benchmark.md).
 
 ### 🏷️ Classifier
 
