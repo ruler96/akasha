@@ -3,6 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-01-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
+[dev]
+enable_containers = false
+
 [vars]
 PUBLIC_ORIGIN = "http://localhost:8787"
 JEV_LANGUAGE = "pt-BR"
@@ -30,9 +33,23 @@ binding = "AI"
 name = "BRAIN"
 class_name = "BrainStore"
 
+[[durable_objects.bindings]]
+name = "MEDIA_PREPARER"
+class_name = "MediaPreparationContainer"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["BrainStore"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["MediaPreparationContainer"]
+
+[[containers]]
+class_name = "MediaPreparationContainer"
+image = "../media-container/Dockerfile"
+instance_type = "standard-1"
+max_instances = 10
 
 [[ratelimits]]
 name = "INVITE_LIMITER"
@@ -91,9 +108,23 @@ binding = "AI"
 name = "BRAIN"
 class_name = "BrainStore"
 
+[[env.production.durable_objects.bindings]]
+name = "MEDIA_PREPARER"
+class_name = "MediaPreparationContainer"
+
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["BrainStore"]
+
+[[env.production.migrations]]
+tag = "v2"
+new_sqlite_classes = ["MediaPreparationContainer"]
+
+[[env.production.containers]]
+class_name = "MediaPreparationContainer"
+image = "../media-container/Dockerfile"
+instance_type = "standard-1"
+max_instances = 10
 
 [[env.production.ratelimits]]
 name = "INVITE_LIMITER"

@@ -85,6 +85,8 @@ describe('brain schema inside the Durable Object', () => {
 const VERSION_BEFORE_BOXES = 2;
 const VERSION_WITH_BOXES = 3;
 const PREVIOUS_SHAPE_TABLES = [
+  'media_renditions',
+  'media_preparations',
   'media_jobs',
   'source_media',
   'media',
@@ -260,6 +262,8 @@ describe('migrating a brain of the previous version to boxes', () => {
         [
           ...RESTORE_TABLES.map((table) => `DROP TABLE ${table}`),
           'DROP INDEX sources_by_external_reference',
+          'DROP TABLE media_renditions',
+          'DROP TABLE media_preparations',
           'DROP TABLE media_jobs',
           'DROP TABLE source_media',
           'DROP TABLE media',

@@ -11,10 +11,14 @@ import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
 import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
+import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
+import { containerPreparationPort } from './media-preparation-adapter';
+import type { MediaPreparationPort } from './media-preparation-port';
+import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { verifierKeyOf } from './verifier-key';
@@ -49,9 +53,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   async runMediaExtractionSlice({
     extractor,
     verify = this.jevVerifier(),
+    port = this.preparationPort(),
   }: {
     extractor: MediaTextExtractor;
     verify?: MediaVerifier;
+    port?: MediaPreparationPort | null;
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
@@ -60,7 +66,22 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       extractor,
       readMedia: readMediaOf({ bucket: this.env.MEDIA, ownerId }),
       verify,
+      preparation:
+        port === null
+          ? null
+          : {
+              port,
+              ownerId,
+              readRange: readMediaRangeOf({ bucket: this.env.MEDIA, ownerId }),
+              writeMedia: writeMediaOf({ bucket: this.env.MEDIA, ownerId }),
+            },
     });
+  }
+
+  private preparationPort(): MediaPreparationPort | null {
+    const namespace = this.env.MEDIA_PREPARER;
+    if (namespace === undefined) return null;
+    return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
   }
 
   private jevVerifier(): MediaVerifier {
@@ -100,6 +121,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             connection,
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
+            preparesMedia: this.env.MEDIA_PREPARER !== undefined,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

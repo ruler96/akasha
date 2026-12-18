@@ -12,7 +12,11 @@ import {
   nextUtcMidnightOf,
   QuotaExhaustedError,
   rescheduleMediaJobStatement,
+  isPreparationNeeded,
+  mediaPreparationStatement,
   MEDIA_MISSING_TEXT_REASON,
+  PDF_MIME,
+  queueMediaPreparationStatement,
   mediaJobStatusOf,
   mediaKindOf,
   MediaJobStatus,
@@ -23,17 +27,15 @@ import {
   type DueMediaJob,
   type ExtractedText,
   type JevDecision,
+  type MediaPreparationRow,
   type MediaTextExtractor,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
-import {
-  MEDIA_ERROR_REASON_MAX_LENGTH,
-  MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS,
-  MEDIA_MISSING_OBJECT_REASON,
-  MEDIA_SOURCE_MISSING_REASON,
-} from './constants';
+import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
+import { reasonOf } from './media-error-reason';
 import { mediaKeyOf } from './media-key';
+import { runPreparation, type PreparationEnvironment } from './media-preparation-runner';
 import { nowInstant } from './time';
 
 export type ReadMedia = ({ sha256 }: { sha256: string }) => Promise<ArrayBuffer | null>;
@@ -46,11 +48,6 @@ export function readMediaOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: st
     if (object === null) return null;
     return object.arrayBuffer();
   };
-}
-
-function reasonOf({ error }: { error: unknown }): string {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.slice(0, MEDIA_ERROR_REASON_MAX_LENGTH);
 }
 
 async function finishJob({
@@ -86,13 +83,20 @@ async function completeJob({
   job,
   extracted,
   verify,
+  isPreparationAvailable,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   extracted: ExtractedText;
   verify: MediaVerifier;
+  isPreparationAvailable: boolean;
 }): Promise<void> {
   const attempts = job.attempts + 1;
+  const isScannedPdf = extracted.outcome === ExtractionOutcome.NoText && job.mime.toLowerCase() === PDF_MIME;
+  if (isScannedPdf && isPreparationAvailable) {
+    await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: nowInstant() }));
+    return;
+  }
   if (extracted.outcome === ExtractionOutcome.NoText) {
     await finishJob({
       database,
@@ -193,13 +197,22 @@ async function runJob({
   extractor,
   readMedia,
   verify,
+  preparation,
+  deadline,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
+  preparation: PreparationEnvironment | null;
+  deadline: number;
 }): Promise<void> {
+  const prepared = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: job.sha256 }));
+  if (prepared !== null || isPreparationNeeded({ mime: job.mime, size: job.size })) {
+    await runPreparation({ database, environment: preparation, original: job, deadline });
+    return;
+  }
   const status = mediaJobStatusOf({ mime: job.mime, size: job.size });
   if (status !== MediaJobStatus.Pending) {
     await finishJob({ database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
@@ -220,7 +233,7 @@ async function runJob({
   const kind = mediaKindOf({ mime: job.mime });
   try {
     const extracted = await extractor.extract({ bytes, mime: job.mime, kind, name: job.sha256 });
-    await completeJob({ database, job, extracted, verify });
+    await completeJob({ database, job, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
     await failJob({ database, job, error });
   }
@@ -232,18 +245,21 @@ export async function runExtractionSlice({
   extractor,
   readMedia,
   verify,
+  preparation,
 }: {
   database: SqlDatabase;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
+  preparation: PreparationEnvironment | null;
 }): Promise<string | null> {
   const startedAt = Date.now();
+  const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
-    if (Date.now() - startedAt >= MEDIA_EXTRACTION_SLICE_MILLISECONDS) return;
+    if (Date.now() >= deadline) return;
     const [job] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
     if (job === undefined) return;
-    await runJob({ database, job, extractor, readMedia, verify });
+    await runJob({ database, job, extractor, readMedia, verify, preparation, deadline });
     return drain();
   }
   await drain();

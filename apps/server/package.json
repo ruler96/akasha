@@ -10,7 +10,7 @@
     "invite": "tsx scripts/invite.ts",
     "token:local": "tsx scripts/token-local.ts",
     "migrate:remote": "wrangler d1 migrations apply DIRECTORY --remote --env production",
-    "deploy:production": "wrangler deploy --env production"
+    "deploy:production": "pnpm --filter @akasha/media-container build && wrangler deploy --env production"
   },
   "dependencies": {
     "@akasha/core": "workspace:*",

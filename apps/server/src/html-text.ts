@@ -1,0 +1,69 @@
+import {
+  HTML_BLOCK_SELECTOR,
+  HTML_BREAK_SELECTOR,
+  HTML_DECIMAL_RADIX,
+  HTML_ELEMENT_SELECTOR,
+  HTML_ENTITY_PATTERN,
+  HTML_HEX_RADIX,
+  HTML_INLINE_WHITESPACE_PATTERN,
+  HTML_LINE_BREAKS_PATTERN,
+  HTML_NAMED_ENTITIES,
+  HTML_SKIPPED_SELECTOR,
+} from './constants';
+
+const LINE_BREAK = '\n';
+
+function decodedEntitiesOf({ text }: { text: string }): string {
+  return text.replace(HTML_ENTITY_PATTERN, (entity, decimal?: string, hexadecimal?: string, name?: string) => {
+    if (decimal !== undefined) return String.fromCodePoint(Number.parseInt(decimal, HTML_DECIMAL_RADIX));
+    if (hexadecimal !== undefined) return String.fromCodePoint(Number.parseInt(hexadecimal, HTML_HEX_RADIX));
+    if (name === undefined) return entity;
+    const named = HTML_NAMED_ENTITIES[name.toLowerCase()];
+    if (named === undefined) return entity;
+    return named;
+  });
+}
+
+function tidyOf({ text }: { text: string }): string {
+  return text
+    .split(LINE_BREAK)
+    .map((line) => line.replace(HTML_INLINE_WHITESPACE_PATTERN, ' ').trim())
+    .join(LINE_BREAK)
+    .replace(HTML_LINE_BREAKS_PATTERN, LINE_BREAK)
+    .trim();
+}
+
+export async function htmlTextOf({ bytes }: { bytes: ArrayBuffer }): Promise<string> {
+  const pieces: string[] = [];
+  const skipped = { depth: 0 };
+  await new HTMLRewriter()
+    .on(HTML_SKIPPED_SELECTOR, {
+      element(element) {
+        skipped.depth += 1;
+        element.onEndTag(() => {
+          skipped.depth -= 1;
+        });
+      },
+    })
+    .on(HTML_BLOCK_SELECTOR, {
+      element(element) {
+        pieces.push(LINE_BREAK);
+        element.onEndTag(() => {
+          pieces.push(LINE_BREAK);
+        });
+      },
+    })
+    .on(HTML_BREAK_SELECTOR, {
+      element() {
+        pieces.push(LINE_BREAK);
+      },
+    })
+    .on(HTML_ELEMENT_SELECTOR, {
+      text(chunk) {
+        if (skipped.depth === 0) pieces.push(chunk.text);
+      },
+    })
+    .transform(new Response(bytes))
+    .arrayBuffer();
+  return tidyOf({ text: decodedEntitiesOf({ text: pieces.join('') }) });
+}
