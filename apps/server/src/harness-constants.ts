@@ -7,3 +7,5 @@ export const PROMPT_TOPIC_MAX_LENGTH = 200;
 export const MARKDOWN_MIME_TYPE = 'text/markdown';
 export const JSON_MIME_TYPE = 'application/json';
 export const PROMPT_USER_ROLE = 'user';
+export const ENRICHMENT_HINT_MAX_COUNT = 3;
+export const BRIEF_SOURCES_PER_BOX = 3;

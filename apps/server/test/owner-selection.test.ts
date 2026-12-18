@@ -221,3 +221,27 @@ describe('the approval page of an owner connection asking for all boxes', () => 
     expect(page).not.toContain('non-restricted');
   });
 });
+
+describe('the box question of an owner and of every other role', () => {
+  it('needs the passkey once to move an owner connection from unanswered to all', async () => {
+    const token = await ownerToken();
+    const response = await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } });
+    expect((toolContent(response) as { state: string }).state).toBe(APPROVAL_REQUIRED);
+    const { approval_url: approvalUrl } = toolContent(response) as { approval_url: string };
+    expect((await approve({ id: approvalUrl.slice(approvalUrl.lastIndexOf('/') + 1), owner: primaryOwner() })).status).toBe(200);
+    expect((toolContent(await callTool({ token, name: Tool.ConnectionSetup, args: {} })) as { state: string }).state).toBe('all');
+    const again = await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } });
+    expect((toolContent(again) as { state: string }).state).toBe('all');
+  });
+
+  it('names every box, restricted included, as option one for the owner only', async () => {
+    const owner = toolContent(await callTool({ token: await ownerToken(), name: Tool.ConnectionSetup, args: {} })) as {
+      allBoxesOption: string;
+    };
+    expect(owner.allBoxesOption).toBe('every box, including restricted (asks for your passkey once)');
+    const mentor = toolContent(
+      await callTool({ token: (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token, name: Tool.ConnectionSetup, args: {} }),
+    ) as { allBoxesOption: string };
+    expect(mentor.allBoxesOption).toBe('every non-restricted box this role allows');
+  });
+});
