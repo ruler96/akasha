@@ -454,6 +454,26 @@ describe('server media preparation', () => {
     expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
   });
 
+  it('moves a job in flight to the replacement container when the binding is cut over, and finishes it there', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('cut over clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'cut-over', media: [video] });
+    const previous = fakeContainer({ renditions: [FRAME], script: [runningStatus()] });
+    await runSlice({ owner, port: previous.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: previous.port });
+    const replacement = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: replacement.port });
+    expect(replacement.uploads).toEqual([{ offset: 0, length: 'cut over clip'.length }]);
+    expect(replacement.starts).toHaveLength(1);
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Running });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: replacement.port });
+    expect(previous.starts).toHaveLength(1);
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+  });
+
   it('queues the preparation of a PDF without a text layer instead of failing it, and fails it as before without the binding', async () => {
     const { owner, token } = await setupOwner();
     const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned pdf') });

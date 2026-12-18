@@ -16,7 +16,7 @@ type WranglerEnvironment = {
   r2_buckets: (Binding & { bucket_name: string })[];
   durable_objects: { bindings: { name: string; class_name: string }[] };
   migrations: { tag: string; new_sqlite_classes?: string[] }[];
-  containers: { class_name: string; image: string; instance_type: string; max_instances: number }[];
+  containers: { class_name: string; scheduling_policy: string; images: { base: { dockerfile: string } } }[];
   ratelimits: { name: string; simple: { limit: number; period: number } }[];
   ai?: Binding;
 };
@@ -38,11 +38,10 @@ function bindingContractOf({ environment, directoryUrl }: { environment: Wrangle
     r2Buckets: environment.r2_buckets.map(({ binding, bucket_name }) => ({ binding, bucketName: bucket_name })),
     durableObjectBindings: environment.durable_objects.bindings,
     migrations: environment.migrations,
-    containers: environment.containers.map(({ class_name, image, instance_type, max_instances }) => ({
+    containers: environment.containers.map(({ class_name, scheduling_policy, images }) => ({
       className: class_name,
-      imagePath: new URL(image, directoryUrl).pathname,
-      instanceType: instance_type,
-      maxInstances: max_instances,
+      schedulingPolicy: scheduling_policy,
+      imagePath: new URL(images.base.dockerfile, directoryUrl).pathname,
     })),
     rateLimits: environment.ratelimits.map(({ name, simple }) => ({ name, simple })),
   };
@@ -70,6 +69,17 @@ describe('wrangler configs', () => {
     expect(bindingContractOf({ environment: testCopy, directoryUrl: serverDirectoryUrl })).toEqual(
       bindingContractOf({ environment: local, directoryUrl: serverDirectoryUrl }),
     );
+  });
+
+  it('run the media preparer on the durable object scheduling policy, with no default policy container left', () => {
+    expect(production.durable_objects.bindings).toContainEqual({ name: 'MEDIA_PREPARER', class_name: 'MediaPreparationDurableContainer' });
+    expect(production.containers).toEqual([
+      {
+        class_name: 'MediaPreparationDurableContainer',
+        scheduling_policy: 'durable_object',
+        images: { base: { dockerfile: '../media-container/Dockerfile' } },
+      },
+    ]);
   });
 
   it('bind the ai model only in production and local, never in the test and e2e copies', () => {
