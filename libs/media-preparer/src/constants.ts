@@ -59,6 +59,7 @@ export const KEYFRAME_QUALITY = 4;
 export const SPEECH_NAME_PREFIX = 'speech-';
 export const FFPROBE_FLAGS = ['-v', 'error'];
 export const DURATION_PROBE_ENTRY = 'format=duration';
+export const VIDEO_DURATION_PROBE_ENTRY = 'stream=duration';
 export const STREAM_PROBE_ENTRY = 'stream=index';
 export const CSV_VALUE_ONLY = 'csv=p=0';
 export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
