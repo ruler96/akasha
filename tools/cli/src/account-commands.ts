@@ -1,4 +1,4 @@
-import { runCommand } from './command-runner';
+import { runCommand } from '@akasha/media-preparer';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { withRateLimitRetry } from './retry-fetcher';

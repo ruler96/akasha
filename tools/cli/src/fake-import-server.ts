@@ -15,9 +15,10 @@ export type FakeImportServer = {
   media: Map<string, { mime: string; size: number; authorization: string | null }>;
   partUploads: number[];
   linked: Map<string, Set<string>>;
+  attachments: FakeAttachment[];
 };
 
-type FakeAttachment = { externalReference: string; sha256s: string[] };
+type FakeAttachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
 export type FakeExtractionItem = { sourceId: string; sha256: string; mime: string; status: string; reason: string | null };
 
@@ -47,6 +48,7 @@ export function createFakeImportServer({
   failPartNumberOnce = null,
   delayMilliseconds = 0,
   extractionItems = [],
+  preparesMedia = false,
 }: {
   expireAfterBatches?: number | null;
   existingBoxes?: Record<string, unknown>[];
@@ -55,6 +57,7 @@ export function createFakeImportServer({
   failPartNumberOnce?: number | null;
   delayMilliseconds?: number;
   extractionItems?: FakeExtractionItem[];
+  preparesMedia?: boolean;
 }): FakeImportServer {
   let answered = 0;
   let pendingFailure = failPartNumberOnce;
@@ -67,18 +70,20 @@ export function createFakeImportServer({
   const boxes: FakeImportServer['boxes'] = new Map(existingBoxes.map((box) => [String(box.slug), box]));
   const itemBoxes: FakeImportServer['itemBoxes'] = new Map();
   const linked: FakeImportServer['linked'] = new Map();
+  const attachments: FakeImportServer['attachments'] = [];
 
   function attachmentResult({ attachment }: { attachment: FakeAttachment }): Record<string, unknown> {
     const base = { externalReference: attachment.externalReference, sourceId: null, reason: null };
-    const isMediaMissing = attachment.sha256s.some((sha256) => !media.has(sha256));
+    const linkedShas = attachment.renditionOf === undefined ? attachment.sha256s : [attachment.renditionOf, ...attachment.sha256s];
+    const isMediaMissing = linkedShas.some((sha256) => !media.has(sha256));
     if (isMediaMissing) return { ...base, outcome: AttachOutcome.Error, reason: 'media is not registered' };
     if (!references.has(attachment.externalReference)) {
       return { ...base, outcome: AttachOutcome.Error, reason: 'no live source with this reference' };
     }
     const knownShas = linked.get(attachment.externalReference);
     const known = knownShas === undefined ? new Set<string>() : knownShas;
-    const isAlreadyLinked = attachment.sha256s.every((sha256) => known.has(sha256));
-    linked.set(attachment.externalReference, new Set([...known, ...attachment.sha256s]));
+    const isAlreadyLinked = linkedShas.every((sha256) => known.has(sha256));
+    linked.set(attachment.externalReference, new Set([...known, ...linkedShas]));
     const sourceId = `source-${attachment.externalReference}`;
     if (isAlreadyLinked) return { ...base, sourceId, outcome: AttachOutcome.Unchanged };
     return { ...base, sourceId, outcome: AttachOutcome.Attached };
@@ -159,8 +164,9 @@ export function createFakeImportServer({
       return importItems({ items });
     }
     if (name === Tool.AttachMedia) {
-      const attachments = (toolArguments.attachments as FakeAttachment[]).map((attachment) => attachmentResult({ attachment }));
-      return answer({ payload: { results: attachments } });
+      const received = toolArguments.attachments as FakeAttachment[];
+      attachments.push(...received);
+      return answer({ payload: { results: received.map((attachment) => attachmentResult({ attachment })) } });
     }
     if (name === Tool.ExtractionStatus) {
       const countOf = (status: string): number => extractionItems.filter((item) => item.status === status).length;
@@ -171,7 +177,7 @@ export function createFakeImportServer({
         unsupported: countOf('unsupported'),
         too_large: countOf('too_large'),
       };
-      return answer({ payload: { counts, items: extractionItems } });
+      return answer({ payload: { counts, items: extractionItems, preparesMedia } });
     }
     if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
     if (name === Tool.CreateBox) {
@@ -186,5 +192,5 @@ export function createFakeImportServer({
     }
     return answer({ payload: `Unknown tool ${name}`, isError: true });
   };
-  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media, partUploads, linked };
+  return { fetcher, calls, boxes, itemBoxes, references, restoreBatches, media, partUploads, linked, attachments };
 }

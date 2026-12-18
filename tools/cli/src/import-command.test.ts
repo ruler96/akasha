@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportRecordKind, IMPORT_BATCH_MAX_ITEMS, Tool, TEXT_MAX_LENGTH } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, EXPORT_STATE_FILE, MediaMime, OVERSIZED_TEXT_POINTER_PREFIX, STATE_FILE_SUFFIX } from './constants';
+import { MediaMime } from '@akasha/media-preparer';
+import { Command, EXPORT_STATE_FILE, OVERSIZED_TEXT_POINTER_PREFIX, STATE_FILE_SUFFIX } from './constants';
 import { runExport } from './export-command';
 import { createFakeImportServer, FLOOR_MARKER, REJECTED_MARKER, SUGGESTED_BOX, type FakeImportServer } from './fake-import-server';
 import { createFakeMediaPreparer, type FakeRendition } from './fake-media-preparer';
@@ -12,6 +13,7 @@ import { createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server
 import {
   ImportSourceKind,
   parseImportCommandLine,
+  preparerOf,
   planImport,
   prepareImport,
   runImport,
@@ -23,7 +25,7 @@ import { FloorPolicy } from './import-floor';
 import type { BoxDefinition } from './import-boxes';
 import { withRateLimitRetry } from './retry-fetcher';
 import type { ExportedRecord } from './records';
-import type { MediaPreparer } from './media-preparer';
+import type { MediaPreparer } from '@akasha/media-preparer';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const PERMISSION_MASK = 0o777;
@@ -124,6 +126,11 @@ describe('akasha import command line', () => {
     expect(plan.arguments.path.endsWith('/plan.jsonl')).toBe(true);
     const replay = parseImportCommandLine({ argv: ['import', '--from-export', 'brain'] });
     expect(replay.arguments).toMatchObject({ kind: ImportSourceKind.Export, dryRun: false, maxVerifyUsd: null });
+  });
+
+  it('keeps the server preparing media unless --prepare-locally is passed', () => {
+    expect(parseImportCommandLine({ argv: ['import', '--plan', 'plan.jsonl'] }).arguments.prepareLocally).toBe(false);
+    expect(parseImportCommandLine({ argv: ['import', '--plan', 'plan.jsonl', '--prepare-locally'] }).arguments.prepareLocally).toBe(true);
   });
 
   it('refuses no source, both sources and a cap that is not a number', () => {
@@ -491,5 +498,67 @@ describe('akasha import of oversized text and renditions', () => {
     expect(await executeImport({ server, preparer: speechPreparer(new Map([[pdfSha, pages]])) })).toMatchObject({ attached: 1 });
     expect(server.linked.get('scan:letter')?.size).toBe(PAGE_COUNT + 1);
     expect(server.calls.filter((call) => call.name === Tool.AttachMedia)).toHaveLength(1);
+  });
+});
+
+describe('akasha import with the server preparing media', () => {
+  const VIDEO_BYTES = Buffer.from('a video of a family dinner');
+  const VIDEO_SHA = createHash('sha256').update(VIDEO_BYTES).digest('hex');
+  const SPEECH_BYTES = 'mono speech chunk';
+  const SPEECH_SHA = createHash('sha256').update(SPEECH_BYTES).digest('hex');
+  const VIDEO_REFERENCE = 'family:dinner';
+  const SPEECH_RENDITIONS = new Map([[VIDEO_SHA, [{ mime: MediaMime.Mp3, content: SPEECH_BYTES }]]]);
+
+  beforeEach(async () => {
+    await writeFile(join(workspace, 'clip.mp4'), VIDEO_BYTES);
+    await writePlan({
+      lines: [
+        lineOf({ reference: VIDEO_REFERENCE, text: 'dinner video', extra: { mediaPaths: [{ path: 'clip.mp4', mime: 'video/mp4' }] } }),
+      ],
+    });
+  });
+
+  it('sends the rendition of an original as renditionOf the original hash, in its own attachment', async () => {
+    const server = createFakeImportServer({});
+    const prepared = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    await executeImport({ server, preparer: prepared.preparer });
+    expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [SPEECH_SHA], renditionOf: VIDEO_SHA }]);
+    expect(server.linked.get(VIDEO_REFERENCE)).toEqual(new Set([VIDEO_SHA, SPEECH_SHA]));
+  });
+
+  it('keeps the plain payload, with no renditionOf, for an original that has no renditions', async () => {
+    const server = createFakeImportServer({});
+    await executeImport({ server });
+    expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [VIDEO_SHA] }]);
+    expect(server.attachments[0]).not.toHaveProperty('renditionOf');
+  });
+
+  it('uploads and attaches the originals only when the server prepares media', async () => {
+    const server = createFakeImportServer({ preparesMedia: true });
+    const local = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: false, localPreparer: local.preparer });
+    expect(await executeImport({ server, preparer })).toMatchObject({ attached: 1, renditionFailures: [] });
+    expect(local.calls).toEqual([]);
+    expect([...server.media.keys()]).toEqual([VIDEO_SHA]);
+    expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [VIDEO_SHA] }]);
+  });
+
+  it('prepares locally when --prepare-locally is passed, without asking the server', async () => {
+    const server = createFakeImportServer({ preparesMedia: true });
+    const local = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: true, localPreparer: local.preparer });
+    expect(server.calls.map((call) => call.name)).not.toContain(Tool.ExtractionStatus);
+    await executeImport({ server, preparer });
+    expect(local.calls).toEqual([VIDEO_SHA]);
+    expect(server.media.has(SPEECH_SHA)).toBe(true);
+  });
+
+  it('falls back to preparing locally when the server cannot prepare media', async () => {
+    const server = createFakeImportServer({ preparesMedia: false });
+    const local = createFakeMediaPreparer({ renditions: SPEECH_RENDITIONS });
+    const preparer = await preparerOf({ session: SESSION, fetcher: server.fetcher, prepareLocally: false, localPreparer: local.preparer });
+    await executeImport({ server, preparer });
+    expect(local.calls).toEqual([VIDEO_SHA]);
+    expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [SPEECH_SHA], renditionOf: VIDEO_SHA }]);
   });
 });

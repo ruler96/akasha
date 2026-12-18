@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { CLAUDE_PROGRAM, ClaudeCommand, DEFAULT_URL, MARKETPLACE_NAME, MARKETPLACE_SOURCE, PLUGIN_NAME } from './auth-constants';
-import type { CommandRunner } from './command-runner';
+import type { CommandRunner } from '@akasha/media-preparer';
 import { Command, SETUP_USAGE } from './constants';
 import type { Keychain } from './keychain';
 import { originOfAddress, runLogin } from './login-command';

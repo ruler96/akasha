@@ -13,7 +13,7 @@ import {
   SecurityCommand,
   UNSUPPORTED_PLATFORM_MESSAGE,
 } from './auth-constants';
-import type { CommandRunner } from './command-runner';
+import type { CommandRunner } from '@akasha/media-preparer';
 
 const HEXADECIMAL_ENCODING = 'hex';
 const SUCCESS_STATUS = 0;

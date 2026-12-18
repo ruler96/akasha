@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { MEDIA_SHA256_PATTERN, TEXT_MAX_LENGTH } from '@akasha/core';
 import { z } from 'zod';
-import { INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, MediaMime, OVERSIZED_TEXT_POINTER_PREFIX } from './constants';
+import { MediaMime } from '@akasha/media-preparer';
+import { INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, OVERSIZED_TEXT_POINTER_PREFIX } from './constants';
 import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-client';
 
 export type PreparedItem = {

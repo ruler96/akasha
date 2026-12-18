@@ -1,0 +1,48 @@
+export enum MediaMime {
+  Mp3 = 'audio/mpeg',
+  Png = 'image/png',
+  Jpeg = 'image/jpeg',
+  Pdf = 'application/pdf',
+  Heic = 'image/heic',
+  Heif = 'image/heif',
+  Tiff = 'image/tiff',
+  Text = 'text/plain; charset=utf-8',
+}
+
+export type ImageStep = { maxWidth: number; quality: number };
+
+export const CONVERTIBLE_IMAGE_MIMES: string[] = [MediaMime.Heic, MediaMime.Heif, MediaMime.Tiff];
+export const IMAGE_MIME_PREFIX = 'image/';
+export const IMAGE_STEPS: ImageStep[] = [
+  { maxWidth: 6000, quality: 90 },
+  { maxWidth: 4096, quality: 85 },
+  { maxWidth: 3072, quality: 80 },
+  { maxWidth: 2048, quality: 75 },
+  { maxWidth: 1536, quality: 70 },
+  { maxWidth: 1024, quality: 60 },
+];
+export const PIXEL_WIDTH_PATTERN = /pixelWidth:\s*(\d+)/;
+export const SPEECH_CHUNK_SECONDS = 10 * 60;
+export const SPEECH_SAMPLE_RATE = 16_000;
+export const SPEECH_BITRATE = '32k';
+export const SPEECH_CHANNELS = 1;
+export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
+export const VIDEO_MIME_PREFIX = 'video/';
+export const AUDIO_MIME_PREFIX = 'audio/';
+export const PDF_RENDER_DPI = 150;
+export const PDF_TEXT_PROBE_PAGES = 3;
+export const PDF_PAGE_NAME_PREFIX = 'page';
+export const JPEG_NAME = 'converted.jpg';
+export const KEYFRAME_INTERVAL_SECONDS = 30;
+export const KEYFRAME_MAX_COUNT = 40;
+export const KEYFRAME_MAX_WIDTH = 1280;
+export const KEYFRAME_NAME_PREFIX = 'frame';
+export const KEYFRAME_NAME_DIGITS = 3;
+export const KEYFRAME_QUALITY = 4;
+export const SPEECH_NAME_PREFIX = 'speech-';
+export const FFPROBE_FLAGS = ['-v', 'error'];
+export const DURATION_PROBE_ENTRY = 'format=duration';
+export const AUDIO_PROBE_ENTRY = 'stream=index';
+export const CSV_VALUE_ONLY = 'csv=p=0';
+export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
+export const SUCCESS_STATUS = 0;
