@@ -35,6 +35,11 @@ export enum SearchStrategy {
   AnyTermPrefix = 'any_term_prefix',
 }
 
+export enum VectorLegStatus {
+  Available = 'available',
+  Unavailable = 'unavailable',
+}
+
 export enum TermMatch {
   All = 'AND',
   Any = 'OR',

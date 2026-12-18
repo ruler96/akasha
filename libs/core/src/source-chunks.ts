@@ -13,12 +13,22 @@ export function normalizedVector({ vector }: { vector: number[] }): Float32Array
   return Float32Array.from(vector, (value) => value / norm);
 }
 
+export function quantizeVector({ vector }: { vector: number[] }): Int8Array {
+  return Int8Array.from(normalizedVector({ vector }), (value) => Math.round(value * VECTOR_QUANTIZATION_SCALE));
+}
+
 export function encodeVector({ vector }: { vector: number[] }): string {
-  const quantized = Int8Array.from(normalizedVector({ vector }), (value) => Math.round(value * VECTOR_QUANTIZATION_SCALE));
-  return btoa(String.fromCharCode(...new Uint8Array(quantized.buffer)));
+  return btoa(String.fromCharCode(...new Uint8Array(quantizeVector({ vector }).buffer)));
+}
+
+// NB ADR 0019: stored vectors decode with a plain loop, the Array.from callback form costs about twenty times more per chunk.
+export function decodeQuantizedVector({ encoded }: { encoded: string }): Int8Array {
+  const binary = atob(encoded);
+  const decoded = new Int8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) decoded[index] = binary.charCodeAt(index);
+  return decoded;
 }
 
 export function decodeVector({ encoded }: { encoded: string }): Float32Array {
-  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
-  return Float32Array.from(new Int8Array(bytes.buffer), (value) => value / VECTOR_QUANTIZATION_SCALE);
+  return Float32Array.from(decodeQuantizedVector({ encoded }), (value) => value / VECTOR_QUANTIZATION_SCALE);
 }
