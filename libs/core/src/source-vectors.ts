@@ -39,12 +39,19 @@ export type SourceVectorCache = {
   queryCapacity: number;
   chunks: ChunkVectorCache | null;
   loading: { fingerprint: string; chunks: Promise<ChunkVectorCache> } | null;
+  generation: number;
 };
+
+export function invalidateChunkCache({ cache }: { cache: SourceVectorCache }): void {
+  cache.generation += 1;
+  cache.chunks = null;
+  cache.loading = null;
+}
 
 export function createSourceVectorCache({
   queryCapacity = QUERY_VECTOR_CACHE_CAPACITY,
 }: { queryCapacity?: number } = {}): SourceVectorCache {
-  return { queryVectors: new Map(), queryCapacity, chunks: null, loading: null };
+  return { queryVectors: new Map(), queryCapacity, chunks: null, loading: null, generation: 0 };
 }
 
 export function normalizedQueryOf({ query }: { query: string }): string {
@@ -197,6 +204,7 @@ async function loadChunkCache({
   dimensions: number;
   deadline: number;
 }): Promise<ChunkVectorCache> {
+  const generation = cache.generation;
   const chunks: ChunkVectorCache = {
     fingerprint,
     dimensions,
@@ -206,7 +214,7 @@ async function loadChunkCache({
   };
   await loadPagesInto({ database, model, chunks, afterRowId: 0, deadline });
   if (chunks.sourceIds.length !== count) throw new Error('Chunks changed while the cache was loading');
-  cache.chunks = chunks;
+  if (cache.generation === generation) cache.chunks = chunks;
   return chunks;
 }
 
@@ -231,9 +239,10 @@ async function chunkCacheOf({
   if (count * (dimensions + VECTOR_CACHE_CHUNK_OVERHEAD_BYTES) > cacheByteBudget) return null;
   if (cache.loading === null || cache.loading.fingerprint !== key) {
     const loading = loadChunkCache({ database, cache, model, fingerprint: key, count, dimensions, deadline }).finally(() => {
-      cache.loading = null;
+      if (cache.loading?.chunks === tracked) cache.loading = null;
     });
-    cache.loading = { fingerprint: key, chunks: loading };
+    const tracked = loading;
+    cache.loading = { fingerprint: key, chunks: tracked };
   }
   return cache.loading.chunks;
 }

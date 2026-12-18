@@ -10,6 +10,8 @@ import {
   segmentsOf,
   VECTOR_SCAN_PAGE_ROWS,
   VectorLegStatus,
+  invalidateChunkCache,
+  staleChunksStatement,
   encodeVector,
   type GrantScope,
   type SearchOutcome,
@@ -680,5 +682,30 @@ describe('source vector cache, search timings and budgets', () => {
     });
     expect(ids).not.toContain('source-forgotten');
     expect(ids).toEqual(expect.arrayContaining(['source-alpha', 'source-replacement']));
+  });
+
+  it('ranks a re-embedded source by its new vector once the cache is invalidated', async () => {
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const cache = createSourceVectorCache();
+    const ask = () =>
+      vectorSourceIds({
+        database: database as SqlDatabase,
+        scope: scopeOf({ role: AgentRole.Owner }),
+        embedder: keywordEmbedder(),
+        query: 'alpha',
+        limit: 5,
+        cache,
+      });
+    expect((await ask())[0]).toBe('source-alpha');
+    await database.transaction([staleChunksStatement({ sourceId: 'source-alpha' })]);
+    const reversedEmbedder: Embedder = {
+      model: 'keyword-test',
+      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [0, 1] : [1, 0])),
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: reversedEmbedder });
+    invalidateChunkCache({ cache });
+    expect((await ask())[0]).toBe('source-beta');
   });
 });

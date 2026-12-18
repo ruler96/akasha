@@ -18,6 +18,7 @@ import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
+  invalidateChunkCache,
   createSourceVectorCache,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   type SourceVectorCache,
@@ -58,6 +59,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.sourceVectorCache.queryVectors.clear();
+    invalidateChunkCache({ cache: this.sourceVectorCache });
     await applyBrainSchema({ storage: this.ctx.storage, migrations: BRAIN_MIGRATIONS });
   }
 
@@ -146,6 +148,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     });
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
+    invalidateChunkCache({ cache: this.sourceVectorCache });
     const wake = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM ? new Date().toISOString() : nextWake;
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
