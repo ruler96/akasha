@@ -1,4 +1,5 @@
 import {
+  activeMediaPreparationCountStatement,
   backoffMillisecondsOf,
   doneMediaPreparationStatement,
   failPendingMediaJobsStatement,
@@ -23,6 +24,7 @@ import {
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
+  MEDIA_PREPARATION_CONCURRENCY_PER_OWNER,
   MEDIA_PREPARATION_EMPTY_REASON,
   MEDIA_PREPARATION_FAILED_REASON,
   MEDIA_PREPARATION_PART_BYTES,
@@ -150,6 +152,13 @@ async function failPreparation({
     nextAttemptAt: instantAfter({ milliseconds: backoffMillisecondsOf({ attempts }) }),
     reason,
   });
+}
+
+async function isAwaitingSlotOf({ database, existing }: { database: SqlDatabase; existing: MediaPreparationRow | null }): Promise<boolean> {
+  if (existing !== null && (existing.status === MediaPreparationStatus.Running || existing.uploadedBytes > 0)) return false;
+  const counted = await database.first<{ count: number }>(activeMediaPreparationCountStatement());
+  if (counted === null) throw new Error(MEDIA_PREPARATION_FAILED_REASON);
+  return counted.count >= MEDIA_PREPARATION_CONCURRENCY_PER_OWNER;
 }
 
 async function uploadParts({
@@ -348,6 +357,17 @@ export async function runPreparation({
         attempts: original.attempts,
         reason: MEDIA_PREPARATION_UNAVAILABLE_REASON,
         extractedCharacters: null,
+        at: nowInstant(),
+      }),
+    );
+    return;
+  }
+  if (await isAwaitingSlotOf({ database, existing })) {
+    await database.run(
+      reschedulePendingMediaJobsStatement({
+        sha256: original.sha256,
+        nextAttemptAt: instantAfter({ milliseconds: MEDIA_PREPARATION_POLL_MILLISECONDS }),
+        reason: null,
         at: nowInstant(),
       }),
     );

@@ -1,8 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
+  MEDIA_PREPARATION_CONTAINER_IMAGE_NAME,
   MEDIA_PREPARATION_CONTAINER_ORIGIN,
   MEDIA_PREPARATION_CONTAINER_PORT,
+  MEDIA_PREPARATION_IMAGE_MISSING_MESSAGE,
   MEDIA_PREPARATION_INACTIVITY_MILLISECONDS,
+  MEDIA_PREPARATION_INSTANCE_SIZE,
   MEDIA_PREPARATION_NO_CONTAINER_MESSAGE,
   MEDIA_PREPARATION_PORT_ATTEMPTS,
   MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS,
@@ -11,11 +14,17 @@ import {
 } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
 
+export function startPreparationContainer({ container }: { container: Container }): void {
+  const image = container.images[MEDIA_PREPARATION_CONTAINER_IMAGE_NAME];
+  if (image === undefined) throw new Error(MEDIA_PREPARATION_IMAGE_MISSING_MESSAGE);
+  container.start({ image, instance: MEDIA_PREPARATION_INSTANCE_SIZE, enableInternet: false });
+}
+
 function wait({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-export class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {
+export class MediaPreparationDurableContainer extends DurableObject<Cloudflare.Env> {
   private containerOf(): Container {
     const { container } = this.ctx;
     if (container === undefined) throw new Error(MEDIA_PREPARATION_NO_CONTAINER_MESSAGE);
@@ -36,7 +45,7 @@ export class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {
 
   private async ensureRunning({ container }: { container: Container }): Promise<void> {
     if (container.running) return;
-    container.start({ enableInternet: false });
+    startPreparationContainer({ container });
     await container.setInactivityTimeout(MEDIA_PREPARATION_INACTIVITY_MILLISECONDS);
     await this.waitForPort({ container, attemptsLeft: MEDIA_PREPARATION_PORT_ATTEMPTS });
   }
@@ -56,3 +65,6 @@ export class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {
     return response;
   }
 }
+
+// NB ADR 0024: this class only keeps its migration applied; it is deleted with a deleted_classes migration once the old container application is gone.
+export class MediaPreparationContainer extends DurableObject<Cloudflare.Env> {}

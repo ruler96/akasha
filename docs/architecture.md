@@ -43,7 +43,7 @@ sequenceDiagram
 | Durable Object `BrainStore` | the graph (sources, entities, facts, edges, commitments, evidence, audit, full-text index, source chunk embeddings), the media links, extraction jobs and renditions, the enrichment queue, the read audit, `schema_version` | `idFromName(ownerId)`       |
 | R2 `MEDIA`                  | the uploaded media files (originals and renditions)                                                                                                                                  | owner id and sha256         |
 | Workers AI `AI`             | document, image and audio extraction, and embeddings of every source chunk and search query                                                                                         | none (stateless)            |
-| Container `MEDIA_PREPARER`  | `MediaPreparationContainer` (ffmpeg, poppler, ImageMagick, libheif; `standard-1`, at most 10 instances) prepares video, long audio, scanned PDFs and HEIC/TIFF in the owner's Cloudflare account | none (stateless)            |
+| Container `MEDIA_PREPARER`  | `MediaPreparationDurableContainer` (ffmpeg, poppler, ImageMagick, libheif; `standard-1`, on the Durable Object scheduling policy, at most 2 per owner) prepares video, long audio, scanned PDFs and HEIC/TIFF in the owner's Cloudflare account | none (stateless)            |
 
 A `BrainStore` applies a versioned list of schema statements when it wakes (`schema_version` table, never `PRAGMA user_version`); a new change is appended to the list. The tools run against the object's own SQLite through a small adapter that implements the core `SqlDatabase` port, with transactions on `transactionSync`.
 
@@ -70,7 +70,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
 | `MEDIA` | R2 bucket `akasha-media` | owner media at `owners/<ownerId>/media/<sha256>`, served only at `/mcp/media/<sha256>` to the owner |
-| `MEDIA_PREPARER` | Durable Object `MediaPreparationContainer` | the media container that prepares one original per instance |
+| `MEDIA_PREPARER` | Durable Object `MediaPreparationDurableContainer` | the media container that prepares one original per instance |
 | `AI` | Workers AI | extraction and embeddings |
 | `INVITE_LIMITER`, `AUTHORIZE_LIMITER`, `REGISTER_LIMITER`, `TOKEN_LIMITER` | rate limit | per client address, on the invite POSTs, on every `/authorize` and `/connection/approve` request, on `POST /register` and on `POST /token` |
 | `MCP_LIMITER` | rate limit | per owner id, on `/mcp` |
