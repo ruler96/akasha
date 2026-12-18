@@ -1,8 +1,9 @@
 import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, Tool } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { Command, MOVE_USAGE } from './constants';
+import { Command, MOVE_PHASE, MOVE_USAGE } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import type { Session } from './session';
 
@@ -53,7 +54,7 @@ export async function runMove({
   toBox: string;
   sourceIds: string[];
   externalReferences: string[];
-  progress: (line: string) => void;
+  progress: ProgressReporter;
 }): Promise<MoveReport> {
   const requests = [
     ...sourceIds.map((requested) => ({ requested, isReference: false })),
@@ -81,7 +82,13 @@ export async function runMove({
         ),
       ],
     };
-    progress(`${next.moved} moved, ${next.unchanged} already there, ${next.failures.length} failed`);
+    progress.update({
+      alreadyDone: 0,
+      phase: MOVE_PHASE,
+      unit: ProgressUnit.Items,
+      done: next.moved + next.unchanged + next.failures.length,
+      total: requests.length,
+    });
     return next;
   }, Promise.resolve(EMPTY_REPORT));
 }

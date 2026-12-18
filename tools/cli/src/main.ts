@@ -1,6 +1,7 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { runCommand } from '@akasha/media-preparer';
 import { Command, RETRY_FAILED_FLAG } from './constants';
+import { runWithProgress, type ProgressReporter } from './progress';
 import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
 import type { FloorPolicy } from './import-floor';
 import type { Preparation } from './import-plan';
@@ -49,26 +50,32 @@ function restoreReportLines({ report }: { report: RestoreReport }): string[] {
 }
 
 async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
-  const preparation = await readRestorePreparation({ directory });
-  const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
-  const { state, report } = await planRestore({ preparation, statePath, dryRun });
-  const finished = dryRun
-    ? report
-    : await runRestore({
+  const finished = await runWithProgress({
+    label: Command.Import,
+    run: async (progress) => {
+      const preparation = await readRestorePreparation({ directory });
+      const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
+      const planned = await planRestore({ preparation, statePath, dryRun });
+      if (dryRun) return planned.report;
+      return runRestore({
         ...(await openProcessSession()),
         preparation,
-        state,
-        report,
+        state: planned.state,
+        report: planned.report,
         statePath,
-        progress: (line) => process.stdout.write(`${line}\n`),
+        progress,
       });
+    },
+  });
   process.stdout.write(`${restoreReportLines({ report: finished }).join('\n')}\n`);
 }
 
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
-  const { session, fetcher } = await openProcessSession();
-  const manifest = await runExport({ session, fetcher, ...exportArguments });
+  const manifest = await runWithProgress({
+    label: Command.Export,
+    run: async (progress) => runExport({ ...(await openProcessSession()), ...exportArguments, progress }),
+  });
   process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
 }
 
@@ -79,6 +86,7 @@ async function runPlannedImport({
   boxes,
   floorPolicy,
   prepareLocally,
+  progress,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -86,71 +94,62 @@ async function runPlannedImport({
   boxes: BoxDefinition[];
   floorPolicy: FloorPolicy;
   prepareLocally: boolean;
+  progress: ProgressReporter;
 }): Promise<ImportReport> {
   const { session, fetcher } = await openProcessSession();
   const localPreparer = localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
-  return runImport({
-    session,
-    fetcher,
-    preparation,
-    plan,
-    statePath,
-    boxes,
-    floorPolicy,
-    preparer,
-    progress: (line) => process.stdout.write(`${line}\n`),
-  });
+  return runImport({ session, fetcher, preparation, plan, statePath, boxes, floorPolicy, preparer, progress });
 }
 
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: importArguments } = parseImportCommandLine({ argv });
   const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy, prepareLocally } = importArguments;
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
-  const preparation = await prepareImport({ path });
-  const statePath = statePathOf({ kind, path });
-  const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
-  const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
-  const report = dryRun ? plan.report : await runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally });
+  const report = await runWithProgress({
+    label: Command.Import,
+    run: async (progress) => {
+      const preparation = await prepareImport({ path });
+      const statePath = statePathOf({ kind, path });
+      const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
+      const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
+      return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress });
+    },
+  });
   process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
 async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
-  const { session, fetcher } = await openProcessSession();
   if (argv.includes(RETRY_FAILED_FLAG)) {
-    const { retried } = await runExtractionRetryFailed({ session, fetcher });
+    const { retried } = await runWithProgress({
+      label: Command.Extraction,
+      run: async () => runExtractionRetryFailed({ ...(await openProcessSession()) }),
+    });
     process.stdout.write(`${extractionRetryLines({ retried }).join('\n')}\n`);
     return;
   }
-  const report = await runExtractionStatus({ session, fetcher });
+  const report = await runWithProgress({
+    label: Command.Extraction,
+    run: async () => runExtractionStatus({ ...(await openProcessSession()) }),
+  });
   process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
 }
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
-  const { session, fetcher } = await openProcessSession();
-  const report = await runVerify({
-    session,
-    fetcher,
-    boxSlug,
-    dryRun,
-    includeUnrecorded,
-    progress: (line) => process.stdout.write(`${line}\n`),
+  const report = await runWithProgress({
+    label: Command.Verify,
+    run: async (progress) => runVerify({ ...(await openProcessSession()), boxSlug, dryRun, includeUnrecorded, progress }),
   });
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
 
 async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
-  const { session, fetcher } = await openProcessSession();
-  const report = await runMove({
-    session,
-    fetcher,
-    toBox,
-    sourceIds,
-    externalReferences,
-    progress: (line) => process.stdout.write(`${line}\n`),
+  const report = await runWithProgress({
+    label: Command.Move,
+    run: async (progress) => runMove({ ...(await openProcessSession()), toBox, sourceIds, externalReferences, progress }),
   });
   process.stdout.write(`${moveReportLines({ report }).join('\n')}\n`);
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);

@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
-import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, STATE_FILE_SUFFIX } from './constants';
+import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, SEND_BATCHES_PHASE, STATE_FILE_SUFFIX } from './constants';
 import { ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition } from './import-boxes';
 import { estimateVerifyUsd } from './import-cost';
 import { runExtractionStatus } from './extraction-command';
@@ -14,6 +14,7 @@ import type { MediaFile, MediaLimits } from './media-client';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
 
@@ -344,11 +345,11 @@ export async function runImport({
   floorPolicy: FloorPolicy;
   limits?: MediaLimits;
   preparer: MediaPreparer;
-  progress: (line: string) => void;
+  progress: ProgressReporter;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
   const boxesOutcome = await ensureBoxes({ session, fetcher, definitions: boxes });
-  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits });
+  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -360,14 +361,13 @@ export async function runImport({
         moves: [...current.state.moves, ...totals.moved],
       };
       await saveState({ path: statePath, state: next });
-      progress(`batch ${index + 1} of ${batches.length}: ${batch.length} items`);
+      progress.update({ phase: SEND_BATCHES_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: batches.length, alreadyDone: 0 });
       return { state: next, totals: addTotals({ first: current.totals, second: totals }) };
     },
     Promise.resolve({ state: uploaded, totals: NO_TOTALS }),
   );
   const works = attachWorksOf({ preparation, state: outcome.state });
-  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer });
-  progress(`attached ${attachment.attached} of ${works.length} items`);
+  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer, progress });
   return {
     ...report,
     ...outcome.totals,

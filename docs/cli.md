@@ -42,6 +42,16 @@ Every command prints its own usage for `--help`, for example `akasha move --help
 
 When the server answers HTTP 429 the CLI waits for the `Retry-After` header when it has one, otherwise it backs off exponentially from 2 seconds with jitter. No single wait exceeds 60 seconds, and a request gives up after 12 retries. A media upload (a PUT) that fails with a 5xx status is retried up to 3 times. You do not need to back off yourself: let the command run, or run it again later, and it resumes.
 
+## Progress
+
+Every long command (`export`, `import`, `restore` from an export folder, `verify`, `move`) writes a progress line to stderr at least every 5 seconds, also while it waits on the server or on a rate limit. The line names the phase, how much is done over the total when the total is known, the rate per second and the time left:
+
+```
+export: fetching pages, 500 of 1000 records, 100 per second, ETA 00:05
+```
+
+The line is a heartbeat, not a log: it repeats the latest state, and a command that finishes in under 5 seconds may print nothing. Stdout carries only the final report, so a pipe or a redirect of stdout keeps its content.
+
 ## Export
 
 `akasha export --out <directory> [--force] [--with-media] [--resume]` writes a folder with one Markdown file per source, one per entity, `records.jsonl` with every raw record and `manifest.json` with the counts. The record kinds are listed in [the export section](connect-your-ai.md#export-your-brain).

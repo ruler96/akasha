@@ -26,6 +26,7 @@ import type { BoxDefinition } from './import-boxes';
 import { withRateLimitRetry } from './retry-fetcher';
 import type { ExportedRecord } from './records';
 import type { MediaPreparer } from '@akasha/media-preparer';
+import { SILENT_PROGRESS } from './progress';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const PERMISSION_MASK = 0o777;
@@ -110,7 +111,7 @@ async function executeImport({
     boxes,
     floorPolicy,
     preparer,
-    progress: () => undefined,
+    progress: SILENT_PROGRESS,
   });
 }
 
@@ -272,7 +273,7 @@ describe('akasha import --plan', () => {
       boxes: [],
       floorPolicy: FloorPolicy.Suggested,
       preparer: createFakeMediaPreparer({ renditions: new Map() }).preparer,
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(report).toMatchObject({ created: 2, failures: [] });
     expect(pauses).toEqual([1000, 1000, 1000]);
@@ -345,7 +346,7 @@ describe('akasha import --plan', () => {
         floorPolicy: FloorPolicy.Suggested,
         limits,
         preparer: createFakeMediaPreparer({ renditions: new Map() }).preparer,
-        progress: () => undefined,
+        progress: SILENT_PROGRESS,
       });
     await expect(run()).rejects.toThrow('Server answered 500');
     const interrupted = JSON.parse(await readFile(statePath, 'utf8'));
@@ -402,6 +403,7 @@ describe('akasha import --from-export', () => {
       force: false,
       withMedia,
       resume: false,
+      progress: SILENT_PROGRESS,
     });
     return directory;
   }
@@ -422,6 +424,7 @@ describe('akasha import --from-export', () => {
         force: false,
         withMedia: true,
         resume: false,
+        progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow('arrived altered');
   });

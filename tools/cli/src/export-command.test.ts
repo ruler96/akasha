@@ -9,6 +9,7 @@ import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
 import type { Fetcher } from './protocol-client';
+import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import type { ExportedRecord } from './records';
 import { sessionFromEnvironment } from './session';
 
@@ -48,7 +49,15 @@ async function permissionsOf({ path }: { path: string }): Promise<number> {
 }
 
 async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
-  return runExport({ session: SESSION, fetcher: createFakeServer({}).fetcher, directory: target, force, withMedia: false, resume: false });
+  return runExport({
+    session: SESSION,
+    fetcher: createFakeServer({}).fetcher,
+    directory: target,
+    force,
+    withMedia: false,
+    resume: false,
+    progress: SILENT_PROGRESS,
+  });
 }
 
 async function runUntilRequest({ requestNumber, resume }: { requestNumber: number; resume: boolean }): Promise<void> {
@@ -60,7 +69,15 @@ async function runUntilRequest({ requestNumber, resume }: { requestNumber: numbe
     return server.fetcher(input, init);
   };
   await expect(
-    runExport({ session: SESSION, fetcher: failsOnRequest, directory: target, force: false, withMedia: false, resume }),
+    runExport({
+      session: SESSION,
+      fetcher: failsOnRequest,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume,
+      progress: SILENT_PROGRESS,
+    }),
   ).rejects.toThrow('connection reset');
 }
 
@@ -156,6 +173,7 @@ describe('akasha export', () => {
       force: false,
       withMedia: false,
       resume: false,
+      progress: SILENT_PROGRESS,
     });
     const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
     expect(rawLines.map((line) => JSON.parse(line))).toEqual(records);
@@ -164,7 +182,15 @@ describe('akasha export', () => {
 
   it('pages through the server with the bearer token and the cursor it was given', async () => {
     const server = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false, resume: false });
+    await runExport({
+      session: SESSION,
+      fetcher: server.fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: SILENT_PROGRESS,
+    });
     expect(server.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
     server.requests.forEach((request) => expect(request.authorization).toBe(`Bearer ${TOKEN}`));
   });
@@ -198,7 +224,15 @@ describe('akasha export', () => {
   it('leaves nothing behind when the server announces more records than it sends', async () => {
     const server = createFakeServer({ announced: [...FAKE_RECORDS, ...FAKE_RECORDS] });
     await expect(
-      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false, resume: false }),
+      runExport({
+        session: SESSION,
+        fetcher: server.fetcher,
+        directory: target,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
     ).rejects.toThrow('incomplete');
     expect(await readdir(workspace)).toEqual([]);
   });
@@ -207,7 +241,15 @@ describe('akasha export', () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
     expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
     const resumed = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false, resume: true });
+    await runExport({
+      session: SESSION,
+      fetcher: resumed.fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+      progress: SILENT_PROGRESS,
+    });
     expect(resumed.requests.map((request) => request.cursor)).toEqual(['4', '8', '12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
     expect(await readdir(workspace)).toEqual(['export']);
@@ -216,7 +258,15 @@ describe('akasha export', () => {
   it('starts over and removes an earlier partial file when it is not asked to resume', async () => {
     await runUntilRequest({ requestNumber: 2, resume: false });
     const fresh = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: fresh.fetcher, directory: target, force: false, withMedia: false, resume: false });
+    await runExport({
+      session: SESSION,
+      fetcher: fresh.fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: SILENT_PROGRESS,
+    });
     expect(fresh.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
     expect(await readdir(workspace)).toEqual(['export']);
   });
@@ -226,14 +276,30 @@ describe('akasha export', () => {
     await appendFile(join(workspace, PARTIAL_NAME), '{"records":[');
     await runUntilRequest({ requestNumber: 2, resume: true });
     const resumed = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false, resume: true });
+    await runExport({
+      session: SESSION,
+      fetcher: resumed.fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+      progress: SILENT_PROGRESS,
+    });
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
   });
 
   it('asks the server only for the pages after the last one it holds', async () => {
     await runUntilRequest({ requestNumber: 4, resume: false });
     const resumed = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false, resume: true });
+    await runExport({
+      session: SESSION,
+      fetcher: resumed.fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+      progress: SILENT_PROGRESS,
+    });
     expect(resumed.requests.map((request) => request.cursor)).toEqual(['12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
   });
@@ -248,6 +314,7 @@ describe('akasha export', () => {
       force: false,
       withMedia: false,
       resume: true,
+      progress: SILENT_PROGRESS,
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).toContain(PARTIAL_EXPORT_UNREADABLE_MESSAGE);
@@ -259,7 +326,15 @@ describe('akasha export', () => {
       record.record === ExportRecordKind.Source ? { ...record, occurredAt: '../../escape', id: '../../escape-id' } : record,
     );
     const server = createFakeServer({ records });
-    await runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false, resume: false });
+    await runExport({
+      session: SESSION,
+      fetcher: server.fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: SILENT_PROGRESS,
+    });
     expect(await readdir(workspace)).toEqual(['export']);
   });
 
@@ -275,16 +350,76 @@ describe('akasha export', () => {
         force: false,
         withMedia: false,
         resume: true,
+        progress: SILENT_PROGRESS,
       }),
     ).rejects.toThrow();
     expect(await readFile(victim, 'utf8')).toBe('');
+  });
+
+  it('reports the records so far over the announced total while it pages', async () => {
+    const updates: ProgressState[] = [];
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({}).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: { update: (state) => updates.push(state) },
+    });
+    expect(updates.at(-1)).toMatchObject({ done: FAKE_RECORDS.length, total: FAKE_RECORDS.length, unit: ProgressUnit.Records });
+  });
+
+  it('counts a resumed export from the records its partial file already holds', async () => {
+    const FIRST_PAGE_RECORDS = 4;
+    await runUntilRequest({ requestNumber: 2, resume: false });
+    const updates: ProgressState[] = [];
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({}).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+      progress: { update: (state) => updates.push(state) },
+    });
+    const [firstUpdate] = updates;
+    expect(firstUpdate).toMatchObject({ alreadyDone: FIRST_PAGE_RECORDS, done: FIRST_PAGE_RECORDS + 4 });
+    expect(updates.at(-1)).toMatchObject({ done: FAKE_RECORDS.length, alreadyDone: FIRST_PAGE_RECORDS });
+  });
+
+  it('stops at the first page that receives more records of a kind than the server announced', async () => {
+    const announced = FAKE_RECORDS;
+    const records = [...FAKE_RECORDS.slice(0, 2), ...FAKE_RECORDS.slice(0, 1), ...FAKE_RECORDS.slice(2)];
+    const server = createFakeServer({ records, announced });
+    await expect(
+      runExport({
+        session: SESSION,
+        fetcher: server.fetcher,
+        directory: target,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
+    ).rejects.toThrow('more records of a kind than the server announced');
+    expect(server.requests).toHaveLength(1);
+    expect(await readdir(workspace)).toEqual([]);
   });
 
   it('refuses a box slug that would leave the export directory before writing anything', async () => {
     const records = FAKE_RECORDS.map((record) => (record.record === ExportRecordKind.Box ? { ...record, slug: '../escape' } : record));
     const server = createFakeServer({ records });
     await expect(
-      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false, resume: false }),
+      runExport({
+        session: SESSION,
+        fetcher: server.fetcher,
+        directory: target,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
     ).rejects.toThrow();
     expect(await readdir(workspace)).toEqual([]);
   });
@@ -299,7 +434,15 @@ describe('akasha export', () => {
     };
     const server = createFakeServer({ records: [...FAKE_RECORDS, media] });
     await expect(
-      runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: true, resume: false }),
+      runExport({
+        session: SESSION,
+        fetcher: server.fetcher,
+        directory: target,
+        force: false,
+        withMedia: true,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
     ).rejects.toThrow();
     expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
   });
@@ -310,14 +453,14 @@ describe('akasha export', () => {
         headers: { 'content-type': 'application/json' },
       });
     await expect(
-      runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false, resume: false }),
+      runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false, resume: false, progress: SILENT_PROGRESS }),
     ).rejects.toThrow('Invalid export cursor');
   });
 
   it('fails on a rejected token without echoing the body', async () => {
     const fetcher = async () => new Response('secret detail', { status: 401 });
     await expect(
-      runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false, resume: false }),
+      runExport({ session: SESSION, fetcher, directory: target, force: false, withMedia: false, resume: false, progress: SILENT_PROGRESS }),
     ).rejects.toThrow('Server answered 401');
   });
 });
