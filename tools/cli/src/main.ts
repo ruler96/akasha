@@ -1,6 +1,7 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { runCommand } from '@akasha/media-preparer';
 import { Command } from './constants';
+import { runWithProgress } from './progress';
 import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
 import type { FloorPolicy } from './import-floor';
 import type { Preparation } from './import-plan';
@@ -54,13 +55,9 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
   const { state, report } = await planRestore({ preparation, statePath, dryRun });
   const finished = dryRun
     ? report
-    : await runRestore({
-        ...(await openProcessSession()),
-        preparation,
-        state,
-        report,
-        statePath,
-        progress: (line) => process.stdout.write(`${line}\n`),
+    : await runWithProgress({
+        label: Command.Import,
+        run: async (progress) => runRestore({ ...(await openProcessSession()), preparation, state, report, statePath, progress }),
       });
   process.stdout.write(`${restoreReportLines({ report: finished }).join('\n')}\n`);
 }
@@ -68,7 +65,10 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
   const { session, fetcher } = await openProcessSession();
-  const manifest = await runExport({ session, fetcher, ...exportArguments });
+  const manifest = await runWithProgress({
+    label: Command.Export,
+    run: (progress) => runExport({ session, fetcher, ...exportArguments, progress }),
+  });
   process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
 }
 
@@ -90,16 +90,9 @@ async function runPlannedImport({
   const { session, fetcher } = await openProcessSession();
   const localPreparer = localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
-  return runImport({
-    session,
-    fetcher,
-    preparation,
-    plan,
-    statePath,
-    boxes,
-    floorPolicy,
-    preparer,
-    progress: (line) => process.stdout.write(`${line}\n`),
+  return runWithProgress({
+    label: Command.Import,
+    run: (progress) => runImport({ session, fetcher, preparation, plan, statePath, boxes, floorPolicy, preparer, progress }),
   });
 }
 
@@ -125,13 +118,9 @@ async function extractionCommand(): Promise<void> {
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
   const { session, fetcher } = await openProcessSession();
-  const report = await runVerify({
-    session,
-    fetcher,
-    boxSlug,
-    dryRun,
-    includeUnrecorded,
-    progress: (line) => process.stdout.write(`${line}\n`),
+  const report = await runWithProgress({
+    label: Command.Verify,
+    run: (progress) => runVerify({ session, fetcher, boxSlug, dryRun, includeUnrecorded, progress }),
   });
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
@@ -139,13 +128,9 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
 async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
   const { session, fetcher } = await openProcessSession();
-  const report = await runMove({
-    session,
-    fetcher,
-    toBox,
-    sourceIds,
-    externalReferences,
-    progress: (line) => process.stdout.write(`${line}\n`),
+  const report = await runWithProgress({
+    label: Command.Move,
+    run: (progress) => runMove({ session, fetcher, toBox, sourceIds, externalReferences, progress }),
   });
   process.stdout.write(`${moveReportLines({ report }).join('\n')}\n`);
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);

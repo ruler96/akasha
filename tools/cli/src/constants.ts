@@ -90,6 +90,15 @@ export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}
 
 export const PROGRESS_INTERVAL_MILLISECONDS = 5000;
 export const PROGRESS_START_PHASE = 'starting';
+export const EXPORT_FETCH_PHASE = 'fetching pages';
 export const SECONDS_PER_MINUTE = 60;
 export const MINUTES_PER_HOUR = 60;
 export const CLOCK_DIGITS = 2;
+export const UPLOAD_MEDIA_PHASE = 'uploading media';
+export const RENDITION_PHASE = 'preparing renditions';
+export const ATTACH_PHASE = 'attaching media';
+export const SEND_BATCHES_PHASE = 'sending batches';
+export const RESTORE_PHASE = 'restoring records';
+export const VERIFY_PHASE = 'verifying sources';
+export const RATE_LIMIT_PHASE = 'rate limited';
+export const MOVE_PHASE = 'moving sources';

@@ -7,8 +7,10 @@ import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DI
 import { MediaToolFailedError, type MediaPreparer } from '@akasha/media-preparer';
 import { MediaLocationKind, describeMediaFile, filePathOf, type MediaFile, type MediaLimits } from './media-client';
 import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
+import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
@@ -72,6 +74,7 @@ async function renditionsOfOriginal({
   statePath,
   limits,
   preparer,
+  progress,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -80,12 +83,13 @@ async function renditionsOfOriginal({
   statePath: string;
   limits?: MediaLimits;
   preparer: MediaPreparer;
+  progress: ProgressReporter;
 }): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
   const directory = await mkdtemp(join(tmpdir(), RENDITION_DIRECTORY_PREFIX));
   try {
     const produced = await preparer({ inputPath: filePathOf({ file }), mime: file.mime, size: file.size, label: file.sha256, directory });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
-    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits });
+    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
     const next = withRenditions({ state: uploaded, sha256: file.sha256, renditions: records });
     await saveState({ path: statePath, state: next });
@@ -144,6 +148,7 @@ export async function attachRenditions({
   statePath,
   limits,
   preparer,
+  progress,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -152,10 +157,11 @@ export async function attachRenditions({
   statePath: string;
   limits?: MediaLimits;
   preparer: MediaPreparer;
+  progress: ProgressReporter;
 }): Promise<RenditionOutcome> {
   const originals = uniqueOriginalsOf({ works, state });
   const prepared = await originals.reduce<Promise<{ state: ImportState; failures: RenditionFailure[] }>>(
-    async (previous, file) => {
+    async (previous, file, index) => {
       const current = await previous;
       const { state: next, failure } = await renditionsOfOriginal({
         session,
@@ -165,16 +171,20 @@ export async function attachRenditions({
         statePath,
         limits,
         preparer,
+        progress,
       });
+      progress.update({ phase: RENDITION_PHASE, unit: ProgressUnit.Files, done: index + 1, total: originals.length });
       return { state: next, failures: failure === null ? current.failures : [...current.failures, failure] };
     },
     Promise.resolve({ state, failures: [] }),
   );
   const attachments = attachmentsOf({ works, state: prepared.state });
   const calls = chunksOf({ items: attachments, size: ATTACH_ATTACHMENTS_MAX_COUNT });
-  const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch) => {
+  const results = await calls.reduce<Promise<AttachResult[]>>(async (previous, batch, index) => {
     const current = await previous;
-    return [...current, ...(await attachResultsOf({ session, fetcher, attachments: batch }))];
+    const batchResults = await attachResultsOf({ session, fetcher, attachments: batch });
+    progress.update({ phase: ATTACH_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: calls.length });
+    return [...current, ...batchResults];
   }, Promise.resolve([]));
   const failedReferences = uniqueOf({
     items: results.filter((result) => result.outcome === AttachmentOutcome.Error).map((result) => result.externalReference),

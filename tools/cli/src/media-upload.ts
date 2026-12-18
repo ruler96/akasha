@@ -1,6 +1,8 @@
+import { UPLOAD_MEDIA_PHASE } from './constants';
 import { saveState, withMultipart, multipartOf, type ImportState } from './import-state';
 import { DEFAULT_MEDIA_LIMITS, uploadMedia, type MediaFile, type MediaLimits, type MultipartProgress } from './media-client';
 import type { Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 
 export function uploadFiles({
@@ -10,6 +12,7 @@ export function uploadFiles({
   state,
   statePath,
   limits = DEFAULT_MEDIA_LIMITS,
+  progress,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -17,8 +20,9 @@ export function uploadFiles({
   state: ImportState;
   statePath: string;
   limits?: MediaLimits;
+  progress: ProgressReporter;
 }): Promise<ImportState> {
-  return files.reduce<Promise<ImportState>>(async (previous, file) => {
+  return files.reduce<Promise<ImportState>>(async (previous, file, index) => {
     const holder = { state: await previous };
     const { sha256 } = file;
     const checkpoint = async (progress: MultipartProgress | null): Promise<void> => {
@@ -31,6 +35,7 @@ export function uploadFiles({
       uploadedMedia: [...holder.state.uploadedMedia, sha256],
     };
     await saveState({ path: statePath, state: next });
+    progress.update({ phase: UPLOAD_MEDIA_PHASE, unit: ProgressUnit.Files, done: index + 1, total: files.length });
     return next;
   }, Promise.resolve(state));
 }

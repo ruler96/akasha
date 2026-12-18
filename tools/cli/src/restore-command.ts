@@ -2,12 +2,13 @@ import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ExportRecordKind, restoreBatchesOf, restoreRecordSchema, Tool, type RestoreRecord } from '@akasha/core';
 import { z } from 'zod';
-import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX } from './constants';
+import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { isMissingFile } from './file-errors';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile, type MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 
 export type RestorePreparation = { records: number; batches: RestoreRecord[][]; files: MediaFile[]; missingMedia: string[] };
@@ -102,10 +103,10 @@ export async function runRestore({
   report: RestoreReport;
   statePath: string;
   limits?: MediaLimits;
-  progress: (line: string) => void;
+  progress: ProgressReporter;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits });
+  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress });
   const { restored } = await preparation.batches.reduce<Promise<{ state: ImportState; restored: number }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -120,7 +121,7 @@ export async function runRestore({
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };
       await saveState({ path: statePath, state: next });
-      progress(`batch ${index + 1} of ${preparation.batches.length}: ${batch.length} records`);
+      progress.update({ phase: RESTORE_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: preparation.batches.length });
       return { state: next, restored: current.restored + answer.restored };
     },
     Promise.resolve({ state: uploaded, restored: 0 }),

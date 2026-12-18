@@ -2,8 +2,9 @@ import { Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@a
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { MILLISECONDS_PER_SECOND } from './auth-constants';
-import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
+import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import { defaultPause, type Pause } from './retry-fetcher';
 import type { Session } from './session';
 
@@ -49,22 +50,29 @@ async function pageOf({
   progress,
   pause,
   waits,
+  pagesSoFar,
 }: {
   session: Session;
   fetcher: Fetcher;
   toolArguments: Record<string, unknown>;
-  progress: (line: string) => void;
+  progress: ProgressReporter;
   pause: Pause;
   waits: number;
+  pagesSoFar: number;
 }): Promise<VerifyPage> {
   try {
     return await callTool({ session, fetcher, name: Tool.VerifySources, toolArguments, answer: verifyPageSchema });
   } catch (error) {
     const retryAfterMilliseconds = retryAfterMillisecondsOf({ error });
     if (retryAfterMilliseconds === null || waits >= VERIFY_RATE_LIMIT_MAX_WAITS) throw error;
-    progress(`rate limit reached: waiting ${retryAfterMilliseconds / MILLISECONDS_PER_SECOND}s, then continuing from the same page`);
+    progress.update({
+      phase: `${RATE_LIMIT_PHASE}, waiting ${retryAfterMilliseconds / MILLISECONDS_PER_SECOND}s`,
+      unit: ProgressUnit.Pages,
+      done: pagesSoFar,
+      total: null,
+    });
     await pause({ milliseconds: retryAfterMilliseconds });
-    return pageOf({ session, fetcher, toolArguments, progress, pause, waits: waits + 1 });
+    return pageOf({ session, fetcher, toolArguments, progress, pause, waits: waits + 1, pagesSoFar });
   }
 }
 
@@ -82,7 +90,7 @@ export async function runVerify({
   boxSlug: string;
   dryRun: boolean;
   includeUnrecorded: boolean;
-  progress: (line: string) => void;
+  progress: ProgressReporter;
   pause?: Pause;
 }): Promise<VerifyReport> {
   const step = async ({ cursor, report }: { cursor: string | null; report: VerifyReport }): Promise<VerifyReport> => {
@@ -93,7 +101,7 @@ export async function runVerify({
       maxSources: VERIFY_SOURCES_MAX_COUNT,
       ...(cursor === null ? {} : { cursor }),
     };
-    const page = await pageOf({ session, fetcher, toolArguments, progress, pause, waits: 0 });
+    const page = await pageOf({ session, fetcher, toolArguments, progress, pause, waits: 0, pagesSoFar: report.pages });
     const next: VerifyReport = {
       pages: report.pages + 1,
       sources: report.sources + page.sources,
@@ -101,7 +109,7 @@ export async function runVerify({
       unavailable: report.unavailable + page.unavailable,
       estimatedUsd: report.estimatedUsd + page.estimatedUsd,
     };
-    progress(`page ${next.pages}: ${next.sources} sources, ${next.verified} verified, ${next.unavailable} unavailable`);
+    progress.update({ phase: VERIFY_PHASE, unit: ProgressUnit.Pages, done: next.pages, total: null });
     if (page.nextCursor === null) return next;
     return step({ cursor: page.nextCursor, report: next });
   };

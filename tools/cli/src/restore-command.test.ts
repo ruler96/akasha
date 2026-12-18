@@ -20,6 +20,7 @@ import { SERVER_URL, TOKEN } from './fake-server';
 import { ImportSourceKind, statePathOf } from './import-command';
 import { AuthenticationExpiredError } from './protocol-client';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
+import { SILENT_PROGRESS } from './progress';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const PERMISSION_MASK = 0o777;
@@ -98,7 +99,7 @@ async function executeRestore({ server, dryRun = false }: { server: FakeImportSe
   const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
   const { state, report } = await planRestore({ preparation, statePath, dryRun });
   if (dryRun) return report;
-  return runRestore({ session: SESSION, fetcher: server.fetcher, preparation, state, report, statePath, progress: () => undefined });
+  return runRestore({ session: SESSION, fetcher: server.fetcher, preparation, state, report, statePath, progress: SILENT_PROGRESS });
 }
 
 describe('akasha import --from-export', () => {
