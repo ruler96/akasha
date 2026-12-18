@@ -31,7 +31,9 @@ import {
   MEDIA_PREPARATION_EMPTY_REASON,
   MEDIA_PREPARATION_PART_BYTES,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
+  MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
+  MEDIA_RENDITION_TYPE_REASON,
 } from '../src/constants';
 import { PreparationContainerStatus } from '../src/enums';
 import { htmlTextOf } from '../src/html-text';
@@ -571,6 +573,32 @@ describe('attach_media with renditionOf', () => {
     ) as { results: { outcome: string; reason: string | null }[] };
     expect(itself.results).toEqual([expect.objectContaining({ outcome: 'error', reason: MEDIA_RENDITION_OF_ORIGINAL_REASON })]);
     expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS total FROM media_renditions', params: [] })).toEqual([{ total: 0 }]);
+  });
+
+  it('refuses a rendition whose type the media preparer never makes', async () => {
+    const { owner, token } = await setupOwner();
+    await importSource({ token, externalReference: 'odd-rendition' });
+    const original = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('clip with odd rendition') });
+    const notes = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('not a rendition') });
+    const outcome = toolContent(
+      await attach({ token, attachment: { externalReference: 'odd-rendition', sha256s: [notes], renditionOf: original } }),
+    ) as { results: { outcome: string; reason: string | null }[] };
+    expect(outcome.results).toEqual([expect.objectContaining({ outcome: 'error', reason: MEDIA_RENDITION_TYPE_REASON })]);
+    expect(await renditionsOf({ owner, sha256: original })).toEqual([]);
+  });
+
+  it('refuses an original that needs no preparation', async () => {
+    const { owner, token } = await setupOwner();
+    await importSource({ token, externalReference: 'small-original' });
+    const original = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('small print') });
+    const frame = await storeMedia({ owner, mime: FRAME.mime, bytes: FRAME.bytes });
+    const outcome = toolContent(
+      await attach({ token, attachment: { externalReference: 'small-original', sha256s: [frame], renditionOf: original } }),
+    ) as { results: { outcome: string; reason: string | null }[] };
+    expect(outcome.results).toEqual([
+      expect.objectContaining({ outcome: 'error', reason: MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON }),
+    ]);
+    expect(await renditionsOf({ owner, sha256: original })).toEqual([]);
   });
 
   it('rejects a renditionOf that is not a sha256', async () => {
