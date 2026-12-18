@@ -34,6 +34,10 @@ export function preparationStubOf({
   return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
 }
 
+export function brainStubOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): DurableObjectStub<BrainStore> {
+  return env.BRAIN.get(env.BRAIN.idFromName(ownerId));
+}
+
 // NB ADR 0004: this is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
 // NB ADR 0009: the grant box set is read from the directory on every call, so a change applies at once; no row means unanswered and behaves as every non-restricted box.
 // NB ADR 0007: the only authority the brain receives over the directory and the grants is an account capability fixed to this owner, and only for the owner role.
@@ -68,7 +72,7 @@ export async function openBrain({
     origin: new URL(env.PUBLIC_ORIGIN).origin,
   });
   return {
-    brain: env.BRAIN.get(env.BRAIN.idFromName(ownerId)),
+    brain: brainStubOf({ env, ownerId }),
     grant: { role, clientId, allowedBoxes: allowedBoxesOf({ selection }), isSetupNeeded: selection === null },
     ownerId,
     account,
@@ -88,5 +92,5 @@ export function reachableSlugsOf({
   role: AgentRole;
   slugs: string[];
 }): Promise<string[]> {
-  return env.BRAIN.get(env.BRAIN.idFromName(ownerId)).reachableSlugs({ role, slugs });
+  return brainStubOf({ env, ownerId }).reachableSlugs({ role, slugs });
 }

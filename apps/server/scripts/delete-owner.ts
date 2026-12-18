@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { OPERATOR_ROUTE } from '../src/constants';
+import { operatorBodyOf, OPERATOR_TOKEN_VARIABLE, operatorTokenOf, parseOwnerDeletionArguments } from './delete-owner-command';
+import { publicOriginOf } from './invite-command';
+
+const CONFIGURATION_PATH = 'wrangler.toml';
+
+async function main(): Promise<void> {
+  const { ownerId, confirmation, mode, isRemote } = parseOwnerDeletionArguments({ args: process.argv.slice(2) });
+  const origin = publicOriginOf({ configuration: readFileSync(CONFIGURATION_PATH, 'utf8'), isRemote });
+  const operatorToken = operatorTokenOf({ value: process.env[OPERATOR_TOKEN_VARIABLE] });
+  const response = await fetch(`${origin}${OPERATOR_ROUTE}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${operatorToken}`, 'content-type': 'application/json' },
+    body: operatorBodyOf({ ownerId, confirmation, mode }),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`Owner deletion refused with status ${response.status}: ${text}`);
+  console.log(text);
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : 'Owner deletion failed');
+  process.exitCode = 1;
+});

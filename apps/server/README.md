@@ -9,6 +9,7 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `pnpm --filter @akasha/server dev` | `wrangler dev --local` on http://localhost:8787 (set `TYPESAFE_API_KEY` with `--var TYPESAFE_API_KEY:<key>` or a gitignored `.dev.vars`) |
 | `pnpm --filter @akasha/server migrate` | applies the D1 directory migrations to the local database |
 | `pnpm --filter @akasha/server invite -- --label "Mom" [--owner <ownerId>] [--remote]` | creates an invite and prints its link |
+| `pnpm --filter @akasha/server delete:owner -- --owner <ownerId> --confirm "<display name>" [--dry-run] [--remote]` | counts or deletes a suspended owner's data through the operator route; needs `AKASHA_OPERATOR_TOKEN` in the environment; `--remote` calls the production origin |
 | `pnpm --filter @akasha/server token:local <role> [--origin <local url>] [--persist-to <dir>]` | creates a local owner with a software passkey and prints an OAuth grant; refuses any non-local origin; `--persist-to` writes the owner into the local database of a server started with the same `--persist-to` directory |
 | `pnpm --filter @akasha/server test` | the Workers Vitest suite (real passkey crypto, Durable Objects, D1, KV) |
 | `pnpm --filter @akasha/server typecheck` | `tsc --noEmit` |
@@ -23,6 +24,7 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
+| `OPERATOR_TOKEN` | secret | the bearer token of the owner deletion route; without it the route answers 404 |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
@@ -45,8 +47,10 @@ The compatibility flag `global_fetch_strictly_public` is set so the OAuth provid
 
 ## Suspend or remove an owner
 
+Suspend first (every token of that owner is refused on its next call, and sign-in is refused):
+
 ```
 wrangler d1 execute DIRECTORY --remote --env production --command "UPDATE owners SET suspended_at = datetime('now') WHERE id = '<ownerId>'"
 ```
 
-Every token of that owner is refused on its next call, and sign-in is refused.
+Then remove it with the operator script: a `--dry-run` first, then the delete. The full procedure, with its expected results, is in [Delete an owner](../../docs/runbooks/deploy.md#delete-an-owner); the decision is [ADR 0022](../../docs/adr/0022-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).
