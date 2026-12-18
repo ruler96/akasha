@@ -1,3 +1,4 @@
+import type { MediaType } from './contract';
 import { type SqlStatement } from './sql-database';
 
 export enum SplitPhase {
@@ -17,7 +18,7 @@ export type SplitProgress = {
 
 export type SplitParent = {
   title: string;
-  mediaType: string;
+  mediaType: MediaType;
   occurredAt: string | null;
   url: string | null;
   intakeModel: string;
@@ -74,5 +75,14 @@ export function partLinkStatement({ partId, parentId, partIndex }: { partId: str
   return {
     sql: 'UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE id = ?',
     params: [parentId, partIndex, partId],
+  };
+}
+
+export type SplitSibling = { sourceId: string; partIndex: number };
+
+export function splitSiblingsStatement({ parentId }: { parentId: string }): SqlStatement {
+  return {
+    sql: 'SELECT id AS sourceId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',
+    params: [parentId],
   };
 }

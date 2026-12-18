@@ -1,0 +1,190 @@
+import {
+  assessIntake,
+  deleteSplitProgressStatement,
+  completeUtf8LengthOf,
+  Divergence,
+  finishMediaJobStatement,
+  holdMediaJobStatement,
+  holdReasonOf,
+  intakeStatements,
+  MediaJobStatus,
+  partLinkStatement,
+  requeueMediaJobStatement,
+  saveSplitProgressStatement,
+  segmentsOf,
+  SENSITIVITY_ORDER,
+  type SplitParent,
+  SplitPhase,
+  type SplitProgress,
+  sourceByHashStatement,
+  splitParentStatement,
+  splitProgressStatement,
+  takeTextPartsOf,
+  textPartTitleOf,
+  type DueMediaJob,
+  type SourceTextRow,
+  type SqlDatabase,
+} from '@akasha/core';
+import type { ReadMedia } from './media-extraction-runner';
+import {
+  MEDIA_DUPLICATE_PARTS_REASON,
+  MEDIA_SOURCE_MISSING_REASON,
+  MEDIA_SPLIT_COUNT_MISSING_REASON,
+  MEDIA_SPLIT_WINDOW_EMPTY_REASON,
+  MEDIA_TEXT_ENCODING,
+  MEDIA_TEXT_SPLIT_PARTS_PER_SLICE,
+  MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS,
+  MEDIA_TEXT_WINDOW_BYTES,
+} from './constants';
+import { sha256Hex } from './sha256-hex';
+import { nowInstant } from './time';
+
+export enum SplitOutcome {
+  Continued = 'continued',
+  Done = 'done',
+  Held = 'held',
+  Missing = 'missing',
+}
+
+const INITIAL_PROGRESS: SplitProgress = {
+  phase: SplitPhase.Check,
+  byteOffset: 0,
+  partsDone: 0,
+  partCount: null,
+  heldReason: null,
+  duplicateCount: 0,
+  characters: 0,
+};
+
+function isHeldReason(reason: string | null): reason is string {
+  return reason !== null;
+}
+
+function charactersOf({ parts }: { parts: string[] }): number {
+  return parts.reduce((total, part) => total + part.length, 0);
+}
+
+function nextAttemptAtOf(): string {
+  return new Date(Date.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
+}
+
+export async function runTextSplitStep({
+  database,
+  job,
+  original,
+  readMedia,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  original: SourceTextRow;
+  readMedia: ReadMedia;
+}): Promise<SplitOutcome> {
+  const parent = await database.first<SplitParent>(splitParentStatement({ sourceId: job.sourceId }));
+  if (parent === null) throw new Error(MEDIA_SOURCE_MISSING_REASON);
+  const saved = await database.first<SplitProgress>(splitProgressStatement({ sourceId: job.sourceId, sha256: job.sha256 }));
+  const progress = saved === null ? INITIAL_PROGRESS : saved;
+  const bytes = await readMedia({ sha256: job.sha256, range: { offset: progress.byteOffset, length: MEDIA_TEXT_WINDOW_BYTES } });
+  if (bytes === null) return SplitOutcome.Missing;
+  const window = new Uint8Array(bytes);
+  const isLastWindow = progress.byteOffset + window.length >= job.size;
+  const usableLength = isLastWindow ? window.length : completeUtf8LengthOf({ bytes: window });
+  const text = new TextDecoder(MEDIA_TEXT_ENCODING, { fatal: true, ignoreBOM: true }).decode(window.subarray(0, usableLength));
+  const take = takeTextPartsOf({ text, isLast: isLastWindow, maxCount: MEDIA_TEXT_SPLIT_PARTS_PER_SLICE });
+  if (take.parts.length === 0 && !isLastWindow) throw new Error(MEDIA_SPLIT_WINDOW_EMPTY_REASON);
+  const consumedBytes = new TextEncoder().encode(text.slice(0, text.length - take.restLength)).byteLength;
+  const isPassEnd = isLastWindow && take.restLength === 0;
+  const nextOffset = progress.byteOffset + consumedBytes;
+  const at = nowInstant();
+  const sourceKey = { sourceId: job.sourceId, sha256: job.sha256 };
+  const requeue = requeueMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf(), at });
+
+  if (progress.phase === SplitPhase.Check) {
+    const heldReason = take.parts.map((part) => holdReasonOf({ current: original, extracted: part })).find(isHeldReason);
+    if (heldReason !== undefined) {
+      await database.transaction([
+        holdMediaJobStatement({ ...sourceKey, attempts: job.attempts, reason: heldReason, heldText: null, heldDecision: null, at }),
+        deleteSplitProgressStatement(sourceKey),
+      ]);
+      return SplitOutcome.Held;
+    }
+    const partsDone = progress.partsDone + take.parts.length;
+    const characters = progress.characters + charactersOf({ parts: take.parts });
+    const next: SplitProgress = isPassEnd
+      ? { phase: SplitPhase.Write, byteOffset: 0, partsDone: 0, partCount: partsDone, heldReason: null, duplicateCount: 0, characters }
+      : { ...progress, phase: SplitPhase.Check, byteOffset: nextOffset, partsDone, characters };
+    await database.transaction([saveSplitProgressStatement({ ...sourceKey, progress: next }), requeue]);
+    return SplitOutcome.Continued;
+  }
+
+  if (progress.partCount === null) throw new Error(MEDIA_SPLIT_COUNT_MISSING_REASON);
+  const partCount = progress.partCount;
+  const written = await take.parts.reduce<
+    Promise<{ hashes: string[]; duplicates: number; statements: ReturnType<typeof intakeStatements> }>
+  >(
+    async (previousPromise, part, index) => {
+      const previous = await previousPromise;
+      const contentHash = await sha256Hex({ text: part });
+      const isBatchDuplicate = previous.hashes.includes(contentHash);
+      const isStoredDuplicate = isBatchDuplicate
+        ? false
+        : (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
+      if (isBatchDuplicate || isStoredDuplicate) return { ...previous, duplicates: previous.duplicates + 1 };
+      const partIndex = progress.partsDone + index + 1;
+      const partId = crypto.randomUUID();
+      const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
+      const assessment = assessIntake({ text: part, title, domain: original.domain, proposedSensitivity: original.sensitivity });
+      const isRaised = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(original.sensitivity);
+      return {
+        hashes: [...previous.hashes, contentHash],
+        duplicates: previous.duplicates,
+        statements: [
+          ...previous.statements,
+          ...intakeStatements({
+            sourceId: partId,
+            mediaType: parent.mediaType,
+            contentHash,
+            domain: original.domain,
+            sensitivity: original.sensitivity,
+            boxId: original.boxId,
+            at,
+            excerpts: segmentsOf({ text: part }),
+            title,
+            occurredAt: parent.occurredAt,
+            url: parent.url,
+            intakeModel: parent.intakeModel,
+            injectionSuspected: assessment.injectionSuspected,
+            divergences: isRaised ? [Divergence.HigherSensitivity] : [],
+            originalDate: parent.originalDate,
+            externalReference: null,
+          }),
+          partLinkStatement({ partId, parentId: job.sourceId, partIndex }),
+        ],
+      };
+    },
+    Promise.resolve({ hashes: [], duplicates: 0, statements: [] }),
+  );
+  const duplicateCount = progress.duplicateCount + written.duplicates;
+  if (isPassEnd) {
+    await database.transaction([
+      ...written.statements,
+      deleteSplitProgressStatement(sourceKey),
+      finishMediaJobStatement({
+        ...sourceKey,
+        status: MediaJobStatus.Done,
+        attempts: job.attempts,
+        reason: duplicateCount === 0 ? null : `${MEDIA_DUPLICATE_PARTS_REASON}: ${duplicateCount}`,
+        extractedCharacters: progress.characters,
+        at,
+      }),
+    ]);
+    return SplitOutcome.Done;
+  }
+  const next: SplitProgress = {
+    ...progress,
+    byteOffset: nextOffset,
+    partsDone: progress.partsDone + take.parts.length,
+    duplicateCount,
+  };
+  await database.transaction([...written.statements, saveSplitProgressStatement({ ...sourceKey, progress: next }), requeue]);
+  return SplitOutcome.Continued;
+}

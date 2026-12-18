@@ -88,11 +88,38 @@ describe('reading a source by character window', () => {
       url: null,
       supersededBy: null,
       injectionSuspected: false,
+      part: null,
       media: [{ sha256: SHA256, mime: 'image/png', size: 10 }],
       text: TEXT.slice(0, PAGE),
       offset: 0,
       length: TEXT.length,
       nextOffset: PAGE,
+    });
+  });
+
+  it('names the part, its count and its neighbours', async () => {
+    await seedSource({ sourceId: 'source-part-1', box: CAREER_BOX });
+    await seedSource({ sourceId: 'source-part-2', box: CAREER_BOX });
+    await seedSource({ sourceId: 'source-part-3', box: CAREER_BOX });
+    await database.run({
+      sql: 'UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE id = ?',
+      params: ['source-career', 1, 'source-part-1'],
+    });
+    await database.run({
+      sql: 'UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE id = ?',
+      params: ['source-career', 2, 'source-part-2'],
+    });
+    await database.run({
+      sql: 'UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE id = ?',
+      params: ['source-career', 3, 'source-part-3'],
+    });
+    const page = await read({ scope: scopeOf({ role: AgentRole.Owner }), sourceId: 'source-part-2' });
+    expect(page?.part).toEqual({
+      originalSourceId: 'source-career',
+      index: 2,
+      count: 3,
+      previousSourceId: 'source-part-1',
+      nextSourceId: 'source-part-3',
     });
   });
 

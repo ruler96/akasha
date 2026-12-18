@@ -47,6 +47,8 @@ const minimalRecordOf: Record<ExportRecordKind, Record<string, unknown>> = {
     originalDate: null,
     externalReference: null,
     supersededBy: null,
+    partOfSourceId: null,
+    partIndex: null,
     text: null,
   },
   [ExportRecordKind.Evidence]: { record: ExportRecordKind.Evidence, id: 1, sourceId: 'source-1' },

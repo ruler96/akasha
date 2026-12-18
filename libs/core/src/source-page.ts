@@ -1,12 +1,39 @@
 import type { GrantScope } from './boxes';
 import { DATABASE_TRUE, READ_SOURCES_BUDGET_BYTES, SOURCE_PASSAGES_BUDGET_BYTES } from './constants';
 import { readableSourceStatement, sourceMediaStatement, type ReadableSourceRow, type SourceMediaRow } from './role-queries';
+import { splitSiblingsStatement, type SplitSibling } from './media-split-statements';
 import type { SqlDatabase } from './sql-database';
 import { selectPassages, type PassageSelection } from './source-passages';
 
-type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected'> & { injectionSuspected: boolean };
+export type SourcePart = {
+  originalSourceId: string;
+  index: number;
+  count: number;
+  previousSourceId: string | null;
+  nextSourceId: string | null;
+};
+
+type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected' | 'partOfSourceId' | 'partIndex'> & {
+  injectionSuspected: boolean;
+  part: SourcePart | null;
+};
 
 type ReadableSource = { source: SourceDetails; media: SourceMediaRow[]; fullText: string };
+
+async function partOf({ database, row }: { database: SqlDatabase; row: ReadableSourceRow }): Promise<SourcePart | null> {
+  const { partOfSourceId, partIndex } = row;
+  if (partOfSourceId === null || partIndex === null) return null;
+  const siblings = await database.all<SplitSibling>(splitSiblingsStatement({ parentId: partOfSourceId }));
+  const previous = siblings.find((sibling) => sibling.partIndex === partIndex - 1);
+  const next = siblings.find((sibling) => sibling.partIndex === partIndex + 1);
+  return {
+    originalSourceId: partOfSourceId,
+    index: partIndex,
+    count: siblings.length,
+    previousSourceId: previous === undefined ? null : previous.sourceId,
+    nextSourceId: next === undefined ? null : next.sourceId,
+  };
+}
 
 export type SourcePage = SourceDetails & {
   media: SourceMediaRow[];
@@ -38,9 +65,10 @@ async function readableSource({
   const row = await database.first<ReadableSourceRow>(readableSourceStatement({ scope, sourceId }));
   if (row === null) return null;
   const media = await database.all<SourceMediaRow>(sourceMediaStatement({ sourceId }));
-  const { text: storedText, injectionSuspected, ...source } = row;
+  const { text: storedText, injectionSuspected, partOfSourceId, partIndex, ...source } = row;
   const fullText = storedText === null ? '' : storedText;
-  return { source: { ...source, injectionSuspected: injectionSuspected === DATABASE_TRUE }, media, fullText };
+  const part = await partOf({ database, row });
+  return { source: { ...source, injectionSuspected: injectionSuspected === DATABASE_TRUE, part }, media, fullText };
 }
 
 export async function readSourcePage({

@@ -18,7 +18,11 @@ import {
   linkMediaStatements,
   liveSourcesByReferenceStatement,
   mediaJobCountsStatement,
+  requeueMediaJobStatement,
   retryableFailedMediaJobCountStatement,
+  tooLargeMediaJobsStatement,
+  type TooLargeMediaJob,
+  mediaJobStatusOf,
   retryFailedMediaJobsStatement,
   retryFailedMediaPreparationsStatement,
   mediaRenditionStatement,
@@ -239,9 +243,16 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
       const at = nowInstant();
-      await database.transaction([retryFailedMediaPreparationsStatement({ at }), retryFailedMediaJobsStatement({ at })]);
-      if (counted.count > 0) await context.scheduleMediaExtraction();
-      return simpleResult({ content: { retried: counted.count } });
+      const tooLarge = await database.all<TooLargeMediaJob>(tooLargeMediaJobsStatement());
+      const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
+      await database.transaction([
+        retryFailedMediaPreparationsStatement({ at }),
+        retryFailedMediaJobsStatement({ at }),
+        ...restorable.map(({ sourceId, sha256 }) => requeueMediaJobStatement({ sourceId, sha256, nextAttemptAt: at, at })),
+      ]);
+      const retried = counted.count + restorable.length;
+      if (retried > 0) await context.scheduleMediaExtraction();
+      return simpleResult({ content: { retried } });
     },
   );
 }

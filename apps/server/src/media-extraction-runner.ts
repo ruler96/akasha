@@ -27,8 +27,10 @@ import {
   mediaKindOf,
   MediaJobStatus,
   nextMediaJobAttemptStatement,
+  requeueMediaJobStatement,
   retryMediaJobStatement,
   sourceTextStatement,
+  TEXT_MAX_LENGTH,
   TransientExtractionError,
   extractWithTilesOf,
   type DueMediaJob,
@@ -46,16 +48,22 @@ import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
 import { runPreparation, type PreparationEnvironment } from './media-preparation-runner';
 import { nowInstant } from './time';
+import { runTextSplitStep, SplitOutcome } from './media-text-split';
 
-export type ReadMedia = ({ sha256 }: { sha256: string }) => Promise<ArrayBuffer | null>;
+export type MediaRange = { offset: number; length: number };
+
+export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange | null }) => Promise<ArrayBuffer | null>;
 
 export type MediaVerifier = ({ text }: { text: string }) => Promise<JevDecision | null>;
 
 type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
 export function readMediaOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): ReadMedia {
-  return async ({ sha256 }) => {
-    const object = await bucket.get(mediaKeyOf({ ownerId, sha256 }));
+  return async ({ sha256, range }) => {
+    const object = await bucket.get(
+      mediaKeyOf({ ownerId, sha256 }),
+      range === null ? undefined : { range: { offset: range.offset, length: range.length } },
+    );
     if (object === null) return null;
     return object.arrayBuffer();
   };
@@ -187,7 +195,12 @@ async function completeJob({
 }
 
 async function reapplyHeldJob({ database, job }: { database: SqlDatabase; job: HeldMediaJob }): Promise<void> {
-  if (job.heldText === null) throw new Error('Held media job has no extracted text');
+  if (job.heldText === null) {
+    await database.run(
+      requeueMediaJobStatement({ sourceId: job.sourceId, sha256: job.sha256, nextAttemptAt: nowInstant(), at: nowInstant() }),
+    );
+    return;
+  }
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (current === null) throw new Error('Held media job has no source');
   const at = nowInstant();
@@ -270,6 +283,36 @@ async function rescheduleForQuota({ database, job, error }: { database: SqlDatab
   );
 }
 
+async function runSplitJob({ database, job, readMedia }: { database: SqlDatabase; job: DueMediaJob; readMedia: ReadMedia }): Promise<void> {
+  const original = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  if (original === null) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Failed,
+      attempts: job.attempts + 1,
+      reason: MEDIA_SOURCE_MISSING_REASON,
+      extractedCharacters: null,
+    });
+    return;
+  }
+  try {
+    const outcome = await runTextSplitStep({ database, job, original, readMedia });
+    if (outcome === SplitOutcome.Missing) {
+      await finishJob({
+        database,
+        job,
+        status: MediaJobStatus.Failed,
+        attempts: job.attempts + 1,
+        reason: MEDIA_MISSING_OBJECT_REASON,
+        extractedCharacters: null,
+      });
+    }
+  } catch (error) {
+    await failJob({ database, job, error });
+  }
+}
+
 async function runJob({
   database,
   job,
@@ -297,7 +340,11 @@ async function runJob({
     await finishJob({ database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
     return;
   }
-  const bytes = await readMedia({ sha256: job.sha256 });
+  if (mediaKindOf({ mime: job.mime }) === MediaKind.Text && job.size > TEXT_MAX_LENGTH) {
+    await runSplitJob({ database, job, readMedia });
+    return;
+  }
+  const bytes = await readMedia({ sha256: job.sha256, range: null });
   if (bytes === null) {
     await finishJob({
       database,

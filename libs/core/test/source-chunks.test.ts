@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { SOURCE_CHUNK_CHARACTERS, SOURCE_CHUNK_OVERLAP_CHARACTERS } from '../src/constants';
+import { SOURCE_CHUNK_CHARACTERS, SOURCE_CHUNK_OVERLAP_CHARACTERS, TEXT_MAX_LENGTH } from '../src/constants';
 import { chunkText, decodeVector, encodeVector, normalizedVector } from '../src/source-chunks';
 
 describe('chunkText', () => {
+  it('cuts a full part, at the remembered text limit, into chunks the embedding model reads', () => {
+    const chunks = chunkText({ text: 'p'.repeat(TEXT_MAX_LENGTH) });
+    const step = SOURCE_CHUNK_CHARACTERS - SOURCE_CHUNK_OVERLAP_CHARACTERS;
+    expect(chunks.every((chunk) => chunk.length <= SOURCE_CHUNK_CHARACTERS)).toBe(true);
+    expect(chunks).toHaveLength(Math.ceil((TEXT_MAX_LENGTH - SOURCE_CHUNK_CHARACTERS) / step) + 1);
+  });
+
   it('keeps a short text as one chunk', () => {
     expect(chunkText({ text: 'short note' })).toEqual(['short note']);
   });

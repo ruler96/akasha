@@ -85,6 +85,7 @@ describe('brain schema inside the Durable Object', () => {
 const VERSION_BEFORE_BOXES = 2;
 const VERSION_WITH_BOXES = 3;
 const PREVIOUS_SHAPE_TABLES = [
+  'media_split_progress',
   'source_chunks',
   'media_renditions',
   'media_preparations',
@@ -268,8 +269,10 @@ describe('migrating a brain of the previous version to boxes', () => {
           'DROP TABLE media_jobs',
           'DROP TABLE source_media',
           'DROP TABLE media',
+          'DROP TABLE media_split_progress',
+          'DROP INDEX sources_by_part_of',
         ].forEach((statement) => storage.sql.exec(statement));
-        ['original_date', 'external_reference', 'superseded_by'].forEach((column) =>
+        ['original_date', 'external_reference', 'superseded_by', 'part_of_source_id', 'part_index'].forEach((column) =>
           storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
         );
         storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_WITH_BOXES);
