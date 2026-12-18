@@ -27,6 +27,8 @@ import { nowInstant } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
+export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
+
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
 
@@ -90,8 +92,14 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return ({ text }) => verifyWithJev({ text, key, language });
   }
 
+  protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
+    return { extractor: workersAiExtractor({ ai: this.env.AI }), port: this.preparationPort() };
+  }
+
   async alarm(): Promise<void> {
-    const nextWake = await this.runMediaExtractionSlice({ extractor: workersAiExtractor({ ai: this.env.AI }) });
+    const dependencies = this.mediaAlarmDependencies();
+    if (dependencies === null) return;
+    const nextWake = await this.runMediaExtractionSlice(dependencies);
     if (nextWake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(nextWake));
   }
