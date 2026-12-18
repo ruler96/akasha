@@ -20,7 +20,7 @@ export type ChainSource = {
 type MoveTarget = { boxId: number; domain: Domain; sensitivity: Sensitivity };
 type MoveSource = { sourceId: string; fromBoxId: number };
 
-const MOVED_ROW_TABLES = ['facts', 'edges', 'commitments', 'evidence', 'enrichment_queue'];
+const MOVED_ROW_TABLES = ['facts', 'edges', 'commitments', 'evidence', 'enrichment_queue', 'source_chunks'];
 const ENTITY_REFERENCE_COLUMNS: [string, string][] = [
   ['facts', 'subject_entity_id'],
   ['facts', 'object_entity_id'],

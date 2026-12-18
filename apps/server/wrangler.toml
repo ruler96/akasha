@@ -8,6 +8,7 @@ enable_containers = false
 
 [vars]
 PUBLIC_ORIGIN = "http://localhost:8787"
+SOURCE_EMBEDDINGS = "off"
 JEV_LANGUAGE = "pt-BR"
 TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
 
@@ -28,6 +29,7 @@ preview_bucket_name = "akasha-media-preview"
 
 [ai]
 binding = "AI"
+remote = true
 
 [[durable_objects.bindings]]
 name = "BRAIN"
@@ -84,6 +86,7 @@ routes = [{ pattern = "akasha.dhyegocalota.com.br", custom_domain = true }]
 
 [env.production.vars]
 PUBLIC_ORIGIN = "https://akasha.dhyegocalota.com.br"
+SOURCE_EMBEDDINGS = "off"
 JEV_LANGUAGE = "pt-BR"
 TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
 

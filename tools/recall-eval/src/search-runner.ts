@@ -4,7 +4,7 @@ import type { Gateway } from './gateway';
 import { parseSourcePage, searchSourceIds } from './tool-results';
 
 export type SearchRunner = {
-  search: (input: { terms: string[] }) => Promise<string[]>;
+  search: (input: { terms: string[]; question?: string }) => Promise<string[]>;
   readText: (input: { sourceId: string }) => Promise<string>;
 };
 
@@ -24,8 +24,8 @@ export function createSearchRunner({ gateway }: { gateway: Gateway }): SearchRun
     return `${page.text}${await readPages({ sourceId, offset: page.nextOffset })}`;
   }
 
-  async function runSearch({ terms }: { terms: string[] }): Promise<string[]> {
-    const reply = await gateway.callTool({ tool: Tool.Search, args: { terms, limit: SEARCH_LIMIT } });
+  async function runSearch({ terms, question }: { terms: string[]; question?: string }): Promise<string[]> {
+    const reply = await gateway.callTool({ tool: Tool.Search, args: { terms, question, limit: SEARCH_LIMIT } });
     return searchSourceIds({ text: textOrFailure({ tool: Tool.Search, text: reply.text, isError: reply.isError }) });
   }
 
@@ -46,7 +46,8 @@ export function createSearchRunner({ gateway }: { gateway: Gateway }): SearchRun
   }
 
   return {
-    search: ({ terms }) => remembered({ store: searches, key: terms.join(' '), produce: () => runSearch({ terms }) }),
+    search: ({ terms, question }) =>
+      remembered({ store: searches, key: JSON.stringify([question, terms]), produce: () => runSearch({ terms, question }) }),
     readText: ({ sourceId }) =>
       remembered({ store: texts, key: sourceId, produce: () => readPages({ sourceId, offset: FIRST_PAGE_OFFSET }) }),
   };

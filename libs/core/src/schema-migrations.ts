@@ -6,6 +6,7 @@ import { MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
+import { SOURCE_CHUNK_SCHEMA_SQL } from './source-chunk-schema';
 import { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 import { VERIFICATION_SCHEMA_SQL } from './verification-schema';
 
@@ -21,4 +22,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   MEDIA_JOBS_SCHEMA_SQL,
   MEDIA_PREPARATION_SCHEMA_SQL,
   MEDIA_HELD_SCHEMA_SQL,
+  SOURCE_CHUNK_SCHEMA_SQL,
 ];

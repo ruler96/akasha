@@ -13,8 +13,17 @@ import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
+import { SourceEmbeddingSwitch } from './enums';
+import { workersAiEmbedder } from './source-embedder';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
+import {
+  backfillSourceVectors,
+  createChunkMatrixCache,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  type ChunkMatrixCache,
+  type Embedder,
+} from '@akasha/core';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -31,6 +40,7 @@ export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: Medi
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
+  private readonly chunkMatrixCache: ChunkMatrixCache = createChunkMatrixCache();
 
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env);
@@ -96,12 +106,30 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return { extractor: workersAiExtractor({ ai: this.env.AI }), port: this.preparationPort() };
   }
 
+  async scheduleSourceVectors(): Promise<void> {
+    if (this.sourceEmbedder() === null) return;
+    await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  private sourceEmbedder(): Embedder | null {
+    if (this.env.SOURCE_EMBEDDINGS !== SourceEmbeddingSwitch.On) return null;
+    return workersAiEmbedder({ ai: this.env.AI });
+  }
+
   async alarm(): Promise<void> {
+    const embedder = this.sourceEmbedder();
+    const embeddedCount =
+      embedder === null
+        ? 0
+        : await backfillSourceVectors({
+            database: createDurableDatabase({ storage: this.ctx.storage }),
+            embedder,
+          });
     const dependencies = this.mediaAlarmDependencies();
-    if (dependencies === null) return;
-    const nextWake = await this.runMediaExtractionSlice(dependencies);
-    if (nextWake === null) return;
-    await this.ctx.storage.setAlarm(Date.parse(nextWake));
+    const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
+    const wake = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM ? new Date().toISOString() : nextWake;
+    if (wake === null) return;
+    await this.ctx.storage.setAlarm(Date.parse(wake));
   }
 
   async serveMcp({
@@ -130,6 +158,9 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
+            embedder: this.sourceEmbedder(),
+            vectorCache: this.chunkMatrixCache,
+            scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

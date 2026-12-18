@@ -62,6 +62,9 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 - Commit and push only when the owner asks. Never commit from `main`; branch first.
 - Attribution lines required by the agent harness go at the end of the commit body.
 - Never run `wrangler deploy`, `--remote` or anything else against Cloudflare; the lead deploys.
+- Exception, owner-approved 2026-12-18: Workers AI calls only (embeddings, vision, speech) may reach Cloudflare from dev and tests, on the owner's personal account, with synthetic data or the owner's local copy and a US$1 total cap. Deploy and `--remote` for any other resource stay forbidden.
+- Exception, owner-approved 2026-12-18: Workers AI calls only (embeddings, vision, speech) may reach Cloudflare from dev and tests, on the owner's personal account, with synthetic data or the owner's local copy and a US$1 total cap. Deploy and `--remote` for any other resource stay forbidden.
+- Exception, owner-approved 2026-12-18: Workers AI calls only (embeddings, vision, speech) may reach Cloudflare from dev and tests, on the owner's personal account, with synthetic data or the owner's local copy and a US$1 total cap. Deploy and `--remote` for any other resource stay forbidden.
 
 ## Tests are mandatory
 
