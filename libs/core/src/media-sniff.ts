@@ -56,6 +56,25 @@ export function sniffedMimeOf({ bytes }: { bytes: Uint8Array }): SniffedMime | n
   return null;
 }
 
+export enum SniffedKind {
+  Text = 'text',
+  Binary = 'binary',
+}
+
+function isUtf8({ bytes }: { bytes: Uint8Array }): boolean {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function unrecognizedKindOf({ bytes }: { bytes: Uint8Array }): SniffedKind | null {
+  if (sniffedMimeOf({ bytes }) !== null) return null;
+  return isUtf8({ bytes }) ? SniffedKind.Text : SniffedKind.Binary;
+}
+
 export function contentMimeOf({ declaredMime, bytes }: { declaredMime: string; bytes: Uint8Array }): string {
   const sniffedMime = sniffedMimeOf({ bytes });
   if (sniffedMime === null) return declaredMime;

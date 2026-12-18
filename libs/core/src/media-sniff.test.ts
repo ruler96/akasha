@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentMimeOf, sniffedMimeOf } from './media-sniff';
+import { contentMimeOf, SniffedKind, sniffedMimeOf, unrecognizedKindOf } from './media-sniff';
 import { MediaKind, mediaKindOf } from './media-extraction';
 
 const encoder = new TextEncoder();
@@ -24,6 +24,20 @@ describe('sniffedMimeOf', () => {
 
   it('answers null for bytes it does not know', () => {
     expect(sniffedMimeOf({ bytes: bytesOf('plain words') })).toBeNull();
+  });
+});
+
+describe('unrecognizedKindOf', () => {
+  it('answers text for UTF-8 bytes that match no image format', () => {
+    expect(unrecognizedKindOf({ bytes: bytesOf('plain words') })).toBe(SniffedKind.Text);
+  });
+
+  it('answers binary for bytes that are not UTF-8 and match no image format', () => {
+    expect(unrecognizedKindOf({ bytes: new Uint8Array([0x00, 0xfe, 0xc3, 0x28]) })).toBe(SniffedKind.Binary);
+  });
+
+  it('answers null for bytes that match a known format', () => {
+    expect(unrecognizedKindOf({ bytes: PNG_BYTES })).toBeNull();
   });
 });
 
