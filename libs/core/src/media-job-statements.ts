@@ -102,6 +102,25 @@ export function finishMediaJobStatement({
   };
 }
 
+export function rescheduleMediaJobStatement({
+  sourceId,
+  sha256,
+  nextAttemptAt,
+  reason,
+  at,
+}: {
+  sourceId: string;
+  sha256: string;
+  nextAttemptAt: string;
+  reason: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET next_attempt_at = ?, last_error = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [nextAttemptAt, reason, at, sourceId, sha256],
+  };
+}
+
 export function retryMediaJobStatement({
   sourceId,
   sha256,

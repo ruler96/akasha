@@ -20,6 +20,7 @@ const RESTORE_ORDER = [
   ExportRecordKind.Edge,
   ExportRecordKind.Commitment,
   ExportRecordKind.SourceMedia,
+  ExportRecordKind.MediaJob,
 ];
 const MAPPED_ID_SQL = '(SELECT new_id FROM restore_map WHERE kind = ? AND old_id = ?)';
 const MAP_ID_FROM_LAST_INSERT_SQL = 'INSERT INTO restore_map (kind, old_id, new_id) VALUES (?, ?, last_insert_rowid())';
@@ -291,6 +292,24 @@ function restoredMediaStatements({
   ];
 }
 
+function mediaJobStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.MediaJob }> }): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'media_jobs',
+      values: {
+        source_id: record.sourceId,
+        sha256: record.sha256,
+        status: record.status,
+        attempts: record.attempts,
+        last_error: record.lastError,
+        extracted_characters: record.extractedCharacters,
+        next_attempt_at: record.nextAttemptAt,
+        updated_at: record.updatedAt,
+      },
+    }),
+  ];
+}
+
 function statementsOf({ record, at }: { record: RestoreRecord; at: string }): SqlStatement[] {
   if (record.record === ExportRecordKind.Box) return boxStatements({ record });
   if (record.record === ExportRecordKind.Source) return sourceStatements({ record });
@@ -301,6 +320,7 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.Fact) return factStatements({ record });
   if (record.record === ExportRecordKind.Edge) return edgeStatements({ record });
   if (record.record === ExportRecordKind.Commitment) return commitmentStatements({ record });
+  if (record.record === ExportRecordKind.MediaJob) return mediaJobStatements({ record });
   return restoredMediaStatements({ record, at });
 }
 
@@ -317,7 +337,12 @@ function evidenceReferences({ ids }: { ids: (number | null)[] }): RestoreReferen
 }
 
 function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[] {
-  if (record.record === ExportRecordKind.Box || record.record === ExportRecordKind.SourceMedia) return [];
+  if (
+    record.record === ExportRecordKind.Box ||
+    record.record === ExportRecordKind.SourceMedia ||
+    record.record === ExportRecordKind.MediaJob
+  )
+    return [];
   if (record.record === ExportRecordKind.IdentityLink) return entityReferences({ ids: [record.entityAId, record.entityBId] });
   const box = boxReferenceOf({ record });
   if (record.record === ExportRecordKind.Evidence) return [box, ...entityReferences({ ids: [record.entityId] })];

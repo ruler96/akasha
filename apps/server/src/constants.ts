@@ -81,6 +81,7 @@ export const MEDIA_VISION_MAX_TOKENS = 2048;
 export const MEDIA_BASE64_CHUNK_BYTES = 8192;
 export const MEDIA_DATA_URL_PREFIX = 'data:';
 export const MEDIA_ERROR_REASON_MAX_LENGTH = 200;
+export const MEDIA_QUOTA_EXHAUSTED_PATTERN = /4006|daily.*allocation|used up your daily/i;
 export const MEDIA_TRANSIENT_ERROR_PATTERN = /rate limit|quota|neuron|429|timed? ?out|overload|capacity|unavailable/i;
 export const MEDIA_MISSING_OBJECT_REASON = 'Media object is missing from storage';
 export const MEDIA_OWNER_ID_KEY = 'mediaOwnerId';

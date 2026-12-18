@@ -1,6 +1,7 @@
 import {
   ExtractionOutcome,
   MediaKind,
+  QuotaExhaustedError,
   TransientExtractionError,
   type ExtractedText,
   type ExtractionInput,
@@ -9,6 +10,7 @@ import {
 import {
   MEDIA_BASE64_CHUNK_BYTES,
   MEDIA_CONVERSION_FAILED_MESSAGE,
+  MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
   MEDIA_TRANSCRIPTION_LANGUAGE,
   MEDIA_TRANSCRIPTION_MODEL,
@@ -27,6 +29,7 @@ type WorkersAiMarkdown = { format: string; data?: string }[];
 
 export function classifyAiError({ error }: { error: unknown }): Error {
   const message = error instanceof Error ? error.message : String(error);
+  if (MEDIA_QUOTA_EXHAUSTED_PATTERN.test(message)) return new QuotaExhaustedError(message);
   if (MEDIA_TRANSIENT_ERROR_PATTERN.test(message)) return new TransientExtractionError(message);
   return error instanceof Error ? error : new Error(message);
 }

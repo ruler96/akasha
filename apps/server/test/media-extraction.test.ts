@@ -1,14 +1,23 @@
 import {
   AgentRole,
   Domain,
+  ExportRecordKind,
   ExtractionOutcome,
+  restoreBatchesOf,
+  restoreRecordSchema,
   intakeStatements,
   linkMediaStatements,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_TEXT_REASON,
   MediaJobStatus,
+  Divergence,
+  type JevDecision,
   MediaType,
+  MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
+  sourceVerificationRequestedStatement,
+  nextUtcMidnightOf,
+  QuotaExhaustedError,
   Sensitivity,
   Tool,
   TransientExtractionError,
@@ -22,7 +31,11 @@ import { describe, expect, it } from 'vitest';
 import { queryBrain, withBrain } from './brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
+import { exportEverything } from './export-everything';
+import { classifyAiError } from '../src/media-extractors';
+import type { MediaVerifier } from '../src/media-extraction-runner';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { mediaKeyOf } from '../src/media-key';
 import { nowInstant } from '../src/time';
@@ -40,6 +53,7 @@ const ELEVEN_MEGABYTES = 11 * 1024 * 1024;
 const FLAKY_FAILURES = 2;
 const EXTRACTED_MARKER = 'vencimento da fatura';
 const STRESS_MEDIA_BYTES = 24;
+const RESTORE_BATCH_SIZE = 200;
 const FAR_FUTURE_INSTANT = '2100-01-01T00:00:00.000Z';
 const MEDIA_NOT_UPLOADED_REASON = 'Media is not uploaded';
 const MEDIA_SOURCE_NOT_FOUND_REASON = 'No live source has this external reference';
@@ -240,6 +254,20 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 3 });
   });
 
+  it('reschedules a daily allocation error for the next UTC midnight without counting an attempt', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print diario') });
+    const sourceId = await importWithMedia({ token, externalReference: 'daily', media: [sha] });
+    const reason = '4006: you have used up your daily free allocation';
+    await runSlice({ owner, extractor: failingExtractor({ error: new QuotaExhaustedError(reason) }) });
+    const waiting = await jobOf({ owner, sourceId });
+    expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
+    const wakeAt = Date.parse(String(waiting.nextAttemptAt));
+    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    expect(wakeAt).toBeGreaterThanOrEqual(midnight);
+    expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  });
+
   it('gives up after the bounded attempts and records the job as failed', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print') });
@@ -425,6 +453,92 @@ describe('attach_media', () => {
   });
 });
 
+describe('Jev on extracted text', () => {
+  const HEALTH_DECISION = { domains: [Domain.Health], sensitivity: Sensitivity.Intimate, injection: true, commitment: false };
+
+  async function requestVerification({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
+    await withBrain({
+      owner,
+      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: nowInstant() })),
+    });
+  }
+
+  async function holdJob({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
+    await withBrain({
+      owner,
+      work: (database) =>
+        database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, sourceId] }),
+    });
+  }
+
+  function recordingVerifier(decision: JevDecision | null): { verify: MediaVerifier; calls: string[] } {
+    const calls: string[] = [];
+    return {
+      calls,
+      verify: async ({ text }) => {
+        calls.push(text);
+        return decision;
+      },
+    };
+  }
+
+  it('runs Jev on the extracted block of a verification request and records its divergences', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('exame de sangue') });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-yes', media: [sha] });
+    await holdJob({ owner, sourceId });
+    await requestVerification({ owner, sourceId });
+    await makeDueNow({ owner, sourceId });
+    const { verify, calls } = recordingVerifier(HEALTH_DECISION);
+    await runInDurableObject(brainOf({ owner }), (instance) =>
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify }),
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(EXTRACTED_MARKER);
+    const [source] = await queryBrain({
+      owner,
+      sql: 'SELECT divergences, injection_suspected AS injection FROM sources WHERE id = ?',
+      params: [sourceId],
+    });
+    expect(String(source?.divergences)).toContain(Divergence.DomainMismatch);
+    expect(String(source?.divergences)).toContain(Divergence.HigherSensitivity);
+    expect(source?.injection).toBe(1);
+    expect(
+      await queryBrain({ owner, sql: 'SELECT verified_at AS verifiedAt FROM source_verification WHERE source_id = ?', params: [sourceId] }),
+    ).toEqual([{ verifiedAt: expect.any(String) }]);
+  });
+
+  it('does not call Jev for a source without a verification request', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('sem verificacao') });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-no', media: [sha] });
+    await holdJob({ owner, sourceId });
+    await makeDueNow({ owner, sourceId });
+    const { verify, calls } = recordingVerifier(HEALTH_DECISION);
+    await runInDurableObject(brainOf({ owner }), (instance) =>
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify }),
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps a requested source unverified while Jev is unavailable and the job still completes', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('jev fora do ar') });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-down', media: [sha] });
+    await holdJob({ owner, sourceId });
+    await requestVerification({ owner, sourceId });
+    await makeDueNow({ owner, sourceId });
+    const { verify } = recordingVerifier(null);
+    await runInDurableObject(brainOf({ owner }), (instance) =>
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify }),
+    );
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(
+      await queryBrain({ owner, sql: 'SELECT verified_at AS verifiedAt FROM source_verification WHERE source_id = ?', params: [sourceId] }),
+    ).toEqual([{ verifiedAt: null }]);
+  });
+});
+
 describe('media rows follow move_sources and forget', () => {
   async function boxOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
     const [row] = await queryBrain({
@@ -475,5 +589,65 @@ describe('media rows follow move_sources and forget', () => {
     expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS total FROM media_jobs WHERE source_id = ?', params: [sourceId] })).toEqual([
       { total: 0 },
     ]);
+  });
+});
+
+describe('media jobs survive export and restore', () => {
+  it('restores the same extraction status and text, and never extracts done media again', async () => {
+    const { owner, token } = await setupOwner();
+    const doneSha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('fatura restaurada') });
+    const waitingSha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('fatura em espera') });
+    const doneSource = await importWithMedia({ token, externalReference: 'restore-done', media: [doneSha] });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    const waitingSource = await importWithMedia({ token, externalReference: 'restore-waiting', media: [waitingSha] });
+    await withBrain({
+      owner,
+      work: (database) =>
+        database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, waitingSource] }),
+    });
+    const exported = await exportEverything({ token });
+    const jobRecords = exported.filter((record) => record.record === ExportRecordKind.MediaJob);
+    expect(jobRecords).toHaveLength(2);
+
+    const target = await createOwner();
+    const targetToken = (await obtainToken({ owner: target, role: AgentRole.Owner })).access_token;
+    const restoreBatches = restoreBatchesOf({ records: z.array(restoreRecordSchema).parse(exported), maxRecords: RESTORE_BATCH_SIZE });
+    await restoreBatches.reduce(async (previous, batch, index) => {
+      await previous;
+      const isLastBatch = index === restoreBatches.length - 1;
+      expect(
+        toolError(await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })),
+      ).toBeNull();
+    }, Promise.resolve());
+
+    const sourceStatus = await extractionStatus({ token });
+    const restoredStatus = await extractionStatus({ token: targetToken });
+    expect(restoredStatus.counts).toEqual(sourceStatus.counts);
+    const jobsOf = (owner: TestOwner) =>
+      queryBrain({
+        owner,
+        sql: 'SELECT source_id AS sourceId, sha256, status, attempts, extracted_characters AS extractedCharacters FROM media_jobs ORDER BY source_id',
+        params: [],
+      });
+    expect(await jobsOf(target)).toEqual(await jobsOf(owner));
+    expect(await jobOf({ owner: target, sourceId: doneSource })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(await jobOf({ owner: target, sourceId: waitingSource })).toMatchObject({ status: MediaJobStatus.Pending });
+
+    const { extractor, calls } = echoExtractor();
+    await runSlice({ owner: target, extractor });
+    expect(calls).toEqual([]);
+    const found = sourcesOf({
+      content: toolContent(await callTool({ token: targetToken, name: Tool.Search, args: { terms: ['vencimento'] } })),
+    });
+    expect(found.map((source) => source.sourceId)).toEqual([doneSource]);
+  });
+});
+
+describe('classifyAiError', () => {
+  it('classifies a daily allocation error as quota and a rate limit as transient', () => {
+    expect(classifyAiError({ error: new Error('4006: you have used up your daily free allocation') })).toBeInstanceOf(QuotaExhaustedError);
+    const rateLimited = classifyAiError({ error: new Error('429 rate limit exceeded') });
+    expect(rateLimited).toBeInstanceOf(TransientExtractionError);
+    expect(rateLimited).not.toBeInstanceOf(QuotaExhaustedError);
   });
 });

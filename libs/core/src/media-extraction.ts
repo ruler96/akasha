@@ -5,6 +5,7 @@ import {
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_TEXT_MAX_BYTES,
+  UTC_DAY_STEP,
 } from './constants';
 
 export enum MediaJobStatus {
@@ -37,6 +38,12 @@ export interface MediaTextExtractor {
 }
 
 export class TransientExtractionError extends Error {}
+
+export class QuotaExhaustedError extends Error {}
+
+export function nextUtcMidnightOf({ at }: { at: Date }): Date {
+  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + UTC_DAY_STEP));
+}
 
 const DOCUMENT_MIMES: string[] = [
   'application/pdf',

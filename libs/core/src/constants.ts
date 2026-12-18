@@ -74,4 +74,6 @@ export const MEDIA_LABEL_HASH_LENGTH = 12;
 export const MEDIA_ATTENTION_LIST_LIMIT = 50;
 export const ATTACH_MEDIA_MAX_ATTACHMENTS = 50;
 export const ATTACH_MEDIA_MAX_SHA256S = 20;
+export const UTC_DAY_STEP = 1;
+export const MEDIA_QUOTA_JITTER_MAX_MILLISECONDS = 5 * 60 * 1000;
 export const MEDIA_MISSING_TEXT_REASON = 'No text layer found; render the pages as images and attach them';

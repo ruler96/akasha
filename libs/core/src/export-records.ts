@@ -14,6 +14,7 @@ export enum ExportRecordKind {
   Edge = 'edge',
   Commitment = 'commitment',
   SourceMedia = 'source_media',
+  MediaJob = 'media_job',
 }
 
 export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
@@ -95,6 +96,12 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     table: 'source_media',
     from: 'source_media t JOIN media m ON m.sha256 = t.sha256',
     columns: 't.source_id AS sourceId, t.sha256 AS sha256, m.mime AS mime, m.size AS size',
+  },
+  [ExportRecordKind.MediaJob]: {
+    table: 'media_jobs',
+    from: 'media_jobs t',
+    columns: `t.source_id AS sourceId, t.sha256 AS sha256, t.status AS status, t.attempts AS attempts, t.last_error AS lastError,
+      t.extracted_characters AS extractedCharacters, t.next_attempt_at AS nextAttemptAt, t.updated_at AS updatedAt`,
   },
 };
 
