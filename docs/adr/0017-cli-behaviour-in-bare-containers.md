@@ -48,6 +48,9 @@ The CLI is developed on a Mac with a Keychain, Homebrew, ffmpeg and poppler. A s
 - `tools/cli/package.json` declares Node `>=20`, the lowest supported line that the matrix runs (18 is end of life). The repository root still declares `>=24`; the CLI bundle targets Node 24 in esbuild, so the floor is a promise checked by the 20 row, not a build setting.
 - A plan with one bad file imports nothing. This is stricter than per-item failure; the owner gets the line and file name before any upload, and a dry run shows the same.
 - The 33 CLI checks talk to a fake server (`tools/cli/docker/fake-akasha-server.ts`) that wraps the CLI's own in-process fakes. The 14 real-server checks run the CLI against `wrangler dev --local` on the host, through a forwarder container; they cover import, rerun, oversized text, media with and without tools, extraction, move, export, restore into a second owner, and verify dry run. The real group shares the forwarder container's network, so it is not isolated from the internet the way the fake rows are.
+- `import --dry-run` checks every plan line against the server's import item schema (now shared from `@akasha/core`) and lists each refused line with its field; a plan with any refused line imports nothing, dry run or not.
+- Media added to an item that was already imported is uploaded on the rerun, so its photos attach without creating the source again. Before, the attach failed with `Media is not uploaded`.
+- A server error shows its status and a bounded, one-line message; bearer and access tokens in it are replaced with `[redacted]`.
 - A server export with `media_job` records failed in the CLI's export schema. The CLI now accepts them; restore of those records is covered by the real-server restore check.
 - HEIC on Linux is only as good as the installed ffmpeg. A build without HEIF support fails each HEIC file's rendition by hash.
 

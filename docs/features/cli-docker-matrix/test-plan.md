@@ -22,7 +22,7 @@ Executed by the author of the change, not by an independent tester. Evidence is 
 - [x] speech and keyframes from a video with sound; keyframes from a silent video; scanned PDF to pages; TIFF and HEIC converted or failed per file; a corrupt video fails its rendition only; rerun attaches nothing new
 - [x] 429s retried; a 5xx on a multipart part retried; killed after the first batch and resumed; killed after a part checkpoint and resumed; expired token names `akasha login`
 - [x] extraction, move, verify dry run, restore dry run, setup without claude
-- [x] real server: whoami, rejected token, text import, rerun, oversized text as attachment, Latin-1 refused, PNG without tools, TIFF with and without tools, extraction jobs failing cleanly, move, export, restore into a second owner, restore rerun, verify dry run
+- [x] real server: whoami, rejected token, text import, rerun, oversized text as attachment, Latin-1 refused, PNG without tools, TIFF with and without tools, extraction jobs failing cleanly, move, export, restore into a second owner, restore rerun, verify dry run, photos added to a finished item attach on rerun
 
 ## Unit suite (`pnpm --filter @akasha/cli test`)
 
@@ -30,6 +30,5 @@ Executed by the author of the change, not by an independent tester. Evidence is 
 
 ## Not covered
 
-- [ ] `attach_media` backfill of renditions to items imported earlier without tools.
 - [ ] Extraction that succeeds: the local server has no Workers AI, so every job ends failed.
 - [ ] A real network partition (the kill is a process kill at a checkpoint).

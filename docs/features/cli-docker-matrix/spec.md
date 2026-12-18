@@ -27,5 +27,4 @@ No data-flow change in production. The matrix runs locally: the fake rows agains
 
 ## Open questions
 
-- Renditions backfill: `attach_media` on items imported before their tools existed is not exercised.
 - Extraction success needs Workers AI, which local dev does not have; the real rows check the failure path only.

@@ -85,9 +85,11 @@ function textItem({ reference, text }: { reference: string; text: string }): Rec
   return { externalReference: reference, box: BOX_SLUG, title: reference, text };
 }
 
+const FIXTURE_LINE_FIELDS = { originalDate: '2020-01-01', sourceType: MediaType.Note, model: 'synthetic-importer' };
+
 function writePlan({ directory, lines }: { directory: string; lines: Record<string, unknown>[] }): string {
   const planPath = join(directory, 'plan.jsonl');
-  writeFileSync(planPath, `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
+  writeFileSync(planPath, `${lines.map((line) => JSON.stringify({ ...FIXTURE_LINE_FIELDS, ...line })).join('\n')}\n`);
   return planPath;
 }
 
@@ -1117,6 +1119,37 @@ function realScenarios(): Scenario[] {
             ? outcome.status === 0 && outcome.stdout.includes('attached 1 of 1')
             : outcome.status !== 0 && outcome.stderr.includes(REAL_FFMPEG_HINT);
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
+      },
+    },
+    {
+      name: 'real-rerun-attaches-media-added-later',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-backfill');
+        writeFileSync(join(directory, 'receipt.png'), Buffer.from('fake png bytes for a backfill'));
+        const reference = 'backfill:one';
+        const textOnlyPlan = writePlan({ directory, lines: [realLine({ reference, body: { text: 'receipt without its photo' } })] });
+        const first = akasha({ args: ['import', '--plan', textOnlyPlan], environment: owner() });
+        const withPhotoPlan = writePlan({
+          directory,
+          lines: [
+            realLine({
+              reference,
+              body: { text: 'receipt without its photo', mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] },
+            }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', withPhotoPlan], environment: owner() });
+        return verdict({
+          condition:
+            first.status === 0 &&
+            first.stdout.includes('created 1') &&
+            outcome.status === 0 &&
+            outcome.stdout.includes('created 0') &&
+            outcome.stdout.includes('attached 1 of 1'),
+          detail: 'a finished plan with photos added later attaches them without a new source',
+          outcome,
+        });
       },
     },
     {
