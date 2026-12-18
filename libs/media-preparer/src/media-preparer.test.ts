@@ -271,7 +271,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'slides.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];
     const preparer = preparerOf({
-      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: '61' }) }),
+      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: '62' }) }),
     });
     await preparer({ ...file, directory: await directoryOf() });
     const frames = invocations.filter(({ args }) => args.includes('-frames:v'));
@@ -315,7 +315,10 @@ describe('the shell media preparer', () => {
     const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Jpeg, MediaMime.Jpeg, MediaMime.Jpeg]);
     const allFailing = preparerOf({
-      run: scriptedRunner({ invocations: [], answer: (invocation) => (invocation.args.includes('-frames:v') ? { status: FAILED_STATUS } : videoDuration(invocation)) }),
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) => (invocation.args.includes('-frames:v') ? { status: FAILED_STATUS } : videoDuration(invocation)),
+      }),
     });
     await expect(allFailing({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
   });

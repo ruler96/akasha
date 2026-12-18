@@ -17,6 +17,7 @@ import {
   IMAGE_SIZE_PATTERN,
   IMAGE_STEPS,
   JPEG_NAME,
+  KEYFRAME_END_MARGIN_SECONDS,
   KEYFRAME_INTERVAL_SECONDS,
   KEYFRAME_MAX_COUNT,
   KEYFRAME_MAX_WIDTH,
@@ -163,39 +164,60 @@ async function speechChunks({ run, input }: { run: CommandRunner; input: Prepara
 
 export function keyframeTimesOf({ durationSeconds }: { durationSeconds: number }): number[] {
   const wantedCount = Math.ceil(durationSeconds / KEYFRAME_INTERVAL_SECONDS);
-  if (wantedCount <= KEYFRAME_MAX_COUNT) {
-    return Array.from({ length: wantedCount }, (_, index) => index * KEYFRAME_INTERVAL_SECONDS);
-  }
-  return Array.from({ length: KEYFRAME_MAX_COUNT }, (_, index) => (index * durationSeconds) / KEYFRAME_MAX_COUNT);
+  const times =
+    wantedCount <= KEYFRAME_MAX_COUNT
+      ? Array.from({ length: wantedCount }, (_, index) => index * KEYFRAME_INTERVAL_SECONDS)
+      : Array.from({ length: KEYFRAME_MAX_COUNT }, (_, index) => (index * durationSeconds) / KEYFRAME_MAX_COUNT);
+  return times.filter((seconds, index) => index === 0 || seconds < durationSeconds - KEYFRAME_END_MARGIN_SECONDS);
+}
+
+async function keyframeAt({
+  run,
+  input,
+  seconds,
+  name,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  seconds: number;
+  name: string;
+}): Promise<void> {
+  await invoke({
+    run,
+    tool: MediaTool.Ffmpeg,
+    label: input.label,
+    args: [
+      ...FFMPEG_FLAGS,
+      '-ss',
+      String(seconds),
+      ...LOCAL_PROTOCOL_FLAGS,
+      '-i',
+      input.inputPath,
+      '-frames:v',
+      '1',
+      '-vf',
+      `scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
+      '-q:v',
+      String(KEYFRAME_QUALITY),
+      join(input.directory, name),
+    ],
+  });
 }
 
 async function keyframes({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
   const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ run, input }) });
-  await times.reduce<Promise<void>>(async (previous, seconds, index) => {
-    await previous;
+  const failures = await times.reduce<Promise<Error[]>>(async (previous, seconds, index) => {
+    const failuresSoFar = await previous;
     const name = `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
-    await invoke({
-      run,
-      tool: MediaTool.Ffmpeg,
-      label: input.label,
-      args: [
-        ...FFMPEG_FLAGS,
-        '-ss',
-        String(seconds),
-        ...LOCAL_PROTOCOL_FLAGS,
-        '-i',
-        input.inputPath,
-        '-frames:v',
-        '1',
-        '-vf',
-        `scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
-        '-q:v',
-        String(KEYFRAME_QUALITY),
-        join(input.directory, name),
-      ],
-    });
-  }, Promise.resolve());
-  return outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
+    const failure = await keyframeAt({ run, input, seconds, name }).then(
+      () => null,
+      (error: Error) => error,
+    );
+    return failure === null ? failuresSoFar : [...failuresSoFar, failure];
+  }, Promise.resolve([]));
+  const renditions = await outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
+  if (renditions.length === 0) throw failures[0];
+  return renditions;
 }
 
 async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
