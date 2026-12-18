@@ -2,40 +2,44 @@
 
 ## The failing test first
 
-- [ ] `libs/core/test/external-processors.test.ts` and `tools/docs-check/src/*.test.ts` committed before the implementation fail on the named assertions (stale generated blocks, broken links, undocumented flag `--marketplace`, missing processors block).
+- [x] Red: commit `d459ae4` holds the tests with the docs of `f330ced`. Run there (`vitest run` in `tools/docs-check`): 8 failing tests, all on the named assertions: the processors, tools, export record kinds, media job statuses and limits blocks, the links test (placeholder and skill links), the undocumented `--marketplace` flag, the environment names. Evidence: the run log of the red state.
 
 ## Unit
 
-- [ ] `markers.test.ts`: a stale block is rewritten; regeneration is idempotent; an unknown block name throws; an empty block is regenerated (see [the learning](../../learnings/2026-12-18-an-empty-generated-block-passes-the-staleness-check.md)).
-- [ ] `documents.test.ts`: a missing link target is reported; code fences and external targets are ignored; placeholder targets are skipped; a missing section throws; flags are listed once.
-- [ ] `decision-records.test.ts`: the status kind is read before an amendment note; index rows parse; a record without a status line throws.
-- [ ] `external-processors.test.ts`: the TypeSafe host is `api.typesafe.ai`; the disclosure states 90,000 characters; every processor is disclosed.
+- [x] `markers.test.ts`: a stale block is rewritten; regeneration is idempotent; an unknown block name throws; an empty block is regenerated (see [the learning](../../learnings/2026-12-18-an-empty-generated-block-passes-the-staleness-check.md)).
+- [x] `documents.test.ts`: a missing link target is reported; code fences and external targets are ignored; placeholder targets are skipped; a missing section throws; flags are listed once.
+- [x] `decision-records.test.ts`: the status kind is read before an amendment note; index rows parse; a record without a status line throws.
+- [x] `external-processors.test.ts`: the TypeSafe host is `api.typesafe.ai`; the disclosure states 90,000 characters; every processor is disclosed.
 
 ## Gate level
 
-- [ ] `pnpm docs:check` green on the implementation commit.
-- [ ] `bash scripts/verify.test.sh` green: the `docs` gate is in every expectation.
-- [ ] `bash scripts/verify.sh` green on the final commit.
+- [x] `pnpm docs:check` green on `7b949e0`: 4 files, 33 tests.
+- [x] `bash scripts/verify.test.sh` green on `d03a525`: the `docs` gate is in every expectation.
+- [x] `bash scripts/verify.sh all` green on `7b949e0` before the wiring commit: 8 gates, exit 0. The unit gate prints two `Network connection lost` lines from `apps/server` tests; the gate still passes.
 
 ## Mutation proofs
 
 Each mutation is applied to the working tree, `pnpm docs:check` is run and must fail on the named test, and the change is restored.
 
-- [ ] Add a fake `ExternalProcessor` value: the processors block is stale.
-- [ ] Rename `MEDIA_MAX_BYTES` in its displayed row (edit the README limits row by hand): the limits block is stale.
-- [ ] Remove the `--marketplace` mention from `docs/connect-your-ai.md`: the flags test names it.
-- [ ] Add a `Tool` member without a docs mention: the tools block is stale.
-- [ ] Add an environment name to `apps/server/src/env.d.ts` that the configuration table lacks: the configuration test fails.
-- [ ] Change an ADR index status so it disagrees with the file: the status test names the number.
-- [ ] Break a relative link in a README: the link test names the file and the target.
+- [x] Change the TypeSafe disclosure wording in `libs/core/src/external-processors.ts`: red on the processors block (`match what the code renders today`).
+- [x] Hand-edit a line of a generated block (the README TypeSafe line): red on the same stale-block test.
+- [x] Add `--nope` to the move usage in `tools/cli/src/constants.ts`: red on `documents every flag the usage text declares`.
+- [x] Delete the `akasha whoami` command text from `docs/connect-your-ai.md`: red on `documents the whoami command`.
+- [x] Rename the `Search` value in `libs/core/src/tool.ts` to `search_all`: red on the tools block (stale).
+- [x] Add `Probe` to `ExportRecordKind` in `libs/core/src/export-records.ts`: red on the stale block.
+- [x] Edit the `All 40 tools` line in `docs/connect-your-ai.md` by hand to say 41: red on the stale block.
+- [x] Add `SECRET_NEW?: string;` to `apps/server/src/env.d.ts`: red on `documents exactly the environment names the server declares`.
+- [x] Change the index status of a record in `docs/adr/README.md` to `Proposed` where the file says `Accepted`: red on `states for each record the status its file states`.
+- [x] Add `[broken](docs/does-not-exist.md)` to the README: red on `resolve to files that exist`.
+- [x] Remove the `<!-- generated:processors -->` marker pair from the README: red on `keeps the processors block in README.md`.
 
 ## Edge cases found during execution
 
-- [ ] An empty generated block was skipped by the marker pattern (fixed; see the learning).
+- [x] An empty generated block was skipped by the marker pattern (fixed; see the learning; `markers.test.ts` covers the empty body).
 
 ## Adversarial review
 
-- [ ] A generated block that hides a stale claim in the prose beside it: the prose is still reviewed by `docs-sweep`, not by the check.
+- [x] A generated block that hides a stale claim in the prose beside it: the prose is still reviewed by `docs-sweep`, not by the check; this is the reason `docs-sweep` stays in every PR.
 
 ## Coverage honesty
 
