@@ -1,0 +1,39 @@
+export const CONTAINER_PORT = 8080;
+export const WORK_DIRECTORY = '/work';
+export const INPUT_FILE_NAME = 'input';
+export const RENDITIONS_DIRECTORY_NAME = 'renditions';
+export const INPUT_LABEL = 'original';
+export const FILE_MODE = 0o600;
+export const RENDITION_ROUTE_PREFIX = '/renditions/';
+export const OFFSET_PARAMETER = 'offset';
+export const BASE_URL = 'http://container';
+
+export enum Route {
+  Input = '/input',
+  Start = '/start',
+  Status = '/status',
+  Root = '/',
+}
+
+export enum PreparationStatus {
+  Idle = 'idle',
+  Running = 'running',
+  Done = 'done',
+  Failed = 'failed',
+}
+
+export enum HttpStatus {
+  Ok = 200,
+  Accepted = 202,
+  BadRequest = 400,
+  NotFound = 404,
+  MethodNotAllowed = 405,
+  Conflict = 409,
+}
+
+export enum HttpHeader {
+  ContentType = 'content-type',
+  ContentLength = 'content-length',
+}
+
+export const JSON_CONTENT_TYPE = 'application/json';

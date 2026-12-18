@@ -1,0 +1,21 @@
+{
+  "name": "@akasha/media-container",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/server.mjs",
+    "e2e": "pnpm build && tsx e2e/run.ts"
+  },
+  "dependencies": {
+    "@akasha/core": "workspace:*",
+    "@akasha/media-preparer": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15",
+    "vitest": "5.0.5"
+  }
+}
