@@ -102,6 +102,8 @@ Everything the read tools return is wrapped in an `untrusted_content` tag: it is
 
 `tools/cli` builds to one bundled file, so `akasha` starts in about 50 ms: run `pnpm --filter @akasha/cli build` and link `tools/cli/dist/akasha.js` onto your `PATH` (or use `pnpm --filter @akasha/cli akasha <command>` while developing).
 
+Every command and flag, with the file formats, the limits and the errors, is in the [CLI reference](cli.md).
+
 | Command                           | What it does                                                                                                                                  |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `akasha login [--url <address>]`  | Opens your browser for the passkey sign-in (OAuth with PKCE on a loopback address) and keeps the refresh token in the macOS Keychain. The default address is `https://akasha.dhyegocalota.com.br`; you pick the role on the sign-in page. |

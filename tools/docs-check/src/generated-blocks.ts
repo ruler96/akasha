@@ -1,3 +1,4 @@
+import { USAGE } from '@akasha/cli/src/constants';
 import {
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   EXTERNAL_PROCESSOR_DISCLOSURES,
@@ -21,7 +22,7 @@ import {
   VERIFIER_CHARACTER_LIMIT,
   VERIFY_SOURCES_MAX_COUNT,
 } from '@akasha/core';
-import { GeneratedBlock, LOCALE, LimitUnit, UNIT_DIVISORS } from './constants';
+import { GeneratedBlock, LOCALE, LimitUnit, MARKDOWN_FENCE, UNIT_DIVISORS } from './constants';
 
 type LimitRow = { label: string; value: number; unit: LimitUnit };
 
@@ -76,6 +77,7 @@ export function renderGeneratedBlock({ block }: { block: GeneratedBlock }): stri
     [GeneratedBlock.Limits]: () => twoColumnTableOf({ header: ['Limit', 'Value'], rows: LIMIT_ROWS.map((row) => limitRowOf({ row })) }),
     [GeneratedBlock.ExportRecordKind]: () => codeListOf({ values: Object.values(ExportRecordKind) }),
     [GeneratedBlock.MediaJobStatus]: () => codeListOf({ values: Object.values(MediaJobStatus) }),
+    [GeneratedBlock.CliUsage]: () => `${MARKDOWN_FENCE}text\n${USAGE}\n${MARKDOWN_FENCE}`,
   };
   return renderers[block]();
 }

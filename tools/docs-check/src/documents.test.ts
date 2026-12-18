@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REPOSITORY_ROOT } from './constants';
-import { brokenLinksOf, flagsOf, sectionOf } from './documents';
+import { brokenLinksOf, flagsOf, headingSlugOf, headingSlugsOf, sectionOf } from './documents';
 
 describe('documents', () => {
   it('reports a link whose file is missing and ignores links inside code fences and external targets', () => {
@@ -8,12 +8,25 @@ describe('documents', () => {
       '[ok](docs/architecture.md)',
       '[gone](docs/missing.md)',
       '[web](https://example.com)',
+      '## Top',
       '[anchor](#top)',
+      '[missing anchor](#nowhere)',
       '```',
       '[code](docs/missing.md)',
       '```',
     ].join('\n');
-    expect(brokenLinksOf({ file: `${REPOSITORY_ROOT}/README.md`, text })).toEqual(['docs/missing.md']);
+    expect(brokenLinksOf({ file: `${REPOSITORY_ROOT}/README.md`, text })).toEqual(['docs/missing.md', '#nowhere']);
+  });
+
+  it('reports an anchor that no heading of the target file produces', () => {
+    const text = '[ok](docs/architecture.md#configuration)\n[gone](docs/architecture.md#no-such-section)';
+    expect(brokenLinksOf({ file: `${REPOSITORY_ROOT}/README.md`, text })).toEqual(['docs/architecture.md#no-such-section']);
+  });
+
+  it('slugs headings the way the forge does', () => {
+    expect(headingSlugOf({ heading: 'Run the server locally' })).toBe('run-the-server-locally');
+    expect(headingSlugOf({ heading: 'Limits (per request)' })).toBe('limits-per-request');
+    expect(headingSlugsOf({ text: '# Top\n## Two words\n' })).toEqual(['top', 'two-words']);
   });
 
   it('skips placeholder targets of the decision record template', () => {
