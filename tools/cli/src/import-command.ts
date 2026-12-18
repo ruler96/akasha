@@ -258,7 +258,8 @@ export async function planImport({
     );
   }
   const batches = batchesOf({ items: pending });
-  const files = mediaToUpload({ items: pending, state });
+  const unattached = preparation.items.filter((prepared) => !state.attached.includes(completionKey(prepared)));
+  const files = mediaToUpload({ items: unattached, state });
   const report = {
     dryRun,
     planned: preparation.items.length,

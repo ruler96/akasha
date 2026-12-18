@@ -1,0 +1,49 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { CommandRunner, PreparationInput } from '@akasha/media-preparer';
+import { Platform } from './auth-constants';
+import { localPreparerOf } from './local-preparer';
+
+const HEIC_MIME = 'image/heic';
+const HEIC_SIZE = 4;
+
+let workspace: string;
+
+beforeEach(async () => {
+  workspace = await mkdtemp(join(tmpdir(), 'akasha-local-preparer-'));
+});
+
+afterEach(async () => {
+  await rm(workspace, { recursive: true, force: true });
+});
+
+async function heicInputOf(): Promise<PreparationInput> {
+  const inputPath = join(workspace, 'photo.heic');
+  await writeFile(inputPath, 'heic');
+  return { inputPath, mime: HEIC_MIME, size: HEIC_SIZE, label: 'photo.heic', directory: workspace };
+}
+
+function missingRunnerRecording({ programs }: { programs: string[] }): CommandRunner {
+  return async ({ program }) => {
+    programs.push(program);
+    throw Object.assign(new Error(`spawn ${program} ENOENT`), { code: 'ENOENT' });
+  };
+}
+
+describe('the local preparer', () => {
+  it('converts heic with sips on macOS', async () => {
+    const programs: string[] = [];
+    const preparer = localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Macos });
+    await expect(preparer(await heicInputOf())).rejects.toThrow('sips is not installed');
+    expect(programs).toEqual(['sips']);
+  });
+
+  it('converts heic with ImageMagick off macOS, where sips does not exist', async () => {
+    const programs: string[] = [];
+    const preparer = localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Linux });
+    await expect(preparer(await heicInputOf())).rejects.toThrow('magick is not installed');
+    expect(programs).toEqual(['magick']);
+  });
+});

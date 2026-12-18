@@ -95,13 +95,13 @@ async function uploadSingle({ session, fetcher, file }: { session: Session; fetc
     headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
     body: bytes,
   });
-  assertAnswered({ response });
+  await assertAnswered({ response });
 }
 
 async function answeredOrForgotten({ response, checkpoint }: { response: Response; checkpoint: Checkpoint }): Promise<void> {
   const isUploadGone = response.status === HTTP_NOT_FOUND || response.status === HTTP_UNPROCESSABLE;
   if (isUploadGone) await checkpoint(null);
-  assertAnswered({ response });
+  await assertAnswered({ response });
 }
 
 async function startUpload({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<string> {
@@ -109,7 +109,7 @@ async function startUpload({ session, fetcher, file }: { session: Session; fetch
     method: 'POST',
     headers: { ...authorization({ session }), 'content-type': file.mime },
   });
-  assertAnswered({ response });
+  await assertAnswered({ response });
   return createdUploadSchema.parse(await response.json()).uploadId;
 }
 
@@ -196,7 +196,7 @@ export async function downloadExportMedia({
     size: MEDIA_DOWNLOAD_CONCURRENCY,
     work: async (sha256) => {
       const response = await fetcher(mediaAddress({ session, sha256 }), { headers: authorization({ session }) });
-      assertAnswered({ response });
+      await assertAnswered({ response });
       const bytes = Buffer.from(await response.arrayBuffer());
       const received = createHash(HASH_ALGORITHM).update(bytes).digest(DIGEST_ENCODING);
       if (received !== sha256) throw new Error(`Media ${sha256} arrived altered`);

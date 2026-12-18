@@ -1,5 +1,6 @@
 export enum Platform {
   Macos = 'darwin',
+  Linux = 'linux',
 }
 
 export enum OAuthParameter {
@@ -55,6 +56,7 @@ export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 60 * 1000;
 export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
 export const SESSION_LOCK_DIRECTORY = ['.config', 'akasha'];
 export const SESSION_LOCK_FILE = 'session.lock';
+export const NO_HOME_DIRECTORY_MESSAGE = 'No home directory: set HOME to a writable directory, the session lock lives under it';
 export const SESSION_LOCK_TIMEOUT_MESSAGE = 'Another akasha process is refreshing the session; try again in a moment';
 export const MILLISECONDS_PER_SECOND = 1000;
 export const STATE_BYTES = 16;

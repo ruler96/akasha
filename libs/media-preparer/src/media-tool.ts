@@ -11,13 +11,20 @@ export enum MediaTool {
   Magick = 'magick',
 }
 
+const FFMPEG_HINT =
+  'install ffmpeg with `brew install ffmpeg` on macOS, `apt-get install ffmpeg` on Debian or Ubuntu, or `apk add ffmpeg` on Alpine';
+const POPPLER_HINT =
+  'install poppler with `brew install poppler` on macOS, `apt-get install poppler-utils` on Debian or Ubuntu, or `apk add poppler-utils` on Alpine';
+const IMAGEMAGICK_HINT =
+  'install imagemagick with `brew install imagemagick` on macOS, `apt-get install imagemagick` on Debian or Ubuntu, or `apk add imagemagick` on Alpine';
+
 const INSTALL_HINTS: Record<MediaTool, string> = {
-  [MediaTool.Ffmpeg]: 'install it with `brew install ffmpeg`',
-  [MediaTool.Ffprobe]: 'it ships with ffmpeg; install it with `brew install ffmpeg`',
-  [MediaTool.Pdftotext]: 'install it with `brew install poppler`',
-  [MediaTool.Pdftoppm]: 'install it with `brew install poppler`',
+  [MediaTool.Ffmpeg]: FFMPEG_HINT,
+  [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
+  [MediaTool.Pdftotext]: POPPLER_HINT,
+  [MediaTool.Pdftoppm]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
-  [MediaTool.Magick]: 'install it with `brew install imagemagick`',
+  [MediaTool.Magick]: IMAGEMAGICK_HINT,
 };
 
 export class MissingToolError extends Error {

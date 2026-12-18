@@ -1,0 +1,1257 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Domain, ExportRecordKind, MediaType, Sensitivity } from '@akasha/core';
+import { ScenarioGroup, ToolState, type CheckResult } from './groups';
+
+type Outcome = { status: number; stdout: string; stderr: string };
+
+type Scenario = { name: string; group: ScenarioGroup; run: () => Promise<Omit<CheckResult, 'name'>> };
+
+const WORK_ROOT = '/work';
+const COMMAND_TIMEOUT_MILLISECONDS = 120_000;
+const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
+const MEDIA_TIMEOUT_MILLISECONDS = 60_000;
+const SIGNAL_STATUS = -1;
+const MEGABYTE = 1024 * 1024;
+const SPARSE_BYTES = 300 * MEGABYTE;
+const TEXT_BYTES = 5 * MEGABYTE;
+const STACK_LINE = '\n    at ';
+const FAILURE_EVIDENCE_CHARACTERS = 300;
+
+function tailOf({ text }: { text: string }): string {
+  return text.slice(-FAILURE_EVIDENCE_CHARACTERS).replace(/\s+/g, ' ');
+}
+const BOX_SLUG = 'work-personal';
+const CLEAN_ENVIRONMENT_KEYS = ['PATH'];
+const EXPECTED_VERSION = '0.1.0';
+
+const serverUrl = requiredVariable('AKASHA_MATRIX_SERVER');
+const toolState = requiredVariable('AKASHA_MATRIX_TOOLS') === ToolState.Present ? ToolState.Present : ToolState.Absent;
+
+function requiredVariable(name: string): string {
+  const value = process.env[name];
+  if (value === undefined || value.length === 0) throw new Error(`${name} is not set`);
+  return value;
+}
+
+function cleanEnvironment(): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = {};
+  CLEAN_ENVIRONMENT_KEYS.forEach((key) => {
+    environment[key] = process.env[key];
+  });
+  return environment;
+}
+
+function baseEnvironment(): NodeJS.ProcessEnv {
+  return {
+    ...cleanEnvironment(),
+    AKASHA_URL: serverUrl,
+    AKASHA_TOKEN: 'matrix-token',
+    NODE_EXTRA_CA_CERTS: requiredVariable('NODE_EXTRA_CA_CERTS'),
+  };
+}
+
+function akasha({ args, environment = baseEnvironment() }: { args: string[]; environment?: NodeJS.ProcessEnv }): Outcome {
+  const result = spawnSync('akasha', args, {
+    env: environment,
+    encoding: 'utf8',
+    timeout: COMMAND_TIMEOUT_MILLISECONDS,
+    maxBuffer: MAX_OUTPUT_BYTES,
+  });
+  return {
+    status: result.status === null ? SIGNAL_STATUS : result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  };
+}
+
+function filesOf({ directory }: { directory: string }): string[] {
+  return existsSync(directory) ? readdirSync(directory) : [];
+}
+
+function workDirectory(name: string): string {
+  mkdirSync(WORK_ROOT, { recursive: true });
+  return mkdtempSync(join(WORK_ROOT, `${name}-`));
+}
+
+let scenarioName = '';
+
+function referenceOf(reference: string): string {
+  return `${reference}:${scenarioName}`;
+}
+
+function textItem({ reference, text }: { reference: string; text: string }): Record<string, unknown> {
+  return { externalReference: reference, box: BOX_SLUG, title: reference, text };
+}
+
+const FIXTURE_LINE_FIELDS = { originalDate: '2020-01-01', sourceType: MediaType.Note, model: 'synthetic-importer' };
+
+function writePlan({ directory, lines }: { directory: string; lines: Record<string, unknown>[] }): string {
+  const planPath = join(directory, 'plan.jsonl');
+  writeFileSync(planPath, `${lines.map((line) => JSON.stringify({ ...FIXTURE_LINE_FIELDS, ...line })).join('\n')}\n`);
+  return planPath;
+}
+
+function verdict({ condition, detail, outcome }: { condition: boolean; detail: string; outcome: Outcome }): Omit<CheckResult, 'name'> {
+  const hasStack = outcome.stderr.includes(STACK_LINE);
+  const isPassing = condition && !hasStack;
+  const evidence = isPassing ? '' : ` | stdout: ${tailOf({ text: outcome.stdout })} | stderr: ${tailOf({ text: outcome.stderr })}`;
+  return { pass: isPassing, detail: `${detail}; exit ${outcome.status}${hasStack ? '; stack trace in stderr' : ''}${evidence}` };
+}
+
+function countOf({ text, label }: { text: string; label: string }): number {
+  const match = new RegExp(`${label} (\\d+)`).exec(text);
+  return match === null ? -1 : Number(match[1]);
+}
+
+function writeFixtureFiles({ directory }: { directory: string }): void {
+  writeFileSync(join(directory, 'nota fiscal ção 📄.png'), Buffer.from('fake png bytes for a receipt'));
+  writeFileSync(join(directory, 'empty.txt'), '');
+  writeFileSync(join(directory, 'latin1.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x6d, 0x6f, 0x6c, 0x68, 0x61, 0x64, 0x6f]));
+  writeFileSync(join(directory, 'five.txt'), 'a'.repeat(TEXT_BYTES));
+  writeFileSync(join(directory, 'receipt.png'), Buffer.from('fake png bytes for a receipt'));
+  symlinkSync(join(directory, 'receipt.png'), join(directory, 'receipt-link.png'));
+  writeFileSync(join(directory, 'huge.mp4'), '');
+  truncateSync(join(directory, 'huge.mp4'), SPARSE_BYTES);
+  writeFileSync(join(directory, 'clip.mp4'), Buffer.from('not really a video'));
+  writeFileSync(join(directory, 'scan.pdf'), Buffer.from('%PDF-1.4 not a real pdf'));
+  writeFileSync(join(directory, 'photo.tiff'), Buffer.from('II*\0 not a real tiff'));
+  writeFileSync(join(directory, 'photo.heic'), Buffer.from('not a real heic'));
+  writeFileSync(join(directory, 'voice.mp3'), Buffer.alloc(21 * MEGABYTE));
+}
+
+function fixturePlan({ directory }: { directory: string }): string {
+  writeFixtureFiles({ directory });
+  return writePlan({
+    directory,
+    lines: [
+      textItem({ reference: referenceOf('plain:one'), text: 'Plain text with accents: café, São Paulo, emoji 🎉' }),
+      textItem({ reference: referenceOf('plain:two'), text: 'Second plain note' }),
+      {
+        externalReference: referenceOf('file:accents'),
+        box: BOX_SLUG,
+        title: 'accents',
+        text: 'receipt with a media file',
+        mediaPaths: [{ path: 'nota fiscal ção 📄.png', mime: 'image/png' }],
+      },
+      {
+        externalReference: referenceOf('file:symlink'),
+        box: BOX_SLUG,
+        title: 'symlink',
+        text: 'linked',
+        mediaPaths: [{ path: 'receipt-link.png', mime: 'image/png' }],
+      },
+      { externalReference: referenceOf('file:five-mb'), box: BOX_SLUG, title: 'five', path: 'five.txt' },
+    ],
+  });
+}
+
+function cliScenarios(): Scenario[] {
+  return [
+    {
+      name: 'help-prints-usage',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['--help'] });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('usage: akasha export'),
+          detail: 'help lists usage',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'version-prints-version',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['--version'] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.trim() === EXPECTED_VERSION, detail: 'version', outcome });
+      },
+    },
+    {
+      name: 'unknown-command-is-refused',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['frobnicate'] });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes('usage:'),
+          detail: 'unknown command shows usage',
+          outcome,
+        });
+      },
+    },
+    ...[
+      { command: 'import', usage: 'usage: akasha import' },
+      { command: 'move', usage: 'usage: akasha move' },
+      { command: 'verify', usage: 'usage: akasha verify' },
+      { command: 'export', usage: 'usage: akasha export' },
+    ].map(({ command, usage }) => ({
+      name: `${command}-usage-error-names-usage`,
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: [command] });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(usage),
+          detail: `${command} without arguments`,
+          outcome,
+        });
+      },
+    })),
+    {
+      name: 'login-rejects-plain-http-address',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['login', '--url', 'http://akasha.example'] });
+        return verdict({ condition: outcome.status !== 0 && outcome.stderr.includes('https'), detail: 'login refuses http', outcome });
+      },
+    },
+    {
+      name: 'login-without-keychain-fails-before-browser',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['login', '--url', serverUrl] });
+        const isClear = outcome.stderr.includes('AKASHA_TOKEN') && !outcome.stderr.includes('ENOENT');
+        return verdict({ condition: outcome.status !== 0 && isClear, detail: 'login explains the token fallback', outcome });
+      },
+    },
+    {
+      name: 'logout-without-keychain-fails-clearly',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['logout'] });
+        return verdict({ condition: !outcome.stderr.includes('ENOENT'), detail: 'logout does not leak a spawn error', outcome });
+      },
+    },
+    {
+      name: 'whoami-without-credentials-says-how-to-sign-in',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: { PATH: process.env.PATH } });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes('Not signed in'),
+          detail: 'whoami without token',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'whoami-with-token-answers',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('role: owner'), detail: 'whoami with token', outcome });
+      },
+    },
+    {
+      name: 'whoami-with-unwritable-home',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: { ...baseEnvironment(), HOME: '/nonexistent/home' } });
+        return verdict({ condition: outcome.status === 0, detail: 'whoami with HOME pointing nowhere', outcome });
+      },
+    },
+    {
+      name: 'export-writes-manifest-and-records',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = join(workDirectory('export'), 'brain');
+        const outcome = akasha({ args: ['export', '--out', directory] });
+        const files = filesOf({ directory });
+        return verdict({
+          condition: outcome.status === 0 && files.includes('manifest.json') && files.includes('records.jsonl'),
+          detail: `export files ${files.join(',')}`,
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'export-refuses-existing-directory-without-force',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = join(workDirectory('export-twice'), 'brain');
+        akasha({ args: ['export', '--out', directory] });
+        const outcome = akasha({ args: ['export', '--out', directory] });
+        return verdict({ condition: outcome.status !== 0 && outcome.stderr.includes('--force'), detail: 'second export refused', outcome });
+      },
+    },
+    {
+      name: 'export-to-unicode-path-with-spaces',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = join(workDirectory('export-unicode'), 'Exportação 📦 meu drive');
+        const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
+        return verdict({
+          condition: outcome.status === 0 && filesOf({ directory }).includes('manifest.json'),
+          detail: 'unicode export path',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-dry-run-writes-nothing',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('dry');
+        const planPath = fixturePlan({ directory });
+        const outcome = akasha({ args: ['import', '--plan', planPath, '--dry-run'] });
+        const wroteState = filesOf({ directory }).some((file) => file.endsWith('.state.json'));
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('Dry run:') && !wroteState,
+          detail: 'dry run prints a plan and writes no state',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-plan-reports-created-items',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('import');
+        const planPath = fixturePlan({ directory });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        const created = countOf({ text: outcome.stdout, label: 'created' });
+        return verdict({
+          condition: created >= 5,
+          detail: `created ${created}; failures: ${outcome.stdout
+            .split('\n')
+            .filter((line) => line.startsWith('failed'))
+            .join(' | ')}`,
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-rerun-is-idempotent',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('rerun');
+        const planPath = fixturePlan({ directory });
+        akasha({ args: ['import', '--plan', planPath] });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: countOf({ text: outcome.stdout, label: 'created' }) === 0,
+          detail: 'second run creates nothing',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-non-utf8-text-is-refused-by-name',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('latin1');
+        writeFixtureFiles({ directory });
+        const planPath = writePlan({
+          directory,
+          lines: [
+            { externalReference: referenceOf('file:latin1'), box: BOX_SLUG, title: 'latin1', path: 'latin1.txt' },
+            textItem({ reference: referenceOf('plain:after'), text: 'still imported' }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes('latin1.txt is not UTF-8 text') && !outcome.stdout.includes('created'),
+          detail: 'latin1 text is refused before any upload',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-accents-spaces-emoji-filenames',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('names');
+        writeFixtureFiles({ directory });
+        const planPath = writePlan({
+          directory,
+          lines: [
+            {
+              externalReference: referenceOf('file:accents'),
+              box: BOX_SLUG,
+              title: 'accents',
+              text: 'receipt',
+              mediaPaths: [{ path: 'nota fiscal ção 📄.png', mime: 'image/png' }],
+            },
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('created 1'),
+          detail: 'unicode media filename',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-symlinked-media-is-followed',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('symlink');
+        writeFixtureFiles({ directory });
+        const planPath = writePlan({
+          directory,
+          lines: [
+            {
+              externalReference: referenceOf('file:symlink'),
+              box: BOX_SLUG,
+              title: 'symlink',
+              text: 'linked',
+              mediaPaths: [{ path: 'receipt-link.png', mime: 'image/png' }],
+            },
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('created 1'), detail: 'symlink media', outcome });
+      },
+    },
+    {
+      name: 'import-empty-text-is-refused-by-name',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('empty');
+        writeFixtureFiles({ directory });
+        const planPath = writePlan({
+          directory,
+          lines: [{ externalReference: referenceOf('file:empty'), box: BOX_SLUG, title: 'empty', path: 'empty.txt' }],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes('empty.txt is empty'),
+          detail: 'empty text is refused',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'import-five-mb-text-is-attached-not-failed',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('five');
+        writeFixtureFiles({ directory });
+        const planPath = writePlan({
+          directory,
+          lines: [{ externalReference: referenceOf('file:five-mb'), box: BOX_SLUG, title: 'five', path: 'five.txt' }],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('created 1'), detail: '5 MB text imports', outcome });
+      },
+    },
+    {
+      name: 'import-missing-media-is-refused-before-upload',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('missing');
+        writeFixtureFiles({ directory });
+        const planPath = writePlan({
+          directory,
+          lines: [
+            textItem({ reference: referenceOf('plain:before-missing'), text: 'imported only if the plan is valid' }),
+            {
+              externalReference: referenceOf('file:missing-media'),
+              box: BOX_SLUG,
+              title: 'missing',
+              text: 'no file',
+              mediaPaths: [{ path: 'absent.png', mime: 'image/png' }],
+            },
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition:
+            outcome.status !== 0 &&
+            outcome.stderr.includes('Plan line 2') &&
+            outcome.stderr.includes('absent.png') &&
+            !outcome.stdout.includes('created'),
+          detail: 'missing media stops the plan before any upload',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'extraction-prints-counts',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['extraction'] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('done'), detail: 'extraction status', outcome });
+      },
+    },
+    {
+      name: 'move-by-reference-moves-source',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['move', '--to', 'vault', '--reference', 'notion:roadmap'] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('moved'), detail: 'move succeeds', outcome });
+      },
+    },
+    {
+      name: 'move-missing-reference-exits-nonzero',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['move', '--to', 'vault', '--reference', 'missing'] });
+        return verdict({ condition: outcome.status !== 0, detail: 'move of a missing source fails', outcome });
+      },
+    },
+    {
+      name: 'verify-dry-run-estimates',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['verify', '--box', BOX_SLUG, '--dry-run'] });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.length > 0, detail: 'verify dry run', outcome });
+      },
+    },
+    {
+      name: 'restore-dry-run-reads-contract-records',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const directory = workDirectory('restore');
+        const records = [
+          {
+            record: ExportRecordKind.Box,
+            id: 1,
+            slug: BOX_SLUG,
+            name: 'Work',
+            description: null,
+            domain: Domain.Work,
+            sensitivity: Sensitivity.Personal,
+            restricted: 0,
+            createdAt: '2026-01-01T00:00:00.000Z',
+            archivedAt: null,
+          },
+          {
+            record: ExportRecordKind.Source,
+            id: 'source-restore-0001',
+            mediaType: MediaType.Note,
+            contentHash: 'c'.repeat(64),
+            storageKey: 'sources/source-restore-0001',
+            ingestedAt: '2026-12-01T10:00:00.000Z',
+            domain: Domain.Work,
+            sensitivity: Sensitivity.Personal,
+            boxId: 1,
+            injectionSuspected: 0,
+            title: 'Restore check',
+            occurredAt: null,
+            url: null,
+            intakeModel: 'matrix',
+            divergences: '',
+            originalDate: null,
+            externalReference: null,
+            supersededBy: null,
+            text: null,
+            queueStatus: null,
+            queuedAt: null,
+          },
+        ];
+        writeFileSync(join(directory, 'records.jsonl'), `${records.map((record) => JSON.stringify(record)).join('\n')}\n`);
+        const outcome = akasha({ args: ['import', '--from-export', directory, '--dry-run'] });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('Dry run: 2 records'),
+          detail: 'restore dry run reads records in the server contract',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'setup-without-claude-prints-the-commands',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['setup'] });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('Claude Code was not found') && !outcome.stderr.includes('ENOENT'),
+          detail: 'setup without claude explains how to install the plugin',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'unreachable-server-fails-without-stack',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: { ...baseEnvironment(), AKASHA_URL: 'https://nowhere.invalid:8443' } });
+        return verdict({ condition: outcome.status !== 0, detail: 'unreachable server', outcome });
+      },
+    },
+    {
+      name: 'plain-http-server-is-refused',
+      group: ScenarioGroup.Cli,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: { ...baseEnvironment(), AKASHA_URL: 'http://akasha.example' } });
+        return verdict({ condition: outcome.status !== 0 && outcome.stderr.includes('https'), detail: 'http refused', outcome });
+      },
+    },
+  ];
+}
+
+const MULTIPART_BYTES = 120 * MEGABYTE;
+const PART_ONE_MARKER = '"partNumber": 1';
+const STATE_FILE_SUFFIX = '.state.json';
+const INTERRUPT_POLL_MILLISECONDS = 50;
+const BATCH_ITEM_COUNT = 120;
+const MINIMAL_PDF_CONTENT = '0 0 1 rg 10 10 180 180 re f';
+
+function mediaPlanOf({ directory, path, mime, reference }: { directory: string; path: string; mime: string; reference: string }): string {
+  return writePlan({
+    directory,
+    lines: [
+      {
+        externalReference: referenceOf(reference),
+        box: BOX_SLUG,
+        title: reference,
+        text: `media ${reference}`,
+        mediaPaths: [{ path, mime }],
+      },
+    ],
+  });
+}
+
+function hintScenario({ name, path, mime, hint }: { name: string; path: string; mime: string; hint: string }): Scenario {
+  return {
+    name,
+    group: ScenarioGroup.MediaAbsent,
+    run: async () => {
+      const directory = workDirectory(name);
+      writeFixtureFiles({ directory });
+      const planPath = mediaPlanOf({ directory, path, mime, reference: name });
+      const startedAt = Date.now();
+      const outcome = akasha({ args: ['import', '--plan', planPath] });
+      const elapsedMilliseconds = Date.now() - startedAt;
+      return verdict({
+        condition:
+          toolState === ToolState.Absent &&
+          outcome.status !== 0 &&
+          outcome.stderr.includes(hint) &&
+          !outcome.stdout.includes('created 1') &&
+          elapsedMilliseconds < MEDIA_TIMEOUT_MILLISECONDS,
+        detail: `stops with the install hint in ${elapsedMilliseconds} ms`,
+        outcome,
+      });
+    },
+  };
+}
+
+function mediaAbsentScenarios(): Scenario[] {
+  return [
+    hintScenario({ name: 'video-stops-with-ffprobe-hint', path: 'clip.mp4', mime: 'video/mp4', hint: 'ffprobe is not installed' }),
+    hintScenario({
+      name: 'sparse-300mb-video-stops-before-reading-it',
+      path: 'huge.mp4',
+      mime: 'video/mp4',
+      hint: 'ffprobe is not installed',
+    }),
+    hintScenario({
+      name: 'audio-over-20mb-stops-with-ffprobe-hint',
+      path: 'voice.mp3',
+      mime: 'audio/mpeg',
+      hint: 'ffprobe is not installed',
+    }),
+    hintScenario({
+      name: 'scanned-pdf-stops-with-pdftotext-hint',
+      path: 'scan.pdf',
+      mime: 'application/pdf',
+      hint: 'pdftotext is not installed',
+    }),
+    hintScenario({ name: 'tiff-stops-with-ffmpeg-hint', path: 'photo.tiff', mime: 'image/tiff', hint: 'ffmpeg is not installed' }),
+    hintScenario({ name: 'heic-stops-with-ffmpeg-hint', path: 'photo.heic', mime: 'image/heic', hint: 'ffmpeg is not installed' }),
+  ];
+}
+
+function minimalPdf(): Buffer {
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << >> >>',
+    `<< /Length ${MINIMAL_PDF_CONTENT.length} >>\nstream\n${MINIMAL_PDF_CONTENT}\nendstream`,
+  ];
+  const header = '%PDF-1.4\n';
+  const bodies = objects.map((object, index) => `${index + 1} 0 obj\n${object}\nendobj\n`);
+  const offsets = bodies.reduce<number[]>(
+    (previous, _body, index) => [...previous, header.length + bodies.slice(0, index).join('').length],
+    [],
+  );
+  const xrefOffset = header.length + bodies.join('').length;
+  const table = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  const xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${table}`;
+  const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(`${header}${bodies.join('')}${xref}${trailer}`, 'latin1');
+}
+
+function ffmpeg({ args }: { args: string[] }): void {
+  const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`ffmpeg failed: ${result.stderr}`);
+}
+
+function mediaFixtures({ directory }: { directory: string }): void {
+  ffmpeg({
+    args: [
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=duration=3:size=320x240:rate=5',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=3',
+      '-shortest',
+      '-pix_fmt',
+      'yuv420p',
+      join(directory, 'talk.mp4'),
+    ],
+  });
+  ffmpeg({ args: ['-f', 'lavfi', '-i', 'testsrc=duration=2:size=160x120:rate=5', '-pix_fmt', 'yuv420p', join(directory, 'silent.mp4')] });
+  ffmpeg({ args: ['-f', 'lavfi', '-i', 'testsrc=size=64x64', '-frames:v', '1', join(directory, 'photo.tiff')] });
+  writeFileSync(join(directory, 'scanned.pdf'), minimalPdf());
+  writeFileSync(join(directory, 'broken.mp4'), Buffer.from('not a video'));
+  writeFileSync(join(directory, 'broken.heic'), Buffer.from('not a real heic'));
+}
+
+function presentScenario({
+  name,
+  path,
+  mime,
+  condition,
+  detail,
+}: {
+  name: string;
+  path: string;
+  mime: string;
+  condition: (outcome: Outcome) => boolean;
+  detail: string;
+}): Scenario {
+  return {
+    name,
+    group: ScenarioGroup.MediaPresent,
+    run: async () => {
+      const directory = workDirectory(name);
+      mediaFixtures({ directory });
+      const planPath = mediaPlanOf({ directory, path, mime, reference: name });
+      const outcome = akasha({ args: ['import', '--plan', planPath] });
+      return verdict({ condition: toolState === ToolState.Present && condition(outcome), detail, outcome });
+    },
+  };
+}
+
+function rerunScenario(): Scenario {
+  return {
+    name: 'rerun-of-a-rendered-video-backfills-nothing',
+    group: ScenarioGroup.MediaPresent,
+    run: async () => {
+      const directory = workDirectory('rerun-video');
+      mediaFixtures({ directory });
+      const planPath = mediaPlanOf({ directory, path: 'talk.mp4', mime: 'video/mp4', reference: 'rerun-video' });
+      akasha({ args: ['import', '--plan', planPath] });
+      const outcome = akasha({ args: ['import', '--plan', planPath] });
+      return verdict({
+        condition:
+          toolState === ToolState.Present &&
+          outcome.status === 0 &&
+          outcome.stdout.includes('created 0') &&
+          outcome.stdout.includes('attach failures 0'),
+        detail: 'second run creates nothing and attaches nothing new',
+        outcome,
+      });
+    },
+  };
+}
+
+function mediaPresentScenarios(): Scenario[] {
+  return [
+    rerunScenario(),
+    presentScenario({
+      name: 'video-with-speech-produces-renditions',
+      path: 'talk.mp4',
+      mime: 'video/mp4',
+      detail: 'speech and keyframes are attached',
+      condition: (outcome) =>
+        outcome.status === 0 && outcome.stdout.includes('attached 1 of 1 items') && outcome.stdout.includes('attach failures 0'),
+    }),
+    presentScenario({
+      name: 'silent-video-produces-keyframes-only',
+      path: 'silent.mp4',
+      mime: 'video/mp4',
+      detail: 'a video without sound still gets keyframes',
+      condition: (outcome) => outcome.status === 0 && outcome.stdout.includes('attached 1 of 1 items'),
+    }),
+    presentScenario({
+      name: 'scanned-pdf-renders-page-images',
+      path: 'scanned.pdf',
+      mime: 'application/pdf',
+      detail: 'a PDF without a text layer is rendered to pages',
+      condition: (outcome) => outcome.status === 0 && outcome.stdout.includes('attached 1 of 1 items'),
+    }),
+    presentScenario({
+      name: 'tiff-converts-to-jpeg',
+      path: 'photo.tiff',
+      mime: 'image/tiff',
+      detail: 'tiff is converted and attached',
+      condition: (outcome) => outcome.status === 0 && outcome.stdout.includes('attached 1 of 1 items'),
+    }),
+    presentScenario({
+      name: 'heic-that-ffmpeg-cannot-read-fails-only-its-rendition',
+      path: 'broken.heic',
+      mime: 'image/heic',
+      detail: 'an unreadable heic reports its rendition failure by hash',
+      condition: (outcome) => outcome.status === 0 && outcome.stdout.includes('rendition failed for media'),
+    }),
+    presentScenario({
+      name: 'corrupt-video-fails-only-its-rendition',
+      path: 'broken.mp4',
+      mime: 'video/mp4',
+      detail: 'a corrupt video reports its rendition failure by hash',
+      condition: (outcome) => outcome.status === 0 && outcome.stdout.includes('rendition failed for media'),
+    }),
+  ];
+}
+
+function text120Plan({ directory, prefix }: { directory: string; prefix: string }): string {
+  return writePlan({
+    directory,
+    lines: Array.from({ length: BATCH_ITEM_COUNT }, (_, index) =>
+      textItem({ reference: referenceOf(`${prefix}:${index}`), text: `note ${index} of ${prefix}` }),
+    ),
+  });
+}
+
+function runInterrupted({ args, isReached }: { args: string[]; isReached: (output: string) => boolean }): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('akasha', args, { env: baseEnvironment() });
+    let collected = '';
+    const watch = setInterval(() => {
+      if (isReached(collected)) child.kill('SIGKILL');
+    }, INTERRUPT_POLL_MILLISECONDS);
+    child.stdout.on('data', (chunk: Buffer) => {
+      collected += chunk.toString('utf8');
+    });
+    child.on('error', reject);
+    child.on('close', (_status, signal) => {
+      clearInterval(watch);
+      resolve(signal);
+    });
+  });
+}
+
+function faultScenarios(): Scenario[] {
+  return [
+    {
+      name: 'rate-limited-calls-are-retried',
+      group: ScenarioGroup.Faults,
+      run: async () => {
+        const directory = workDirectory('rate-limit');
+        const planPath = text120Plan({ directory, prefix: 'rate' });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes(`created ${BATCH_ITEM_COUNT}`),
+          detail: 'import survives 429s',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'large-media-part-failure-is-retried',
+      group: ScenarioGroup.Faults,
+      run: async () => {
+        const directory = workDirectory('multipart');
+        writeFileSync(join(directory, 'big.bin'), Buffer.alloc(MULTIPART_BYTES));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            {
+              externalReference: referenceOf('file:multipart'),
+              box: BOX_SLUG,
+              title: 'multipart',
+              text: 'big',
+              mediaPaths: [{ path: 'big.bin', mime: 'application/octet-stream' }],
+            },
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('created 1'),
+          detail: 'a 5xx on one part does not fail the import',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'interrupted-import-resumes-without-duplicates',
+      group: ScenarioGroup.Faults,
+      run: async () => {
+        const directory = workDirectory('interrupt');
+        const planPath = text120Plan({ directory, prefix: 'interrupt' });
+        const signal = await runInterrupted({ args: ['import', '--plan', planPath], isReached: (output) => output.includes('batch 1 of') });
+        const resumed = akasha({ args: ['import', '--plan', planPath] });
+        const again = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition:
+            signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0') && again.stdout.includes('created 0'),
+          detail: `killed mid-run (${signal}), resume completes, then a rerun creates nothing`,
+          outcome: resumed,
+        });
+      },
+    },
+    {
+      name: 'killed-mid-media-upload-resumes-from-the-checkpoint',
+      group: ScenarioGroup.Faults,
+      run: async () => {
+        const directory = workDirectory('mid-upload');
+        writeFileSync(join(directory, 'big.bin'), Buffer.alloc(MULTIPART_BYTES));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            {
+              externalReference: referenceOf('file:mid-upload'),
+              box: BOX_SLUG,
+              title: 'mid-upload',
+              text: 'big',
+              mediaPaths: [{ path: 'big.bin', mime: 'application/octet-stream' }],
+            },
+          ],
+        });
+        const statePath = `${planPath}${STATE_FILE_SUFFIX}`;
+        const signal = await runInterrupted({
+          args: ['import', '--plan', planPath],
+          isReached: () => existsSync(statePath) && readFileSync(statePath, 'utf8').includes(PART_ONE_MARKER),
+        });
+        const resumed = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0'),
+          detail: `killed after part 1 was checkpointed (${signal}), resume completes`,
+          outcome: resumed,
+        });
+      },
+    },
+  ];
+}
+
+function expiredScenarios(): Scenario[] {
+  return [
+    {
+      name: 'expired-session-stops-with-login-hint',
+      group: ScenarioGroup.Expired,
+      run: async () => {
+        const directory = workDirectory('expired');
+        const planPath = text120Plan({ directory, prefix: 'expired' });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes('run akasha login'),
+          detail: 'expired token names the fix',
+          outcome,
+        });
+      },
+    },
+  ];
+}
+
+const REAL_ORIGINAL_DATE = '2020-01-01';
+const REAL_MODEL = 'synthetic-importer';
+const REAL_MOVE_TARGET_BOX = 'home-personal';
+const REAL_LONG_TEXT_BYTES = 300 * 1024;
+const REAL_EXTRACTION_FAILED = /failed [1-9]/;
+const REAL_EXTRACTION_WAIT_MILLISECONDS = 60_000;
+const REAL_POLL_MILLISECONDS = 1000;
+const REAL_RESTORED = /restored \d+ records/;
+const REAL_TOKEN_REJECTED = 'token was rejected';
+const REAL_UTF8_REFUSED = 'is not UTF-8 text';
+const REAL_FFMPEG_HINT = 'ffmpeg is not installed';
+
+function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
+  return { ...cleanEnvironment(), AKASHA_URL: serverUrl, AKASHA_TOKEN: token };
+}
+
+function realLine({ reference, body }: { reference: string; body: Record<string, unknown> }): Record<string, unknown> {
+  return {
+    externalReference: reference,
+    originalDate: REAL_ORIGINAL_DATE,
+    box: BOX_SLUG,
+    sourceType: MediaType.Note,
+    title: reference,
+    model: REAL_MODEL,
+    ...body,
+  };
+}
+
+async function pollUntil({ isDone, deadline }: { isDone: () => boolean; deadline: number }): Promise<boolean> {
+  if (isDone()) return true;
+  if (Date.now() >= deadline) return false;
+  await new Promise((resolveDelay) => setTimeout(resolveDelay, REAL_POLL_MILLISECONDS));
+  return pollUntil({ isDone, deadline });
+}
+
+function realScenarios(): Scenario[] {
+  const group = ScenarioGroup.Real;
+  const owner = (): NodeJS.ProcessEnv => realEnvironment({ token: requiredVariable('AKASHA_MATRIX_OWNER_TOKEN') });
+  const restore = (): NodeJS.ProcessEnv => realEnvironment({ token: requiredVariable('AKASHA_MATRIX_RESTORE_TOKEN') });
+  const realWork = workDirectory('real');
+  const exportDirectory = join(realWork, 'export');
+  const textPlan = (directory: string): string =>
+    writePlan({
+      directory,
+      lines: [
+        realLine({ reference: 'diary:one', body: { title: 'one', text: 'Texto simples com acentos: café, São Paulo 🎉' } }),
+        realLine({ reference: 'diary:two', body: { title: 'two', text: 'Segunda nota' } }),
+        realLine({ reference: 'diary:three', body: { title: 'three', text: 'Terceira nota' } }),
+      ],
+    });
+  const textPlanPath = textPlan(workDirectory('real-text'));
+  return [
+    {
+      name: 'real-whoami-answers-as-owner',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('role: owner'),
+          detail: 'whoami reports owner',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-rejected-token-fails-without-stack',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['whoami'], environment: realEnvironment({ token: 'not-a-real-token' }) });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(REAL_TOKEN_REJECTED),
+          detail: 'a made-up token is refused with the sign-in hint',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-text-import-creates-items',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('created 3') && outcome.stdout.includes('failed 0'),
+          detail: 'three text items created',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-rerun-skips-every-item',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--plan', textPlanPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('3 already done') && outcome.stdout.includes('created 0'),
+          detail: 'second run creates nothing',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-oversized-text-becomes-attachment',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-long');
+        writeFileSync(join(directory, 'long.txt'), 'a'.repeat(REAL_LONG_TEXT_BYTES));
+        const planPath = writePlan({
+          directory,
+          lines: [realLine({ reference: 'diary:long', body: { path: 'long.txt' } })],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('created 1') && outcome.stdout.includes('failed 0'),
+          detail: 'a 300 KiB text is stored as a text attachment',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-non-utf8-file-stops-plan-with-message',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-latin1');
+        writeFileSync(join(directory, 'latin1.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+        const planPath = writePlan({ directory, lines: [realLine({ reference: 'latin:one', body: { path: 'latin1.txt' } })] });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(REAL_UTF8_REFUSED),
+          detail: 'a Latin-1 file is refused with the save-as-UTF-8 message',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-png-attaches-without-tools',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-png');
+        writeFileSync(join(directory, 'nota fiscal ção 📄.png'), Buffer.from('fake png bytes for a receipt'));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            realLine({
+              reference: 'receipt:png',
+              body: { text: 'receipt', mediaPaths: [{ path: 'nota fiscal ção 📄.png', mime: 'image/png' }] },
+            }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('attached 1 of 1'),
+          detail: 'a PNG needs no conversion, so it attaches on a bare image',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-tiff-attaches-with-tools-and-stops-without',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-tiff');
+        if (toolState === ToolState.Present) mediaFixtures({ directory });
+        if (toolState === ToolState.Absent) writeFileSync(join(directory, 'photo.tiff'), Buffer.from('II*\0 not a real tiff'));
+        const planPath = writePlan({
+          directory,
+          lines: [
+            realLine({
+              reference: 'photo:tiff',
+              body: { text: 'photo', mediaPaths: [{ path: 'photo.tiff', mime: 'image/tiff' }] },
+            }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
+        const isPassing =
+          toolState === ToolState.Present
+            ? outcome.status === 0 && outcome.stdout.includes('attached 1 of 1')
+            : outcome.status !== 0 && outcome.stderr.includes(REAL_FFMPEG_HINT);
+        return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
+      },
+    },
+    {
+      name: 'real-rerun-attaches-media-added-later',
+      group,
+      run: async () => {
+        const directory = workDirectory('real-backfill');
+        writeFileSync(join(directory, 'receipt.png'), Buffer.from('fake png bytes for a backfill'));
+        const reference = 'backfill:one';
+        const textOnlyPlan = writePlan({ directory, lines: [realLine({ reference, body: { text: 'receipt without its photo' } })] });
+        const first = akasha({ args: ['import', '--plan', textOnlyPlan], environment: owner() });
+        const withPhotoPlan = writePlan({
+          directory,
+          lines: [
+            realLine({
+              reference,
+              body: { text: 'receipt without its photo', mediaPaths: [{ path: 'receipt.png', mime: 'image/png' }] },
+            }),
+          ],
+        });
+        const outcome = akasha({ args: ['import', '--plan', withPhotoPlan], environment: owner() });
+        return verdict({
+          condition:
+            first.status === 0 &&
+            first.stdout.includes('created 1') &&
+            outcome.status === 0 &&
+            outcome.stdout.includes('created 0') &&
+            outcome.stdout.includes('attached 1 of 1'),
+          detail: 'a finished plan with photos added later attaches them without a new source',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-extraction-reports-jobs-cleanly',
+      group,
+      run: async () => {
+        const deadline = Date.now() + REAL_EXTRACTION_WAIT_MILLISECONDS;
+        const isFailed = await pollUntil({
+          isDone: () => akasha({ args: ['extraction'], environment: owner() }).stdout.match(REAL_EXTRACTION_FAILED) !== null,
+          deadline,
+        });
+        const outcome = akasha({ args: ['extraction'], environment: owner() });
+        return verdict({
+          condition: isFailed && outcome.status === 0 && outcome.stdout.includes('extraction: pending'),
+          detail: 'extraction jobs are listed and fail with a reason when the AI binding is unavailable',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-move-changes-box',
+      group,
+      run: async () => {
+        const outcome = akasha({
+          args: ['move', '--to', REAL_MOVE_TARGET_BOX, '--reference', 'diary:one'],
+          environment: owner(),
+        });
+        return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('moved 1'), detail: 'one item moves box', outcome });
+      },
+    },
+    {
+      name: 'real-export-writes-manifest-and-records',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['export', '--out', exportDirectory], environment: owner() });
+        const isWritten = existsSync(join(exportDirectory, 'manifest.json')) && existsSync(join(exportDirectory, 'records.jsonl'));
+        return verdict({ condition: outcome.status === 0 && isWritten, detail: 'export writes manifest and records', outcome });
+      },
+    },
+    {
+      name: 'real-restore-into-second-owner',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
+        return verdict({
+          condition: outcome.status === 0 && REAL_RESTORED.test(outcome.stdout),
+          detail: 'the export restores into a fresh owner',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-restore-rerun-restores-nothing',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['import', '--from-export', exportDirectory], environment: restore() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('restored 0 records'),
+          detail: 'a second restore finds every record already there',
+          outcome,
+        });
+      },
+    },
+    {
+      name: 'real-verify-dry-run-calls-no-verifier',
+      group,
+      run: async () => {
+        const outcome = akasha({ args: ['verify', '--box', BOX_SLUG, '--dry-run'], environment: owner() });
+        return verdict({
+          condition: outcome.status === 0 && outcome.stdout.includes('Dry run'),
+          detail: 'verify dry run plans only',
+          outcome,
+        });
+      },
+    },
+  ];
+}
+
+export function scenariosOf({ group }: { group: ScenarioGroup }): Scenario[] {
+  if (group === ScenarioGroup.Cli) return cliScenarios();
+  if (group === ScenarioGroup.MediaAbsent) return mediaAbsentScenarios();
+  if (group === ScenarioGroup.MediaPresent) return mediaPresentScenarios();
+  if (group === ScenarioGroup.Faults) return faultScenarios();
+  if (group === ScenarioGroup.Expired) return expiredScenarios();
+  if (group === ScenarioGroup.Real) return realScenarios();
+  throw new Error(`unknown scenario group ${group}`);
+}
+
+async function main(): Promise<void> {
+  const [group] = process.argv.slice(2);
+  const selected = scenariosOf({ group: group as ScenarioGroup });
+  for (const scenario of selected) {
+    scenarioName = scenario.name;
+    const result = await scenario.run().catch((error: unknown): Omit<CheckResult, 'name'> => ({
+      pass: false,
+      detail: `scenario threw: ${error instanceof Error ? error.message : String(error)}`,
+    }));
+    process.stdout.write(`${JSON.stringify({ name: scenario.name, ...result })}\n`);
+  }
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+  process.exit(1);
+});

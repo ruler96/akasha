@@ -1,4 +1,14 @@
-import { boxSlugSchema, Domain, EntityKind, ExportRecordKind, mediaSha256Schema, MediaType, RelationKind, Sensitivity } from '@akasha/core';
+import {
+  boxSlugSchema,
+  Domain,
+  EntityKind,
+  ExportRecordKind,
+  MediaJobStatus,
+  mediaSha256Schema,
+  MediaType,
+  RelationKind,
+  Sensitivity,
+} from '@akasha/core';
 import { z } from 'zod';
 
 const nullableText = z.string().nullable();
@@ -100,6 +110,16 @@ const sourceMediaSchema = z.looseObject({
   size: z.number(),
 });
 
+const mediaJobSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.MediaJob),
+  sourceId: z.string(),
+  sha256: mediaSha256Schema,
+  status: z.enum(MediaJobStatus),
+  attempts: z.number().int().nonnegative(),
+  lastError: nullableText,
+  extractedCharacters: z.number().int().nonnegative().nullable(),
+});
+
 export const exportRecordSchema = z.discriminatedUnion('record', [
   boxSchema,
   sourceSchema,
@@ -111,6 +131,7 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   edgeSchema,
   commitmentSchema,
   sourceMediaSchema,
+  mediaJobSchema,
 ]);
 
 export const exportPageSchema = z.object({

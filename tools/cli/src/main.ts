@@ -1,9 +1,10 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
-import { createMediaPreparer, runCommand, sipsImageConverter } from '@akasha/media-preparer';
-import { Command } from './constants';
+import { runCommand } from '@akasha/media-preparer';
+import { Command, HELP_FLAG, USAGE } from './constants';
 import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
 import type { FloorPolicy } from './import-floor';
 import type { Preparation } from './import-plan';
+import { localPreparerOf } from './local-preparer';
 import { parseCommandLine, runExport } from './export-command';
 import {
   ImportSourceKind,
@@ -22,8 +23,13 @@ import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import packageDescriptor from '../package.json';
 
-const FAILURE_EXIT_CODE = 1;
 const VERSION_FLAG = '--version';
+
+const FAILURE_EXIT_CODE = 1;
+
+function announceUsage(): void {
+  process.stdout.write(`${USAGE}\n`);
+}
 
 function announceVersion(): void {
   process.stdout.write(`${packageDescriptor.version}\n`);
@@ -103,7 +109,7 @@ async function runPlannedImport({
   prepareLocally: boolean;
 }): Promise<ImportReport> {
   const { session, fetcher } = await openProcessSession();
-  const localPreparer = createMediaPreparer({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) });
+  const localPreparer = localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
     session,
@@ -169,6 +175,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command] = argv;
+  if (command === HELP_FLAG) return announceUsage();
   if (command === VERSION_FLAG) return announceVersion();
   if (command === Command.Import) return importCommand({ argv });
   if (command === Command.Verify) return verifyCommand({ argv });

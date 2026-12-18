@@ -41,6 +41,11 @@ export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_NOT_FOUND = 404;
 export const HTTP_UNPROCESSABLE = 422;
 export const HTTP_TOO_MANY_REQUESTS = 429;
+export const HTTP_SERVER_ERROR = 500;
+export const SERVER_ERROR_MAX_RETRIES = 3;
+export enum HttpMethod {
+  Put = 'PUT',
+}
 export const JSON_CONTENT_TYPE = 'application/json';
 export const UPLOADS_SEGMENT = 'uploads';
 export const RETRY_AFTER_HEADER = 'retry-after';
@@ -56,6 +61,7 @@ export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --r
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';
+export const HELP_FLAG = '--help';
 export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${VERIFY_USAGE}\n       ${EXTRACTION_USAGE}\n       ${MOVE_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;
 export const MEDIA_DIRECTORY = 'media';
 export const MEDIA_ROUTE_SEGMENT = 'media';
@@ -71,3 +77,7 @@ export const INLINE_TEXT_MAX_BYTES = 256 * 1024;
 export const ATTACHMENT_SHA256_MAX_COUNT = 20;
 export const ATTACH_ATTACHMENTS_MAX_COUNT = 50;
 export const NO_REASON_LABEL = 'no reason given';
+export const SERVER_DETAIL_MAX_CHARACTERS = 300;
+export const REDACTED_TEXT = '[redacted]';
+export const BEARER_TOKEN_PATTERN = /Bearer\s+\S+/gi;
+export const ACCESS_TOKEN_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[A-Za-z0-9_-]+:[A-Za-z0-9_-]+/g;

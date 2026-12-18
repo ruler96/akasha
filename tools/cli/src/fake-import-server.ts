@@ -29,6 +29,8 @@ const NOT_FOUND = 404;
 const MEDIA_PATH = /\/media\/([0-9a-f]{64})$/;
 const UPLOAD_PATH = /\/media\/([0-9a-f]{64})\/uploads(?:\/([^/]+)(?:\/(complete|\d+))?)?$/;
 const SERVER_ERROR = 500;
+const BAD_REQUEST = 400;
+const MEDIA_MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
 export const REJECTED_MARKER = 'REJECT-ME';
 export const FLOOR_MARKER = 'FLOOR-ME';
 export const SUGGESTED_BOX = 'work-confidential';
@@ -124,6 +126,8 @@ export function createFakeImportServer({
     if (uploadMatch !== null && uploadMatch[1] !== undefined) {
       const [, sha256, uploadSegment, tail] = uploadMatch;
       if (uploadSegment === undefined) {
+        if (!MEDIA_MIME_PATTERN.test(String(headers.get('content-type'))))
+          return new Response('invalid media type', { status: BAD_REQUEST });
         uploads.set(`upload-${uploads.size + 1}`, { mime: String(headers.get('content-type')), parts: new Map() });
         return Response.json({ uploadId: `upload-${uploads.size}` });
       }
@@ -147,6 +151,7 @@ export function createFakeImportServer({
     const mediaMatch = MEDIA_PATH.exec(String(input));
     if (mediaMatch !== null && mediaMatch[1] !== undefined) {
       const sha256 = mediaMatch[1];
+      if (!MEDIA_MIME_PATTERN.test(String(headers.get('content-type')))) return new Response('invalid media type', { status: BAD_REQUEST });
       const bytes = Buffer.from(init?.body as Uint8Array);
       const digest = createHash('sha256').update(bytes).digest('hex');
       if (digest !== sha256) return new Response('mismatch', { status: UNPROCESSABLE });

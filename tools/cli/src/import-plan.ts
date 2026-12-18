@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { MEDIA_SHA256_PATTERN, TEXT_MAX_LENGTH } from '@akasha/core';
+import { importItemSchema, MEDIA_SHA256_PATTERN, TEXT_MAX_LENGTH } from '@akasha/core';
 import { z } from 'zod';
 import { MediaMime } from '@akasha/media-preparer';
 import { INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR, OVERSIZED_TEXT_POINTER_PREFIX } from './constants';
@@ -31,6 +31,7 @@ const planLineSchema = z.looseObject({
 type PlanLine = z.infer<typeof planLineSchema>;
 
 const PLAN_ONLY_FIELDS = ['path', 'mediaPaths', 'media', 'text'];
+const UTF8_ENCODING = 'utf-8';
 
 function contentHashOf({ text }: { text: string }): string {
   return createHash('sha256').update(text).digest('hex');
@@ -45,7 +46,7 @@ async function textOf({ line, directory }: { line: PlanLine; directory: string }
   if (text !== undefined && path !== undefined) throw new Error('give either text or path, not both');
   if (text !== undefined) return text;
   if (path === undefined) throw new Error('give text or path');
-  const fromFile = await readFile(resolve(directory, path), 'utf8');
+  const fromFile = await readUtf8File({ path: resolve(directory, path) });
   if (fromFile.length === 0) throw new Error(`${path} is empty`);
   return fromFile;
 }
@@ -83,20 +84,51 @@ async function prepareLine({ line, directory }: { line: PlanLine; directory: str
   };
 }
 
+export async function readUtf8File({ path }: { path: string }): Promise<string> {
+  const bytes = await readFile(path);
+  try {
+    return new TextDecoder(UTF8_ENCODING, { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`${path} is not UTF-8 text: save it as UTF-8 and run the import again`);
+  }
+}
+
+type PlanProblem = { lineNumber: number; reason: string };
+
+type NumberedLine = { content: string; number: number };
+
+type LineOutcome = { prepared: PreparedItem | null; problem: PlanProblem | null };
+
+function reasonOf({ error }: { error: z.ZodError<unknown> }): string {
+  return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+}
+
+function validationProblemOf({ prepared, number }: { prepared: PreparedItem; number: number }): PlanProblem | null {
+  const validation = importItemSchema.safeParse(prepared.item);
+  if (validation.success) return null;
+  return { lineNumber: number, reason: reasonOf({ error: validation.error }) };
+}
+
+async function outcomeOf({ line, directory }: { line: NumberedLine; directory: string }): Promise<LineOutcome> {
+  try {
+    const prepared = await prepareLine({ line: planLineSchema.parse(JSON.parse(line.content)), directory });
+    const problem = validationProblemOf({ prepared, number: line.number });
+    return { prepared: problem === null ? prepared : null, problem };
+  } catch (error) {
+    return { prepared: null, problem: { lineNumber: line.number, reason: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
 export async function readPlan({ path }: { path: string }): Promise<Preparation> {
   const directory = dirname(resolve(path));
-  const numbered = (await readFile(path, 'utf8'))
+  const numbered = (await readUtf8File({ path }))
     .split(JSON_LINES_SEPARATOR)
     .map((content, index) => ({ content, number: index + 1 }))
     .filter(({ content }) => content.trim() !== '');
-  const items = await Promise.all(
-    numbered.map(async ({ content, number }) => {
-      try {
-        return await prepareLine({ line: planLineSchema.parse(JSON.parse(content)), directory });
-      } catch (error) {
-        throw new Error(`Plan line ${number}: ${error instanceof Error ? error.message : String(error)}`);
-      }
-    }),
-  );
-  return { items };
+  const outcomes = await Promise.all(numbered.map((line) => outcomeOf({ line, directory })));
+  const problems = outcomes.flatMap(({ problem }) => (problem === null ? [] : [problem]));
+  if (problems.length > 0) {
+    throw new Error(problems.map(({ lineNumber, reason }) => `Plan line ${lineNumber}: ${reason}`).join('\n'));
+  }
+  return { items: outcomes.flatMap(({ prepared }) => (prepared === null ? [] : [prepared])) };
 }

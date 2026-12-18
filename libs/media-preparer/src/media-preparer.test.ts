@@ -319,7 +319,9 @@ describe('the shell media preparer', () => {
     const run = scriptedRunner({ invocations: [], answer: () => ({ missing: true }) });
     await expect(
       magickImageConverter({ run }).toJpeg({ inputPath: '/in/a.heic', outputPath: '/out/a.jpg', maxWidth: 10, quality: 10 }),
-    ).rejects.toThrow('magick is not installed: install it with `brew install imagemagick`');
+    ).rejects.toThrow(
+      'magick is not installed: install imagemagick with `brew install imagemagick` on macOS, `apt-get install imagemagick` on Debian or Ubuntu, or `apk add imagemagick` on Alpine',
+    );
   });
 
   it('names ffprobe and where it comes from when it is missing, and never answers silently', async () => {
@@ -327,7 +329,9 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({ run: scriptedRunner({ invocations: [], answer: () => ({ missing: true }) }) });
     const attempt = preparer({ ...file, directory: await directoryOf() });
     await expect(attempt).rejects.toThrow(MissingToolError);
-    await expect(attempt).rejects.toThrow('ffprobe is not installed: it ships with ffmpeg; install it with `brew install ffmpeg`');
+    await expect(attempt).rejects.toThrow(
+      'ffprobe is not installed: it ships with ffmpeg; install ffmpeg with `brew install ffmpeg` on macOS, `apt-get install ffmpeg` on Debian or Ubuntu, or `apk add ffmpeg` on Alpine',
+    );
   });
 
   it('names the poppler install when pdftotext is missing', async () => {
@@ -339,7 +343,7 @@ describe('the shell media preparer', () => {
       }),
     });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
-      'pdftotext is not installed: install it with `brew install poppler`',
+      'pdftotext is not installed: install poppler with `brew install poppler` on macOS, `apt-get install poppler-utils` on Debian or Ubuntu, or `apk add poppler-utils` on Alpine',
     );
   });
 

@@ -14,6 +14,8 @@ import {
   type AcceptSelection,
   type CurrentSource,
   type ProposedBySource,
+  importItemSchema,
+  type ImportItem,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -21,7 +23,6 @@ import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { importItemSchema, type ImportItem } from './import-schemas';
 import { identifierSchema } from './schemas';
 import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
 import { nowInstant } from './time';
