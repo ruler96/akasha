@@ -15,6 +15,7 @@ import {
   MediaKind,
   mediaKindOf,
   unpreparedJobStatusOf,
+  tooLargeReasonOf,
 } from './media-extraction';
 
 describe('mediaKindOf', () => {
@@ -95,5 +96,17 @@ describe('backoffMillisecondsOf', () => {
     expect(backoffMillisecondsOf({ attempts: 0 })).toBe(MEDIA_JOB_BACKOFF_BASE_MILLISECONDS);
     expect(backoffMillisecondsOf({ attempts: 1 })).toBe(MEDIA_JOB_BACKOFF_BASE_MILLISECONDS * 2);
     expect(backoffMillisecondsOf({ attempts: 30 })).toBe(MEDIA_JOB_BACKOFF_MAX_MILLISECONDS);
+  });
+});
+
+describe('tooLargeReasonOf', () => {
+  it('names the kind, its size and the limit when the media is over its limit', () => {
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_MAX_BYTES + 1 })).toBe(
+      `text of ${MEDIA_TEXT_MAX_BYTES + 1} bytes is over the ${MEDIA_TEXT_MAX_BYTES} bytes limit`,
+    );
+  });
+
+  it('answers null when the media is within its limit', () => {
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_MAX_BYTES })).toBeNull();
   });
 });

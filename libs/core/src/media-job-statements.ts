@@ -12,7 +12,14 @@ export type MediaJobCount = { status: MediaJobStatus; count: number };
 
 export type LiveSourceReference = { sourceId: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-export type AttentionMediaJob = { sourceId: string; sha256: string; mime: string; status: MediaJobStatus; reason: string | null };
+export type AttentionMediaJob = {
+  sourceId: string;
+  sha256: string;
+  mime: string;
+  size: number;
+  status: MediaJobStatus;
+  reason: string | null;
+};
 
 function placeholdersOf({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
@@ -70,27 +77,50 @@ export function mediaJobCountsStatement(): SqlStatement {
   return { sql: 'SELECT status AS status, COUNT(*) AS count FROM media_jobs GROUP BY status', params: [] };
 }
 
+function attentionWhereOf({ statuses }: { statuses: MediaJobStatus[] }): string {
+  return `(j.status IN (${placeholdersOf({ values: statuses })}) OR (j.status = ? AND j.last_error IS NOT NULL))`;
+}
+
 export function attentionMediaJobsStatement({ statuses, offset }: { statuses: MediaJobStatus[]; offset: number }): SqlStatement {
   return {
-    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, j.status AS status, j.last_error AS reason
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.status AS status, j.last_error AS reason
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
-      WHERE j.status IN (${placeholdersOf({ values: statuses })}) ORDER BY j.updated_at DESC, j.source_id, j.sha256 LIMIT ? OFFSET ?`,
-    params: [...statuses, MEDIA_ATTENTION_LIST_LIMIT, offset],
+      WHERE ${attentionWhereOf({ statuses })} ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
+    params: [...statuses, MediaJobStatus.Rendered, MEDIA_ATTENTION_LIST_LIMIT, offset],
+  };
+}
+
+export function attentionMediaJobCountStatement({ statuses }: { statuses: MediaJobStatus[] }): SqlStatement {
+  return {
+    sql: `SELECT COUNT(*) AS count FROM media_jobs j WHERE ${attentionWhereOf({ statuses })}`,
+    params: [...statuses, MediaJobStatus.Rendered],
   };
 }
 
 export type AwaitingAttachment = { sourceId: string; sha256: string };
 
-export function awaitingAttachmentStatement({ pointerPrefix }: { pointerPrefix: string }): SqlStatement {
+const AWAITING_POINTERS_SQL = `SELECT p.sourceId AS sourceId, p.sha256 AS sha256
+  FROM (SELECT q.source_id AS sourceId, substr(q.text, length(?) + 1, ?) AS sha256
+    FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
+    WHERE s.superseded_by IS NULL AND substr(q.text, 1, length(?)) = ?) p
+  WHERE length(p.sha256) = ? AND p.sha256 NOT GLOB '*[^0-9a-f]*'
+    AND NOT EXISTS (SELECT 1 FROM source_media m WHERE m.source_id = p.sourceId AND m.sha256 = p.sha256)`;
+
+function awaitingPointerParamsOf({ pointerPrefix }: { pointerPrefix: string }): SqlParameter[] {
+  return [pointerPrefix, MEDIA_SHA256_LENGTH, pointerPrefix, pointerPrefix, MEDIA_SHA256_LENGTH];
+}
+
+export function awaitingAttachmentStatement({ pointerPrefix, offset }: { pointerPrefix: string; offset: number }): SqlStatement {
   return {
-    sql: `SELECT p.sourceId AS sourceId, p.sha256 AS sha256
-      FROM (SELECT q.source_id AS sourceId, substr(q.text, length(?) + 1, ?) AS sha256
-        FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
-        WHERE s.superseded_by IS NULL AND substr(q.text, 1, length(?)) = ?) p
-      WHERE length(p.sha256) = ? AND p.sha256 NOT GLOB '*[^0-9a-f]*'
-        AND NOT EXISTS (SELECT 1 FROM source_media m WHERE m.source_id = p.sourceId AND m.sha256 = p.sha256)
-      ORDER BY p.sourceId LIMIT ?`,
-    params: [pointerPrefix, MEDIA_SHA256_LENGTH, pointerPrefix, pointerPrefix, MEDIA_SHA256_LENGTH, MEDIA_ATTENTION_LIST_LIMIT],
+    sql: `${AWAITING_POINTERS_SQL} ORDER BY p.sourceId, p.sha256 LIMIT ? OFFSET ?`,
+    params: [...awaitingPointerParamsOf({ pointerPrefix }), MEDIA_ATTENTION_LIST_LIMIT, offset],
+  };
+}
+
+export function awaitingAttachmentCountStatement({ pointerPrefix }: { pointerPrefix: string }): SqlStatement {
+  return {
+    sql: `SELECT COUNT(*) AS count FROM (${AWAITING_POINTERS_SQL})`,
+    params: awaitingPointerParamsOf({ pointerPrefix }),
   };
 }
 

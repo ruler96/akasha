@@ -121,6 +121,13 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
   return MediaJobStatus.Pending;
 }
 
+export function tooLargeReasonOf({ mime, size }: { mime: string; size: number }): string | null {
+  const kind = mediaKindOf({ mime });
+  const maxBytes = MAX_BYTES_BY_KIND[kind];
+  if (maxBytes === null || size <= maxBytes) return null;
+  return `${kind} of ${size} bytes is over the ${maxBytes} bytes limit`;
+}
+
 export function backoffMillisecondsOf({ attempts }: { attempts: number }): number {
   return Math.min(MEDIA_JOB_BACKOFF_BASE_MILLISECONDS * 2 ** attempts, MEDIA_JOB_BACKOFF_MAX_MILLISECONDS);
 }

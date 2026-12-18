@@ -3,7 +3,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { MediaPreparer, MediaTiler } from '@akasha/media-preparer';
+import type { MediaPreparer, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -34,6 +34,7 @@ type ServiceState = {
   isUploading: boolean;
   generation: number;
   renditions: Rendition[];
+  note: string | null;
 };
 
 function sendJson({ response, status, body }: { response: ServerResponse; status: HttpStatus; body: unknown }): void {
@@ -77,10 +78,12 @@ function describeFailure(error: unknown): string {
 
 export function createMediaService({
   preparer,
+  renderNoteOf,
   tiler,
   workDirectory,
 }: {
   preparer: MediaPreparer;
+  renderNoteOf: (input: PreparationInput) => Promise<string | null>;
   tiler: MediaTiler;
   workDirectory: string;
 }): RequestListener {
@@ -93,6 +96,7 @@ export function createMediaService({
     isUploading: false,
     generation: 0,
     renditions: [],
+    note: null,
   };
 
   async function receiveInput({ request, response, offset }: { request: IncomingMessage; response: ServerResponse; offset: number }) {
@@ -114,10 +118,13 @@ export function createMediaService({
   async function prepare({ mime, size, generation }: { mime: string; size: number; generation: number }): Promise<void> {
     try {
       await mkdir(renditionsDirectory, { recursive: true });
-      const produced = await preparer({ inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory });
+      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory };
+      const produced = await preparer(input);
       const renditions = await renditionsOf({ produced });
+      const note = await renderNoteOf(input);
       if (generation !== state.generation) return;
       state.renditions = renditions;
+      state.note = note;
       state.status = PreparationStatus.Done;
     } catch (error) {
       if (generation !== state.generation) return;
@@ -176,7 +183,7 @@ export function createMediaService({
 
   function reportStatus(response: ServerResponse): void {
     const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
-    sendJson({ response, status: HttpStatus.Ok, body: { status: state.status, reason: state.reason, renditions } });
+    sendJson({ response, status: HttpStatus.Ok, body: { status: state.status, reason: state.reason, note: state.note, renditions } });
   }
 
   function sendRendition({ response, name }: { response: ServerResponse; name: string }): void {
@@ -201,6 +208,7 @@ export function createMediaService({
     state.reason = null;
     state.receivedBytes = 0;
     state.renditions = [];
+    state.note = null;
     sendStatus({ response, status: HttpStatus.Ok });
   }
 

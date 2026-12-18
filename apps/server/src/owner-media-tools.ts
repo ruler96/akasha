@@ -1,9 +1,12 @@
 import {
+  attentionMediaJobCountStatement,
   attentionMediaJobsStatement,
   auditStatement,
+  awaitingAttachmentCountStatement,
   awaitingAttachmentStatement,
   type AwaitingAttachment,
   OVERSIZED_TEXT_POINTER_PREFIX,
+  tooLargeReasonOf,
   AttachmentOutcome,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
@@ -39,6 +42,8 @@ import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
   MEDIA_RENDITION_TYPE_REASON,
+  MEDIA_ATTENTION_COUNT_FAILED_MESSAGE,
+  MEDIA_AWAITING_COUNT_FAILED_MESSAGE,
   MEDIA_RETRY_COUNT_FAILED_MESSAGE,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
   MEDIA_SOURCE_NOT_FOUND_REASON,
@@ -99,7 +104,7 @@ async function linkRenditions({
   const isRenditionTypeUnknown = renditions.some((rendition) => !RENDITION_MIMES.includes(rendition.mime));
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
   const at = nowInstant();
-  const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at });
+  const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
   if (!plan.isChanged) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
   await database.transaction([
     ...plan.statements,
@@ -184,22 +189,41 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists the sources whose full text is only a pointer until its text file is attached. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
-      inputSchema: z.object({ offset: z.number().int().min(0).default(0) }),
+        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
+      inputSchema: z.object({ offset: z.number().int().min(0).default(0), awaitingOffset: z.number().int().min(0).default(0) }),
       annotations: READ_ANNOTATIONS,
     },
-    async ({ offset }) => {
+    async ({ offset, awaitingOffset }) => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
       const attention = await database.all<AttentionMediaJob>(attentionMediaJobsStatement({ statuses: attentionStatuses, offset }));
-      const items = await Promise.all(attention.map(async (item) => ({ ...item, hold: await mediaHoldOf({ database, scope, item }) })));
-      const itemTotal = attentionStatuses.reduce((total, status) => total + countOf({ counts, status }), 0);
+      const items = await Promise.all(
+        attention.map(async (item) => ({
+          ...item,
+          reason: item.status === MediaJobStatus.TooLarge ? tooLargeReasonOf({ mime: item.mime, size: item.size }) : item.reason,
+          hold: await mediaHoldOf({ database, scope, item }),
+        })),
+      );
+      const attentionCounted = await database.first<{ count: number }>(attentionMediaJobCountStatement({ statuses: attentionStatuses }));
+      if (attentionCounted === null) throw new Error(MEDIA_ATTENTION_COUNT_FAILED_MESSAGE);
+      const itemTotal = attentionCounted.count;
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
       const awaitingAttachment = await database.all<AwaitingAttachment>(
-        awaitingAttachmentStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX }),
+        awaitingAttachmentStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX, offset: awaitingOffset }),
       );
+      const awaitingCounted = await database.first<{ count: number }>(
+        awaitingAttachmentCountStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX }),
+      );
+      if (awaitingCounted === null) throw new Error(MEDIA_AWAITING_COUNT_FAILED_MESSAGE);
       return simpleResult({
-        content: { counts: countByStatus, items, itemTotal, awaitingAttachment, preparesMedia: context.preparesMedia },
+        content: {
+          counts: countByStatus,
+          items,
+          itemTotal,
+          awaitingAttachment,
+          awaitingAttachmentTotal: awaitingCounted.count,
+          preparesMedia: context.preparesMedia,
+        },
       });
     },
   );

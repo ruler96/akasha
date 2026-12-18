@@ -250,11 +250,19 @@ async function storeRenditions({
   );
 }
 
-async function renderSources({ database, original }: { database: SqlDatabase; original: DueMediaJob }): Promise<void> {
+async function renderSources({
+  database,
+  original,
+  note,
+}: {
+  database: SqlDatabase;
+  original: DueMediaJob;
+  note: string | null;
+}): Promise<void> {
   const sources = await database.all<{ sourceId: string }>(sourcesLinkingMediaStatement({ sha256: original.sha256 }));
   const renditions = await database.all<LinkableMedia>(mediaRenditionsOfStatement({ originalSha256: original.sha256 }));
   const at = nowInstant();
-  const plans = await Promise.all(sources.map(({ sourceId }) => renditionPlanOf({ database, sourceId, original, renditions, at })));
+  const plans = await Promise.all(sources.map(({ sourceId }) => renditionPlanOf({ database, sourceId, original, renditions, at, note })));
   await database.transaction([...plans.flatMap((plan) => plan.statements), doneMediaPreparationStatement({ sha256: original.sha256, at })]);
 }
 
@@ -308,7 +316,7 @@ async function poll({
     return;
   }
   await storeRenditions({ database, environment, original, names: status.renditions });
-  await renderSources({ database, original });
+  await renderSources({ database, original, note: status.note });
   await environment.port.cleanup({ instance }).catch(() => undefined);
 }
 
@@ -342,7 +350,7 @@ export async function runPreparation({
   deadline: number;
 }): Promise<void> {
   const existing = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: original.sha256 }));
-  if (existing !== null && existing.status === MediaPreparationStatus.Done) return renderSources({ database, original });
+  if (existing !== null && existing.status === MediaPreparationStatus.Done) return renderSources({ database, original, note: null });
   if (existing !== null && existing.status === MediaPreparationStatus.Failed) {
     if (existing.lastError === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
     await database.run(

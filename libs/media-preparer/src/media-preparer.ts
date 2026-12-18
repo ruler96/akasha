@@ -28,7 +28,11 @@ import {
   PDF_PAGE_NAME_PREFIX,
   NO_AUDIO_OR_VIDEO_STREAM_REASON,
   NO_AUDIO_STREAM_REASON,
+  NO_PAGE_COUNT_REASON,
   NO_PAGES_RENDERED_REASON,
+  PDF_FIRST_PAGE,
+  PDF_MAX_PAGES,
+  PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
@@ -201,17 +205,43 @@ async function speechSourceRenditions({ run, input }: { run: CommandRunner; inpu
   return speechChunks({ run, input });
 }
 
+async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
+  const info = await invoke({ run, tool: MediaTool.Pdfinfo, label: input.label, args: [input.inputPath] });
+  const match = PDF_PAGE_COUNT_PATTERN.exec(info.output);
+  if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdfinfo, label: input.label, reason: NO_PAGE_COUNT_REASON });
+  return Number(match[1]);
+}
+
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  const pageCount = await pdfPageCountOf({ run, input });
+  const lastPage = Math.min(pageCount, PDF_MAX_PAGES);
   await invoke({
     run,
     tool: MediaTool.Pdftoppm,
     label: input.label,
-    args: ['-png', '-r', String(PDF_RENDER_DPI), input.inputPath, join(input.directory, PDF_PAGE_NAME_PREFIX)],
+    args: [
+      '-png',
+      '-r',
+      String(PDF_RENDER_DPI),
+      '-f',
+      String(PDF_FIRST_PAGE),
+      '-l',
+      String(lastPage),
+      input.inputPath,
+      join(input.directory, PDF_PAGE_NAME_PREFIX),
+    ],
   });
   const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
   return pages;
+}
+
+export async function pdfRenderNoteOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string | null> {
+  if (input.mime !== MediaMime.Pdf) return null;
+  const pageCount = await pdfPageCountOf({ run, input });
+  if (pageCount <= PDF_MAX_PAGES) return null;
+  return `rendered ${PDF_MAX_PAGES} of ${pageCount} pages`;
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
