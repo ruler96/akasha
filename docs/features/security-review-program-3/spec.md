@@ -24,4 +24,4 @@ A security review of program 3 found seven issues: extracted media text indexed 
 
 ## Not done, on purpose
 
-- `renditionOf` does not refuse an original linked to another source. The same media may live in two boxes, and `protocol` tests pin that a second source may attach renditions of an original the server already rendered.
+- `renditionOf` does not refuse an original linked to another source. The same media may live in two boxes, and the media-preparation test "never renders an original again" pins that a second source may attach renditions of an original the server already rendered.
