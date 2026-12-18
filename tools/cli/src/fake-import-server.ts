@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { IMPORT_DUPLICATE_REASON, ImportOutcome, MediaJobStatus, Tool } from '@akasha/core';
-import { AttachOutcome } from './rendition-attach';
+import { AttachmentOutcome, IMPORT_DUPLICATE_REASON, ImportOutcome, MediaJobStatus, Tool } from '@akasha/core';
 import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
@@ -78,17 +77,17 @@ export function createFakeImportServer({
     const base = { externalReference: attachment.externalReference, sourceId: null, reason: null };
     const linkedShas = attachment.renditionOf === undefined ? attachment.sha256s : [attachment.renditionOf, ...attachment.sha256s];
     const isMediaMissing = linkedShas.some((sha256) => !media.has(sha256));
-    if (isMediaMissing) return { ...base, outcome: AttachOutcome.Error, reason: 'media is not registered' };
+    if (isMediaMissing) return { ...base, outcome: AttachmentOutcome.Error, reason: 'media is not registered' };
     if (!references.has(attachment.externalReference)) {
-      return { ...base, outcome: AttachOutcome.Error, reason: 'no live source with this reference' };
+      return { ...base, outcome: AttachmentOutcome.Error, reason: 'no live source with this reference' };
     }
     const knownShas = linked.get(attachment.externalReference);
     const known = knownShas === undefined ? new Set<string>() : knownShas;
     const isAlreadyLinked = linkedShas.every((sha256) => known.has(sha256));
     linked.set(attachment.externalReference, new Set([...known, ...linkedShas]));
     const sourceId = `source-${attachment.externalReference}`;
-    if (isAlreadyLinked) return { ...base, sourceId, outcome: AttachOutcome.Unchanged };
-    return { ...base, sourceId, outcome: AttachOutcome.Attached };
+    if (isAlreadyLinked) return { ...base, sourceId, outcome: AttachmentOutcome.Unchanged };
+    return { ...base, sourceId, outcome: AttachmentOutcome.Attached };
   }
 
   function importItems({ items }: { items: FakeItem[] }): Response {

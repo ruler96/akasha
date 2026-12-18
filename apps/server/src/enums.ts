@@ -51,12 +51,6 @@ export enum ChallengeKind {
   Approval = 'approval',
 }
 
-export enum AttachmentOutcome {
-  Attached = 'attached',
-  Unchanged = 'unchanged',
-  Error = 'error',
-}
-
 export enum PreparationContainerStatus {
   Idle = 'idle',
   Running = 'running',

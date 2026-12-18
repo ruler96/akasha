@@ -10,4 +10,10 @@ export enum MediaRenderer {
   Client = 'client',
 }
 
+export enum AttachmentOutcome {
+  Attached = 'attached',
+  Unchanged = 'unchanged',
+  Error = 'error',
+}
+
 export const RENDITION_MIMES: string[] = ['audio/mpeg', 'image/png', 'image/jpeg'];

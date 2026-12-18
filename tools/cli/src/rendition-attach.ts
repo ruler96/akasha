@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Tool } from '@akasha/core';
+import { AttachmentOutcome, Tool } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
 import { MediaToolFailedError, type MediaPreparer } from '@akasha/media-preparer';
@@ -10,12 +10,6 @@ import { renditionsOf, saveState, withAttached, withRenditions, type ImportState
 import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
-
-export enum AttachOutcome {
-  Attached = 'attached',
-  Unchanged = 'unchanged',
-  Error = 'error',
-}
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
 
@@ -34,11 +28,11 @@ export type RenditionOutcome = {
 
 const attachResultSchema = z.object({
   externalReference: z.string(),
-  outcome: z.enum(AttachOutcome),
+  outcome: z.enum(AttachmentOutcome),
   sourceId: z.string().nullable(),
   reason: z.string().nullable(),
 });
-const attachAnswerSchema = z.object({ results: z.array(attachResultSchema) });
+export const attachAnswerSchema = z.object({ results: z.array(attachResultSchema) });
 type AttachResult = z.infer<typeof attachResultSchema>;
 
 function chunksOf<Item>({ items, size }: { items: Item[]; size: number }): Item[][] {
@@ -183,7 +177,7 @@ export async function attachRenditions({
     return [...current, ...(await attachResultsOf({ session, fetcher, attachments: batch }))];
   }, Promise.resolve([]));
   const failedReferences = uniqueOf({
-    items: results.filter((result) => result.outcome === AttachOutcome.Error).map((result) => result.externalReference),
+    items: results.filter((result) => result.outcome === AttachmentOutcome.Error).map((result) => result.externalReference),
   });
   const finished = works.filter(
     (work) => isRendered({ state: prepared.state, work }) && !failedReferences.includes(work.externalReference),
@@ -195,10 +189,10 @@ export async function attachRenditions({
     attached: finished.length,
     renditionFailures: prepared.failures,
     attachFailures: results
-      .filter((result) => result.outcome === AttachOutcome.Error)
+      .filter((result) => result.outcome === AttachmentOutcome.Error)
       .map((result) => ({
         externalReference: result.externalReference,
-        reason: result.reason === null ? AttachOutcome.Error : result.reason,
+        reason: result.reason === null ? AttachmentOutcome.Error : result.reason,
       })),
   };
 }

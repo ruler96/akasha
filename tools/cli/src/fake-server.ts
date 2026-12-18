@@ -1,4 +1,14 @@
-import { Domain, EntityKind, ExportRecordKind, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import {
+  CommitmentStatus,
+  Domain,
+  EntityKind,
+  ExportRecordKind,
+  FactStatus,
+  MediaType,
+  RelationKind,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from './auth-constants';
 import type { Fetcher } from './protocol-client';
 import type { ExportedRecord } from './records';
@@ -109,7 +119,7 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     validFrom: '2026-01-01',
     validTo: null,
     confidence: 0.9,
-    status: 'accepted',
+    status: FactStatus.Accepted,
     sourceId: 'source-roadmap-0001',
   },
   {
@@ -121,7 +131,7 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     validFrom: '2025-01-01',
     validTo: '2026-01-01',
     confidence: 0.5,
-    status: 'rejected',
+    status: FactStatus.Rejected,
     sourceId: 'source-roadmap-0001',
   },
   {
@@ -134,7 +144,7 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     validFrom: '2026-01-01',
     validTo: null,
     confidence: 0.8,
-    status: 'proposed',
+    status: FactStatus.Proposed,
     evidence: 'Paulo works with Marta',
     sourceId: 'source-roadmap-0001',
   },
@@ -144,7 +154,7 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     ownerEntityId: 10,
     description: 'Send the roadmap',
     dueDate: '2026-12-31',
-    status: 'open',
+    status: CommitmentStatus.Open,
     sourceId: 'source-roadmap-0001',
   },
 ];
