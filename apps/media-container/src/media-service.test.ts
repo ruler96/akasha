@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -184,7 +184,7 @@ describe('media service', () => {
     await waitFor(PreparationStatus.Done);
     const response = await fetch(`${baseUrl}/`, { method: 'DELETE' });
     expect(response.status).toBe(HttpStatus.Ok);
-    await expect(stat(workDirectory)).rejects.toThrow();
+    expect(await readdir(workDirectory)).toEqual([]);
     expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, renditions: [] });
     expect((await put({ offset: 0, body: FIRST_PART })).status).toBe(HttpStatus.Ok);
   });
