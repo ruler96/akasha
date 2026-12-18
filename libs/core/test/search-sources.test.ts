@@ -653,4 +653,32 @@ describe('source vector cache, search timings and budgets', () => {
     expect(outcome.timings.lexicalMilliseconds).toBeGreaterThanOrEqual(0);
     expect(outcome.timings.vectorMilliseconds).toBeGreaterThanOrEqual(0);
   });
+
+  it('never returns a forgotten source from a cache filled before the forget, when the next chunk reuses its row id', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await seedSource({ sourceId: 'source-forgotten', title: 'beta plan', text: 'beta details' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const cache = createSourceVectorCache();
+    await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    await database.transaction(forgetSourceStatements({ sourceId: 'source-forgotten' }));
+    await seedSource({ sourceId: 'source-replacement', title: 'alpha replacement', text: 'alpha again' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    const ids = await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner }),
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
+    expect(ids).not.toContain('source-forgotten');
+    expect(ids).toEqual(expect.arrayContaining(['source-alpha', 'source-replacement']));
+  });
 });

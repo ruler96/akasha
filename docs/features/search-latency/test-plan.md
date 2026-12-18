@@ -2,6 +2,8 @@
 
 - [ ] A repeated search reads no stored vectors (`search-sources.test.ts`)
 - [ ] A chunk backfilled after the cache was filled is ranked (existing backfill test, with the cache)
+- [ ] A forgotten source is never returned from a cache filled before the forget, when the next chunk reuses its row id (`search-sources.test.ts`)
+- [ ] Timings are returned to the owner role and withheld from another role (`search-timings.test.ts`)
 - [ ] A hidden chunk is never ranked from a cache filled by a wider scope
 - [ ] Above the byte budget the scan reads the stored vectors on each search
 - [ ] Timings report lexical and vector milliseconds

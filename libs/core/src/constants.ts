@@ -105,6 +105,7 @@ export const QUERY_VECTOR_CACHE_CAPACITY = 256;
 export const VECTOR_SCAN_PAGE_ROWS = 2_048;
 export const VECTOR_LEG_TIME_BUDGET_MS = 3_000;
 export const VECTOR_CACHE_BYTE_BUDGET = 24 * 1024 * 1024;
+export const VECTOR_CACHE_CHUNK_OVERHEAD_BYTES = 128;
 export const SEARCH_RATE_LIMIT = 60;
 export const SEARCH_RATE_WINDOW_MS = 60_000;
 export const QUERY_DIACRITICS_PATTERN = /\p{Diacritic}/gu;

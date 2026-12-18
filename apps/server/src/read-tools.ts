@@ -1,4 +1,5 @@
 import {
+  AgentRole,
   DEFAULT_LIMIT,
   OVERDUE_WINDOW_DAYS,
   neighborEdgesStatement,
@@ -73,7 +74,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
-      return resultWithSource({ tool: Tool.Search, content: outcome });
+      const { timings, ...outcomeWithoutTimings } = outcome;
+      return resultWithSource({ tool: Tool.Search, content: scope.role === AgentRole.Owner ? outcome : outcomeWithoutTimings });
     },
   );
 

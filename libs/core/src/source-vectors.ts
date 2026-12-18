@@ -6,6 +6,7 @@ import {
   QUERY_VECTOR_CACHE_CAPACITY,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   VECTOR_CACHE_BYTE_BUDGET,
+  VECTOR_CACHE_CHUNK_OVERHEAD_BYTES,
   VECTOR_LEG_TIME_BUDGET_MS,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
@@ -37,12 +38,13 @@ export type SourceVectorCache = {
   queryVectors: Map<string, number[]>;
   queryCapacity: number;
   chunks: ChunkVectorCache | null;
+  loading: { fingerprint: string; chunks: Promise<ChunkVectorCache> } | null;
 };
 
 export function createSourceVectorCache({
   queryCapacity = QUERY_VECTOR_CACHE_CAPACITY,
 }: { queryCapacity?: number } = {}): SourceVectorCache {
-  return { queryVectors: new Map(), queryCapacity, chunks: null };
+  return { queryVectors: new Map(), queryCapacity, chunks: null, loading: null };
 }
 
 export function normalizedQueryOf({ query }: { query: string }): string {
@@ -125,7 +127,7 @@ function fingerprintStatement({ model }: { model: string }): SqlStatement {
 function visibleRowIdsStatement({ scope, model }: { scope: GrantScope; model: string }): SqlStatement {
   const visibility = scopeClause({ scope, prefix: 'sc.' });
   return {
-    sql: `SELECT json_group_array(sc.rowid) AS rowIds FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
+    sql: `SELECT json_group_array(json_array(sc.rowid, sc.source_id)) AS rows FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
     params: [model, ...visibility.params],
   };
 }
@@ -178,6 +180,36 @@ async function loadPagesInto({
   return loadPagesInto({ database, model, chunks, afterRowId: lastRow.rowId, deadline });
 }
 
+async function loadChunkCache({
+  database,
+  cache,
+  model,
+  fingerprint,
+  count,
+  dimensions,
+  deadline,
+}: {
+  database: SqlDatabase;
+  cache: SourceVectorCache;
+  model: string;
+  fingerprint: string;
+  count: number;
+  dimensions: number;
+  deadline: number;
+}): Promise<ChunkVectorCache> {
+  const chunks: ChunkVectorCache = {
+    fingerprint,
+    dimensions,
+    values: new Int8Array(count * dimensions),
+    sourceIds: [],
+    slotByRowId: new Map(),
+  };
+  await loadPagesInto({ database, model, chunks, afterRowId: 0, deadline });
+  if (chunks.sourceIds.length !== count) throw new Error('Chunks changed while the cache was loading');
+  cache.chunks = chunks;
+  return chunks;
+}
+
 async function chunkCacheOf({
   database,
   cache,
@@ -196,18 +228,14 @@ async function chunkCacheOf({
   const { key, count } = await fingerprintOf({ database, model });
   if (cache.chunks !== null && cache.chunks.fingerprint === key && cache.chunks.dimensions === dimensions) return cache.chunks;
   cache.chunks = null;
-  if (count * dimensions > cacheByteBudget) return null;
-  const chunks: ChunkVectorCache = {
-    fingerprint: key,
-    dimensions,
-    values: new Int8Array(count * dimensions),
-    sourceIds: [],
-    slotByRowId: new Map(),
-  };
-  await loadPagesInto({ database, model, chunks, afterRowId: 0, deadline });
-  if (chunks.sourceIds.length !== count) throw new Error('Chunks changed while the cache was loading');
-  cache.chunks = chunks;
-  return chunks;
+  if (count * (dimensions + VECTOR_CACHE_CHUNK_OVERHEAD_BYTES) > cacheByteBudget) return null;
+  if (cache.loading === null || cache.loading.fingerprint !== key) {
+    const loading = loadChunkCache({ database, cache, model, fingerprint: key, count, dimensions, deadline }).finally(() => {
+      cache.loading = null;
+    });
+    cache.loading = { fingerprint: key, chunks: loading };
+  }
+  return cache.loading.chunks;
 }
 
 async function scoreCachedChunks({
@@ -226,20 +254,24 @@ async function scoreCachedChunks({
   chunks: ChunkVectorCache;
   bestBySource: Map<string, number>;
   deadline: number;
-}): Promise<void> {
+}): Promise<boolean> {
   assertWithinDeadline({ deadline });
-  const [row] = await database.all<{ rowIds: string }>(visibleRowIdsStatement({ scope, model }));
+  const [row] = await database.all<{ rows: string }>(visibleRowIdsStatement({ scope, model }));
   if (row === undefined) throw new Error('Visible chunk count returned no row');
-  const visibleRowIds = JSON.parse(row.rowIds) as number[];
-  visibleRowIds.forEach((rowId) => {
+  const visibleRows = JSON.parse(row.rows) as Array<[number, string]>;
+  const isConsistent = visibleRows.every(([rowId, sourceId]) => {
     const slot = chunks.slotByRowId.get(rowId);
-    if (slot === undefined) throw new Error('Visible chunk is missing from the cache');
-    const sourceId = chunks.sourceIds[slot];
-    if (sourceId === undefined) throw new Error('Visible chunk is missing its source');
+    return slot !== undefined && chunks.sourceIds[slot] === sourceId;
+  });
+  if (!isConsistent) return false;
+  visibleRows.forEach(([rowId, sourceId]) => {
+    const slot = chunks.slotByRowId.get(rowId);
+    if (slot === undefined) throw new Error('Consistent chunk lost its slot');
     const similarity = similarityAt({ values: chunks.values, offset: slot * chunks.dimensions, query });
     const best = bestBySource.get(sourceId);
     if (best === undefined || similarity > best) bestBySource.set(sourceId, similarity);
   });
+  return true;
 }
 
 function valueAt({ values, index }: { values: Int8Array; index: number }): number {
@@ -360,11 +392,13 @@ export async function vectorSourceIds({
     cacheByteBudget,
     deadline,
   });
-  if (chunks === null) {
+  const isCacheConsistent =
+    chunks !== null &&
+    (await scoreCachedChunks({ database, scope, model: embedder.model, query: quantizedQuery, chunks, bestBySource, deadline }));
+  if (!isCacheConsistent) {
+    cache.chunks = null;
+    bestBySource.clear();
     await scanFrom({ database, scope, model: embedder.model, query: quantizedQuery, afterRowId: 0, bestBySource, deadline });
-  }
-  if (chunks !== null) {
-    await scoreCachedChunks({ database, scope, model: embedder.model, query: quantizedQuery, chunks, bestBySource, deadline });
   }
   return [...bestBySource]
     .sort((left, right) => right[1] - left[1])

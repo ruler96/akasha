@@ -6,6 +6,7 @@
 - [x] Search rate limit (`libs/core/src/role-queries.ts`, `apps/server/src/search-rate-limit.ts`, `apps/server/src/read-tools.ts`)
 - [x] Owner-sized bench (`libs/core/test/source-vectors-scale.test.ts`)
 - [x] ADR 0019 amendment
+- [x] Review fixes: row-id reuse after forget (consistency check), shared cold load, per-chunk overhead in the cap, owner-only timings
 - [ ] Gates green, reviewers, PR, CI
 
 ## Failure modes
