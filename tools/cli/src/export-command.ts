@@ -1,13 +1,14 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ExportRecordKind } from '@akasha/core';
-import { Command, EXPORT_USAGE, USAGE } from './constants';
-import { brainOf, fetchRemainingPages } from './export-client';
+import { Command, EXPORT_FETCH_PHASE, EXPORT_USAGE, EXPORT_WRITE_PHASE, USAGE } from './constants';
+import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, receivedOf, tallyAfter, tallyOf } from './export-client';
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
 import type { Fetcher } from './protocol-client';
 import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
 import { buildExportFiles } from './export-files';
 import { downloadExportMedia } from './media-client';
+import type { ProgressReporter } from './progress';
 import type { Session } from './session';
 
 export type ExportArguments = { directory: string; force: boolean; withMedia: boolean; resume: boolean };
@@ -43,6 +44,7 @@ export async function runExport({
   force,
   withMedia,
   resume,
+  progress,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -50,24 +52,33 @@ export async function runExport({
   force: boolean;
   withMedia: boolean;
   resume: boolean;
+  progress: ProgressReporter;
 }): Promise<Manifest> {
   await assertWritable({ directory, force });
   const partialPath = partialExportPathOf({ directory });
   if (!resume) await removePartialExport({ path: partialPath });
   const pages = await readPartialPages({ path: partialPath });
+  let tally = tallyOf({ pages });
+  const alreadyDone = receivedOf({ tally });
   const fetched = await fetchRemainingPages({
     session,
     fetcher,
     pages,
-    onPage: (page) => appendPartialPage({ path: partialPath, page }),
+    onPage: async (page) => {
+      tally = tallyAfter({ tally, page });
+      assertWithinAnnounced({ tally });
+      progress.update(progressStateOf({ phase: EXPORT_FETCH_PHASE, tally, alreadyDone }));
+      await appendPartialPage({ path: partialPath, page });
+    },
   });
   try {
     const { records, counts } = brainOf({ pages: fetched });
+    if (tally !== null) progress.update(progressStateOf({ phase: EXPORT_WRITE_PHASE, tally, alreadyDone }));
     Object.values(ExportRecordKind).forEach((kind) =>
       assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
     );
     const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ records }), counts, force });
-    if (withMedia) await downloadExportMedia({ session, fetcher, directory, records });
+    if (withMedia) await downloadExportMedia({ session, fetcher, directory, records, progress });
     return manifest;
   } finally {
     await removePartialExport({ path: partialPath });

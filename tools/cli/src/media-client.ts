@@ -17,9 +17,11 @@ import {
   UPLOADS_SEGMENT,
 } from './constants';
 import { assertAnswered, type Fetcher } from './protocol-client';
+import { ProgressUnit, type ProgressReporter } from './progress';
 import { recordsOfKind, type ExportedRecord } from './records';
 import type { Session } from './session';
 import { runWorkerPool } from './worker-pool';
+import { MEDIA_DOWNLOAD_PHASE } from './constants';
 
 export enum MediaLocationKind {
   File = 'file',
@@ -181,16 +183,19 @@ export async function downloadExportMedia({
   fetcher,
   directory,
   records,
+  progress,
 }: {
   session: Session;
   fetcher: Fetcher;
   directory: string;
   records: ExportedRecord[];
+  progress: ProgressReporter;
 }): Promise<void> {
   const hashes = [...new Set(recordsOfKind({ records, kind: ExportRecordKind.SourceMedia }).map((entry) => entry.sha256))];
   const target = join(directory, MEDIA_DIRECTORY);
   await mkdir(target, { recursive: true, mode: DIRECTORY_MODE });
   await chmod(target, DIRECTORY_MODE);
+  const downloaded = { count: 0 };
   await runWorkerPool({
     items: hashes,
     size: MEDIA_DOWNLOAD_CONCURRENCY,
@@ -203,6 +208,14 @@ export async function downloadExportMedia({
       const file = join(target, sha256);
       await writeFile(file, bytes, { mode: FILE_MODE });
       await chmod(file, FILE_MODE);
+      downloaded.count += 1;
+      progress.update({
+        phase: MEDIA_DOWNLOAD_PHASE,
+        unit: ProgressUnit.Files,
+        done: downloaded.count,
+        total: hashes.length,
+        alreadyDone: 0,
+      });
     },
   });
 }

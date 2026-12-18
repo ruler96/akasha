@@ -4,6 +4,7 @@ import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants'
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from './fake-verify-server';
 import { withRateLimitRetry } from './retry-fetcher';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
+import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
 
@@ -48,12 +49,32 @@ describe('runVerify', () => {
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: false,
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(report).toMatchObject({ pages: 3, sources: 45, verified: 45, unavailable: 0 });
     expect(server.requests.map((request) => request.cursor)).toEqual([null, 'cursor-1', 'cursor-2']);
     expect(server.requests.every((request) => request.boxSlug === 'work-vault' && request.dryRun === false)).toBe(true);
     expect(server.requests.every((request) => request.includeUnrecorded === false)).toBe(true);
+  });
+
+  it('reports the pages it has verified as it goes', async () => {
+    const server = createFakeVerifyServer({
+      pages: [
+        { sources: 20, nextCursor: 'cursor-1' },
+        { sources: 5, nextCursor: null },
+      ],
+    });
+    const updates: ProgressState[] = [];
+    await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: false,
+      includeUnrecorded: false,
+      progress: { update: (state) => updates.push(state) },
+    });
+    expect(updates.map((state) => state.done)).toEqual([1, 2]);
+    expect(updates.every((state) => state.unit === ProgressUnit.Pages && state.total === null)).toBe(true);
   });
 
   it('sends includeUnrecorded when asked', async () => {
@@ -64,7 +85,7 @@ describe('runVerify', () => {
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: true,
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(server.requests.map((request) => request.includeUnrecorded)).toEqual([true]);
   });
@@ -82,7 +103,7 @@ describe('runVerify', () => {
       boxSlug: 'work-vault',
       dryRun: true,
       includeUnrecorded: false,
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(server.requests.every((request) => request.dryRun)).toBe(true);
     expect(report).toMatchObject({ sources: 23, verified: 0 });
@@ -105,7 +126,7 @@ describe('runVerify', () => {
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: false,
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(report).toMatchObject({ pages: 1, verified: 2 });
     expect(pauses).toHaveLength(2);
@@ -125,7 +146,7 @@ describe('runVerify', () => {
       boxSlug: 'work-vault',
       dryRun: false,
       includeUnrecorded: false,
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);
       },
@@ -145,7 +166,7 @@ describe('runVerify', () => {
         boxSlug: 'work-vault',
         dryRun: false,
         includeUnrecorded: false,
-        progress: () => undefined,
+        progress: SILENT_PROGRESS,
         pause: async () => undefined,
       }),
     ).rejects.toThrow('rate limit reached');

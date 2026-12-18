@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Command, MOVE_USAGE } from './constants';
 import { createFakeMoveServer } from './fake-move-server';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
+import { SILENT_PROGRESS } from './progress';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
 
@@ -31,7 +32,7 @@ describe('runMove', () => {
       toBox: 'work-vault',
       sourceIds: ['a'],
       externalReferences: ['notion:1', 'already-there', 'missing'],
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(server.requests).toEqual([
       { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
@@ -49,7 +50,7 @@ describe('runMove', () => {
       toBox: 'work-vault',
       sourceIds,
       externalReferences: [],
-      progress: () => undefined,
+      progress: SILENT_PROGRESS,
     });
     expect(server.requests.map((request) => request.sourceIds.length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
     expect(server.requests.every((request) => request.externalReferences.length === 0)).toBe(true);

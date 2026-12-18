@@ -16,6 +16,7 @@ import type { MediaPreparer } from '@akasha/media-preparer';
 import type { Fetcher } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
 import { SERVER_URL, TOKEN } from './fake-server';
+import { SILENT_PROGRESS } from './progress';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const ITEM_COUNT = 3_000;
@@ -80,7 +81,7 @@ async function runPlan({
     boxes: [],
     floorPolicy: FloorPolicy.Suggested,
     preparer,
-    progress: () => undefined,
+    progress: SILENT_PROGRESS,
   });
 }
 
