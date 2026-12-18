@@ -1,0 +1,467 @@
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
+import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
+
+const execute = promisify(execFile);
+
+const PORT = 8799;
+const ORIGIN = `http://localhost:${PORT}`;
+const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
+const E2E_DIRECTORY = import.meta.dirname;
+const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
+const FIXTURES_FLAG = '--fixtures';
+const KEEP_FLAG = '--keep';
+const MANIFEST_FILE_NAME = 'manifest.json';
+const STATE_PREFIX = 'akasha-e2e-';
+const SAMPLE_INTERVAL_MILLISECONDS = 1000;
+const STATUS_POLL_MILLISECONDS = 1000;
+const SERVER_START_ATTEMPTS = 180;
+const STATUS_POLL_ATTEMPTS = 1800;
+const MEBIBYTE = 1024 * 1024;
+const KIBIBYTE = 1024;
+const MILLISECONDS_PER_SECOND = 1000;
+const STAT_UNITS: Record<string, number> = { B: 1 / MEBIBYTE, KiB: 1 / KIBIBYTE, MiB: 1, GiB: KIBIBYTE };
+const WORKERD_COMMAND = 'workerd';
+const BOX = { slug: 'e2e', name: 'E2E', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+const ORIGINAL_DATE = '2026-03-04';
+const MARKER_TERM = 'extrato';
+const SEARCH_LIMIT = 50;
+const JSON_TYPE = 'application/json';
+const EVENT_DATA_PREFIX = 'data:';
+
+type ManifestEntry = { file: string; mime: string; size: number };
+
+type Fixture = ManifestEntry & { sha256: string };
+
+type Toolbox = { call: (input: { name: string; args: Record<string, unknown> }) => Promise<unknown>; ownerId: string };
+
+type FileReport = {
+  file: string;
+  size: number;
+  importToDoneSeconds: number;
+  renditions: number;
+  statuses: Record<string, number>;
+  preparation: string;
+  searchVerified: boolean;
+  workerPeakMebibytes: number;
+  containerPeakMebibytes: number;
+};
+
+const FIXTURE_FILES = ['video-speech.mp4', 'scanned.pdf', 'photo.heic', 'noise-25mb.png'];
+
+function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
+  return new Promise((done) => setTimeout(done, milliseconds));
+}
+
+function flagValue({ flag }: { flag: string }): string {
+  const index = process.argv.indexOf(flag);
+  const value = process.argv[index + 1];
+  if (index === -1 || value === undefined) throw new Error(`${flag} needs a value`);
+  return value;
+}
+
+function sha256Of({ path }: { path: string }): Promise<string> {
+  return new Promise((done, fail) => {
+    const hash = createHash('sha256');
+    createReadStream(path)
+      .on('data', (chunk) => hash.update(chunk))
+      .on('error', fail)
+      .on('end', () => done(hash.digest('hex')));
+  });
+}
+
+async function readPart({ path, from, length }: { path: string; from: number; length: number }): Promise<Buffer> {
+  const handle = await open(path, 'r');
+  const buffer = Buffer.alloc(length);
+  await handle.read(buffer, 0, length, from);
+  await handle.close();
+  return buffer;
+}
+
+async function processRows(): Promise<{ pid: number; parent: number; rss: number; command: string }[]> {
+  const { stdout } = await execute('ps', ['-A', '-o', 'pid=,ppid=,rss=,comm=']);
+  return stdout
+    .split('\n')
+    .map((line) => line.trim().split(/\s+/))
+    .filter((columns) => columns.length >= 4)
+    .map(([pid, parent, rss, ...command]) => ({ pid: Number(pid), parent: Number(parent), rss: Number(rss), command: command.join(' ') }));
+}
+
+function descendantsOf({ rows, rootPid }: { rows: Awaited<ReturnType<typeof processRows>>; rootPid: number }): number[] {
+  const expand = (known: number[]): number[] => {
+    const next = [...new Set([...known, ...rows.filter((row) => known.includes(row.parent)).map((row) => row.pid)])];
+    return next.length === known.length ? known : expand(next);
+  };
+  return expand([rootPid]);
+}
+
+async function workerMebibytes({ rootPid }: { rootPid: number }): Promise<number> {
+  const rows = await processRows();
+  const family = descendantsOf({ rows, rootPid });
+  const kibibytes = rows.filter((row) => family.includes(row.pid) && row.command.includes(WORKERD_COMMAND)).map((row) => row.rss);
+  return Math.max(0, ...kibibytes) / KIBIBYTE;
+}
+
+async function runningContainers(): Promise<string[]> {
+  const { stdout } = await execute('docker', ['ps', '--format', '{{.ID}}']);
+  return stdout.split('\n').filter((identifier) => identifier !== '');
+}
+
+async function containerMebibytes({ identifiers }: { identifiers: string[] }): Promise<number> {
+  if (identifiers.length === 0) return 0;
+  const { stdout } = await execute('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}', ...identifiers]);
+  const usages = stdout
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => {
+      const [, amount, unit] = /^([\d.]+)([A-Za-z]+)/.exec(line) ?? [];
+      const factor = STAT_UNITS[unit ?? ''];
+      if (amount === undefined || factor === undefined) throw new Error(`Unreadable memory usage: ${line}`);
+      return Number(amount) * factor;
+    });
+  return Math.max(0, ...usages);
+}
+
+function startSampler({ sample }: { sample: () => Promise<number> }): { stop: () => Promise<number> } {
+  const state = { peak: 0, running: true };
+  const loop = (async () => {
+    while (state.running) {
+      state.peak = Math.max(state.peak, await sample().catch(() => 0));
+      await delay({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS });
+    }
+  })();
+  return {
+    stop: async () => {
+      state.running = false;
+      await loop;
+      return state.peak;
+    },
+  };
+}
+
+async function waitForServer(): Promise<void> {
+  const reachable = await Array.from({ length: SERVER_START_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
+    if (await previous) return true;
+    const answered = await fetch(`${ORIGIN}/`).then(
+      () => true,
+      () => false,
+    );
+    if (!answered) await delay({ milliseconds: STATUS_POLL_MILLISECONDS });
+    return answered;
+  }, Promise.resolve(false));
+  if (!reachable) throw new Error('wrangler dev did not answer');
+}
+
+function startServer({ stateDirectory }: { stateDirectory: string }): ChildProcess {
+  return spawn(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'dev',
+      '--config',
+      join(E2E_DIRECTORY, 'wrangler.toml'),
+      '--port',
+      String(PORT),
+      '--persist-to',
+      stateDirectory,
+      '--var',
+      `PUBLIC_ORIGIN:${ORIGIN}`,
+    ],
+    { cwd: E2E_DIRECTORY, stdio: ['ignore', 'inherit', 'inherit'] },
+  );
+}
+
+async function issueToken({ stateDirectory }: { stateDirectory: string }): Promise<{ accessToken: string; ownerId: string }> {
+  const { stdout } = await execute(
+    'pnpm',
+    [
+      'exec',
+      'tsx',
+      join(SERVER_DIRECTORY, 'scripts', 'token-local.ts'),
+      AgentRole.Owner,
+      '--origin',
+      ORIGIN,
+      '--persist-to',
+      stateDirectory,
+    ],
+    { cwd: E2E_DIRECTORY },
+  );
+  const issued = JSON.parse(stdout) as { access_token: string; ownerId: string };
+  return { accessToken: issued.access_token, ownerId: issued.ownerId };
+}
+
+async function readProtocolBody({
+  response,
+}: {
+  response: Response;
+}): Promise<{ result?: { content: { text: string }[]; isError?: boolean } }> {
+  const text = await response.text();
+  const dataLine = text.split('\n').find((line) => line.startsWith(EVENT_DATA_PREFIX));
+  if (dataLine === undefined) return JSON.parse(text);
+  return JSON.parse(dataLine.slice(EVENT_DATA_PREFIX.length));
+}
+
+function toolboxOf({ accessToken, ownerId }: { accessToken: string; ownerId: string }): Toolbox {
+  return {
+    ownerId,
+    call: async ({ name, args }) => {
+      const response = await fetch(`${ORIGIN}${RESOURCE_ROUTE}`, {
+        method: 'POST',
+        headers: { 'content-type': JSON_TYPE, accept: `${JSON_TYPE}, text/event-stream`, authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      });
+      const body = await readProtocolBody({ response });
+      const text = body.result?.content[0]?.text;
+      if (text === undefined || body.result?.isError === true) throw new Error(`${name} failed: ${text}`);
+      const start = text.indexOf('{');
+      return JSON.parse(text.slice(start, text.lastIndexOf('}') + 1));
+    },
+  };
+}
+
+async function queryRows({
+  ownerId,
+  sql,
+  params,
+}: {
+  ownerId: string;
+  sql: string;
+  params: (string | number)[];
+}): Promise<Record<string, number | string>[]> {
+  const response = await fetch(`${ORIGIN}/e2e/rows`, { method: 'POST', body: JSON.stringify({ ownerId, sql, params }) });
+  return (await response.json()) as Record<string, number | string>[];
+}
+
+function authorized({ accessToken }: { accessToken: string }): Record<string, string> {
+  return { authorization: `Bearer ${accessToken}` };
+}
+
+async function putSingle({ fixture, directory, accessToken }: { fixture: Fixture; directory: string; accessToken: string }): Promise<void> {
+  const body = await readFile(join(directory, fixture.file));
+  const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}`, {
+    method: 'PUT',
+    headers: { ...authorized({ accessToken }), 'content-type': fixture.mime },
+    body: new Uint8Array(body),
+  });
+  if (!response.ok) throw new Error(`Upload of ${fixture.file} failed: ${response.status} ${await response.text()}`);
+}
+
+async function putMultipart({
+  fixture,
+  directory,
+  accessToken,
+}: {
+  fixture: Fixture;
+  directory: string;
+  accessToken: string;
+}): Promise<void> {
+  const path = join(directory, fixture.file);
+  const base = `${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}/uploads`;
+  const created = await fetch(base, { method: 'POST', headers: { ...authorized({ accessToken }), 'content-type': fixture.mime } });
+  const { uploadId } = (await created.json()) as { uploadId: string };
+  const offsets = Array.from(
+    { length: Math.ceil(fixture.size / MEDIA_PREPARATION_PART_BYTES) },
+    (_, index) => index * MEDIA_PREPARATION_PART_BYTES,
+  );
+  const parts = await offsets.reduce<Promise<{ partNumber: number; etag: string }[]>>(async (previous, from, index) => {
+    const finished = await previous;
+    const body = await readPart({ path, from, length: Math.min(MEDIA_PREPARATION_PART_BYTES, fixture.size - from) });
+    const response = await fetch(`${base}/${encodeURIComponent(uploadId)}/${index + 1}`, {
+      method: 'PUT',
+      headers: authorized({ accessToken }),
+      body: new Uint8Array(body),
+    });
+    if (!response.ok) throw new Error(`Part ${index + 1} failed: ${response.status}`);
+    return [...finished, (await response.json()) as { partNumber: number; etag: string }];
+  }, Promise.resolve([]));
+  const completed = await fetch(`${base}/${encodeURIComponent(uploadId)}/complete`, {
+    method: 'POST',
+    headers: { ...authorized({ accessToken }), 'content-type': JSON_TYPE },
+    body: JSON.stringify({ parts }),
+  });
+  if (!completed.ok) throw new Error(`Complete failed: ${completed.status} ${await completed.text()}`);
+}
+
+async function importFixture({ toolbox, fixture }: { toolbox: Toolbox; fixture: Fixture }): Promise<string> {
+  const outcome = (await toolbox.call({
+    name: Tool.ImportSources,
+    args: {
+      items: [
+        {
+          externalReference: `e2e-${fixture.file}`,
+          originalDate: ORIGINAL_DATE,
+          box: BOX.slug,
+          sourceType: MediaType.Note,
+          title: `Nota ${fixture.file}`,
+          text: `Nota de teste do arquivo ${fixture.file}`,
+          model: 'e2e',
+          media: [fixture.sha256],
+        },
+      ],
+    },
+  })) as { results: { sourceId: string | null; reason: string | null }[] };
+  const [result] = outcome.results;
+  if (result === undefined || result.sourceId === null) throw new Error(`Import of ${fixture.file} failed: ${result?.reason}`);
+  return result.sourceId;
+}
+
+async function isSettled({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<boolean> {
+  const [row] = await queryRows({
+    ownerId,
+    sql: `SELECT (SELECT COUNT(*) FROM media_jobs WHERE source_id = ?) AS jobs,
+      (SELECT COUNT(*) FROM media_jobs WHERE source_id = ? AND status = 'pending') AS pending,
+      (SELECT COUNT(*) FROM media_preparations WHERE original_sha256 = ? AND status IN ('pending', 'running')) AS open`,
+    params: [sourceId, sourceId, sha256],
+  });
+  if (row === undefined) return false;
+  return Number(row.jobs) > 0 && Number(row.pending) === 0 && Number(row.open) === 0;
+}
+
+async function waitUntilSettled({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<void> {
+  const settled = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
+    if (await previous) return true;
+    const done = await isSettled({ ownerId, sourceId, sha256 });
+    if (!done) await delay({ milliseconds: STATUS_POLL_MILLISECONDS });
+    return done;
+  }, Promise.resolve(false));
+  if (!settled) throw new Error(`Source ${sourceId} did not settle`);
+}
+
+async function describeOutcome({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }) {
+  const jobs = await queryRows({
+    ownerId,
+    sql: 'SELECT status, COUNT(*) AS count FROM media_jobs WHERE source_id = ? GROUP BY status',
+    params: [sourceId],
+  });
+  const [renditions] = await queryRows({
+    ownerId,
+    sql: 'SELECT COUNT(*) AS count FROM media_renditions WHERE original_sha256 = ?',
+    params: [sha256],
+  });
+  const [preparation] = await queryRows({
+    ownerId,
+    sql: 'SELECT status FROM media_preparations WHERE original_sha256 = ?',
+    params: [sha256],
+  });
+  return {
+    statuses: Object.fromEntries(jobs.map((job) => [String(job.status), Number(job.count)])),
+    renditions: Number(renditions?.count),
+    preparation: preparation === undefined ? 'none' : String(preparation.status),
+  };
+}
+
+async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => source.sourceId === sourceId);
+}
+
+async function processFixture({
+  fixture,
+  directory,
+  accessToken,
+  toolbox,
+  rootPid,
+  baselineContainers,
+}: {
+  fixture: Fixture;
+  directory: string;
+  accessToken: string;
+  toolbox: Toolbox;
+  rootPid: number;
+  baselineContainers: string[];
+}): Promise<FileReport> {
+  const isMultipart = fixture.size > MEDIA_PREPARATION_PART_BYTES * 3;
+  const uploadSampler = startSampler({ sample: () => workerMebibytes({ rootPid }) });
+  await (isMultipart ? putMultipart : putSingle)({ fixture, directory, accessToken });
+  const uploadPeak = await uploadSampler.stop();
+  console.log(`${fixture.file}: uploaded, worker peak ${uploadPeak.toFixed(0)} MiB for ${(fixture.size / MEBIBYTE).toFixed(0)} MiB`);
+  const preparationSampler = startSampler({ sample: () => workerMebibytes({ rootPid }) });
+  const containerSampler = startSampler({
+    sample: async () => {
+      const started = (await runningContainers()).filter((identifier) => !baselineContainers.includes(identifier));
+      return containerMebibytes({ identifiers: started });
+    },
+  });
+  const startedAt = Date.now();
+  const sourceId = await importFixture({ toolbox, fixture });
+  await waitUntilSettled({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
+  const importToDoneSeconds = (Date.now() - startedAt) / MILLISECONDS_PER_SECOND;
+  const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
+  const containerPeakMebibytes = await containerSampler.stop();
+  const outcome = await describeOutcome({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
+  return {
+    file: fixture.file,
+    size: fixture.size,
+    importToDoneSeconds,
+    ...outcome,
+    searchVerified: await searchFinds({ toolbox, sourceId }),
+    workerPeakMebibytes,
+    containerPeakMebibytes,
+  };
+}
+
+async function loadFixtures({ directory }: { directory: string }): Promise<Fixture[]> {
+  const manifest = JSON.parse(await readFile(join(directory, MANIFEST_FILE_NAME), 'utf8')) as ManifestEntry[];
+  const entries = FIXTURE_FILES.map((file) => {
+    const entry = manifest.find((candidate) => candidate.file === file);
+    if (entry === undefined) throw new Error(`${file} is not in the manifest`);
+    return entry;
+  });
+  return Promise.all(
+    entries.map(async (entry) => {
+      const { size } = await stat(join(directory, entry.file));
+      return { ...entry, size, sha256: await sha256Of({ path: join(directory, entry.file) }) };
+    }),
+  );
+}
+
+async function stopServer({ server }: { server: ChildProcess }): Promise<void> {
+  const closed = new Promise<void>((done) => server.once('exit', () => done()));
+  server.kill('SIGINT');
+  await closed;
+}
+
+async function main(): Promise<void> {
+  const directory = resolve(flagValue({ flag: FIXTURES_FLAG }));
+  const stateDirectory = await mkdtemp(join(tmpdir(), STATE_PREFIX));
+  const fixtures = await loadFixtures({ directory });
+  await execute('pnpm', ['--filter', '@akasha/media-container', 'build'], { cwd: REPOSITORY_DIRECTORY });
+  await execute('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DIRECTORY', '--local', '--persist-to', stateDirectory], {
+    cwd: E2E_DIRECTORY,
+  });
+  const baselineContainers = await runningContainers();
+  const server = startServer({ stateDirectory });
+  try {
+    await waitForServer();
+    const { accessToken, ownerId } = await issueToken({ stateDirectory });
+    const toolbox = toolboxOf({ accessToken, ownerId });
+    await toolbox.call({ name: Tool.CreateBox, args: BOX });
+    const rootPid = server.pid;
+    if (rootPid === undefined) throw new Error('wrangler dev has no pid');
+    console.log(`idle worker ${(await workerMebibytes({ rootPid })).toFixed(0)} MiB`);
+    const reports = await fixtures.reduce<Promise<FileReport[]>>(
+      async (previous, fixture) => [
+        ...(await previous),
+        await processFixture({ fixture, directory, accessToken, toolbox, rootPid, baselineContainers }),
+      ],
+      Promise.resolve([]),
+    );
+    console.log(JSON.stringify(reports, null, 2));
+  } finally {
+    await stopServer({ server });
+    if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });
+    console.log(`state ${stateDirectory}`);
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

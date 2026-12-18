@@ -80,7 +80,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     });
   }
 
-  private preparationPort(): MediaPreparationPort | null {
+  protected preparationPort(): MediaPreparationPort | null {
     const namespace = this.env.MEDIA_PREPARER;
     if (namespace === undefined) return null;
     return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
