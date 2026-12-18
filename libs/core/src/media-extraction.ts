@@ -96,6 +96,10 @@ export function isPreparationNeeded({ mime, size }: { mime: string; size: number
   return isSizedKind && maxBytes !== null && size > maxBytes;
 }
 
+export function isPreparableMediaOf({ mime, size }: { mime: string; size: number }): boolean {
+  return isPreparationNeeded({ mime, size }) || mime.toLowerCase() === PDF_MIME;
+}
+
 export function unpreparedJobStatusOf({ mime }: { mime: string }): MediaJobStatus {
   const isUnconvertible = mediaKindOf({ mime }) === MediaKind.Video || CONVERTIBLE_IMAGE_MIMES.includes(mime.toLowerCase());
   if (isUnconvertible) return MediaJobStatus.Unsupported;

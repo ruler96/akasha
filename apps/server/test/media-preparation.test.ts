@@ -595,9 +595,7 @@ describe('attach_media with renditionOf', () => {
     const outcome = toolContent(
       await attach({ token, attachment: { externalReference: 'small-original', sha256s: [frame], renditionOf: original } }),
     ) as { results: { outcome: string; reason: string | null }[] };
-    expect(outcome.results).toEqual([
-      expect.objectContaining({ outcome: 'error', reason: MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON }),
-    ]);
+    expect(outcome.results).toEqual([expect.objectContaining({ outcome: 'error', reason: MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON })]);
     expect(await renditionsOf({ owner, sha256: original })).toEqual([]);
   });
 
