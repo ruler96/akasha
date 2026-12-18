@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportRecordKind, MediaPreparationStatus, MediaRenderer } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, EnvironmentVariable, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
+import { Command, EnvironmentVariable, ExportFileName, PARTIAL_EXPORT_SUFFIX, PARTIAL_EXPORT_UNREADABLE_MESSAGE } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
@@ -250,7 +250,34 @@ describe('akasha export', () => {
       resume: true,
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
+    expect(String(error)).toContain(PARTIAL_EXPORT_UNREADABLE_MESSAGE);
     expect(String(error)).not.toContain('secret-note-text');
+  });
+
+  it('keeps a source date or id that is not a plain date inside the export folder', async () => {
+    const records = FAKE_RECORDS.map((record) =>
+      record.record === ExportRecordKind.Source ? { ...record, occurredAt: '../../escape', id: '../../escape-id' } : record,
+    );
+    const server = createFakeServer({ records });
+    await runExport({ session: SESSION, fetcher: server.fetcher, directory: target, force: false, withMedia: false, resume: false });
+    expect(await readdir(workspace)).toEqual(['export']);
+  });
+
+  it('never follows a symbolic link at the partial path when it resumes', async () => {
+    const victim = join(workspace, 'victim.txt');
+    await writeFile(victim, '');
+    await symlink(victim, join(workspace, PARTIAL_NAME));
+    await expect(
+      runExport({
+        session: SESSION,
+        fetcher: createFakeServer({}).fetcher,
+        directory: target,
+        force: false,
+        withMedia: false,
+        resume: true,
+      }),
+    ).rejects.toThrow();
+    expect(await readFile(victim, 'utf8')).toBe('');
   });
 
   it('refuses a box slug that would leave the export directory before writing anything', async () => {
@@ -296,6 +323,11 @@ describe('akasha export', () => {
 });
 
 describe('command line and session', () => {
+  it('reads --resume as an explicit choice, off unless given', () => {
+    expect(parseCommandLine({ argv: ['export', '--out', 'brain'] }).arguments.resume).toBe(false);
+    expect(parseCommandLine({ argv: ['export', '--out', 'brain', '--resume'] }).arguments.resume).toBe(true);
+  });
+
   it('reads the export command with its directory and --force', () => {
     const parsed = parseCommandLine({ argv: ['export', '--out', 'brain', '--force'] });
     expect(parsed.command).toBe(Command.Export);
