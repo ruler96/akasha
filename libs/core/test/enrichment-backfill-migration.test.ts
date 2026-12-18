@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
   EnrichmentStatus,
+  Domain,
+  DATABASE_TRUE,
+  FactStatus,
+  informedDateStatement,
+  insertEdgeStatement,
   intakeStatements,
   MediaType,
   SCHEMA_MIGRATIONS,
@@ -77,5 +82,39 @@ describe('enrichment backfill migration', () => {
     expect(await statusOf({ database, sourceId: IMPORTED_ID })).toBe(EnrichmentStatus.Pending);
     expect(await statusOf({ database, sourceId: REMEMBERED_ID })).toBe(EnrichmentStatus.Done);
     expect(await statusOf({ database, sourceId: IMPORTED_WITH_FACT_ID })).toBe(EnrichmentStatus.Done);
+  });
+
+  it('leaves out imported sources that already have a date, a relationship, or a flag for injection', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedBoxes({ database, boxes: [CAREER_BOX] });
+    const boxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
+    await seedSource({ database, sourceId: 'source-dated', text: 'Dated note', externalReference: 'notion:dated' });
+    await seedSource({ database, sourceId: 'source-flagged', text: 'Flagged note', externalReference: 'notion:flagged' });
+    await seedSource({ database, sourceId: 'source-linked', text: 'Linked note', externalReference: 'notion:linked' });
+    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana', fact: 'leads the team' });
+    await seedBoxEntity({ database, box: CAREER_BOX, name: 'Bruno', fact: 'joins the team' });
+    const ana = await database.first<{ id: number }>({ sql: "SELECT id FROM entities WHERE canonical_name = 'Ana'", params: [] });
+    const bruno = await database.first<{ id: number }>({ sql: "SELECT id FROM entities WHERE canonical_name = 'Bruno'", params: [] });
+    if (ana === null || bruno === null) throw new Error('Entities not seeded');
+    await database.transaction([
+      informedDateStatement({ sourceId: 'source-dated', date: { iso: '2019-03-04', what: 'start' }, domain: CAREER_BOX.domain, sensitivity: CAREER_BOX.sensitivity, boxId }),
+      insertEdgeStatement({
+        from: { entityId: ana.id },
+        to: { entityId: bruno.id },
+        relationship: { relation: 'works_with', label: null, validFrom: '2019-03-04', validTo: null, confidence: 0.8, evidence: 'they ship together' },
+        status: FactStatus.Proposed,
+        originModel: 'test',
+        sourceId: 'source-linked',
+        domain: Domain.Work,
+        sensitivity: CAREER_BOX.sensitivity,
+        boxId,
+      }),
+    ]);
+    await database.run({ sql: 'UPDATE enrichment_queue SET status = ?', params: [EnrichmentStatus.Done] });
+    await database.run({ sql: 'UPDATE sources SET injection_suspected = ? WHERE id = ?', params: [DATABASE_TRUE, 'source-flagged'] });
+    await database.run({ sql: ENRICHMENT_BACKFILL_SCHEMA_SQL, params: [] });
+    expect(await statusOf({ database, sourceId: 'source-dated' })).toBe(EnrichmentStatus.Done);
+    expect(await statusOf({ database, sourceId: 'source-flagged' })).toBe(EnrichmentStatus.Done);
+    expect(await statusOf({ database, sourceId: 'source-linked' })).toBe(EnrichmentStatus.Done);
   });
 });
