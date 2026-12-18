@@ -1,8 +1,8 @@
 import { AgentRole, type Domain, type Sensitivity } from './contract';
-import { DATABASE_TRUE } from './constants';
+import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
 import { AuditedTable, Divergence } from './graph-enums';
 import { excerptStatements } from './graph-writes';
-import { assessIntake } from './intake-floor';
+import { assessIntake, openBoxFloorHoldReason } from './intake-floor';
 import type { JevDecision } from './jev';
 import { MediaExtractionAction } from './media-extraction';
 import { SENSITIVITY_ORDER } from './policy';
@@ -19,18 +19,24 @@ export type SourceTextRow = {
   domain: Domain;
   sensitivity: Sensitivity;
   boxId: number;
+  boxSlug: string;
+  restricted: number;
   divergences: string;
   injectionSuspected: number;
   isVerificationRequested: number;
 };
+
+type ExtractedAssessment = { isRaised: boolean; floor: Sensitivity; injectionSuspected: boolean };
 
 const BLOCK_SEPARATOR = '\n';
 
 export function sourceTextStatement({ sourceId }: { sourceId: string }): SqlStatement {
   return {
     sql: `SELECT q.source_id AS sourceId, q.text AS text, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
+        b.slug AS boxSlug, b.restricted AS restricted,
         s.divergences AS divergences, s.injection_suspected AS injectionSuspected, v.requested_at IS NOT NULL AS isVerificationRequested
-      FROM enrichment_queue q JOIN sources s ON s.id = q.source_id LEFT JOIN source_verification v ON v.source_id = s.id
+      FROM enrichment_queue q JOIN sources s ON s.id = q.source_id JOIN boxes b ON b.id = s.box_id
+        LEFT JOIN source_verification v ON v.source_id = s.id
       WHERE q.source_id = ?`,
     params: [sourceId],
   };
@@ -72,9 +78,37 @@ export function extractedTextStatements({
   return [textStatement, ...indexStatements];
 }
 
-function isSensitivityRaised({ current, extracted }: { current: SourceTextRow; extracted: string }): boolean {
+function assessExtracted({ current, extracted }: { current: SourceTextRow; extracted: string }): ExtractedAssessment {
   const assessment = assessIntake({ text: extracted, domain: current.domain, proposedSensitivity: current.sensitivity });
-  return SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(current.sensitivity);
+  return {
+    isRaised: SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(current.sensitivity),
+    floor: assessment.sensitivity,
+    injectionSuspected: assessment.injectionSuspected,
+  };
+}
+
+// NB ADR 0020: extracted text whose floor is above an open box is not indexed; it is held until a move to a box that fits it.
+export function holdReasonOf({ current, extracted }: { current: SourceTextRow; extracted: string }): string | null {
+  const assessment = assessExtracted({ current, extracted });
+  const isHeld = assessment.isRaised && current.restricted === DATABASE_FALSE;
+  if (!isHeld) return null;
+  return openBoxFloorHoldReason({ floor: assessment.floor, boxSlug: current.boxSlug });
+}
+
+export function indexExtractedTextStatements({
+  current,
+  sha256,
+  extracted,
+  decision,
+  at,
+}: {
+  current: SourceTextRow;
+  sha256: string;
+  extracted: string;
+  decision: JevDecision | null;
+  at: string;
+}): SqlStatement[] {
+  return [...extractedTextStatements({ current, sha256, extracted }), ...extractedFlagStatements({ current, extracted, decision, at })];
 }
 
 // NB ADR 0015: the floor and Jev only record divergences and verification; the merged list is written once.
@@ -89,26 +123,33 @@ export function extractedFlagStatements({
   decision: JevDecision | null;
   at: string;
 }): SqlStatement[] {
-  const isRaised = isSensitivityRaised({ current, extracted });
+  const assessment = assessExtracted({ current, extracted });
   const stored = JSON.parse(current.divergences) as Divergence[];
-  const floorFlags = isRaised ? [Divergence.HigherSensitivity] : [];
+  const floorFlags = assessment.isRaised ? [Divergence.HigherSensitivity] : [];
   const verifierFlags =
     decision === null ? [] : verifierDivergences({ decision, domain: current.domain, sensitivity: current.sensitivity });
   const divergences = [...new Set([...stored, ...floorFlags, ...verifierFlags])];
+  const injectionSuspected =
+    current.injectionSuspected === DATABASE_TRUE || assessment.injectionSuspected || (decision !== null && decision.injection);
   const verificationStatements =
     decision === null
       ? []
       : verifiedSourceStatements({
           sourceId: current.sourceId,
           divergences,
-          injectionSuspected: current.injectionSuspected === DATABASE_TRUE || decision.injection,
+          injectionSuspected,
           at,
         });
-  const divergenceStatements: SqlStatement[] =
-    decision === null && isRaised
-      ? [{ sql: 'UPDATE sources SET divergences = ? WHERE id = ?', params: [JSON.stringify(divergences), current.sourceId] }]
+  const flagStatements: SqlStatement[] =
+    decision === null && (assessment.isRaised || injectionSuspected)
+      ? [
+          {
+            sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
+            params: [JSON.stringify(divergences), injectionSuspected ? DATABASE_TRUE : DATABASE_FALSE, current.sourceId],
+          },
+        ]
       : [];
-  const auditStatements = isRaised
+  const auditStatements = assessment.isRaised
     ? [
         auditStatement({
           role: AgentRole.Owner,
@@ -123,5 +164,5 @@ export function extractedFlagStatements({
         }),
       ]
     : [];
-  return [...verificationStatements, ...divergenceStatements, ...auditStatements];
+  return [...verificationStatements, ...flagStatements, ...auditStatements];
 }

@@ -87,6 +87,7 @@ describe('reading a source by character window', () => {
       ingestedAt: NOW,
       url: null,
       supersededBy: null,
+      injectionSuspected: false,
       media: [{ sha256: SHA256, mime: 'image/png', size: 10 }],
       text: TEXT.slice(0, PAGE),
       offset: 0,

@@ -163,6 +163,8 @@ const restoreMediaJobSchema = z.strictObject({
   attempts: z.number().int().nonnegative(),
   lastError: nullableText,
   extractedCharacters: z.number().int().nonnegative().nullable(),
+  heldText: nullableText,
+  heldDecision: nullableText,
   nextAttemptAt: z.string(),
   updatedAt: z.string(),
 });

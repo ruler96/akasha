@@ -6,6 +6,7 @@ import {
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
   EXTERNAL_REFERENCE_MAX_LENGTH,
+  isPreparableMediaOf,
   linkedSha256sStatement,
   linkMediaStatements,
   liveSourcesByReferenceStatement,
@@ -14,6 +15,7 @@ import {
   MediaJobStatus,
   mediaSha256Schema,
   registeredMediaRowsStatement,
+  RENDITION_MIMES,
   Tool,
   type AttentionMediaJob,
   type LinkableMedia,
@@ -25,8 +27,10 @@ import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
   MEDIA_NOT_UPLOADED_REASON,
+  MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON,
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
+  MEDIA_RENDITION_TYPE_REASON,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
@@ -81,6 +85,10 @@ async function linkRenditions({
   const [original] = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: [renditionOf] }));
   if (original === undefined)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NOT_UPLOADED_REASON });
+  if (!isPreparableMediaOf({ mime: original.mime, size: original.size }))
+    return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON });
+  const isRenditionTypeUnknown = renditions.some((rendition) => !RENDITION_MIMES.includes(rendition.mime));
+  if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
   const at = nowInstant();
   const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at });
   if (!plan.isChanged) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
@@ -167,14 +175,14 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists the failed and too large ones with their reason, so they can be acted on. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
+        'Counts media extraction jobs by status and lists the failed, too large and held ones with their reason, so they can be acted on. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. Owner only.',
       inputSchema: z.object({}),
       annotations: READ_ANNOTATIONS,
     },
     async () => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
       const attention = await database.all<AttentionMediaJob>(
-        attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge] }),
+        attentionMediaJobsStatement({ statuses: [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held] }),
       );
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
       return simpleResult({ content: { counts: countByStatus, items: attention, preparesMedia: context.preparesMedia } });

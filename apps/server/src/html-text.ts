@@ -7,18 +7,32 @@ import {
   HTML_HEX_RADIX,
   HTML_INLINE_WHITESPACE_PATTERN,
   HTML_LINE_BREAKS_PATTERN,
+  HTML_MAX_CODE_POINT,
   HTML_NAMED_ENTITIES,
   HTML_SKIPPED_SELECTOR,
+  HTML_SURROGATE_MAX,
+  HTML_SURROGATE_MIN,
 } from './constants';
 
 const LINE_BREAK = '\n';
 
+function isCodePointValid({ codePoint }: { codePoint: number }): boolean {
+  const isSurrogate = codePoint >= HTML_SURROGATE_MIN && codePoint <= HTML_SURROGATE_MAX;
+  return codePoint <= HTML_MAX_CODE_POINT && !isSurrogate;
+}
+
+function characterOf({ entity, digits, radix }: { entity: string; digits: string; radix: number }): string {
+  const codePoint = Number.parseInt(digits, radix);
+  if (!isCodePointValid({ codePoint })) return entity;
+  return String.fromCodePoint(codePoint);
+}
+
 function decodedEntitiesOf({ text }: { text: string }): string {
   return text.replace(HTML_ENTITY_PATTERN, (entity, decimal?: string, hexadecimal?: string, name?: string) => {
-    if (decimal !== undefined) return String.fromCodePoint(Number.parseInt(decimal, HTML_DECIMAL_RADIX));
-    if (hexadecimal !== undefined) return String.fromCodePoint(Number.parseInt(hexadecimal, HTML_HEX_RADIX));
+    if (decimal !== undefined) return characterOf({ entity, digits: decimal, radix: HTML_DECIMAL_RADIX });
+    if (hexadecimal !== undefined) return characterOf({ entity, digits: hexadecimal, radix: HTML_HEX_RADIX });
     if (name === undefined) return entity;
-    const named = HTML_NAMED_ENTITIES[name.toLowerCase()];
+    const named = HTML_NAMED_ENTITIES.get(name.toLowerCase());
     if (named === undefined) return entity;
     return named;
   });

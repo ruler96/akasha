@@ -1,10 +1,10 @@
 import type { GrantScope } from './boxes';
-import { READ_SOURCES_BUDGET_BYTES, SOURCE_PASSAGES_BUDGET_BYTES } from './constants';
+import { DATABASE_TRUE, READ_SOURCES_BUDGET_BYTES, SOURCE_PASSAGES_BUDGET_BYTES } from './constants';
 import { readableSourceStatement, sourceMediaStatement, type ReadableSourceRow, type SourceMediaRow } from './role-queries';
 import type { SqlDatabase } from './sql-database';
 import { selectPassages, type PassageSelection } from './source-passages';
 
-type SourceDetails = Omit<ReadableSourceRow, 'text'>;
+type SourceDetails = Omit<ReadableSourceRow, 'text' | 'injectionSuspected'> & { injectionSuspected: boolean };
 
 type ReadableSource = { source: SourceDetails; media: SourceMediaRow[]; fullText: string };
 
@@ -18,7 +18,10 @@ export type SourcePage = SourceDetails & {
 
 export type SourcePassages = SourceDetails & { media: SourceMediaRow[]; terms: string[]; length: number } & PassageSelection;
 
-export type SourceReading = Pick<SourcePassages, 'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'supersededBy' | 'length'> &
+export type SourceReading = Pick<
+  SourcePassages,
+  'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'supersededBy' | 'length' | 'injectionSuspected'
+> &
   PassageSelection;
 
 export type SourceReadingEntry = { sourceId: string; reading: SourceReading | null };
@@ -35,9 +38,9 @@ async function readableSource({
   const row = await database.first<ReadableSourceRow>(readableSourceStatement({ scope, sourceId }));
   if (row === null) return null;
   const media = await database.all<SourceMediaRow>(sourceMediaStatement({ sourceId }));
-  const { text: storedText, ...source } = row;
+  const { text: storedText, injectionSuspected, ...source } = row;
   const fullText = storedText === null ? '' : storedText;
-  return { source, media, fullText };
+  return { source: { ...source, injectionSuspected: injectionSuspected === DATABASE_TRUE }, media, fullText };
 }
 
 export async function readSourcePage({
@@ -98,7 +101,18 @@ export async function readSourcesPassages({
     distinctIds.map(async (sourceId) => {
       const passages = await readSourcePassages({ database, scope, sourceId, terms, budgetBytes });
       if (passages === null) return { sourceId, reading: null };
-      const { title, box, originalDate, ingestedAt, supersededBy, length, matchCount, passagesLeftOut, otherMatchOffsets } = passages;
+      const {
+        title,
+        box,
+        originalDate,
+        ingestedAt,
+        supersededBy,
+        length,
+        injectionSuspected,
+        matchCount,
+        passagesLeftOut,
+        otherMatchOffsets,
+      } = passages;
       return {
         sourceId,
         reading: {
@@ -109,6 +123,7 @@ export async function readSourcesPassages({
           ingestedAt,
           supersededBy,
           length,
+          injectionSuspected,
           matchCount,
           passages: passages.passages,
           passagesLeftOut,

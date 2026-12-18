@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { SERVER_DETAIL_MAX_CHARACTERS } from './constants';
-import { assertAnswered } from './protocol-client';
+import { assertAnswered, callToolText, type Fetcher } from './protocol-client';
+import type { Session } from './session';
 
 const SERVER_ERROR = 500;
 const PREFIX = 'Server answered 500: ';
 const OWNER_ID = 'b592fc06-ec88-4094-9b33-d1849f182912';
 const ACCESS_TOKEN = `${OWNER_ID}:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2cVoT`;
+const SHORT_OWNER_TOKEN = 'owner-7:fAl-NmXIgFaYmdCs:Fzfwr8ZMswsHwj-tasKh4BFP5TV2cVoT';
+const SESSION: Session = { serverUrl: 'http://localhost:8787/mcp', token: 'unused' };
 
 async function failureOf({ body }: { body: string }): Promise<string> {
   try {
@@ -38,5 +41,35 @@ describe('assertAnswered', () => {
     const message = await failureOf({ body: `refused Bearer ${ACCESS_TOKEN} and ${ACCESS_TOKEN}` });
     expect(message).toBe(`${PREFIX}refused [redacted] and [redacted]`);
     expect(message).not.toContain(ACCESS_TOKEN);
+  });
+});
+
+describe('callToolText', () => {
+  function toolErrorFetcher({ text }: { text: string }): Fetcher {
+    return async () => Response.json({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text }] } });
+  }
+
+  async function toolFailureOf({ text }: { text: string }): Promise<string> {
+    try {
+      await callToolText({ session: SESSION, fetcher: toolErrorFetcher({ text }), name: 'search', toolArguments: {} });
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    return 'no error';
+  }
+
+  it('redacts a token of any owner id in a tool error, not only a UUID one', async () => {
+    const message = await toolFailureOf({ text: `refused ${SHORT_OWNER_TOKEN}` });
+    expect(message).toBe('refused [redacted]');
+    expect(message).not.toContain(SHORT_OWNER_TOKEN);
+  });
+
+  it('redacts a bearer token in a tool error', async () => {
+    expect(await toolFailureOf({ text: `refused Bearer ${ACCESS_TOKEN}` })).toBe('refused [redacted]');
+  });
+
+  it('bounds a long tool error the same way as a server error', async () => {
+    const message = await toolFailureOf({ text: 'x'.repeat(SERVER_DETAIL_MAX_CHARACTERS * 3) });
+    expect(message).toBe('x'.repeat(SERVER_DETAIL_MAX_CHARACTERS));
   });
 });

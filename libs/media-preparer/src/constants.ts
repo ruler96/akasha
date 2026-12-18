@@ -6,6 +6,9 @@ export enum MediaMime {
   Heic = 'image/heic',
   Heif = 'image/heif',
   Tiff = 'image/tiff',
+  Webp = 'image/webp',
+  Wav = 'audio/wav',
+  Mp4Audio = 'audio/mp4',
   Text = 'text/plain',
 }
 
@@ -46,3 +49,10 @@ export const AUDIO_PROBE_ENTRY = 'stream=index';
 export const CSV_VALUE_ONLY = 'csv=p=0';
 export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const SUCCESS_STATUS = 0;
+export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
+export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
+export const TRANSPORT_PACKET_BYTES = 188;
+export const TRANSPORT_PACKETS_CHECKED = 3;
+export const SIGNATURE_READ_BYTES = TRANSPORT_PACKET_BYTES * (TRANSPORT_PACKETS_CHECKED - 1) + 1;
+export const MEDIA_TYPE_CHECK_TOOL = 'media type check';
+export const MEDIA_TYPE_CHECK_REASON_PREFIX = 'the bytes are not';

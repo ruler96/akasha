@@ -9,3 +9,5 @@ export enum MediaRenderer {
   Server = 'server',
   Client = 'client',
 }
+
+export const RENDITION_MIMES: string[] = ['audio/mpeg', 'image/png', 'image/jpeg'];

@@ -305,6 +305,8 @@ function mediaJobStatements({ record }: { record: Extract<RestoreRecord, { recor
         attempts: record.attempts,
         last_error: record.lastError,
         extracted_characters: record.extractedCharacters,
+        held_text: record.heldText,
+        held_decision: record.heldDecision,
         next_attempt_at: record.nextAttemptAt,
         updated_at: record.updatedAt,
       },

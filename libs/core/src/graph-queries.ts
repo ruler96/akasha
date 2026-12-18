@@ -239,6 +239,7 @@ export type SearchRow = {
   box: string;
   originalDate: string | null;
   ingestedAt: string;
+  injectionSuspected: number;
 };
 
 export function searchStatement({
@@ -278,7 +279,8 @@ export function searchStatement({
         SELECT *, DENSE_RANK() OVER (ORDER BY sourceScore, sourceId) AS sourceRank FROM ranked
       )
       SELECT o.kind AS kind, o.reference AS reference, o.sourceId AS sourceId, o.snippet AS snippet, o.position AS position,
-        -o.sourceScore AS score, s.title AS title, b.slug AS box, s.original_date AS originalDate, s.ingested_at AS ingestedAt
+        -o.sourceScore AS score, s.title AS title, b.slug AS box, s.original_date AS originalDate, s.ingested_at AS ingestedAt,
+        s.injection_suspected AS injectionSuspected
       FROM ordered o JOIN sources s ON s.id = o.sourceId JOIN boxes b ON b.id = s.box_id
       WHERE o.lineRank <= ? AND o.sourceRank <= ? ORDER BY o.sourceRank, o.lineRank`,
     params: [

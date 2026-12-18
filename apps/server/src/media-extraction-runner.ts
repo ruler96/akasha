@@ -1,8 +1,10 @@
 import {
   backoffMillisecondsOf,
   dueMediaJobStatement,
-  extractedFlagStatements,
-  extractedTextStatements,
+  heldMediaJobsStatement,
+  holdMediaJobStatement,
+  holdReasonOf,
+  indexExtractedTextStatements,
   ExtractionOutcome,
   finishMediaJobStatement,
   MEDIA_EXTRACTION_SLICE_MILLISECONDS,
@@ -41,6 +43,8 @@ import { nowInstant } from './time';
 export type ReadMedia = ({ sha256 }: { sha256: string }) => Promise<ArrayBuffer | null>;
 
 export type MediaVerifier = ({ text }: { text: string }) => Promise<JevDecision | null>;
+
+type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
 export function readMediaOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): ReadMedia {
   return async ({ sha256 }) => {
@@ -136,11 +140,26 @@ async function completeJob({
     });
     return;
   }
-  const appendStatements = isVerifiable ? extractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text }) : [];
-  const flagStatements = isVerifiable ? extractedFlagStatements({ current, extracted: extracted.text, decision, at }) : [];
+  const holdReason = isVerifiable ? holdReasonOf({ current, extracted: extracted.text }) : null;
+  if (holdReason !== null) {
+    await database.run(
+      holdMediaJobStatement({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        attempts,
+        reason: holdReason,
+        heldText: extracted.text,
+        heldDecision: decision === null ? null : JSON.stringify(decision),
+        at,
+      }),
+    );
+    return;
+  }
+  const indexStatements = isVerifiable
+    ? indexExtractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text, decision, at })
+    : [];
   await database.transaction([
-    ...appendStatements,
-    ...flagStatements,
+    ...indexStatements,
     finishMediaJobStatement({
       sourceId: job.sourceId,
       sha256: job.sha256,
@@ -151,6 +170,50 @@ async function completeJob({
       at,
     }),
   ]);
+}
+
+async function reapplyHeldJob({ database, job }: { database: SqlDatabase; job: HeldMediaJob }): Promise<void> {
+  if (job.heldText === null) throw new Error('Held media job has no extracted text');
+  const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  if (current === null) throw new Error('Held media job has no source');
+  const at = nowInstant();
+  const holdReason = holdReasonOf({ current, extracted: job.heldText });
+  if (holdReason !== null) {
+    await database.run(
+      holdMediaJobStatement({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        attempts: job.attempts,
+        reason: holdReason,
+        heldText: job.heldText,
+        heldDecision: job.heldDecision,
+        at,
+      }),
+    );
+    return;
+  }
+  const decision = job.heldDecision === null ? null : (JSON.parse(job.heldDecision) as JevDecision);
+  await database.transaction([
+    ...indexExtractedTextStatements({ current, sha256: job.sha256, extracted: job.heldText, decision, at }),
+    finishMediaJobStatement({
+      sourceId: job.sourceId,
+      sha256: job.sha256,
+      status: MediaJobStatus.Done,
+      attempts: job.attempts,
+      reason: null,
+      extractedCharacters: job.heldText.length,
+      at,
+    }),
+  ]);
+}
+
+// NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and Jev decision already kept.
+export async function reapplyHeldJobs({ database, sourceIds }: { database: SqlDatabase; sourceIds: string[] }): Promise<void> {
+  const held = await database.all<HeldMediaJob>(heldMediaJobsStatement({ sourceIds }));
+  await held.reduce(async (previous, job) => {
+    await previous;
+    await reapplyHeldJob({ database, job });
+  }, Promise.resolve());
 }
 
 async function failJob({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {

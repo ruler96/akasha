@@ -22,6 +22,7 @@ import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
+import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
 import { nowInstant } from './time';
 
@@ -144,6 +145,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
           }),
           ...audits,
         ]);
+        await reapplyHeldJobs({ database, sourceIds: uniqueChain.map((member) => member.sourceId) });
       }
       const moved = plans.map((plan) => {
         const current = plan.chain.find((member) => member.supersededBy === null);

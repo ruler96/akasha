@@ -8,6 +8,7 @@ import {
   unverifiedSourcesStatement,
   VERIFICATION_SCHEMA_SQL,
   MEDIA_JOBS_SCHEMA_SQL,
+  MEDIA_HELD_SCHEMA_SQL,
   MEDIA_PREPARATION_SCHEMA_SQL,
   SOURCE_CHUNK_SCHEMA_SQL,
 } from '../src';
@@ -45,9 +46,10 @@ function unverifiedIds({
 
 describe('source verification', () => {
   it('is an appended migration', () => {
-    expect(SCHEMA_MIGRATIONS.at(-4)).toBe(VERIFICATION_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-3)).toBe(MEDIA_JOBS_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-2)).toBe(MEDIA_PREPARATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-5)).toBe(VERIFICATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-4)).toBe(MEDIA_JOBS_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-3)).toBe(MEDIA_PREPARATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-2)).toBe(MEDIA_HELD_SCHEMA_SQL);
     expect(SCHEMA_MIGRATIONS.at(-1)).toBe(SOURCE_CHUNK_SCHEMA_SQL);
   });
 

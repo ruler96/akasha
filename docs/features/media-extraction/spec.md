@@ -32,6 +32,7 @@ About five hundred inputs of an owner's archive were stored but not searchable: 
 1. `import_sources` and `attach_media` link media to a source and insert one `media_jobs` row per link. The status is `pending`, or `unsupported` or `too_large` decided from the mime and size without reading the object.
 2. Linking schedules the BrainStore alarm. A later `remember` or import also schedules it.
 3. The alarm runs one time-boxed slice (20 s). Each due job reads the object from R2, runs the injected `MediaTextExtractor`, then in one transaction appends a labelled block to the source text and indexes its excerpts. When the source asked for verification, Jev runs on the block first, and its divergences and injection flag merge into the source in the same transaction.
+3a. An open box does not index extracted text whose floor is above the box: the job becomes `held` ([ADR 0020](../../adr/0020-extracted-text-that-raises-an-open-box-is-held.md)). A restricted box indexes it and records the divergence.
 4. The slice returns the next wake instant (earliest pending job) and the alarm is set to it.
 5. Export carries `media_job` records. Restore inserts them without AI; done jobs are never queued again.
 
@@ -52,6 +53,7 @@ About five hundred inputs of an owner's archive were stored but not searchable: 
 | Object missing from R2 | failed | counted |
 | Source row gone | failed | counted |
 | Jev unavailable | job done; source stays unverified until `verify_sources` | n/a |
+| Extracted text raises an open box above its floor | job `held` with the reason `sensitivity floor <floor> above open box <slug>`; nothing indexed; text and Jev decision kept on the job; a move to a box that fits applies it without AI ([ADR 0020](../../adr/0020-extracted-text-that-raises-an-open-box-is-held.md)) | not counted |
 
 ## Open questions → answers
 

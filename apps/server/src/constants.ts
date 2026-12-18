@@ -118,14 +118,26 @@ export const MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE = 'Media preparation con
 export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'Container is not enabled for this Durable Object';
 export const MEDIA_ORIGINAL_NOT_UPLOADED_REASON = 'Original media is not uploaded';
 export const MEDIA_RENDITION_OF_ORIGINAL_REASON = 'A media cannot be a rendition of itself';
+export const MEDIA_RENDITION_TYPE_REASON = 'A rendition must be a JPEG, PNG or MP3 made by the media preparer';
+export const MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON = 'The original needs no preparation, so it has no renditions';
 export const MEDIA_HTML_MIMES: string[] = ['text/html', 'application/xhtml+xml'];
 export const HTML_SKIPPED_SELECTOR = 'script, style, noscript, template';
 export const HTML_BLOCK_SELECTOR =
   'p, div, li, ul, ol, h1, h2, h3, h4, h5, h6, tr, table, section, article, header, footer, nav, aside, main, blockquote, pre, form, fieldset, figure, figcaption, dl, dt, dd';
 export const HTML_BREAK_SELECTOR = 'br, hr';
 export const HTML_ELEMENT_SELECTOR = '*';
-export const HTML_NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+export const HTML_NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ['amp', '&'],
+  ['lt', '<'],
+  ['gt', '>'],
+  ['quot', '"'],
+  ['apos', "'"],
+  ['nbsp', ' '],
+]);
 export const HTML_ENTITY_PATTERN = /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi;
+export const HTML_MAX_CODE_POINT = 0x10ffff;
+export const HTML_SURROGATE_MIN = 0xd800;
+export const HTML_SURROGATE_MAX = 0xdfff;
 export const HTML_HEX_RADIX = 16;
 export const HTML_DECIMAL_RADIX = 10;
 export const HTML_INLINE_WHITESPACE_PATTERN = /[^\S\n]+/g;
