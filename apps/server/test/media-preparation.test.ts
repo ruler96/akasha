@@ -57,6 +57,14 @@ const SCAN_FAILURE = 'ffmpeg exited with code 1';
 const FRAME = { name: 'frame-0.jpg', mime: 'image/jpeg', bytes: new TextEncoder().encode('frame zero') };
 const SPEECH = { name: 'speech-0.mp3', mime: 'audio/mpeg', bytes: new TextEncoder().encode('speech zero') };
 
+function pageOf({ name, text }: { name: string; text: string }): Rendition & { text: string } {
+  return { name, mime: 'image/png', text, bytes: new TextEncoder().encode(text) };
+}
+
+const PAGE_ONE = pageOf({ name: 'page-1.png', text: 'Pagina um. Cabecalho do relatorio e girassol' });
+const PAGE_TWO = pageOf({ name: 'page-2.png', text: 'Pagina dois. Tabela de custos e xilofone' });
+const PAGE_THREE = pageOf({ name: 'page-3.png', text: 'Pagina tres. Marcador final astrolabio' });
+
 type Row = Record<string, unknown>;
 
 type Rendition = { name: string; mime: string; bytes: Uint8Array };
@@ -158,6 +166,21 @@ function textExtractor(): MediaTextExtractor {
 
 function noTextExtractor(): MediaTextExtractor {
   return { extract: async (): Promise<ExtractedText> => ({ outcome: ExtractionOutcome.NoText }) };
+}
+
+function pageTextExtractor(): MediaTextExtractor {
+  return {
+    extract: async ({ bytes, mime }): Promise<ExtractedText> => {
+      if (mime === 'application/pdf') return { outcome: ExtractionOutcome.NoText };
+      return { outcome: ExtractionOutcome.Text, text: new TextDecoder('utf-8').decode(bytes) };
+    },
+  };
+}
+
+async function sourceTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
+  const [row] = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
+  if (row === undefined) throw new Error('no source text for the source');
+  return String(row.text);
 }
 
 function runSlice({
@@ -444,6 +467,31 @@ describe('server media preparation', () => {
     expect(await renditionsOf({ owner, sha256: scan })).toEqual([shaOf({ bytes: FRAME.bytes })]);
   });
 
+  it('extracts every page of a three-page scanned PDF into its source, each page once', async () => {
+    const { owner, token } = await setupOwner();
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned pdf') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'scan-pages', media: [scan] });
+    const pages = [PAGE_ONE, PAGE_TWO, PAGE_THREE];
+    const container = fakeContainer({ renditions: pages, script: [doneStatus({ renditions: pages })] });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    const sourceText = await sourceTextOf({ owner, sourceId });
+    expect(sourceText).toContain(PAGE_ONE.text);
+    expect(sourceText).toContain(PAGE_TWO.text);
+    expect(sourceText).toContain(PAGE_THREE.text);
+    expect(sourceText.split(PAGE_ONE.text)).toHaveLength(2);
+    expect(await jobsOf({ owner, sourceId })).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sha256: shaOf({ bytes: PAGE_ONE.bytes }), status: MediaJobStatus.Done }),
+        expect.objectContaining({ sha256: shaOf({ bytes: PAGE_TWO.bytes }), status: MediaJobStatus.Done }),
+        expect.objectContaining({ sha256: shaOf({ bytes: PAGE_THREE.bytes }), status: MediaJobStatus.Done }),
+      ]),
+    );
+  });
+
   it('keeps video unsupported with a reason when the server cannot prepare, and oversized or convertible images by kind', async () => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('clip') });
@@ -679,5 +727,56 @@ describe('html text extraction', () => {
       { outcome: ExtractionOutcome.Text, text: 'Ola' },
       { outcome: ExtractionOutcome.Text, text: 'Ola' },
     ]);
+  });
+});
+
+describe('pdf markdown extraction', () => {
+  const SCANNED_MARKDOWN = [
+    '# scanned-3p',
+    '',
+    '## Metadata',
+    '',
+    '- PDFFormatVersion=1.4',
+    '- Title=Digitalizado relatorio',
+    '- Producer=ScanSoft',
+    '- CreationDate=D:20261218160154',
+    '',
+    '',
+    '## Contents',
+    '',
+    '### Page 1',
+    '',
+    '',
+    '### Page 2',
+    '',
+    '',
+    '### Page 3',
+    '',
+  ].join('\n');
+
+  function pdfAiReturning({ data }: { data: string }): Ai {
+    return { toMarkdown: async () => [{ name: 'scan', mimeType: 'application/pdf', data }] } as unknown as Ai;
+  }
+
+  function pdfInput(): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string } {
+    return {
+      bytes: new TextEncoder().encode('scanned pdf').buffer as ArrayBuffer,
+      mime: 'application/pdf',
+      kind: MediaKind.Document,
+      name: 'sha',
+    };
+  }
+
+  it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data: SCANNED_MARKDOWN }) });
+    expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
+  });
+
+  it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
+    const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }) });
+    const extracted = await extractor.extract(pdfInput());
+    expect(extracted.outcome).toBe(ExtractionOutcome.Text);
+    expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');
   });
 });
