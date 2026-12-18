@@ -3,7 +3,7 @@ import {
   IMPORT_BATCH_MAX_ITEMS,
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_RETRY_FAILED_MAX_JOBS,
-  MEDIA_TEXT_MAX_BYTES,
+  MEDIA_TEXT_CEILING_BYTES,
   MEDIA_VISION_TILE_COUNT,
   MediaKind,
   VisionTruncatedError,
@@ -385,7 +385,7 @@ describe('media text extraction', () => {
       expect.objectContaining({
         sourceId: largeSource,
         status: MediaJobStatus.TooLarge,
-        reason: `text of ${ELEVEN_MEGABYTES} bytes is over the ${MEDIA_TEXT_MAX_BYTES} bytes limit`,
+        reason: `text of ${ELEVEN_MEGABYTES} bytes is over the ${MEDIA_TEXT_CEILING_BYTES} bytes limit`,
       }),
     ]);
   });
