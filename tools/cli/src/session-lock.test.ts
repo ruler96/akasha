@@ -2,7 +2,7 @@ import { access, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promis
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { NO_HOME_DIRECTORY_MESSAGE } from './auth-constants';
+import { NO_HOME_DIRECTORY_MESSAGE, SESSION_LOCK_HEARTBEAT_MESSAGE, SESSION_LOCK_TIMEOUT_MESSAGE } from './auth-constants';
 import { lockPathInTemporaryDirectory } from './fake-session-lock';
 import { createFileLock, createProcessLock } from './session-lock';
 
@@ -18,6 +18,7 @@ const WORK_STALE_MULTIPLE = 6;
 const STALE_MILLISECONDS = 1000;
 const LONG_AGO_SECONDS = 3600;
 const CONCURRENT_RUNNERS = 6;
+const HEARTBEAT_WORK_MILLISECONDS = 700;
 
 async function isPresent({ path }: { path: string }): Promise<boolean> {
   return access(path).then(
@@ -216,5 +217,35 @@ describe('session lock', () => {
     });
     const lock = createProcessLock();
     await expect(lock.run(async () => 'held')).rejects.toThrow(NO_HOME_DIRECTORY_MESSAGE);
+  });
+
+  it('does not take over a lock that its holder renewed while the takeover was being prepared', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    await writeFile(path, 'stale-token');
+    const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
+    await utimes(path, longAgo, longAgo);
+    const lock = createFileLock({
+      path,
+      staleMilliseconds: STALE_MILLISECONDS,
+      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
+      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+      beforeTakeOver: () => utimes(path, new Date(), new Date()),
+    });
+    await expect(lock.run(async () => undefined)).rejects.toThrow(SESSION_LOCK_TIMEOUT_MESSAGE);
+    expect(await readFile(path, 'utf8')).toBe('stale-token');
+  });
+
+  it('fails the work when the heartbeat cannot renew the lock', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({
+      path,
+      staleMilliseconds: STALE_MILLISECONDS,
+      touchFile: async () => {
+        throw new Error('disk is full');
+      },
+    });
+    await expect(
+      lock.run(() => new Promise((resolve) => setTimeout(() => resolve('done'), HEARTBEAT_WORK_MILLISECONDS))),
+    ).rejects.toThrow(SESSION_LOCK_HEARTBEAT_MESSAGE);
   });
 });

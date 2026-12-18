@@ -2,7 +2,7 @@ import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createSessionLog, KeychainWriteOutcome, LockState, RefreshTimeout } from './session-log';
+import { createSessionLog, KeychainWriteOutcome, LockState, RefreshTimeout, reportingFailures } from './session-log';
 
 const LOG_FILE_NAME = 'session.log';
 const OWNER_ONLY_MODE = 0o600;
@@ -39,5 +39,13 @@ describe('session log', () => {
     await log.append({ ...ATTEMPT, answer: RefreshTimeout.Timeout });
     const lines = await log.tail({ lines: TAIL_LINES });
     expect(lines.map((line) => JSON.parse(line).answer)).toEqual([200, 'timeout']);
+  });
+
+  it('reports a failed append and keeps the refresh going', async () => {
+    const reports: string[] = [];
+    const failing = { append: () => Promise.reject(new Error('disk is full')), tail: async () => [] };
+    const log = reportingFailures({ log: failing, report: (message) => reports.push(message) });
+    await expect(log.append(ATTEMPT)).resolves.toBeUndefined();
+    expect(reports).toEqual([expect.stringContaining('disk is full')]);
   });
 });

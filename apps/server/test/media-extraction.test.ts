@@ -1,4 +1,7 @@
 import {
+  IMPORT_BATCH_MAX_ITEMS,
+  MEDIA_ATTENTION_LIST_LIMIT,
+  MEDIA_SHA256_LENGTH,
   OVERSIZED_TEXT_POINTER_PREFIX,
   AgentRole,
   Domain,
@@ -355,6 +358,24 @@ describe('media text extraction', () => {
     const { extractor } = echoExtractor();
     await runSlice({ owner, extractor });
     expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
+  });
+
+  it('lists only a pointer whose sha256 is well formed, at most the attention limit', async () => {
+    const { token } = await setupOwner();
+    const forgedText = `${OVERSIZED_TEXT_POINTER_PREFIX}${'z'.repeat(MEDIA_SHA256_LENGTH)}`;
+    await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: { items: [importItem({ externalReference: 'forged', title: 'Forged', text: forgedText, media: [] })] },
+    });
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
+    const pointers = Array.from({ length: MEDIA_ATTENTION_LIST_LIMIT + 1 }, (_, index) =>
+      importItem({ externalReference: `note-${index}`, title: `Note ${index}`, text: `${OVERSIZED_TEXT_POINTER_PREFIX}${String(index).padStart(MEDIA_SHA256_LENGTH, '0')}`, media: [] }),
+    );
+    for (const batch of [pointers.slice(0, IMPORT_BATCH_MAX_ITEMS), pointers.slice(IMPORT_BATCH_MAX_ITEMS)]) {
+      await callTool({ token, name: Tool.ImportSources, args: { items: batch } });
+    }
+    expect((await extractionStatus({ token })).awaitingAttachment).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
   });
 
   it('shows the extracted text in read_source with the origin media label', async () => {
