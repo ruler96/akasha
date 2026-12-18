@@ -9,7 +9,7 @@ Each step is ticked by the developer that owns it, with the commit that complete
 - [x] Container: `POST /tiles` route, `createMediaService` takes a tiler
 - [x] Server: `tile` on the preparation port and adapter, `mediaTilerOf`, runner wiring, jitter, 8005 pattern, owner retry tool
 - [x] CLI: `--retry-failed` and its usage line
-- [x] ADRs 0025 and 0026, amendment of 0015, index rows
+- [x] ADRs 0026 and 0027, amendment of 0015, index rows
 - [ ] Real vision run through `wrangler dev` with the remote AI binding (synthetic dense image, US$0.05 budget)
 - [ ] `bash scripts/verify.sh` and `pnpm docs:check` green on the final commit
 - [ ] Fresh reviewer and security-reviewer on the final diff; findings fixed red first

@@ -23,4 +23,4 @@ The classifier decided by the kind of error, not by whether a retry could change
 - `libs/core/src/media-tiling.ts` (`extractWithTilesOf`, `joinBandTextsOf`)
 - `apps/server/src/media-extractors.ts` (`classifyAiError`, the `length` branch of `imageText`)
 - `apps/server/src/constants.ts` (`MEDIA_TRANSIENT_ERROR_PATTERN`)
-- [ADR 0025](../adr/0025-dense-images-are-read-in-overlapping-bands.md), [ADR 0026](../adr/0026-transient-provider-errors-retry-with-jitter-and-the-owner-can-rerun-failures.md)
+- [ADR 0026](../adr/0026-dense-images-are-read-in-overlapping-bands.md), [ADR 0027](../adr/0027-transient-provider-errors-retry-with-jitter-and-the-owner-can-rerun-failures.md)

@@ -24,14 +24,20 @@ export type ExportCounts = Record<ExportRecordKind, number>;
 export type ExportPage = { records: ExportRecord[]; nextCursor: string | null; counts: ExportCounts | null };
 
 type ExportRow = Record<string, unknown> & { position: number };
-type ExportPosition = { record: ExportRecordKind; position: number };
+type ExportMarks = Record<ExportRecordKind, number>;
+type ExportCursor = { record: ExportRecordKind; position: number; marks: ExportMarks };
 type ExportTable = { table: string; from: string; columns: string };
 
 const EXPORT_ORDER = Object.values(ExportRecordKind);
 const FIRST_EXPORT_RECORD = ExportRecordKind.Box;
 const EXPORT_OWNER_ONLY_MESSAGE = 'Export is owner only';
 const EXPORT_CURSOR_MESSAGE = 'Invalid export cursor';
-const exportPositionSchema = z.object({ record: z.enum(ExportRecordKind), position: z.number().int().nonnegative() });
+const exportMarkSchema = z.number().int().nonnegative();
+const exportCursorSchema = z.object({
+  record: z.enum(ExportRecordKind),
+  position: exportMarkSchema,
+  marks: z.record(z.enum(ExportRecordKind), exportMarkSchema),
+});
 const textEncoder = new TextEncoder();
 
 const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
@@ -127,33 +133,51 @@ export function exportRowsStatement({
   scope,
   record,
   afterPosition,
+  throughPosition,
   limit,
 }: {
   scope: GrantScope;
   record: ExportRecordKind;
   afterPosition: number;
+  throughPosition: number;
   limit: number;
 }): SqlStatement {
   assertOwner({ scope });
   const { from, columns } = EXPORT_TABLES[record];
   return {
-    sql: `SELECT t.rowid AS position, ${columns} FROM ${from} WHERE t.rowid > ? ORDER BY t.rowid LIMIT ?`,
-    params: [afterPosition, limit],
+    sql: `SELECT t.rowid AS position, ${columns} FROM ${from} WHERE t.rowid > ? AND t.rowid <= ? ORDER BY t.rowid LIMIT ?`,
+    params: [afterPosition, throughPosition, limit],
   };
 }
 
-export function exportCountStatement({ scope, record }: { scope: GrantScope; record: ExportRecordKind }): SqlStatement {
+export function exportCountStatement({
+  scope,
+  record,
+  throughPosition,
+}: {
+  scope: GrantScope;
+  record: ExportRecordKind;
+  throughPosition: number;
+}): SqlStatement {
   assertOwner({ scope });
-  return { sql: `SELECT COUNT(*) AS total FROM ${EXPORT_TABLES[record].table}`, params: [] };
+  return {
+    sql: `SELECT COUNT(*) AS total FROM ${EXPORT_TABLES[record].from} WHERE t.rowid <= ?`,
+    params: [throughPosition],
+  };
 }
 
-export function encodeExportCursor({ position }: { position: ExportPosition }): string {
-  return btoa(JSON.stringify(position));
+export function exportMarkStatement({ scope, record }: { scope: GrantScope; record: ExportRecordKind }): SqlStatement {
+  assertOwner({ scope });
+  return { sql: `SELECT COALESCE(MAX(t.rowid), 0) AS mark FROM ${EXPORT_TABLES[record].table} t`, params: [] };
 }
 
-export function decodeExportCursor({ cursor }: { cursor: string }): ExportPosition {
+export function encodeExportCursor({ cursor }: { cursor: ExportCursor }): string {
+  return btoa(JSON.stringify(cursor));
+}
+
+export function decodeExportCursor({ cursor }: { cursor: string }): ExportCursor {
   try {
-    return exportPositionSchema.parse(JSON.parse(atob(cursor)));
+    return exportCursorSchema.parse(JSON.parse(atob(cursor)));
   } catch {
     throw new Error(EXPORT_CURSOR_MESSAGE);
   }
@@ -176,10 +200,29 @@ function countFitting({ rows, byteBudget, isFirstInPage }: { rows: ExportRow[]; 
   return mustKeepOne ? Math.max(fitting, 1) : fitting;
 }
 
-async function exportCounts({ database, scope }: { database: SqlDatabase; scope: GrantScope }): Promise<ExportCounts> {
+async function exportMarks({ database, scope }: { database: SqlDatabase; scope: GrantScope }): Promise<ExportMarks> {
+  const marks = await Promise.all(
+    EXPORT_ORDER.map(async (record) => {
+      const row = await database.first<{ mark: number }>(exportMarkStatement({ scope, record }));
+      if (row === null) throw new Error(`Mark missing: ${record}`);
+      return [record, row.mark] as const;
+    }),
+  );
+  return Object.fromEntries(marks) as ExportMarks;
+}
+
+async function exportCounts({
+  database,
+  scope,
+  marks,
+}: {
+  database: SqlDatabase;
+  scope: GrantScope;
+  marks: ExportMarks;
+}): Promise<ExportCounts> {
   const totals = await Promise.all(
     EXPORT_ORDER.map(async (record) => {
-      const row = await database.first<{ total: number }>(exportCountStatement({ scope, record }));
+      const row = await database.first<{ total: number }>(exportCountStatement({ scope, record, throughPosition: marks[record] }));
       if (row === null) throw new Error(`Count missing: ${record}`);
       return [record, row.total] as const;
     }),
@@ -197,27 +240,33 @@ async function gather({
 }: {
   database: SqlDatabase;
   scope: GrantScope;
-  start: ExportPosition;
+  start: ExportCursor;
   limit: number;
   byteBudget: number;
   gathered: ExportRecord[];
-}): Promise<{ records: ExportRecord[]; next: ExportPosition | null }> {
+}): Promise<{ records: ExportRecord[]; next: ExportCursor | null }> {
   const remaining = limit - gathered.length;
   const rows = await database.all<ExportRow>(
-    exportRowsStatement({ scope, record: start.record, afterPosition: start.position, limit: remaining + 1 }),
+    exportRowsStatement({
+      scope,
+      record: start.record,
+      afterPosition: start.position,
+      throughPosition: start.marks[start.record],
+      limit: remaining + 1,
+    }),
   );
   const candidates = rows.slice(0, remaining);
   const fittingCount = countFitting({ rows: candidates, byteBudget, isFirstInPage: gathered.length === 0 });
   const taken = candidates.slice(0, fittingCount);
   const records = [...gathered, ...taken.map((row) => recordOf({ record: start.record, row }))];
   const lastTaken = taken.at(-1);
-  const resumeAt = lastTaken === undefined ? start : { record: start.record, position: lastTaken.position };
+  const resumeAt = lastTaken === undefined ? start : { ...start, position: lastTaken.position };
   const isCutByBudget = fittingCount < candidates.length;
   const hasMoreInRecord = rows.length > remaining;
   if (isCutByBudget || hasMoreInRecord) return { records, next: resumeAt };
   const nextRecord = EXPORT_ORDER[EXPORT_ORDER.indexOf(start.record) + 1];
   if (nextRecord === undefined) return { records, next: null };
-  const nextStart = { record: nextRecord, position: 0 };
+  const nextStart = { record: nextRecord, position: 0, marks: start.marks };
   const isPageFull = records.length >= limit;
   if (isPageFull) return { records, next: nextStart };
   return gather({
@@ -244,8 +293,32 @@ export async function exportPage({
   byteBudget: number;
 }): Promise<ExportPage> {
   assertOwner({ scope });
-  const start = cursor === null ? { record: FIRST_EXPORT_RECORD, position: 0 } : decodeExportCursor({ cursor });
-  const counts = cursor === null ? await exportCounts({ database, scope }) : null;
-  const { records, next } = await gather({ database, scope, start, limit, byteBudget, gathered: [] });
-  return { records, nextCursor: next === null ? null : encodeExportCursor({ position: next }), counts };
+  if (cursor === null) {
+    const marks = await exportMarks({ database, scope });
+    const counts = await exportCounts({ database, scope, marks });
+    const start = { record: FIRST_EXPORT_RECORD, position: 0, marks };
+    const { records, next } = await gather({ database, scope, start, limit, byteBudget, gathered: [] });
+    return pageOf({ records, next, counts });
+  }
+  const { records, next } = await gather({
+    database,
+    scope,
+    start: decodeExportCursor({ cursor }),
+    limit,
+    byteBudget,
+    gathered: [],
+  });
+  return pageOf({ records, next, counts: null });
+}
+
+function pageOf({
+  records,
+  next,
+  counts,
+}: {
+  records: ExportRecord[];
+  next: ExportCursor | null;
+  counts: ExportCounts | null;
+}): ExportPage {
+  return { records, nextCursor: next === null ? null : encodeExportCursor({ cursor: next }), counts };
 }

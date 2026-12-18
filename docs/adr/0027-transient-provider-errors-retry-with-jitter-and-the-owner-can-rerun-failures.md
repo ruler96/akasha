@@ -1,9 +1,9 @@
-# 0026. Transient provider errors retry with jitter, keep their provider code, and the owner can re-run failed jobs
+# 0027. Transient provider errors retry with jitter, keep their provider code, and the owner can re-run failed jobs
 
 - Status: Accepted; amends [ADR 0015](0015-media-text-extraction-as-durable-jobs.md): the transient retry gains jitter, and the owner gets a retry of failed jobs
 - Date: 2026-12-18
 - Deciders: Dhyego Calota (owner); Claude (advisor)
-- Inspired by: [ADR 0015](0015-media-text-extraction-as-durable-jobs.md), [ADR 0025](0025-dense-images-are-read-in-overlapping-bands.md)
+- Inspired by: [ADR 0015](0015-media-text-extraction-as-durable-jobs.md), [ADR 0026](0026-dense-images-are-read-in-overlapping-bands.md)
 
 ## Context
 

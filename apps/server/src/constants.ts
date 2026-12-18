@@ -60,9 +60,9 @@ export const BOX_DESCRIPTION_MAX_LENGTH = 500;
 export const DEFAULT_PATH_DEPTH = 3;
 export const MAX_PATH_DEPTH = 4;
 export const EXPORT_DEFAULT_LIMIT = 100;
-export const EXPORT_MAX_LIMIT = 200;
+export const EXPORT_MAX_LIMIT = 1000;
 export const EXPORT_PAGE_BYTE_BUDGET = MCP_BODY_MAX_BYTES / 2;
-export const EXPORT_CURSOR_MAX_LENGTH = 200;
+export const EXPORT_CURSOR_MAX_LENGTH = 1024;
 export const SERVER_INSTRUCTIONS = MEMORY_PROTOCOL;
 export const ACCEPT_SOURCE_IDS_MAX_COUNT = 50;
 export const MEDIA_MIME_MAX_LENGTH = 255;
@@ -87,7 +87,7 @@ export const MEDIA_BASE64_CHUNK_BYTES = 8192;
 export const MEDIA_DATA_URL_PREFIX = 'data:';
 export const MEDIA_ERROR_REASON_MAX_LENGTH = 200;
 export const MEDIA_QUOTA_EXHAUSTED_PATTERN = /4006|daily.*allocation|used up your daily/i;
-// NB ADR 0026: a provider's internal error is transient, so it is retried with backoff and keeps its provider code as the reason.
+// NB ADR 0027: a provider's internal error is transient, so it is retried with backoff and keeps its provider code as the reason.
 export const MEDIA_TRANSIENT_ERROR_PATTERN =
   /rate limit|quota|neuron|429|\b8005\b|internal server error|timed? ?out|overload|capacity|unavailable/i;
 export const MEDIA_MISSING_OBJECT_REASON = 'Media object is missing from storage';

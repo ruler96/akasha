@@ -26,11 +26,15 @@ export enum ExportFileName {
 export const MARKDOWN_EXTENSION = '.md';
 export const FILE_MODE = 0o600;
 export const DIRECTORY_MODE = 0o700;
-export const EXPORT_PAGE_LIMIT = 100;
+export const EXPORT_PAGE_LIMIT = 1000;
 export const SHORT_IDENTIFIER_LENGTH = 8;
 export const SLUG_MAX_LENGTH = 60;
 export const ISO_DATE_LENGTH = 10;
 export const TEMPORARY_DIRECTORY_PREFIX = '.akasha-export-';
+export const PARTIAL_EXPORT_SUFFIX = '.partial.jsonl';
+export const PARTIAL_REPAIR_SUFFIX = '.repair';
+export const PARTIAL_EXPORT_UNREADABLE_MESSAGE =
+  'Partial export is unreadable: delete it, or run the export without --resume to start over';
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
 export const EVENT_STREAM_TYPE = 'text/event-stream';
 export const EVENT_DATA_PREFIX = 'data: ';
@@ -54,7 +58,7 @@ export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
 export const RATE_LIMIT_MAX_RETRIES = 12;
 export const MEDIA_DOWNLOAD_CONCURRENCY = 4;
 export const VERIFY_RATE_LIMIT_MAX_WAITS = 10;
-export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media]';
+export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media] [--resume]';
 export const IMPORT_USAGE =
   'usage: akasha import (--plan <plan.jsonl> [--boxes <boxes.json>] [--on-floor-above-box suggested|fail] | --from-export <directory>) [--dry-run] [--max-verify-usd <amount>] [--prepare-locally]';
 export const RETRY_FAILED_FLAG = '--retry-failed';

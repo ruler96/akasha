@@ -2,25 +2,34 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ExportRecordKind } from '@akasha/core';
 import { Command, EXPORT_USAGE, USAGE } from './constants';
-import { fetchAllRecords } from './export-client';
+import { brainOf, fetchRemainingPages } from './export-client';
+import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
 import type { Fetcher } from './protocol-client';
 import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
 import { buildExportFiles } from './export-files';
 import { downloadExportMedia } from './media-client';
 import type { Session } from './session';
 
-export type ExportArguments = { directory: string; force: boolean; withMedia: boolean };
+export type ExportArguments = { directory: string; force: boolean; withMedia: boolean; resume: boolean };
 
 export function parseCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ExportArguments } {
   const [command, ...rest] = argv;
   if (command !== Command.Export) throw new Error(USAGE);
   const { values } = parseArgs({
     args: rest,
-    options: { out: { type: 'string' }, force: { type: 'boolean' }, 'with-media': { type: 'boolean' } },
+    options: { out: { type: 'string' }, force: { type: 'boolean' }, 'with-media': { type: 'boolean' }, resume: { type: 'boolean' } },
     strict: true,
   });
   if (values.out === undefined) throw new Error(EXPORT_USAGE);
-  return { command, arguments: { directory: resolve(values.out), force: values.force === true, withMedia: values['with-media'] === true } };
+  return {
+    command,
+    arguments: {
+      directory: resolve(values.out),
+      force: values.force === true,
+      withMedia: values['with-media'] === true,
+      resume: values.resume === true,
+    },
+  };
 }
 
 function assertCountsMatch({ received, announced }: { received: number; announced: number }): void {
@@ -33,19 +42,34 @@ export async function runExport({
   directory,
   force,
   withMedia,
+  resume,
 }: {
   session: Session;
   fetcher: Fetcher;
   directory: string;
   force: boolean;
   withMedia: boolean;
+  resume: boolean;
 }): Promise<Manifest> {
   await assertWritable({ directory, force });
-  const { records, counts } = await fetchAllRecords({ session, fetcher });
-  Object.values(ExportRecordKind).forEach((kind) =>
-    assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
-  );
-  const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ records }), counts, force });
-  if (withMedia) await downloadExportMedia({ session, fetcher, directory, records });
-  return manifest;
+  const partialPath = partialExportPathOf({ directory });
+  if (!resume) await removePartialExport({ path: partialPath });
+  const pages = await readPartialPages({ path: partialPath });
+  const fetched = await fetchRemainingPages({
+    session,
+    fetcher,
+    pages,
+    onPage: (page) => appendPartialPage({ path: partialPath, page }),
+  });
+  try {
+    const { records, counts } = brainOf({ pages: fetched });
+    Object.values(ExportRecordKind).forEach((kind) =>
+      assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
+    );
+    const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ records }), counts, force });
+    if (withMedia) await downloadExportMedia({ session, fetcher, directory, records });
+    return manifest;
+  } finally {
+    await removePartialExport({ path: partialPath });
+  }
 }

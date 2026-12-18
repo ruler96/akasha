@@ -90,7 +90,7 @@ Owner role only:
 | `verify_sources`    | `maxSources` (1 to 20), `boxSlug?`, `sourceIds?`, `cursor?`, `dryRun?`, `includeUnrecorded?` | Runs Jev on the stored text of sources whose verification was requested at intake and is not done, in id order (`includeUnrecorded` also takes sources stored before requests were recorded); one run at a time per owner and at most 40 sources a minute; answers `nextCursor` while more remain; with `dryRun` only counts and estimates the cost |
 | `move_sources`      | `sourceIds?`, `externalReferences?` (at most 50 each), `toBox` | Moves sources with their facts, relationships, media links and verification to another box in one transaction, keeping ids; an entity a staying source also uses is copied, not moved; moving out of a restricted box is audited; ADR 0014 |
 | `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
-| `export_records`    | `cursor?`, `limit?` (default 100, at most 200) | One page of raw records of everything the owner has; see Export your brain |
+| `export_records`    | `cursor?`, `limit?` (default 100, at most 1000) | One page of raw records of everything the owner has; see Export your brain |
 | `attach_media`      | `attachments` (1 to 50)                | Links uploaded media (or renditions of an original) to sources by external reference and extracts their text in the background |
 | `extraction_status` | none                                   | Media extraction jobs counted by status, the failed, too large and held ones with their reason, and `preparesMedia` |
 
@@ -116,13 +116,13 @@ The access token stays in memory and the refresh token rotates on every use, so 
 
 ## Export your brain
 
-The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship, commitment, source media, media job, media preparation and media rendition, in a stable order. The record kinds are:
+The owner can take a complete copy of akasha at any time. `export_records` pages through every box (restricted and archived included), source (with its stored text, hash, dates, box, domain and sensitivity), evidence, entity, alias, identity link, fact (every status and validity), relationship, commitment, source media, media job, media preparation and media rendition, in a stable order, as of its first page: records written after that page are left for the next export. The record kinds are:
 
 <!-- generated:export-record-kinds -->
 `box`, `source`, `evidence`, `entity`, `alias`, `identity_link`, `fact`, `edge`, `commitment`, `source_media`, `media_job`, `media_preparation`, `media_rendition`
 <!-- /generated:export-record-kinds -->
 
-The first page also carries the total of each kind. Pages stay under about 512 KiB and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
+The first page also carries the total of each kind. A page holds up to 1000 records and stays under about 512 KiB, and the cursor is opaque; each page is recorded in the read audit with its record count and no content.
 
 The `akasha export` command (`tools/cli`) calls it and writes a folder. Sign in with `akasha login` (role owner), then run:
 

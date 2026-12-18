@@ -41,4 +41,4 @@ Evidence is recorded by the tester: the commit, the command and the count. Nothi
 
 ## Evidence
 
-The unit and end-to-end runs are recorded in the commit message and the PR. Real-model results are in the list above. Findings: the model may stop with fewer lines than the page holds (114 of 120) without a cut, the bands' transcriptions differ in wording at the seam, and the model adds commentary lines. The join therefore keeps some seam duplicates; see ADR 0025 consequences.
+The unit and end-to-end runs are recorded in the commit message and the PR. Real-model results are in the list above. Findings: the model may stop with fewer lines than the page holds (114 of 120) without a cut, the bands' transcriptions differ in wording at the seam, and the model adds commentary lines. The join therefore keeps some seam duplicates; see ADR 0026 consequences.

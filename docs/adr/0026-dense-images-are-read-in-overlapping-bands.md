@@ -1,4 +1,4 @@
-# 0025. Dense images are read in overlapping bands when one answer is cut
+# 0026. Dense images are read in overlapping bands when one answer is cut
 
 - Status: Accepted; amends [ADR 0015](0015-media-text-extraction-as-durable-jobs.md): a vision answer cut at its completion limit is no longer retried as it stands
 - Date: 2026-12-18

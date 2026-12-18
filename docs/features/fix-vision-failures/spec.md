@@ -3,7 +3,7 @@
 **Status:** In review
 **Tier:** 🟡
 **Owner approval:** pending. The design follows the owner's rule that every input must be indexable and searchable, relayed by the lead on 2026-12-18 with nine failed images from the production backfill.
-**ADRs:** [0025](../../adr/0025-dense-images-are-read-in-overlapping-bands.md), [0026](../../adr/0026-transient-provider-errors-retry-with-jitter-and-the-owner-can-rerun-failures.md), amends [0015](../../adr/0015-media-text-extraction-as-durable-jobs.md)
+**ADRs:** [0026](../../adr/0026-dense-images-are-read-in-overlapping-bands.md), [0027](../../adr/0027-transient-provider-errors-retry-with-jitter-and-the-owner-can-rerun-failures.md), amends [0015](../../adr/0015-media-text-extraction-as-durable-jobs.md)
 **Not changing:** the vision model, its prompt, `max_completion_tokens` (4096), the media limits, the reasoning switch, the owner-isolation and sensitivity rules of the jobs.
 
 ## Problem
@@ -36,7 +36,7 @@ There was no owner action to run failed jobs again.
 2. A `length` answer raises `VisionTruncatedError` on that first call. The runner does not retry the call: it asks `mediaTilerOf` (server) for bands.
 3. `mediaTilerOf` cleans the container for the job's original, uploads the bytes, calls `POST /tiles`, downloads each band and cleans the container again.
 4. The container's `/tiles` route cuts the image with ImageMagick (`identify`, then `-crop` for each band, 10% overlap between neighbours) and answers with the bands as renditions.
-5. The bands are read in parallel by the same vision port. `joinBandTextsOf` joins the texts in order. At each seam it drops only the shared block of the next band, an exact run of at least two lines near both ends, because the previous band already holds it; lines the next band adds above the block are kept (blank ones excepted). See [ADR 0025](../../adr/0025-dense-images-are-read-in-overlapping-bands.md).
+5. The bands are read in parallel by the same vision port. `joinBandTextsOf` joins the texts in order. At each seam it drops only the shared block of the next band, an exact run of at least two lines near both ends, because the previous band already holds it; lines the next band adds above the block are kept (blank ones excepted). See [ADR 0026](../../adr/0026-dense-images-are-read-in-overlapping-bands.md).
 6. The job completes with the joined text, indexed like any other extracted text.
 
 Transient failures are retried, with an exponential backoff plus up to ten seconds of jitter, up to five attempts. The owner's retry tool moves failed jobs to pending with no attempts and schedules the alarm.
