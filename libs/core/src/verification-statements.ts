@@ -60,8 +60,15 @@ export function sourceVerifiedStatement({ sourceId, at }: { sourceId: string; at
   };
 }
 
-export function recentVerificationsStatement({ since }: { since: string }): SqlStatement {
-  return { sql: 'SELECT COUNT(*) AS count FROM audit WHERE action = ? AND happened_at >= ?', params: [Tool.VerifySources, since] };
+export function recentVerificationsStatement({ since, limit }: { since: string; limit: number }): SqlStatement {
+  return {
+    sql: 'SELECT happened_at AS happenedAt FROM audit WHERE action = ? AND happened_at >= ? ORDER BY happened_at LIMIT ?',
+    params: [Tool.VerifySources, since, limit],
+  };
+}
+
+export function verificationRateLimitMessage({ retryAfterSeconds }: { retryAfterSeconds: number }): string {
+  return `Verification rate limit reached; try again in ${retryAfterSeconds} seconds`;
 }
 
 export function verifiedSourceStatements({
