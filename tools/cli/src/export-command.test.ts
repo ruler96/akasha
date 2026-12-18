@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportRecordKind, MediaPreparationStatus, MediaRenderer } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, EnvironmentVariable, ExportFileName } from './constants';
+import { Command, EnvironmentVariable, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
@@ -13,7 +13,7 @@ import type { ExportedRecord } from './records';
 import { sessionFromEnvironment } from './session';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
-const PARTIAL_NAME = 'export.partial.jsonl';
+const PARTIAL_NAME = `export${PARTIAL_EXPORT_SUFFIX}`;
 const EXPORTED_FILES = [
   'entities/work-personal/marta-dias.md',
   'entities/work-personal/paulo-reis.md',
@@ -49,6 +49,19 @@ async function permissionsOf({ path }: { path: string }): Promise<number> {
 
 async function exportBrain({ force = false }: { force?: boolean } = {}): Promise<Manifest> {
   return runExport({ session: SESSION, fetcher: createFakeServer({}).fetcher, directory: target, force, withMedia: false });
+}
+
+async function runUntilRequest({ requestNumber, resume }: { requestNumber: number; resume: boolean }): Promise<void> {
+  const server = createFakeServer({});
+  let requestCount = 0;
+  const failsOnRequest: Fetcher = async (input, init) => {
+    requestCount += 1;
+    if (requestCount === requestNumber) throw new Error('connection reset');
+    return server.fetcher(input, init);
+  };
+  await expect(
+    runExport({ session: SESSION, fetcher: failsOnRequest, directory: target, force: false, withMedia: false, resume }),
+  ).rejects.toThrow('connection reset');
 }
 
 describe('akasha export', () => {
@@ -190,22 +203,53 @@ describe('akasha export', () => {
   });
 
   it('keeps every page it received on disk and resumes from the last one after a failed page', async () => {
-    const server = createFakeServer({});
-    let requestCount = 0;
-    const failsOnSecondPage: Fetcher = async (input, init) => {
-      requestCount += 1;
-      if (requestCount === 2) throw new Error('connection reset');
-      return server.fetcher(input, init);
-    };
-    await expect(
-      runExport({ session: SESSION, fetcher: failsOnSecondPage, directory: target, force: false, withMedia: false }),
-    ).rejects.toThrow('connection reset');
+    await runUntilRequest({ requestNumber: 2, resume: false });
     expect(await readdir(workspace)).toEqual([PARTIAL_NAME]);
     const resumed = createFakeServer({});
-    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false });
+    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false, resume: true });
     expect(resumed.requests.map((request) => request.cursor)).toEqual(['4', '8', '12']);
     expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
     expect(await readdir(workspace)).toEqual(['export']);
+  });
+
+  it('starts over and removes an earlier partial file when it is not asked to resume', async () => {
+    await runUntilRequest({ requestNumber: 2, resume: false });
+    const fresh = createFakeServer({});
+    await runExport({ session: SESSION, fetcher: fresh.fetcher, directory: target, force: false, withMedia: false });
+    expect(fresh.requests.map((request) => request.cursor)).toEqual([null, '4', '8', '12']);
+    expect(await readdir(workspace)).toEqual(['export']);
+  });
+
+  it('repairs a torn last line so that the next resume reads every page it wrote', async () => {
+    await runUntilRequest({ requestNumber: 2, resume: false });
+    await appendFile(join(workspace, PARTIAL_NAME), '{"records":[');
+    await runUntilRequest({ requestNumber: 2, resume: true });
+    const resumed = createFakeServer({});
+    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false, resume: true });
+    expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
+  });
+
+  it('asks the server only for the pages after the last one it holds', async () => {
+    await runUntilRequest({ requestNumber: 4, resume: false });
+    const resumed = createFakeServer({});
+    await runExport({ session: SESSION, fetcher: resumed.fetcher, directory: target, force: false, withMedia: false, resume: true });
+    expect(resumed.requests.map((request) => request.cursor)).toEqual(['12']);
+    expect((await filesUnder({ directory: target })).sort()).toEqual(EXPORTED_FILES);
+  });
+
+  it('refuses a partial file it cannot read without echoing its content', async () => {
+    await runUntilRequest({ requestNumber: 2, resume: false });
+    await appendFile(join(workspace, PARTIAL_NAME), '{"records":[{"sha256":"secret-note-text"}]}\n');
+    const error = await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({}).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).not.toContain('secret-note-text');
   });
 
   it('refuses a box slug that would leave the export directory before writing anything', async () => {

@@ -112,6 +112,8 @@ describe('export_records', () => {
     const rest = await exportEverything({ token, limit: SMALL_PAGE, cursor: first.nextCursor });
     const everything = [...first.records, ...rest];
     expect(everything.some((record) => record.text === 'Written while the export pages')).toBe(false);
+    const later = await exportEverything({ token });
+    expect(later.some((record) => record.text === 'Written while the export pages')).toBe(true);
     const counts = first.counts;
     if (counts === null) throw new Error('First page without totals');
     Object.values(ExportRecordKind).forEach((kind) =>

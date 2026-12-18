@@ -170,6 +170,24 @@ describe('export pages', () => {
     await seedBoxEntity({ database, box: CAREER_BOX, name: 'Ana Lima', fact: 'joined after the export started' });
     const rest = await recordsAfter({ cursor: first.nextCursor, limit: SMALL_PAGE });
     expect([...first.records, ...rest]).toEqual(whole);
+    const { counts } = first;
+    if (counts === null) throw new Error('First page without totals');
+    Object.values(ExportRecordKind).forEach((kind) => expect(counts[kind]).toBe(whole.filter((record) => record.record === kind).length));
+  });
+
+  it('keep out the records of a kind that joins another table written after the first page', async () => {
+    const whole = (await pageOf({ cursor: null, limit: WHOLE_EXPORT })).records;
+    const first = await pageOf({ cursor: null, limit: SMALL_PAGE });
+    await database.transaction([
+      registerMediaStatement({ sha256: 'b'.repeat(64), mime: 'image/png', size: 9, at: NOW }),
+      ...sourceMediaStatements({ sourceId: 'source-career-Marta Dias', sha256s: ['b'.repeat(64)] }),
+    ]);
+    const rest = await recordsAfter({ cursor: first.nextCursor, limit: SMALL_PAGE });
+    expect([...first.records, ...rest]).toEqual(whole);
+  });
+
+  it('refuse a cursor that carries no marks', async () => {
+    expect(() => decodeExportCursor({ cursor: btoa('{"record":"box","position":0}') })).toThrow('Invalid export cursor');
   });
 
   it('end a page at the byte budget and still deliver every record, at least one per page', async () => {
