@@ -5,9 +5,10 @@ import {
   QUERY_SEPARATOR_PATTERN,
   QUERY_VECTOR_CACHE_CAPACITY,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
 import { scopeClause } from './graph-queries';
-import { chunkText, decodeVector, encodeVector, normalizedVector } from './source-chunks';
+import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
 
 export type Embedder = { model: string; embed: (input: { texts: string[] }) => Promise<number[][]> };
@@ -18,21 +19,9 @@ type SourceText = { text: string | null };
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
-type StoredChunk = { rowId: number; sourceId: string; vector: string };
-
-type Fingerprint = { count: number; newest: number; total: number };
-
-type ChunkSlot = { index: number; sourceId: string };
-
-export type ChunkMatrix = {
-  fingerprint: string;
-  dimensions: number;
-  values: Float32Array;
-  slotByRowId: Map<number, ChunkSlot>;
-};
+type ScannedChunk = { rowId: number; sourceId: string; vector: string };
 
 export type SourceVectorCache = {
-  matrix: ChunkMatrix | null;
   queryVectors: Map<string, number[]>;
   queryCapacity: number;
 };
@@ -40,7 +29,7 @@ export type SourceVectorCache = {
 export function createSourceVectorCache({
   queryCapacity = QUERY_VECTOR_CACHE_CAPACITY,
 }: { queryCapacity?: number } = {}): SourceVectorCache {
-  return { matrix: null, queryVectors: new Map(), queryCapacity };
+  return { queryVectors: new Map(), queryCapacity };
 }
 
 export function normalizedQueryOf({ query }: { query: string }): string {
@@ -104,72 +93,27 @@ function insertChunkStatement({ chunk, model, vector }: { chunk: ChunkToStore; m
   };
 }
 
-function fingerprintStatement({ model }: { model: string }): SqlStatement {
-  return {
-    sql: 'SELECT COUNT(*) AS count, COALESCE(MAX(rowid), 0) AS newest, COALESCE(SUM(rowid), 0) AS total FROM source_chunks WHERE model = ?',
-    params: [model],
-  };
-}
-
-function storedChunksStatement({ model }: { model: string }): SqlStatement {
-  return {
-    sql: 'SELECT rowid AS rowId, source_id AS sourceId, vector FROM source_chunks WHERE model = ? ORDER BY rowid',
-    params: [model],
-  };
-}
-
-function visibleRowIdsStatement({ scope, model }: { scope: GrantScope; model: string }): SqlStatement {
+function scanPageStatement({ scope, model, afterRowId }: { scope: GrantScope; model: string; afterRowId: number }): SqlStatement {
   const visibility = scopeClause({ scope, prefix: 'sc.' });
   return {
-    sql: `SELECT sc.rowid AS rowId FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
-    params: [model, ...visibility.params],
+    sql: `SELECT sc.rowid AS rowId, sc.source_id AS sourceId, sc.vector AS vector FROM source_chunks sc
+      WHERE sc.model = ? AND sc.rowid > ?${visibility.sql} ORDER BY sc.rowid LIMIT ?`,
+    params: [model, afterRowId, ...visibility.params, VECTOR_SCAN_PAGE_ROWS],
   };
 }
 
-function fingerprintOf({ fingerprint }: { fingerprint: Fingerprint | null }): string {
-  if (fingerprint === null) throw new Error('Chunk count returned no row');
-  return `${fingerprint.count}:${fingerprint.newest}:${fingerprint.total}`;
-}
-
-function matrixFrom({ fingerprint, chunks }: { fingerprint: string; chunks: StoredChunk[] }): ChunkMatrix {
-  const decoded = chunks.map(({ vector }) => decodeVector({ encoded: vector }));
-  const [first] = decoded;
-  const dimensions = first === undefined ? 0 : first.length;
-  const values = new Float32Array(decoded.length * dimensions);
-  decoded.forEach((vector, index) => values.set(vector, index * dimensions));
-  const slotByRowId = new Map(chunks.map(({ rowId, sourceId }, index) => [rowId, { index, sourceId }]));
-  return { fingerprint, dimensions, values, slotByRowId };
-}
-
-async function matrixOf({
-  database,
-  cache,
-  model,
-}: {
-  database: SqlDatabase;
-  cache: SourceVectorCache;
-  model: string;
-}): Promise<ChunkMatrix> {
-  const fingerprint = fingerprintOf({
-    fingerprint: await database.first<Fingerprint>(fingerprintStatement({ model })),
-  });
-  if (cache.matrix !== null && cache.matrix.fingerprint === fingerprint) return cache.matrix;
-  const chunks = await database.all<StoredChunk>(storedChunksStatement({ model }));
-  const matrix = matrixFrom({ fingerprint, chunks });
-  cache.matrix = matrix;
-  return matrix;
-}
-
-function valueAt({ values, index }: { values: Float32Array; index: number }): number {
+function valueAt({ values, index }: { values: Int8Array; index: number }): number {
   const value = values[index];
   if (value === undefined) throw new Error('Index out of range');
   return value;
 }
 
-function dotProductAt({ values, offset, query }: { values: Float32Array; offset: number; query: Float32Array }): number {
+// NB ADR 0019: the dot product runs as a plain loop, the reduce form costs about ten times more per chunk.
+function similarityOf({ stored, query }: { stored: Int8Array; query: Int8Array }): number {
+  if (stored.length !== query.length) throw new Error('Query vector size differs from the stored vectors');
   let total = 0;
   for (let dimension = 0; dimension < query.length; dimension += 1) {
-    total += valueAt({ values, index: offset + dimension }) * valueAt({ values: query, index: dimension });
+    total += valueAt({ values: stored, index: dimension }) * valueAt({ values: query, index: dimension });
   }
   return total;
 }
@@ -214,6 +158,33 @@ export async function backfillSourceVectors({ database, embedder }: { database: 
   return sources.length;
 }
 
+async function scanFrom({
+  database,
+  scope,
+  model,
+  query,
+  afterRowId,
+  bestBySource,
+}: {
+  database: SqlDatabase;
+  scope: GrantScope;
+  model: string;
+  query: Int8Array;
+  afterRowId: number;
+  bestBySource: Map<string, number>;
+}): Promise<void> {
+  const page = await database.all<ScannedChunk>(scanPageStatement({ scope, model, afterRowId }));
+  page.forEach(({ sourceId, vector }) => {
+    const similarity = similarityOf({ stored: decodeQuantizedVector({ encoded: vector }), query });
+    const best = bestBySource.get(sourceId);
+    if (best === undefined || similarity > best) bestBySource.set(sourceId, similarity);
+  });
+  const lastRow = page.at(-1);
+  const hasMorePages = lastRow !== undefined && page.length === VECTOR_SCAN_PAGE_ROWS;
+  if (!hasMorePages) return;
+  return scanFrom({ database, scope, model, query, afterRowId: lastRow.rowId, bestBySource });
+}
+
 export async function vectorSourceIds({
   database,
   scope,
@@ -230,19 +201,14 @@ export async function vectorSourceIds({
   cache: SourceVectorCache;
 }): Promise<string[]> {
   const queryVector = await queryVectorOf({ embedder, cache, query });
-  const matrix = await matrixOf({ database, cache, model: embedder.model });
-  const unitQuery = normalizedVector({ vector: queryVector });
-  const hasStoredVectors = matrix.slotByRowId.size > 0;
-  const sizesDiffer = unitQuery.length !== matrix.dimensions;
-  if (hasStoredVectors && sizesDiffer) throw new Error('Query vector size differs from the stored vectors');
-  const visibleRows = await database.all<{ rowId: number }>(visibleRowIdsStatement({ scope, model: embedder.model }));
   const bestBySource = new Map<string, number>();
-  visibleRows.forEach(({ rowId }) => {
-    const slot = matrix.slotByRowId.get(rowId);
-    if (slot === undefined) return;
-    const similarity = dotProductAt({ values: matrix.values, offset: slot.index * matrix.dimensions, query: unitQuery });
-    const best = bestBySource.get(slot.sourceId);
-    if (best === undefined || similarity > best) bestBySource.set(slot.sourceId, similarity);
+  await scanFrom({
+    database,
+    scope,
+    model: embedder.model,
+    query: quantizeVector({ vector: queryVector }),
+    afterRowId: 0,
+    bestBySource,
   });
   return [...bestBySource]
     .sort((left, right) => right[1] - left[1])

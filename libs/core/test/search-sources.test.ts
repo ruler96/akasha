@@ -451,6 +451,16 @@ describe('source vector leg under failure and scale', () => {
     return { model: 'keyword-test', embed: () => new Promise<number[][]>(() => undefined) };
   }
 
+  async function insertChunks({ sourceId, vector, count }: { sourceId: string; vector: string; count: number }): Promise<void> {
+    await database.transaction(
+      Array.from({ length: count }, (_, index) => ({
+        sql: `INSERT INTO source_chunks (source_id, chunk_index, domain, sensitivity, box_id, model, vector)
+          SELECT id, ?, domain, sensitivity, box_id, ?, ? FROM sources WHERE id = ?`,
+        params: [index + 1, 'keyword-test', vector, sourceId],
+      })),
+    );
+  }
+
   async function seedLexicalAndSemantic(): Promise<void> {
     await seedSource({ sourceId: 'source-lexical', title: 'contract', text: 'the vendor renewal was signed' });
     await seedSource({ sourceId: 'source-semantic', title: 'alpha plan', text: 'alpha details without the word' });
@@ -492,15 +502,7 @@ describe('source vector leg under failure and scale', () => {
 
   it('reads the chunks in pages no larger than the scan page', async () => {
     await seedSource({ sourceId: 'source-long', title: 'long contract', text: 'alpha clause' });
-    const chunkCount = VECTOR_SCAN_PAGE_ROWS * 2 + 1;
-    const vector = encodeVector({ vector: [1, 0] });
-    await database.transaction(
-      Array.from({ length: chunkCount }, (_, index) => ({
-        sql: `INSERT INTO source_chunks (source_id, chunk_index, domain, sensitivity, box_id, model, vector)
-          SELECT id, ?, domain, sensitivity, box_id, ?, ? FROM sources WHERE id = ?`,
-        params: [index + 1, 'keyword-test', vector, 'source-long'],
-      })),
-    );
+    await insertChunks({ sourceId: 'source-long', vector: encodeVector({ vector: [1, 0] }), count: VECTOR_SCAN_PAGE_ROWS * 2 + 1 });
     let largestPage = 0;
     const measured: SqlDatabase = {
       all: async <Row>(statement: SqlStatement) => {
@@ -522,5 +524,21 @@ describe('source vector leg under failure and scale', () => {
     });
     expect(ids).toEqual(['source-long']);
     expect(largestPage).toBeLessThanOrEqual(VECTOR_SCAN_PAGE_ROWS);
+  });
+
+  it('never ranks a hidden chunk that spans several pages', async () => {
+    await seedSource({ sourceId: 'source-secret', title: 'alpha secret', text: 'alpha in the client box', boxSlug: CLIENT_BOX.slug });
+    await seedSource({ sourceId: 'source-career', title: 'beta career', text: 'beta at work' });
+    await insertChunks({ sourceId: 'source-secret', vector: encodeVector({ vector: [1, 0] }), count: VECTOR_SCAN_PAGE_ROWS + 1 });
+    await insertChunks({ sourceId: 'source-career', vector: encodeVector({ vector: [0, 1] }), count: VECTOR_SCAN_PAGE_ROWS + 1 });
+    const ids = await vectorSourceIds({
+      database: database as SqlDatabase,
+      scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache: createSourceVectorCache(),
+    });
+    expect(ids).toEqual(['source-career']);
   });
 });
