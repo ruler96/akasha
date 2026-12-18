@@ -1,4 +1,5 @@
 import {
+  OVERSIZED_TEXT_POINTER_PREFIX,
   AgentRole,
   Domain,
   ExportRecordKind,
@@ -207,10 +208,11 @@ async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: str
   });
 }
 
-async function extractionStatus({ token }: { token: string }): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[] }> {
+async function extractionStatus({ token }: { token: string }): Promise<{ counts: Record<MediaJobStatus, number>; items: Row[]; awaitingAttachment: Row[] }> {
   const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: {} })) as {
     counts: Record<MediaJobStatus, number>;
     items: Row[];
+    awaitingAttachment: Row[];
   };
   return content;
 }
@@ -329,6 +331,23 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId: largeSource })).toMatchObject({ status: MediaJobStatus.TooLarge });
     const status = await extractionStatus({ token });
     expect(status.items).toEqual([expect.objectContaining({ sourceId: largeSource, status: MediaJobStatus.TooLarge })]);
+  });
+
+  it('lists a source whose full text is only a pointer until that text is attached', async () => {
+    const { owner, token } = await setupOwner();
+    const fullText = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('full text of a long note') });
+    const pointerText = `${OVERSIZED_TEXT_POINTER_PREFIX}${fullText}`;
+    const response = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: { items: [importItem({ externalReference: 'long-note', title: 'Long note', text: pointerText, media: [] })] },
+    });
+    expect(toolError(response)).toBeNull();
+    const [result] = (toolContent(response) as { results: { sourceId: string | null }[] }).results;
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([{ sourceId: result?.sourceId, sha256: fullText }]);
+    const attach = { attachments: [{ externalReference: 'long-note', sha256s: [fullText] }] };
+    expect(toolError(await callTool({ token, name: Tool.AttachMedia, args: attach }))).toBeNull();
+    expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
   });
 
   it('shows the extracted text in read_source with the origin media label', async () => {
