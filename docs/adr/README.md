@@ -37,3 +37,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0014](0014-restricted-boxes-never-reject-by-floor-and-sources-move-between-boxes.md) | Restricted boxes never reject by floor, and the owner moves sources between boxes | Accepted | 2026-12-17 |
 | [0015](0015-media-text-extraction-as-durable-jobs.md) | Media text extraction as durable jobs behind a port | Accepted | 2026-12-17 |
 | [0016](0016-cli-renditions-are-made-locally-and-attached.md) | The CLI makes renditions locally and attaches them to the source | Accepted | 2026-12-17 |
+| [0018](0018-server-prepares-media-in-a-container.md) | The server prepares media in a Cloudflare container; the CLI uploads originals | Accepted | 2026-12-18 |

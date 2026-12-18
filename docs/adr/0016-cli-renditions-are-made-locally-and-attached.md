@@ -1,6 +1,6 @@
 # 0016. The CLI makes renditions locally and attaches them to the source
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0018](0018-server-prepares-media-in-a-container.md): the server prepares renditions when it can, and this CLI path is the fallback and `--prepare-locally`
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0010](0010-import-provenance-and-media-in-r2.md), [ADR 0014](0014-restricted-boxes-never-reject-by-floor-and-sources-move-between-boxes.md), the program 3 contract (every input searchable)
