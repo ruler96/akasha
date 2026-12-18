@@ -84,6 +84,7 @@ export const INLINE_TEXT_MAX_BYTES = 256 * 1024;
 export const ATTACHMENT_SHA256_MAX_COUNT = 20;
 export const ATTACH_ATTACHMENTS_MAX_COUNT = 50;
 export const NO_REASON_LABEL = 'no reason given';
+export const NO_FITTING_BOX_LABEL = 'no visible box fits';
 export const SERVER_DETAIL_MAX_CHARACTERS = 300;
 export const REDACTED_TEXT = '[redacted]';
 export const BEARER_TOKEN_PATTERN = /Bearer\s+\S+/gi;

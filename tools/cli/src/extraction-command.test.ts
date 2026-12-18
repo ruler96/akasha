@@ -15,6 +15,7 @@ const EXTRACTION_ITEMS: FakeExtractionItem[] = [
     mime: 'application/pdf',
     status: MediaJobStatus.Failed,
     reason: 'vision model timed out',
+    hold: null,
   },
   { sourceId: 'source-clip-0002', sha256: LARGE_SHA, mime: 'video/mp4', status: MediaJobStatus.TooLarge, reason: null, hold: null },
 ];
@@ -52,7 +53,9 @@ describe('akasha extraction', () => {
   });
 
   it('says that no visible box fits a held item when none does', async () => {
-    const server = createFakeImportServer({ extractionItems: [{ ...HELD_ITEM, hold: { ...HELD_ITEM.hold!, suggestedBox: null } }] });
+    const server = createFakeImportServer({
+      extractionItems: [{ ...HELD_ITEM, hold: { currentBox: 'career', floor: 'intimate', suggestedBox: null } }],
+    });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
     expect(extractionReportLines({ report })[1]).toContain('box that fits: no visible box fits');
   });

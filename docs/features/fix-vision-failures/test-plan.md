@@ -19,6 +19,12 @@ Evidence is recorded by the tester: the commit, the command and the count. Nothi
 - [ ] `8005: Internal server error` is transient and keeps its text as the reason.
 - [ ] A longer number that contains 8005 (`18005`) is not taken for the provider error.
 - [ ] `POST /tiles` refuses a band count above `TILES_MAX_BAND_COUNT` with `400` and tiles nothing.
+- [ ] The stderr of a failed ffmpeg, ffprobe or pdftoppm keeps its last lines in the reason, with no path (`exited with status 234: ...`).
+- [ ] An audio-only video is rendered as its speech and takes no keyframe; a video with no audio or video stream and a sound file with no sound track fail with a precise reason.
+- [ ] A PDF with a text layer is rendered to pages too; a PDF that renders no page fails with `no pages rendered`.
+- [ ] `extraction_retry_failed` also resets the failed preparation, and the job renders on the next run.
+- [ ] `extraction_status` pages with `offset`, returns `itemTotal`, and gives each held item its current box, floor and fitting box.
+- [ ] `akasha extraction` pages through every item and prints the box of each held item.
 
 ## Request level and end to end (Durable Object, fake port)
 

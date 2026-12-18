@@ -18,11 +18,12 @@ function fakeClaude({ isInstalled = true }: { isInstalled?: boolean } = {}): Cla
     const command = args.join(' ');
     calls.push(`${program} ${command}`);
     if (command === 'plugin marketplace list')
-      return { status: 0, output: marketplaces.map((name) => `  ❯ ${name}\n    Source: x`).join('\n') };
-    if (command === 'plugin list') return { status: 0, output: plugins.map((name) => `  ❯ ${name}\n    Version: 1`).join('\n') };
+      return { status: 0, errorOutput: '', output: marketplaces.map((name) => `  ❯ ${name}\n    Source: x`).join('\n') };
+    if (command === 'plugin list')
+      return { status: 0, errorOutput: '', output: plugins.map((name) => `  ❯ ${name}\n    Version: 1`).join('\n') };
     if (command.startsWith('plugin marketplace add')) marketplaces.push('akasha');
     if (command.startsWith('plugin install')) plugins.push('akasha@akasha');
-    return { status: 0, output: '' };
+    return { status: 0, errorOutput: '', output: '' };
   };
   return { runner, calls, marketplaces, plugins };
 }

@@ -796,9 +796,9 @@ describe('attach_media with renditionOf', () => {
 
 describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
-    const handlers = new Map<string, () => Promise<{ content: { text: string }[] }>>();
+    const handlers = new Map<string, (args: { offset: number }) => Promise<{ content: { text: string }[] }>>();
     const server = {
-      registerTool: (name: string, _config: unknown, handler: () => Promise<{ content: { text: string }[] }>) =>
+      registerTool: (name: string, _config: unknown, handler: (args: { offset: number }) => Promise<{ content: { text: string }[] }>) =>
         handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });

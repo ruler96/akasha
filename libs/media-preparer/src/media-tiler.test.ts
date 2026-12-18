@@ -11,7 +11,7 @@ function recordingRunner({ identifyOutput }: { identifyOutput: string }): { run:
   const invocations: string[][] = [];
   const run: CommandRunner = async ({ args }): Promise<CommandResult> => {
     invocations.push(args);
-    return { status: 0, output: identifyOutput };
+    return { status: 0, output: identifyOutput, errorOutput: '' };
   };
   return { run, invocations };
 }
