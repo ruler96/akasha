@@ -1,18 +1,24 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   COMMAND_LINE_FLAG_PATTERN,
   INLINE_CODE_PATTERN,
   MARKDOWN_EXTENSION,
   MARKDOWN_FENCE,
+  PACKAGE_MANIFEST_NAME,
   PLACEHOLDER_TARGET_MARKER,
   SECTION_HEADING_PREFIX,
   SKIPPED_DIRECTORY_NAMES,
+  WORKSPACE_DIRECTORIES,
 } from './constants';
 
 const LINK_PATTERN = /\]\(([^)\s]+)\)/g;
-const EXTERNAL_TARGET_PATTERN = /^([a-z][a-z0-9+.-]*:|#)/i;
-const ANCHOR_PATTERN = /#.*$/;
+const EXTERNAL_TARGET_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
+const ANCHOR_SEPARATOR = '#';
+const HEADING_PATTERN = /^#{1,6} (.*)$/gm;
+const HEADING_SLUG_DISALLOWED_PATTERN = /[^\p{L}\p{N}\s_-]/gu;
+const WHITESPACE_PATTERN = /\s/g;
 
 export function markdownFilesOf({ directory }: { directory: string }): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -58,13 +64,39 @@ export function flagsOf({ text }: { text: string }): string[] {
   return [...new Set(capturesOf({ pattern: COMMAND_LINE_FLAG_PATTERN, text }))];
 }
 
+export function headingSlugOf({ heading }: { heading: string }): string {
+  return heading.toLowerCase().replace(HEADING_SLUG_DISALLOWED_PATTERN, '').trim().replace(WHITESPACE_PATTERN, '-');
+}
+
+export function headingSlugsOf({ text }: { text: string }): string[] {
+  return capturesOf({ pattern: HEADING_PATTERN, text }).map((heading) => headingSlugOf({ heading }));
+}
+
+function isBrokenTarget({ file, text, target }: { file: string; text: string; target: string }): boolean {
+  const [path, anchor] = target.split(ANCHOR_SEPARATOR);
+  const resolved = path === '' || path === undefined ? file : resolve(dirname(file), path);
+  if (!existsSync(resolved)) return true;
+  if (anchor === undefined || anchor === '') return false;
+  const targetText = path === '' || path === undefined ? text : readFileSync(resolved, 'utf8');
+  return !headingSlugsOf({ text: targetText }).includes(anchor);
+}
+
 export function brokenLinksOf({ file, text }: { file: string; text: string }): string[] {
   return capturesOf({ pattern: LINK_PATTERN, text: outsideCodeFencesOf({ text }) })
     .filter((target) => !EXTERNAL_TARGET_PATTERN.test(target))
     .filter((target) => !target.includes(PLACEHOLDER_TARGET_MARKER))
-    .map((target) => target.replace(ANCHOR_PATTERN, ''))
-    .filter((path) => path !== '')
-    .filter((path) => !existsSync(resolve(dirname(file), path)));
+    .filter((target) => isBrokenTarget({ file, text, target }));
+}
+
+export function workspacePackageNamesOf({ root }: { root: string }): string[] {
+  return WORKSPACE_DIRECTORIES.flatMap((directory) =>
+    readdirSync(join(root, directory), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(root, directory, entry.name, PACKAGE_MANIFEST_NAME)))
+      .map((entry) => {
+        const manifest: { name: string } = JSON.parse(readFileSync(join(root, directory, entry.name, PACKAGE_MANIFEST_NAME), 'utf8'));
+        return manifest.name;
+      }),
+  );
 }
 
 export function sectionOf({ text, heading }: { text: string; heading: string }): string {

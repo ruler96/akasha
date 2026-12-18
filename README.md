@@ -95,7 +95,7 @@ Every request carries an OAuth token that lasts 15 minutes and names one person 
 
 - 🔕 **Opt out of TypeSafe by leaving the key unset.** Verification is switched off, nothing is sent to TypeSafe, and every memory carries `verifier_unavailable`. The rules floor still applies.
 - 🧾 **No content in logs or audit.** The verifier answer only flags; it never rewrites a memory.
-- 💻 **The CLI talks only to your akasha server.**
+- 💻 **The [CLI](docs/cli.md) talks only to your akasha server.**
 
 ## 🚀 Get started
 

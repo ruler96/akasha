@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Command, USAGE } from '@akasha/cli/src/constants';
 import {
+  AGENTS_DOCUMENT,
   ARCHITECTURE_FILE,
   COMMAND_LINE_DOCUMENT,
   COMMAND_LINE_PREFIX,
@@ -17,7 +18,16 @@ import {
   SERVER_ENVIRONMENT_FILE,
   TEMPLATE_DIRECTORY_NAME,
 } from './constants';
-import { brokenLinksOf, capturesOf, firstCellOf, flagsOf, markdownFilesOf, mentionsWordOf, sectionOf } from './documents';
+import {
+  brokenLinksOf,
+  capturesOf,
+  firstCellOf,
+  flagsOf,
+  markdownFilesOf,
+  mentionsWordOf,
+  sectionOf,
+  workspacePackageNamesOf,
+} from './documents';
 import { decisionRecordNumbersOf, indexRowsOf, recordStatusOf } from './decision-records';
 import { generatedBlockOpening, generatedBlocksIn, regenerate } from './markers';
 
@@ -38,6 +48,15 @@ describe('generated blocks', () => {
 
   it.each(REQUIRED_GENERATED_BLOCKS)('keeps the $block block in $file', ({ file, block }) => {
     expect(generatedBlocksIn({ text: textOf({ path: file }) })).toContain(block);
+  });
+});
+
+describe('agents layout', () => {
+  const agentsText = textOf({ path: AGENTS_DOCUMENT });
+
+  it('names every workspace package', () => {
+    const missing = workspacePackageNamesOf({ root: REPOSITORY_ROOT }).filter((name) => !mentionsWordOf({ text: agentsText, word: name }));
+    expect(missing).toEqual([]);
   });
 });
 

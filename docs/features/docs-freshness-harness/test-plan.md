@@ -13,7 +13,7 @@
 
 ## Gate level
 
-- [x] `pnpm docs:check` green on `4bd674e`: 4 files, 34 tests (33 before the review fixes).
+- [x] `pnpm docs:check` green on the CLI reference commit: 4 files, 38 tests (34 before the anchor, layout and CLI reference checks).
 - [x] `bash scripts/verify.test.sh` green on `d03a525`: the `docs` gate is in every expectation.
 - [x] `bash scripts/verify.sh all` green on `4bd674e`: 8 gates, exit 0. The unit gate prints two `Network connection lost` lines from `apps/server` tests; the gate still passes.
 
@@ -32,6 +32,9 @@ Each mutation is applied to the working tree, `pnpm docs:check` is run and must 
 - [x] Change the index status of a record in `docs/adr/README.md` to `Proposed` where the file says `Accepted`: red on `states for each record the status its file states`.
 - [x] Add `[broken](docs/does-not-exist.md)` to the README: red on `resolve to files that exist`.
 - [x] Remove the `<!-- generated:processors -->` marker pair from the README: red on `keeps the processors block in README.md`.
+- [x] Rename the `## Configuration` heading in `docs/architecture.md`: red on the internal link check and on the anchor test (`#configuration` no longer resolves).
+- [x] Rename a package in the `AGENTS.md` layout (`@akasha/cli` to `@akasha/cli-tool`): red on `names every workspace package`.
+- [x] Add `[--nope]` to the import usage in `tools/cli/src/constants.ts`: red on the generated `cli-usage` block, and on `documents every flag the usage text declares`.
 
 ## Edge cases found during execution
 
