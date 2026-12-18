@@ -5,6 +5,7 @@ import {
   QUERY_SEPARATOR_PATTERN,
   QUERY_VECTOR_CACHE_CAPACITY,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  VECTOR_LEG_TIME_BUDGET_MS,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
 import { scopeClause } from './graph-queries';
@@ -20,6 +21,8 @@ type SourceText = { text: string | null };
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
 type ScannedChunk = { rowId: number; sourceId: string; vector: string };
+
+const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
 
 export type SourceVectorCache = {
   queryVectors: Map<string, number[]>;
@@ -165,6 +168,7 @@ async function scanFrom({
   query,
   afterRowId,
   bestBySource,
+  deadline,
 }: {
   database: SqlDatabase;
   scope: GrantScope;
@@ -172,7 +176,9 @@ async function scanFrom({
   query: Int8Array;
   afterRowId: number;
   bestBySource: Map<string, number>;
+  deadline: number;
 }): Promise<void> {
+  if (Date.now() >= deadline) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
   const page = await database.all<ScannedChunk>(scanPageStatement({ scope, model, afterRowId }));
   page.forEach(({ sourceId, vector }) => {
     const similarity = similarityOf({ stored: decodeQuantizedVector({ encoded: vector }), query });
@@ -182,7 +188,7 @@ async function scanFrom({
   const lastRow = page.at(-1);
   const hasMorePages = lastRow !== undefined && page.length === VECTOR_SCAN_PAGE_ROWS;
   if (!hasMorePages) return;
-  return scanFrom({ database, scope, model, query, afterRowId: lastRow.rowId, bestBySource });
+  return scanFrom({ database, scope, model, query, afterRowId: lastRow.rowId, bestBySource, deadline });
 }
 
 export async function vectorSourceIds({
@@ -192,6 +198,7 @@ export async function vectorSourceIds({
   query,
   limit,
   cache,
+  budgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
 }: {
   database: SqlDatabase;
   scope: GrantScope;
@@ -199,7 +206,9 @@ export async function vectorSourceIds({
   query: string;
   limit: number;
   cache: SourceVectorCache;
+  budgetMilliseconds?: number;
 }): Promise<string[]> {
+  const deadline = Date.now() + budgetMilliseconds;
   const queryVector = await queryVectorOf({ embedder, cache, query });
   const bestBySource = new Map<string, number>();
   await scanFrom({
@@ -209,6 +218,7 @@ export async function vectorSourceIds({
     query: quantizeVector({ vector: queryVector }),
     afterRowId: 0,
     bestBySource,
+    deadline,
   });
   return [...bestBySource]
     .sort((left, right) => right[1] - left[1])

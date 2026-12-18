@@ -494,15 +494,24 @@ describe('source vector leg under failure and scale', () => {
     expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical']);
   });
 
+  it('answers with the lexical sources and marks the vector leg unavailable when the scan runs out of budget', async () => {
+    await seedLexicalAndSemantic();
+    const outcome = await hybridSearch({ embedder: keywordEmbedder(), vectorBudgetMilliseconds: 0 });
+    expect(outcome.vectorLeg).toBe(VectorLegStatus.Unavailable);
+    expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical']);
+  });
+
   it('marks the vector leg available when it answers in time', async () => {
     await seedLexicalAndSemantic();
     const outcome = await hybridSearch({ embedder: keywordEmbedder() });
     expect(outcome.vectorLeg).toBe(VectorLegStatus.Available);
   });
 
-  it('reads the chunks in pages no larger than the scan page', async () => {
-    await seedSource({ sourceId: 'source-long', title: 'long contract', text: 'alpha clause' });
-    await insertChunks({ sourceId: 'source-long', vector: encodeVector({ vector: [1, 0] }), count: VECTOR_SCAN_PAGE_ROWS * 2 + 1 });
+  it('reads every page, no page larger than the scan page, and ranks a match in the last page', async () => {
+    await seedSource({ sourceId: 'source-early', title: 'early notes', text: 'beta notes' });
+    await seedSource({ sourceId: 'source-late', title: 'late contract', text: 'alpha clause' });
+    await insertChunks({ sourceId: 'source-early', vector: encodeVector({ vector: [0, 1] }), count: VECTOR_SCAN_PAGE_ROWS * 2 });
+    await insertChunks({ sourceId: 'source-late', vector: encodeVector({ vector: [1, 0] }), count: 1 });
     let largestPage = 0;
     const measured: SqlDatabase = {
       all: async <Row>(statement: SqlStatement) => {
@@ -522,7 +531,7 @@ describe('source vector leg under failure and scale', () => {
       limit: 5,
       cache: createSourceVectorCache(),
     });
-    expect(ids).toEqual(['source-long']);
+    expect(ids[0]).toBe('source-late');
     expect(largestPage).toBeLessThanOrEqual(VECTOR_SCAN_PAGE_ROWS);
   });
 

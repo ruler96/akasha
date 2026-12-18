@@ -5,6 +5,7 @@ import {
   AgentRole,
   createSourceVectorCache,
   encodeVector,
+  VECTOR_LEG_TIME_BUDGET_MS,
   vectorSourceIds,
   type Embedder,
   type SqlDatabase,
@@ -143,6 +144,7 @@ describe('source vector scan at scale', () => {
         `chunks=${chunkCount} peak=${(measurement.peakBytes / BYTES_PER_MEBIBYTE).toFixed(1)} MiB p50=${measurement.medianMilliseconds.toFixed(1)} ms`,
       );
       expect(measurement.peakBytes).toBeLessThan(MEMORY_BUDGET_BYTES);
+      expect(measurement.medianMilliseconds).toBeLessThan(VECTOR_LEG_TIME_BUDGET_MS);
     }, 600_000);
   });
 });

@@ -47,7 +47,7 @@ async function vectorLegOf({
 }): Promise<VectorLegOutcome> {
   try {
     const sourceIds = await withinBudget({
-      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache }),
+      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds }),
       budgetMilliseconds,
     });
     return { status: VectorLegStatus.Available, sourceIds };
