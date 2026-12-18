@@ -1,4 +1,4 @@
-import { MediaJobStatus, Tool } from '@akasha/core';
+import { MEDIA_ATTENTION_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
@@ -71,6 +71,16 @@ describe('akasha extraction', () => {
     expect(report.items).toHaveLength(PAGED_HELD_COUNT);
     expect(report.counts.held).toBe(PAGED_HELD_COUNT);
     expect(server.calls.filter((call) => call.name === Tool.ExtractionStatus)).toHaveLength(2);
+  });
+
+  it('lists every source whose full text waits for its attachment when they run past one page', async () => {
+    const awaiting = Array.from({ length: MEDIA_ATTENTION_LIST_LIMIT + 10 }, (_, index) => ({
+      sourceId: `source-awaiting-${index}`,
+      sha256: String(index).padStart(64, '0'),
+    }));
+    const server = createFakeImportServer({ awaitingAttachment: awaiting });
+    const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
+    expect(report.awaitingAttachment).toEqual(awaiting);
   });
 
   it('counts and lists the sources whose full text still waits for its attachment', async () => {

@@ -12,6 +12,7 @@ import {
   KEYFRAME_MAX_COUNT,
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
+  PDF_MAX_PAGES,
   PDF_RENDER_DPI,
   SPEECH_CHUNK_SECONDS,
   STREAM_PROBE_ENTRY,
@@ -96,6 +97,10 @@ function scriptedRunner({
     }
     return { status, output, errorOutput };
   };
+}
+
+function pdfAnswerOf({ files }: { files: string[] }): (invocation: Invocation) => Answer {
+  return ({ program }) => (program === MediaTool.Pdfinfo ? { output: `Pages: ${files.length}\n` } : { files });
 }
 
 function isProbe({ invocation, entry }: { invocation: Invocation; entry: string }): boolean {
@@ -311,7 +316,7 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({
       run: scriptedRunner({
         invocations,
-        answer: () => ({ files: PAGE_FILES }),
+        answer: pdfAnswerOf({ files: PAGE_FILES }),
       }),
     });
     const renditions = await preparer({ ...file, directory: await directoryOf() });
@@ -325,7 +330,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparer = preparerOf({
-      run: scriptedRunner({ invocations, answer: () => ({ files: PAGE_FILES }) }),
+      run: scriptedRunner({ invocations, answer: pdfAnswerOf({ files: PAGE_FILES }) }),
     });
     const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(renditions).toHaveLength(PAGE_FILES.length);
@@ -334,10 +339,23 @@ describe('the shell media preparer', () => {
 
   it('refuses a PDF that renders no page, naming the media and why', async () => {
     const file = await fileOf({ name: 'empty.pdf', mime: MediaMime.Pdf });
-    const preparer = preparerOf({ run: scriptedRunner({ invocations: [], answer: () => ({ files: [] }) }) });
+    const preparer = preparerOf({ run: scriptedRunner({ invocations: [], answer: pdfAnswerOf({ files: [] }) }) });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
       `${MediaTool.Pdftoppm} failed on media ${file.label}: no pages rendered`,
     );
+  });
+
+  it('refuses a PDF over the page limit before rendering it, naming its page count and the limit', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
+    const invocations: Invocation[] = [];
+    const pageCount = PDF_MAX_PAGES + 1;
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations, answer: () => ({ output: `Pages: ${pageCount}\n` }) }),
+    });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      `${MediaTool.Pdfinfo} failed on media ${file.label}: PDF has ${pageCount} pages, more than the ${PDF_MAX_PAGES} this service renders`,
+    );
+    expect(invocations.map(({ program }) => program)).not.toContain(MediaTool.Pdftoppm);
   });
 
   it('keeps the last lines of the error output of a failed tool, and no path in them', async () => {

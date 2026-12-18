@@ -226,6 +226,31 @@ async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: str
   });
 }
 
+async function failedItemsOf({ owner, token, count }: { owner: TestOwner; token: string; count: number }): Promise<string[]> {
+  return Array.from({ length: count }, (_, index) => index).reduce<Promise<string[]>>(async (previous, index) => {
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(`page item ${index}`) });
+    return [...(await previous), await importWithMedia({ token, externalReference: `page-${index}`, media: [sha] })];
+  }, Promise.resolve([]));
+}
+
+async function statusItemsOf({ token, offset }: { token: string; offset: number }): Promise<Row[]> {
+  const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset } })) as { items: Row[] };
+  return content.items;
+}
+
+async function awaitingPageOf({
+  token,
+  awaitingOffset,
+}: {
+  token: string;
+  awaitingOffset: number;
+}): Promise<{ awaitingAttachment: Row[]; awaitingAttachmentTotal: number }> {
+  return toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0, awaitingOffset } })) as {
+    awaitingAttachment: Row[];
+    awaitingAttachmentTotal: number;
+  };
+}
+
 async function extractionStatus({
   token,
 }: {
@@ -375,7 +400,7 @@ describe('media text extraction', () => {
     expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
   });
 
-  it('lists only a pointer whose sha256 is well formed, at most the attention limit', async () => {
+  it('lists only a pointer whose sha256 is well formed, and pages every well formed pointer rather than cutting them', async () => {
     const { token } = await setupOwner();
     const forgedText = `${OVERSIZED_TEXT_POINTER_PREFIX}${'z'.repeat(MEDIA_SHA256_LENGTH)}`;
     await callTool({
@@ -395,7 +420,11 @@ describe('media text extraction', () => {
     for (const batch of [pointers.slice(0, IMPORT_BATCH_MAX_ITEMS), pointers.slice(IMPORT_BATCH_MAX_ITEMS)]) {
       await callTool({ token, name: Tool.ImportSources, args: { items: batch } });
     }
-    expect((await extractionStatus({ token })).awaitingAttachment).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
+    const firstPage = await awaitingPageOf({ token, awaitingOffset: 0 });
+    const secondPage = await awaitingPageOf({ token, awaitingOffset: MEDIA_ATTENTION_LIST_LIMIT });
+    expect(firstPage.awaitingAttachmentTotal).toBe(pointers.length);
+    expect(firstPage.awaitingAttachment).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
+    expect(secondPage.awaitingAttachment).toHaveLength(1);
   });
 
   it('shows the extracted text in read_source with the origin media label', async () => {
@@ -878,13 +907,26 @@ describe('held extracted text in an open box', () => {
     expect(content.items).toEqual([expect.objectContaining({ sourceId })]);
   });
 
+  it('keeps the paged items in their key order, so a retry that touches an item does not shift the next page', async () => {
+    const { owner, token } = await setupOwner();
+    const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
+    await failedItemsOf({ owner, token, count: pageCount });
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+    const firstPage = (await statusItemsOf({ token, offset: 0 })).map((item) => item.sourceId);
+    const [nextPageItem] = await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT });
+    await withBrain({
+      owner,
+      work: (database) =>
+        database.run({ sql: 'UPDATE media_jobs SET updated_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, nextPageItem?.sourceId] }),
+    });
+    const secondPage = (await statusItemsOf({ token, offset: MEDIA_ATTENTION_LIST_LIMIT })).map((item) => item.sourceId);
+    expect(secondPage.filter((sourceId) => firstPage.includes(sourceId))).toEqual([]);
+  });
+
   it('pages through every failed item and counts them all, so no item is silently cut at the page size', async () => {
     const { owner, token } = await setupOwner();
     const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
-    const sourceIds = await Array.from({ length: pageCount }, (_, index) => index).reduce<Promise<string[]>>(async (previous, index) => {
-      const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(`page item ${index}`) });
-      return [...(await previous), await importWithMedia({ token, externalReference: `page-${index}`, media: [sha] })];
-    }, Promise.resolve([]));
+    const sourceIds = await failedItemsOf({ owner, token, count: pageCount });
     await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
     const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
       items: Row[];
