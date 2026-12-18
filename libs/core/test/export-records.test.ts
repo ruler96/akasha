@@ -6,6 +6,7 @@ import {
   ExportRecordKind,
   insertEdgeStatement,
   linkIdentityStatement,
+  mediaRenditionStatement,
   registerMediaStatement,
   RelationKind,
   sourceMediaStatements,
@@ -21,6 +22,7 @@ const SMALL_PAGE = 3;
 const WHOLE_EXPORT = 1000;
 const TINY_BUDGET = 1;
 const MEDIA_SHA = 'a'.repeat(64);
+const RENDITION_SHA = 'c'.repeat(64);
 
 let database: NodeSqliteDatabase;
 
@@ -83,6 +85,13 @@ beforeEach(async () => {
       sql: 'INSERT INTO media_jobs (source_id, sha256, status, attempts, last_error, extracted_characters, next_attempt_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       params: ['source-career-Marta Dias', MEDIA_SHA, 'done', 1, null, 42, NOW, NOW],
     },
+    registerMediaStatement({ sha256: RENDITION_SHA, mime: 'image/jpeg', size: 6, at: NOW }),
+    ...sourceMediaStatements({ sourceId: 'source-career-Marta Dias', sha256s: [RENDITION_SHA] }),
+    mediaRenditionStatement({ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }),
+    {
+      sql: "INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at) VALUES (?, 'done', 0, 12, ?, NULL, 'server', ?)",
+      params: [MEDIA_SHA, NOW, NOW],
+    },
   ]);
   await database.run({
     sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
@@ -130,6 +139,7 @@ describe('export pages', () => {
     expect(source).toMatchObject({ originalDate: null, externalReference: null, supersededBy: null });
     expect(records.filter((record) => record.record === ExportRecordKind.SourceMedia)).toEqual([
       { record: ExportRecordKind.SourceMedia, sourceId: 'source-career-Marta Dias', sha256: MEDIA_SHA, mime: 'image/png', size: 12 },
+      { record: ExportRecordKind.SourceMedia, sourceId: 'source-career-Marta Dias', sha256: RENDITION_SHA, mime: 'image/jpeg', size: 6 },
     ]);
     expect(records.filter((record) => record.record === ExportRecordKind.MediaJob)).toEqual([
       {

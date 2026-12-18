@@ -15,6 +15,8 @@ export enum ExportRecordKind {
   Commitment = 'commitment',
   SourceMedia = 'source_media',
   MediaJob = 'media_job',
+  MediaPreparation = 'media_preparation',
+  MediaRendition = 'media_rendition',
 }
 
 export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
@@ -102,6 +104,17 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     from: 'media_jobs t',
     columns: `t.source_id AS sourceId, t.sha256 AS sha256, t.status AS status, t.attempts AS attempts, t.last_error AS lastError,
       t.extracted_characters AS extractedCharacters, t.next_attempt_at AS nextAttemptAt, t.updated_at AS updatedAt`,
+  },
+  [ExportRecordKind.MediaPreparation]: {
+    table: 'media_preparations',
+    from: 'media_preparations t',
+    columns: `t.original_sha256 AS originalSha256, t.status AS status, t.attempts AS attempts, t.uploaded_bytes AS uploadedBytes,
+      t.next_attempt_at AS nextAttemptAt, t.last_error AS lastError, t.rendered_by AS renderedBy, t.updated_at AS updatedAt`,
+  },
+  [ExportRecordKind.MediaRendition]: {
+    table: 'media_renditions',
+    from: 'media_renditions t',
+    columns: 't.original_sha256 AS originalSha256, t.rendition_sha256 AS renditionSha256',
   },
 };
 

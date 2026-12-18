@@ -3,6 +3,7 @@ import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind } from './export-records';
 import { MediaJobStatus } from './media-extraction';
+import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
 import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
 import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus } from './graph-enums';
 
@@ -136,6 +137,24 @@ const restoreSourceMediaSchema = z.strictObject({
   size: z.number().int().nonnegative(),
 });
 
+const restoreMediaPreparationSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.MediaPreparation),
+  originalSha256: mediaSha256Schema,
+  status: z.enum(MediaPreparationStatus),
+  attempts: z.number().int().nonnegative(),
+  uploadedBytes: z.number().int().nonnegative(),
+  nextAttemptAt: z.string(),
+  lastError: nullableText,
+  renderedBy: z.enum(MediaRenderer),
+  updatedAt: z.string(),
+});
+
+const restoreMediaRenditionSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.MediaRendition),
+  originalSha256: mediaSha256Schema,
+  renditionSha256: mediaSha256Schema,
+});
+
 const restoreMediaJobSchema = z.strictObject({
   record: z.literal(ExportRecordKind.MediaJob),
   sourceId: z.string().min(1),
@@ -160,6 +179,8 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreCommitmentSchema,
   restoreSourceMediaSchema,
   restoreMediaJobSchema,
+  restoreMediaPreparationSchema,
+  restoreMediaRenditionSchema,
 ]);
 
 export type RestoreRecord = z.infer<typeof restoreRecordSchema>;

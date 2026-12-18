@@ -21,6 +21,8 @@ const RESTORE_ORDER = [
   ExportRecordKind.Commitment,
   ExportRecordKind.SourceMedia,
   ExportRecordKind.MediaJob,
+  ExportRecordKind.MediaPreparation,
+  ExportRecordKind.MediaRendition,
 ];
 const MAPPED_ID_SQL = '(SELECT new_id FROM restore_map WHERE kind = ? AND old_id = ?)';
 const MAP_ID_FROM_LAST_INSERT_SQL = 'INSERT INTO restore_map (kind, old_id, new_id) VALUES (?, ?, last_insert_rowid())';
@@ -310,6 +312,41 @@ function mediaJobStatements({ record }: { record: Extract<RestoreRecord, { recor
   ];
 }
 
+function mediaPreparationStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.MediaPreparation }>;
+}): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'media_preparations',
+      values: {
+        original_sha256: record.originalSha256,
+        status: record.status,
+        attempts: record.attempts,
+        uploaded_bytes: record.uploadedBytes,
+        next_attempt_at: record.nextAttemptAt,
+        last_error: record.lastError,
+        rendered_by: record.renderedBy,
+        updated_at: record.updatedAt,
+      },
+    }),
+  ];
+}
+
+function mediaRenditionStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.MediaRendition }>;
+}): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'media_renditions',
+      values: { original_sha256: record.originalSha256, rendition_sha256: record.renditionSha256 },
+    }),
+  ];
+}
+
 function statementsOf({ record, at }: { record: RestoreRecord; at: string }): SqlStatement[] {
   if (record.record === ExportRecordKind.Box) return boxStatements({ record });
   if (record.record === ExportRecordKind.Source) return sourceStatements({ record });
@@ -321,6 +358,8 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.Edge) return edgeStatements({ record });
   if (record.record === ExportRecordKind.Commitment) return commitmentStatements({ record });
   if (record.record === ExportRecordKind.MediaJob) return mediaJobStatements({ record });
+  if (record.record === ExportRecordKind.MediaPreparation) return mediaPreparationStatements({ record });
+  if (record.record === ExportRecordKind.MediaRendition) return mediaRenditionStatements({ record });
   return restoredMediaStatements({ record, at });
 }
 
@@ -340,7 +379,9 @@ function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[]
   if (
     record.record === ExportRecordKind.Box ||
     record.record === ExportRecordKind.SourceMedia ||
-    record.record === ExportRecordKind.MediaJob
+    record.record === ExportRecordKind.MediaJob ||
+    record.record === ExportRecordKind.MediaPreparation ||
+    record.record === ExportRecordKind.MediaRendition
   )
     return [];
   if (record.record === ExportRecordKind.IdentityLink) return entityReferences({ ids: [record.entityAId, record.entityBId] });
