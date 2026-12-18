@@ -32,7 +32,8 @@ export async function mediaHoldOf({
     (row) => row.sha256 === item.sha256,
   );
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: item.sourceId }));
-  if (held === undefined || current === null || held.heldText === null) throw new Error(MEDIA_HOLD_MISSING_MESSAGE);
+  if (held === undefined || current === null) throw new Error(MEDIA_HOLD_MISSING_MESSAGE);
+  if (held.heldText === null) return null;
   const floor = heldFloorOf({ current, extracted: held.heldText });
   const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
   const fitting = fittingBoxOf({ domain: current.domain, sensitivity: floor, boxes });

@@ -1381,6 +1381,17 @@ describe('splitting oversized text into linked parts', () => {
     expect(await partsOfSourceOf({ owner, sourceId })).toEqual([]);
   });
 
+  it('lists a held split text by its reason, since no single extracted text is stored for it', async () => {
+    const { owner, token } = await setupOwner();
+    const lines = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`);
+    const text = [...lines, PSYCHIATRIST_LINE, ...lines].join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'held-split-listed', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Held });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as { items: Row[] };
+    expect(content.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Held, hold: null })]);
+  });
+
   it('splits a 30 MB text across slices, and a slice that is interrupted resumes from its last part', async () => {
     const { owner, token } = await setupOwner();
     const text = Array.from({ length: LARGE_LINE_COUNT }, (_, index) => `${index} ${LARGE_LINE}`).join('\n');
