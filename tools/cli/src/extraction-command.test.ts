@@ -1,6 +1,6 @@
-import { MediaJobStatus } from '@akasha/core';
+import { MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { extractionReportLines, runExtractionStatus } from './extraction-command';
+import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
 import { SERVER_URL, TOKEN } from './fake-server';
 
@@ -53,5 +53,12 @@ describe('akasha extraction', () => {
     expect(extractionReportLines({ report })).toEqual([
       'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
     ]);
+  });
+
+  it('asks the server to re-run the failed jobs and says how many it queued', async () => {
+    const server = createFakeImportServer({ extractionItems: EXTRACTION_ITEMS });
+    const report = await runExtractionRetryFailed({ session: SESSION, fetcher: server.fetcher });
+    expect(report).toEqual({ retried: 1 });
+    expect(server.calls.filter((call) => call.name === Tool.ExtractionRetryFailed)).toHaveLength(1);
   });
 });

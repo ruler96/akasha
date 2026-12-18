@@ -12,6 +12,7 @@ export const START_BODY_MAX_BYTES = 1024;
 export enum Route {
   Input = '/input',
   Start = '/start',
+  Tiles = '/tiles',
   Status = '/status',
   Root = '/',
 }
@@ -28,6 +29,7 @@ export enum HttpStatus {
   Accepted = 202,
   BadRequest = 400,
   NotFound = 404,
+  UnprocessableEntity = 422,
   MethodNotAllowed = 405,
   Conflict = 409,
 }

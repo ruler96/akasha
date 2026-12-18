@@ -1,5 +1,9 @@
 import {
+  backoffMillisecondsOf,
   IMPORT_BATCH_MAX_ITEMS,
+  MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
+  MEDIA_VISION_TILE_COUNT,
+  VisionTruncatedError,
   MEDIA_ATTENTION_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
   OVERSIZED_TEXT_POINTER_PREFIX,
@@ -34,7 +38,7 @@ import {
 } from '@akasha/core';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { queryBrain, withBrain } from './brain';
 import { callTool, listTools, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { callToolWithGrant } from './grant-client';
@@ -42,7 +46,9 @@ import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
 import { classifyAiError } from '../src/media-extractors';
+import { MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import type { MediaVerifier } from '../src/media-extraction-runner';
+import type { MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
@@ -181,8 +187,16 @@ async function importWithMedia({
   return result.sourceId;
 }
 
-function runSlice({ owner, extractor }: { owner: TestOwner; extractor: MediaTextExtractor }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port: null }));
+function runSlice({
+  owner,
+  extractor,
+  port = null,
+}: {
+  owner: TestOwner;
+  extractor: MediaTextExtractor;
+  port?: MediaPreparationPort | null;
+}): Promise<string | null> {
+  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port }));
 }
 
 async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row> {
@@ -982,11 +996,130 @@ describe('injection flags of extracted text', () => {
   });
 });
 
+const DENSE_PAGE = 'dense page transcription';
+const DENSE_BANDS = ['Linha 01\nLinha 02\nLinha 03', 'Linha 03\nLinha 04\nLinha 05', 'Linha 05\nLinha 06'];
+const DENSE_JOINED = 'Linha 01\nLinha 02\nLinha 03\nLinha 04\nLinha 05\nLinha 06';
+const BAND_NAME_PREFIX = 'band-';
+
+function textOfBytes({ bytes }: { bytes: ArrayBuffer }): string {
+  return new TextDecoder().decode(bytes);
+}
+
+function denseExtractor(): { extractor: MediaTextExtractor; calls: ExtractionInput[] } {
+  const calls: ExtractionInput[] = [];
+  return {
+    calls,
+    extractor: {
+      async extract(input: ExtractionInput): Promise<ExtractedText> {
+        calls.push(input);
+        const text = textOfBytes({ bytes: input.bytes });
+        if (text === DENSE_PAGE) throw new VisionTruncatedError(MEDIA_VISION_TRUNCATED_MESSAGE);
+        return { outcome: ExtractionOutcome.Text, text };
+      },
+    },
+  };
+}
+
+function tilingPortOf({ bands }: { bands: string[] }): { port: MediaPreparationPort; tileCalls: { bandCount: number }[] } {
+  const tileCalls: { bandCount: number }[] = [];
+  const port: MediaPreparationPort = {
+    upload: async () => ({ receivedBytes: 0 }),
+    start: async () => {},
+    status: async () => null,
+    download: async ({ name }) => new TextEncoder().encode(bands[Number(name.slice(BAND_NAME_PREFIX.length))]).buffer,
+    cleanup: async () => {},
+    tile: async ({ bandCount }) => {
+      tileCalls.push({ bandCount });
+      return bands.map((_, index) => ({ name: `${BAND_NAME_PREFIX}${index}`, mime: 'image/png', size: 1 }));
+    },
+  };
+  return { port, tileCalls };
+}
+
+describe('dense images are read in bands', () => {
+  it('tiles an image whose answer is cut at the limit, reads each band in order and indexes the joined text', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(DENSE_PAGE) });
+    const sourceId = await importWithMedia({ token, externalReference: 'dense', media: [sha] });
+    const { port, tileCalls } = tilingPortOf({ bands: DENSE_BANDS });
+    const { extractor, calls } = denseExtractor();
+    await runSlice({ owner, extractor, port });
+    expect(tileCalls).toEqual([{ bandCount: MEDIA_VISION_TILE_COUNT }]);
+    expect(calls.map((call) => textOfBytes({ bytes: call.bytes }))).toEqual([DENSE_PAGE, ...DENSE_BANDS]);
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Done,
+      attempts: 1,
+      extractedCharacters: DENSE_JOINED.length,
+    });
+    const found = sourcesOf({ content: toolContent(await callTool({ token, name: Tool.Search, args: { terms: ['linha'] } })) });
+    expect(found.map((source) => source.sourceId)).toContain(sourceId);
+  });
+
+  it('fails the job at once with the cut reason when there is no container to tile the image', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(DENSE_PAGE) });
+    const sourceId = await importWithMedia({ token, externalReference: 'dense-no-container', media: [sha] });
+    await runSlice({ owner, extractor: denseExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Failed,
+      attempts: 1,
+      lastError: MEDIA_VISION_TRUNCATED_MESSAGE,
+    });
+  });
+});
+
+describe('retrying failed media jobs', () => {
+  it('moves the failed jobs back to pending with no attempts and finishes them through the same runner', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print retry') });
+    const sourceId = await importWithMedia({ token, externalReference: 'retry', media: [sha] });
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed });
+    const retried = toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }));
+    expect(retried).toEqual({ retried: 1 });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: null });
+    const { extractor } = echoExtractor();
+    await runSlice({ owner, extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 1 });
+  });
+
+  it('retries nothing and leaves done jobs alone when no job failed', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('ok') });
+    const sourceId = await importWithMedia({ token, externalReference: 'done-already', media: [sha] });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 0 });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 1 });
+  });
+});
+
+describe('transient retry jitter', () => {
+  it('adds jitter to the transient backoff so the retries of one outage do not wake together', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print jitter') });
+    const sourceId = await importWithMedia({ token, externalReference: 'jitter', media: [sha] });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(1);
+    const before = Date.now();
+    await runSlice({ owner, extractor: failingExtractor({ error: new TransientExtractionError('8005: Internal server error') }) });
+    random.mockRestore();
+    const waiting = await jobOf({ owner, sourceId });
+    expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1, lastError: '8005: Internal server error' });
+    const delayMilliseconds = Date.parse(String(waiting.nextAttemptAt)) - before;
+    expect(delayMilliseconds).toBeGreaterThanOrEqual(backoffMillisecondsOf({ attempts: 1 }) + MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
+  });
+});
+
 describe('classifyAiError', () => {
   it('classifies a daily allocation error as quota and a rate limit as transient', () => {
     expect(classifyAiError({ error: new Error('4006: you have used up your daily free allocation') })).toBeInstanceOf(QuotaExhaustedError);
     const rateLimited = classifyAiError({ error: new Error('429 rate limit exceeded') });
     expect(rateLimited).toBeInstanceOf(TransientExtractionError);
     expect(rateLimited).not.toBeInstanceOf(QuotaExhaustedError);
+  });
+
+  it('keeps the provider code of an internal server error and classifies it as transient', () => {
+    const internal = classifyAiError({ error: new Error('8005: Internal server error') });
+    expect(internal).toBeInstanceOf(TransientExtractionError);
+    expect(internal.message).toBe('8005: Internal server error');
   });
 });

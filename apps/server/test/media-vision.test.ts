@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ExtractionOutcome, MediaKind, TransientExtractionError } from '@akasha/core';
+import { ExtractionOutcome, MediaKind, VisionTruncatedError } from '@akasha/core';
 import { MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
@@ -80,22 +80,22 @@ describe('workers ai vision extraction', () => {
     expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
-  it('retries as transient when reasoning used the whole budget and the answer is empty', async () => {
+  it('reports a cut answer as truncated when reasoning used the whole budget and the answer is empty', async () => {
     const { ai } = visionAiReturning({ response: TRUNCATED_BY_REASONING });
-    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(TransientExtractionError);
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
-  it('retries as transient when the answer is cut at the limit with a null content', async () => {
+  it('reports a cut answer as truncated when the answer is cut at the limit with a null content', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Length } }),
     });
-    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(TransientExtractionError);
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
-  it('retries as transient when the answer is cut at the limit even with text, so no partial transcript is kept', async () => {
+  it('reports a cut answer as truncated even with text, so no partial transcript is kept', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Length } }),
     });
-    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(TransientExtractionError);
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 });

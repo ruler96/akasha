@@ -42,6 +42,12 @@ export interface MediaTextExtractor {
 
 export class TransientExtractionError extends Error {}
 
+export class VisionTruncatedError extends Error {}
+
+export type TileBand = { bytes: ArrayBuffer; mime: string };
+
+export type MediaTiler = (input: ExtractionInput) => Promise<TileBand[]>;
+
 export class QuotaExhaustedError extends Error {}
 
 export function nextUtcMidnightOf({ at }: { at: Date }): Date {

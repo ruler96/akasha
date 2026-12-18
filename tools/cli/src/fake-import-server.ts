@@ -186,6 +186,9 @@ export function createFakeImportServer({
       );
       return answer({ payload: { counts, items: extractionItems, awaitingAttachment, preparesMedia } });
     }
+    if (name === Tool.ExtractionRetryFailed) {
+      return answer({ payload: { retried: extractionItems.filter((item) => item.status === MediaJobStatus.Failed).length } });
+    }
     if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
     if (name === Tool.CreateBox) {
       boxes.set(String(toolArguments.slug), toolArguments);
