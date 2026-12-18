@@ -32,6 +32,7 @@ export const SLUG_MAX_LENGTH = 60;
 export const ISO_DATE_LENGTH = 10;
 export const TEMPORARY_DIRECTORY_PREFIX = '.akasha-export-';
 export const PARTIAL_EXPORT_SUFFIX = '.partial.jsonl';
+export const PARTIAL_REPAIR_SUFFIX = '.repair';
 export const PARTIAL_EXPORT_UNREADABLE_MESSAGE =
   'Partial export is unreadable: delete it, or run the export without --resume to start over';
 export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';

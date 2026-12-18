@@ -41,6 +41,9 @@ Durable Object SQLite cannot hold a transaction open across requests, so the ser
 - A 218k-record export is about 225 calls instead of about 2,200.
 - Partial files hold the owner's records in plain text for as long as they exist. They are mode `600`, in the directory beside the destination, and are removed on success.
 - Deleting records while an export runs fails the count check. The owner runs it again; the partial file is gone by then.
+- SQLite reuses the `rowid` of the newest row once that row is deleted. If the owner deletes it and writes a new row while an export runs, the new row takes the old `rowid`, is exported, and the counts still match. Deletes during an export are rare; the snapshot is exact for inserts and updates only.
+- A partial file belongs to the run that wrote it and is not bound to a server, token or brain; `--resume` trusts the file the owner names. It is opened without following links, and a torn last line is repaired by a rename, so a crash cannot lose the pages already written.
+- A failure after the last page is received (writing the folder, a media download) removes the partial file. The records are already in the folder, and a re-run fetches them again.
 
 ## Evidence
 
