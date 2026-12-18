@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Command, VERIFY_USAGE } from './constants';
-import { createFakeVerifyServer } from './fake-verify-server';
+import { MILLISECONDS_PER_SECOND } from './auth-constants';
+import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
+import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from './fake-verify-server';
 import { withRateLimitRetry } from './retry-fetcher';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 
@@ -108,5 +109,46 @@ describe('runVerify', () => {
     });
     expect(report).toMatchObject({ pages: 1, verified: 2 });
     expect(pauses).toHaveLength(2);
+  });
+  it('waits out a rate limit the server reports in the tool result and resumes at the same cursor', async () => {
+    const server = createFakeVerifyServer({
+      pages: [
+        { sources: 20, nextCursor: 'cursor-1' },
+        { sources: 5, nextCursor: null },
+      ],
+      refusedCalls: [2],
+    });
+    const pauses: number[] = [];
+    const report = await runVerify({
+      session: SESSION,
+      fetcher: server.fetcher,
+      boxSlug: 'work-vault',
+      dryRun: false,
+      includeUnrecorded: false,
+      progress: () => undefined,
+      pause: async ({ milliseconds }) => {
+        pauses.push(milliseconds);
+      },
+    });
+    expect(report).toMatchObject({ pages: 2, sources: 25, verified: 25 });
+    expect(server.requests.map((request) => request.cursor)).toEqual([null, 'cursor-1', 'cursor-1']);
+    expect(pauses).toEqual([RATE_LIMIT_RETRY_SECONDS * MILLISECONDS_PER_SECOND]);
+  });
+
+  it('gives up after a bounded number of rate-limit waits', async () => {
+    const refusedCalls = Array.from({ length: VERIFY_RATE_LIMIT_MAX_WAITS + 2 }, (_, index) => index + 1);
+    const server = createFakeVerifyServer({ pages: [{ sources: 1, nextCursor: null }], refusedCalls });
+    await expect(
+      runVerify({
+        session: SESSION,
+        fetcher: server.fetcher,
+        boxSlug: 'work-vault',
+        dryRun: false,
+        includeUnrecorded: false,
+        progress: () => undefined,
+        pause: async () => undefined,
+      }),
+    ).rejects.toThrow('rate limit reached');
+    expect(server.requests).toHaveLength(VERIFY_RATE_LIMIT_MAX_WAITS + 1);
   });
 });

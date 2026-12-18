@@ -8,19 +8,26 @@ type FakePage = { sources: number; nextCursor: string | null };
 
 const TOO_MANY_REQUESTS = 429;
 const COST_PER_SOURCE_USD = 0.001;
+export const RATE_LIMIT_RETRY_SECONDS = 2;
+export const RATE_LIMIT_TEXT_PREFIX = 'Verification rate limit reached; try again in ';
+export const RATE_LIMIT_TEXT_SUFFIX = ' seconds';
 
 export function createFakeVerifyServer({
   pages,
   rateLimitedCalls = 0,
+  refusedCalls = [],
 }: {
   pages: FakePage[];
   rateLimitedCalls?: number;
+  refusedCalls?: number[];
 }): FakeVerifyServer {
   let answered = 0;
+  let calls = 0;
   const requests: FakeVerifyRequest[] = [];
   const fetcher: Fetcher = async (_input, init) => {
     answered += 1;
     if (answered <= rateLimitedCalls) return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: { 'retry-after': '1' } });
+    calls += 1;
     const { params } = JSON.parse(String(init?.body)) as { params: { arguments: Record<string, unknown> } };
     const { boxSlug, dryRun, includeUnrecorded, cursor, maxSources } = params.arguments;
     requests.push({
@@ -30,6 +37,13 @@ export function createFakeVerifyServer({
       cursor: typeof cursor === 'string' ? cursor : null,
       maxSources: Number(maxSources),
     });
+    if (refusedCalls.includes(calls)) {
+      return Response.json({
+        jsonrpc: '2.0',
+        id: 1,
+        result: { isError: true, content: [{ type: 'text', text: `${RATE_LIMIT_TEXT_PREFIX}${RATE_LIMIT_RETRY_SECONDS}${RATE_LIMIT_TEXT_SUFFIX}` }] },
+      });
+    }
     const page = pages[requests.length - 1];
     if (page === undefined) throw new Error('No page left in the fake server');
     const isDryRun = dryRun === true;
