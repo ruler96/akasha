@@ -88,6 +88,13 @@ async function queryVectorOf({
   return vector;
 }
 
+function unembeddedSourceExistsStatement(): SqlStatement {
+  return {
+    sql: 'SELECT 1 AS found FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id) LIMIT 1',
+    params: [],
+  };
+}
+
 function unembeddedSourcesStatement({ limit }: { limit: number }): SqlStatement {
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId
@@ -321,6 +328,11 @@ function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): n
   const vector = vectors[index];
   if (vector === undefined) throw new Error('Embedder answered fewer vectors than texts');
   return vector;
+}
+
+export async function hasUnembeddedSources({ database }: { database: SqlDatabase }): Promise<boolean> {
+  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement());
+  return row !== null;
 }
 
 export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {

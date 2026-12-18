@@ -18,6 +18,7 @@ import {
   SOURCE_PAGE_MAX_CHARACTERS,
   subtractDays,
   tokenize,
+  hasUnembeddedSources,
   searchRateLimitMessage,
   Tool,
   UNBOUNDED_DATE,
@@ -72,7 +73,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         embedder: context.embedder,
         cache: context.vectorCache,
       });
-      await context.scheduleSourceVectors();
+      if (await hasUnembeddedSources({ database })) await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
       const { timings, ...outcomeWithoutTimings } = outcome;
