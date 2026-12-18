@@ -192,16 +192,24 @@ async function importWithMedia({
   return result.sourceId;
 }
 
+const CLEAN_DECISION: JevDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
+
+async function cleanVerifier(): Promise<JevDecision | null> {
+  return CLEAN_DECISION;
+}
+
 function runSlice({
   owner,
   extractor,
   port = null,
+  verify = cleanVerifier,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
   port?: MediaPreparationPort | null;
+  verify?: MediaVerifier;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port }));
+  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port, verify }));
 }
 
 async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row> {
@@ -1289,6 +1297,7 @@ describe('media bytes are read by what they are, not by the declared mime', () =
 });
 
 const TEN_MEGABYTES = 10 * 1024 * 1024;
+const MEDIA_PART_VERIFICATION_REASON = 'Jev verification of a text part is unavailable';
 const SPLIT_LINE_COUNT = 600;
 const SPLIT_LINE = 'linha de teste para dividir o texto grande '.repeat(25);
 const LARGE_LINE_COUNT = 30_000;
@@ -1309,7 +1318,17 @@ async function partsOfSourceOf({ owner, sourceId }: { owner: TestOwner; sourceId
   });
 }
 
-async function runUntilDone({ owner, sourceId, status }: { owner: TestOwner; sourceId: string; status: MediaJobStatus }): Promise<void> {
+async function runUntilDone({
+  owner,
+  sourceId,
+  status,
+  verify = cleanVerifier,
+}: {
+  owner: TestOwner;
+  sourceId: string;
+  status: MediaJobStatus;
+  verify?: MediaVerifier;
+}): Promise<void> {
   const { extractor } = echoExtractor();
   const steps = Array.from({ length: 200 }, (_, index) => index);
   await steps.reduce(async (previous, step) => {
@@ -1317,7 +1336,7 @@ async function runUntilDone({ owner, sourceId, status }: { owner: TestOwner; sou
     const job = await jobOf({ owner, sourceId });
     if (job.status === status || step === steps.length - 1) return;
     await makeDueNow({ owner, sourceId });
-    await runSlice({ owner, extractor });
+    await runSlice({ owner, extractor, verify });
   }, Promise.resolve());
   expect(await jobOf({ owner, sourceId })).toMatchObject({ status });
 }
@@ -1378,6 +1397,37 @@ describe('splitting oversized text into linked parts', () => {
     expect(parts.length).toBe(partsOfTextOf({ text }).length);
     expect(parts.map(({ partIndex }) => partIndex)).toEqual(parts.map((_, index) => index + 1));
   }, 600_000);
+
+  it('runs Jev on every part and records a verification for each', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-parts', media: [sha] });
+    const calls: string[] = [];
+    await runUntilDone({
+      owner,
+      sourceId,
+      status: MediaJobStatus.Done,
+      verify: async ({ text: part }) => {
+        calls.push(part);
+        return CLEAN_DECISION;
+      },
+    });
+    const parts = await partsOfSourceOf({ owner, sourceId });
+    expect(calls).toHaveLength(parts.length);
+    const verified = await queryBrain({ owner, sql: 'SELECT source_id AS sourceId FROM source_verification', params: [] });
+    expect(verified.map(({ sourceId: id }) => id).sort()).toEqual(parts.map(({ id }) => id).sort());
+  });
+
+  it('fails the job and writes no part when Jev gives no decision for a part', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-missing', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Failed, verify: async () => null });
+    expect(await partsOfSourceOf({ owner, sourceId })).toEqual([]);
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ lastError: MEDIA_PART_VERIFICATION_REASON });
+  });
 
   it('retries a too large text that now fits under the ceiling', async () => {
     const { owner, token } = await setupOwner();
