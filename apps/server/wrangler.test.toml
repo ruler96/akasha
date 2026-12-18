@@ -32,7 +32,7 @@ class_name = "BrainStore"
 
 [[durable_objects.bindings]]
 name = "MEDIA_PREPARER"
-class_name = "MediaPreparationContainer"
+class_name = "MediaPreparationDurableContainer"
 
 [[migrations]]
 tag = "v1"
@@ -42,11 +42,16 @@ new_sqlite_classes = ["BrainStore"]
 tag = "v2"
 new_sqlite_classes = ["MediaPreparationContainer"]
 
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["MediaPreparationDurableContainer"]
+
 [[containers]]
-class_name = "MediaPreparationContainer"
-image = "../media-container/Dockerfile"
-instance_type = "standard-1"
-max_instances = 10
+class_name = "MediaPreparationDurableContainer"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "../media-container/Dockerfile"
 
 [[ratelimits]]
 name = "INVITE_LIMITER"

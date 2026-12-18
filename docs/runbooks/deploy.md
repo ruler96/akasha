@@ -85,3 +85,21 @@ Only for an owner who asked to be removed. Deleting does not erase copies Cloudf
 6. Check the run finished: the same command again. Expected: `owner_not_found`. Then `wrangler kv key list --binding OAUTH_KV --remote --env production --prefix "grant:<ownerId>:"` and the same with `--prefix "token:<ownerId>:"` each return `[]`, and `wrangler d1 execute DIRECTORY --remote --env production --command "SELECT COUNT(*) AS runs FROM owner_deletions WHERE owner_id = '<ownerId>' AND finished_at IS NOT NULL"` returns at least `1`.
    If it fails: a key left after the owner row is inert, because every call needs the owner row, and it expires on its own TTL. Note the key and delete it with `wrangler kv key delete --binding OAUTH_KV --remote --env production "<key>"`.
 7. Clear the shell: `unset AKASHA_OPERATOR_TOKEN`.
+
+## Move the media container to the Durable Object scheduling policy
+
+The media container runs on its own Container application. [ADR 0024](../adr/0024-media-container-moves-to-the-durable-object-scheduling-policy.md) moves it to a replacement application; the deploy is the cut-over, and there is no data to copy.
+
+1. Deploy as in the deploy steps above. The `MEDIA_PREPARER` binding now points to `MediaPreparationDurableContainer`.
+   Expected: the output has no `DEPRECATED: Legacy container scheduling` warning, and the container lists `MediaPreparationDurableContainer` with the `durable_object` policy.
+   If it fails: a deploy error naming the container application means the replacement name clashes; run `wrangler containers list` and remove only a stale replacement. Nothing is half-deployed: the previous version keeps serving.
+2. Check one preparation: upload a video from a client, then wait for `extraction_status` to report the original rendered. A preparation that was in flight during the deploy finishes after one retry.
+   Expected: the original reaches `rendered` in a few minutes.
+   If it fails: a preparation stuck `running` means the replacement container cannot start; read the Worker logs for `Media preparation container` and the instance size.
+3. Later, in a separate change, delete the old application: find the application of class `MediaPreparationContainer` with `wrangler containers list --env production`, then run `wrangler containers delete <id>`.
+   Expected: the command deletes the application and its instances. Instances also stop by themselves after 15 minutes without requests.
+   If it fails: rerun the command. The application is no longer in the configuration, so no deploy recreates it.
+4. In the same separate change, delete the old class: remove the `MediaPreparationContainer` export from `apps/server/src/media-preparation-container.ts` and its export in `index.ts`, and add a migration `tag = "v4"` with `deleted_classes = ["MediaPreparationContainer"]` to every copy of the migrations in `wrangler.toml` (top level and `env.production`), `wrangler.test.toml` and `e2e/wrangler.toml`.
+   Expected: the drift guard test passes and the deploy shows no warning.
+   If it fails: a deploy that says the class is still in use means step 3 is not done; delete the application first.
+

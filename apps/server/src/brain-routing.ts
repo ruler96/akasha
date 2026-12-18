@@ -7,7 +7,7 @@ import { issuedTokenPartsOf } from './issued-token';
 import { findOwner } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
 import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
-import type { MediaPreparationContainer } from './media-preparation-container';
+import type { MediaPreparationDurableContainer } from './media-preparation-container';
 import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
 
@@ -30,7 +30,7 @@ export function preparationStubOf({
 }: {
   namespace: NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
   instance: PreparationInstance;
-}): DurableObjectStub<MediaPreparationContainer> {
+}): DurableObjectStub<MediaPreparationDurableContainer> {
   return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
 }
 
