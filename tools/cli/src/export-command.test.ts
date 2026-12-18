@@ -8,6 +8,7 @@ import { Command, EnvironmentVariable, ExportFileName } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
+import type { ExportedRecord } from './records';
 import { sessionFromEnvironment } from './session';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
@@ -112,7 +113,7 @@ describe('akasha export', () => {
 
   it('exports the media preparation and rendition kinds the server sends, losslessly', async () => {
     const originalSha256 = 'a'.repeat(64);
-    const preparation = {
+    const preparation: ExportedRecord = {
       record: ExportRecordKind.MediaPreparation,
       originalSha256,
       status: MediaPreparationStatus.Done,
@@ -123,7 +124,7 @@ describe('akasha export', () => {
       renderedBy: MediaRenderer.Server,
       updatedAt: '2026-12-18T09:00:00.000Z',
     };
-    const rendition = { record: ExportRecordKind.MediaRendition, originalSha256, renditionSha256: 'b'.repeat(64) };
+    const rendition: ExportedRecord = { record: ExportRecordKind.MediaRendition, originalSha256, renditionSha256: 'b'.repeat(64) };
     const records = [...FAKE_RECORDS, preparation, rendition];
     const manifest = await runExport({
       session: SESSION,
