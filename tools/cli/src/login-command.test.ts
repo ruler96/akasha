@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
-import { originOfAddress, parseLoginCommandLine, runLogin, runLogout } from './login-command';
+import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
+import { originOfAddress } from './oauth-client';
 
 const HOST = 'akasha.example';
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -76,6 +77,17 @@ describe('login', () => {
       }),
     ).rejects.toThrow('Sign-in timed out');
     expect(keychain.items.size).toBe(0);
+  });
+
+  it('refuses before it opens the browser when the platform has no keychain', async () => {
+    const server = createFakeAuthServer();
+    const { opened, openBrowser } = browserThat({ server });
+    const keychain = { ...createFakeKeychain(), isAvailable: false };
+    await expect(runLogin({ url: ORIGIN, keychain, fetcher: server.fetcher, openBrowser, announce: () => undefined })).rejects.toThrow(
+      'AKASHA_TOKEN',
+    );
+    expect(opened).toEqual([]);
+    expect(server.requests).toEqual([]);
   });
 
   it('refuses a plain http address unless it is loopback', () => {

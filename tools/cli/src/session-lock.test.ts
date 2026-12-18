@@ -1,8 +1,15 @@
 import { access, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { NO_HOME_DIRECTORY_MESSAGE } from './auth-constants';
 import { lockPathInTemporaryDirectory } from './fake-session-lock';
-import { createFileLock } from './session-lock';
+import { createFileLock, createProcessLock } from './session-lock';
+
+vi.mock('node:os', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:os')>();
+  return { ...original, homedir: vi.fn(original.homedir) };
+});
 
 const SHORT_RETRY_MILLISECONDS = 5;
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -164,5 +171,13 @@ describe('session lock', () => {
     const lock = createFileLock({ path, staleMilliseconds: STALE_MILLISECONDS, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
     await expect(lock.run(async () => 'held')).resolves.toBe('held');
     expect(await isPresent({ path: `${path}.takeover` })).toBe(false);
+  });
+
+  it('does not touch the home directory until the lock is used', async () => {
+    vi.mocked(homedir).mockImplementationOnce(() => {
+      throw new Error('uv_os_homedir ENOENT');
+    });
+    const lock = createProcessLock();
+    await expect(lock.run(async () => 'held')).rejects.toThrow(NO_HOME_DIRECTORY_MESSAGE);
   });
 });

@@ -11,3 +11,4 @@ Every runbook step has an expected result and an `If it fails` line. Agents neve
 - [Self-host akasha with an agent](self-host-with-an-agent.md): an agent takes an owner's Cloudflare account from nothing to a live server with the first invite.
 - [Deploy](deploy.md): the routine deploy, its live checks, the rollback, and creating or re-enrolling invites.
 - [Run the end-to-end flows](run-the-end-to-end-flows.md): the throwaway local server, the virtual passkey browser and the real CLI walk every owner-facing flow on synthetic data.
+- [Test the CLI in bare containers](test-the-cli-in-containers.md): the CLI installed in bare Linux, Alpine and Ubuntu images with no Keychain and no media tools, against a fake server, as a pass/fail matrix.

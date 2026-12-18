@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RATE_LIMIT_MAX_DELAY_MILLISECONDS, RATE_LIMIT_MAX_RETRIES } from './constants';
+import { RATE_LIMIT_MAX_DELAY_MILLISECONDS, RATE_LIMIT_MAX_RETRIES, SERVER_ERROR_MAX_RETRIES } from './constants';
 import { createFakeImportServer } from './fake-import-server';
 import type { Fetcher } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
@@ -79,5 +79,33 @@ describe('rate limit retry', () => {
     const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY, timeoutMilliseconds });
     expect(response.status).toBe(200);
     expect(abortedAtCall).toEqual([false, false]);
+  });
+
+  it('retries a server error on an idempotent PUT, such as a media part, with backoff', async () => {
+    let calls = 0;
+    const fetcher: Fetcher = async () => {
+      calls += 1;
+      return calls === 1 ? new Response('boom', { status: 500 }) : new Response('stored', { status: 200 });
+    };
+    const { pauses, pause } = recordedPauses();
+    const response = await withRateLimitRetry({ fetcher, pause, jitter: () => 1 })(ADDRESS, { method: 'PUT', body: 'part' });
+    expect(response.status).toBe(200);
+    expect(pauses).toEqual([2000]);
+  });
+
+  it('does not repeat a server error on a POST, because a tool call is not idempotent by method', async () => {
+    const fetcher: Fetcher = async () => new Response('boom', { status: 500 });
+    const { pauses, pause } = recordedPauses();
+    const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
+    expect(response.status).toBe(500);
+    expect(pauses).toEqual([]);
+  });
+
+  it('gives up on a server error after a bounded number of retries', async () => {
+    const fetcher: Fetcher = async () => new Response('boom', { status: 503 });
+    const { pauses, pause } = recordedPauses();
+    const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'PUT', body: 'part' });
+    expect(response.status).toBe(503);
+    expect(pauses).toHaveLength(SERVER_ERROR_MAX_RETRIES);
   });
 });

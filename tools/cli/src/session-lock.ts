@@ -3,6 +3,7 @@ import { mkdir, open, readFile, rm, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
+  NO_HOME_DIRECTORY_MESSAGE,
   SESSION_LOCK_DIRECTORY,
   SESSION_LOCK_FILE,
   SESSION_LOCK_RETRY_MILLISECONDS,
@@ -140,6 +141,22 @@ export function createFileLock({
   };
 }
 
+function processLockPathOf(): string {
+  return join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE);
+}
+
+function homeDirectoryOf(): string {
+  try {
+    return homedir();
+  } catch {
+    throw new Error(NO_HOME_DIRECTORY_MESSAGE);
+  }
+}
+
 export function createProcessLock(): SessionLock {
-  return createFileLock({ path: join(homedir(), ...SESSION_LOCK_DIRECTORY, SESSION_LOCK_FILE) });
+  return {
+    async run(work) {
+      return createFileLock({ path: processLockPathOf() }).run(work);
+    },
+  };
 }

@@ -30,6 +30,7 @@ const planLineSchema = z.looseObject({
 type PlanLine = z.infer<typeof planLineSchema>;
 
 const PLAN_ONLY_FIELDS = ['path', 'mediaPaths', 'media', 'text'];
+const UTF8_ENCODING = 'utf-8';
 
 function contentHashOf({ text }: { text: string }): string {
   return createHash('sha256').update(text).digest('hex');
@@ -44,7 +45,7 @@ async function textOf({ line, directory }: { line: PlanLine; directory: string }
   if (text !== undefined && path !== undefined) throw new Error('give either text or path, not both');
   if (text !== undefined) return text;
   if (path === undefined) throw new Error('give text or path');
-  const fromFile = await readFile(resolve(directory, path), 'utf8');
+  const fromFile = await readUtf8File({ path: resolve(directory, path) });
   if (fromFile.length === 0) throw new Error(`${path} is empty`);
   return fromFile;
 }
@@ -82,9 +83,18 @@ async function prepareLine({ line, directory }: { line: PlanLine; directory: str
   };
 }
 
+export async function readUtf8File({ path }: { path: string }): Promise<string> {
+  const bytes = await readFile(path);
+  try {
+    return new TextDecoder(UTF8_ENCODING, { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`${path} is not UTF-8 text: save it as UTF-8 and run the import again`);
+  }
+}
+
 export async function readPlan({ path }: { path: string }): Promise<Preparation> {
   const directory = dirname(resolve(path));
-  const numbered = (await readFile(path, 'utf8'))
+  const numbered = (await readUtf8File({ path }))
     .split(JSON_LINES_SEPARATOR)
     .map((content, index) => ({ content, number: index + 1 }))
     .filter(({ content }) => content.trim() !== '');
