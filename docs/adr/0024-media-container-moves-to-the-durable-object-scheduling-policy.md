@@ -14,7 +14,8 @@ Wrangler 4.175 warns `DEPRECATED: Legacy container scheduling` on every deploy: 
 - A new SQLite Durable Object class `MediaPreparationDurableContainer` (migration `v3`) owns the preparations. It is attached to a new Container application with `scheduling_policy = "durable_object"`, its image from `images.base` and the instance size passed to `ctx.container.start()` (`standard-1`, no internet access), as before.
 - The `MEDIA_PREPARER` binding points to the new class. This is the cut-over. No state is copied: the preparation state lives in each owner's brain (`media_preparations`), so a preparation in flight finds no container on the new class, its status poll answers 404, and the runner uploads and starts it again there. A test proves this.
 - The old application entry is removed from configuration in the same change, which clears the warning. The old class stays exported as an empty class and in the migrations until a later migration tag deletes it with `deleted_classes`. Its application is deleted by the operator with `wrangler containers delete` in that later step; until then its instances stop after their inactivity timeout.
-- The new application has no platform-level instance cap. The cap of ten from ADR 0018 is not enforced in code in this change; the account limits apply. This is an accepted difference until a shared counter is justified.
+- The new application has no platform-level instance cap. The replacement bounds concurrency per owner instead: an owner's brain starts at most `MEDIA_PREPARATION_CONCURRENCY_PER_OWNER` (2) preparations at once. A new preparation that would exceed it stays pending and is rescheduled for the poll interval. Invite-only use keeps owners few, so the bound bounds the bill. There is no global counter across owners.
+- The runner did not serialize preparations before this change: its drain loop advances every due job, so one owner could hold as many containers as it had originals. The gate is the start of a preparation's first upload, and the test `keeps at most the concurrency limit of preparations running for one owner` proves it.
 
 ## Alternatives considered
 
@@ -28,7 +29,7 @@ Wrangler 4.175 warns `DEPRECATED: Legacy container scheduling` on every deploy: 
 ## Consequences
 
 - The deploy runbook has the one-time follow-up: delete the old application and then the class, in a separate change. Until then a revert to the old entry re-attaches to the old application, which still exists.
-- The media container's documented instance cap changes from ten to the account limit.
+- The media container's documented instance cap changes from ten across the application to two per owner.
 - Owner deletion destroys the instances of the new class only. The old application's instances are removed by `wrangler containers delete` before the follow-up, or stop after their inactivity timeout.
 
 ## Evidence
@@ -36,8 +37,9 @@ Wrangler 4.175 warns `DEPRECATED: Legacy container scheduling` on every deploy: 
 - `wrangler deploy --dry-run --env production` with the Docker shim on the path: before the change the warning appears; after the change it does not.
 - The drift guard keeps the test, e2e and local copies equal to production.
 - A test moves an in-flight preparation from the old fake container to the replacement and finishes it there.
+- A test proves that a third original waits while two run for one owner and starts when a slot frees.
 
 ## Revisit when
 
-- The cap on concurrent instances is needed again: add a shared counter before the start.
+- Owners are no longer few, or the per-owner bound is too low for a real backlog: add a shared counter across owners.
 - The follow-up deletes the old class and application.

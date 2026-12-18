@@ -43,7 +43,7 @@ sequenceDiagram
 | Durable Object `BrainStore` | the graph (sources, entities, facts, edges, commitments, evidence, audit, full-text index, source chunk embeddings), the media links, extraction jobs and renditions, the enrichment queue, the read audit, `schema_version` | `idFromName(ownerId)`       |
 | R2 `MEDIA`                  | the uploaded media files (originals and renditions)                                                                                                                                  | owner id and sha256         |
 | Workers AI `AI`             | document, image and audio extraction, and embeddings of every source chunk and search query                                                                                         | none (stateless)            |
-| Container `MEDIA_PREPARER`  | `MediaPreparationDurableContainer` (ffmpeg, poppler, ImageMagick, libheif; `standard-1`, on the Durable Object scheduling policy) prepares video, long audio, scanned PDFs and HEIC/TIFF in the owner's Cloudflare account | none (stateless)            |
+| Container `MEDIA_PREPARER`  | `MediaPreparationDurableContainer` (ffmpeg, poppler, ImageMagick, libheif; `standard-1`, on the Durable Object scheduling policy, at most 2 per owner) prepares video, long audio, scanned PDFs and HEIC/TIFF in the owner's Cloudflare account | none (stateless)            |
 
 A `BrainStore` applies a versioned list of schema statements when it wakes (`schema_version` table, never `PRAGMA user_version`); a new change is appended to the list. The tools run against the object's own SQLite through a small adapter that implements the core `SqlDatabase` port, with transactions on `transactionSync`.
 

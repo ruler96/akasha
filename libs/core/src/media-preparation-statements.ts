@@ -142,3 +142,10 @@ export function reschedulePendingMediaJobsStatement({
 export function linkedMediaOfSourceStatement({ sourceId }: { sourceId: string }): SqlStatement {
   return { sql: 'SELECT sha256 AS sha256 FROM source_media WHERE source_id = ?', params: [sourceId] };
 }
+
+export function activeMediaPreparationCountStatement(): SqlStatement {
+  return {
+    sql: 'SELECT COUNT(*) AS count FROM media_preparations WHERE status = ? OR (status = ? AND uploaded_bytes > 0)',
+    params: [MediaPreparationStatus.Running, MediaPreparationStatus.Pending],
+  };
+}
