@@ -11,7 +11,7 @@ type Brief = {
   openCommitments: unknown[];
   recentFacts: unknown[];
   recentSources: { box: string; title: string; occurredAt: string | null }[];
-  boxes: { slug: string; sources: number; facts: number }[];
+  boxes: { box: string; sources: number; facts: number }[];
   pending: { enrichment: number; proposedFacts: number; proposedRelationships: number };
   enrichment: string | null;
   truncated: boolean;
@@ -134,7 +134,7 @@ describe('brief is useful before any fact exists', () => {
     expect(workSources).toHaveLength(BRIEF_SOURCES_PER_BOX);
     expect(workSources.every((source) => source.title.startsWith('Brief source'))).toBe(true);
     expect(workSources[0]).toMatchObject({ box: WORK_BOX, occurredAt: '2019-03-04' });
-    expect(brief.boxes.find((box) => box.slug === WORK_BOX)?.sources).toBeGreaterThanOrEqual(BRIEF_SOURCES_PER_BOX + 1);
+    expect(brief.boxes.find((box) => box.box === WORK_BOX)?.sources).toBeGreaterThanOrEqual(BRIEF_SOURCES_PER_BOX + 1);
     expect(brief.pending.enrichment).toBeGreaterThanOrEqual(BRIEF_SOURCES_PER_BOX + 1);
     expect(brief.enrichment).toContain(Tool.SubmitEnrichment);
   });
@@ -142,6 +142,6 @@ describe('brief is useful before any fact exists', () => {
   it('never lists the titles of restricted boxes to a connection that cannot reach them', async () => {
     const brief = toolContent(await callTool({ token: await tokenOf({ role: AgentRole.Mentor }), name: Tool.Brief, args: {} })) as Brief;
     expect(JSON.stringify(brief.recentSources)).not.toContain(SECRET_TITLE);
-    expect(brief.boxes.map((box) => box.slug)).not.toContain(VAULT.slug);
+    expect(brief.boxes.map((box) => box.box)).not.toContain(VAULT.slug);
   });
 });
