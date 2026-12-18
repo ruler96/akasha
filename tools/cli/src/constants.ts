@@ -79,7 +79,7 @@ export enum MediaMime {
   Heic = 'image/heic',
   Heif = 'image/heif',
   Tiff = 'image/tiff',
-  Text = 'text/plain; charset=utf-8',
+  Text = 'text/plain',
 }
 
 export const CONVERTIBLE_IMAGE_MIMES: string[] = [MediaMime.Heic, MediaMime.Heif, MediaMime.Tiff];
