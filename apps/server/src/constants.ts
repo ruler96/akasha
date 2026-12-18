@@ -87,7 +87,9 @@ export const MEDIA_BASE64_CHUNK_BYTES = 8192;
 export const MEDIA_DATA_URL_PREFIX = 'data:';
 export const MEDIA_ERROR_REASON_MAX_LENGTH = 200;
 export const MEDIA_QUOTA_EXHAUSTED_PATTERN = /4006|daily.*allocation|used up your daily/i;
-export const MEDIA_TRANSIENT_ERROR_PATTERN = /rate limit|quota|neuron|429|timed? ?out|overload|capacity|unavailable/i;
+// NB ADR 0027: a provider's internal error is transient, so it is retried with backoff and keeps its provider code as the reason.
+export const MEDIA_TRANSIENT_ERROR_PATTERN =
+  /rate limit|quota|neuron|429|\b8005\b|internal server error|timed? ?out|overload|capacity|unavailable/i;
 export const MEDIA_MISSING_OBJECT_REASON = 'Media object is missing from storage';
 export const MEDIA_OWNER_ID_KEY = 'mediaOwnerId';
 export const MEDIA_NOT_UPLOADED_REASON = 'Media is not uploaded';
@@ -110,6 +112,9 @@ export const MEDIA_PREPARATION_INSTANCE_SEPARATOR = ':';
 export const MEDIA_PREPARATION_INPUT_PATH = '/input';
 export const MEDIA_PREPARATION_START_PATH = '/start';
 export const MEDIA_PREPARATION_STATUS_PATH = '/status';
+export const MEDIA_PREPARATION_TILES_PATH = '/tiles';
+export const MEDIA_RETRY_COUNT_FAILED_MESSAGE = 'Could not count the failed media jobs to retry';
+export const MEDIA_HOLD_MISSING_MESSAGE = 'Held media job has no extracted text or source';
 export const MEDIA_PREPARATION_RENDITIONS_PATH = '/renditions/';
 export const MEDIA_PREPARATION_ROOT_PATH = '/';
 export const MEDIA_PREPARATION_UNAVAILABLE_REASON = 'Media preparation is not configured on this server';

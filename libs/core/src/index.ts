@@ -26,6 +26,7 @@ export { MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
 export * from './media-preparation';
 export * from './media-preparation-statements';
 export * from './media-text-statements';
+export * from './media-tiling';
 export * from './memory-protocol';
 export * from './path-schemas';
 export * from './policy';

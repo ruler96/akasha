@@ -453,6 +453,10 @@ describe('restore_records', () => {
         calls.push('download');
         throw new Error('container must not be used');
       },
+      async tile() {
+        calls.push('tile');
+        throw new Error('container must not be used');
+      },
       async cleanup() {
         calls.push('cleanup');
         throw new Error('container must not be used');

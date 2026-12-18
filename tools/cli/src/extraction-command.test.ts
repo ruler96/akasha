@@ -1,6 +1,6 @@
-import { MediaJobStatus } from '@akasha/core';
+import { MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { extractionReportLines, runExtractionStatus } from './extraction-command';
+import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
 import { SERVER_URL, TOKEN } from './fake-server';
 
@@ -15,9 +15,21 @@ const EXTRACTION_ITEMS: FakeExtractionItem[] = [
     mime: 'application/pdf',
     status: MediaJobStatus.Failed,
     reason: 'vision model timed out',
+    hold: null,
   },
-  { sourceId: 'source-clip-0002', sha256: LARGE_SHA, mime: 'video/mp4', status: MediaJobStatus.TooLarge, reason: null },
+  { sourceId: 'source-clip-0002', sha256: LARGE_SHA, mime: 'video/mp4', status: MediaJobStatus.TooLarge, reason: null, hold: null },
 ];
+const HELD_REASON = 'sensitivity floor intimate above open box career';
+const HELD_SHA = 'd'.repeat(64);
+const HELD_ITEM: FakeExtractionItem = {
+  sourceId: 'source-held-0004',
+  sha256: HELD_SHA,
+  mime: 'text/plain',
+  status: MediaJobStatus.Held,
+  reason: HELD_REASON,
+  hold: { currentBox: 'career', floor: 'intimate', suggestedBox: 'work-intimate' },
+};
+const PAGED_HELD_COUNT = 60;
 
 describe('akasha extraction', () => {
   it('prints the counts per status and the items that need action', async () => {
@@ -29,6 +41,36 @@ describe('akasha extraction', () => {
       `failed source-scan-0001 ${FAILED_SHA} application/pdf: vision model timed out`,
       `too_large source-clip-0002 ${LARGE_SHA} video/mp4: no reason given`,
     ]);
+  });
+
+  it('shows a held item with its current box, its floor and the box that fits it', async () => {
+    const server = createFakeImportServer({ extractionItems: [HELD_ITEM] });
+    const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
+    expect(extractionReportLines({ report })).toEqual([
+      'extraction: pending 0, done 0, held 1, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
+      `held source-held-0004 ${HELD_SHA} text/plain: ${HELD_REASON}; box career, floor intimate, box that fits: work-intimate`,
+    ]);
+  });
+
+  it('says that no visible box fits a held item when none does', async () => {
+    const server = createFakeImportServer({
+      extractionItems: [{ ...HELD_ITEM, hold: { currentBox: 'career', floor: 'intimate', suggestedBox: null } }],
+    });
+    const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
+    expect(extractionReportLines({ report })[1]).toContain('box that fits: no visible box fits');
+  });
+
+  it('pages through every item when there are more than one page, and lists all of them', async () => {
+    const heldItems = Array.from({ length: PAGED_HELD_COUNT }, (_, index) => ({
+      ...HELD_ITEM,
+      sourceId: `source-held-${index}`,
+      sha256: String(index).padStart(64, '0'),
+    }));
+    const server = createFakeImportServer({ extractionItems: heldItems });
+    const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher });
+    expect(report.items).toHaveLength(PAGED_HELD_COUNT);
+    expect(report.counts.held).toBe(PAGED_HELD_COUNT);
+    expect(server.calls.filter((call) => call.name === Tool.ExtractionStatus)).toHaveLength(2);
   });
 
   it('counts and lists the sources whose full text still waits for its attachment', async () => {
@@ -53,5 +95,12 @@ describe('akasha extraction', () => {
     expect(extractionReportLines({ report })).toEqual([
       'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
     ]);
+  });
+
+  it('asks the server to re-run the failed jobs and says how many it queued', async () => {
+    const server = createFakeImportServer({ extractionItems: EXTRACTION_ITEMS });
+    const report = await runExtractionRetryFailed({ session: SESSION, fetcher: server.fetcher });
+    expect(report).toEqual({ retried: 1 });
+    expect(server.calls.filter((call) => call.name === Tool.ExtractionRetryFailed)).toHaveLength(1);
   });
 });

@@ -44,7 +44,7 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 ## Other tools
 
 <!-- generated:tools -->
-All 40 tools: `search`, `read_source`, `read_sources`, `timeline`, `person`, `open_commitments`, `remember`, `forget`, `correct_fact`, `pending_enrichment`, `submit_enrichment`, `review_fact`, `merge_entities`, `list_connections`, `revoke_connection`, `list_passkeys`, `revoke_passkey`, `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, `review_relationship`, `link_identity`, `create_box`, `rename_box`, `set_box_restriction`, `archive_box`, `connection_setup`, `set_connection_boxes`, `brief`, `status`, `export_records`, `import_sources`, `accept_facts`, `restore_records`, `verify_sources`, `attach_media`, `extraction_status`, `move_sources`.
+All 41 tools: `search`, `read_source`, `read_sources`, `timeline`, `person`, `open_commitments`, `remember`, `forget`, `correct_fact`, `pending_enrichment`, `submit_enrichment`, `review_fact`, `merge_entities`, `list_connections`, `revoke_connection`, `list_passkeys`, `revoke_passkey`, `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, `review_relationship`, `link_identity`, `create_box`, `rename_box`, `set_box_restriction`, `archive_box`, `connection_setup`, `set_connection_boxes`, `brief`, `status`, `export_records`, `import_sources`, `accept_facts`, `restore_records`, `verify_sources`, `attach_media`, `extraction_status`, `extraction_retry_failed`, `move_sources`.
 <!-- /generated:tools -->
 
 | Tool                 | Input                               | What it does                                              |
@@ -92,7 +92,7 @@ Owner role only:
 | `restore_records`   | `records` (1 to 200, at most 768 KiB), `isLastBatch` | Writes exported records verbatim into an empty brain, remapping ids; see Export your brain |
 | `export_records`    | `cursor?`, `limit?` (default 100, at most 1000) | One page of raw records of everything the owner has; see Export your brain |
 | `attach_media`      | `attachments` (1 to 50)                | Links uploaded media (or renditions of an original) to sources by external reference and extracts their text in the background |
-| `extraction_status` | none                                   | Media extraction jobs counted by status, the failed, too large and held ones with their reason, and `preparesMedia` |
+| `extraction_status` | `offset` (optional, default 0)         | Media extraction jobs counted by status, one page of the failed, too large and held ones with their reason, a held item's box, floor and fitting box, `itemTotal` and `preparesMedia` |
 
 `forget` also deletes the aliases that source introduced and the people only it introduced; a person other sources still mention is kept and, if the forgotten source named them, renamed to the oldest alias another source gave them. Free text is capped (for example `text` 200000 characters, `terms` 20 items of 100 characters, `title` 300).
 

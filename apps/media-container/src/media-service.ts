@@ -3,7 +3,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { MediaPreparer } from '@akasha/media-preparer';
+import type { MediaPreparer, MediaTiler } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -18,11 +18,14 @@ import {
   RENDITION_ROUTE_PREFIX,
   Route,
   START_BODY_MAX_BYTES,
+  TILES_MAX_BAND_COUNT,
 } from './constants';
 
 type Rendition = { name: string; mime: string; size: number; path: string };
 
 type StartRequest = { mime: string; size: number };
+
+type TilesRequest = { mime: string; size: number; bandCount: number };
 
 type ServiceState = {
   status: PreparationStatus;
@@ -62,11 +65,25 @@ function isStartRequest(value: unknown): value is StartRequest {
   return typeof mime === 'string' && typeof size === 'number' && Number.isInteger(size) && size >= 0;
 }
 
+function isTilesRequest(value: unknown): value is TilesRequest {
+  if (!isStartRequest(value)) return false;
+  const { bandCount } = value as Record<string, unknown>;
+  return typeof bandCount === 'number' && Number.isInteger(bandCount) && bandCount > 0 && bandCount <= TILES_MAX_BAND_COUNT;
+}
+
 function describeFailure(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function createMediaService({ preparer, workDirectory }: { preparer: MediaPreparer; workDirectory: string }): RequestListener {
+export function createMediaService({
+  preparer,
+  tiler,
+  workDirectory,
+}: {
+  preparer: MediaPreparer;
+  tiler: MediaTiler;
+  workDirectory: string;
+}): RequestListener {
   const inputPath = join(workDirectory, INPUT_FILE_NAME);
   const renditionsDirectory = join(workDirectory, RENDITIONS_DIRECTORY_NAME);
   const state: ServiceState = {
@@ -98,14 +115,7 @@ export function createMediaService({ preparer, workDirectory }: { preparer: Medi
     try {
       await mkdir(renditionsDirectory, { recursive: true });
       const produced = await preparer({ inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory });
-      const renditions = await Promise.all(
-        produced.map(async ({ path, mime: renditionMime }) => ({
-          name: basename(path),
-          mime: renditionMime,
-          size: (await stat(path)).size,
-          path,
-        })),
-      );
+      const renditions = await renditionsOf({ produced });
       if (generation !== state.generation) return;
       state.renditions = renditions;
       state.status = PreparationStatus.Done;
@@ -113,6 +123,44 @@ export function createMediaService({ preparer, workDirectory }: { preparer: Medi
       if (generation !== state.generation) return;
       state.reason = describeFailure(error);
       state.status = PreparationStatus.Failed;
+    }
+  }
+
+  async function renditionsOf({ produced }: { produced: { path: string; mime: string }[] }): Promise<Rendition[]> {
+    return Promise.all(
+      produced.map(async ({ path, mime: renditionMime }) => ({
+        name: basename(path),
+        mime: renditionMime,
+        size: (await stat(path)).size,
+        path,
+      })),
+    );
+  }
+
+  async function tiles({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
+    const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
+    if (!isTilesRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
+    const isTilable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
+    if (!isTilable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
+    state.status = PreparationStatus.Running;
+    try {
+      await mkdir(renditionsDirectory, { recursive: true });
+      const produced = await tiler({
+        inputPath,
+        mime: body.mime,
+        size: body.size,
+        label: INPUT_LABEL,
+        directory: renditionsDirectory,
+        bandCount: body.bandCount,
+      });
+      state.renditions = await renditionsOf({ produced });
+      state.status = PreparationStatus.Done;
+      const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
+      return sendJson({ response, status: HttpStatus.Ok, body: { renditions } });
+    } catch (error) {
+      state.reason = describeFailure(error);
+      state.status = PreparationStatus.Failed;
+      return sendJson({ response, status: HttpStatus.UnprocessableEntity, body: { reason: state.reason } });
     }
   }
 
@@ -165,6 +213,7 @@ export function createMediaService({ preparer, workDirectory }: { preparer: Medi
       return receiveInput({ request, response, offset });
     }
     if (method === 'POST' && url.pathname === Route.Start) return start({ request, response });
+    if (method === 'POST' && url.pathname === Route.Tiles) return tiles({ request, response });
     if (method === 'GET' && url.pathname === Route.Status) return reportStatus(response);
     if (method === 'GET' && url.pathname.startsWith(RENDITION_ROUTE_PREFIX)) {
       return sendRendition({ response, name: decodeURIComponent(url.pathname.slice(RENDITION_ROUTE_PREFIX.length)) });

@@ -16,6 +16,7 @@ import {
   rescheduleMediaJobStatement,
   isPreparationNeeded,
   mediaPreparationStatement,
+  MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
   MediaKind,
@@ -28,6 +29,7 @@ import {
   retryMediaJobStatement,
   sourceTextStatement,
   TransientExtractionError,
+  extractWithTilesOf,
   type DueMediaJob,
   type ExtractedText,
   type JevDecision,
@@ -39,6 +41,8 @@ import {
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
 import { mediaKeyOf } from './media-key';
+import { TransientPreparationError } from './media-preparation-port';
+import { mediaTilerOf } from './media-tiler';
 import { runPreparation, type PreparationEnvironment } from './media-preparation-runner';
 import { nowInstant } from './time';
 
@@ -231,12 +235,14 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
     return;
   }
   const attempts = job.attempts + 1;
-  const isRetryable = error instanceof TransientExtractionError && attempts < MEDIA_JOB_MAX_ATTEMPTS;
+  const isTransient = error instanceof TransientExtractionError || error instanceof TransientPreparationError;
+  const isRetryable = isTransient && attempts < MEDIA_JOB_MAX_ATTEMPTS;
   if (!isRetryable) {
     await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });
     return;
   }
-  const nextAttemptAt = new Date(Date.now() + backoffMillisecondsOf({ attempts })).toISOString();
+  const jitter = Math.floor(Math.random() * MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
+  const nextAttemptAt = new Date(Date.now() + backoffMillisecondsOf({ attempts }) + jitter).toISOString();
   await database.run(
     retryMediaJobStatement({
       sourceId: job.sourceId,
@@ -304,7 +310,12 @@ async function runJob({
   }
   const kind = mediaKindOf({ mime: job.mime });
   try {
-    const extracted = await extractor.extract({ bytes, mime: job.mime, kind, name: job.sha256 });
+    const tiler = preparation === null ? null : mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId });
+    const extracted = await extractWithTilesOf({
+      extractor,
+      tiler,
+      input: { bytes, mime: job.mime, kind, name: job.sha256 },
+    });
     await completeJob({ database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
     await failJob({ database, job, error });

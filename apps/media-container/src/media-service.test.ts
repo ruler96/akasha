@@ -3,9 +3,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MediaPreparer, PreparationInput } from '@akasha/media-preparer';
+import type { MediaPreparer, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES } from './constants';
+import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
 import { createMediaService } from './media-service';
 
 const ORIGINAL = 'original-bytes';
@@ -16,6 +16,11 @@ const RENDITION_CONTENT = 'mp3-bytes';
 const RENDITION_MIME = 'audio/mpeg';
 const ORIGINAL_MIME = 'video/mp4';
 const FAILURE_REASON = 'ffmpeg exited with status 1';
+const BAND_NAME = 'band-1.png';
+const BAND_CONTENT = 'band-bytes';
+const BAND_MIME = 'image/png';
+const BAND_COUNT = 3;
+const TILING_FAILURE_REASON = 'magick failed on media original: crop refused';
 
 type StatusBody = { status: PreparationStatus; reason: string | null; renditions: { name: string; mime: string; size: number }[] };
 
@@ -38,6 +43,7 @@ describe('media service', () => {
   let baseUrl: string;
   let gate: Gate;
   let preparedInputs: PreparationInput[];
+  let tilingFailure: string | null;
 
   const preparer: MediaPreparer = async (input) => {
     preparedInputs.push(input);
@@ -45,6 +51,13 @@ describe('media service', () => {
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
     return [{ path, mime: RENDITION_MIME }];
+  };
+
+  const tiler: MediaTiler = async (input) => {
+    if (tilingFailure !== null) throw new Error(tilingFailure);
+    const path = join(input.directory, BAND_NAME);
+    await writeFile(path, BAND_CONTENT);
+    return [{ path, mime: BAND_MIME }];
   };
 
   const put = ({ offset, body }: { offset: number; body: string }) =>
@@ -64,7 +77,8 @@ describe('media service', () => {
     workDirectory = join(await mkdtemp(join(tmpdir(), 'media-service-')), 'work');
     gate = createGate();
     preparedInputs = [];
-    server = createServer(createMediaService({ preparer, workDirectory }));
+    tilingFailure = null;
+    server = createServer(createMediaService({ preparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -176,6 +190,51 @@ describe('media service', () => {
     const response = await fetch(`${baseUrl}/renditions/${RENDITION_NAME}`).catch(() => null);
     expect(response === null || !response.ok || (await response.text().catch(() => '')) !== RENDITION_CONTENT).toBe(true);
     expect((await status()).status).toBe(PreparationStatus.Done);
+  });
+
+  it('tiles the original into bands on demand and serves each band as a rendition', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    const response = await fetch(`${baseUrl}/tiles`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, bandCount: BAND_COUNT }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.Ok);
+    expect(await response.json()).toEqual({ renditions: [{ name: BAND_NAME, mime: BAND_MIME, size: BAND_CONTENT.length }] });
+    const band = await fetch(`${baseUrl}/renditions/${BAND_NAME}`);
+    expect(await band.text()).toBe(BAND_CONTENT);
+  });
+
+  it('refuses a band count above the bound and tiles nothing', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    const response = await fetch(`${baseUrl}/tiles`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, bandCount: TILES_MAX_BAND_COUNT + 1 }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.BadRequest);
+  });
+
+  it('refuses to tile before the whole original is uploaded', async () => {
+    await put({ offset: 0, body: FIRST_PART });
+    const response = await fetch(`${baseUrl}/tiles`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, bandCount: BAND_COUNT }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.Conflict);
+  });
+
+  it('answers 422 with the reason when tiling fails, so the server does not retry it as transient', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    tilingFailure = TILING_FAILURE_REASON;
+    const response = await fetch(`${baseUrl}/tiles`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, bandCount: BAND_COUNT }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.UnprocessableEntity);
+    expect(await response.json()).toEqual({ reason: TILING_FAILURE_REASON });
   });
 
   it('wipes the work directory and goes back to idle on delete', async () => {
