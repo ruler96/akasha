@@ -4,7 +4,7 @@ import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP
 import type { CommandRunner } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
-  AUDIO_PROBE_ENTRY,
+  STREAM_PROBE_ENTRY,
   BAND_IDENTIFY_FORMAT,
   BAND_NAME_DIGITS,
   BAND_NAME_PREFIX,
@@ -26,8 +26,11 @@ import {
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
   PDF_PAGE_NAME_PREFIX,
+  NO_AUDIO_OR_VIDEO_STREAM_REASON,
+  NO_AUDIO_STREAM_REASON,
+  NO_PAGES_RENDERED_REASON,
   PDF_RENDER_DPI,
-  PDF_TEXT_PROBE_PAGES,
+  VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
   SPEECH_CHANNELS,
   SPEECH_CHUNK_NAME_PATTERN,
@@ -76,7 +79,26 @@ async function hasAudio({ run, input }: { run: CommandRunner; input: Preparation
     run,
     tool: MediaTool.Ffprobe,
     label: input.label,
-    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', AUDIO_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+    args: [...FFPROBE_FLAGS, '-select_streams', 'a', '-show_entries', STREAM_PROBE_ENTRY, '-of', CSV_VALUE_ONLY, input.inputPath],
+  });
+  return probe.output.trim() !== '';
+}
+
+async function hasVideo({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<boolean> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    label: input.label,
+    args: [
+      ...FFPROBE_FLAGS,
+      '-select_streams',
+      VIDEO_STREAM_SELECTOR,
+      '-show_entries',
+      STREAM_PROBE_ENTRY,
+      '-of',
+      CSV_VALUE_ONLY,
+      input.inputPath,
+    ],
   });
   return probe.output.trim() !== '';
 }
@@ -165,25 +187,31 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
 
 async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
   const speech = (await hasAudio({ run, input })) ? await speechChunks({ run, input }) : [];
-  const frames = await keyframes({ run, input });
+  const frames = (await hasVideo({ run, input })) ? await keyframes({ run, input }) : [];
+  if (speech.length + frames.length === 0) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: NO_AUDIO_OR_VIDEO_STREAM_REASON });
+  }
   return [...speech, ...frames];
 }
 
+async function speechSourceRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  if (!(await hasAudio({ run, input }))) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: NO_AUDIO_STREAM_REASON });
+  }
+  return speechChunks({ run, input });
+}
+
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
-  const probe = await invoke({
-    run,
-    tool: MediaTool.Pdftotext,
-    label: input.label,
-    args: ['-f', '1', '-l', String(PDF_TEXT_PROBE_PAGES), input.inputPath, '-'],
-  });
-  if (probe.output.trim() !== '') return [];
   await invoke({
     run,
     tool: MediaTool.Pdftoppm,
     label: input.label,
     args: ['-png', '-r', String(PDF_RENDER_DPI), input.inputPath, join(input.directory, PDF_PAGE_NAME_PREFIX)],
   });
-  return outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  if (pages.length === 0)
+    throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
+  return pages;
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
@@ -273,7 +301,7 @@ export function createMediaPreparer({ run, imageConverter }: { run: CommandRunne
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     if (isVideo({ input })) return videoRenditions({ run, input });
-    if (isSpeechSource({ input })) return (await hasAudio({ run, input })) ? speechChunks({ run, input }) : [];
+    if (isSpeechSource({ input })) return speechSourceRenditions({ run, input });
     if (input.mime === MediaMime.Pdf) return pdfPages({ run, input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input })) return jpegOf({ imageConverter, input });
     return [];

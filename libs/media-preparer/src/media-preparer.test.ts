@@ -14,6 +14,8 @@ import {
   MediaMime,
   PDF_RENDER_DPI,
   SPEECH_CHUNK_SECONDS,
+  STREAM_PROBE_ENTRY,
+  VIDEO_STREAM_SELECTOR,
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
 import { createMediaPreparer, keyframeTimesOf, type MediaPreparer } from './media-preparer';
@@ -26,8 +28,8 @@ const PAGE_FILES = ['page-1.png', 'page-2.png', 'page-10.png'];
 const HAS_AUDIO = '0\n';
 const NO_AUDIO = '';
 const NO_VIDEO = '';
+const HAS_VIDEO = '0\n';
 const TEXT_LAYER = 'Recibo de dezembro';
-const NO_TEXT_LAYER = '';
 const ONE_MINUTE_SECONDS = 60;
 const LONG_DURATION_SECONDS = 3_000;
 const SCALE_FILTER = "scale='min(1280,iw)':-2";
@@ -100,24 +102,17 @@ function isProbe({ invocation, entry }: { invocation: Invocation; entry: string 
   return invocation.program === MediaTool.Ffprobe && invocation.args.includes(entry);
 }
 
-function streamsAnswer({
-  audio,
-  video,
-  duration,
-}: {
-  audio: string;
-  video: string;
-  duration: string;
-}): (invocation: Invocation) => Answer {
+function streamsAnswer({ audio, video, duration }: { audio: string; video: string; duration: string }): (invocation: Invocation) => Answer {
   return (invocation) => {
-    if (isProbe({ invocation, entry: 'stream=index' }) && invocation.args.includes('v')) return { output: video };
+    if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) && invocation.args.includes('v')) return { output: video };
     return videoAnswer({ audio, duration })(invocation);
   };
 }
 
 function videoAnswer({ audio, duration }: { audio: string; duration: string }): (invocation: Invocation) => Answer {
   return (invocation) => {
-    if (isProbe({ invocation, entry: 'stream=index' })) return { output: audio };
+    if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) && invocation.args.includes(VIDEO_STREAM_SELECTOR)) return { output: HAS_VIDEO };
+    if (isProbe({ invocation, entry: STREAM_PROBE_ENTRY })) return { output: audio };
     if (isProbe({ invocation, entry: 'format=duration' })) return { output: duration };
     if (invocation.args.includes('-vn')) return { files: SPEECH_FILES };
     return { files: [basename(String(invocation.args.at(-1)))] };
@@ -300,7 +295,7 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({
       run: scriptedRunner({
         invocations,
-        answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: HAS_AUDIO } : { files: SPEECH_FILES }),
+        answer: (invocation) => (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) ? { output: HAS_AUDIO } : { files: SPEECH_FILES }),
       }),
     });
     const directory = await directoryOf();
@@ -316,7 +311,7 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({
       run: scriptedRunner({
         invocations,
-        answer: (invocation) => (invocation.program === MediaTool.Pdftotext ? { output: NO_TEXT_LAYER } : { files: PAGE_FILES }),
+        answer: () => ({ files: PAGE_FILES }),
       }),
     });
     const renditions = await preparer({ ...file, directory: await directoryOf() });
@@ -330,10 +325,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparer = preparerOf({
-      run: scriptedRunner({
-        invocations,
-        answer: (invocation) => (invocation.program === MediaTool.Pdftotext ? { output: TEXT_LAYER } : { files: PAGE_FILES }),
-      }),
+      run: scriptedRunner({ invocations, answer: () => ({ files: PAGE_FILES }) }),
     });
     const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(renditions).toHaveLength(PAGE_FILES.length);
@@ -358,7 +350,10 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({
       run: scriptedRunner({
         invocations: [],
-        answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: NO_AUDIO } : { status: 234, errorOutput }),
+        answer: (invocation) =>
+          invocation.program === MediaTool.Ffmpeg
+            ? { status: 234, errorOutput }
+            : streamsAnswer({ audio: NO_AUDIO, video: HAS_VIDEO, duration: '45' })(invocation),
       }),
     });
     const error: unknown = await preparer({ ...file, directory: await directoryOf() }).catch((caught: unknown) => caught);
@@ -391,9 +386,12 @@ describe('the shell media preparer', () => {
   });
 
   it('refuses a sound file above the direct limit that has no sound track, naming the missing stream', async () => {
-    const file = await fileOf({ name: 'silent.mp3', mime: 'audio/mpeg' });
+    const file = await fileOf({ name: 'silent.wav', mime: 'audio/wav' });
     const preparer = preparerOf({
-      run: scriptedRunner({ invocations: [], answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: NO_AUDIO } : {}) }),
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) => (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) ? { output: NO_AUDIO } : {}),
+      }),
     });
     await expect(preparer({ ...file, size: MEDIA_AUDIO_MAX_BYTES + 1, directory: await directoryOf() })).rejects.toThrow(
       `${MediaTool.Ffprobe} failed on media ${file.label}: no audio stream`,
@@ -459,7 +457,7 @@ describe('the shell media preparer', () => {
     const small = await fileOf({ name: 'short.wav', mime: 'audio/wav' });
     const run = scriptedRunner({
       invocations: [],
-      answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: HAS_AUDIO } : { files: SPEECH_FILES }),
+      answer: (invocation) => (isProbe({ invocation, entry: STREAM_PROBE_ENTRY }) ? { output: HAS_AUDIO } : { files: SPEECH_FILES }),
     });
     const preparer = preparerOf({ run });
     const directory = await directoryOf();
@@ -528,16 +526,16 @@ describe('the shell media preparer', () => {
     );
   });
 
-  it('names the poppler install when pdftotext is missing', async () => {
+  it('names the poppler install when pdftoppm is missing', async () => {
     const file = await fileOf({ name: 'scan.pdf', mime: MediaMime.Pdf });
     const preparer = preparerOf({
       run: scriptedRunner({
         invocations: [],
-        answer: (invocation) => (invocation.program === MediaTool.Pdftotext ? { missing: true } : {}),
+        answer: (invocation) => (invocation.program === MediaTool.Pdftoppm ? { missing: true } : {}),
       }),
     });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
-      'pdftotext is not installed: install poppler with `brew install poppler` on macOS, `apt-get install poppler-utils` on Debian or Ubuntu, or `apk add poppler-utils` on Alpine',
+      'pdftoppm is not installed: install poppler with `brew install poppler` on macOS, `apt-get install poppler-utils` on Debian or Ubuntu, or `apk add poppler-utils` on Alpine',
     );
   });
 

@@ -425,6 +425,27 @@ describe('server media preparation', () => {
     expect(status.items).toEqual([expect.objectContaining({ sourceId, sha256: video, reason: SCAN_FAILURE })]);
   });
 
+  it('runs a failed preparation again when the owner retries the failed jobs, and renders it', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('retried clip') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'retried', media: [video] });
+    const failing = fakeContainer({ renditions: [], script: [failedStatus({ reason: SCAN_FAILURE })] });
+    await runSlice({ owner, port: failing.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: failing.port });
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Failed });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    expect(await preparationOf({ owner, sha256: video })).toMatchObject({
+      status: MediaPreparationStatus.Pending,
+      attempts: 0,
+      lastError: null,
+    });
+    const working = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: working.port });
+    expect(await jobOf({ owner, sourceId, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
+  });
+
   it('fails an original whose preparation produced nothing', async () => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('empty clip') });

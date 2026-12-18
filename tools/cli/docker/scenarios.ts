@@ -645,10 +645,10 @@ function mediaAbsentScenarios(): Scenario[] {
       hint: 'ffprobe is not installed',
     }),
     hintScenario({
-      name: 'scanned-pdf-stops-with-pdftotext-hint',
+      name: 'scanned-pdf-stops-with-pdftoppm-hint',
       path: 'scan.pdf',
       mime: 'application/pdf',
-      hint: 'pdftotext is not installed',
+      hint: 'pdftoppm is not installed',
     }),
     hintScenario({ name: 'tiff-stops-with-ffmpeg-hint', path: 'photo.tiff', mime: 'image/tiff', hint: 'ffmpeg is not installed' }),
     hintScenario({ name: 'heic-stops-with-ffmpeg-hint', path: 'photo.heic', mime: 'image/heic', hint: 'ffmpeg is not installed' }),
