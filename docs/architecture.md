@@ -65,6 +65,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
+| `OPERATOR_TOKEN` | secret | the bearer token of the owner deletion route; without it the route answers 404 |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
 | `OAUTH_KV` | KV | OAuth state (library-owned) |
 | `BRAIN` | Durable Object `BrainStore` | one SQLite database per owner; named only in `src/brain-routing.ts` |
