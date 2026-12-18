@@ -364,6 +364,24 @@ describe('the shell media preparer', () => {
     );
   });
 
+  it('drops the control characters of the error output, so a terminal cannot be steered by a reason', async () => {
+    const file = await fileOf({ name: 'escape.mp4', mime: 'video/mp4' });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) =>
+          invocation.program === MediaTool.Ffmpeg
+            ? { status: 234, errorOutput: '\u001b]0;owned\u0007Invalid data found' }
+            : streamsAnswer({ audio: NO_AUDIO, video: HAS_VIDEO, duration: '45' })(invocation),
+      }),
+    });
+    const error: unknown = await preparer({ ...file, directory: await directoryOf() }).catch((caught: unknown) => caught);
+    const message = error instanceof Error ? error.message : '';
+    expect(message).toContain('Invalid data found');
+    expect(message.includes('\u001b')).toBe(false);
+    expect(message.includes('\u0007')).toBe(false);
+  });
+
   it('renders an audio-only video as speech and takes no keyframe, since it has no picture', async () => {
     const file = await fileOf({ name: 'audio-only.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];

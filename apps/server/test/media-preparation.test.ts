@@ -434,6 +434,7 @@ describe('server media preparation', () => {
     await makeDueNow({ owner });
     await runSlice({ owner, port: failing.port });
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Failed });
+    expect(failing.cleanups).toBeGreaterThan(0);
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({
       status: MediaPreparationStatus.Pending,
