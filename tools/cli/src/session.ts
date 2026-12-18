@@ -95,14 +95,14 @@ export async function authorizedSession({
   lock,
   fetcher,
   clock,
-  attempts,
+  attempts = DISCARDING_SESSION_LOG,
 }: {
   credentials: StoredCredentials;
   keychain: Keychain;
   lock: SessionLock;
   fetcher: Fetcher;
   clock: () => number;
-  attempts: SessionLog;
+  attempts?: SessionLog;
 }): Promise<OpenedSession> {
   const { host } = new URL(credentials.url);
   let current = credentials;

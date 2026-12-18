@@ -9,6 +9,7 @@ import {
   SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
+  SESSION_LOCK_HEARTBEAT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
@@ -25,6 +26,7 @@ type LockOptions = {
   retryMilliseconds: number;
   timeoutMilliseconds: number;
   beforeTakeOver: () => Promise<void>;
+  touchFile: (target: { path: string }) => Promise<void>;
 };
 
 const FILE_EXISTS_CODE = 'EEXIST';
@@ -106,7 +108,7 @@ async function takeOver({ options, staleHolder }: { options: LockOptions; staleH
   }
   let isRemoved = false;
   try {
-    const isStillStale = (await readFile(path, 'utf8')) === staleHolder;
+    const isStillStale = (await staleHolderOf({ path, staleMilliseconds })) === staleHolder;
     if (isStillStale) {
       await rm(path, { force: true });
       isRemoved = true;
@@ -149,25 +151,33 @@ export function createFileLock({
   retryMilliseconds = SESSION_LOCK_RETRY_MILLISECONDS,
   timeoutMilliseconds = SESSION_LOCK_TIMEOUT_MILLISECONDS,
   beforeTakeOver = async () => undefined,
+  touchFile = touch,
 }: {
   path: string;
   staleMilliseconds?: number;
   retryMilliseconds?: number;
   timeoutMilliseconds?: number;
   beforeTakeOver?: () => Promise<void>;
+  touchFile?: (target: { path: string }) => Promise<void>;
 }): SessionLock {
-  const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver };
+  const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile };
   return {
     async run(work) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
       const token = randomUUID();
       const startedAt = Date.now();
       const { isTakenOver } = await acquire({ options, startedAt, token });
+      let heartbeatFailure: unknown = null;
       const heartbeat = setInterval(() => {
-        touch({ path }).catch(() => undefined);
+        touchFile({ path }).catch((error: unknown) => {
+          heartbeatFailure = error;
+          clearInterval(heartbeat);
+        });
       }, staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW);
       try {
-        return await work({ waitedMilliseconds: Date.now() - startedAt, isTakenOver });
+        const result = await work({ waitedMilliseconds: Date.now() - startedAt, isTakenOver });
+        if (heartbeatFailure !== null) throw new Error(SESSION_LOCK_HEARTBEAT_MESSAGE, { cause: heartbeatFailure });
+        return result;
       } finally {
         clearInterval(heartbeat);
         await release({ path, token });

@@ -58,6 +58,8 @@ export const TIMEOUT_ERROR_NAME = 'TimeoutError';
 export const HTTP_OK = 200;
 export const LOST_RESPONSE_MESSAGE =
   'The token request timed out and its retry was refused, so the session may have been rotated by a lost response: run `akasha login` to sign in again';
+export const SESSION_LOCK_HEARTBEAT_MESSAGE =
+  'The session lock could not be renewed while this command ran, so another command may have taken it: run the command again';
 export const SESSION_LOG_FILE = 'session.log';
 export const SESSION_LOG_TAIL_LINES = 20;
 export const SESSION_LOCK_RETRY_MILLISECONDS = 50;

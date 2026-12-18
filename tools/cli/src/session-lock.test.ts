@@ -244,8 +244,8 @@ describe('session lock', () => {
         throw new Error('disk is full');
       },
     });
-    await expect(
-      lock.run(() => new Promise((resolve) => setTimeout(() => resolve('done'), HEARTBEAT_WORK_MILLISECONDS))),
-    ).rejects.toThrow(SESSION_LOCK_HEARTBEAT_MESSAGE);
+    await expect(lock.run(() => new Promise((resolve) => setTimeout(() => resolve('done'), HEARTBEAT_WORK_MILLISECONDS)))).rejects.toThrow(
+      SESSION_LOCK_HEARTBEAT_MESSAGE,
+    );
   });
 });

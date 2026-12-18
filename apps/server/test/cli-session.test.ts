@@ -15,7 +15,7 @@ const HOST = 'localhost:8787';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
 const STATUS_BAD_REQUEST = 400;
-const passThroughLock: SessionLock = { run: (work) => work() };
+const passThroughLock: SessionLock = { run: (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
 const workerFetcher: Fetcher = (input, init) => {
   const headers = new Headers(init?.headers);

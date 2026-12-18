@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
 import { createFakeSessionLog } from './fake-session-log';
-import { REQUEST_TIMEOUT_MILLISECONDS, SESSION_LOCK_TIMEOUT_MILLISECONDS, TOKEN_REQUEST_TIMEOUT_MILLISECONDS, HTTP_OK } from './auth-constants';
+import {
+  REQUEST_TIMEOUT_MILLISECONDS,
+  SESSION_LOCK_TIMEOUT_MILLISECONDS,
+  TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
+  HTTP_OK,
+} from './auth-constants';
 import { KeychainWriteOutcome, LockState } from './session-log';
 import { createTemporaryLock } from './fake-session-lock';
 import { callToolText } from './protocol-client';
@@ -228,7 +233,13 @@ describe('session attempts log and lost responses', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
-    await openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }) });
+    await openSession({
+      lock,
+      environment: {},
+      origin: ORIGIN,
+      keychain,
+      fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
+    });
     expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
   });
@@ -237,7 +248,13 @@ describe('session attempts log and lost responses', () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
     const keychain = signedInKeychain();
-    const lost = openSession({ lock, environment: {}, origin: ORIGIN, keychain, fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }) });
+    const lost = openSession({
+      lock,
+      environment: {},
+      origin: ORIGIN,
+      keychain,
+      fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
+    });
     await expect(lost).rejects.toThrow('lost response');
     await expect(lost).rejects.toThrow('akasha login');
   });

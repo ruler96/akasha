@@ -125,6 +125,7 @@ async function requestTokens({
     method: 'POST',
     headers: { 'content-type': FORM_CONTENT_TYPE },
     signal: requestSignal({ timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS }),
+    timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
     body: new URLSearchParams(form).toString(),
   });
   if (!response.ok) throw tokenFailureOf({ status: response.status });

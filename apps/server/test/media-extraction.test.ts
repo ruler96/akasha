@@ -370,7 +370,12 @@ describe('media text extraction', () => {
     });
     expect((await extractionStatus({ token })).awaitingAttachment).toEqual([]);
     const pointers = Array.from({ length: MEDIA_ATTENTION_LIST_LIMIT + 1 }, (_, index) =>
-      importItem({ externalReference: `note-${index}`, title: `Note ${index}`, text: `${OVERSIZED_TEXT_POINTER_PREFIX}${String(index).padStart(MEDIA_SHA256_LENGTH, '0')}`, media: [] }),
+      importItem({
+        externalReference: `note-${index}`,
+        title: `Note ${index}`,
+        text: `${OVERSIZED_TEXT_POINTER_PREFIX}${String(index).padStart(MEDIA_SHA256_LENGTH, '0')}`,
+        media: [],
+      }),
     );
     for (const batch of [pointers.slice(0, IMPORT_BATCH_MAX_ITEMS), pointers.slice(IMPORT_BATCH_MAX_ITEMS)]) {
       await callTool({ token, name: Tool.ImportSources, args: { items: batch } });

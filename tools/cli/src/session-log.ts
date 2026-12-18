@@ -56,11 +56,24 @@ export function createSessionLog({ path, pid, command }: { path: string; pid: nu
   };
 }
 
+export function reportingFailures({ log, report }: { log: SessionLog; report: (message: string) => void }): SessionLog {
+  return {
+    append: (facts) =>
+      log.append(facts).catch((error: unknown) => {
+        report(`session log not written: ${error instanceof Error ? error.message : String(error)}`);
+      }),
+    tail: (target) => log.tail(target),
+  };
+}
+
 export function createProcessSessionLog(): SessionLog {
-  return createSessionLog({
-    path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
-    pid: process.pid,
-    command: process.argv.slice(2, 3).join(''),
+  return reportingFailures({
+    log: createSessionLog({
+      path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+      pid: process.pid,
+      command: process.argv.slice(2, 3).join(''),
+    }),
+    report: (message) => process.stderr.write(`${message}\n`),
   });
 }
 
