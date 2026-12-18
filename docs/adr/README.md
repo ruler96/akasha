@@ -42,3 +42,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0019](0019-source-vectors-in-the-owner-database-behind-an-embedder-port.md) | Source chunk vectors live in the owner's database behind an embedder port | Proposed | 2026-12-18 |
 | [0020](0020-extracted-text-that-raises-an-open-box-is-held.md) | Extracted text that raises an open box is held until a box fits it | Accepted | 2026-12-18 |
 | [0021](0021-media-container-trusts-no-bytes.md) | The media container trusts no bytes: type check by magic bytes, local-only tools, a restricted ImageMagick policy and a non-root user | Accepted | 2026-12-18 |
+| [0022](0022-owner-deletion-is-an-operator-action-on-a-suspended-owner.md) | Owner deletion is an operator action on a suspended owner: ordered, idempotent steps behind an operator token | Accepted | 2026-12-18 |
