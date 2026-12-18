@@ -41,11 +41,35 @@ function visionAiReturning({ response }: { response: unknown }): { ai: Ai; reque
   return { ai, requests };
 }
 
+const JPEG_HEADER = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
 function imageInput(): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string } {
-  return { bytes: new TextEncoder().encode('image bytes').buffer, mime: 'image/jpeg', kind: MediaKind.Image, name: 'sha' };
+  return { bytes: new Uint8Array([...JPEG_HEADER, 0x00, 0x10]).buffer, mime: 'image/jpeg', kind: MediaKind.Image, name: 'sha' };
+}
+
+function imageInputOf({ bytes }: { bytes: Uint8Array }): { bytes: ArrayBuffer; mime: string; kind: MediaKind; name: string } {
+  return { bytes: bytes.buffer, mime: 'image/jpeg', kind: MediaKind.Image, name: 'sha' };
 }
 
 describe('workers ai vision extraction', () => {
+  it('refuses an image whose bytes are text, naming the sniffed kind, without asking the model', async () => {
+    const { ai, requests } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
+    });
+    const text = new TextEncoder().encode('plain words, not a picture');
+    await expect(workersAiExtractor({ ai }).extract(imageInputOf({ bytes: text }))).rejects.toThrow('unrecognized content: text');
+    expect(requests).toEqual([]);
+  });
+
+  it('refuses an image whose bytes are binary and match no image format, naming the sniffed kind', async () => {
+    const { ai, requests } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
+    });
+    const binary = new Uint8Array([0x00, 0xfe, 0xc3, 0x28, 0x81, 0x00]);
+    await expect(workersAiExtractor({ ai }).extract(imageInputOf({ bytes: binary }))).rejects.toThrow('unrecognized content: binary');
+    expect(requests).toEqual([]);
+  });
+
   it('asks the vision model for the transcription with thinking disabled and a completion budget', async () => {
     const { ai, requests } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
