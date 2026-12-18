@@ -17,6 +17,7 @@ akasha stores intimate data. Isolation between owners comes before every feature
 
 ```
 apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, the MCP tools and the Brain Durable Object
+apps/media-container @akasha/media-container: the Cloudflare Container image (ffmpeg, poppler, ImageMagick, libheif) that the server binds to prepare media
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, Jev question builder and decision parser, TypeSafe client; no I/O
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only

@@ -13,9 +13,9 @@
 
 ## Gate level
 
-- [x] `pnpm docs:check` green on `7b949e0`: 4 files, 33 tests.
+- [x] `pnpm docs:check` green on `4bd674e`: 4 files, 34 tests (33 before the review fixes).
 - [x] `bash scripts/verify.test.sh` green on `d03a525`: the `docs` gate is in every expectation.
-- [x] `bash scripts/verify.sh all` green on `7b949e0` before the wiring commit: 8 gates, exit 0. The unit gate prints two `Network connection lost` lines from `apps/server` tests; the gate still passes.
+- [x] `bash scripts/verify.sh all` green on `4bd674e`: 8 gates, exit 0. The unit gate prints two `Network connection lost` lines from `apps/server` tests; the gate still passes.
 
 ## Mutation proofs
 
