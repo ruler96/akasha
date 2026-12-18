@@ -23,7 +23,7 @@ const extractionItemSchema = z.object({
 const extractionAnswerSchema = z.object({
   counts: z.record(z.enum(ExtractionStatus), z.number().int()),
   items: z.array(extractionItemSchema),
-  preparesMedia: z.boolean(),
+  preparesMedia: z.boolean().optional(),
 });
 
 export type ExtractionReport = z.infer<typeof extractionAnswerSchema>;

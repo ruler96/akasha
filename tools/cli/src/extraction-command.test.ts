@@ -29,6 +29,12 @@ describe('akasha extraction', () => {
     ]);
   });
 
+  it('reads a server that does not report preparesMedia as one that cannot prepare media', async () => {
+    const report = await runExtractionStatus({ session: SESSION, fetcher: createFakeImportServer({}).fetcher });
+    expect(report.preparesMedia).toBeUndefined();
+    expect(extractionReportLines({ report })).toEqual(['extraction: pending 0, done 0, failed 0, unsupported 0, too_large 0']);
+  });
+
   it('answers with nothing to act on when every input is searchable', async () => {
     const report = await runExtractionStatus({ session: SESSION, fetcher: createFakeImportServer({}).fetcher });
     expect(extractionReportLines({ report })).toEqual(['extraction: pending 0, done 0, failed 0, unsupported 0, too_large 0']);

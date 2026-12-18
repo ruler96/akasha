@@ -48,7 +48,7 @@ export function createFakeImportServer({
   failPartNumberOnce = null,
   delayMilliseconds = 0,
   extractionItems = [],
-  preparesMedia = false,
+  preparesMedia,
 }: {
   expireAfterBatches?: number | null;
   existingBoxes?: Record<string, unknown>[];

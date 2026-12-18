@@ -129,7 +129,7 @@ export async function preparerOf({
 }): Promise<MediaPreparer> {
   if (prepareLocally) return localPreparer;
   const { preparesMedia } = await runExtractionStatus({ session, fetcher });
-  return preparesMedia ? SERVER_PREPARES_MEDIA : localPreparer;
+  return preparesMedia === true ? SERVER_PREPARES_MEDIA : localPreparer;
 }
 
 export function statePathOf({ kind, path }: { kind: ImportSourceKind; path: string }): string {
