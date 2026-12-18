@@ -1,6 +1,6 @@
 # Export of a live brain
 
-**Status:** Building
+**Status:** In review
 **Tier:** 🔴 (reads every owner record; the design is recorded in ADR 0025)
 **Owner approval:** pending
 **ADRs:** [0025](../../adr/0025-export-reads-the-brain-as-of-its-first-page.md)

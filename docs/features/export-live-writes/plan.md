@@ -7,8 +7,8 @@
 - [x] `tools/cli/src/export-client.ts`: fetch the remaining pages through a callback, build the brain from the pages
 - [x] `tools/cli/src/export-command.ts`: resume, count check and cleanup in `finally`
 - [x] Docs: `docs/cli.md`, `docs/connect-your-ai.md`, ADR 0025 and its index row
-- [ ] Gates: `bash scripts/verify.sh`, `pnpm docs:check`
-- [ ] Review: code-review and security-review sub-agents on the final diff
+- [x] Gates: `bash scripts/verify.sh` green at 6dee9a8, `pnpm docs:check` green
+- [x] Review: two rounds of fresh code and security reviews; findings fixed red-first (9775d97, 6dee9a8)
 - [ ] PR opened, CI green on the final head; not merged
 
 | Step | What breaks | Signal | Back out |
