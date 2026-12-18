@@ -87,3 +87,9 @@ export const SERVER_DETAIL_MAX_CHARACTERS = 300;
 export const REDACTED_TEXT = '[redacted]';
 export const BEARER_TOKEN_PATTERN = /Bearer\s+\S+/gi;
 export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}/g;
+
+export const PROGRESS_INTERVAL_MILLISECONDS = 5000;
+export const PROGRESS_START_PHASE = 'starting';
+export const SECONDS_PER_MINUTE = 60;
+export const MINUTES_PER_HOUR = 60;
+export const CLOCK_DIGITS = 2;

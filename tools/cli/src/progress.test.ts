@@ -19,7 +19,7 @@ describe('progress line', () => {
       state: { phase: 'fetching pages', unit: ProgressUnit.Records, done: 500, total: 1000 },
       elapsedMilliseconds: 5000,
     });
-    expect(line).toBe('export: fetching pages, 500 of 1000 records, 100 per second, ETA 0:05');
+    expect(line).toBe('export: fetching pages, 500 of 1000 records, 100 per second, ETA 00:05');
   });
 
   it('says the time left is unknown without a total or before any progress', () => {
