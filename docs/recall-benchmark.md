@@ -46,6 +46,34 @@ These are the latest numbers, measured with query-guided reading (`read_source` 
 
 The 20 held-out questions were written after the first rounds. Nothing was tuned on them.
 
+## Against ai-memory
+
+[ai-memory](https://github.com/akitaonrails/ai-memory) v3.7.5 joined as a third arm, on the same 80 questions:
+- **Corpus:** the same 926 plan items, full text plus the same structured fields. That made 4,354 parts of about 300 words. Its embedding model, `multilingual-e5-small`, only reads about 512 tokens, as its docs note.
+- **Access:** the agent used its hybrid search (`memory_query`) and page reads, the path its README recommends for agents. Calls went through a wrapper that traces them, like the akasha arm's proxy.
+- **Defaults:** its secret redaction stayed on, as shipped. It touched none of the gold sources.
+- **Judging:** ai-memory answered fresh. The akasha and baseline answers are the ones from the run above. One blind judge scored all three per question, with labels rotated per question.
+
+| Metric | Baseline (raw files) | ai-memory | akasha |
+| --- | --- | --- | --- |
+| Score, 60 questions | 107 / 120 | 102 / 120 | **109 / 120** |
+| Score, 20 held-out questions | **34 / 40** | 33 / 40 | 31 / 40 |
+| Single facts (mean, max 2) | 1.9 | **2.0** | 1.9 |
+| People and relationships | 1.8 | 1.6 | **1.9** |
+| Change over time | **1.7** | 1.5 | **1.7** |
+| Synthesis across files | **1.7** | 1.5 | **1.7** |
+| Open commitments | **1.9** | 1.8 | 1.8 |
+| Absent or trap | 1.7 | 1.8 | **1.9** |
+| Questions from restricted boxes (mean) | 1.74 | 1.61 | **1.87** |
+| Questions from other boxes (mean) | **1.83** | 1.79 | 1.76 |
+| Hallucinations (all 80) | 4 | 3 | **2** |
+| Correct source cited (all 80) | **78** | 71 | 70 |
+| Calls per question | — | 5.1 | 5.3 |
+
+The same akasha and baseline answers scored 111 and 110 with the previous judge, and 109 and 107 here. That is the judge's run-to-run variation of about ±2.
+
+ai-memory is strongest on single facts and weakest where an answer spans people, dates or several files. Its parts are cut to fit the embedding window, so a long document arrives in pieces the agent has to put back together.
+
 ## How we got there
 
 Every change below was measured on the same 60 questions, and the last three on the 20 held-out questions as well.

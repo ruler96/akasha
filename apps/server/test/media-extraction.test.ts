@@ -186,6 +186,14 @@ async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }
   return job;
 }
 
+async function holdJob({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
+  await withBrain({
+    owner,
+    work: (database) =>
+      database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, sourceId] }),
+  });
+}
+
 async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
   await withBrain({
     owner,
@@ -272,6 +280,7 @@ describe('media text extraction', () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print') });
     const sourceId = await importWithMedia({ token, externalReference: 'quota', media: [sha] });
+    await holdJob({ owner, sourceId });
     const alwaysLimited = failingExtractor({ error: new TransientExtractionError('daily neuron quota exhausted') });
     const attempts = Array.from({ length: MEDIA_JOB_MAX_ATTEMPTS }, (_, index) => index);
     await attempts.reduce(async (previous) => {
@@ -460,14 +469,6 @@ describe('Jev on extracted text', () => {
     await withBrain({
       owner,
       work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: nowInstant() })),
-    });
-  }
-
-  async function holdJob({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
-    await withBrain({
-      owner,
-      work: (database) =>
-        database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE source_id = ?', params: [FAR_FUTURE_INSTANT, sourceId] }),
     });
   }
 
