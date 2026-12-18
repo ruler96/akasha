@@ -455,7 +455,7 @@ printed path in the final review dispatch, so the final reviewer reads
 one file instead of re-deriving the branch diff with git commands. Dispatch
 on the most capable available model (see Model Selection), using
 the reviewer agent (see .claude/HARNESS.md → Review)'s
-[code-reviewer.md](.agents/roles/reviewer.md). Point it at
+[code-reviewer.md](../../roles/reviewer.md). Point it at
 the ledger's deferred-minor and parked lines so it can triage which must be
 fixed before merge.
 

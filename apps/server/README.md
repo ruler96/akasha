@@ -1,6 +1,6 @@
 # @akasha/server
 
-The Worker: OAuth, passkeys, invites, the MCP tools and the `BrainStore` Durable Object. Architecture and trust boundaries are in [docs/architecture.md](../../docs/architecture.md).
+The Worker: OAuth, passkeys, invites, the MCP tools and the Durable Object that holds one private database per owner. Architecture and trust boundaries are in [docs/architecture.md](../../docs/architecture.md).
 
 ## Scripts
 
@@ -53,4 +53,4 @@ Suspend first (every token of that owner is refused on its next call, and sign-i
 wrangler d1 execute DIRECTORY --remote --env production --command "UPDATE owners SET suspended_at = datetime('now') WHERE id = '<ownerId>'"
 ```
 
-Then remove it with the operator script: a `--dry-run` first, then the delete. The full procedure, with its expected results, is in [Delete an owner](../../docs/runbooks/deploy.md#delete-an-owner); the decision is [ADR 0022](../../docs/adr/0022-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).
+Then remove it with the operator script: a `--dry-run` first, then the delete. The full procedure, with its expected results, is in [Delete an owner](../../docs/runbooks/deploy.md#delete-an-owner); the decision is [ADR 0023](../../docs/adr/0023-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).

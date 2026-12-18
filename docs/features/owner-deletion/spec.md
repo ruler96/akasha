@@ -1,7 +1,7 @@
 # Owner deletion
 
 **Status:** In review
-**Tier:** 🔴 structural (owner isolation, storage, operator route). Decision: [ADR 0022](../../adr/0022-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).
+**Tier:** 🔴 structural (owner isolation, storage, operator route). Decision: [ADR 0023](../../adr/0023-owner-deletion-is-an-operator-action-on-a-suspended-owner.md).
 
 ## Problem
 
@@ -42,7 +42,7 @@ Suspension refuses an owner's tokens and sign-in, but every byte stays stored. T
 
 ## Open questions → answers
 
-- Route or queue? Route: the brain and containers are reachable only from the Worker. See ADR 0022.
+- Route or queue? Route: the brain and containers are reachable only from the Worker. See ADR 0023.
 - Soft delete? No; the owner asked for removal.
 
 ## Test strategy summary

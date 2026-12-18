@@ -18,4 +18,4 @@ Keep the schema version in a one-row table of the object's own database, read an
 
 ## Anchor
 
-`docs/adr/0004-one-durable-object-sqlite-database-per-owner-behind-a-d1-directory.md`
+`docs/adr/0004-one-durable-object-sqlite-database-per-owner.md`

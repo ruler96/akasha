@@ -35,7 +35,7 @@ async function isAuthorized({ request, expected }: { request: Request; expected:
   return tokensMatch({ presented, expected });
 }
 
-// NB ADR 0022: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
+// NB ADR 0023: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
 export async function handleOwnerDeletionOperator({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response> {
   const expected = env.OPERATOR_TOKEN;
   const isTokenUnconfigured = expected === undefined || expected === '';

@@ -41,7 +41,7 @@ export function brainMediaSha256sOf({ env, ownerId }: { env: Cloudflare.Env; own
   return brainStubOf({ env, ownerId }).mediaSha256s();
 }
 
-// NB ADR 0022: the brain is erased by its own Durable Object, so no other path reads or writes the owner's graph during deletion.
+// NB ADR 0023: the brain is erased by its own Durable Object, so no other path reads or writes the owner's graph during deletion.
 export async function eraseBrain({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<void> {
   await brainStubOf({ env, ownerId }).deleteAll();
 }
@@ -147,7 +147,7 @@ export async function deleteDirectoryRows({ directory, ownerId }: { directory: D
   await directory.batch(OWNER_DIRECTORY_TABLES.map((table) => directory.prepare(`DELETE FROM ${table} WHERE owner_id = ?`).bind(ownerId)));
 }
 
-// NB ADR 0022: the owner row goes last and only while the owner is suspended, so an interrupted deletion can always be resumed.
+// NB ADR 0023: the owner row goes last and only while the owner is suspended, so an interrupted deletion can always be resumed.
 export async function deleteOwnerRow({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<boolean> {
   const result = await directory.prepare('DELETE FROM owners WHERE id = ? AND suspended_at IS NOT NULL').bind(ownerId).run();
   return result.meta.changes === SINGLE_CHANGE;

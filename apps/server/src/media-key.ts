@@ -8,7 +8,7 @@ export function stagingKeyOf({ ownerId, sha256 }: { ownerId: string; sha256: str
   return `owners/${ownerId}/staging/${sha256}`;
 }
 
-// NB ADR 0022: every object an owner has is under this prefix, so deleting an owner removes exactly that owner's objects and no other.
+// NB ADR 0023: every object an owner has is under this prefix, so deleting an owner removes exactly that owner's objects and no other.
 export function ownerObjectsPrefixOf({ ownerId }: { ownerId: string }): string {
   return `owners/${ownerId}/`;
 }

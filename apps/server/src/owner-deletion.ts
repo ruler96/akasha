@@ -81,13 +81,13 @@ export function planOwnerDeletion({
   return refusedOrCounted({ env, ownerId, confirmation });
 }
 
-// NB ADR 0022: a write admitted before suspension can land after the erase, so the brain is checked again and a run that finds it non-empty fails and is run again.
+// NB ADR 0023: a write admitted before suspension can land after the erase, so the brain is checked again and a run that finds it non-empty fails and is run again.
 async function assertBrainErased({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<void> {
   const sources = await brainSourceCountOf({ env, ownerId });
   if (sources !== NOTHING_LEFT) throw new Error(BRAIN_NOT_ERASED_MESSAGE);
 }
 
-// NB ADR 0022: the steps run in the order the ADR gives, and each one is safe to repeat, so an interrupted deletion is resumed by running it again.
+// NB ADR 0023: the steps run in the order the ADR gives, and each one is safe to repeat, so an interrupted deletion is resumed by running it again.
 export async function deleteOwner({
   env,
   ownerId,

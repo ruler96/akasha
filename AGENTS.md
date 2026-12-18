@@ -17,6 +17,7 @@ akasha stores intimate data. Isolation between owners comes before every feature
 
 ```
 apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, the MCP tools and the Brain Durable Object
+apps/media-container @akasha/media-container: the Cloudflare Container image (ffmpeg, poppler, ImageMagick, libheif) that the server binds to prepare media
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, Jev question builder and decision parser, TypeSafe client; no I/O
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only
@@ -24,6 +25,7 @@ tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fix
 tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local server with a virtual passkey, run by hand
 tools/cli           @akasha/cli: the akasha command line (sign-in with a Keychain-held refresh token, setup of the Claude Code plugin, export of the whole brain to Markdown and raw records, import)
 tools/recall-eval    @akasha/recall-eval: retrieval telemetry, with gold mapping, model-free search recall, a tracing proxy and the failure classifier
+tools/docs-check     @akasha/docs-check: keeps the docs true to the code: generated sections, the decision record index, internal links and the facts the docs state
 docs/adr            architecture decision records
 docs/learnings      dated traps, with what inspired them and when they were revisited
 docs/features       one folder per feature: spec.md + plan.md + test-plan.md
@@ -63,8 +65,6 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 - Attribution lines required by the agent harness go at the end of the commit body.
 - Never run `wrangler deploy`, `--remote` or anything else against Cloudflare; the lead deploys.
 - Exception, owner-approved 2026-12-18: Workers AI calls only (embeddings, vision, speech) may reach Cloudflare from dev and tests, on the owner's personal account, with synthetic data or the owner's local copy and a US$1 total cap. Deploy and `--remote` for any other resource stay forbidden.
-- Exception, owner-approved 2026-12-18: Workers AI calls only (embeddings, vision, speech) may reach Cloudflare from dev and tests, on the owner's personal account, with synthetic data or the owner's local copy and a US$1 total cap. Deploy and `--remote` for any other resource stay forbidden.
-- Exception, owner-approved 2026-12-18: Workers AI calls only (embeddings, vision, speech) may reach Cloudflare from dev and tests, on the owner's personal account, with synthetic data or the owner's local copy and a US$1 total cap. Deploy and `--remote` for any other resource stay forbidden.
 
 ## Tests are mandatory
 
@@ -75,3 +75,4 @@ A change without tests is not done. Vitest for unit and request-level tests, red
 - `.mcp.json` (Claude, Cursor) and `.codex/config.toml` (Codex) declare the same MCP server: `context7`.
 - One source per agent surface, thin adapters per tool ([ADR 0001](docs/adr/0001-harness-single-source-in-agents.md)).
 - `pnpm verify` is the local gate; `scripts/verify-gates.tsv` maps paths to gates.
+- `pnpm docs:generate` rewrites the generated sections of the docs from the code; `pnpm docs:check` (the `docs` gate) fails when they, a link, a decision record or a stated fact drifts.

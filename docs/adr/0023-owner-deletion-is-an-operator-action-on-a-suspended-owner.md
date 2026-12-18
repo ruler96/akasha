@@ -1,4 +1,4 @@
-# 0022. Owner deletion is an operator action on a suspended owner: ordered, idempotent steps behind an operator token
+# 0023. Owner deletion is an operator action on a suspended owner: ordered, idempotent steps behind an operator token
 
 - Status: Accepted
 - Date: 2026-12-18

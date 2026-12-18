@@ -16,7 +16,7 @@
 | `apps/server/scripts/arguments.ts`                                    | argument helpers shared with the invite script                |
 | `apps/server/scripts/delete-owner*.ts`, `apps/server/package.json`    | operator script                                               |
 | `apps/server/vitest.config.ts`                                        | test operator token                                           |
-| `docs/adr/0022-*`, `docs/runbooks/deploy.md`, `apps/server/README.md` | decision, procedure, configuration                            |
+| `docs/adr/0023-*`, `docs/runbooks/deploy.md`, `apps/server/README.md` | decision, procedure, configuration                            |
 
 ## Sequencing
 
@@ -32,7 +32,7 @@
 - [x] Orchestrator with refusals, counts and audit
 - [x] Operator route and mount in the Worker
 - [x] Script, command module and shared argument helpers
-- [x] ADR 0022, runbook section, README
+- [x] ADR 0023, runbook section, README
 
 ## Failure modes
 

@@ -6,7 +6,7 @@
 AGENTS.md            facts and conventions, pointers to this file          (CLAUDE.md, GEMINI.md link here)
 .claude/HARNESS.md   this file: the process
 .agents/roles/       agent role bodies (one source for .claude/agents and .codex/agents)
-.agents/skills/      skills: vendored superpowers subset + feature, adr, learning, verify, docs-sweep, open-pr
+.agents/skills/      skills: vendored superpowers subset + feature, adr, learning, verify, docs-sweep, open-pr, deploy
 .agents/hooks/       hook scripts (one source for .claude/settings.json and .codex/hooks.json)
 docs/features/<slug> spec.md + plan.md + test-plan.md for every feature or fix
 docs/adr/            decisions            docs/learnings/   dated traps            docs/runbooks/   hand procedures
@@ -64,7 +64,7 @@ Both plans are reviewed by a sub-agent before building (`reviewer` role, lens: "
 - Developers run unit tests and typecheck for their loop; they never run `test-plan.md` and never declare the feature works. When done, a developer writes `docs/features/<slug>/tester-briefing.md`.
 - Stuck after three honest attempts → `systematic-debugging`, then escalate to the owner with evidence.
 - **Nothing temporary reaches `main`.** Spikes, prototypes, notes and scratch folders live in the scratchpad or a throwaway worktree.
-- **Docs move with the code.** A change that makes a README or the `AGENTS.md` layout wrong updates it in the same commit. Every branch runs `docs-sweep` before its PR.
+- **Docs move with the code.** A change that makes a README or the `AGENTS.md` layout wrong updates it in the same commit. Every branch runs `docs-sweep` before its PR. Facts the docs state about the code are checked by `pnpm docs:check` in every `pnpm verify` and in CI; the sections it owns are rewritten from the code by `pnpm docs:generate`, never by hand.
 - **Parallel lanes.** One developer per file set, one worktree per lane; a developer that must touch a sibling's file asks the lead. Lanes commit and never push; the lead merges them, by merge never rebase.
 
 ## 5. Prove
@@ -83,7 +83,7 @@ Both plans are reviewed by a sub-agent before building (`reviewer` role, lens: "
 
 ## 7. Ship
 
-`/open-pr` runs the gates in order and stops at the first failure: `/verify`; test plan ticked with evidence (skipped in the docs lane); reviewer `YES`; security `CLEAR` or `NOT APPLICABLE`; the data flow section; learnings and `docs-sweep`; ADRs recorded; merge sensitivity. Then a Conventional Commit, push and `gh pr create` with `.github/pull_request_template.md`.
+`/open-pr` runs the gates in order and stops at the first failure: `/verify`; test plan ticked with evidence (skipped in the docs lane); reviewer `YES`; security `CLEAR` or `NOT APPLICABLE`; the data flow section; learnings and `docs-sweep` with `pnpm docs:check` green; ADRs recorded; merge sensitivity. Then a Conventional Commit, push and `gh pr create` with `.github/pull_request_template.md`.
 
 **The hosted `verify` run is the merge gate.** `verify.yml` runs on every pull request to `main`, filtered by path, and its `ci-ok` check passes when every job succeeded or was skipped. Before the merge, merge `origin/main` into the branch (never rebase), wait for `ci-ok` on the head, and merge on green; a red run goes back to Build.
 
@@ -118,8 +118,9 @@ Routing: bulk reading and sweeps → cheapest model; implementing a decided desi
 | `adr` | skill | scaffolds a numbered ADR |
 | `learning` | skill | records or revisits a learning |
 | `/verify` | skill | `pnpm verify`: what the diff can break, once per commit |
-| `/docs-sweep` | skill | maps the diff to every uncompiled document and writes the PR's `## Docs sweep` table |
+| `/docs-sweep` | skill | runs `pnpm docs:check`, maps the diff to every uncompiled document and writes the PR's `## Docs sweep` table; `/docs-sweep all` audits every surface (the scheduled audit) |
 | `/open-pr` | skill | the Ship gates, then the PR |
+| `/deploy` | skill | the one way an agent deploys, only when the owner asks ([deploy runbook](../docs/runbooks/deploy.md)) |
 
 Claude Code invokes a skill as `/<name>` with `$ARGUMENTS`; Codex as `$<name>` followed by the arguments.
 
@@ -127,7 +128,7 @@ Claude Code invokes a skill as `/<name>` with `$ARGUMENTS`; Codex as `$<name>` f
 
 **Decide alone:** file names inside the agreed layout, test names, internal helper shapes, the order of plan steps, which sub-agent model to use.
 **Ask first:** anything in the spec, dependencies added, installing a tool, schema changes, deleting data, commits and pushes, anything that costs money (LLM runs, deploys).
-**Never:** edit `.env*`, `git add -A`, `--no-verify`, commit on `main`, run anything against Cloudflare, post review findings to GitHub, mark a test-plan box without evidence, tick a human checklist box, lower a reviewer's merge sensitivity, call something done without running it.
+**Never:** edit `.env*`, `git add -A`, `--no-verify`, commit on `main`, run anything against Cloudflare (the one exception is the owner-approved Workers AI allowance in `AGENTS.md` → Commits and branches), post review findings to GitHub, mark a test-plan box without evidence, tick a human checklist box, lower a reviewer's merge sensitivity, call something done without running it.
 
 ## 12. Enforcement
 
@@ -139,7 +140,10 @@ Claude Code invokes a skill as `/<name>` with `$ARGUMENTS`; Codex as `$<name>` f
 | `doctor.sh` | SessionStart; `/verify` gate 0; CI `checks` | one line per tool the harness needs (`ok`, `missing` or `skipped`, required or optional, what is lost, the `fix:`); exit 1 when a required tool is missing |
 | `warn-conventions.sh` | PostToolUse Edit/Write | warns on `?? `, `.js'` imports, `sleep`, comments other than `// NB ADR NNNN:`, `else {` in `.ts`/`.tsx` |
 | `remind-docs.sh` | Stop | names the nearest README and rule files that describe uncommitted changes, once until the next commit |
+| `docs` gate (`pnpm docs:check`) | every `pnpm verify`; CI `checks` | fails on a stale generated section, a broken internal link, a decision record missing from the index or with another status, an environment name or CLI command or flag the docs do not state |
 
 The scripts live in `.agents/hooks/` and read the tool input from stdin in the shape both tools send. `pnpm test:hooks` runs `.agents/hooks/hooks.test.sh` against both shapes; the `hooks` gate also runs `scripts/verify.test.sh`, which pins the map from paths to gates and the records of green commits. The `security` job of `verify.yml` audits production dependencies at `high` and scans every commit with a checksum-pinned gitleaks, after `.github/scripts/secret-rules-probe.sh` proves the rules fire.
 
 Only unambiguous rules block. Judgment calls warn. `remind-docs.sh` is the one judgment hook that blocks, because a warning at Stop never reaches the model; the agent may answer that nothing applies.
+
+The scheduled documentation audit, `.github/workflows/docs-audit.yml`, runs `/docs-sweep all` and opens a pull request. It is dispatch-only: its weekly schedule stays commented out until the owner approves the cost and the `ANTHROPIC_API_KEY` repository secret exists.

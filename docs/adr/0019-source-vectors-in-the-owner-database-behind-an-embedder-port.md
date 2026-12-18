@@ -1,6 +1,6 @@
 # 0019. Source chunk vectors live in the owner's database behind an embedder port
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: the round-4 and round-5 blind runs (search recall is the ceiling), [ADR 0012](0012-query-guided-reading-and-passage-level-search.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md)
@@ -50,3 +50,7 @@ About 25% of gold sources never reach the top 20 of the lexical search, and the 
 ## Revisit when
 
 The recall@20 gate of 90% is reached, or the chunk count grows past about 20,000 and the per-query scan exceeds the latency budget. Then consider a pre-decoded in-memory cache or a coarse first pass.
+
+## Amendments
+
+- 2026-12-18: the decision shipped (`libs/core/src/source-vectors.ts`, `libs/core/src/hybrid-sources.ts`, `apps/server/src/source-embedder.ts`, model `SOURCE_EMBEDDING_MODEL` in `apps/server/src/constants.ts`), so the status moved from Proposed to Accepted. The migration test now pins the last five entries, with `source_chunks` last (`libs/core/test/verification.test.ts`).
