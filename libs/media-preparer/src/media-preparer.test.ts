@@ -25,6 +25,7 @@ const SPEECH_FILES = ['speech-001.mp3', 'speech-002.mp3'];
 const PAGE_FILES = ['page-1.png', 'page-2.png', 'page-10.png'];
 const HAS_AUDIO = '0\n';
 const NO_AUDIO = '';
+const NO_VIDEO = '';
 const TEXT_LAYER = 'Recibo de dezembro';
 const NO_TEXT_LAYER = '';
 const ONE_MINUTE_SECONDS = 60;
@@ -32,7 +33,7 @@ const LONG_DURATION_SECONDS = 3_000;
 const SCALE_FILTER = "scale='min(1280,iw)':-2";
 
 type Invocation = { program: string; args: string[] };
-type Answer = { status?: number; output?: string; files?: string[]; missing?: boolean; bytes?: number | null };
+type Answer = { status?: number; output?: string; errorOutput?: string; files?: string[]; missing?: boolean; bytes?: number | null };
 type StoredFile = { inputPath: string; mime: string; size: number; label: string };
 
 const SIPS_WIDTH_OUTPUT = (width: number): string => `/photo.heic\n  pixelWidth: ${width}\n`;
@@ -85,18 +86,33 @@ function scriptedRunner({
   return async ({ program, args }): Promise<CommandResult> => {
     const invocation = { program, args };
     invocations.push(invocation);
-    const { status = SUCCESS_STATUS, output = '', files = [], missing = false, bytes = null } = answer(invocation);
+    const { status = SUCCESS_STATUS, output = '', errorOutput = '', files = [], missing = false, bytes = null } = answer(invocation);
     if (missing) throw Object.assign(new Error(`spawn ${program} ENOENT`), { code: 'ENOENT' });
     const target = args.at(-1);
     if (target !== undefined && isAbsolute(target)) {
       await Promise.all(files.map((name) => writeFile(join(dirname(target), name), bytes === null ? name : Buffer.alloc(bytes))));
     }
-    return { status, output };
+    return { status, output, errorOutput };
   };
 }
 
 function isProbe({ invocation, entry }: { invocation: Invocation; entry: string }): boolean {
   return invocation.program === MediaTool.Ffprobe && invocation.args.includes(entry);
+}
+
+function streamsAnswer({
+  audio,
+  video,
+  duration,
+}: {
+  audio: string;
+  video: string;
+  duration: string;
+}): (invocation: Invocation) => Answer {
+  return (invocation) => {
+    if (isProbe({ invocation, entry: 'stream=index' }) && invocation.args.includes('v')) return { output: video };
+    return videoAnswer({ audio, duration })(invocation);
+  };
 }
 
 function videoAnswer({ audio, duration }: { audio: string; duration: string }): (invocation: Invocation) => Answer {
@@ -310,14 +326,78 @@ describe('the shell media preparer', () => {
     expect(render?.args).toEqual(expect.arrayContaining(['-png', '-r', String(PDF_RENDER_DPI)]));
   });
 
-  it('skips a PDF whose text layer is present', async () => {
+  it('renders the pages of a PDF whose text layer is present too, because vision reads the page images', async () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparer = preparerOf({
-      run: scriptedRunner({ invocations, answer: () => ({ output: TEXT_LAYER }) }),
+      run: scriptedRunner({
+        invocations,
+        answer: (invocation) => (invocation.program === MediaTool.Pdftotext ? { output: TEXT_LAYER } : { files: PAGE_FILES }),
+      }),
     });
-    expect(await preparer({ ...file, directory: await directoryOf() })).toEqual([]);
-    expect(invocations.map(({ program }) => program)).toEqual([MediaTool.Pdftotext]);
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions).toHaveLength(PAGE_FILES.length);
+    expect(invocations.map(({ program }) => program)).toContain(MediaTool.Pdftoppm);
+  });
+
+  it('refuses a PDF that renders no page, naming the media and why', async () => {
+    const file = await fileOf({ name: 'empty.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({ run: scriptedRunner({ invocations: [], answer: () => ({ files: [] }) }) });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      `${MediaTool.Pdftoppm} failed on media ${file.label}: no pages rendered`,
+    );
+  });
+
+  it('keeps the last lines of the error output of a failed tool, and no path in them', async () => {
+    const file = await fileOf({ name: 'broken.mp4', mime: 'video/mp4' });
+    const errorOutput = [
+      `${file.inputPath}: Invalid data found when processing input`,
+      '[out#0/image2 @ 0x7fc95c73cd00] Output file does not contain any stream',
+      'Error opening output files: Invalid argument',
+    ].join('\n');
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: NO_AUDIO } : { status: 234, errorOutput }),
+      }),
+    });
+    const error: unknown = await preparer({ ...file, directory: await directoryOf() }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    const message = error instanceof Error ? error.message : '';
+    expect(message).toBe(
+      `${MediaTool.Ffmpeg} failed on media ${file.label}: exited with status 234: Invalid data found when processing input; Output file does not contain any stream; Error opening output files: Invalid argument`,
+    );
+  });
+
+  it('renders an audio-only video as speech and takes no keyframe, since it has no picture', async () => {
+    const file = await fileOf({ name: 'audio-only.mp4', mime: 'video/mp4' });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations, answer: streamsAnswer({ audio: HAS_AUDIO, video: NO_VIDEO, duration: '45' }) }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Mp3]);
+    expect(invocations.some(({ args }) => args.includes('-frames:v'))).toBe(false);
+  });
+
+  it('refuses a video with neither a sound track nor a picture, naming the missing streams', async () => {
+    const file = await fileOf({ name: 'empty.mp4', mime: 'video/mp4' });
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations: [], answer: streamsAnswer({ audio: NO_AUDIO, video: NO_VIDEO, duration: '45' }) }),
+    });
+    await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
+      `${MediaTool.Ffprobe} failed on media ${file.label}: no audio or video stream`,
+    );
+  });
+
+  it('refuses a sound file above the direct limit that has no sound track, naming the missing stream', async () => {
+    const file = await fileOf({ name: 'silent.mp3', mime: 'audio/mpeg' });
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations: [], answer: (invocation) => (isProbe({ invocation, entry: 'stream=index' }) ? { output: NO_AUDIO } : {}) }),
+    });
+    await expect(preparer({ ...file, size: MEDIA_AUDIO_MAX_BYTES + 1, directory: await directoryOf() })).rejects.toThrow(
+      `${MediaTool.Ffprobe} failed on media ${file.label}: no audio stream`,
+    );
   });
 
   it('converts heic and tiff to jpeg through the image converter and leaves small images alone', async () => {

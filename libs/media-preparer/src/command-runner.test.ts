@@ -5,6 +5,12 @@ const SHORT_TIMEOUT_MILLISECONDS = 100;
 const RUNS_FOREVER = 'setInterval(() => {}, 1000)';
 
 describe('the command runner', () => {
+  it('keeps the error output of a command that fails, so the reason of the failure can be named', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const result = await run({ program: 'sh', args: ['-c', 'echo "Output file does not contain any stream" >&2; exit 3'], input: null });
+    expect(result).toEqual({ status: 3, output: '', errorOutput: 'Output file does not contain any stream\n' });
+  });
+
   it('stops a command that runs past its timeout and names the signal that stopped it', async () => {
     const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
     await expect(run({ program: process.execPath, args: ['-e', RUNS_FOREVER], input: null })).rejects.toThrow(
