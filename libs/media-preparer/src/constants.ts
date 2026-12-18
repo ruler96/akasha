@@ -51,6 +51,7 @@ export const VIDEO_STREAM_SELECTOR = 'v';
 export const PDF_PAGE_NAME_PREFIX = 'page';
 export const JPEG_NAME = 'converted.jpg';
 export const KEYFRAME_INTERVAL_SECONDS = 30;
+export const KEYFRAME_END_MARGIN_SECONDS = 1;
 export const KEYFRAME_MAX_COUNT = 40;
 export const KEYFRAME_MAX_WIDTH = 1280;
 export const KEYFRAME_NAME_PREFIX = 'frame';

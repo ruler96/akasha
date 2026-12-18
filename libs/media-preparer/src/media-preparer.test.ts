@@ -138,6 +138,12 @@ describe('keyframe times', () => {
     ]);
   });
 
+  it('keeps no frame within a second of the end, where a seek decodes nothing', () => {
+    expect(keyframeTimesOf({ durationSeconds: 120.046 })).toEqual([0, 30, 60, 90]);
+    expect(keyframeTimesOf({ durationSeconds: 120.013 })).toEqual([0, 30, 60, 90]);
+    expect(keyframeTimesOf({ durationSeconds: 180.025 })).toEqual([0, 30, 60, 90, 120, 150]);
+  });
+
   it('spreads the frames evenly and caps them when the video is long', () => {
     const times = keyframeTimesOf({ durationSeconds: LONG_DURATION_SECONDS });
     expect(times).toHaveLength(KEYFRAME_MAX_COUNT);
@@ -265,7 +271,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'slides.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];
     const preparer = preparerOf({
-      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: '61' }) }),
+      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: NO_AUDIO, duration: '62' }) }),
     });
     await preparer({ ...file, directory: await directoryOf() });
     const frames = invocations.filter(({ args }) => args.includes('-frames:v'));
@@ -289,6 +295,32 @@ describe('the shell media preparer', () => {
     await preparer({ ...file, directory: await directoryOf() });
     const frames = invocations.filter(({ args }) => args.includes('-frames:v'));
     expect(frames.map(({ args }) => args[args.indexOf('-ss') + 1])).toEqual(['0', '30', '60', '90']);
+  });
+
+  it('keeps the other keyframes when one seek fails, and fails only when no keyframe is taken', async () => {
+    const file = await fileOf({ name: 'stubborn.mp4', mime: 'video/mp4' });
+    const invocations: Invocation[] = [];
+    const videoDuration = videoAnswer({ audio: NO_AUDIO, duration: '120.046' });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations,
+        answer: (invocation) => {
+          if (invocation.args.includes('-frames:v') && invocation.args[invocation.args.indexOf('-ss') + 1] === '90') {
+            return { status: FAILED_STATUS };
+          }
+          return videoDuration(invocation);
+        },
+      }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Jpeg, MediaMime.Jpeg, MediaMime.Jpeg]);
+    const allFailing = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) => (invocation.args.includes('-frames:v') ? { status: FAILED_STATUS } : videoDuration(invocation)),
+      }),
+    });
+    await expect(allFailing({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
   });
 
   it('caps the keyframes of a long video at the maximum count', async () => {
