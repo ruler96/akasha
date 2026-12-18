@@ -28,7 +28,7 @@ In the same backfill, two images failed with "8005: Internal server error" from 
 ## Consequences
 
 - A failed job the owner re-runs gets a fresh five attempts.
-- The retry tool counts only `failed` jobs whose preparation is not failed, so its count is the number of jobs it queued.
+- The retry tool counts only `failed` jobs whose preparation is not failed, so its count is the number of jobs it queued. One request queues at most `MEDIA_RETRY_FAILED_MAX_JOBS` (20) jobs, since each job can cost up to four vision calls per attempt; the owner runs it again for the rest.
 - Jitter spreads retries by up to ten seconds; it does not stop a sustained outage, which the attempt bound still ends.
 
 ## Evidence

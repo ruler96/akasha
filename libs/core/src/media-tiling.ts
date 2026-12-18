@@ -31,7 +31,9 @@ function sharedBlockAt({
   headStart: number;
   length: number;
 }): boolean {
-  return tailTexts.slice(tailEnd - length + 1, tailEnd + 1).every((line, index) => line === headTexts[headStart + index]);
+  const sharedTexts = tailTexts.slice(tailEnd - length + 1, tailEnd + 1);
+  const isMatching = sharedTexts.every((line, index) => line === headTexts[headStart + index]);
+  return isMatching && new Set(sharedTexts).size > 1;
 }
 
 function seamOf({ tailTexts, headTexts }: { tailTexts: string[]; headTexts: string[] }): Seam | null {

@@ -1,4 +1,4 @@
-import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_SHA256_LENGTH } from './constants';
+import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_RETRY_FAILED_MAX_JOBS, MEDIA_SHA256_LENGTH } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
 import { MediaPreparationStatus } from './media-preparation';
@@ -195,14 +195,14 @@ const RETRYABLE_FAILED_JOBS_WHERE = `media_jobs.status = ? AND NOT EXISTS (
 
 export function retryableFailedMediaJobCountStatement(): SqlStatement {
   return {
-    sql: `SELECT COUNT(*) AS count FROM media_jobs WHERE ${RETRYABLE_FAILED_JOBS_WHERE}`,
-    params: [MediaJobStatus.Failed, MediaPreparationStatus.Failed],
+    sql: `SELECT COUNT(*) AS count FROM (SELECT 1 FROM media_jobs WHERE ${RETRYABLE_FAILED_JOBS_WHERE} LIMIT ?)`,
+    params: [MediaJobStatus.Failed, MediaPreparationStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }
 
 export function retryFailedMediaJobsStatement({ at }: { at: string }): SqlStatement {
   return {
-    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE ${RETRYABLE_FAILED_JOBS_WHERE}`,
-    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MediaPreparationStatus.Failed],
+    sql: `UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE (source_id, sha256) IN (SELECT source_id, sha256 FROM media_jobs WHERE ${RETRYABLE_FAILED_JOBS_WHERE} LIMIT ?)`,
+    params: [MediaJobStatus.Pending, at, at, MediaJobStatus.Failed, MediaPreparationStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }

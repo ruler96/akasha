@@ -2,6 +2,7 @@ import {
   backoffMillisecondsOf,
   IMPORT_BATCH_MAX_ITEMS,
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
+  MEDIA_RETRY_FAILED_MAX_JOBS,
   MEDIA_VISION_TILE_COUNT,
   VisionTruncatedError,
   MEDIA_ATTENTION_LIST_LIMIT,
@@ -1102,6 +1103,22 @@ describe('retrying failed media jobs', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 1 });
   });
 
+  it('re-runs at most the bounded number of failed jobs per request, so one request cannot queue every failure', async () => {
+    const { owner, token } = await setupOwner();
+    const jobCount = MEDIA_RETRY_FAILED_MAX_JOBS + 1;
+    const sourceIds = await Array.from({ length: jobCount }, (_, index) => index).reduce<Promise<string[]>>(async (previous, index) => {
+      const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(`print cap ${index}`) });
+      return [...(await previous), await importWithMedia({ token, externalReference: `cap-${index}`, media: [sha] })];
+    }, Promise.resolve([]));
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({
+      retried: MEDIA_RETRY_FAILED_MAX_JOBS,
+    });
+    const statuses = await Promise.all(sourceIds.map(async (sourceId) => (await jobOf({ owner, sourceId })).status));
+    expect(statuses.filter((status) => status === MediaJobStatus.Pending)).toHaveLength(MEDIA_RETRY_FAILED_MAX_JOBS);
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+  });
+
   it('retries nothing and leaves done jobs alone when no job failed', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('ok') });
@@ -1129,6 +1146,10 @@ describe('transient retry jitter', () => {
 });
 
 describe('classifyAiError', () => {
+  it('does not take a longer number that contains 8005 for the provider internal error', () => {
+    expect(classifyAiError({ error: new Error('request 18005 failed') })).not.toBeInstanceOf(TransientExtractionError);
+  });
+
   it('classifies a daily allocation error as quota and a rate limit as transient', () => {
     expect(classifyAiError({ error: new Error('4006: you have used up your daily free allocation') })).toBeInstanceOf(QuotaExhaustedError);
     const rateLimited = classifyAiError({ error: new Error('429 rate limit exceeded') });

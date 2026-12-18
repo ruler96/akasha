@@ -80,6 +80,10 @@ describe('joinBandTextsOf', () => {
     expect(joinBandTextsOf({ bandTexts: [first, second] })).toBe(`${first}\n${second}`);
   });
 
+  it('does not take a block of one repeated line for a seam, since the repeats may be real lines', () => {
+    expect(joinBandTextsOf({ bandTexts: ['x\nx\nx', 'x\nx\nx\ny'] })).toBe('x\nx\nx\nx\nx\nx\ny');
+  });
+
   it('ignores blank lines when it looks for the overlap', () => {
     expect(joinBandTextsOf({ bandTexts: ['Alfa\n\nBeta\nGama', '\nBeta\nGama\nDelta'] })).toBe('Alfa\n\nBeta\nGama\nDelta');
   });
