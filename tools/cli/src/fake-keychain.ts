@@ -6,6 +6,7 @@ export function createFakeKeychain({ failWrites = false }: { failWrites?: boolea
   const items = new Map<string, StoredCredentials>();
   const events: string[] = [];
   return {
+    isAvailable: true,
     items,
     events,
     async read({ host }) {

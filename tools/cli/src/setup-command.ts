@@ -3,7 +3,8 @@ import { CLAUDE_PROGRAM, ClaudeCommand, DEFAULT_URL, MARKETPLACE_NAME, MARKETPLA
 import type { CommandRunner } from './command-runner';
 import { Command, SETUP_USAGE } from './constants';
 import type { Keychain } from './keychain';
-import { originOfAddress, runLogin } from './login-command';
+import { runLogin } from './login-command';
+import { originOfAddress } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 import { hasEnvironmentToken, openSession } from './session';
 import type { SessionLock } from './session-lock';

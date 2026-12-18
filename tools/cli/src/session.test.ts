@@ -3,7 +3,14 @@ import { ACCESS_LIFETIME_SECONDS, createFakeAuthServer, CLIENT_IDENTIFIER, ORIGI
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { callToolText } from './protocol-client';
-import { hasEnvironmentToken, keychainServiceOfEnvironment, openProgramOfEnvironment, openSession, originOfEnvironment } from './session';
+import {
+  hasEnvironmentToken,
+  keychainServiceOfEnvironment,
+  openProgramOfEnvironment,
+  openSession,
+  originOfEnvironment,
+  sessionFromEnvironment,
+} from './session';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
@@ -30,6 +37,12 @@ describe('session', () => {
     expect(hasEnvironmentToken({ environment })).toBe(true);
     expect(session).toEqual({ serverUrl: `${ORIGIN}/mcp`, token: 'ci-token' });
     expect(keychain.events).toEqual([]);
+  });
+
+  it('never derives a session for a plain http address, so the token is not sent in clear', () => {
+    const environment = { AKASHA_URL: 'http://akasha.example/mcp', AKASHA_TOKEN: 'ci-token' };
+    expect(() => originOfEnvironment({ environment })).toThrow('https');
+    expect(() => sessionFromEnvironment({ environment })).toThrow('https');
   });
 
   it.each([ORIGIN, `${ORIGIN}/mcp`, `${ORIGIN}/mcp/`])('derives the MCP address from AKASHA_URL given as %s', async (address) => {

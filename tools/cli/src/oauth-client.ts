@@ -6,11 +6,14 @@ import {
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
   GrantType,
+  INSECURE_ADDRESS_MESSAGE,
+  LOOPBACK_HOSTNAMES,
   MCP_ROUTE,
   NO_CLIENT_AUTHENTICATION,
   OAuthParameter,
   REGISTER_ROUTE,
   RESPONSE_TYPE_CODE,
+  SECURE_PROTOCOL,
   TOKEN_ROUTE,
 } from './auth-constants';
 import type { Fetcher } from './protocol-client';
@@ -20,6 +23,13 @@ export type IssuedTokens = { accessToken: string; refreshToken: string; expiresI
 
 const registrationSchema = z.object({ client_id: z.string() });
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
+
+export function originOfAddress({ address }: { address: string }): string {
+  const parsed = new URL(address);
+  const isLoopback = LOOPBACK_HOSTNAMES.includes(parsed.hostname);
+  if (parsed.protocol !== SECURE_PROTOCOL && !isLoopback) throw new Error(INSECURE_ADDRESS_MESSAGE);
+  return parsed.origin;
+}
 
 export function resourceOf({ origin }: { origin: string }): string {
   return `${origin}${MCP_ROUTE}`;

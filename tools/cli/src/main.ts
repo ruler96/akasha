@@ -1,6 +1,6 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { runCommand } from './command-runner';
-import { Command } from './constants';
+import { Command, HELP_FLAG, USAGE } from './constants';
 import { readBoxDefinitions } from './import-boxes';
 import { parseCommandLine, runExport } from './export-command';
 import {
@@ -19,8 +19,13 @@ import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import packageDescriptor from '../package.json';
 
-const FAILURE_EXIT_CODE = 1;
 const VERSION_FLAG = '--version';
+
+const FAILURE_EXIT_CODE = 1;
+
+function announceUsage(): void {
+  process.stdout.write(`${USAGE}\n`);
+}
 
 function announceVersion(): void {
   process.stdout.write(`${packageDescriptor.version}\n`);
@@ -101,7 +106,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
         statePath,
         boxes,
         floorPolicy,
-        preparer: createShellMediaPreparer({ run: runCommand }),
+        preparer: createShellMediaPreparer({ run: runCommand, platform: process.platform }),
         progress: (line) => process.stdout.write(`${line}\n`),
       });
   process.stdout.write(`${reportLines({ report }).join('\n')}\n`);
@@ -146,6 +151,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command] = argv;
+  if (command === HELP_FLAG) return announceUsage();
   if (command === VERSION_FLAG) return announceVersion();
   if (command === Command.Import) return importCommand({ argv });
   if (command === Command.Verify) return verifyCommand({ argv });

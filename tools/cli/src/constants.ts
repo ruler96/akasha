@@ -41,6 +41,11 @@ export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_NOT_FOUND = 404;
 export const HTTP_UNPROCESSABLE = 422;
 export const HTTP_TOO_MANY_REQUESTS = 429;
+export const HTTP_SERVER_ERROR = 500;
+export const SERVER_ERROR_MAX_RETRIES = 3;
+export enum HttpMethod {
+  Put = 'PUT',
+}
 export const JSON_CONTENT_TYPE = 'application/json';
 export const UPLOADS_SEGMENT = 'uploads';
 export const RETRY_AFTER_HEADER = 'retry-after';
@@ -56,6 +61,7 @@ export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --r
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const SETUP_USAGE = 'usage: akasha setup [--marketplace <repository or path>] [--url <address>]';
+export const HELP_FLAG = '--help';
 export const USAGE = `${EXPORT_USAGE}\n       ${IMPORT_USAGE}\n       ${VERIFY_USAGE}\n       ${EXTRACTION_USAGE}\n       ${MOVE_USAGE}\n       ${LOGIN_USAGE}\n       akasha logout\n       akasha whoami\n       ${SETUP_USAGE}`;
 export const MEDIA_DIRECTORY = 'media';
 export const MEDIA_ROUTE_SEGMENT = 'media';

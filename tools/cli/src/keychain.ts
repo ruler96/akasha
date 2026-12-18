@@ -21,6 +21,7 @@ const SUCCESS_STATUS = 0;
 export type StoredCredentials = { url: string; clientId: string; refreshToken: string };
 
 export type Keychain = {
+  isAvailable: boolean;
   read: (target: { host: string }) => Promise<StoredCredentials | null>;
   write: (target: { host: string; credentials: StoredCredentials }) => Promise<void>;
   remove: (target: { host: string }) => Promise<void>;
@@ -39,6 +40,7 @@ function assertSucceeded({ status, action }: { status: number; action: string })
 // NB ADR 0011: the secret travels through the standard input of `security -i` as hexadecimal data, so it never appears in a process argument list.
 export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { runner: CommandRunner; service?: string }): Keychain {
   return {
+    isAvailable: true,
     async read({ host }) {
       const { status, output } = await runner({
         program: SECURITY_PROGRAM,
@@ -74,7 +76,7 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
 
 function unsupportedKeychain(): Keychain {
   const refuse = (): Promise<never> => Promise.reject(new Error(UNSUPPORTED_PLATFORM_MESSAGE));
-  return { read: refuse, write: refuse, remove: refuse };
+  return { isAvailable: false, read: async () => null, write: refuse, remove: refuse };
 }
 
 export function createKeychain({ platform, runner, service }: { platform: string; runner: CommandRunner; service?: string }): Keychain {

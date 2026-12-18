@@ -1,10 +1,13 @@
 import { MILLISECONDS_PER_SECOND } from './auth-constants';
 import {
+  HTTP_SERVER_ERROR,
   HTTP_TOO_MANY_REQUESTS,
+  HttpMethod,
   RATE_LIMIT_BASE_DELAY_MILLISECONDS,
   RATE_LIMIT_MAX_DELAY_MILLISECONDS,
   RATE_LIMIT_MAX_RETRIES,
   RETRY_AFTER_HEADER,
+  SERVER_ERROR_MAX_RETRIES,
 } from './constants';
 import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { requestSignal } from './request-signal';
@@ -49,6 +52,12 @@ function delayOf({
   return Math.round((backoff * (1 + jitter())) / 2);
 }
 
+function isRetriable({ response, init, retries }: { response: Response; init: TimedRequestInit | undefined; retries: number }): boolean {
+  if (response.status === HTTP_TOO_MANY_REQUESTS) return retries < RATE_LIMIT_MAX_RETRIES;
+  const isIdempotentWrite = init !== undefined && init.method === HttpMethod.Put;
+  return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR && retries < SERVER_ERROR_MAX_RETRIES;
+}
+
 export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Math.random, clock = Date.now }: RetryOptions): Fetcher {
   let sharedPause: Promise<unknown> = Promise.resolve();
   async function attempt({
@@ -62,7 +71,7 @@ export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Mat
   }): Promise<Response> {
     await sharedPause;
     const response = await fetcher(input, freshTimeoutOf({ init }));
-    if (response.status !== HTTP_TOO_MANY_REQUESTS || retries >= RATE_LIMIT_MAX_RETRIES) return response;
+    if (!isRetriable({ response, init, retries })) return response;
     await response.arrayBuffer();
     sharedPause = Promise.all([sharedPause, pause({ milliseconds: delayOf({ response, retries, jitter, clock }) })]);
     await sharedPause;

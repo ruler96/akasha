@@ -492,4 +492,10 @@ describe('akasha import of oversized text and renditions', () => {
     expect(server.linked.get('scan:letter')?.size).toBe(PAGE_COUNT + 1);
     expect(server.calls.filter((call) => call.name === Tool.AttachMedia)).toHaveLength(1);
   });
+
+  it('refuses a text file that is not UTF-8, naming the file, instead of re-encoding it', async () => {
+    await writeFile(join(workspace, 'latin1.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9]));
+    await writePlan({ lines: [JSON.stringify({ externalReference: 'file:latin1', path: 'latin1.txt' })] });
+    await expect(prepareImport({ path: planPath })).rejects.toThrow('latin1.txt is not UTF-8 text');
+  });
 });

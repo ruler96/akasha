@@ -1,17 +1,10 @@
 import { parseArgs } from 'node:util';
-import {
-  CODE_CHALLENGE_METHOD,
-  DEFAULT_URL,
-  INSECURE_ADDRESS_MESSAGE,
-  LOGIN_TIMEOUT_MILLISECONDS,
-  LOOPBACK_HOSTNAMES,
-  SECURE_PROTOCOL,
-} from './auth-constants';
+import { CODE_CHALLENGE_METHOD, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS, UNSUPPORTED_PLATFORM_MESSAGE } from './auth-constants';
 import { startCallbackServer } from './callback-server';
 import { createCodeChallenge, createState } from './code-challenge';
 import { Command, LOGIN_USAGE } from './constants';
 import type { Keychain } from './keychain';
-import { authorizationAddress, exchangeAuthorizationCode, registerClient } from './oauth-client';
+import { authorizationAddress, exchangeAuthorizationCode, originOfAddress, registerClient } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 
 export type LoginArguments = { url: string };
@@ -21,13 +14,6 @@ export function parseLoginCommandLine({ argv }: { argv: string[] }): LoginArgume
   if (command !== Command.Login) throw new Error(LOGIN_USAGE);
   const { values } = parseArgs({ args: rest, options: { url: { type: 'string' } }, strict: true });
   return { url: values.url === undefined ? DEFAULT_URL : values.url };
-}
-
-export function originOfAddress({ address }: { address: string }): string {
-  const parsed = new URL(address);
-  const isLoopback = LOOPBACK_HOSTNAMES.includes(parsed.hostname);
-  if (parsed.protocol !== SECURE_PROTOCOL && !isLoopback) throw new Error(INSECURE_ADDRESS_MESSAGE);
-  return parsed.origin;
 }
 
 export async function runLogin({
@@ -46,6 +32,7 @@ export async function runLogin({
   timeoutMilliseconds?: number;
 }): Promise<void> {
   const origin = originOfAddress({ address: url });
+  if (!keychain.isAvailable) throw new Error(UNSUPPORTED_PLATFORM_MESSAGE);
   const state = createState();
   const { verifier, challenge } = createCodeChallenge();
   const callback = await startCallbackServer({ state, timeoutMilliseconds });

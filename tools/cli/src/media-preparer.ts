@@ -31,6 +31,7 @@ import {
 } from './constants';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { isMissingFile } from './file-errors';
+import { Platform } from './auth-constants';
 import { filePathOf, type MediaFile } from './media-client';
 
 export type RenditionFile = { path: string; mime: string };
@@ -45,11 +46,16 @@ export enum MediaTool {
   Sips = 'sips',
 }
 
+const FFMPEG_HINT =
+  'install ffmpeg with `brew install ffmpeg` on macOS, `apt-get install ffmpeg` on Debian or Ubuntu, or `apk add ffmpeg` on Alpine';
+const POPPLER_HINT =
+  'install poppler with `brew install poppler` on macOS, `apt-get install poppler-utils` on Debian or Ubuntu, or `apk add poppler-utils` on Alpine';
+
 const INSTALL_HINTS: Record<MediaTool, string> = {
-  [MediaTool.Ffmpeg]: 'install it with `brew install ffmpeg`',
-  [MediaTool.Ffprobe]: 'it ships with ffmpeg; install it with `brew install ffmpeg`',
-  [MediaTool.Pdftotext]: 'install it with `brew install poppler`',
-  [MediaTool.Pdftoppm]: 'install it with `brew install poppler`',
+  [MediaTool.Ffmpeg]: FFMPEG_HINT,
+  [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
+  [MediaTool.Pdftotext]: POPPLER_HINT,
+  [MediaTool.Pdftoppm]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
 };
 
@@ -233,22 +239,42 @@ async function pdfPages({ run, file, directory }: { run: CommandRunner; file: Me
   return outputsOf({ directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
 }
 
-async function jpegOf({ run, file, directory }: { run: CommandRunner; file: MediaFile; directory: string }): Promise<RenditionFile[]> {
-  await invoke({
-    run,
-    tool: MediaTool.Sips,
-    file,
-    args: ['-s', 'format', 'jpeg', filePathOf({ file }), '--out', join(directory, JPEG_NAME)],
-  });
+function jpegConversionOf({ file, directory, platform }: { file: MediaFile; directory: string; platform: string }): {
+  tool: MediaTool;
+  args: string[];
+} {
+  const output = join(directory, JPEG_NAME);
+  if (platform === Platform.Macos) {
+    return { tool: MediaTool.Sips, args: ['-s', 'format', 'jpeg', filePathOf({ file }), '--out', output] };
+  }
+  return {
+    tool: MediaTool.Ffmpeg,
+    args: [...FFMPEG_FLAGS, '-i', filePathOf({ file }), '-frames:v', '1', '-q:v', String(KEYFRAME_QUALITY), output],
+  };
+}
+
+async function jpegOf({
+  run,
+  file,
+  directory,
+  platform,
+}: {
+  run: CommandRunner;
+  file: MediaFile;
+  directory: string;
+  platform: string;
+}): Promise<RenditionFile[]> {
+  const { tool, args } = jpegConversionOf({ file, directory, platform });
+  await invoke({ run, tool, file, args });
   return outputsOf({ directory, prefix: JPEG_NAME_PREFIX, mime: MediaMime.Jpeg });
 }
 
-export function createShellMediaPreparer({ run }: { run: CommandRunner }): MediaPreparer {
+export function createShellMediaPreparer({ run, platform }: { run: CommandRunner; platform: string }): MediaPreparer {
   return async ({ file, directory }) => {
     if (isVideo({ file })) return videoRenditions({ run, file, directory });
     if (isSpeechSource({ file })) return (await hasAudio({ run, file })) ? speechChunks({ run, file, directory }) : [];
     if (file.mime === MediaMime.Pdf) return pdfPages({ run, file, directory });
-    if (CONVERTIBLE_IMAGE_MIMES.includes(file.mime)) return jpegOf({ run, file, directory });
+    if (CONVERTIBLE_IMAGE_MIMES.includes(file.mime)) return jpegOf({ run, file, directory, platform });
     return [];
   };
 }

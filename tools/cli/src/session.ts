@@ -9,7 +9,7 @@ import {
 } from './auth-constants';
 import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
-import { refreshTokens, resourceOf } from './oauth-client';
+import { originOfAddress, refreshTokens, resourceOf } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 import type { SessionLock } from './session-lock';
 
@@ -34,14 +34,14 @@ export function hasEnvironmentToken({ environment }: { environment: NodeJS.Proce
 
 export function sessionFromEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): Session {
   return {
-    serverUrl: resourceOf({ origin: new URL(requiredVariable({ environment, variable: EnvironmentVariable.Url })).origin }),
+    serverUrl: resourceOf({ origin: originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }) }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
 export function originOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
-  return new URL(requiredVariable({ environment, variable: EnvironmentVariable.Url })).origin;
+  return originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
 export function keychainServiceOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
