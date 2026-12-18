@@ -44,7 +44,7 @@ The CLI is developed on a Mac with a Keychain, Homebrew, ffmpeg and poppler. A s
 
 ## Consequences
 
-- The matrix runs nine bare rows and one emulated amd64 row, with 33 CLI checks, media checks with and without the tools, a fault group (429s, a failed part, a kill after the first batch, a kill after a part checkpoint) and an expiry check. All pass on Node 18, 20, 22 and 24, on Debian, Ubuntu, Alpine and Node's official images.
+- The matrix runs ten rows: eight bare (one of them amd64 under emulation) and two with ffmpeg and poppler installed. Every row runs the 33 CLI checks; bare rows add the media-absent checks, the fault group (429s, a failed part, a kill after the first batch, a kill after a part checkpoint) and the expiry check; tools rows add the media-present checks. All pass on Node 18, 20, 22 and 24, on Debian, Ubuntu, Alpine and Node's official images.
 - `engines` still declares Node `>=24`, which matches the esbuild target and what the owner runs. The matrix shows the bundle also runs on 18 to 22. Lowering `engines` is an owner decision and is not made here.
 - A plan with one bad file imports nothing. This is stricter than per-item failure; the owner gets the line and file name before any upload, and a dry run shows the same.
 - The matrix talks to a fake server (`tools/cli/docker/fake-akasha-server.ts`) that wraps the CLI's own in-process fakes. It proves the client, not the server. The server's real export format is not modelled: the restore round trip is checked with records written in the restore contract instead of the fake export.
