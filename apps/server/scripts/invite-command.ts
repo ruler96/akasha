@@ -5,15 +5,13 @@ import {
   MILLISECONDS_PER_SECOND,
   OWNER_INVITE_TTL_SECONDS,
 } from '../src/constants';
+import { argumentsAfterSeparator, OWNER_ID_PATTERN, unknownArgumentsOf, valueAfter } from './arguments';
 
 const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
 const REMOTE_FLAG = '--remote';
-const ARGUMENT_SEPARATOR = '--';
 const PERSIST_TO_FLAG = '--persist-to';
 const VALUE_FLAGS = [LABEL_FLAG, OWNER_FLAG];
-const KNOWN_FLAGS = [...VALUE_FLAGS, REMOTE_FLAG];
-const OWNER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CONTROL_CHARACTERS = /\p{Cc}/u;
 const DIRECTORY_BINDING = 'DIRECTORY';
 const PRODUCTION_ENVIRONMENT = 'production';
@@ -25,30 +23,14 @@ export type InviteArguments = { label: string; ownerId: string | null; isRemote:
 
 export type InviteRecordInput = { tokenHash: string; label: string; ownerId: string | null; createdAt: Date };
 
-function valueAfter({ args, flag }: { args: string[]; flag: string }): string | null {
-  const index = args.indexOf(flag);
-  if (index === -1) return null;
-  const value = args[index + 1];
-  if (value === undefined || value.startsWith(ARGUMENT_SEPARATOR)) throw new Error(`${flag} needs a value`);
-  return value;
-}
-
 function sqlLiteral({ value }: { value: string | null }): string {
   if (value === null) return 'NULL';
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-function unknownArguments({ args }: { args: string[] }): string[] {
-  return args.filter((argument, index) => {
-    const previous = args[index - 1];
-    const isFlagValue = previous !== undefined && VALUE_FLAGS.includes(previous);
-    return !isFlagValue && !KNOWN_FLAGS.includes(argument);
-  });
-}
-
 export function parseInviteArguments({ args }: { args: string[] }): InviteArguments {
-  const cleaned = args.filter((argument, index) => !(index === 0 && argument === ARGUMENT_SEPARATOR));
-  const unknown = unknownArguments({ args: cleaned });
+  const cleaned = argumentsAfterSeparator({ args });
+  const unknown = unknownArgumentsOf({ args: cleaned, valueFlags: VALUE_FLAGS, switchFlags: [REMOTE_FLAG] });
   if (unknown.length > 0) throw new Error(`Unknown arguments: ${unknown.join(' ')}`);
   const label = valueAfter({ args: cleaned, flag: LABEL_FLAG });
   if (label === null || label.trim() === '') throw new Error(`${LABEL_FLAG} is required`);

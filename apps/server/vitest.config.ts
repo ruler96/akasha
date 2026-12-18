@@ -14,6 +14,7 @@ export default defineConfig(async () => ({
       miniflare: {
         bindings: {
           TYPESAFE_API_KEY: 'test-key',
+          OPERATOR_TOKEN: 'test-operator-token',
           TEST_MIGRATIONS: await readD1Migrations(MIGRATIONS_PATH),
         },
         outboundService: answerFakeTypeSafe,
