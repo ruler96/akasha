@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ImportOutcome, Tool } from '@akasha/core';
+import { ImportOutcome, MediaJobStatus, Tool } from '@akasha/core';
 import { AttachOutcome } from './rendition-attach';
 import type { Fetcher } from './protocol-client';
 
@@ -20,7 +20,7 @@ export type FakeImportServer = {
 
 type FakeAttachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
-export type FakeExtractionItem = { sourceId: string; sha256: string; mime: string; status: string; reason: string | null };
+export type FakeExtractionItem = { sourceId: string; sha256: string; mime: string; status: MediaJobStatus; reason: string | null };
 
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
@@ -174,14 +174,10 @@ export function createFakeImportServer({
       return answer({ payload: { results: received.map((attachment) => attachmentResult({ attachment })) } });
     }
     if (name === Tool.ExtractionStatus) {
-      const countOf = (status: string): number => extractionItems.filter((item) => item.status === status).length;
-      const counts = {
-        pending: 0,
-        done: media.size,
-        failed: countOf('failed'),
-        unsupported: countOf('unsupported'),
-        too_large: countOf('too_large'),
-      };
+      const countOf = (status: MediaJobStatus): number => extractionItems.filter((item) => item.status === status).length;
+      const counts = Object.fromEntries(
+        Object.values(MediaJobStatus).map((status) => [status, status === MediaJobStatus.Done ? media.size : countOf(status)]),
+      );
       return answer({ payload: { counts, items: extractionItems, preparesMedia } });
     }
     if (name === Tool.ListBoxes) return answer({ payload: [...boxes.values()] });
