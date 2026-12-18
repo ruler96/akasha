@@ -41,5 +41,5 @@ The privacy section said the only outbound call was the Jev verifier, and the ro
 
 ## Open questions → answers
 
-- Where do the CLI commands live? In `docs/connect-your-ai.md`, checked against the usage text, not generated, because the guide explains each one.
+- Where do the CLI commands live? In `docs/cli.md`: the usage text is generated into it, and every command and flag is checked against it. The guide `docs/connect-your-ai.md` links there instead of repeating the reference.
 - Does the audit push to `main`? No. It opens a pull request, and a person merges it.

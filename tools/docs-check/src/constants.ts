@@ -7,7 +7,10 @@ export const DECISION_RECORD_INDEX_FILE = 'docs/adr/README.md';
 export const SERVER_ENVIRONMENT_FILE = 'apps/server/src/env.d.ts';
 export const ARCHITECTURE_FILE = 'docs/architecture.md';
 export const CONFIGURATION_HEADING = '## Configuration';
-export const COMMAND_LINE_DOCUMENT = 'docs/connect-your-ai.md';
+export const COMMAND_LINE_DOCUMENT = 'docs/cli.md';
+export const WORKSPACE_DIRECTORIES = ['apps', 'libs', 'tools'];
+export const PACKAGE_MANIFEST_NAME = 'package.json';
+export const AGENTS_DOCUMENT = 'AGENTS.md';
 export const CONFIGURATION_TABLE_ROW_PREFIX = '|';
 export const SECTION_HEADING_PREFIX = '## ';
 export const TEMPLATE_DIRECTORY_NAME = '_template';
@@ -30,6 +33,7 @@ export enum GeneratedBlock {
   Limits = 'limits',
   ExportRecordKind = 'export-record-kinds',
   MediaJobStatus = 'media-job-statuses',
+  CliUsage = 'cli-usage',
 }
 
 export enum LimitUnit {
@@ -52,4 +56,5 @@ export const REQUIRED_GENERATED_BLOCKS: { file: string; block: GeneratedBlock }[
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.ExportRecordKind },
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.MediaJobStatus },
   { file: 'docs/architecture.md', block: GeneratedBlock.Limits },
+  { file: 'docs/cli.md', block: GeneratedBlock.CliUsage },
 ];

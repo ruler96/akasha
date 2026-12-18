@@ -1,6 +1,6 @@
 # Self-host akasha with an agent
 
-A coding agent follows these steps to run an akasha server on its owner's Cloudflare account, and stops only to ask for a login, a payment, a secret or the choice of a domain. The agent never deploys anywhere but that account. Every command runs from the repository root, one command per call, and every database command names `--remote` and `--env production`. The names and bindings are in [apps/server/README.md](../../apps/server/README.md) and the trust boundaries in [architecture](../architecture.md).
+A coding agent follows these steps to run an akasha server on its owner's Cloudflare account, and stops only to ask for a login, a payment, a secret or the choice of a domain. The agent never deploys anywhere but that account. Every command runs from the repository root, one command per call, and every database command names `--remote` and `--env production`. The names and bindings are in [configuration](../architecture.md#configuration) and the trust boundaries in [architecture](../architecture.md).
 
 `wrangler` is `pnpm --filter @akasha/server exec wrangler` below. `<account id>`, `<zone id>`, `<hostname>` (for example `brain.example.com`), `<database id>` and `<namespace id>` are values the earlier steps print.
 
@@ -21,7 +21,7 @@ A coding agent follows these steps to run an akasha server on its owner's Cloudf
    If it fails: with several zones and no choice made, stop and ask the owner which zone and which subdomain. A zone that is not on Cloudflare is not ready; stop and say so. An existing record on the hostname means something else answers there; ask for another subdomain, never delete the record.
 
 5. **Point the production environment at it.** In `apps/server/wrangler.toml`, under `[env.production]`, replace the `routes` pattern and `[env.production.vars]` `PUBLIC_ORIGIN` with `<hostname>` and `https://<hostname>`. Leave `JEV_LANGUAGE` and `TRUSTED_REDIRECT_URIS` as they are unless the owner asks for `en` or for another trusted app redirect URI. Change nothing under the default (local) environment.
-   Expected: `grep -n "akasha.dhyegocalota.com.br" apps/server/wrangler.toml apps/server/README.md` prints only README lines you update to the same hostname, and `wrangler.toml` prints none. The passkey relying party id is the hostname of `PUBLIC_ORIGIN`, so a wrong value here makes every passkey fail.
+   Expected: `grep -n "akasha.dhyegocalota.com.br" apps/server/wrangler.toml docs/architecture.md` prints only documentation lines you update to the same hostname, and `wrangler.toml` prints none. The passkey relying party id is the hostname of `PUBLIC_ORIGIN`, so a wrong value here makes every passkey fail.
    If it fails: a line still naming the old hostname is a route or an origin left to rename. Never pass `--var` to a deploy and never set a variable in the dashboard.
 
 6. **Create the directory database.** Run `wrangler d1 create akasha-directory`, then put the printed `database_id` in `[[env.production.d1_databases]]`.
