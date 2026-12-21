@@ -30,12 +30,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/connection-capability.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/invites.ts",
     "rule": "forbidden-api",
     "detail": "env binding",
@@ -111,12 +105,6 @@
     "file": "apps/server/src/redirect-confirmation.ts",
     "rule": "forbidden-api",
     "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/refresh-reuse.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
     "adr": "0030"
   },
   {

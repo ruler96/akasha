@@ -1,8 +1,16 @@
-import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, type BoxRecord, type ConnectionBoxSelection } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  DATABASE_TRUE,
+  type BoxRecord,
+  type ConnectionBoxSelection,
+  type Clock,
+  systemClock,
+} from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { createApproval, findSelection, saveSelection } from './connection-selection';
-import { nowInstant } from './time';
+import { instantAfter, instantOf } from './time';
 
 export enum SelectionOutcome {
   Stored = 'stored',
@@ -15,7 +23,7 @@ export type SelectionResult =
   | { outcome: SelectionOutcome.BoxNotFound }
   | { outcome: SelectionOutcome.ApprovalRequired; approvalUrl: string; boxesNeedingApproval: string[] };
 
-type ConnectionContext = { ownerId: string; grantId: string; directory: D1Database; origin: string };
+type ConnectionContext = { ownerId: string; grantId: string; directory: D1Database; origin: string; clock: Clock };
 
 function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
   if (selection === null) return [];
@@ -76,21 +84,21 @@ export class ConnectionCapability extends RpcTarget {
     const isOwnerWidening = isOwner && isWidening({ stored, selection });
     const boxesNeedingApproval = (isOwnerWidening ? selection.boxes : hiddenBoxes).filter((slug) => !grantedBoxes.includes(slug));
     if (!isOwnerWidening && boxesNeedingApproval.length === 0) {
-      await saveSelection({ directory, grantId, ownerId, selection, at: nowInstant() });
+      await saveSelection({ directory, grantId, ownerId, selection, at: instantOf({ clock: this.#context.clock }) });
       return { outcome: SelectionOutcome.Stored };
     }
     return { outcome: SelectionOutcome.ApprovalRequired, approvalUrl: await this.#requestApproval({ selection }), boxesNeedingApproval };
   }
 
   async #requestApproval({ selection }: { selection: ConnectionBoxSelection }): Promise<string> {
-    const { directory, grantId, ownerId, origin } = this.#context;
+    const { directory, grantId, ownerId, origin, clock } = this.#context;
     const id = await createApproval({
       directory,
       grantId,
       ownerId,
       selection,
-      at: nowInstant(),
-      expiresAt: new Date(Date.now() + APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
+      at: instantOf({ clock }),
+      expiresAt: instantAfter({ clock, milliseconds: APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND }),
     });
     return `${origin}${APPROVAL_ROUTE_PREFIX}${id}`;
   }

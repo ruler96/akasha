@@ -1,3 +1,4 @@
+import { systemClock, type Clock } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { claimRefreshToken, releaseRefreshToken } from './directory';
@@ -7,7 +8,7 @@ import { GrantStoreError, type GrantStore } from './grant-store';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
-import { nowInstant } from './time';
+import { instantBefore, instantOf } from './time';
 import { directoryOf } from './config';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
@@ -75,12 +76,14 @@ export async function serveWithRefreshGuard({
   helpers,
   grants,
   serve,
+  clock = systemClock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
   grants: GrantStore;
   serve: (request: Request) => Promise<Response>;
+  clock?: Clock;
 }): Promise<Response> {
   const presented = await presentedTokenOf({ request });
   if (presented === null) return serve(request);
@@ -89,8 +92,8 @@ export async function serveWithRefreshGuard({
     tokenHash: presented.tokenHash,
     grantId: presented.grantId,
     ownerId: presented.ownerId,
-    at: nowInstant(),
-    spentBefore: new Date(Date.now() - REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
+    at: instantOf({ clock }),
+    spentBefore: instantBefore({ clock, milliseconds: REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND }),
   });
   if (!isFirstUse) return replyToReuse({ env, helpers, grants, presented });
   const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: directoryOf({ env }), tokenHash: presented.tokenHash });
