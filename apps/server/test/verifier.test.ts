@@ -9,6 +9,8 @@ import {
   Tool,
   TYPESAFE_SYSTEM_ONE_URL,
   verifierDivergences,
+  paidCallBudgetOf,
+  VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +31,7 @@ describe('Jev verifier through the worker', () => {
     }).verify({
       text: 'Ask for the painting quote.',
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     const decision = decisionOf({ verdict });
     expect(decision).toEqual({
