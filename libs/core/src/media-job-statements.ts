@@ -1,4 +1,4 @@
-import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_RETRY_FAILED_MAX_JOBS, MEDIA_SHA256_LENGTH } from './constants';
+import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MEDIA_RETRY_FAILED_MAX_JOBS, MEDIA_SHA256_LENGTH } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
 import { MediaPreparationStatus } from './media-preparation';
@@ -95,6 +95,28 @@ export function attentionMediaJobCountStatement({ statuses }: { statuses: MediaJ
     sql: `SELECT COUNT(*) AS count FROM media_jobs j WHERE ${attentionWhereOf({ statuses })}`,
     params: [...statuses, MediaJobStatus.Rendered],
   };
+}
+
+export type PendingMediaJob = {
+  sourceId: string;
+  sha256: string;
+  mime: string;
+  size: number;
+  reason: string | null;
+  nextAttemptAt: string;
+};
+
+export function pendingMediaJobsStatement({ offset }: { offset: number }): SqlStatement {
+  return {
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.last_error AS reason, j.next_attempt_at AS nextAttemptAt
+      FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
+      WHERE j.status = ? ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
+    params: [MediaJobStatus.Pending, MEDIA_PENDING_LIST_LIMIT, offset],
+  };
+}
+
+export function pendingMediaJobCountStatement(): SqlStatement {
+  return { sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE status = ?', params: [MediaJobStatus.Pending] };
 }
 
 export type AwaitingAttachment = { sourceId: string; sha256: string };
@@ -288,12 +310,12 @@ export function progressMediaJobStatement({
   };
 }
 
-export type TooLargeMediaJob = { sourceId: string; sha256: string; mime: string; size: number };
+export type MediaJobWithMedia = { sourceId: string; sha256: string; mime: string; size: number };
 
-export function tooLargeMediaJobsStatement(): SqlStatement {
+export function mediaJobsWithStatusStatement({ status }: { status: MediaJobStatus }): SqlStatement {
   return {
     sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256 WHERE j.status = ?`,
-    params: [MediaJobStatus.TooLarge],
+    params: [status],
   };
 }

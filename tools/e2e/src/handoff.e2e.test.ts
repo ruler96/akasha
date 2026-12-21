@@ -8,7 +8,7 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { callTool, contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -72,7 +72,7 @@ async function remember({ box, title, text }: { box: typeof CAREER; title: strin
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  server = await startServer({ directory });
+  server = await startServer({ directory, ai: AiMode.Local });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({
     page: browser.page,
