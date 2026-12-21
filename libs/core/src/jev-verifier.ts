@@ -56,7 +56,7 @@ export type VerificationAttempt = ({
   budget: PaidCallBudget;
 }) => Promise<JevVerdict>;
 
-export function verifiedWithRetry({
+export async function verifiedWithRetry({
   attempt,
   text,
   language,
@@ -69,7 +69,20 @@ export function verifiedWithRetry({
   pause: Pause;
   maxPaidCalls: number;
 }): Promise<JevVerdict> {
-  return verifiedWithBudget({ attempt, text, language, pause, budget: paidCallBudgetOf({ maxCalls: maxPaidCalls }), retryNumber: 0 });
+  const verificationDone = new AbortController();
+  try {
+    return await verifiedWithBudget({
+      attempt,
+      text,
+      language,
+      pause,
+      signal: verificationDone.signal,
+      budget: paidCallBudgetOf({ maxCalls: maxPaidCalls }),
+      retryNumber: 0,
+    });
+  } finally {
+    verificationDone.abort();
+  }
 }
 
 async function verifiedWithBudget({
@@ -77,6 +90,7 @@ async function verifiedWithBudget({
   text,
   language,
   pause,
+  signal,
   budget,
   retryNumber,
 }: {
@@ -84,6 +98,7 @@ async function verifiedWithBudget({
   text: string;
   language: JevLanguage;
   pause: Pause;
+  signal: AbortSignal;
   budget: PaidCallBudget;
   retryNumber: number;
 }): Promise<JevVerdict> {
@@ -91,8 +106,8 @@ async function verifiedWithBudget({
   const verdict = await attempt({ text, language, budget });
   if (!budget.hasCallsLeft()) return verdict;
   if (!isRetryableVerdict({ verdict })) return verdict;
-  await pause({ milliseconds: retryDelayMillisecondsOf({ verdict, retryNumber }) });
-  return verifiedWithBudget({ attempt, text, language, pause, budget, retryNumber: retryNumber + 1 });
+  await pause({ milliseconds: retryDelayMillisecondsOf({ verdict, retryNumber }), signal });
+  return verifiedWithBudget({ attempt, text, language, pause, signal, budget, retryNumber: retryNumber + 1 });
 }
 
 function retryDelayMillisecondsOf({ verdict, retryNumber }: { verdict: JevVerdict; retryNumber: number }): number {
