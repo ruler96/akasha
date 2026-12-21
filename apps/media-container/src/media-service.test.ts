@@ -22,7 +22,6 @@ const BAND_NAME = 'band-1.png';
 const BAND_CONTENT = 'band-bytes';
 const BAND_MIME = 'image/png';
 const BAND_COUNT = 3;
-const PREPARER_STOP_MILLISECONDS = 200;
 const TILING_FAILURE_REASON = 'magick failed on media original: crop refused';
 
 type PageBatch = { nextPage: number | null; pageTotal: number };
@@ -451,10 +450,14 @@ describe('media service', () => {
 
   it('answers a delete only after the running preparation has stopped, so its tools cannot write into the wiped directory', async () => {
     let hasStopped = false;
+    let markStarted = (): void => undefined;
+    const hasStarted = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
     const abortablePreparer: MediaPreparation = async (input) => {
       if (input.signal === undefined) throw new Error('preparation without a signal');
+      markStarted();
       await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve(), { once: true }));
-      await new Promise((resolve) => setTimeout(resolve, PREPARER_STOP_MILLISECONDS));
       hasStopped = true;
       return { renditions: [], note: null, pageBatch: null };
     };
@@ -467,6 +470,7 @@ describe('media service', () => {
       body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, extractText: false, fromPage: 1 }),
       headers: { 'content-type': 'application/json' },
     });
+    await hasStarted;
     await fetch(`${abortableUrl}/`, { method: 'DELETE' });
     abortable.close();
     expect(hasStopped).toBe(true);
