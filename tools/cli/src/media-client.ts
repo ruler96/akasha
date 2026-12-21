@@ -47,6 +47,7 @@ export const DEFAULT_MEDIA_LIMITS: MediaLimits = { singleMaxBytes: MEDIA_MAX_BYT
 
 const HASH_ALGORITHM = 'sha256';
 const PARTIAL_SUFFIX = '.partial';
+const EXCLUSIVE_CREATE_FLAG = 'wx';
 const DIGEST_ENCODING = 'hex';
 
 function mediaAddress({ session, sha256 }: { session: Session; sha256: string }): string {
@@ -211,7 +212,13 @@ async function writeVerifiedDownload({ response, sha256, file }: { response: Res
   if (response.body === null) throw new Error(`Media ${sha256} arrived empty`);
   const partial = `${file}${PARTIAL_SUFFIX}`;
   const hash = createHash(HASH_ALGORITHM);
-  await pipeline(response.body, hashingOf({ hash }), createWriteStream(partial, { mode: FILE_MODE }));
+  await rm(partial, { force: true });
+  try {
+    await pipeline(response.body, hashingOf({ hash }), createWriteStream(partial, { mode: FILE_MODE, flags: EXCLUSIVE_CREATE_FLAG }));
+  } catch (error) {
+    await rm(partial, { force: true });
+    throw error;
+  }
   if (hash.digest(DIGEST_ENCODING) !== sha256) {
     await rm(partial, { force: true });
     throw new Error(`Media ${sha256} arrived altered`);
