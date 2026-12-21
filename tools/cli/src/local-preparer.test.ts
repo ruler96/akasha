@@ -23,7 +23,15 @@ afterEach(async () => {
 async function heicInputOf(): Promise<PreparationInput> {
   const inputPath = join(workspace, 'photo.heic');
   await writeFile(inputPath, Buffer.from(HEIC_HEADER_HEX, 'hex'));
-  return { inputPath, mime: HEIC_MIME, size: HEIC_SIZE, label: 'photo.heic', directory: workspace, extractText: false, fromPage: PDF_FIRST_PAGE };
+  return {
+    inputPath,
+    mime: HEIC_MIME,
+    size: HEIC_SIZE,
+    label: 'photo.heic',
+    directory: workspace,
+    extractText: false,
+    fromPage: PDF_FIRST_PAGE,
+  };
 }
 
 function missingRunnerRecording({ programs }: { programs: string[] }): CommandRunner {
