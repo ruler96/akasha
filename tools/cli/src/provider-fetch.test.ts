@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HTTP_OK, NOT_JSON_MESSAGE, PROVIDER_TIMEOUT_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE, TIMEOUT_ERROR_NAME } from './auth-constants';
-import { HTTP_TOO_MANY_REQUESTS, RETRY_AFTER_HEADER } from './constants';
-import { PROVIDER_OVERSIZED_MESSAGE } from './auth-constants';
+import { HTTP_TOO_MANY_REQUESTS, PROVIDER_FAILURE_LIMIT, RETRY_AFTER_HEADER } from './constants';
+import { PROVIDER_OVERSIZED_MESSAGE, PROVIDER_UNAVAILABLE_MESSAGE } from './auth-constants';
 import { jsonOf, providerFetcherOf, withProviderErrors } from './provider-fetch';
 import type { Fetcher } from './protocol-client';
 
@@ -80,5 +80,40 @@ describe('providerFetcherOf', () => {
   it('names an unreachable server after the retry wrapper', async () => {
     const fetcher = providerFetcherOf({ fetcher: rejecting({ error: new TypeError('fetch failed') }), pause: NO_PAUSE });
     expect((await failureOf({ fetcher })).message).toBe(PROVIDER_UNREACHABLE_MESSAGE);
+  });
+});
+
+describe('providerFetcherOf circuit', () => {
+  function scriptedFetcher({ outcomes }: { outcomes: ('fail' | 'ok')[] }): { fetcher: Fetcher; calls: () => number } {
+    let calls = 0;
+    const inner: Fetcher = async () => {
+      const outcome = outcomes[calls];
+      calls += 1;
+      if (outcome === 'ok') return new Response('ok', { status: HTTP_OK });
+      throw new TypeError('fetch failed');
+    };
+    return { fetcher: providerFetcherOf({ fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
+  }
+
+  it('stops sending after several failures in a row and names the stop', async () => {
+    const { fetcher, calls } = scriptedFetcher({ outcomes: Array.from({ length: PROVIDER_FAILURE_LIMIT }, () => 'fail') });
+    await Array.from({ length: PROVIDER_FAILURE_LIMIT }).reduce<Promise<void>>(async (previous) => {
+      await previous;
+      await failureOf({ fetcher });
+    }, Promise.resolve());
+    expect((await failureOf({ fetcher })).message).toBe(PROVIDER_UNAVAILABLE_MESSAGE);
+    expect(calls()).toBe(PROVIDER_FAILURE_LIMIT);
+  });
+
+  it('counts only consecutive failures, so an answer resets the count', async () => {
+    const outcomes = ['fail', 'fail', 'ok', 'fail', 'fail', 'ok'] as const;
+    const { fetcher, calls } = scriptedFetcher({ outcomes: [...outcomes] });
+    const statuses = await outcomes.reduce<Promise<number[]>>(async (previous) => {
+      const collected = await previous;
+      const response = await fetcher(TARGET).catch(() => null);
+      return [...collected, response === null ? 0 : response.status];
+    }, Promise.resolve([]));
+    expect(statuses).toEqual([0, 0, HTTP_OK, 0, 0, HTTP_OK]);
+    expect(calls()).toBe(outcomes.length);
   });
 });

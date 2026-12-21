@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { chmod, mkdir, open, stat, writeFile } from 'node:fs/promises';
+import { createHash, type Hash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { chmod, mkdir, open, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
+import { finished, pipeline } from 'node:stream/promises';
 import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_MULTIPART_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
 import { z } from 'zod';
 import {
@@ -54,6 +54,8 @@ function transferTimeoutOf({ base, bytes }: { base: number; bytes: number }): nu
 }
 
 const HASH_ALGORITHM = 'sha256';
+const PARTIAL_SUFFIX = '.partial';
+const EXCLUSIVE_CREATE_FLAG = 'wx';
 const DIGEST_ENCODING = 'hex';
 
 function mediaAddress({ session, sha256 }: { session: Session; sha256: string }): string {
@@ -226,6 +228,36 @@ export async function uploadMedia({
   return uploadMultipart({ session, fetcher, file, size: file.size, limits, resume, checkpoint });
 }
 
+function hashingOf({ hash }: { hash: Hash }): (source: AsyncIterable<Uint8Array>) => AsyncGenerator<Uint8Array> {
+  return async function* hashing(source) {
+    for await (const chunk of source) {
+      hash.update(chunk);
+      yield chunk;
+    }
+  };
+}
+
+async function writeVerifiedDownload({ response, sha256, file }: { response: Response; sha256: string; file: string }): Promise<void> {
+  if (response.body === null) throw new Error(`Media ${sha256} arrived empty`);
+  const partial = `${file}${PARTIAL_SUFFIX}`;
+  const hash = createHash(HASH_ALGORITHM);
+  await rm(partial, { force: true });
+  const output = createWriteStream(partial, { mode: FILE_MODE, flags: EXCLUSIVE_CREATE_FLAG });
+  try {
+    await pipeline(response.body, hashingOf({ hash }), output);
+  } catch (error) {
+    await finished(output).catch(() => undefined);
+    await rm(partial, { force: true });
+    throw error;
+  }
+  if (hash.digest(DIGEST_ENCODING) !== sha256) {
+    await rm(partial, { force: true });
+    throw new Error(`Media ${sha256} arrived altered`);
+  }
+  await rename(partial, file);
+  await chmod(file, FILE_MODE);
+}
+
 export async function downloadExportMedia({
   session,
   fetcher,
@@ -256,12 +288,7 @@ export async function downloadExportMedia({
         }),
       );
       await assertAnswered({ response });
-      const bytes = Buffer.from(await response.arrayBuffer());
-      const received = createHash(HASH_ALGORITHM).update(bytes).digest(DIGEST_ENCODING);
-      if (received !== sha256) throw new Error(`Media ${sha256} arrived altered`);
-      const file = join(target, sha256);
-      await writeFile(file, bytes, { mode: FILE_MODE });
-      await chmod(file, FILE_MODE);
+      await writeVerifiedDownload({ response, sha256, file: join(target, sha256) });
       downloaded.count += 1;
       progress.update({
         phase: MEDIA_DOWNLOAD_PHASE,
