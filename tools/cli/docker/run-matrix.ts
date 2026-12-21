@@ -1,9 +1,9 @@
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 
 type Faults = {
   rateLimitedCalls: number;
@@ -13,9 +13,11 @@ type Faults = {
   expireAfterBatches: string;
   nonJson: string;
   dropImportBatch: string;
+  largeMediaBytes: string;
+  corruptMedia: string;
 };
 
-type GroupRun = { group: ScenarioGroup; faults: Faults };
+type GroupRun = { group: ScenarioGroup; faults: Faults; clientMemory?: string };
 
 type MatrixImage = {
   label: string;
@@ -33,11 +35,16 @@ const DOCKER_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const CLI_DIRECTORY = resolve(DOCKER_DIRECTORY, '..');
 const BUILD_DIRECTORY = join(DOCKER_DIRECTORY, '.build');
 const CONTEXT_DIRECTORY = join(BUILD_DIRECTORY, 'context');
+const SCRATCH_DIRECTORY = join(BUILD_DIRECTORY, 'scratch');
+const REAL_SERVER_LOG = join(BUILD_DIRECTORY, 'real-server.log');
 const SIDECAR_DIRECTORY = join(BUILD_DIRECTORY, 'sidecar');
 const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
 const SERVER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'server');
 const REAL_DEV_PORT = 8790;
+const OBSERVABILITY_ORIGIN = `http://127.0.0.1:${REAL_DEV_PORT}`;
+const OBSERVABILITY_QUERY_PATH = '/cdn-cgi/local/explorer/api/local/observability/query';
+const OBSERVABILITY_QUERIES = ['SELECT * FROM spans', 'SELECT * FROM logs'];
 const REAL_PROXY_PORT = 8787;
 const REAL_ORIGIN = `http://localhost:${REAL_PROXY_PORT}`;
 const REAL_TARGET_HOST = 'host.docker.internal';
@@ -60,6 +67,8 @@ const SERVER_URL = `https://${SERVER_ALIAS}:${SIDECAR_PORT}`;
 const CLIENT_USER = '10001:10001';
 const CLIENT_TMP_SIZE = '64m';
 const CLIENT_WORK_SIZE = '1200m';
+const CLIENT_SCRATCH_DIRECTORY = '/scratch';
+const WORLD_WRITABLE_MODE = 0o777;
 const CLIENT_CERTIFICATE = '/certs/ca.pem';
 const READY_LINE = 'fake akasha listening';
 const READY_TIMEOUT_MILLISECONDS = 30_000;
@@ -80,15 +89,20 @@ const NO_FAULTS: Faults = {
   expireAfterBatches: NO_FAULT_VALUE,
   nonJson: NO_FAULT_VALUE,
   dropImportBatch: NO_FAULT_VALUE,
+  largeMediaBytes: NO_FAULT_VALUE,
+  corruptMedia: NO_FAULT_VALUE,
 };
 
 const DEBIAN_TOOLS =
-  'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg poppler-utils && rm -rf /var/lib/apt/lists/*';
-const ALPINE_TOOLS = 'apk add --no-cache ffmpeg poppler-utils';
+  'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg poppler-utils imagemagick && rm -rf /var/lib/apt/lists/*';
+const ALPINE_TOOLS = 'apk add --no-cache ffmpeg poppler-utils imagemagick';
 const DEBIAN_NODE =
   'apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs ca-certificates && rm -rf /var/lib/apt/lists/*';
 const UBUNTU_NODE =
   'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y -qq --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*';
+
+const INTERRUPT_DELAY_MILLISECONDS = 2000;
+const CLIENT_MEMORY_LIMIT = '128m';
 
 const BARE_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.Cli, faults: NO_FAULTS },
@@ -100,6 +114,17 @@ const BARE_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.Expired, faults: { ...NO_FAULTS, expireAfterBatches: '1' } },
   { group: ScenarioGroup.NonJson, faults: { ...NO_FAULTS, nonJson: 'true' } },
   { group: ScenarioGroup.Dropped, faults: { ...NO_FAULTS, dropImportBatch: '1' } },
+  { group: ScenarioGroup.Interrupted, faults: { ...NO_FAULTS, delayMilliseconds: INTERRUPT_DELAY_MILLISECONDS } },
+  {
+    group: ScenarioGroup.Download,
+    faults: { ...NO_FAULTS, largeMediaBytes: String(LARGE_MEDIA_BYTES) },
+    clientMemory: CLIENT_MEMORY_LIMIT,
+  },
+  {
+    group: ScenarioGroup.CorruptDownload,
+    faults: { ...NO_FAULTS, largeMediaBytes: String(LARGE_MEDIA_BYTES), corruptMedia: 'true' },
+    clientMemory: CLIENT_MEMORY_LIMIT,
+  },
   { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
 const TOOLED_GROUPS: GroupRun[] = [
@@ -191,6 +216,8 @@ async function bundleInputs(): Promise<void> {
   mkdirSync(join(CONTEXT_DIRECTORY, 'matrix'), { recursive: true });
   mkdirSync(SIDECAR_DIRECTORY, { recursive: true });
   mkdirSync(CERTIFICATE_DIRECTORY, { recursive: true });
+  mkdirSync(SCRATCH_DIRECTORY, { recursive: true });
+  chmodSync(SCRATCH_DIRECTORY, WORLD_WRITABLE_MODE);
   run({ program: 'pnpm', args: ['run', 'build'] });
   cpSync(join(CLI_DIRECTORY, 'dist', 'akasha.js'), join(CONTEXT_DIRECTORY, 'akasha', 'dist', 'akasha.js'));
   cpSync(join(CLI_DIRECTORY, 'package.json'), join(CONTEXT_DIRECTORY, 'akasha', 'package.json'));
@@ -320,6 +347,10 @@ async function startSidecar({ faults }: { faults: Faults }): Promise<string | nu
       `FAKE_AKASHA_NON_JSON=${faults.nonJson}`,
       '-e',
       `FAKE_AKASHA_DROP_IMPORT_BATCH=${faults.dropImportBatch}`,
+      '-e',
+      `FAKE_AKASHA_LARGE_MEDIA_BYTES=${faults.largeMediaBytes}`,
+      '-e',
+      `FAKE_AKASHA_CORRUPT_MEDIA=${faults.corruptMedia}`,
       SIDECAR_IMAGE,
       'node',
       '/fake/fake-akasha-server.mjs',
@@ -349,6 +380,7 @@ function runClient({
   group,
   networkArguments,
   environmentArguments,
+  memoryArguments,
   mountArguments,
 }: {
   tag: string;
@@ -356,6 +388,7 @@ function runClient({
   group: ScenarioGroup;
   networkArguments: string[];
   environmentArguments: string[];
+  memoryArguments: string[];
   mountArguments: string[];
 }): GroupResult {
   const client = spawnSync(
@@ -363,6 +396,7 @@ function runClient({
     [
       'run',
       '--rm',
+      ...memoryArguments,
       ...platformArgumentsOf({ image }),
       ...networkArguments,
       '--read-only',
@@ -397,7 +431,8 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
     group: groupRun.group,
     networkArguments: ['--network', NETWORK_NAME],
     environmentArguments: ['-e', `AKASHA_MATRIX_SERVER=${SERVER_URL}`, '-e', `NODE_EXTRA_CA_CERTS=${CLIENT_CERTIFICATE}`],
-    mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`],
+    memoryArguments: groupRun.clientMemory === undefined ? [] : ['--memory', groupRun.clientMemory, '--memory-swap', groupRun.clientMemory],
+    mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`, '-v', `${SCRATCH_DIRECTORY}:${CLIENT_SCRATCH_DIRECTORY}`],
   });
 }
 
@@ -444,8 +479,26 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
   if (!isReady) throw new Error(`wrangler dev did not start: ${realServer.output().slice(-1000)}`);
 }
 
+async function observabilityDumpOf(): Promise<string> {
+  const dumps = await Promise.all(
+    OBSERVABILITY_QUERIES.map(async (sql) => {
+      const response = await fetch(`${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql }),
+      });
+      return `${sql}\n${await response.text()}`;
+    }),
+  );
+  return dumps.join('\n\n');
+}
+
 async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
-  realServer.child.kill();
+  try {
+    writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${await observabilityDumpOf()}\n`);
+  } finally {
+    realServer.child.kill();
+  }
   await waitUntil({
     condition: () => realServer.child.exitCode !== null || realServer.child.signalCode !== null,
     timeoutMilliseconds: REAL_STARTUP_TIMEOUT_MILLISECONDS,
@@ -501,6 +554,7 @@ async function runRealGroup({ tag, image, realServer }: { tag: string; image: Ma
       image,
       group: ScenarioGroup.Real,
       networkArguments: ['--network', `container:${proxyName}`],
+      memoryArguments: [],
       environmentArguments: [
         '-e',
         `AKASHA_MATRIX_SERVER=${REAL_ORIGIN}`,
