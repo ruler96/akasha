@@ -274,7 +274,8 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
     () => null,
     (error: unknown) => error,
   );
-  const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  const renderedPages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  const pages = renderFailure === null ? renderedPages : renderedPages.slice(0, -1);
   if (pages.length === 0 && renderFailure !== null) throw renderFailure;
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });

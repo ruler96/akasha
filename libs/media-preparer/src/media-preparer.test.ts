@@ -442,7 +442,7 @@ describe('the shell media preparer', () => {
         invocations: [],
         answer: (invocation) =>
           invocation.program === MediaTool.Pdftoppm
-            ? { status: FAILED_STATUS, files: ['page-1.png'], errorOutput: 'Syntax Error' }
+            ? { status: FAILED_STATUS, files: ['page-1.png', 'page-2.png'], errorOutput: 'Syntax Error' }
             : { output: 'Pages: 3\n' },
       }),
     });
