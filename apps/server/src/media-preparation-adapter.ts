@@ -21,10 +21,13 @@ const SERVER_ERROR_FLOOR = 500;
 
 const RENDITION_SCHEMA = z.object({ name: z.string(), mime: z.string(), size: z.number().int().nonnegative() });
 
+const PAGE_BATCH_SCHEMA = z.object({ nextPage: z.number().int().nullable(), pageTotal: z.number().int() });
+
 const PREPARATION_STATUS_SCHEMA = z.object({
   status: z.enum(PreparationContainerStatus),
   reason: z.string().nullable(),
   note: z.string().nullable(),
+  pageBatch: PAGE_BATCH_SCHEMA.nullable(),
   renditions: z.array(RENDITION_SCHEMA),
 });
 
@@ -75,12 +78,12 @@ export function containerPreparationPort({
       if (response.status !== HttpStatus.Ok && response.status !== HttpStatus.Conflict) throw failureOf({ response });
       return (await response.json()) as { receivedBytes: number };
     },
-    async start({ instance, mime, size, extractText }) {
+    async start({ instance, mime, size, extractText, fromPage }) {
       const response = await send({
         instance,
         path: MEDIA_PREPARATION_START_PATH,
         method: HttpMethod.Post,
-        body: JSON.stringify({ mime, size, extractText }),
+        body: JSON.stringify({ mime, size, extractText, fromPage }),
         headers: { [HttpHeader.ContentType]: ContentType.Json },
       });
       if (response.ok || response.status === HttpStatus.Conflict) return;
