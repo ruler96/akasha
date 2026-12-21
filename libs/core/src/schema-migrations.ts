@@ -6,7 +6,7 @@ import { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 import { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 import { MEDIA_SPLIT_SCHEMA_SQL } from './media-split-schema';
 import { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
-import { MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
+import { MEDIA_PAGE_BATCH_SCHEMA_SQL, MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
@@ -16,6 +16,13 @@ import { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 import { VERIFICATION_SCHEMA_SQL } from './verification-schema';
 
 // NB ADR 0008: the list is append-only; a schema change is a new entry, never an edit of an applied one.
+const SPEND_LEDGER_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS spend_ledger (
+  provider TEXT NOT NULL,
+  day TEXT NOT NULL,
+  cost_usd REAL NOT NULL,
+  PRIMARY KEY (provider, day)
+) STRICT`;
+
 export const SCHEMA_MIGRATIONS: string[] = [
   GRAPH_SCHEMA_SQL,
   SERVER_SCHEMA_SQL,
@@ -32,5 +39,7 @@ export const SCHEMA_MIGRATIONS: string[] = [
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
   MEDIA_SPLIT_SCHEMA_SQL,
   HANDOFFS_SCHEMA_SQL,
+  MEDIA_PAGE_BATCH_SCHEMA_SQL,
+  SPEND_LEDGER_SCHEMA_SQL,
   SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL,
 ];

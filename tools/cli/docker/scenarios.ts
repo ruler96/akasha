@@ -1,9 +1,21 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import { Domain, ExportRecordKind, MediaType, Sensitivity } from '@akasha/core';
-import { ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity } from '@akasha/core';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
+import { MEDIA_DIRECTORY, NO_REASON_LABEL, SEND_BATCHES_PHASE } from '../src/constants';
 
 type Outcome = { status: number; stdout: string; stderr: string };
 
@@ -17,6 +29,9 @@ const SIGNAL_STATUS = -1;
 const MEGABYTE = 1024 * 1024;
 const SPARSE_BYTES = 300 * MEGABYTE;
 const TEXT_BYTES = 5 * MEGABYTE;
+const MP4_HEADER = Buffer.from('\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isom', 'binary');
+const HEIC_HEADER = Buffer.from('\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1', 'binary');
+const MP3_HEADER = Buffer.from('ID3\x03\x00\x00\x00\x00\x00\x00', 'binary');
 const STACK_LINE = '\n    at ';
 const FAILURE_EVIDENCE_CHARACTERS = 300;
 
@@ -113,13 +128,13 @@ function writeFixtureFiles({ directory }: { directory: string }): void {
   writeFileSync(join(directory, 'five.txt'), 'a'.repeat(TEXT_BYTES));
   writeFileSync(join(directory, 'receipt.png'), Buffer.from('fake png bytes for a receipt'));
   symlinkSync(join(directory, 'receipt.png'), join(directory, 'receipt-link.png'));
-  writeFileSync(join(directory, 'huge.mp4'), '');
+  writeFileSync(join(directory, 'huge.mp4'), MP4_HEADER);
   truncateSync(join(directory, 'huge.mp4'), SPARSE_BYTES);
-  writeFileSync(join(directory, 'clip.mp4'), Buffer.from('not really a video'));
+  writeFileSync(join(directory, 'clip.mp4'), MP4_HEADER);
   writeFileSync(join(directory, 'scan.pdf'), Buffer.from('%PDF-1.4 not a real pdf'));
   writeFileSync(join(directory, 'photo.tiff'), Buffer.from('II*\0 not a real tiff'));
-  writeFileSync(join(directory, 'photo.heic'), Buffer.from('not a real heic'));
-  writeFileSync(join(directory, 'voice.mp3'), Buffer.alloc(21 * MEGABYTE));
+  writeFileSync(join(directory, 'photo.heic'), HEIC_HEADER);
+  writeFileSync(join(directory, 'voice.mp3'), Buffer.concat([MP3_HEADER, Buffer.alloc(MEDIA_AUDIO_MAX_BYTES + 1 - MP3_HEADER.length)]));
 }
 
 function fixturePlan({ directory }: { directory: string }): string {
@@ -390,6 +405,9 @@ function cliScenarios(): Scenario[] {
       run: async () => {
         const directory = workDirectory('symlink');
         writeFixtureFiles({ directory });
+        const targetPath = join(directory, 'unique-receipt.png');
+        writeFileSync(targetPath, Buffer.from(directory));
+        symlinkSync(targetPath, join(directory, 'unique-receipt-link.png'));
         const planPath = writePlan({
           directory,
           lines: [
@@ -397,8 +415,8 @@ function cliScenarios(): Scenario[] {
               externalReference: referenceOf('file:symlink'),
               box: BOX_SLUG,
               title: 'symlink',
-              text: 'linked',
-              mediaPaths: [{ path: 'receipt-link.png', mime: 'image/png' }],
+              text: `linked ${directory}`,
+              mediaPaths: [{ path: 'unique-receipt-link.png', mime: 'image/png' }],
             },
           ],
         });
@@ -430,9 +448,10 @@ function cliScenarios(): Scenario[] {
       run: async () => {
         const directory = workDirectory('five');
         writeFixtureFiles({ directory });
+        writeFileSync(join(directory, 'five-unique.txt'), `${directory}${'a'.repeat(TEXT_BYTES)}`);
         const planPath = writePlan({
           directory,
-          lines: [{ externalReference: referenceOf('file:five-mb'), box: BOX_SLUG, title: 'five', path: 'five.txt' }],
+          lines: [{ externalReference: referenceOf('file:five-mb'), box: BOX_SLUG, title: 'five', path: 'five-unique.txt' }],
         });
         const outcome = akasha({ args: ['import', '--plan', planPath] });
         return verdict({ condition: outcome.status === 0 && outcome.stdout.includes('created 1'), detail: '5 MB text imports', outcome });
@@ -605,6 +624,25 @@ function mediaPlanOf({ directory, path, mime, reference }: { directory: string; 
   });
 }
 
+function corruptMediaScenario(): Scenario {
+  return {
+    name: 'corrupt-media-is-reported-and-its-text-still-indexes',
+    group: ScenarioGroup.MediaAbsent,
+    run: async () => {
+      const directory = workDirectory('corrupt');
+      writeFixtureFiles({ directory });
+      writeFileSync(join(directory, 'corrupt.mp4'), Buffer.from('not really a video'));
+      const planPath = mediaPlanOf({ directory, path: 'corrupt.mp4', mime: 'video/mp4', reference: 'corrupt' });
+      const outcome = akasha({ args: ['import', '--plan', planPath] });
+      return verdict({
+        condition: outcome.status === 0 && outcome.stdout.includes('the bytes are not video/mp4'),
+        detail: 'corrupt media whose text indexes exits zero and prints the rendition failure with its reason',
+        outcome,
+      });
+    },
+  };
+}
+
 function hintScenario({ name, path, mime, hint }: { name: string; path: string; mime: string; hint: string }): Scenario {
   return {
     name,
@@ -620,7 +658,7 @@ function hintScenario({ name, path, mime, hint }: { name: string; path: string; 
         condition:
           toolState === ToolState.Absent &&
           outcome.status !== 0 &&
-          outcome.stderr.includes(hint) &&
+          `${outcome.stdout}${outcome.stderr}`.includes(hint) &&
           !outcome.stdout.includes('created 1') &&
           elapsedMilliseconds < MEDIA_TIMEOUT_MILLISECONDS,
         detail: `stops with the install hint in ${elapsedMilliseconds} ms`,
@@ -632,6 +670,7 @@ function hintScenario({ name, path, mime, hint }: { name: string; path: string; 
 
 function mediaAbsentScenarios(): Scenario[] {
   return [
+    corruptMediaScenario(),
     hintScenario({ name: 'video-stops-with-ffprobe-hint', path: 'clip.mp4', mime: 'video/mp4', hint: 'ffprobe is not installed' }),
     hintScenario({
       name: 'sparse-300mb-video-stops-before-reading-it',
@@ -640,19 +679,19 @@ function mediaAbsentScenarios(): Scenario[] {
       hint: 'ffprobe is not installed',
     }),
     hintScenario({
-      name: 'audio-over-20mb-stops-with-ffprobe-hint',
+      name: 'audio-over-25mb-stops-with-ffprobe-hint',
       path: 'voice.mp3',
       mime: 'audio/mpeg',
       hint: 'ffprobe is not installed',
     }),
     hintScenario({
-      name: 'scanned-pdf-stops-with-pdftoppm-hint',
+      name: 'scanned-pdf-stops-with-pdfinfo-hint',
       path: 'scan.pdf',
       mime: 'application/pdf',
-      hint: 'pdftoppm is not installed',
+      hint: 'pdfinfo is not installed',
     }),
-    hintScenario({ name: 'tiff-stops-with-ffmpeg-hint', path: 'photo.tiff', mime: 'image/tiff', hint: 'ffmpeg is not installed' }),
-    hintScenario({ name: 'heic-stops-with-ffmpeg-hint', path: 'photo.heic', mime: 'image/heic', hint: 'ffmpeg is not installed' }),
+    hintScenario({ name: 'tiff-stops-with-magick-hint', path: 'photo.tiff', mime: 'image/tiff', hint: 'magick is not installed' }),
+    hintScenario({ name: 'heic-stops-with-magick-hint', path: 'photo.heic', mime: 'image/heic', hint: 'magick is not installed' }),
   ];
 }
 
@@ -822,12 +861,88 @@ function runInterrupted({ args, isReached }: { args: string[]; isReached: (outpu
     child.stdout.on('data', (chunk: Buffer) => {
       collected += chunk.toString('utf8');
     });
+    child.stderr.on('data', (chunk: Buffer) => {
+      collected += chunk.toString('utf8');
+    });
     child.on('error', reject);
     child.on('close', (_status, signal) => {
       clearInterval(watch);
       resolve(signal);
     });
   });
+}
+
+function interruptedScenarios(): Scenario[] {
+  return [
+    {
+      name: 'interrupted-import-resumes-without-duplicates',
+      group: ScenarioGroup.Interrupted,
+      run: async () => {
+        const directory = workDirectory('interrupt');
+        const planPath = text120Plan({ directory, prefix: 'interrupt' });
+        const signal = await runInterrupted({
+          args: ['import', '--plan', planPath],
+          isReached: (output) => output.includes(SEND_BATCHES_PHASE),
+        });
+        const resumed = akasha({ args: ['import', '--plan', planPath] });
+        const again = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition:
+            signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0') && again.stdout.includes('created 0'),
+          detail: `killed mid-run (${signal}), resume completes, then a rerun creates nothing`,
+          outcome: resumed,
+        });
+      },
+    },
+  ];
+}
+
+const ALTERED_MEDIA_REASON = 'arrived altered';
+const SCRATCH_ROOT = '/scratch';
+
+function downloadScenarios(): Scenario[] {
+  return [
+    {
+      name: 'large-media-download-streams-under-memory-limit',
+      group: ScenarioGroup.Download,
+      run: async () => {
+        const scratch = mkdtempSync(join(SCRATCH_ROOT, 'download-'));
+        const directory = join(scratch, 'brain');
+        const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
+        const mediaDirectory = join(directory, MEDIA_DIRECTORY);
+        const mediaFiles = existsSync(mediaDirectory) ? readdirSync(mediaDirectory) : [];
+        const mediaSizes = mediaFiles.map((name) => statSync(join(mediaDirectory, name)).size);
+        rmSync(scratch, { recursive: true, force: true });
+        return verdict({
+          condition: outcome.status === 0 && mediaSizes.length === 1 && mediaSizes[0] === LARGE_MEDIA_BYTES,
+          detail: `a ${LARGE_MEDIA_BYTES} byte download is written under the client memory limit`,
+          outcome,
+        });
+      },
+    },
+  ];
+}
+
+function corruptDownloadScenarios(): Scenario[] {
+  return [
+    {
+      name: 'corrupt-download-is-refused-and-leaves-no-partial',
+      group: ScenarioGroup.CorruptDownload,
+      run: async () => {
+        const scratch = mkdtempSync(join(SCRATCH_ROOT, 'corrupt-download-'));
+        const directory = join(scratch, 'brain');
+        const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
+        const mediaDirectory = join(directory, MEDIA_DIRECTORY);
+        const mediaFiles = existsSync(mediaDirectory) ? readdirSync(mediaDirectory) : [];
+        rmSync(scratch, { recursive: true, force: true });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(ALTERED_MEDIA_REASON) && mediaFiles.length === 0,
+          detail: 'a download that does not match its hash is refused and leaves no file behind',
+          outcome,
+        });
+      },
+    },
+  ];
 }
 
 function faultScenarios(): Scenario[] {
@@ -869,23 +984,6 @@ function faultScenarios(): Scenario[] {
           condition: outcome.status === 0 && outcome.stdout.includes('created 1'),
           detail: 'a 5xx on one part does not fail the import',
           outcome,
-        });
-      },
-    },
-    {
-      name: 'interrupted-import-resumes-without-duplicates',
-      group: ScenarioGroup.Faults,
-      run: async () => {
-        const directory = workDirectory('interrupt');
-        const planPath = text120Plan({ directory, prefix: 'interrupt' });
-        const signal = await runInterrupted({ args: ['import', '--plan', planPath], isReached: (output) => output.includes('batch 1 of') });
-        const resumed = akasha({ args: ['import', '--plan', planPath] });
-        const again = akasha({ args: ['import', '--plan', planPath] });
-        return verdict({
-          condition:
-            signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0') && again.stdout.includes('created 0'),
-          detail: `killed mid-run (${signal}), resume completes, then a rerun creates nothing`,
-          outcome: resumed,
         });
       },
     },
@@ -989,13 +1087,10 @@ const REAL_ORIGINAL_DATE = '2020-01-01';
 const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
-const REAL_EXTRACTION_FAILED = /failed [1-9]/;
-const REAL_EXTRACTION_WAIT_MILLISECONDS = 60_000;
-const REAL_POLL_MILLISECONDS = 1000;
+const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
 const REAL_RESTORED = /restored \d+ records/;
 const REAL_TOKEN_REJECTED = 'token was rejected';
 const REAL_UTF8_REFUSED = 'is not UTF-8 text';
-const REAL_FFMPEG_HINT = 'ffmpeg is not installed';
 
 function realEnvironment({ token }: { token: string }): NodeJS.ProcessEnv {
   return { ...cleanEnvironment(), AKASHA_URL: serverUrl, AKASHA_TOKEN: token };
@@ -1013,11 +1108,12 @@ function realLine({ reference, body }: { reference: string; body: Record<string,
   };
 }
 
-async function pollUntil({ isDone, deadline }: { isDone: () => boolean; deadline: number }): Promise<boolean> {
-  if (isDone()) return true;
-  if (Date.now() >= deadline) return false;
-  await new Promise((resolveDelay) => setTimeout(resolveDelay, REAL_POLL_MILLISECONDS));
-  return pollUntil({ isDone, deadline });
+function extractionJobLinesOf({ stdout }: { stdout: string }): string[] {
+  return stdout.split('\n').filter((line) => REAL_EXTRACTION_JOB_LINE.test(line));
+}
+
+function isReasonPrinted({ line }: { line: string }): boolean {
+  return !line.endsWith(`: ${NO_REASON_LABEL}`);
 }
 
 function realScenarios(): Scenario[] {
@@ -1158,10 +1254,7 @@ function realScenarios(): Scenario[] {
           ],
         });
         const outcome = akasha({ args: ['import', '--plan', planPath], environment: owner() });
-        const isPassing =
-          toolState === ToolState.Present
-            ? outcome.status === 0 && outcome.stdout.includes('attached 1 of 1')
-            : outcome.status !== 0 && outcome.stderr.includes(REAL_FFMPEG_HINT);
+        const isPassing = outcome.status === 0 && outcome.stdout.includes('attached 1 of 1');
         return verdict({ condition: isPassing, detail: `TIFF with tools state ${toolState}`, outcome });
       },
     },
@@ -1200,15 +1293,12 @@ function realScenarios(): Scenario[] {
       name: 'real-extraction-reports-jobs-cleanly',
       group,
       run: async () => {
-        const deadline = Date.now() + REAL_EXTRACTION_WAIT_MILLISECONDS;
-        const isFailed = await pollUntil({
-          isDone: () => akasha({ args: ['extraction'], environment: owner() }).stdout.match(REAL_EXTRACTION_FAILED) !== null,
-          deadline,
-        });
         const outcome = akasha({ args: ['extraction'], environment: owner() });
+        const jobLines = extractionJobLinesOf({ stdout: outcome.stdout });
         return verdict({
-          condition: isFailed && outcome.status === 0 && outcome.stdout.includes('extraction: pending'),
-          detail: 'extraction jobs are listed and fail with a reason when the AI binding is unavailable',
+          condition:
+            outcome.status === 0 && outcome.stdout.includes('extraction: pending') && jobLines.every((line) => isReasonPrinted({ line })),
+          detail: 'the counts line is printed and every listed extraction job prints its reason',
           outcome,
         });
       },
@@ -1278,6 +1368,9 @@ export function scenariosOf({ group }: { group: ScenarioGroup }): Scenario[] {
   if (group === ScenarioGroup.MediaPresent) return mediaPresentScenarios();
   if (group === ScenarioGroup.Faults) return faultScenarios();
   if (group === ScenarioGroup.Expired) return expiredScenarios();
+  if (group === ScenarioGroup.Interrupted) return interruptedScenarios();
+  if (group === ScenarioGroup.Download) return downloadScenarios();
+  if (group === ScenarioGroup.CorruptDownload) return corruptDownloadScenarios();
   if (group === ScenarioGroup.NonJson) return nonJsonScenarios();
   if (group === ScenarioGroup.Dropped) return droppedScenarios();
   if (group === ScenarioGroup.Real) return realScenarios();

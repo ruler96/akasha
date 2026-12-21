@@ -5,10 +5,17 @@ const LOOPBACK_HOST = '127.0.0.1';
 const JEV_PATH = '/v1/systemone';
 const STATUS_OK = 200;
 const FAKE_INPUT_TOKENS = 100;
+const SCRIPTED_RETRY_AFTER_SECONDS = '0';
 
 export type JevStubRequest = { authorization: string | undefined; body: string };
 
-export type JevStub = { url: string; requests: JevStubRequest[]; stop: () => Promise<void> };
+export type JevStub = {
+  url: string;
+  requests: JevStubRequest[];
+  script: ({ statuses }: { statuses: number[] }) => void;
+  billInputTokens: ({ tokens }: { tokens: number }) => void;
+  stop: () => Promise<void>;
+};
 
 async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
   const chunks: Buffer[] = [];
@@ -27,16 +34,30 @@ function listen({ server }: { server: Server }): Promise<number> {
 
 export async function startJevStub(): Promise<JevStub> {
   const requests: JevStubRequest[] = [];
+  const scripted: number[] = [];
+  let billedInputTokens = FAKE_INPUT_TOKENS;
   const server = createServer(async (request, response) => {
     const body = await bodyOf({ request });
     requests.push({ authorization: request.headers.authorization, body });
+    const next = scripted.shift();
+    if (next !== undefined && next !== STATUS_OK) {
+      response.writeHead(next, { 'content-type': 'text/plain', 'retry-after': SCRIPTED_RETRY_AFTER_SECONDS });
+      response.end('rate limited');
+      return;
+    }
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } }));
+    response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: billedInputTokens, output_tokens: 0 } }));
   });
   const port = await listen({ server });
   return {
     url: `http://${LOOPBACK_HOST}:${port}${JEV_PATH}`,
     requests,
+    script: ({ statuses }) => {
+      scripted.push(...statuses);
+    },
+    billInputTokens: ({ tokens }) => {
+      billedInputTokens = tokens;
+    },
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

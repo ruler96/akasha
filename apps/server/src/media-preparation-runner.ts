@@ -17,6 +17,7 @@ import {
   MediaJobStatus,
   MediaPreparationStatus,
   progressMediaPreparationStatement,
+  type PageBatchProgress,
   queueMediaPreparationStatement,
   registerMediaStatement,
   reschedulePendingMediaJobsStatement,
@@ -43,7 +44,7 @@ import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
 import { PreparationContainerStatus } from './enums';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
-import { renditionPlanOf } from './media-renditions';
+import { batchLinkStatementsOf, renditionPlanOf } from './media-renditions';
 import { bytesSha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
 
@@ -90,6 +91,7 @@ async function saveProgress({
   uploadedBytes,
   nextAttemptAt,
   reason,
+  batch = batchProgressOf({ row }),
 }: {
   database: SqlDatabase;
   row: MediaPreparationRow;
@@ -98,10 +100,11 @@ async function saveProgress({
   uploadedBytes: number;
   nextAttemptAt: string;
   reason: string | null;
+  batch?: PageBatchProgress;
 }): Promise<void> {
   const at = nowInstant();
   await database.transaction([
-    progressMediaPreparationStatement({ sha256: row.sha256, status, attempts, uploadedBytes, nextAttemptAt, reason, at }),
+    progressMediaPreparationStatement({ sha256: row.sha256, status, attempts, uploadedBytes, nextAttemptAt, reason, batch, at }),
     reschedulePendingMediaJobsStatement({ sha256: row.sha256, nextAttemptAt, reason, at }),
   ]);
 }
@@ -126,6 +129,7 @@ async function failPermanently({
       uploadedBytes: row.uploadedBytes,
       nextAttemptAt: at,
       reason,
+      batch: batchProgressOf({ row }),
       at,
     }),
     failPendingMediaJobsStatement({ sha256: row.sha256, attempts, reason, at }),
@@ -221,6 +225,7 @@ async function upload({
     mime: original.mime,
     size: original.size,
     extractText: isTextLayerPdfOf({ mime: original.mime, size: original.size }),
+    fromPage: row.pageCursor,
   });
   await saveProgress({
     database,
@@ -242,11 +247,11 @@ async function storeRenditions({
   database: SqlDatabase;
   environment: PreparationEnvironment;
   original: DueMediaJob;
-  names: { name: string; mime: string }[];
-}): Promise<void> {
+  names: { name: string; mime: string; size: number }[];
+}): Promise<LinkableMedia[]> {
   const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
-  const stored = await names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime }) => {
-    const bytes = await environment.port.download({ instance, name });
+  const stored = await names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime, size }) => {
+    const bytes = await environment.port.download({ instance, name, size });
     const sha256 = await bytesSha256Hex({ bytes });
     await environment.writeMedia({ sha256, mime, bytes });
     return [...(await previous), { sha256, mime, size: bytes.byteLength }];
@@ -258,6 +263,41 @@ async function storeRenditions({
       mediaRenditionStatement({ originalSha256: original.sha256, renditionSha256: sha256 }),
     ]),
   );
+  return stored;
+}
+
+function batchProgressOf({ row }: { row: MediaPreparationRow }): PageBatchProgress {
+  return { pageCursor: row.pageCursor, pagesTotal: row.pagesTotal, pagesRendered: row.pagesRendered };
+}
+
+async function linkBatch({
+  database,
+  row,
+  original,
+  renditions,
+  pageBatch,
+}: {
+  database: SqlDatabase;
+  row: MediaPreparationRow;
+  original: DueMediaJob;
+  renditions: LinkableMedia[];
+  pageBatch: { nextPage: number; pageTotal: number };
+}): Promise<void> {
+  const sources = await database.all<{ sourceId: string }>(sourcesLinkingMediaStatement({ sha256: original.sha256 }));
+  const at = nowInstant();
+  const plans = await Promise.all(sources.map(({ sourceId }) => batchLinkStatementsOf({ database, sourceId, original, renditions, at })));
+  await database.transaction(plans.flat());
+  const pagesInBatch = renditions.filter(({ mime }) => mime !== TEXT_LAYER_MIME).length;
+  await saveProgress({
+    database,
+    row,
+    status: MediaPreparationStatus.Pending,
+    attempts: row.attempts,
+    uploadedBytes: row.uploadedBytes,
+    nextAttemptAt: nowInstant(),
+    reason: null,
+    batch: { pageCursor: pageBatch.nextPage, pagesTotal: pageBatch.pageTotal, pagesRendered: row.pagesRendered + pagesInBatch },
+  });
 }
 
 async function renderSources({
@@ -331,7 +371,16 @@ async function poll({
     await failPermanently({ database, row, attempts: row.attempts + 1, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
     return;
   }
-  await storeRenditions({ database, environment, original, names: status.renditions });
+  const stored = await storeRenditions({ database, environment, original, names: status.renditions });
+  const pageBatch = status.pageBatch;
+  if (pageBatch !== null && pageBatch.nextPage !== null)
+    return linkBatch({
+      database,
+      row,
+      original,
+      renditions: stored,
+      pageBatch: { nextPage: pageBatch.nextPage, pageTotal: pageBatch.pageTotal },
+    });
   await renderSources({ database, original, note: status.note });
   await environment.port.cleanup({ instance }).catch(() => undefined);
 }

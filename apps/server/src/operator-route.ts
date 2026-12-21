@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { operatorTokenOf } from './config';
 import { bearerTokenOf } from './issued-token';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from './enums';
 import { readJsonBody } from './request-body';
@@ -37,7 +38,7 @@ async function isAuthorized({ request, expected }: { request: Request; expected:
 
 // NB ADR 0023: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
 export async function handleOwnerDeletionOperator({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response> {
-  const expected = env.OPERATOR_TOKEN;
+  const expected = operatorTokenOf({ env });
   const isTokenUnconfigured = expected === undefined || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   if (!(await isAuthorized({ request, expected }))) return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });

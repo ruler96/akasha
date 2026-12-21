@@ -125,6 +125,8 @@ export const MEDIA_RETRY_COUNT_FAILED_MESSAGE = 'Could not count the failed medi
 export const MEDIA_AWAITING_COUNT_FAILED_MESSAGE = 'Counting the sources awaiting their attachment returned no row';
 export const MEDIA_UNRECOGNIZED_CONTENT_PREFIX = 'unrecognized content: ';
 export const MEDIA_ATTENTION_COUNT_FAILED_MESSAGE = 'Counting the media items that need attention returned no row';
+export const MEDIA_PENDING_COUNT_FAILED_MESSAGE = 'Counting the pending media jobs returned no row';
+export const MEDIA_QUEUED_REASON = 'Queued for extraction';
 export const MEDIA_HOLD_MISSING_MESSAGE = 'Held media job has no extracted text or source';
 export const MEDIA_PREPARATION_RENDITIONS_PATH = '/renditions/';
 export const MEDIA_PREPARATION_ROOT_PATH = '/';
@@ -144,6 +146,14 @@ export const MEDIA_RENDITION_OF_ORIGINAL_REASON = 'A media cannot be a rendition
 export const MEDIA_RENDITION_TYPE_REASON = 'A rendition must be a JPEG, PNG or MP3 made by the media preparer';
 export const MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON = 'The original needs no preparation, so it has no renditions';
 export const MEDIA_HTML_MIMES: string[] = ['text/html', 'application/xhtml+xml'];
+export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
+  ['from', 'From'],
+  ['to', 'To'],
+  ['date', 'Date'],
+  ['subject', 'Subject'],
+];
+export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
+export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
 export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
 export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
 export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;
@@ -179,8 +189,10 @@ export const MEDIA_TEXT_WINDOW_BYTES = 8 * 1024 * 1024;
 export const MEDIA_TEXT_SPLIT_PARTS_PER_SLICE = 8;
 export const MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS = 1_000;
 export const MEDIA_TEXT_ENCODING = 'utf-8';
+export const MEDIA_CSV_HEADER_MAX_BYTES = 64 * 1024;
 export const MEDIA_DUPLICATE_PARTS_REASON = 'duplicate parts skipped';
 export const MEDIA_SPLIT_WINDOW_EMPTY_REASON = 'Text window holds no whole part';
+export const MEDIA_CSV_HEADER_TOO_LONG_REASON = 'CSV header row is longer than the header read limit';
 export const MEDIA_VERIFIER_NOT_CONFIGURED_REASON = 'Jev verification is not configured: TYPESAFE_API_KEY is missing';
 export const MEDIA_SPLIT_COUNT_MISSING_REASON = 'Text parts are written before they are counted';
 export const HANDOFF_ITEMS_MAX_COUNT = 20;

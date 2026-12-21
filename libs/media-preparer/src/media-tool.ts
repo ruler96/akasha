@@ -12,6 +12,7 @@ export enum MediaTool {
   Sips = 'sips',
   Magick = 'magick',
   Convert = 'convert',
+  Identify = 'identify',
 }
 
 const FFMPEG_HINT =
@@ -30,6 +31,7 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
   [MediaTool.Convert]: IMAGEMAGICK_HINT,
+  [MediaTool.Identify]: IMAGEMAGICK_HINT,
 };
 
 export class MissingToolError extends Error {

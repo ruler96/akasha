@@ -5,12 +5,17 @@ import { join, resolve } from 'node:path';
 const MEBIBYTE = 1024 * 1024;
 const TEXT_LAYER_FILE = 'text-layer.pdf';
 const MIXED_FILE = 'mixed.pdf';
+const BATCHED_FILE = 'batched.pdf';
+const SCANNED_LONG_FILE = 'scanned-long.pdf';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const TARGET_BYTES = 21 * MEBIBYTE;
+const SCANNED_LONG_TARGET_BYTES = 2 * MEBIBYTE;
 const LINES_PER_PAGE = 60;
 const TEXT_LAYER_LINE = 'Extrato sintetico do dia, lancamento numero';
 const MIXED_LINE = 'Recibo sintetico digitalizado em parte, item numero';
 const SCANNED_PAGE_COUNT = 4;
+const BATCHED_SCANNED_PAGE_COUNT = 105;
+const SCANNED_LONG_PAGE_COUNT = 105;
 const SCANNED_IMAGE_WIDTH = 2000;
 const PDF_MIME = 'application/pdf';
 const PAGE_WIDTH = 612;
@@ -106,13 +111,15 @@ function sizedPdfOf({
   pages,
   imageNumberOf,
   makeImage,
+  targetBytes,
 }: {
   pages: PageSpec[];
   imageNumberOf: (pageCount: number) => number;
   makeImage: (bytes: number) => { data: Buffer; width: number; height: number };
+  targetBytes: number;
 }): Buffer {
   const baseline = documentOf({ pages: withImageNumber({ pages, imageNumberOf }), image: makeImage(0) });
-  const image = makeImage(TARGET_BYTES - baseline.length);
+  const image = makeImage(targetBytes - baseline.length);
   return documentOf({ pages: withImageNumber({ pages, imageNumberOf }), image });
 }
 
@@ -127,7 +134,12 @@ function textLayerPdf(): Buffer {
     ...textPagesOf({ lineText: TEXT_LAYER_LINE }),
     { content: scannedContentOf({ shiftPoints: 0 }), imageObjectNumber: IMAGE_PLACEHOLDER },
   ];
-  return sizedPdfOf({ pages, imageNumberOf: imageObjectNumberOf, makeImage: (bytes) => photoImageOf({ bytes }) });
+  return sizedPdfOf({
+    pages,
+    imageNumberOf: imageObjectNumberOf,
+    makeImage: (bytes) => photoImageOf({ bytes }),
+    targetBytes: TARGET_BYTES,
+  });
 }
 
 function mixedPdf(): Buffer {
@@ -139,6 +151,33 @@ function mixedPdf(): Buffer {
     pages: [...textPagesOf({ lineText: MIXED_LINE }), ...scanned],
     imageNumberOf: imageObjectNumberOf,
     makeImage: (bytes) => photoImageOf({ bytes }),
+    targetBytes: TARGET_BYTES,
+  });
+}
+
+function batchedPdf(): Buffer {
+  const scanned = Array.from({ length: BATCHED_SCANNED_PAGE_COUNT }, (_, index) => ({
+    content: scannedContentOf({ shiftPoints: index + 1 }),
+    imageObjectNumber: IMAGE_PLACEHOLDER,
+  }));
+  return sizedPdfOf({
+    pages: [...textPagesOf({ lineText: MIXED_LINE }).slice(0, 1), ...scanned],
+    imageNumberOf: imageObjectNumberOf,
+    makeImage: (bytes) => photoImageOf({ bytes }),
+    targetBytes: TARGET_BYTES,
+  });
+}
+
+function scannedLongPdf(): Buffer {
+  const scanned = Array.from({ length: SCANNED_LONG_PAGE_COUNT }, (_, index) => ({
+    content: scannedContentOf({ shiftPoints: index + 1 }),
+    imageObjectNumber: IMAGE_PLACEHOLDER,
+  }));
+  return sizedPdfOf({
+    pages: scanned,
+    imageNumberOf: imageObjectNumberOf,
+    makeImage: (bytes) => photoImageOf({ bytes }),
+    targetBytes: SCANNED_LONG_TARGET_BYTES,
   });
 }
 
@@ -160,16 +199,31 @@ function main(): void {
   const directory = resolve(directoryArgument);
   const textLayer = textLayerPdf();
   const mixed = mixedPdf();
+  const batched = batchedPdf();
+  const scannedLong = scannedLongPdf();
   writeFileSync(join(directory, TEXT_LAYER_FILE), textLayer);
   writeFileSync(join(directory, MIXED_FILE), mixed);
+  writeFileSync(join(directory, BATCHED_FILE), batched);
+  writeFileSync(join(directory, SCANNED_LONG_FILE), scannedLong);
   writeFileSync(
     join(directory, MANIFEST_FILE_NAME),
-    JSON.stringify([entryOf({ file: TEXT_LAYER_FILE, bytes: textLayer }), entryOf({ file: MIXED_FILE, bytes: mixed })], null, 2),
+    JSON.stringify(
+      [
+        entryOf({ file: TEXT_LAYER_FILE, bytes: textLayer }),
+        entryOf({ file: MIXED_FILE, bytes: mixed }),
+        entryOf({ file: BATCHED_FILE, bytes: batched }),
+        entryOf({ file: SCANNED_LONG_FILE, bytes: scannedLong }),
+      ],
+      null,
+      2,
+    ),
   );
   console.log(
     JSON.stringify({
       textLayer: { bytes: textLayer.length, sha256: sha256Of({ bytes: textLayer }) },
       mixed: { bytes: mixed.length, sha256: sha256Of({ bytes: mixed }) },
+      batched: { bytes: batched.length, sha256: sha256Of({ bytes: batched }) },
+      scannedLong: { bytes: scannedLong.length, sha256: sha256Of({ bytes: scannedLong }) },
     }),
   );
 }

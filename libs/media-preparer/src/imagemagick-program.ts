@@ -2,6 +2,8 @@ import { isMissingFile } from './file-errors';
 import type { CommandRunner } from './command-runner';
 import { MediaTool } from './media-tool';
 
+const IDENTIFY_SUBCOMMAND = 'identify';
+
 const VERSION_ARGUMENTS = ['-version'];
 
 async function isInstalledOf({ run, program }: { run: CommandRunner; program: MediaTool }): Promise<boolean> {
@@ -14,7 +16,9 @@ async function isInstalledOf({ run, program }: { run: CommandRunner; program: Me
   );
 }
 
-export async function imageMagickProgramOf({ run }: { run: CommandRunner }): Promise<MediaTool.Magick | MediaTool.Convert> {
+const programByRunner = new WeakMap<CommandRunner, Promise<MediaTool.Magick | MediaTool.Convert>>();
+
+async function detectImageMagickOf({ run }: { run: CommandRunner }): Promise<MediaTool.Magick | MediaTool.Convert> {
   const isMagickInstalled = await isInstalledOf({ run, program: MediaTool.Magick });
   if (isMagickInstalled) return MediaTool.Magick;
   const isConvertInstalled = await isInstalledOf({ run, program: MediaTool.Convert });
@@ -22,6 +26,20 @@ export async function imageMagickProgramOf({ run }: { run: CommandRunner }): Pro
   return MediaTool.Magick;
 }
 
+export function imageMagickProgramOf({ run }: { run: CommandRunner }): Promise<MediaTool.Magick | MediaTool.Convert> {
+  const detected = programByRunner.get(run);
+  if (detected !== undefined) return detected;
+  const detecting = detectImageMagickOf({ run });
+  programByRunner.set(run, detecting);
+  return detecting;
+}
+
 export function programAliasRunnerOf({ run, from, to }: { run: CommandRunner; from: MediaTool; to: MediaTool }): CommandRunner {
-  return (invocation) => run({ ...invocation, program: invocation.program === from ? to : invocation.program });
+  return (invocation) => {
+    if (invocation.program !== from) return run(invocation);
+    if (to === MediaTool.Convert && invocation.args[0] === IDENTIFY_SUBCOMMAND) {
+      return run({ ...invocation, program: MediaTool.Identify, args: invocation.args.slice(1) });
+    }
+    return run({ ...invocation, program: to });
+  };
 }
