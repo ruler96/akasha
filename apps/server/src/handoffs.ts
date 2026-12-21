@@ -73,7 +73,6 @@ export type HandoffSummaryView = {
   sensitivity: string;
   injectionSuspected: boolean;
   createdAt: string;
-  sourceCount: number;
   pickupCount: number;
 };
 
@@ -87,7 +86,6 @@ export function handoffSummaryOf({ record }: { record: HandoffListRecord }): Han
     sensitivity: record.sensitivity,
     injectionSuspected: record.injectionSuspected === DATABASE_TRUE,
     createdAt: record.createdAt,
-    sourceCount: (JSON.parse(record.sourceIds) as string[]).length,
     pickupCount: record.pickupCount,
   };
 }

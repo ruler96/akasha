@@ -249,7 +249,7 @@ describe('handoffs listing and resuming', () => {
 });
 
 describe('handoff list counts', () => {
-  it('handoffs reports the referenced source count and the pickup count of each handoff', async () => {
+  it('handoffs reports the pickup count of each handoff', async () => {
     const token = await ownerToken();
     const sourceId = (
       toolContent(
@@ -273,9 +273,9 @@ describe('handoff list counts', () => {
     ) as Handoff;
     await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: OTHER_MODEL } });
     const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as {
-      handoffs: { id: number; sourceCount: number; pickupCount: number }[];
+      handoffs: { id: number; pickupCount: number }[];
     };
-    expect(listed.handoffs.find((row) => row.id === handoff.handoffId)).toMatchObject({ sourceCount: 1, pickupCount: 1 });
+    expect(listed.handoffs.find((row) => row.id === handoff.handoffId)).toMatchObject({ pickupCount: 1 });
   });
 });
 
