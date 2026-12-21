@@ -6,7 +6,7 @@ import {
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
 } from '@akasha/core';
-import type { CommandRunner } from './command-runner';
+import { type CommandRunner, scopedRunOf } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
@@ -339,7 +339,7 @@ async function convertStep({
   outputPath: string;
   step: ImageStep;
 }): Promise<boolean> {
-  await imageConverter.toJpeg({ inputPath: input.inputPath, outputPath, ...step }).catch((error: unknown) => {
+  await imageConverter.toJpeg({ inputPath: input.inputPath, outputPath, signal: input.signal, ...step }).catch((error: unknown) => {
     if (error instanceof MediaToolFailedError)
       throw new MediaToolFailedError({ tool: error.tool, label: input.label, reason: error.reason });
     throw error;
@@ -433,9 +433,4 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
 export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
   const preparation = createMediaPreparation({ run, imageConverter });
   return async (input) => (await preparation(input)).renditions;
-}
-
-function scopedRunOf({ run, signal }: { run: CommandRunner; signal: AbortSignal | undefined }): CommandRunner {
-  if (signal === undefined) return run;
-  return (invocation) => run({ ...invocation, signal });
 }

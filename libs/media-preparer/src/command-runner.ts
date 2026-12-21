@@ -51,6 +51,11 @@ export function completedOf({ program, outcome }: { program: string; outcome: Co
   throw new Error(`${program} ${stoppedReasonOf({ outcome })}`);
 }
 
+export function scopedRunOf({ run, signal }: { run: CommandRunner; signal: AbortSignal | undefined }): CommandRunner {
+  if (signal === undefined) return run;
+  return (invocation) => run({ ...invocation, signal });
+}
+
 export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: number }): CommandRunner {
   return ({ program, args, input, signal }) =>
     new Promise((resolve, reject) => {

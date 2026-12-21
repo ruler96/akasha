@@ -43,6 +43,15 @@ function createGate(): Gate {
   return { release, fail, promise };
 }
 
+function untilReleasedOrStopped({ released, signal }: { released: Promise<void>; signal: AbortSignal | undefined }): Promise<void> {
+  if (signal === undefined) return released;
+  const stopped = new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
+    signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+  return Promise.race([released, stopped]);
+}
+
 describe('media service', () => {
   let workDirectory: string;
   let server: Server;
@@ -54,7 +63,7 @@ describe('media service', () => {
 
   const preparer: MediaPreparation = async (input) => {
     preparedInputs.push(input);
-    await gate.promise;
+    await untilReleasedOrStopped({ released: gate.promise, signal: input.signal });
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
     return { renditions: [{ path, mime: RENDITION_MIME }], pageCount };
@@ -329,7 +338,7 @@ describe('media service', () => {
   it('ignores a tiling that finishes after a delete, so its bands are not served after the wipe', async () => {
     const tilingGate = createGate();
     const gatedTiler: MediaTiler = async (input) => {
-      await tilingGate.promise;
+      await untilReleasedOrStopped({ released: tilingGate.promise, signal: input.signal });
       const path = join(input.directory, BAND_NAME);
       await writeFile(path, BAND_CONTENT);
       return [{ path, mime: BAND_MIME }];
