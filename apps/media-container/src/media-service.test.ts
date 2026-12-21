@@ -22,8 +22,6 @@ const BAND_NAME = 'band-1.png';
 const BAND_CONTENT = 'band-bytes';
 const BAND_MIME = 'image/png';
 const BAND_COUNT = 3;
-const PREPARER_STOP_MILLISECONDS = 200;
-const DELETE_TEST_TIMEOUT_MILLISECONDS = 60 * 1000;
 const TILING_FAILURE_REASON = 'magick failed on media original: crop refused';
 
 type PageBatch = { nextPage: number | null; pageTotal: number };
@@ -450,30 +448,31 @@ describe('media service', () => {
     expect(finalStatus).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
   });
 
-  it(
-    'answers a delete only after the running preparation has stopped, so its tools cannot write into the wiped directory',
-    async () => {
-      let hasStopped = false;
-      const abortablePreparer: MediaPreparation = async (input) => {
-        if (input.signal === undefined) throw new Error('preparation without a signal');
-        await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve(), { once: true }));
-        await new Promise((resolve) => setTimeout(resolve, PREPARER_STOP_MILLISECONDS));
-        hasStopped = true;
-        return { renditions: [], note: null, pageBatch: null };
-      };
-      const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
-      await new Promise<void>((resolve) => abortable.listen(0, LOOPBACK_HOST, resolve));
-      const abortableUrl = `http://127.0.0.1:${(abortable.address() as AddressInfo).port}`;
-      await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
-      await fetch(`${abortableUrl}/start`, {
-        method: 'POST',
-        body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, extractText: false, fromPage: 1 }),
-        headers: { 'content-type': 'application/json' },
-      });
-      await fetch(`${abortableUrl}/`, { method: 'DELETE' });
-      abortable.close();
-      expect(hasStopped).toBe(true);
-    },
-    DELETE_TEST_TIMEOUT_MILLISECONDS,
-  );
+  it('answers a delete only after the running preparation has stopped, so its tools cannot write into the wiped directory', async () => {
+    let hasStopped = false;
+    let markStarted = (): void => undefined;
+    const hasStarted = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const abortablePreparer: MediaPreparation = async (input) => {
+      if (input.signal === undefined) throw new Error('preparation without a signal');
+      markStarted();
+      await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve(), { once: true }));
+      hasStopped = true;
+      return { renditions: [], note: null, pageBatch: null };
+    };
+    const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
+    await new Promise<void>((resolve) => abortable.listen(0, LOOPBACK_HOST, resolve));
+    const abortableUrl = `http://127.0.0.1:${(abortable.address() as AddressInfo).port}`;
+    await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
+    await fetch(`${abortableUrl}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, extractText: false, fromPage: 1 }),
+      headers: { 'content-type': 'application/json' },
+    });
+    await hasStarted;
+    await fetch(`${abortableUrl}/`, { method: 'DELETE' });
+    abortable.close();
+    expect(hasStopped).toBe(true);
+  });
 });
