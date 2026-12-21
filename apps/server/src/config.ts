@@ -16,6 +16,23 @@ export function trustedExtensionIdsOf({ env }: { env: Cloudflare.Env }): string[
     .filter((identifier) => identifier.length > 0);
 }
 
+export enum ExtensionOrigin {
+  Prefix = 'chrome-extension://',
+  AnyIdentifier = 'chrome-extension://*',
+}
+
+export function isUntrustedExtensionOriginOf({
+  origin,
+  trustedExtensionIds,
+}: {
+  origin: string | null;
+  trustedExtensionIds: string[];
+}): boolean {
+  if (origin === null) return false;
+  if (!origin.startsWith(ExtensionOrigin.Prefix)) return false;
+  return !trustedExtensionIds.includes(origin.slice(ExtensionOrigin.Prefix.length));
+}
+
 export function presentConfigOf({ key, value }: { key: ConfigKey; value: string | undefined }): string {
   if (value === undefined) throw new ConfigurationError(`Missing configuration: ${key}`);
   return value;

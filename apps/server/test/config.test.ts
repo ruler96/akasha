@@ -3,6 +3,7 @@ import {
   BindingName,
   ConfigKey,
   ConfigurationError,
+  isUntrustedExtensionOriginOf,
   optionalBindingOf,
   presentConfigOf,
   publicOriginOf,
@@ -88,5 +89,41 @@ describe('trustedRedirectUrisOf', () => {
 
   it('throws a typed configuration error when the allowlist is missing', () => {
     expect(() => trustedRedirectUrisOf({ env: {} as Cloudflare.Env })).toThrow(ConfigurationError);
+  });
+});
+
+describe('isUntrustedExtensionOriginOf', () => {
+  const TRUSTED_ID = 'abcdefghijklmnopabcdefghijklmnop';
+
+  it('accepts a listed extension origin exactly', () => {
+    expect(isUntrustedExtensionOriginOf({ origin: `chrome-extension://${TRUSTED_ID}`, trustedExtensionIds: [TRUSTED_ID] })).toBe(false);
+  });
+
+  it('refuses an extension ID that is not listed', () => {
+    expect(
+      isUntrustedExtensionOriginOf({ origin: 'chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba', trustedExtensionIds: [TRUSTED_ID] }),
+    ).toBe(true);
+  });
+
+  it('refuses an ID that is a prefix of a listed one', () => {
+    expect(
+      isUntrustedExtensionOriginOf({ origin: `chrome-extension://${TRUSTED_ID.slice(0, 16)}`, trustedExtensionIds: [TRUSTED_ID] }),
+    ).toBe(true);
+  });
+
+  it('refuses an ID that extends a listed one', () => {
+    expect(isUntrustedExtensionOriginOf({ origin: `chrome-extension://${TRUSTED_ID}x`, trustedExtensionIds: [TRUSTED_ID] })).toBe(true);
+  });
+
+  it('refuses every extension origin when the list is empty', () => {
+    expect(isUntrustedExtensionOriginOf({ origin: `chrome-extension://${TRUSTED_ID}`, trustedExtensionIds: [] })).toBe(true);
+  });
+
+  it('ignores origins that are not extensions, such as localhost', () => {
+    expect(isUntrustedExtensionOriginOf({ origin: 'http://localhost:8787', trustedExtensionIds: [] })).toBe(false);
+  });
+
+  it('ignores a request without an origin', () => {
+    expect(isUntrustedExtensionOriginOf({ origin: null, trustedExtensionIds: [] })).toBe(false);
   });
 });

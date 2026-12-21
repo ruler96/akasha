@@ -1,4 +1,5 @@
 import {
+  ACTION_TITLE_DEFAULT,
   BADGE_TEXT_ATTENTION,
   BADGE_TEXT_CLEAR,
   MessageKind,
@@ -23,6 +24,16 @@ async function handledOf({ message }: { message: ExtensionMessage }): Promise<vo
   return rememberText({ text: message.text, pageAddress: message.pageAddress });
 }
 
+async function showSuccessOf(): Promise<void> {
+  await chrome.action.setBadgeText({ text: BADGE_TEXT_CLEAR });
+  await chrome.action.setTitle({ title: ACTION_TITLE_DEFAULT });
+}
+
+async function showFailureOf({ error }: { error: unknown }): Promise<void> {
+  await chrome.action.setBadgeText({ text: BADGE_TEXT_ATTENTION });
+  await chrome.action.setTitle({ title: errorMessageOf({ error }) });
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({ id: REMEMBER_MENU_ID, title: REMEMBER_MENU_TITLE, contexts: [SELECTION_CONTEXT] });
 });
@@ -30,10 +41,9 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.contextMenus.onClicked.addListener((information) => {
   if (information.menuItemId !== REMEMBER_MENU_ID) return;
   if (information.selectionText === undefined) return;
-  rememberText({ text: information.selectionText, pageAddress: information.pageUrl }).then(
-    () => chrome.action.setBadgeText({ text: BADGE_TEXT_CLEAR }),
-    () => chrome.action.setBadgeText({ text: BADGE_TEXT_ATTENTION }),
-  );
+  handledOf({
+    message: { kind: MessageKind.Remember, text: information.selectionText, pageAddress: information.pageUrl },
+  }).then(showSuccessOf, (error: unknown) => showFailureOf({ error }));
 });
 
 chrome.runtime.onMessage.addListener((message: ExtensionMessage, _sender, sendResponse: (answer: Answer) => void) => {

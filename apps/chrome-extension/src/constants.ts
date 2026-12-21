@@ -15,6 +15,7 @@ export const PADDING_PATTERN = /=+$/;
 export const ACCESS_TOKEN_REFRESH_MARGIN_MILLISECONDS = 60 * MILLISECONDS_PER_SECOND;
 export const BADGE_TEXT_ATTENTION = '!';
 export const BADGE_TEXT_CLEAR = '';
+export const ACTION_TITLE_DEFAULT = 'akasha';
 export const NO_BOX_MESSAGE = 'Pick a box in the akasha popup first';
 export const NOT_SIGNED_IN_MESSAGE = 'Sign in to akasha first';
 export const SIGN_IN_NOT_COMPLETED_MESSAGE = 'Sign-in was not completed';

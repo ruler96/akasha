@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
-import { APPROVAL_ROUTE_PREFIX } from './constants';
+import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
 import { findPasskey, recordPasskeyUse } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { grantIdentityOf, type GrantIdentity } from './grants';
@@ -79,7 +79,7 @@ function approvalPage({ approval, identity }: { approval: ApprovalRecord; identi
 <h1>Approve box access</h1>
 <p class="warning" role="note">Only continue if you just asked your AI app to change the boxes it can reach.</p>
 <dl>
-<dt>App name (self-declared)</dt><dd>${escapeHtml({ text: clientName })}</dd>
+<dt>App name</dt><dd>${escapeHtml({ text: clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
 <dt>Role</dt><dd>${identity.role}</dd>
 <dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval, role: identity.role })}</dd>
 </dl>
