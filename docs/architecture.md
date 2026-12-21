@@ -95,7 +95,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Sources per `move_sources` call             | 50 items           |
 | Attachments per `attach_media` call         | 50 items           |
 | Records per `restore_records` batch         | 200 items          |
-| Text media file                             | 32 MiB             |
+| Text media file                             | 100 MiB            |
 | Document media file                         | 20 MiB             |
 | Image media file                            | 15 MiB             |
 | Audio media file                            | 25 MiB             |

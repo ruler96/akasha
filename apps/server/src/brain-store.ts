@@ -36,6 +36,7 @@ import {
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   invalidateChunkCache,
   createSourceVectorCache,
+  systemRandom,
   type SourceVectorCache,
   type Embedder,
 } from '@akasha/core';
@@ -288,6 +289,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             vectorCache: this.sourceVectorCache,
             pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
+            random: systemRandom,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

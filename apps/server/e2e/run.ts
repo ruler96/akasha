@@ -52,9 +52,16 @@ const EVENT_DATA_PREFIX = 'data:';
 
 type ManifestEntry = { file: string; mime: string; size: number };
 
-type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
+type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
-type Fixture = { sourceType: MediaType; file: string | null; mime: string; size: number; sha256: string | null };
+type Fixture = {
+  sourceType: MediaType;
+  file: string | null;
+  mime: string;
+  size: number;
+  sha256: string | null;
+  lastPartTerm?: string;
+};
 
 type MediaFixture = Fixture & { file: string; sha256: string };
 
@@ -71,6 +78,7 @@ type FileReport = {
   searchVerified: boolean;
   parts: number;
   partSearchVerified: boolean;
+  lastPartSearchVerified: boolean | null;
   renditionMimes: Record<string, number>;
   jobReasons: Record<string, string>;
   workerPeakMebibytes: number;
@@ -412,6 +420,28 @@ async function searchFindsAny({ toolbox, sourceIds }: { toolbox: Toolbox; source
   return outcome.sources.some((source) => sourceIds.includes(source.sourceId));
 }
 
+async function lastPartSearchVerifiedOf({
+  toolbox,
+  ownerId,
+  sourceId,
+  term,
+}: {
+  toolbox: Toolbox;
+  ownerId: string;
+  sourceId: string;
+  term: string | undefined;
+}): Promise<boolean | null> {
+  if (term === undefined) return null;
+  const [lastPart] = await queryRows({
+    ownerId,
+    sql: 'SELECT id FROM sources WHERE part_of_source_id = ? ORDER BY part_index DESC LIMIT 1',
+    params: [sourceId],
+  });
+  if (lastPart === undefined) return false;
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [term], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => source.sourceId === String(lastPart.id));
+}
+
 async function jobReasonsOf({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, string>> {
   const rows = await queryRows({
     ownerId,
@@ -452,6 +482,7 @@ async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; to
     searchVerified: await searchFinds({ toolbox, sourceId }),
     parts: 0,
     partSearchVerified: false,
+    lastPartSearchVerified: null,
     renditionMimes: {},
     jobReasons: {},
     workerPeakMebibytes: 0,
@@ -505,6 +536,7 @@ async function processFixture({
     searchVerified: await searchFinds({ toolbox, sourceId }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
+    lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
     renditionMimes: await renditionMimesOf({ ownerId: toolbox.ownerId, sha256: fixture.sha256 }),
     jobReasons: await jobReasonsOf({ ownerId: toolbox.ownerId, sourceId }),
     workerPeakMebibytes,
