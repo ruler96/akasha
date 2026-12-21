@@ -1340,6 +1340,10 @@ describe('media bytes are read by what they are, not by the declared mime', () =
 const TEN_MEGABYTES = 10 * 1024 * 1024;
 const MEDIA_VERIFIER_NOT_CONFIGURED_REASON = 'Jev verification is not configured: TYPESAFE_API_KEY is missing';
 const JEV_TRANSIENT_REASON = 'TypeSafe answered Jev with status 429';
+
+function isWellFormedOf(text: string): boolean {
+  return new TextDecoder().decode(new TextEncoder().encode(text)) === text;
+}
 const JEV_REJECTED_REASON = 'TypeSafe rejected the TYPESAFE_API_KEY with status 401';
 const SPLIT_LINE_COUNT = 600;
 const SPLIT_LINE = 'linha de teste para dividir o texto grande '.repeat(25);
@@ -1452,6 +1456,66 @@ describe('splitting oversized text into linked parts', () => {
     expect(parts.length).toBe(partsOfTextOf({ text }).length);
     expect(parts.map(({ partIndex }) => partIndex)).toEqual(parts.map((_, index) => index + 1));
   }, 600_000);
+
+  it('cuts a text at the part limit without splitting an emoji, and sends every part well formed', async () => {
+    const { owner, token } = await setupOwner();
+    const text = `${'a'.repeat(TEXT_MAX_LENGTH - 1)}😀${'b'.repeat(TEXT_MAX_LENGTH)}`;
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'emoji-cut', media: [sha] });
+    const calls: string[] = [];
+    await runUntilDone({
+      owner,
+      sourceId,
+      status: MediaJobStatus.Done,
+      verify: async ({ text: part }) => {
+        calls.push(part);
+        return CLEAN_DECISION;
+      },
+    });
+    expect(calls).toHaveLength(3);
+    expect(calls.every(isWellFormedOf)).toBe(true);
+  });
+
+  it('strips the control characters from each part before Jev sees it', async () => {
+    const { owner, token } = await setupOwner();
+    const lines = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`);
+    const text = `\u0000${lines.join('\n')}\u0007`;
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'control-split', media: [sha] });
+    const calls: string[] = [];
+    await runUntilDone({
+      owner,
+      sourceId,
+      status: MediaJobStatus.Done,
+      verify: async ({ text: part }) => {
+        calls.push(part);
+        return CLEAN_DECISION;
+      },
+    });
+    expect(calls.some((part) => /[\u0000\u0007]/.test(part))).toBe(false);
+    expect(calls).toHaveLength((await partsOfSourceOf({ owner, sourceId })).length);
+  });
+
+  it('verifies each part once when a later part fails and the job retries', async () => {
+    const { owner, token } = await setupOwner();
+    const text = `${'a'.repeat(TEXT_MAX_LENGTH - 1)}😀${'b'.repeat(TEXT_MAX_LENGTH)}`;
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'verified-once', media: [sha] });
+    const verified: string[] = [];
+    let isFailureSpent = false;
+    const flakyVerify: MediaVerifier = async ({ text: part }) => {
+      const isSecondPart = verified.length === 1 && !isFailureSpent;
+      if (isSecondPart) {
+        isFailureSpent = true;
+        throw new TransientVerificationError(JEV_TRANSIENT_REASON);
+      }
+      verified.push(part);
+      return CLEAN_DECISION;
+    };
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, verify: flakyVerify });
+    expect(verified).toHaveLength((await partsOfSourceOf({ owner, sourceId })).length);
+    expect(new Set(verified).size).toBe(verified.length);
+  });
 
   it('runs Jev on every part and records a verification for each', async () => {
     const { owner, token } = await setupOwner();

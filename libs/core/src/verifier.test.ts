@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
+import {
+  JEV_ERROR_EXCERPT_MAX_LENGTH,
+  VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_STATUS_REFUSED_MESSAGE,
+  VERIFIER_UNAVAILABLE_MESSAGE,
+} from './constants';
 import { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { domainQuestionId } from './jev';
@@ -138,6 +143,34 @@ describe('decideWithJev', () => {
   it('throws a rejected error when the answer has an unexpected shape', async () => {
     const brokenFetch: typeof fetch = async () => Response.json({ answers: 'the owner is in debt' });
     await expect(decideWithJev({ ...request, fetcher: brokenFetch })).rejects.toBeInstanceOf(RejectedVerificationError);
+  });
+
+  it('never sends a lone surrogate: the cut at the verifier limit keeps an emoji whole', async () => {
+    const sent: string[] = [];
+    const capturingFetch: typeof fetch = async (input, init) => {
+      sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
+      return answeringFetch(input, init);
+    };
+    await decideWithJev({ ...request, text: `${'a'.repeat(VERIFIER_CHARACTER_LIMIT - 1)}😀 fim`, fetcher: capturingFetch });
+    expect(sent[0]).toBe('a'.repeat(VERIFIER_CHARACTER_LIMIT - 1));
+  });
+
+  it('strips the control characters TypeSafe does not take from the verifier text', async () => {
+    const sent: string[] = [];
+    const capturingFetch: typeof fetch = async (input, init) => {
+      sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
+      return answeringFetch(input, init);
+    };
+    await decideWithJev({ ...request, text: 'uma\u0000linha\u0007com\ncontrole\tpreservado', fetcher: capturingFetch });
+    expect(sent[0]).toBe('umalinhacom\ncontrole\tpreservado');
+  });
+
+  it('names the TypeSafe error message for a refused request, bounded to an excerpt', async () => {
+    const refusingFetch: typeof fetch = async () =>
+      Response.json({ error: { message: 'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH + 1) } }, { status: 400 });
+    const failure = await decideWithJev({ ...request, fetcher: refusingFetch }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(RejectedVerificationError);
+    expect((failure as Error).message).toBe(`${VERIFIER_STATUS_REFUSED_MESSAGE} 400: ${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH)}`);
   });
 
   it('bounds the request with a timeout signal', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TYPESAFE_SYSTEM_ONE_URL } from './constants';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH, TYPESAFE_SYSTEM_ONE_URL } from './constants';
 import { buildJevBody } from './jev';
 import { JevLanguage, JevQuestion } from './jev-enums';
 import { estimateJevCostUsd, jevCostUsd, parseJevResponse, runJev, TypeSafeStatusError } from './typesafe';
@@ -58,5 +58,18 @@ describe('runJev with an injected fetch', () => {
     expect(failure).toBeInstanceOf(TypeSafeStatusError);
     expect((failure as TypeSafeStatusError).status).toBe(429);
     expect((failure as TypeSafeStatusError).message).toBe('TypeSafe responded 429');
+  });
+
+  it('keeps only the bounded error message TypeSafe gives a refused request as the detail', async () => {
+    const fetcher: typeof fetch = async () =>
+      Response.json({ error: { message: 'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH + 1) } }, { status: 400 });
+    const failure = await runJev({ body, key: 'k', fetcher }).catch((error: unknown) => error);
+    expect((failure as TypeSafeStatusError).detail).toBe('x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH));
+  });
+
+  it('has no detail when a refused request answers with a body that is not JSON', async () => {
+    const fetcher: typeof fetch = async () => new Response('<html>bad request</html>', { status: 400 });
+    const failure = await runJev({ body, key: 'k', fetcher }).catch((error: unknown) => error);
+    expect((failure as TypeSafeStatusError).detail).toBeNull();
   });
 });

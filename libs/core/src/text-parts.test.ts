@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEXT_MAX_LENGTH } from './constants';
-import { completeUtf8LengthOf, cutTextPartOf, takeTextPartsOf, textPartTitleOf } from './text-parts';
+import { completeUtf8LengthOf, cutTextPartOf, sanitizeTextOf, sliceTextOf, takeTextPartsOf, textPartTitleOf } from './text-parts';
 
 describe('cutTextPartOf', () => {
   it('waits for more text while the text fits and more is coming', () => {
@@ -58,5 +58,29 @@ describe('completeUtf8LengthOf', () => {
   it('stops before a multi-byte character that the window cuts in half', () => {
     const bytes = new TextEncoder().encode('ab€');
     expect(completeUtf8LengthOf({ bytes: bytes.subarray(0, 4) })).toBe(2);
+  });
+});
+
+describe('sliceTextOf', () => {
+  it('keeps an emoji whole when the slice would cut its surrogate pair', () => {
+    expect(sliceTextOf({ text: 'ab😀cd', length: 3 })).toBe('ab');
+  });
+
+  it('slices as plain text when the cut is between characters', () => {
+    expect(sliceTextOf({ text: 'ab😀cd', length: 4 })).toBe('ab😀');
+  });
+});
+
+describe('sanitizeTextOf', () => {
+  it('strips the control characters and keeps tabs and line breaks', () => {
+    expect(sanitizeTextOf({ text: 'a\u0000b\u0007c\td\ne' })).toBe('abc\td\ne');
+  });
+
+  it('replaces a lone surrogate with the replacement character', () => {
+    expect(sanitizeTextOf({ text: 'a\uD83De\uDE00' })).toBe('a\uFFFDe\uFFFD');
+  });
+
+  it('keeps a whole emoji', () => {
+    expect(sanitizeTextOf({ text: 'a😀' })).toBe('a😀');
   });
 });
