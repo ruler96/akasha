@@ -11,6 +11,7 @@ import type { z } from 'zod';
 import { RELYING_PARTY_NAME } from './constants';
 import type { NewPasskey, PasskeyRecord } from './directory';
 import type { authenticationResponseSchema, registrationResponseSchema } from './passkey-schemas';
+import { publicOriginOf } from './config';
 
 const USER_VERIFICATION = 'required';
 const RESIDENT_KEY = 'required';
@@ -21,7 +22,7 @@ export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
 
 export function relyingPartyId({ env }: { env: Cloudflare.Env }): string {
-  return new URL(env.PUBLIC_ORIGIN).hostname;
+  return new URL(publicOriginOf({ env })).hostname;
 }
 
 export function userHandleOf({ ownerId }: { ownerId: string }): string {
@@ -65,7 +66,7 @@ export async function verifyRegistration({
     const verification = await verifyRegistrationResponse({
       response,
       expectedChallenge,
-      expectedOrigin: env.PUBLIC_ORIGIN,
+      expectedOrigin: publicOriginOf({ env }),
       expectedRPID: relyingPartyId({ env }),
       requireUserVerification: true,
     });
@@ -97,7 +98,7 @@ export async function verifyAuthentication({
     const verification = await verifyAuthenticationResponse({
       response,
       expectedChallenge,
-      expectedOrigin: env.PUBLIC_ORIGIN,
+      expectedOrigin: publicOriginOf({ env }),
       expectedRPID: relyingPartyId({ env }),
       credential: { id: passkey.credentialId, publicKey: passkey.publicKey, counter: passkey.counter, transports: passkey.transports },
       requireUserVerification: true,

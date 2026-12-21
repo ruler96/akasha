@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 const sources = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 const ROUTING_MODULE = '../src/brain-routing.ts';
 const ENVIRONMENT_DECLARATION = '../src/env.d.ts';
-const BRAIN_BINDING = /\bBRAIN\b/;
+const BRAIN_BINDING = /\bBRAIN\b|\bBindingName\.Brain\b/;
+const CONFIG_MODULE = '../src/config.ts';
 const MEDIA_BUCKET = /\.MEDIA\b/;
 const BLOB_STORE_MODULE = '../src/media-blob-store.ts';
 const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|getExisting)\b/;
@@ -28,7 +29,7 @@ describe('static guard on the server source', () => {
   });
 
   it('only the routing module reaches the BRAIN binding', () => {
-    expect(filesMatching({ pattern: BRAIN_BINDING, allowed: [ROUTING_MODULE, ENVIRONMENT_DECLARATION] })).toEqual([]);
+    expect(filesMatching({ pattern: BRAIN_BINDING, allowed: [ROUTING_MODULE, ENVIRONMENT_DECLARATION, CONFIG_MODULE] })).toEqual([]);
   });
 
   it('only the blob store adapter reaches the MEDIA bucket', () => {

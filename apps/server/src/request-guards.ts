@@ -1,7 +1,8 @@
 import { HttpHeader } from './enums';
+import { publicOriginOf } from './config';
 
 export function isSameOrigin({ request, env }: { request: Request; env: Cloudflare.Env }): boolean {
-  return request.headers.get(HttpHeader.Origin) === env.PUBLIC_ORIGIN;
+  return request.headers.get(HttpHeader.Origin) === publicOriginOf({ env });
 }
 
 export async function isRateLimited({ limiter, request }: { limiter: RateLimit; request: Request }): Promise<boolean> {

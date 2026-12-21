@@ -6,7 +6,7 @@ import { findSelection } from './connection-selection';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError, findOwner } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
-import { ConfigKey, requiredConfigOf } from './config';
+import { BindingName, directoryOf, publicOriginOf, requiredBindingOf } from './config';
 import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import type { MediaPreparationDurableContainer } from './media-preparation-container';
 import type { PreparationInstance } from './media-preparation-port';
@@ -38,7 +38,8 @@ export function preparationStubOf({
 }
 
 export function brainStubOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): DurableObjectStub<BrainStore> {
-  return env.BRAIN.get(env.BRAIN.idFromName(ownerId));
+  const brain = requiredBindingOf({ env, name: BindingName.Brain });
+  return brain.get(brain.idFromName(ownerId));
 }
 
 // NB ADR 0004: this is the only module that turns an owner id into a Durable Object stub; the id comes only from verified token props and the owner is re-checked in the directory on every call.
@@ -62,8 +63,8 @@ export async function openBrain({
   const issued = issuedTokenPartsOf({ token });
   if (issued === null || issued.ownerId !== ownerId) return null;
   const [owner, selection] = await Promise.all([
-    findOwner({ directory: env.DIRECTORY, ownerId }),
-    findSelection({ directory: env.DIRECTORY, grantId: issued.grantId }),
+    findOwner({ directory: directoryOf({ env }), ownerId }),
+    findSelection({ directory: directoryOf({ env }), grantId: issued.grantId }),
   ]).catch(() => {
     throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
   });
@@ -71,12 +72,12 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: env.DIRECTORY, helpers }) : null;
+  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers }) : null;
   const connection = new ConnectionCapability({
     ownerId,
     grantId: issued.grantId,
-    directory: env.DIRECTORY,
-    origin: new URL(requiredConfigOf({ key: ConfigKey.PublicOrigin, value: env.PUBLIC_ORIGIN })).origin,
+    directory: directoryOf({ env }),
+    origin: new URL(publicOriginOf({ env })).origin,
   });
   return {
     brain: brainStubOf({ env, ownerId }),
