@@ -1,5 +1,6 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
+import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
 import { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 import { MEDIA_SPLIT_SCHEMA_SQL } from './media-split-schema';
@@ -29,4 +30,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   SOURCES_INDEX_SCHEMA_SQL,
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
   MEDIA_SPLIT_SCHEMA_SQL,
+  SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL,
 ];

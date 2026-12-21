@@ -18,6 +18,7 @@ import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS 
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
+  hasUnembeddedSources,
   invalidateChunkCache,
   createSourceVectorCache,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
@@ -41,18 +42,18 @@ const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 function nextAlarmWakeOf({
-  embeddedCount,
+  isBackfillFull,
+  hasWaitingSources,
   mediaWake,
   nowIso,
 }: {
-  embeddedCount: number | null;
+  isBackfillFull: boolean;
+  hasWaitingSources: boolean;
   mediaWake: string | null;
   nowIso: string;
 }): string | null {
-  const isBackfillFull = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM;
   if (isBackfillFull) return nowIso;
-  const isBackfillFailed = embeddedCount === null;
-  if (!isBackfillFailed) return mediaWake;
+  if (!hasWaitingSources) return mediaWake;
   const retryWake = new Date(Date.parse(nowIso) + SOURCE_BACKFILL_RETRY_MILLISECONDS).toISOString();
   if (mediaWake === null) return retryWake;
   return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
@@ -177,7 +178,14 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    const wake = nextAlarmWakeOf({ embeddedCount, mediaWake: nextWake, nowIso: new Date().toISOString() });
+    const hasWaitingSources =
+      embeddedCount === null || (await hasUnembeddedSources({ database: createDurableDatabase({ storage: this.ctx.storage }) }));
+    const wake = nextAlarmWakeOf({
+      isBackfillFull: embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
+      hasWaitingSources,
+      mediaWake: nextWake,
+      nowIso: new Date().toISOString(),
+    });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
   }
