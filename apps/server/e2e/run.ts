@@ -5,9 +5,9 @@ import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { freePortsOf } from '@akasha/free-port';
 import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
-import { freePortsOf } from './free-port';
 
 const execute = promisify(execFile);
 
