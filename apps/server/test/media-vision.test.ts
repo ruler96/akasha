@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ExtractionOutcome, MediaKind, VisionTruncatedError } from '@akasha/core';
-import { MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import { MEDIA_PROVIDER_BUDGET_MS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
 
@@ -127,5 +127,41 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Length } }),
     });
     await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
+  });
+});
+
+describe('workers ai provider calls are bounded', () => {
+  function hangingAi(): Ai {
+    const neverAnswers = () => new Promise<unknown>(() => undefined);
+    return { run: neverAnswers, toMarkdown: neverAnswers } as unknown as Ai;
+  }
+
+  async function abandonedAt({ work }: { work: Promise<unknown> }): Promise<string> {
+    const outcome = work.then(
+      () => 'answered',
+      () => 'abandoned',
+    );
+    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MS);
+    return outcome;
+  }
+
+  it('abandons a vision call that never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi() }).extract(imageInput()) })).toBe('abandoned');
+    vi.useRealTimers();
+  });
+
+  it('abandons a transcription that never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
+    expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi() }).extract(audio) })).toBe('abandoned');
+    vi.useRealTimers();
+  });
+
+  it('abandons a document conversion that never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    const pdf = { bytes: bufferOf({ bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]) }), mime: 'application/pdf', kind: MediaKind.Document, name: 'sha' };
+    expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi() }).extract(pdf) })).toBe('abandoned');
+    vi.useRealTimers();
   });
 });
