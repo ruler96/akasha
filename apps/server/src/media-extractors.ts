@@ -5,7 +5,10 @@ import {
   PDF_MIME,
   QuotaExhaustedError,
   TransientExtractionError,
+  UnsupportedMediaError,
   VisionTruncatedError,
+  imageDimensionsOf,
+  type ImageDimensions,
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
@@ -25,6 +28,8 @@ import {
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
   MEDIA_HTML_MIMES,
+  MEDIA_IMAGE_TOO_SMALL_MESSAGE,
+  MEDIA_VISION_MIN_DIMENSION_PIXELS,
   MEDIA_TRANSCRIPTION_LANGUAGE,
   MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
@@ -51,6 +56,13 @@ export function classifyAiError({ error }: { error: unknown }): Error {
   if (MEDIA_QUOTA_EXHAUSTED_PATTERN.test(message)) return new QuotaExhaustedError(message);
   if (MEDIA_TRANSIENT_ERROR_PATTERN.test(message)) return new TransientExtractionError(message);
   return error instanceof Error ? error : new Error(message);
+}
+
+function tooSmallReasonOf({ dimensions }: { dimensions: ImageDimensions | null }): string | null {
+  if (dimensions === null) return null;
+  const isBelowVisionMinimum = Math.min(dimensions.width, dimensions.height) < MEDIA_VISION_MIN_DIMENSION_PIXELS;
+  if (!isBelowVisionMinimum) return null;
+  return `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (${dimensions.width}x${dimensions.height})`;
 }
 
 export function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
@@ -108,6 +120,8 @@ export function workersAiExtractor({ ai }: { ai: Ai | undefined }): MediaTextExt
   async function imageText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
     const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
     if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
+    const tooSmallReason = tooSmallReasonOf({ dimensions: imageDimensionsOf({ bytes: new Uint8Array(input.bytes) }) });
+    if (tooSmallReason !== null) throw new UnsupportedMediaError(tooSmallReason);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
     const response = (await withProviderBudget({
       work: aiOrThrow().run(MEDIA_VISION_MODEL, {

@@ -39,6 +39,7 @@ import {
   TEXT_MAX_LENGTH,
   TransientExtractionError,
   TransientVerificationError,
+  UnsupportedMediaError,
   RejectedVerificationError,
   VERIFIER_UNAVAILABLE_MESSAGE,
   extractWithTilesOf,
@@ -272,6 +273,17 @@ function failureKindOf({ error }: { error: unknown }): ProviderFailureKind | nul
 }
 
 async function failJob({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
+  if (error instanceof UnsupportedMediaError) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Unsupported,
+      attempts: job.attempts + 1,
+      reason: reasonOf({ error }),
+      extractedCharacters: null,
+    });
+    return;
+  }
   const failureKind = failureKindOf({ error });
   const disposition =
     failureKind === null ? FailureDisposition.Permanent : dispositionOf({ consumer: ProviderConsumer.Extraction, kind: failureKind });

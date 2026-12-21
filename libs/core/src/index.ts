@@ -70,5 +70,6 @@ export { Tool } from './tool';
 export * from './typesafe';
 export * from './verifier';
 export * from './media-sniff';
+export * from './image-dimensions';
 export * from './media-split-statements';
 export * from './text-parts';
