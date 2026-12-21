@@ -1,9 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { JevLanguage } from '../src/jev-enums';
 import { Sensitivity } from '../src/contract';
 import { JevVerdictStatus, type JevVerdict, type JevVerifier } from '../src/jev-verifier';
 import { ProviderFailureKind } from '../src/provider-failure';
-import { dayOf, memorySpendLedger, paidCallRecorderOf, SpendProvider, withSpendCap } from '../src/spend-ledger';
+import {
+  dayOf,
+  embeddingCostUsd,
+  memorySpendLedger,
+  paidCallRecorderOf,
+  SpendCapReachedError,
+  SpendProvider,
+  withEmbeddingSpendCap,
+  withSpendCap,
+} from '../src/spend-ledger';
+import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, TOKENS_PER_MILLION } from '../src/constants';
 
 const DAY = '2026-12-21';
 const NEXT_DAY = '2026-12-22';
@@ -91,5 +101,60 @@ describe('paidCallRecorderOf', () => {
     await record({ costUsd: 0.5 });
     await record({ costUsd: 0.25 });
     expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: '2026-12-21' })).toBe(0.75);
+  });
+});
+
+describe('withEmbeddingSpendCap', () => {
+  const CAP_USD = 1;
+  const CLOCK = { now: () => Date.UTC(2026, 11, 21, 12) };
+  const TEXTS = ['a'.repeat(35), 'b'.repeat(35)];
+  const VECTORS = [[1], [2]];
+  const TODAY = '2026-12-21';
+
+  it('embeds under the cap and records the estimated cost of the input texts', async () => {
+    const ledger = memorySpendLedger();
+    const embedder = { model: 'm', embed: async () => VECTORS };
+    const vectors = await withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK },
+    }).embed({ texts: TEXTS });
+    expect(vectors).toEqual(VECTORS);
+    expect(await ledger.spentOn({ provider: SpendProvider.Embedding, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
+  });
+
+  it('records the estimate of a call that fails, then rethrows the failure', async () => {
+    const ledger = memorySpendLedger();
+    const embedder = {
+      model: 'm',
+      embed: async (): Promise<number[][]> => {
+        throw new Error('provider down');
+      },
+    };
+    await expect(
+      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK } }).embed({
+        texts: TEXTS,
+      }),
+    ).rejects.toThrow('provider down');
+    expect(await ledger.spentOn({ provider: SpendProvider.Embedding, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
+  });
+
+  it('throws SpendCapReachedError without calling the embedder once the day is at the cap', async () => {
+    const ledger = memorySpendLedger();
+    await ledger.record({ provider: SpendProvider.Embedding, day: TODAY, costUsd: CAP_USD });
+    const embed = async (): Promise<number[][]> => VECTORS;
+    const embedder = { model: 'm', embed: vi.fn(embed) };
+    await expect(
+      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK } }).embed({
+        texts: TEXTS,
+      }),
+    ).rejects.toBeInstanceOf(SpendCapReachedError);
+    expect(embedder.embed).not.toHaveBeenCalled();
+  });
+});
+
+describe('embeddingCostUsd', () => {
+  it('prices the input at the published embedding rate per million tokens, estimated from characters', () => {
+    const tokens = Math.ceil(35 / CHARACTERS_PER_TOKEN);
+    expect(embeddingCostUsd({ texts: ['a'.repeat(35)] })).toBe((tokens * EMBEDDING_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION);
   });
 });
