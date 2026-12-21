@@ -24,6 +24,9 @@ type HandoffList = { handoffs: { id: number; title: string; boxSlug: string; pic
 type Resumed = {
   id: number;
   title: string;
+  goal: string;
+  currentState: string;
+  openQuestions: string[];
   decisions: string[];
   nextSteps: string[];
   sources: { sourceId: string; title: string; box: string }[];
@@ -116,6 +119,12 @@ describe('a session handed from one AI to another', () => {
       name: Tool.ResumeHandoff,
       args: { handoffId, model: GROK },
     });
+    expect(resumed).toMatchObject({
+      title: 'Roadmap handoff',
+      goal: 'Finish the synthetic roadmap',
+      currentState: 'Draft written',
+      openQuestions: ['Who signs off?'],
+    });
     expect(resumed.decisions).toEqual(['Keep the synthetic layout']);
     expect(resumed.nextSteps).toEqual(['Send the draft to Marta']);
     expect(resumed.sources).toEqual([{ sourceId: careerSourceId, title: 'Career memo', box: CAREER.slug }]);
@@ -131,6 +140,9 @@ describe('a session handed from one AI to another', () => {
     const listed = await contentOfCall<HandoffList>({ token: noBoxConnection.accessToken, name: Tool.Handoffs, args: {} });
     expect(JSON.stringify(listed)).not.toContain('Restricted handoff');
     expect(JSON.stringify(listed)).not.toContain(clientSourceId);
+    const briefWithoutBox = await contentOfCall<Brief>({ token: noBoxConnection.accessToken, name: Tool.Brief, args: {} });
+    expect(briefWithoutBox.handoffs.newest).not.toBe('Restricted handoff');
+    expect(JSON.stringify(briefWithoutBox)).not.toContain('Restricted handoff');
     const hidden = await callTool({
       token: noBoxConnection.accessToken,
       name: Tool.ResumeHandoff,
