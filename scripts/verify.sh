@@ -6,8 +6,8 @@ readonly REMOTE_NAME=origin
 readonly MAIN_BRANCH=main
 readonly MAIN_REF="$REMOTE_NAME/$MAIN_BRANCH"
 readonly FETCH_FAILED="verify: could not fetch origin main; the base is origin/main as last fetched"
-readonly ALL_GATES="doctor format secrets docs typecheck audit hooks unit"
-readonly ALWAYS_GATES="doctor format secrets docs audit"
+readonly ALL_GATES="doctor format secrets docs typecheck audit hooks unit architecture"
+readonly ALWAYS_GATES="doctor format secrets docs audit architecture"
 readonly ALREADY_GREEN_GATES="secrets audit"
 readonly EVERYTHING_GATES=all
 readonly NO_GATES=-
@@ -142,6 +142,7 @@ gate_docs() { pnpm docs:check; }
 gate_typecheck() { pnpm -r typecheck; }
 gate_audit() { pnpm audit --prod --audit-level high; }
 gate_hooks() { pnpm test:hooks; }
+gate_architecture() { pnpm --filter @akasha/architecture test; }
 
 gate_unit() {
   [[ $run_everything == true ]] && { pnpm -r test; return; }

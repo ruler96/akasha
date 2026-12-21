@@ -1,5 +1,5 @@
 import type { AuthRequest, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { ConfigKey, requiredConfigOf } from './config';
+import { ConfigKey, presentConfigOf } from './config';
 
 const URI_SEPARATOR = ',';
 const LOOPBACK_PROTOCOL = 'http:';
@@ -14,7 +14,7 @@ function addressOf({ redirectUri }: { redirectUri: URL }): string {
 }
 
 function trustedAddressesOf({ env }: { env: Cloudflare.Env }): string[] {
-  return requiredConfigOf({ key: ConfigKey.TrustedRedirectUris, value: env.TRUSTED_REDIRECT_URIS })
+  return presentConfigOf({ key: ConfigKey.TrustedRedirectUris, value: env.TRUSTED_REDIRECT_URIS })
     .split(URI_SEPARATOR)
     .map((redirectUri) => redirectUri.trim())
     .filter((redirectUri) => redirectUri.length > 0)

@@ -1,9 +1,18 @@
-import { buildJevBody, estimateJevCostUsd, JevLanguage, JevVerdictStatus, ProviderFailureKind } from '@akasha/core';
+import {
+  buildJevBody,
+  estimateJevCostUsd,
+  JevLanguage,
+  JevVerdictStatus,
+  ProviderFailureKind,
+  TYPESAFE_SYSTEM_ONE_URL,
+} from '@akasha/core';
+import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });
+const LIVE_TRANSPORT = typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL });
 const LIVE_TEXT = 'Pedir o orcamento da pintura da sala ao fornecedor.';
 const LIVE_TEXT_MAX_CHARACTERS = 500;
 const LIVE_SPEND_CAP_USD = 0.01;
@@ -14,12 +23,15 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
     expect(LIVE_TEXT.length).toBeLessThanOrEqual(LIVE_TEXT_MAX_CHARACTERS);
     const language = JevLanguage.Portuguese;
     expect(estimateJevCostUsd({ body: buildJevBody({ text: LIVE_TEXT, language }) })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
-    const verdict = await typeSafeJevVerifier({ key: LIVE_KEY }).verify({ text: LIVE_TEXT, language });
+    const verdict = await typeSafeJevVerifier({ key: LIVE_KEY, transportOf: () => LIVE_TRANSPORT }).verify({ text: LIVE_TEXT, language });
     expect(verdict.status).toBe(JevVerdictStatus.Decided);
   });
 
   it('fails an invalid key as Unauthorized', async () => {
-    const verdict = await typeSafeJevVerifier({ key: INVALID_KEY }).verify({ text: LIVE_TEXT, language: JevLanguage.Portuguese });
+    const verdict = await typeSafeJevVerifier({ key: INVALID_KEY, transportOf: () => LIVE_TRANSPORT }).verify({
+      text: LIVE_TEXT,
+      language: JevLanguage.Portuguese,
+    });
     expect(verdict).toMatchObject({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Unauthorized });
   });
 });

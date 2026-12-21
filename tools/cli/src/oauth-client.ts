@@ -10,17 +10,19 @@ import {
   GrantType,
   INSECURE_ADDRESS_MESSAGE,
   LOOPBACK_HOSTNAMES,
+  MALFORMED_ADDRESS_MESSAGE,
   MCP_ROUTE,
   NO_CLIENT_AUTHENTICATION,
   OAuthParameter,
   REGISTER_ROUTE,
+  REQUEST_TIMEOUT_MILLISECONDS,
   RESPONSE_TYPE_CODE,
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
 } from './auth-constants';
 import { HTTP_UNAUTHORIZED } from './constants';
+import { jsonOf, timedInit } from './provider-fetch';
 import type { Fetcher } from './protocol-client';
-import { requestSignal } from './request-signal';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 
@@ -50,8 +52,16 @@ function tokenFailureOf({ status }: { status: number }): Error {
 const registrationSchema = z.object({ client_id: z.string() });
 const tokenSchema = z.object({ access_token: z.string(), refresh_token: z.string(), expires_in: z.number() });
 
+function parsedAddressOf({ address }: { address: string }): URL {
+  try {
+    return new URL(address);
+  } catch (error) {
+    throw new Error(MALFORMED_ADDRESS_MESSAGE, { cause: error });
+  }
+}
+
 export function originOfAddress({ address }: { address: string }): string {
-  const parsed = new URL(address);
+  const parsed = parsedAddressOf({ address });
   const isLoopback = LOOPBACK_HOSTNAMES.includes(parsed.hostname);
   if (parsed.protocol !== SECURE_PROTOCOL && !isLoopback) throw new Error(INSECURE_ADDRESS_MESSAGE);
   return parsed.origin;
@@ -70,20 +80,25 @@ export async function registerClient({
   redirectUri: string;
   fetcher: Fetcher;
 }): Promise<string> {
-  const response = await fetcher(`${origin}${REGISTER_ROUTE}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    signal: requestSignal(),
-    body: JSON.stringify({
-      client_name: CLIENT_NAME,
-      redirect_uris: [redirectUri],
-      grant_types: Object.values(GrantType),
-      response_types: [RESPONSE_TYPE_CODE],
-      token_endpoint_auth_method: NO_CLIENT_AUTHENTICATION,
+  const response = await fetcher(
+    `${origin}${REGISTER_ROUTE}`,
+    timedInit({
+      init: {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          client_name: CLIENT_NAME,
+          redirect_uris: [redirectUri],
+          grant_types: Object.values(GrantType),
+          response_types: [RESPONSE_TYPE_CODE],
+          token_endpoint_auth_method: NO_CLIENT_AUTHENTICATION,
+        }),
+      },
+      timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
     }),
-  });
+  );
   if (!response.ok) throw new Error(`Client registration refused with status ${response.status}`);
-  return registrationSchema.parse(await response.json()).client_id;
+  return registrationSchema.parse(await jsonOf({ response })).client_id;
 }
 
 export function authorizationAddress({
@@ -121,15 +136,15 @@ async function requestTokens({
   form: Record<string, string>;
   fetcher: Fetcher;
 }): Promise<IssuedTokens> {
-  const response = await fetcher(`${origin}${TOKEN_ROUTE}`, {
-    method: 'POST',
-    headers: { 'content-type': FORM_CONTENT_TYPE },
-    signal: requestSignal({ timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS }),
-    timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-    body: new URLSearchParams(form).toString(),
-  });
+  const response = await fetcher(
+    `${origin}${TOKEN_ROUTE}`,
+    timedInit({
+      init: { method: 'POST', headers: { 'content-type': FORM_CONTENT_TYPE }, body: new URLSearchParams(form).toString() },
+      timeoutMilliseconds: TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
+    }),
+  );
   if (!response.ok) throw tokenFailureOf({ status: response.status });
-  const tokens = tokenSchema.parse(await response.json());
+  const tokens = tokenSchema.parse(await jsonOf({ response }));
   return { accessToken: tokens.access_token, refreshToken: tokens.refresh_token, expiresInSeconds: tokens.expires_in };
 }
 

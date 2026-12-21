@@ -1,0 +1,171 @@
+import {
+  buildJevBody,
+  Domain,
+  domainQuestionId,
+  Sensitivity,
+  JEV_ERROR_EXCERPT_MAX_LENGTH,
+  JEV_RESPONSE_MAX_BYTES,
+  JevLanguage,
+  JevQuestion,
+  JevResponseOversizedError,
+  TYPESAFE_SYSTEM_ONE_URL,
+  TypeSafeStatusError,
+  VERIFIER_CHARACTER_LIMIT,
+} from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { decisionWithRefusalRetry, runJev, typeSafeTransportOf } from '../src/index';
+
+const JEV_RESPONSE = JSON.stringify({
+  model: 'jev-1.14.0',
+  answers: { [JevQuestion.Injection]: { type: 'noul', noul: 0.02 } },
+  usage: { input_tokens: 1_000_000, output_tokens: 40 },
+});
+
+const TEST_URL = 'http://127.0.0.1:8787/jev-stub';
+
+describe('runJev with an injected transport', () => {
+  const body = buildJevBody({ text: 'text', language: JevLanguage.English });
+
+  it('posts the body with the bearer key to the transport url', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      calls.push({ url: String(input), init: init as RequestInit });
+      return new Response(JEV_RESPONSE, { status: 200 });
+    };
+    await runJev({ body, key: 'ts-test', transport: { url: TEST_URL, fetcher } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(TEST_URL);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe('Bearer ts-test');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual(JSON.parse(JSON.stringify(body)));
+  });
+
+  it('calls the fetch without the transport as its receiver, as the native fetch requires', async () => {
+    const receivers: unknown[] = [];
+    const fetcher = function recordingFetch(this: unknown): Promise<Response> {
+      receivers.push(this);
+      return Promise.resolve(new Response(JEV_RESPONSE, { status: 200 }));
+    } as typeof fetch;
+    await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } });
+    expect(receivers).toEqual([undefined]);
+  });
+
+  it('does not follow a redirect, so the bearer key goes only to the configured url', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const fetcher: typeof fetch = async (_input, init) => {
+      inits.push(init);
+      return new Response(JEV_RESPONSE, { status: 200 });
+    };
+    await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } });
+    expect(inits[0]?.redirect).toBe('manual');
+  });
+
+  it('bounds the request with a timeout signal', async () => {
+    const signals: (AbortSignal | undefined | null)[] = [];
+    const fetcher: typeof fetch = async (_input, init) => {
+      signals.push(init?.signal);
+      return new Response(JEV_RESPONSE, { status: 200 });
+    };
+    await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } });
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+  });
+
+  it('reads the answer from the bounded body', async () => {
+    const fetcher: typeof fetch = async () => new Response(JEV_RESPONSE, { status: 200 });
+    const response = await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } });
+    expect(response.inputTokens).toBe(1_000_000);
+  });
+
+  it('fails with an oversized error when the answer exceeds the response cap, without reading it all', async () => {
+    const fetcher: typeof fetch = async () => new Response('x'.repeat(JEV_RESPONSE_MAX_BYTES + 1), { status: 200 });
+    const failure = await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(JevResponseOversizedError);
+  });
+
+  it('propagates the HTTP status and never the response body', async () => {
+    const fetcher: typeof fetch = async () => new Response('{"error":"echo of the memory"}', { status: 429 });
+    const failure = await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(TypeSafeStatusError);
+    expect((failure as TypeSafeStatusError).status).toBe(429);
+    expect((failure as TypeSafeStatusError).message).toBe('TypeSafe responded 429');
+  });
+
+  it('keeps only the bounded error message TypeSafe gives a refused request as the detail', async () => {
+    const fetcher: typeof fetch = async () =>
+      Response.json({ error: { message: 'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH + 1) } }, { status: 400 });
+    const failure = await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } }).catch((error: unknown) => error);
+    expect((failure as TypeSafeStatusError).detail).toBe('x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH));
+  });
+
+  it('keeps a bounded, sanitized excerpt of a refused body that is not the TypeSafe error shape, with its content type', async () => {
+    const fetcher: typeof fetch = async () =>
+      new Response(`bad\u0000request ${'x'.repeat(300)}`, { status: 400, headers: { 'Content-Type': 'text/html' } });
+    const failure = await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } }).catch((error: unknown) => error);
+    const excerpt = `badrequest ${'x'.repeat(300)}`.slice(0, JEV_ERROR_EXCERPT_MAX_LENGTH);
+    expect((failure as TypeSafeStatusError).detail).toBe(`text/html: ${excerpt}`);
+  });
+
+  it('keeps the TypeSafe error message of a refused key too', async () => {
+    const fetcher: typeof fetch = async () => Response.json({ error: 'invalid key' }, { status: 401 });
+    const failure = await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } }).catch((error: unknown) => error);
+    expect((failure as TypeSafeStatusError).detail).toBe('invalid key');
+  });
+});
+
+describe('typeSafeTransportOf', () => {
+  it('points at the url it is given', () => {
+    expect(typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+  });
+
+  it('points at the given url, for the e2e harness stub', () => {
+    expect(typeSafeTransportOf({ url: TEST_URL }).url).toBe(TEST_URL);
+  });
+});
+
+describe('decisionWithRefusalRetry', () => {
+  const ANSWER_BODY = JSON.stringify({
+    answers: {
+      ...Object.fromEntries(Object.values(Domain).map((domain) => [domainQuestionId({ domain }), { type: 'noul', noul: 0.1 }])),
+      [JevQuestion.Sensitivity]: {
+        type: 'choice',
+        choice: Sensitivity.Personal,
+        probabilities: { public: 0.1, personal: 0.9, intimate: 0, secret: 0 },
+      },
+      [JevQuestion.Injection]: { type: 'noul', noul: 0.1 },
+      [JevQuestion.Commitment]: { type: 'noul', noul: 0.1 },
+    },
+    usage: { input_tokens: 100, output_tokens: 0 },
+  });
+
+  it('retries a refused request once with a shorter text', async () => {
+    const sent: string[] = [];
+    const refuseThenAnswer: typeof fetch = async (_input, init) => {
+      sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
+      return sent.length === 1 ? new Response('too large', { status: 400 }) : new Response(ANSWER_BODY, { status: 200 });
+    };
+    await decisionWithRefusalRetry({
+      text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10),
+      key: 'k',
+      language: JevLanguage.English,
+      transport: { url: TEST_URL, fetcher: refuseThenAnswer },
+    });
+    expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+  });
+
+  it('does not retry a refused key', async () => {
+    let calls = 0;
+    const refusedKey: typeof fetch = async () => {
+      calls += 1;
+      return new Response('invalid key', { status: 401 });
+    };
+    await expect(
+      decisionWithRefusalRetry({
+        text: 'text',
+        key: 'k',
+        language: JevLanguage.English,
+        transport: { url: TEST_URL, fetcher: refusedKey },
+      }),
+    ).rejects.toBeInstanceOf(TypeSafeStatusError);
+    expect(calls).toBe(1);
+  });
+});

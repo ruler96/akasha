@@ -16,10 +16,12 @@ import {
   TEST_DISPLAY_NAME,
 } from './invite-client';
 import { createOwner } from './owners';
+import { handleInvite } from '../src/invites';
 
 const STATUS_BAD_REQUEST = 400;
 const STATUS_FORBIDDEN = 403;
 const STATUS_NOT_FOUND = 404;
+const STATUS_OK = 200;
 const STATUS_TOO_MANY_REQUESTS = 429;
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
 const RATE_LIMIT_ATTEMPTS = 40;
@@ -52,6 +54,17 @@ async function isInviteUsed({ tokenHash }: { tokenHash: string }): Promise<boole
   if (row === null) throw new Error('Invite missing');
   return row.used_at !== null;
 }
+
+describe('the invite clock', () => {
+  it('closes an open invite once the injected clock passes its expiry', async () => {
+    const invite = await seedOpenInvite({ ownerId: null });
+    const pastExpiry = Date.now() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS;
+    const page = (clock: { now: () => number }): Promise<Response> =>
+      handleInvite({ request: new Request(inviteUrl({ token: invite.token, step: '' })), env, clock });
+    expect((await page({ now: () => Date.now() })).status).toBe(STATUS_OK);
+    expect((await page({ now: () => pastExpiry })).status).toBe(STATUS_NOT_FOUND);
+  });
+});
 
 describe('invite redemption', () => {
   afterEach(() => {

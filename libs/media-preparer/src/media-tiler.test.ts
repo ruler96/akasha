@@ -51,4 +51,45 @@ describe('createMediaTiler', () => {
     expect(invocations[0]).toEqual(['identify', '-format', '%w %h', '/work/input[0]']);
     expect(invocations[1]).toEqual(['/work/input[0]', '-crop', `${WIDTH}x350+0+0`, '+repage', '/work/renditions/band-01.png']);
   });
+
+  it('keeps the bands already cropped when a later crop fails, so the image is not lost to its last band', async () => {
+    const run: CommandRunner = async ({ args }) => {
+      const isSecondBandCrop = args.at(-1)?.endsWith('band-02.png') === true;
+      if (isSecondBandCrop) return { kind: CommandOutcomeKind.Completed, status: 1, output: '', errorOutput: 'crop failed' };
+      return { kind: CommandOutcomeKind.Completed, status: 0, output: `${WIDTH} ${HEIGHT}`, errorOutput: '' };
+    };
+    const renditions = await createMediaTiler({ run })({
+      inputPath: '/work/input',
+      mime: MediaMime.Png,
+      size: 1,
+      label: 'original',
+      directory: '/work/renditions',
+      bandCount: BAND_COUNT,
+    });
+    expect(renditions.map((rendition) => rendition.path)).toEqual(['/work/renditions/band-01.png']);
+  });
+
+  it('starts no further crop once the signal is aborted in the middle of the bands', async () => {
+    const controller = new AbortController();
+    const cropped: string[] = [];
+    const run: CommandRunner = async ({ args }) => {
+      if (args.at(-1)?.endsWith('.png') !== true)
+        return { kind: CommandOutcomeKind.Completed, status: 0, output: `${WIDTH} ${HEIGHT}`, errorOutput: '' };
+      cropped.push(args.at(-1) ?? '');
+      controller.abort();
+      return { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
+    };
+    await expect(
+      createMediaTiler({ run })({
+        inputPath: '/work/input',
+        mime: MediaMime.Png,
+        size: 1,
+        label: 'original',
+        directory: '/work/renditions',
+        bandCount: BAND_COUNT,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow();
+    expect(cropped).toEqual(['/work/renditions/band-01.png']);
+  });
 });

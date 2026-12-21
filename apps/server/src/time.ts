@@ -1,7 +1,11 @@
-import { ISO_DATE_LENGTH } from '@akasha/core';
+import { ISO_DATE_LENGTH, type Clock } from '@akasha/core';
 
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
+}
+
+export function instantOf({ clock }: { clock: Clock }): string {
+  return new Date(clock.now()).toISOString();
 }
 
 export function nowInstant(): string {

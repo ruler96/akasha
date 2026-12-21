@@ -71,6 +71,16 @@ describe('the command runner', () => {
     expect(outcome).toEqual({ kind: CommandOutcomeKind.TimedOut });
   });
 
+  it('stops a command when its signal aborts, so a deleted preparation does not leave a tool running', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: COMPLETION_TIMEOUT_MILLISECONDS });
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), SHORT_TIMEOUT_MILLISECONDS);
+    const startedAt = Date.now();
+    const outcome = await run({ program: process.execPath, args: ['-e', RUNS_FOREVER], input: null, signal: controller.signal });
+    expect(outcome).toEqual({ kind: CommandOutcomeKind.Aborted });
+    expect(Date.now() - startedAt).toBeLessThan(SIGKILL_DEADLINE_MILLISECONDS);
+  });
+
   it('stops a command whose output passes the cap and reports it as too large, so a runaway tool cannot exhaust memory', async () => {
     const run = commandRunnerOf({ timeoutMilliseconds: COMPLETION_TIMEOUT_MILLISECONDS });
     const outcome = await run({

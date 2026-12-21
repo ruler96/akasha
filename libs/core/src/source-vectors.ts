@@ -1,4 +1,5 @@
 import type { GrantScope } from './boxes';
+import { systemClock, type Clock } from './clock';
 import {
   EMBEDDING_BATCH_BUDGET_MILLISECONDS,
   EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
@@ -97,21 +98,23 @@ async function queryVectorOf({
   return vector;
 }
 
-function unembeddedSourceExistsStatement({ nowMilliseconds }: { nowMilliseconds: number }): SqlStatement {
+const SQL_NOW_MILLISECONDS = "CAST(strftime('%s', 'now') AS INTEGER) * 1000";
+
+function unembeddedSourceExistsStatement(): SqlStatement {
   return {
     sql: `SELECT 1 AS found FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)
-      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ?) LIMIT 1`,
-    params: [nowMilliseconds],
+      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ${SQL_NOW_MILLISECONDS}) LIMIT 1`,
+    params: [],
   };
 }
 
-function unembeddedSourcesStatement({ limit, nowMilliseconds }: { limit: number; nowMilliseconds: number }): SqlStatement {
+function unembeddedSourcesStatement({ limit }: { limit: number }): SqlStatement {
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title
       FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)
-      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ?)
+      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ${SQL_NOW_MILLISECONDS})
       ORDER BY s.id LIMIT ?`,
-    params: [nowMilliseconds, limit],
+    params: [limit],
   };
 }
 
@@ -119,20 +122,10 @@ function failureBackoffMillisecondsOf({ attempts }: { attempts: number }): numbe
   return Math.min(EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS * 2 ** attempts, EMBEDDING_FAILURE_BACKOFF_MAX_MILLISECONDS);
 }
 
-function recordFailureStatement({
-  sourceId,
-  attempts,
-  nowMilliseconds,
-  failure,
-}: {
-  sourceId: string;
-  attempts: number;
-  nowMilliseconds: number;
-  failure: string;
-}): SqlStatement {
+function recordFailureStatement({ sourceId, attempts, failure }: { sourceId: string; attempts: number; failure: string }): SqlStatement {
   return {
-    sql: 'INSERT OR REPLACE INTO source_embedding_failures (source_id, attempts, next_attempt_at, last_failure) VALUES (?, ?, ?, ?)',
-    params: [sourceId, attempts, nowMilliseconds + failureBackoffMillisecondsOf({ attempts }), failure],
+    sql: `INSERT OR REPLACE INTO source_embedding_failures (source_id, attempts, next_attempt_at, last_failure) VALUES (?, ?, ${SQL_NOW_MILLISECONDS} + ?, ?)`,
+    params: [sourceId, attempts, failureBackoffMillisecondsOf({ attempts }), failure],
   };
 }
 
@@ -191,8 +184,14 @@ async function fingerprintOf({ database, model }: { database: SqlDatabase; model
   return { key: `${model}:${row.count}:${row.newest}:${row.total}`, count: row.count };
 }
 
-function assertWithinDeadline({ deadline }: { deadline: number }): void {
-  if (Date.now() >= deadline) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
+type Deadline = { at: number; clock: Clock };
+
+function deadlineOf({ clock, budgetMilliseconds }: { clock: Clock; budgetMilliseconds: number }): Deadline {
+  return { at: clock.now() + budgetMilliseconds, clock };
+}
+
+function assertWithinDeadline({ deadline }: { deadline: Deadline }): void {
+  if (deadline.clock.now() >= deadline.at) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
 }
 
 async function loadPagesInto({
@@ -206,7 +205,7 @@ async function loadPagesInto({
   model: string;
   chunks: ChunkVectorCache;
   afterRowId: number;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
   const page = await database.all<ScannedChunk>(loadPageStatement({ model, afterRowId }));
@@ -239,7 +238,7 @@ async function loadChunkCache({
   fingerprint: string;
   count: number;
   dimensions: number;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<ChunkVectorCache> {
   const generation = cache.generation;
   const chunks: ChunkVectorCache = {
@@ -268,7 +267,7 @@ async function chunkCacheOf({
   model: string;
   dimensions: number;
   cacheByteBudget: number;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<ChunkVectorCache | null> {
   const { key, count } = await fingerprintOf({ database, model });
   if (cache.chunks !== null && cache.chunks.fingerprint === key && cache.chunks.dimensions === dimensions) return cache.chunks;
@@ -299,7 +298,7 @@ async function scoreCachedChunks({
   query: Int8Array;
   chunks: ChunkVectorCache;
   bestBySource: Map<string, number>;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<boolean> {
   assertWithinDeadline({ deadline });
   const [row] = await database.all<{ rows: string }>(visibleRowIdsStatement({ scope, model }));
@@ -361,7 +360,7 @@ function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): n
 }
 
 export async function hasUnembeddedSources({ database }: { database: SqlDatabase }): Promise<boolean> {
-  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement({ nowMilliseconds: Date.now() }));
+  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement());
   return row !== null;
 }
 
@@ -391,24 +390,14 @@ async function embedSourceChunks({ chunks, embedder }: { chunks: ChunkToStore[];
   );
 }
 
-async function recordFailureOf({
-  database,
-  sourceId,
-  error,
-  nowMilliseconds,
-}: {
-  database: SqlDatabase;
-  sourceId: string;
-  error: unknown;
-  nowMilliseconds: number;
-}): Promise<null> {
+async function recordFailureOf({ database, sourceId, error }: { database: SqlDatabase; sourceId: string; error: unknown }): Promise<null> {
   const previous = await database.first<{ attempts: number }>({
     sql: 'SELECT attempts FROM source_embedding_failures WHERE source_id = ?',
     params: [sourceId],
   });
   const attempts = (previous === null ? 0 : previous.attempts) + 1;
   const failure = error instanceof Error ? error.message : String(error);
-  await database.transaction([recordFailureStatement({ sourceId, attempts, nowMilliseconds, failure })]);
+  await database.transaction([recordFailureStatement({ sourceId, attempts, failure })]);
   return null;
 }
 
@@ -416,15 +405,13 @@ async function embedSourceOrRecordFailure({
   database,
   source,
   embedder,
-  nowMilliseconds,
 }: {
   database: SqlDatabase;
   source: UnembeddedSource;
   embedder: Embedder;
-  nowMilliseconds: number;
 }): Promise<void> {
   const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder }).catch((error: unknown) =>
-    recordFailureOf({ database, sourceId: source.sourceId, error, nowMilliseconds }),
+    recordFailureOf({ database, sourceId: source.sourceId, error }),
   );
   if (embeddedChunks === null) return;
   await database.transaction([
@@ -434,13 +421,10 @@ async function embedSourceOrRecordFailure({
 }
 
 export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {
-  const nowMilliseconds = Date.now();
-  const sources = await database.all<UnembeddedSource>(
-    unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM, nowMilliseconds }),
-  );
+  const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
   await sources.reduce<Promise<void>>(async (previous, source) => {
     await previous;
-    await embedSourceOrRecordFailure({ database, source, embedder, nowMilliseconds });
+    await embedSourceOrRecordFailure({ database, source, embedder });
   }, Promise.resolve());
   return sources.length;
 }
@@ -460,7 +444,7 @@ async function scanFrom({
   query: Int8Array;
   afterRowId: number;
   bestBySource: Map<string, number>;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
   const page = await database.all<ScannedChunk>(scanPageStatement({ scope, model, afterRowId }));
@@ -485,6 +469,7 @@ export async function vectorSourceIds({
   limit,
   cache,
   budgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
+  clock = systemClock,
   cacheByteBudget = VECTOR_CACHE_BYTE_BUDGET,
 }: {
   database: SqlDatabase;
@@ -494,9 +479,10 @@ export async function vectorSourceIds({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds?: number;
+  clock?: Clock;
   cacheByteBudget?: number;
 }): Promise<string[]> {
-  const deadline = Date.now() + budgetMilliseconds;
+  const deadline = deadlineOf({ clock, budgetMilliseconds });
   const queryVector = await queryVectorOf({ embedder, cache, query });
   const quantizedQuery = quantizeVector({ vector: queryVector });
   const bestBySource = new Map<string, number>();

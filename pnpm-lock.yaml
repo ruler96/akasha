@@ -48,6 +48,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/jev-client':
+        specifier: workspace:*
+        version: link:../../libs/jev-client
       '@cloudflare/workers-oauth-provider':
         specifier: 1.4.2
         version: 1.4.2
@@ -102,6 +105,19 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  libs/jev-client:
+    dependencies:
+      '@akasha/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   libs/media-preparer:
     dependencies:
       '@akasha/core':
@@ -115,11 +131,23 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  tools/architecture:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   tools/benchmark:
     dependencies:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/jev-client':
+        specifier: workspace:*
+        version: link:../../libs/jev-client
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -183,6 +211,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/jev-client':
+        specifier: workspace:*
+        version: link:../../libs/jev-client
       playwright-core:
         specifier: 1.66.0
         version: 1.66.0
