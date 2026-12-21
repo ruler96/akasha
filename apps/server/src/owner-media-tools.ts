@@ -20,6 +20,7 @@ import {
   linkedSha256sStatement,
   linkMediaStatements,
   liveSourcesByReferenceStatement,
+  inProgressPreparationsStatement,
   mediaJobCountsStatement,
   requeueMediaJobStatement,
   retryableFailedMediaJobCountStatement,
@@ -35,6 +36,7 @@ import {
   RENDITION_MIMES,
   Tool,
   type AttentionMediaJob,
+  type InProgressPreparation,
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
@@ -210,7 +212,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. Owner only.',
+        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. Owner only.',
       inputSchema: z.object({
         offset: z.number().int().min(0).default(0),
         awaitingOffset: z.number().int().min(0).default(0),
@@ -220,6 +222,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     },
     async ({ offset, awaitingOffset, pendingOffset }) => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
+      const inProgress = await database.all<InProgressPreparation>(inProgressPreparationsStatement());
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
       const attention = await database.all<AttentionMediaJob>(attentionMediaJobsStatement({ statuses: attentionStatuses, offset }));
       const items = await Promise.all(
@@ -249,6 +252,10 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           counts: countByStatus,
           items,
           itemTotal,
+          inProgress: inProgress.map(({ sourceId, pagesRendered, pagesTotal }) => ({
+            sourceId,
+            reason: `in progress, ${pagesRendered} of ${pagesTotal} pages`,
+          })),
           awaitingAttachment,
           awaitingAttachmentTotal: awaitingCounted.count,
           pending,
