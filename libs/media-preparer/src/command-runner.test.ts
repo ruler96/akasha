@@ -4,7 +4,7 @@ import type { CommandOutcome } from './command-runner';
 import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from './constants';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
-const OUTPUT_CAP_TIMEOUT_MILLISECONDS = 10_000;
+const COMPLETION_TIMEOUT_MILLISECONDS = 10_000;
 const RUNS_FOREVER = 'setInterval(() => {}, 1000)';
 const IGNORES_TERMINATION = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
 const NOISY_OUTPUT_BYTES = 200_000;
@@ -20,7 +20,7 @@ function completedOf({ outcome }: { outcome: CommandOutcome }) {
 
 describe('the command runner', () => {
   it('keeps only the end of a long error output, so a noisy failure cannot grow the memory without bound', async () => {
-    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const run = commandRunnerOf({ timeoutMilliseconds: COMPLETION_TIMEOUT_MILLISECONDS });
     const outcome = completedOf({
       outcome: await run({
         program: process.execPath,
@@ -33,7 +33,7 @@ describe('the command runner', () => {
   });
 
   it('keeps the error output of a command that fails, so the reason of the failure can be named', async () => {
-    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const run = commandRunnerOf({ timeoutMilliseconds: COMPLETION_TIMEOUT_MILLISECONDS });
     const outcome = await run({ program: 'sh', args: ['-c', 'echo "Output file does not contain any stream" >&2; exit 3'], input: null });
     expect(outcome).toEqual({
       kind: CommandOutcomeKind.Completed,
@@ -72,7 +72,7 @@ describe('the command runner', () => {
   });
 
   it('stops a command whose output passes the cap and reports it as too large, so a runaway tool cannot exhaust memory', async () => {
-    const run = commandRunnerOf({ timeoutMilliseconds: OUTPUT_CAP_TIMEOUT_MILLISECONDS });
+    const run = commandRunnerOf({ timeoutMilliseconds: COMPLETION_TIMEOUT_MILLISECONDS });
     const outcome = await run({
       program: process.execPath,
       args: ['-e', `process.stdout.write('x'.repeat(${OVERSIZED_OUTPUT_BYTES}))`],
@@ -82,7 +82,7 @@ describe('the command runner', () => {
   });
 
   it('keeps the whole standard output of a command under the cap', async () => {
-    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const run = commandRunnerOf({ timeoutMilliseconds: COMPLETION_TIMEOUT_MILLISECONDS });
     const outcome = completedOf({
       outcome: await run({ program: process.execPath, args: ['-e', "process.stdout.write('ok')"], input: null }),
     });
