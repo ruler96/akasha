@@ -12,10 +12,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaType, Sensitivity } from '@akasha/core';
+import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
-import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
+import { MEDIA_DIRECTORY, NO_REASON_LABEL, SEND_BATCHES_PHASE } from '../src/constants';
 
 type Outcome = { status: number; stdout: string; stderr: string };
 
@@ -1087,7 +1087,7 @@ const REAL_ORIGINAL_DATE = '2020-01-01';
 const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
-const REAL_EXTRACTION_FAILED = /failed [1-9]/;
+const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
 const REAL_EXTRACTION_WAIT_MILLISECONDS = 60_000;
 const REAL_POLL_MILLISECONDS = 1000;
 const REAL_RESTORED = /restored \d+ records/;
@@ -1115,6 +1115,14 @@ async function pollUntil({ isDone, deadline }: { isDone: () => boolean; deadline
   if (Date.now() >= deadline) return false;
   await new Promise((resolveDelay) => setTimeout(resolveDelay, REAL_POLL_MILLISECONDS));
   return pollUntil({ isDone, deadline });
+}
+
+function extractionJobLinesOf({ stdout }: { stdout: string }): string[] {
+  return stdout.split('\n').filter((line) => REAL_EXTRACTION_JOB_LINE.test(line));
+}
+
+function isJobSettled({ line }: { line: string }): boolean {
+  return !line.startsWith(`${MediaJobStatus.Pending} `) || !line.endsWith(`: ${NO_REASON_LABEL}`);
 }
 
 function realScenarios(): Scenario[] {
@@ -1295,14 +1303,18 @@ function realScenarios(): Scenario[] {
       group,
       run: async () => {
         const deadline = Date.now() + REAL_EXTRACTION_WAIT_MILLISECONDS;
-        const isFailed = await pollUntil({
-          isDone: () => akasha({ args: ['extraction'], environment: owner() }).stdout.match(REAL_EXTRACTION_FAILED) !== null,
+        await pollUntil({
+          isDone: () =>
+            extractionJobLinesOf({ stdout: akasha({ args: ['extraction'], environment: owner() }).stdout }).every((line) =>
+              isJobSettled({ line }),
+            ),
           deadline,
         });
         const outcome = akasha({ args: ['extraction'], environment: owner() });
+        const jobLines = extractionJobLinesOf({ stdout: outcome.stdout });
         return verdict({
-          condition: isFailed && outcome.status === 0 && outcome.stdout.includes('extraction: pending'),
-          detail: 'extraction jobs are listed and fail with a reason when the AI binding is unavailable',
+          condition: outcome.status === 0 && jobLines.length > 0 && jobLines.every((line) => isJobSettled({ line })),
+          detail: 'every extraction job ends terminal, or pending with a printed reason',
           outcome,
         });
       },
