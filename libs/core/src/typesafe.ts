@@ -4,6 +4,7 @@ import {
   BEARER_PREFIX,
   CHARACTERS_PER_TOKEN,
   JEV_INPUT_PRICE_PER_MILLION_USD,
+  JEV_REQUEST_TIMEOUT_MILLISECONDS,
   TOKENS_PER_MILLION,
   TYPESAFE_SYSTEM_ONE_URL,
 } from './constants';
@@ -46,6 +47,7 @@ export async function runJev({ body, key, fetcher = fetch }: { body: JevBody; ke
     method: 'POST',
     headers: { [AUTHORIZATION_HEADER]: `${BEARER_PREFIX} ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(JEV_REQUEST_TIMEOUT_MILLISECONDS),
   });
   const json = await response.text();
   if (!response.ok) throw new TypeSafeStatusError(response.status);
