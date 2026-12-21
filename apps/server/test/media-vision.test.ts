@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ExtractionOutcome, MediaKind, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
-import { MEDIA_PROVIDER_BUDGET_MILLISECONDS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import {
+  MEDIA_AI_NOT_CONFIGURED_MESSAGE,
+  MEDIA_MALFORMED_ANSWER_MESSAGE,
+  MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+  MEDIA_VISION_MAX_COMPLETION_TOKENS,
+  MEDIA_VISION_MODEL,
+} from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
 
@@ -180,5 +186,22 @@ describe('workers ai provider calls are bounded', () => {
     };
     expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi() }).extract(pdf) })).toBe('abandoned');
     vi.useRealTimers();
+  });
+});
+
+describe('workers ai answers are total', () => {
+  it('names the missing AI binding instead of failing on an undefined call', async () => {
+    await expect(workersAiExtractor({ ai: undefined }).extract(imageInput())).rejects.toThrow(MEDIA_AI_NOT_CONFIGURED_MESSAGE);
+  });
+
+  it('treats a transcription without text as a malformed answer', async () => {
+    const ai = { run: async () => ({}) } as unknown as Ai;
+    const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
+    await expect(workersAiExtractor({ ai }).extract(audio)).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
+  });
+
+  it('treats a vision choice without a message as a malformed answer', async () => {
+    const ai = { run: async () => ({ choices: [{ finish_reason: 'stop' }] }) } as unknown as Ai;
+    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
 });
