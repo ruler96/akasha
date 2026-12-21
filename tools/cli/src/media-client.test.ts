@@ -3,14 +3,18 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind } from '@akasha/core';
+import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
+import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
+import { HTTP_SERVER_ERROR, HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
-import { downloadExportMedia } from './media-client';
-import type { Fetcher } from './protocol-client';
+import { describeMemoryFile, downloadExportMedia, uploadMedia } from './media-client';
+import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
 
+const ONE_MEGABYTE_BYTES = 1000 * 1000;
+const INJECTED_BASE_MILLISECONDS = 1000;
+const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const MEDIA_COUNT = 40;
 const REQUESTS_PER_WINDOW = 7;
@@ -80,5 +84,101 @@ describe('export media download', () => {
     const { state, fetcher } = limitedServer({ media });
     await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records, progress: SILENT_PROGRESS });
     expect(state.sentWhilePaused).toBe(0);
+  });
+});
+
+describe('uploadMedia', () => {
+  it('bounds a single upload with its own timeout', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(null, { status: HTTP_OK });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.from('media'), mime: 'text/plain' }),
+      resume: null,
+      checkpoint: async () => undefined,
+    });
+    expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS })]);
+  });
+
+  it('scales the upload timeout with the bytes it sends, at the transfer floor', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(null, { status: HTTP_OK });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.alloc(ONE_MEGABYTE_BYTES), mime: 'application/octet-stream' }),
+      resume: null,
+      checkpoint: async () => undefined,
+    });
+    expect(sentInits).toEqual([
+      expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
+    ]);
+  });
+
+  it('scales the download timeout with the size of the media it fetches', async () => {
+    const content = 'x'.repeat(ONE_MEGABYTE_BYTES);
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const workspaceDirectory = await mkdtemp(join(tmpdir(), 'akasha-timeout-'));
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(content);
+    };
+    await downloadExportMedia({
+      session: SESSION,
+      fetcher,
+      directory: workspaceDirectory,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: ONE_MEGABYTE_BYTES },
+      ],
+      progress: SILENT_PROGRESS,
+    });
+    expect(sentInits).toEqual([
+      expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
+    ]);
+  });
+
+  it('takes its base timeout from the limits it is given', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(null, { status: HTTP_OK });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.alloc(ONE_MEGABYTE_BYTES), mime: 'application/octet-stream' }),
+      limits: { singleMaxBytes: MEDIA_MAX_BYTES, partBytes: MEDIA_PART_MAX_BYTES, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
+      resume: null,
+      checkpoint: async () => undefined,
+    });
+    expect(sentInits).toEqual([
+      expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
+    ]);
+  });
+
+  it('starts a multipart upload with the base timeout from the limits', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      if (init?.method === 'POST') return Response.json({ uploadId: 'upload-1' });
+      return new Response('stop', { status: HTTP_SERVER_ERROR });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.alloc(2), mime: 'application/octet-stream' }),
+      limits: { singleMaxBytes: 1, partBytes: 1, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
+      resume: null,
+      checkpoint: async () => undefined,
+    }).catch(() => undefined);
+    expect(sentInits[0]).toEqual(expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS }));
   });
 });

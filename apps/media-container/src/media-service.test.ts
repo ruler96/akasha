@@ -3,7 +3,7 @@ import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MediaPreparer, MediaTiler, PreparationInput } from '@akasha/media-preparer';
+import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
 import { createMediaService } from './media-service';
@@ -21,6 +21,7 @@ const BAND_NAME = 'band-1.png';
 const BAND_CONTENT = 'band-bytes';
 const BAND_MIME = 'image/png';
 const BAND_COUNT = 3;
+const PREPARER_STOP_MILLISECONDS = 200;
 const TILING_FAILURE_REASON = 'magick failed on media original: crop refused';
 
 type StatusBody = {
@@ -43,6 +44,15 @@ function createGate(): Gate {
   return { release, fail, promise };
 }
 
+function untilReleasedOrStopped({ released, signal }: { released: Promise<void>; signal: AbortSignal | undefined }): Promise<void> {
+  if (signal === undefined) return released;
+  const stopped = new Promise<void>((resolve) => {
+    if (signal.aborted) resolve();
+    signal.addEventListener('abort', () => resolve(), { once: true });
+  });
+  return Promise.race([released, stopped]);
+}
+
 describe('media service', () => {
   let workDirectory: string;
   let server: Server;
@@ -50,15 +60,15 @@ describe('media service', () => {
   let gate: Gate;
   let preparedInputs: PreparationInput[];
   let tilingFailure: string | null;
-  let renderNote: string | null;
+  let preparedNote: string | null;
   let producesTextLayer: boolean;
 
-  const preparer: MediaPreparer = async (input) => {
+  const preparer: MediaPreparation = async (input) => {
     preparedInputs.push(input);
-    await gate.promise;
+    await untilReleasedOrStopped({ released: gate.promise, signal: input.signal });
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
-    return [{ path, mime: producesTextLayer ? TEXT_LAYER_MIME : RENDITION_MIME }];
+    return { renditions: [{ path, mime: producesTextLayer ? TEXT_LAYER_MIME : RENDITION_MIME }], note: preparedNote };
   };
 
   const tiler: MediaTiler = async (input) => {
@@ -86,9 +96,9 @@ describe('media service', () => {
     gate = createGate();
     preparedInputs = [];
     tilingFailure = null;
-    renderNote = null;
+    preparedNote = null;
     producesTextLayer = false;
-    server = createServer(createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory }));
+    server = createServer(createMediaService({ preparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -119,9 +129,7 @@ describe('media service', () => {
   });
 
   it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
-    const capped = createServer(
-      createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }),
-    );
+    const capped = createServer(createMediaService({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }));
     await new Promise<void>((resolve) => capped.listen(0, resolve));
     const cappedUrl = `http://127.0.0.1:${(capped.address() as AddressInfo).port}`;
     const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
@@ -192,22 +200,22 @@ describe('media service', () => {
     });
   });
 
-  it('reports the note of the scanned pages a text-layer PDF leaves out, once it is done', async () => {
-    const note = 'rendered 100 of 105 pages without text';
-    renderNote = note;
-    producesTextLayer = true;
+  it('reports the note of a PDF longer than the pages it renders, once it is done', async () => {
+    const note = 'rendered 100 of 150 pages';
+    preparedNote = note;
     await put({ offset: 0, body: ORIGINAL });
-    await start({ size: ORIGINAL.length, extractText: true });
+    await start({ size: ORIGINAL.length });
     gate.release();
     await waitFor(PreparationStatus.Done);
     expect((await status()).note).toBe(note);
   });
 
-  it('reports the note of a PDF longer than the pages it renders, once it is done', async () => {
-    const note = 'rendered 100 of 150 pages';
-    renderNote = note;
+  it('reports the note of the scanned pages a text-layer PDF leaves out, once it is done', async () => {
+    const note = 'rendered 100 of 105 pages without text';
+    preparedNote = note;
+    producesTextLayer = true;
     await put({ offset: 0, body: ORIGINAL });
-    await start({ size: ORIGINAL.length });
+    await start({ size: ORIGINAL.length, extractText: true });
     gate.release();
     await waitFor(PreparationStatus.Done);
     expect((await status()).note).toBe(note);
@@ -321,6 +329,15 @@ describe('media service', () => {
     expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
   });
 
+  it('stops the running preparation when the work is deleted', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length });
+    await expect.poll(async () => preparedInputs.length).toBe(1);
+    await fetch(`${baseUrl}/`, { method: 'DELETE' });
+    expect(preparedInputs.at(0)?.signal?.aborted).toBe(true);
+    gate.release();
+  });
+
   it('cuts the file back to the received bytes when a part stops mid-way, so a retry appends at the right offset', async () => {
     await put({ offset: 0, body: FIRST_PART });
     const partial = SECOND_PART.slice(0, 2);
@@ -335,12 +352,12 @@ describe('media service', () => {
   it('ignores a tiling that finishes after a delete, so its bands are not served after the wipe', async () => {
     const tilingGate = createGate();
     const gatedTiler: MediaTiler = async (input) => {
-      await tilingGate.promise;
+      await untilReleasedOrStopped({ released: tilingGate.promise, signal: input.signal });
       const path = join(input.directory, BAND_NAME);
       await writeFile(path, BAND_CONTENT);
       return [{ path, mime: BAND_MIME }];
     };
-    const gated = createServer(createMediaService({ preparer, renderNoteOf: async () => null, tiler: gatedTiler, workDirectory }));
+    const gated = createServer(createMediaService({ preparer, tiler: gatedTiler, workDirectory }));
     await new Promise<void>((resolve) => gated.listen(0, resolve));
     const gatedUrl = `http://127.0.0.1:${(gated.address() as AddressInfo).port}`;
     await fetch(`${gatedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
@@ -359,5 +376,28 @@ describe('media service', () => {
     gated.close();
     expect(tilingResponse.status).toBe(HttpStatus.Conflict);
     expect(finalStatus).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
+  });
+
+  it('answers a delete only after the running preparation has stopped, so its tools cannot write into the wiped directory', async () => {
+    let hasStopped = false;
+    const abortablePreparer: MediaPreparation = async (input) => {
+      if (input.signal === undefined) throw new Error('preparation without a signal');
+      await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve(), { once: true }));
+      await new Promise((resolve) => setTimeout(resolve, PREPARER_STOP_MILLISECONDS));
+      hasStopped = true;
+      return { renditions: [], note: null };
+    };
+    const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
+    await new Promise<void>((resolve) => abortable.listen(0, resolve));
+    const abortableUrl = `http://127.0.0.1:${(abortable.address() as AddressInfo).port}`;
+    await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
+    await fetch(`${abortableUrl}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, extractText: false }),
+      headers: { 'content-type': 'application/json' },
+    });
+    await fetch(`${abortableUrl}/`, { method: 'DELETE' });
+    abortable.close();
+    expect(hasStopped).toBe(true);
   });
 });

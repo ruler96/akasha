@@ -4,7 +4,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { type MediaPreparer, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
+import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -42,6 +42,15 @@ type StartRequest = { mime: string; size: number; extractText: boolean };
 
 type TilesRequest = { mime: string; size: number; bandCount: number };
 
+type ActiveWork = { controller: AbortController; settled: Promise<void> };
+
+function settledOf(work: Promise<unknown>): Promise<void> {
+  return work.then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
 type ServiceState = {
   status: PreparationStatus;
   reason: string | null;
@@ -50,6 +59,7 @@ type ServiceState = {
   generation: number;
   renditions: Rendition[];
   note: string | null;
+  work: ActiveWork | null;
 };
 
 function sendJson({ response, status, body }: { response: ServerResponse; status: HttpStatus; body: unknown }): void {
@@ -99,13 +109,11 @@ function describeFailure(error: unknown): string {
 
 export function createMediaService({
   preparer,
-  renderNoteOf,
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
 }: {
-  preparer: MediaPreparer;
-  renderNoteOf: (input: PreparationInput) => Promise<string | null>;
+  preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
@@ -120,6 +128,7 @@ export function createMediaService({
     generation: 0,
     renditions: [],
     note: null,
+    work: null,
   };
 
   async function receiveInput({ request, response, offset }: { request: IncomingMessage; response: ServerResponse; offset: number }) {
@@ -146,13 +155,18 @@ export function createMediaService({
     return sendJson({ response, status: HttpStatus.Ok, body: { receivedBytes: state.receivedBytes } });
   }
 
-  async function prepare({ mime, size, extractText, generation }: StartRequest & { generation: number }): Promise<void> {
+  async function prepare({
+    mime,
+    size,
+    extractText,
+    generation,
+    signal,
+  }: StartRequest & { generation: number; signal: AbortSignal }): Promise<void> {
     try {
       await mkdir(renditionsDirectory, { recursive: true });
-      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText };
-      const produced = await preparer(input);
+      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText, signal };
+      const { renditions: produced, note } = await preparer(input);
       const renditions = await renditionsOf({ produced });
-      const note = await renderNoteOf(input);
       if (generation !== state.generation) return;
       state.renditions = renditions;
       state.note = note;
@@ -182,22 +196,28 @@ export function createMediaService({
     if (!isTilable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
     const { generation } = state;
-    const isStale = () => generation !== state.generation;
-    try {
-      await mkdir(renditionsDirectory, { recursive: true });
-      const produced = await tiler({
+    const controller = new AbortController();
+    const tiling = mkdir(renditionsDirectory, { recursive: true }).then(() =>
+      tiler({
         inputPath,
         mime: body.mime,
         size: body.size,
         label: INPUT_LABEL,
         directory: renditionsDirectory,
         bandCount: body.bandCount,
-      });
+        signal: controller.signal,
+      }),
+    );
+    state.work = { controller, settled: settledOf(tiling) };
+    const isStale = () => generation !== state.generation;
+    try {
+      const produced = await tiling;
+      const renditions = await renditionsOf({ produced });
       if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
-      state.renditions = await renditionsOf({ produced });
+      state.renditions = renditions;
       state.status = PreparationStatus.Done;
-      const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
-      return sendJson({ response, status: HttpStatus.Ok, body: { renditions } });
+      const published = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
+      return sendJson({ response, status: HttpStatus.Ok, body: { renditions: published } });
     } catch (error) {
       if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
       state.reason = describeFailure(error);
@@ -212,7 +232,19 @@ export function createMediaService({
     const isStartable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
     if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
-    void prepare({ mime: body.mime, size: body.size, extractText: body.extractText, generation: state.generation });
+    const controller = new AbortController();
+    state.work = {
+      controller,
+      settled: settledOf(
+        prepare({
+          mime: body.mime,
+          size: body.size,
+          extractText: body.extractText,
+          generation: state.generation,
+          signal: controller.signal,
+        }),
+      ),
+    };
     return sendJson({ response, status: HttpStatus.Accepted, body: { status: PreparationStatus.Running } });
   }
 
@@ -238,6 +270,10 @@ export function createMediaService({
 
   async function wipe(response: ServerResponse): Promise<void> {
     state.generation += 1;
+    if (state.work !== null) {
+      state.work.controller.abort();
+      await state.work.settled;
+    }
     await emptyWorkDirectory();
     state.status = PreparationStatus.Idle;
     state.reason = null;

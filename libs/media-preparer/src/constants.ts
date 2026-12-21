@@ -76,6 +76,7 @@ export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
 export const COMMAND_KILL_GRACE_MILLISECONDS = 1_000;
 export const COMMAND_OUTPUT_MAX_BYTES = MEDIA_PDF_TEXT_CEILING_BYTES;
 export const COMMAND_TIMED_OUT_REASON = 'timed out';
+export const COMMAND_ABORTED_REASON = 'was aborted';
 export const COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX = 'was stopped by';
 export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
 export const TRANSPORT_PACKET_BYTES = 188;
