@@ -1,0 +1,36 @@
+export enum MediaBlobOutcomeKind {
+  Stored = 'stored',
+  Mismatch = 'mismatch',
+  Failed = 'failed',
+}
+
+export type MediaBlobBody = ArrayBuffer | ReadableStream<Uint8Array> | null;
+
+export type MediaBlobWriteOutcome =
+  { kind: MediaBlobOutcomeKind.Stored; size: number } | { kind: MediaBlobOutcomeKind.Mismatch } | { kind: MediaBlobOutcomeKind.Failed };
+
+export type MediaBlobObject = { body: ReadableStream<Uint8Array>; size: number; mime: string | null };
+
+export type MediaUploadedPart = { partNumber: number; etag: string };
+
+export interface MediaBlobStore {
+  open(input: { sha256: string }): Promise<MediaBlobObject | null>;
+  read(input: { sha256: string }): Promise<ArrayBuffer | null>;
+  readRange(input: { sha256: string; offset: number; length: number }): Promise<ArrayBuffer | null>;
+  exists(input: { sha256: string }): Promise<boolean>;
+  write(input: { sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobWriteOutcome>;
+  delete(input: { sha256: string }): Promise<void>;
+  count(): Promise<number>;
+  deleteAll(): Promise<number>;
+  startUpload(input: { sha256: string; mime: string }): Promise<string>;
+  uploadPart(input: {
+    sha256: string;
+    uploadId: string;
+    partNumber: number;
+    body: ReadableStream<Uint8Array>;
+  }): Promise<MediaUploadedPart | null>;
+  completeUpload(input: { sha256: string; uploadId: string; parts: MediaUploadedPart[] }): Promise<boolean>;
+  openStaged(input: { sha256: string }): Promise<MediaBlobObject | null>;
+  deleteStaged(input: { sha256: string }): Promise<void>;
+  abortUpload(input: { sha256: string; uploadId: string }): Promise<boolean>;
+}

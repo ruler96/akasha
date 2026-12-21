@@ -1,4 +1,6 @@
 import {
+  type MediaBlobStore,
+  MediaBlobOutcomeKind,
   activeMediaPreparationCountStatement,
   backoffMillisecondsOf,
   doneMediaPreparationStatement,
@@ -32,10 +34,10 @@ import {
   MEDIA_PREPARATION_POLL_MILLISECONDS,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
 } from './constants';
+import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
 import { PreparationContainerStatus } from './enums';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
-import { mediaKeyOf } from './media-key';
 import { renditionPlanOf } from './media-renditions';
 import { bytesSha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
@@ -59,17 +61,15 @@ export type PreparationEnvironment = {
   writeMedia: WriteMedia;
 };
 
-export function readMediaRangeOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): ReadMediaRange {
-  return async ({ sha256, offset, length }) => {
-    const object = await bucket.get(mediaKeyOf({ ownerId, sha256 }), { range: { offset, length } });
-    if (object === null) return null;
-    return object.arrayBuffer();
-  };
+export function readMediaRangeOf({ blobs }: { blobs: MediaBlobStore }): ReadMediaRange {
+  return ({ sha256, offset, length }) => blobs.readRange({ sha256, offset, length });
 }
 
-export function writeMediaOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): WriteMedia {
+export function writeMediaOf({ blobs }: { blobs: MediaBlobStore }): WriteMedia {
   return async ({ sha256, mime, bytes }) => {
-    await bucket.put(mediaKeyOf({ ownerId, sha256 }), bytes, { sha256, httpMetadata: { contentType: mime } });
+    const outcome = await blobs.write({ sha256, mime, body: bytes });
+    if (outcome.kind === MediaBlobOutcomeKind.Stored) return;
+    throw new Error(MEDIA_WRITE_FAILED_MESSAGE);
   };
 }
 

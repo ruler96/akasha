@@ -1,8 +1,8 @@
-import { AgentRole, MEDIA_MAX_BYTES, MEDIA_SHA256_PATTERN } from '@akasha/core';
+import { AgentRole, MEDIA_MAX_BYTES, MEDIA_SHA256_PATTERN, MediaBlobOutcomeKind } from '@akasha/core';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import type { OpenBrain } from './brain-routing';
-import { mediaKeyOf } from './media-key';
+import { r2MediaBlobStoreOf, storeMediaBlob } from './media-blob-store';
 import { isUploadPath, serveUpload } from './media-multipart';
 import { jsonResponse, textResponse } from './responses';
 
@@ -14,6 +14,7 @@ const INVALID_TYPE_TEXT = 'Content-Type must be a media type';
 const EMPTY_BODY_TEXT = 'Body is missing';
 const TOO_LARGE_TEXT = 'Media is too large';
 const MISMATCH_TEXT = 'Media does not match its sha256';
+const STORAGE_UNAVAILABLE_TEXT = 'Media storage is unavailable';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const CORRUPT_MEDIA_MESSAGE = 'Stored media without content type';
 const SANDBOX_POLICY = "default-src 'none'; sandbox";
@@ -53,26 +54,34 @@ async function putMedia({
   const size = declaredSizeOf({ request });
   if (size instanceof Response) return size;
   const mime = request.headers.get(HttpHeader.ContentType);
-  const isMime = mime !== null && mime.length <= MEDIA_MIME_MAX_LENGTH && MEDIA_MIME_PATTERN.test(mime);
-  if (!isMime) return textResponse({ text: INVALID_TYPE_TEXT, status: HttpStatus.BadRequest });
+  if (mime === null || !isMediaMimeOf({ mime })) return textResponse({ text: INVALID_TYPE_TEXT, status: HttpStatus.BadRequest });
   if (request.body === null && size > 0) return textResponse({ text: EMPTY_BODY_TEXT, status: HttpStatus.BadRequest });
   const body = request.body === null ? null : request.body.pipeThrough(new FixedLengthStream(size));
-  const stored = await env.MEDIA.put(mediaKeyOf({ ownerId, sha256 }), body, { sha256, httpMetadata: { contentType: mime } }).catch(
-    () => null,
-  );
-  if (stored === null) return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
-  await brain.registerMedia({ sha256, mime, size: stored.size });
-  return jsonResponse({ body: { sha256, size: stored.size }, status: HttpStatus.Ok });
+  const outcome = await storeMediaBlob({
+    blobs: r2MediaBlobStoreOf({ env, ownerId }),
+    sha256,
+    mime,
+    body,
+    register: ({ size }) => brain.registerMedia({ sha256, mime, size }),
+    isRegistered: () => brain.isMediaRegistered({ sha256 }),
+  });
+  if (outcome.kind === MediaBlobOutcomeKind.Mismatch) return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
+  if (outcome.kind === MediaBlobOutcomeKind.Failed)
+    return textResponse({ text: STORAGE_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
+  return jsonResponse({ body: { sha256, size: outcome.size }, status: HttpStatus.Ok });
+}
+
+function isMediaMimeOf({ mime }: { mime: string }): boolean {
+  return mime.length <= MEDIA_MIME_MAX_LENGTH && MEDIA_MIME_PATTERN.test(mime);
 }
 
 async function getMedia({ env, ownerId, sha256 }: { env: Cloudflare.Env; ownerId: string; sha256: string }): Promise<Response> {
-  const object = await env.MEDIA.get(mediaKeyOf({ ownerId, sha256 }));
+  const object = await r2MediaBlobStoreOf({ env, ownerId }).open({ sha256 });
   if (object === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  const contentType = object.httpMetadata?.contentType;
-  if (contentType === undefined) throw new Error(CORRUPT_MEDIA_MESSAGE);
+  if (object.mime === null) throw new Error(CORRUPT_MEDIA_MESSAGE);
   return new Response(object.body, {
     headers: {
-      [HttpHeader.ContentType]: contentType,
+      [HttpHeader.ContentType]: object.mime,
       [HttpHeader.ContentLength]: String(object.size),
       [HttpHeader.ContentDisposition]: ATTACHMENT,
       [HttpHeader.ContentSecurityPolicy]: SANDBOX_POLICY,
