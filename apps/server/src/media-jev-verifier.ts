@@ -1,4 +1,5 @@
 import {
+  BudgetExhaustedError,
   JevVerdictStatus,
   KeyRejectedVerificationError,
   ProviderFailureKind,
@@ -33,6 +34,7 @@ function errorOf({ failureKind, detail }: { failureKind: ProviderFailureKind; de
   const reason = `${VERIFIER_FAILED_MESSAGE} ${failureKind}`;
   const message = detail === null ? reason : `${reason}: ${detail}`;
   if (failureKind === ProviderFailureKind.Unauthorized) return new KeyRejectedVerificationError(message);
+  if (failureKind === ProviderFailureKind.BudgetExhausted) return new BudgetExhaustedError(message);
   if (TRANSIENT_FAILURE_KINDS.includes(failureKind)) return new TransientVerificationError(message);
   return new RejectedVerificationError(message);
 }

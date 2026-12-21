@@ -13,6 +13,7 @@ export type JevStub = {
   url: string;
   requests: JevStubRequest[];
   script: ({ statuses }: { statuses: number[] }) => void;
+  billInputTokens: ({ tokens }: { tokens: number }) => void;
   stop: () => Promise<void>;
 };
 
@@ -34,6 +35,7 @@ function listen({ server }: { server: Server }): Promise<number> {
 export async function startJevStub(): Promise<JevStub> {
   const requests: JevStubRequest[] = [];
   const scripted: number[] = [];
+  let billedInputTokens = FAKE_INPUT_TOKENS;
   const server = createServer(async (request, response) => {
     const body = await bodyOf({ request });
     requests.push({ authorization: request.headers.authorization, body });
@@ -44,7 +46,7 @@ export async function startJevStub(): Promise<JevStub> {
       return;
     }
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } }));
+    response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: billedInputTokens, output_tokens: 0 } }));
   });
   const port = await listen({ server });
   return {
@@ -52,6 +54,9 @@ export async function startJevStub(): Promise<JevStub> {
     requests,
     script: ({ statuses }) => {
       scripted.push(...statuses);
+    },
+    billInputTokens: ({ tokens }) => {
+      billedInputTokens = tokens;
     },
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };

@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { freePortsOf } from '../e2e/free-port';
+import { freePortsOf } from '@akasha/free-port';
 
 const PORT_COUNT = 2;
 

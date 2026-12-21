@@ -27,6 +27,7 @@
     "@akasha/client": "workspace:*",
     "@cloudflare/vitest-plugin": "1.9.0",
     "@cloudflare/workers-types": "5.20261214.1",
+    "@akasha/free-port": "workspace:*",
     "@types/node": "24.19.2",
     "smol-toml": "^1.9.1",
     "tsx": "4.23.15",
