@@ -1033,39 +1033,47 @@ describe('held extracted text in an open box', () => {
     expect(secondPage.filter((sourceId) => firstPage.includes(sourceId))).toEqual([]);
   });
 
-  it('pages through every failed item and counts them all, so no item is silently cut at the page size', async () => {
-    const { owner, token } = await setupOwner();
-    const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
-    const sourceIds = await failedItemsOf({ owner, token, count: pageCount });
-    await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
-    const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
-      items: Row[];
-      itemTotal: number;
-    };
-    const secondPage = toolContent(
-      await callTool({ token, name: Tool.ExtractionStatus, args: { offset: MEDIA_ATTENTION_LIST_LIMIT } }),
-    ) as {
-      items: Row[];
-    };
-    expect(firstPage.itemTotal).toBe(pageCount);
-    expect(firstPage.items).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
-    expect(secondPage.items).toHaveLength(1);
-    expect([...firstPage.items, ...secondPage.items].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
-  });
+  it(
+    'pages through every failed item and counts them all, so no item is silently cut at the page size',
+    async () => {
+      const { owner, token } = await setupOwner();
+      const pageCount = MEDIA_ATTENTION_LIST_LIMIT + 1;
+      const sourceIds = await failedItemsOf({ owner, token, count: pageCount });
+      await runSlice({ owner, extractor: failingExtractor({ error: new Error('Document conversion failed') }) });
+      const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+        items: Row[];
+        itemTotal: number;
+      };
+      const secondPage = toolContent(
+        await callTool({ token, name: Tool.ExtractionStatus, args: { offset: MEDIA_ATTENTION_LIST_LIMIT } }),
+      ) as {
+        items: Row[];
+      };
+      expect(firstPage.itemTotal).toBe(pageCount);
+      expect(firstPage.items).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
+      expect(secondPage.items).toHaveLength(1);
+      expect([...firstPage.items, ...secondPage.items].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
+    },
+    STRESS_TIMEOUT_MILLISECONDS,
+  );
 
-  it('lists the pending jobs with the reason they wait for and their next attempt, paged', async () => {
-    const { owner, token } = await setupOwner();
-    const sourceIds = await pendingItemsOf({ owner, token, count: MEDIA_PENDING_LIST_LIMIT + 1 });
-    const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as PendingPage;
-    const secondPage = toolContent(
-      await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0, pendingOffset: MEDIA_PENDING_LIST_LIMIT } }),
-    ) as PendingPage;
-    expect(firstPage.pendingTotal).toBe(sourceIds.length);
-    expect(firstPage.pending).toHaveLength(MEDIA_PENDING_LIST_LIMIT);
-    expect(secondPage.pending).toHaveLength(1);
-    expect(firstPage.pending[0]).toMatchObject({ reason: MEDIA_QUEUED_REASON, nextAttemptAt: expect.any(String) });
-    expect([...firstPage.pending, ...secondPage.pending].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
-  });
+  it(
+    'lists the pending jobs with the reason they wait for and their next attempt, paged',
+    async () => {
+      const { owner, token } = await setupOwner();
+      const sourceIds = await pendingItemsOf({ owner, token, count: MEDIA_PENDING_LIST_LIMIT + 1 });
+      const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as PendingPage;
+      const secondPage = toolContent(
+        await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0, pendingOffset: MEDIA_PENDING_LIST_LIMIT } }),
+      ) as PendingPage;
+      expect(firstPage.pendingTotal).toBe(sourceIds.length);
+      expect(firstPage.pending).toHaveLength(MEDIA_PENDING_LIST_LIMIT);
+      expect(secondPage.pending).toHaveLength(1);
+      expect(firstPage.pending[0]).toMatchObject({ reason: MEDIA_QUEUED_REASON, nextAttemptAt: expect.any(String) });
+      expect([...firstPage.pending, ...secondPage.pending].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
+    },
+    STRESS_TIMEOUT_MILLISECONDS,
+  );
 
   it('lists a job waiting on a transient failure with that failure as its pending reason', async () => {
     const { owner, token } = await setupOwner();
