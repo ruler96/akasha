@@ -435,6 +435,21 @@ describe('the shell media preparer', () => {
     );
   });
 
+  it('keeps the pages already rendered when pdftoppm stops part way, so a long PDF is not lost to its last page', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) =>
+          invocation.program === MediaTool.Pdftoppm
+            ? { status: FAILED_STATUS, files: ['page-1.png'], errorOutput: 'Syntax Error' }
+            : { output: 'Pages: 3\n' },
+      }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Png]);
+  });
+
   it('renders the pages of a PDF whose text layer is present too, because vision reads the page images', async () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
