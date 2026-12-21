@@ -294,6 +294,22 @@ describe('handoff list hides invisible sources', () => {
     expect(row).not.toHaveProperty('sourceCount');
     expect(JSON.stringify(listed)).not.toContain(hiddenSourceId);
   });
+
+  it('resume_handoff carries no trace of a referenced source the reader cannot see (pin: green when landed)', async () => {
+    await ensureSecretBox();
+    const hiddenSourceId = await rememberInSecretBox('Hidden clause for the resume trace check');
+    const handoff = toolContent(
+      await writeHandoff({ token: await ownerToken(), args: baseHandoff({ title: 'Resume trace check', sourceIds: [hiddenSourceId] }) }),
+    ) as Handoff;
+    const resumed = await callTool({
+      token: await mentorToken(),
+      name: Tool.ResumeHandoff,
+      args: { handoffId: handoff.handoffId, model: OTHER_MODEL },
+    });
+    expect(toolError(resumed)).toBeNull();
+    expect(toolText(resumed)).not.toContain(hiddenSourceId);
+    expect(toolText(resumed)).not.toContain('sourceIds');
+  });
 });
 
 describe('close_handoff', () => {
