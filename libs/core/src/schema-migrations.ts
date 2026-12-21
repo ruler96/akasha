@@ -15,6 +15,13 @@ import { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 import { VERIFICATION_SCHEMA_SQL } from './verification-schema';
 
 // NB ADR 0008: the list is append-only; a schema change is a new entry, never an edit of an applied one.
+const SPEND_LEDGER_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS spend_ledger (
+  provider TEXT NOT NULL,
+  day TEXT NOT NULL,
+  cost_usd REAL NOT NULL,
+  PRIMARY KEY (provider, day)
+) STRICT`;
+
 export const SCHEMA_MIGRATIONS: string[] = [
   GRAPH_SCHEMA_SQL,
   SERVER_SCHEMA_SQL,
@@ -32,4 +39,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   MEDIA_SPLIT_SCHEMA_SQL,
   HANDOFFS_SCHEMA_SQL,
   MEDIA_PAGE_BATCH_SCHEMA_SQL,
+  SPEND_LEDGER_SCHEMA_SQL,
 ];

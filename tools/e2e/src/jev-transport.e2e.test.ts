@@ -11,6 +11,8 @@ import {
   MediaType,
   Sensitivity,
   Tool,
+  JEV_DAILY_SPEND_CAP_USD,
+  jevCostUsd,
   VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,6 +28,8 @@ const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
 const VERIFY_BATCH = { maxSources: 5 };
+const CAP_BILLED_INPUT_TOKENS = 1_000_000_000;
+const CAP_MEMO_TEXT = 'Cap memo\nPending: send the synthetic cap check to Marta';
 const RETRY_MEMO_TEXT = 'Retry memo\nPending: send the synthetic retry check to Marta';
 const REFUSED_MEMO_TEXT = 'Refused memo\nPending: send the synthetic refusal check to Marta';
 const EXHAUSTED_MEMO_TEXT = 'Exhausted memo\nPending: send the synthetic exhaustion check to Marta';
@@ -116,6 +120,17 @@ describe('Jev through the injected transport pointed at a local stub', () => {
     expect(outcome.verified).toBeGreaterThanOrEqual(1);
     expect(outcome.unavailable).toBe(0);
     expect(stub.requests.length - requestsBefore).toBe(outcome.verified + 1);
+  });
+
+  it('stops calling TypeSafe once one answer has spent the daily cap, and stores the source unverified', async () => {
+    expect(jevCostUsd({ inputTokens: CAP_BILLED_INPUT_TOKENS })).toBeGreaterThan(JEV_DAILY_SPEND_CAP_USD);
+    stub.billInputTokens({ tokens: CAP_BILLED_INPUT_TOKENS });
+    const firstStored = await rememberMemo({ text: CAP_MEMO_TEXT });
+    expect(firstStored.divergences).not.toContain(Divergence.VerifierUnavailable);
+    const requestsBefore = stub.requests.length;
+    const secondStored = await rememberMemo({ text: `${CAP_MEMO_TEXT} again` });
+    expect(secondStored.divergences).toContain(Divergence.VerifierUnavailable);
+    expect(stub.requests.length - requestsBefore).toBe(0);
   });
 
   async function rememberMemo({ text }: { text: string }): Promise<Remembered> {
