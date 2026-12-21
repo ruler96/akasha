@@ -6,6 +6,7 @@ import {
   backfillSourceVectors,
   createSourceVectorCache,
   Domain,
+  EmbedOutcomeKind,
   type Embedder,
   hybridSearchSources,
   intakeStatements,
@@ -26,7 +27,11 @@ const SOURCE_COUNT = 120;
 const SOURCES_PER_BACKFILL = 10;
 const SEED_INSTANT = '2026-12-01T00:00:00.000Z';
 const WORK_PERSONAL = { domain: Domain.Work, sensitivity: Sensitivity.Personal };
-const CONSTANT_EMBEDDER: Embedder = { model: 'constant-test', embed: async ({ texts }) => texts.map(() => [1, 0]) };
+const CONSTANT_EMBEDDER: Embedder = {
+  model: 'constant-test',
+  dimension: 2,
+  embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+};
 
 function sourceStatementsOf({ index }: { index: number }): SqlStatement[] {
   const text = `Roadmap note number ${index}`;

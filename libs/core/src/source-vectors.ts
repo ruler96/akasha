@@ -2,6 +2,8 @@ import type { GrantScope } from './boxes';
 import {
   EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
   EMBEDDING_BATCH_SIZE,
+  EMBEDDING_FAILED_MESSAGE,
+  EMBEDDING_MAX_CONCURRENT_BATCHES,
   QUERY_DIACRITICS_PATTERN,
   QUERY_SEPARATOR_PATTERN,
   QUERY_VECTOR_CACHE_CAPACITY,
@@ -12,11 +14,12 @@ import {
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
 import { withDeadline } from './deadline';
+import { EmbedOutcomeKind, type Embedder } from './embedder';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
 
-export type Embedder = { model: string; embed: (input: { texts: string[] }) => Promise<number[][]> };
+export class EmbeddingFailedError extends Error {}
 
 type UnembeddedSource = { sourceId: string; title: string; domain: string; sensitivity: string; boxId: number };
 
@@ -82,8 +85,10 @@ async function queryVectorOf({
     cache.queryVectors.set(key, known);
     return known;
   }
-  const [vector] = await embedder.embed({ texts: [query] });
-  if (vector === undefined) throw new Error('Embedder answered no query vector');
+  const answer = await embedder.embed({ texts: [query] });
+  if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
+  const [vector] = answer.vectors;
+  if (vector === undefined) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
   cache.queryVectors.set(key, vector);
   const [oldestKey] = cache.queryVectors.keys();
   if (cache.queryVectors.size > cache.queryCapacity && oldestKey !== undefined) cache.queryVectors.delete(oldestKey);
@@ -320,15 +325,15 @@ async function chunksOf({ database, source }: { database: SqlDatabase; source: U
   return texts.map((text, chunkIndex) => ({ source, chunkIndex, text }));
 }
 
-function batchesOf({ chunks }: { chunks: ChunkToStore[] }): ChunkToStore[][] {
-  return Array.from({ length: Math.ceil(chunks.length / EMBEDDING_BATCH_SIZE) }, (_, index) =>
-    chunks.slice(index * EMBEDDING_BATCH_SIZE, (index + 1) * EMBEDDING_BATCH_SIZE),
-  );
+type EmbeddedChunk = { chunk: ChunkToStore; vector: number[] };
+
+function groupsOf<Item>({ items, size }: { items: Item[]; size: number }): Item[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 }
 
 function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): number[] {
   const vector = vectors[index];
-  if (vector === undefined) throw new Error('Embedder answered fewer vectors than texts');
+  if (vector === undefined) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
   return vector;
 }
 
@@ -337,21 +342,28 @@ export async function hasUnembeddedSources({ database }: { database: SqlDatabase
   return row !== null;
 }
 
+async function embedBatch({ batch, embedder }: { batch: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
+  const answer = await embedder.embed({ texts: batch.map(({ text }) => text) });
+  if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
+  return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors: answer.vectors, index }) }));
+}
+
+async function embedBatchesInGroups({ batches, embedder }: { batches: ChunkToStore[][]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
+  const groups = groupsOf({ items: batches, size: EMBEDDING_MAX_CONCURRENT_BATCHES });
+  return groups.reduce<Promise<EmbeddedChunk[]>>(
+    async (previous, group) => [...(await previous), ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder })))).flat()],
+    Promise.resolve([]),
+  );
+}
+
 export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {
   const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
   const chunks = (await Promise.all(sources.map((source) => chunksOf({ database, source })))).flat();
-  const embeddedBatches = await withDeadline({
-    work: Promise.all(
-      batchesOf({ chunks }).map(async (batch) => {
-        const vectors = await embedder.embed({ texts: batch.map(({ text }) => text) });
-        return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors, index }) }));
-      }),
-    ),
+  const embeddedChunks = await withDeadline({
+    work: embedBatchesInGroups({ batches: groupsOf({ items: chunks, size: EMBEDDING_BATCH_SIZE }), embedder }),
     budgetMilliseconds: EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
   });
-  await database.transaction(
-    embeddedBatches.flat().map(({ chunk, vector }) => insertChunkStatement({ chunk, model: embedder.model, vector })),
-  );
+  await database.transaction(embeddedChunks.map(({ chunk, vector }) => insertChunkStatement({ chunk, model: embedder.model, vector })));
   return sources.length;
 }
 

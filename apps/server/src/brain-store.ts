@@ -14,7 +14,7 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
-import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
+import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
@@ -39,6 +39,24 @@ export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: stri
 const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
+
+function nextAlarmWakeOf({
+  embeddedCount,
+  mediaWake,
+  nowIso,
+}: {
+  embeddedCount: number | null;
+  mediaWake: string | null;
+  nowIso: string;
+}): string | null {
+  const isBackfillFull = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM;
+  if (isBackfillFull) return nowIso;
+  const isBackfillFailed = embeddedCount === null;
+  if (!isBackfillFailed) return mediaWake;
+  const retryWake = new Date(Date.parse(nowIso) + SOURCE_BACKFILL_RETRY_MILLISECONDS).toISOString();
+  if (mediaWake === null) return retryWake;
+  return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
+}
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
@@ -144,15 +162,22 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return workersAiEmbedder({ ai: this.env.AI });
   }
 
-  async alarm(): Promise<void> {
-    const embeddedCount = await backfillSourceVectors({
+  private async embedSourceVectorsOrNull(): Promise<number | null> {
+    return backfillSourceVectors({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
-    });
+    }).then(
+      (embeddedCount) => embeddedCount,
+      () => null,
+    );
+  }
+
+  async alarm(): Promise<void> {
+    const embeddedCount = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    const wake = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM ? new Date().toISOString() : nextWake;
+    const wake = nextAlarmWakeOf({ embeddedCount, mediaWake: nextWake, nowIso: new Date().toISOString() });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
   }

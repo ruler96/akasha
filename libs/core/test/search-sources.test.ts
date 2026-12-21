@@ -5,6 +5,7 @@ import {
   EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
   EMBEDDING_MAX_CONCURRENT_BATCHES,
   EmbedOutcomeKind,
+  ProviderFailureKind,
   intakeStatements,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   MediaType,
@@ -31,6 +32,7 @@ import {
   hybridSearchSources,
   vectorSourceIds,
   type Embedder,
+  type EmbedOutcome,
 } from '../src';
 import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
@@ -251,9 +253,10 @@ describe('source vectors', () => {
   function keywordEmbedder({ calls }: { calls: string[][] }): Embedder {
     return {
       model: 'keyword-test',
+      dimension: 2,
       embed: async ({ texts }) => {
         calls.push(texts);
-        return texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1]));
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])) };
       },
     };
   }
@@ -272,7 +275,7 @@ describe('source vectors', () => {
   it('abandons a backfill whose embedder never answers once its budget is spent', async () => {
     vi.useFakeTimers();
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
-    const neverAnswers: Embedder = { model: 'hanging-test', embed: () => new Promise<number[][]>(() => undefined) };
+    const neverAnswers: Embedder = { model: 'hanging-test', dimension: 2, embed: () => new Promise<EmbedOutcome>(() => undefined) };
     const outcome = backfillSourceVectors({ database: database as SqlDatabase, embedder: neverAnswers }).then(
       () => 'answered',
       () => 'abandoned',
@@ -477,21 +480,24 @@ describe('source vector leg under failure and scale', () => {
   function keywordEmbedder(): Embedder {
     return {
       model: 'keyword-test',
-      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      dimension: 2,
+      embed: async ({ texts }) => ({
+        outcome: EmbedOutcomeKind.Vectors,
+        vectors: texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      }),
     };
   }
 
   function failingEmbedder(): Embedder {
     return {
       model: 'keyword-test',
-      embed: async () => {
-        throw new Error('embedder unreachable');
-      },
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
     };
   }
 
   function silentEmbedder(): Embedder {
-    return { model: 'keyword-test', embed: () => new Promise<number[][]>(() => undefined) };
+    return { model: 'keyword-test', dimension: 2, embed: () => new Promise<EmbedOutcome>(() => undefined) };
   }
 
   async function insertChunks({ sourceId, vector, count }: { sourceId: string; vector: string; count: number }): Promise<void> {
@@ -599,7 +605,11 @@ describe('source vector cache, search timings and budgets', () => {
   function keywordEmbedder(): Embedder {
     return {
       model: 'keyword-test',
-      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      dimension: 2,
+      embed: async ({ texts }) => ({
+        outcome: EmbedOutcomeKind.Vectors,
+        vectors: texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      }),
     };
   }
 
@@ -743,7 +753,11 @@ describe('source vector cache, search timings and budgets', () => {
     await database.transaction([staleChunksStatement({ sourceId: 'source-alpha' })]);
     const reversedEmbedder: Embedder = {
       model: 'keyword-test',
-      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [0, 1] : [1, 0])),
+      dimension: 2,
+      embed: async ({ texts }) => ({
+        outcome: EmbedOutcomeKind.Vectors,
+        vectors: texts.map((text) => (text.includes('alpha') ? [0, 1] : [1, 0])),
+      }),
     };
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: reversedEmbedder });
     invalidateChunkCache({ cache });
@@ -753,7 +767,11 @@ describe('source vector cache, search timings and budgets', () => {
 
 describe('unembedded sources', () => {
   it('reports an unembedded source only until the backfill embeds it', async () => {
-    const embedder: Embedder = { model: 'keyword-test', embed: async ({ texts }) => texts.map(() => [1, 0]) };
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
     expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(true);

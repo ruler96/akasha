@@ -5,7 +5,8 @@ import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { SqlDatabase, SqlStatement } from './sql-database';
-import { vectorSourceIds, type SourceVectorCache, type Embedder } from './source-vectors';
+import type { Embedder } from './embedder';
+import { vectorSourceIds, type SourceVectorCache } from './source-vectors';
 import { VectorLegStatus, type SearchKind } from './graph-enums';
 
 export type SourceSummary = Omit<SearchSource, 'hits'>;
@@ -24,6 +25,7 @@ export function vectorQueryOf({ question, terms }: { question: string | undefine
 function measuredEmbedder({ embedder, embedding }: { embedder: Embedder; embedding: { milliseconds: number } }): Embedder {
   return {
     model: embedder.model,
+    dimension: embedder.dimension,
     embed: async (input) => {
       const started = performance.now();
       const vectors = await embedder.embed(input);
