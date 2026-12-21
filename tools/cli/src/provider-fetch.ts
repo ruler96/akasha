@@ -3,9 +3,16 @@ import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { requestSignal } from './request-signal';
 import { withRateLimitRetry, type Pause } from './retry-fetcher';
 
+class ProviderTimeoutError extends Error {
+  constructor({ cause }: { cause: unknown }) {
+    super(PROVIDER_TIMEOUT_MESSAGE, { cause });
+    this.name = TIMEOUT_ERROR_NAME;
+  }
+}
+
 function providerErrorOf({ error }: { error: unknown }): Error {
   const isTimeout = error instanceof Error && error.name === TIMEOUT_ERROR_NAME;
-  if (isTimeout) return new Error(PROVIDER_TIMEOUT_MESSAGE, { cause: error });
+  if (isTimeout) return new ProviderTimeoutError({ cause: error });
   return new Error(PROVIDER_UNREACHABLE_MESSAGE, { cause: error });
 }
 
@@ -30,8 +37,8 @@ export function timedInit({ init, timeoutMilliseconds }: { init: RequestInit; ti
 export function parseJson({ text }: { text: string }): unknown {
   try {
     return JSON.parse(text);
-  } catch (error) {
-    throw new Error(NOT_JSON_MESSAGE, { cause: error });
+  } catch {
+    throw new Error(NOT_JSON_MESSAGE);
   }
 }
 
