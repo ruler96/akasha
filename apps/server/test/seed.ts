@@ -268,6 +268,35 @@ function commitmentStatements(): SqlStatement[] {
   }));
 }
 
+function handoffStatements(): SqlStatement[] {
+  const source = SOURCES.rafaelWork;
+  return [
+    {
+      sql: `INSERT INTO handoffs (id, title, goal, current_state, decisions, next_steps, open_questions, source_ids, model, target_hint,
+        domain, sensitivity, box_id, injection_suspected, created_at, closed_at)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 0, ?, NULL)`,
+      params: [
+        'Seed handoff',
+        'Send the Vento Sul report',
+        'The draft is written',
+        JSON.stringify(['Use the Vento Sul template']),
+        JSON.stringify(['Send the report']),
+        JSON.stringify([]),
+        JSON.stringify([source.id]),
+        SEED_MODEL,
+        source.domain,
+        source.sensitivity,
+        defaultBoxIdOf(source),
+        SEED_INSTANT,
+      ],
+    },
+    {
+      sql: 'INSERT INTO handoff_pickups (id, handoff_id, model, picked_up_at) VALUES (1, 1, ?, ?)',
+      params: [SEED_MODEL, SEED_INSTANT],
+    },
+  ];
+}
+
 export async function seedBrain({ database }: { database: SqlDatabase }): Promise<void> {
   const sources = Object.values(SOURCES);
   const sourceStatements = sources.flatMap((source) =>
@@ -290,7 +319,13 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
       externalReference: null,
     }),
   );
-  await database.transaction([...entityStatements(), ...sourceStatements, ...factStatements(), ...commitmentStatements()]);
+  await database.transaction([
+    ...entityStatements(),
+    ...sourceStatements,
+    ...factStatements(),
+    ...commitmentStatements(),
+    ...handoffStatements(),
+  ]);
   await embedEverySource({ database, embedder: HASHING_EMBEDDER });
 }
 

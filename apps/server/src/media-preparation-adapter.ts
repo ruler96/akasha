@@ -55,12 +55,12 @@ export function containerPreparationPort({
       if (response.status !== HttpStatus.Ok && response.status !== HttpStatus.Conflict) throw failureOf({ response });
       return (await response.json()) as { receivedBytes: number };
     },
-    async start({ instance, mime, size }) {
+    async start({ instance, mime, size, extractText }) {
       const response = await send({
         instance,
         path: MEDIA_PREPARATION_START_PATH,
         method: HttpMethod.Post,
-        body: JSON.stringify({ mime, size }),
+        body: JSON.stringify({ mime, size, extractText }),
         headers: { [HttpHeader.ContentType]: ContentType.Json },
       });
       if (response.ok || response.status === HttpStatus.Conflict) return;

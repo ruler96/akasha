@@ -333,6 +333,24 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
   await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
   await seedRendition({ owner });
+  const handoff = (await call({
+    token,
+    name: Tool.Handoff,
+    args: {
+      title: 'Client alpha handoff',
+      goal: 'Close the alpha contract',
+      currentState: 'Terms agreed',
+      decisions: [],
+      nextSteps: ['Sign the contract'],
+      openQuestions: [],
+      sourceIds: [],
+      model: 'seed',
+      box: CLIENT_BOX.slug,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Secret,
+    },
+  })) as { handoffId: number };
+  await call({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: 'seed-reader' } });
 }
 
 function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): RestoreRecord[] {
@@ -408,6 +426,60 @@ describe('restore_records', () => {
     expect(JSON.stringify(after.records)).toBe(JSON.stringify(before.records));
     expect(rebuilt.map((record) => record.id).join()).not.toBe(original.map((record) => record.id).join());
     expect((await exportPageOf({ token: targetToken })).counts).toEqual((await exportPageOf({ token: sourceToken })).counts);
+  });
+
+  it('restores a split text with its parts tied to the original and in order', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    const split = {
+      externalReference: 'split:whole',
+      originalDate: '2019-03-04',
+      box: 'work-personal',
+      sourceType: MediaType.Note,
+      title: 'Long note',
+      text: 'whole text',
+      model: 'split-test',
+    };
+    const parts = [2, 1].map((partIndex) => ({
+      externalReference: `split:part-${partIndex}`,
+      originalDate: '2019-03-04',
+      box: 'work-personal',
+      sourceType: MediaType.Note,
+      title: `Long note (parte ${partIndex} de 2)`,
+      text: `part ${partIndex} text`,
+      model: 'split-test',
+    }));
+    await call({ token: sourceToken, name: Tool.ImportSources, args: { items: [split, ...parts] } });
+    const [original] = await rowsOf({ owner: source, sql: "SELECT id FROM sources WHERE external_reference = 'split:whole'" });
+    const originalId = String(original?.id);
+    await withBrain({
+      owner: source,
+      work: async (database) => {
+        await database.run({
+          sql: "UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE external_reference = 'split:part-1'",
+          params: [originalId, 1],
+        });
+        await database.run({
+          sql: "UPDATE sources SET part_of_source_id = ?, part_index = ? WHERE external_reference = 'split:part-2'",
+          params: [originalId, 2],
+        });
+      },
+    });
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const exported = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported }) });
+
+    const restoredParts = await rowsOf({
+      owner: target,
+      sql: "SELECT part_of_source_id AS parent, part_index AS partIndex FROM sources WHERE external_reference LIKE 'split:part-%' ORDER BY part_index",
+    });
+    const [restoredOriginal] = await rowsOf({ owner: target, sql: "SELECT id FROM sources WHERE external_reference = 'split:whole'" });
+    expect(restoredParts).toEqual([
+      { parent: restoredOriginal?.id, partIndex: 1 },
+      { parent: restoredOriginal?.id, partIndex: 2 },
+    ]);
   });
 
   it('restores rendered media and its renditions without rendering or extracting them again', async () => {

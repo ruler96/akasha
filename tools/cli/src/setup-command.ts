@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { CLAUDE_PROGRAM, ClaudeCommand, DEFAULT_URL, MARKETPLACE_NAME, MARKETPLACE_SOURCE, PLUGIN_NAME } from './auth-constants';
+import { CommandOutcomeKind, completedOf } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
 import { Command, SETUP_USAGE } from './constants';
 import type { Keychain } from './keychain';
@@ -34,14 +35,17 @@ function pluginInstallArguments(): string[] {
 }
 
 async function runClaude({ runner, args }: { runner: CommandRunner; args: string[] }): Promise<string> {
-  const { status, output } = await runner({ program: CLAUDE_PROGRAM, args, input: null });
+  const { status, output } = completedOf({
+    program: CLAUDE_PROGRAM,
+    outcome: await runner({ program: CLAUDE_PROGRAM, args, input: null }),
+  });
   if (status !== SUCCESS_STATUS) throw new Error(`${CLAUDE_PROGRAM} ${args.join(' ')} failed with status ${status}`);
   return output;
 }
 
 async function isClaudeInstalled({ runner }: { runner: CommandRunner }): Promise<boolean> {
-  const result = await runner({ program: CLAUDE_PROGRAM, args: [ClaudeCommand.Version], input: null }).catch(() => null);
-  return result !== null && result.status === SUCCESS_STATUS;
+  const outcome = await runner({ program: CLAUDE_PROGRAM, args: [ClaudeCommand.Version], input: null }).catch(() => null);
+  return outcome !== null && outcome.kind === CommandOutcomeKind.Completed && outcome.status === SUCCESS_STATUS;
 }
 
 export async function installPlugin({
@@ -94,7 +98,7 @@ export async function runSetup({
   await installPlugin({ runner, marketplace, isInteractive, announce });
   const origin = originOfAddress({ address: url });
   const isSignedIn = hasEnvironmentToken({ environment }) || (await keychain.read({ host: new URL(origin).host })) !== null;
-  if (!isSignedIn) await runLogin({ url, keychain, fetcher, openBrowser, announce });
+  if (!isSignedIn) await runLogin({ url, lock, keychain, fetcher, openBrowser, announce });
   const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }

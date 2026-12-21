@@ -13,7 +13,7 @@ type Part = { partNumber: number; etag: string };
 const MINIMUM_PART_BYTES = 5 * 1024 * 1024;
 const TAIL_BYTES = 1234;
 const VIDEO = 'video/mp4';
-const STATUS = { ok: 200, badRequest: 400, forbidden: 403, notFound: 404, tooLarge: 413, mismatch: 422 };
+const STATUS = { ok: 200, badRequest: 400, forbidden: 403, notFound: 404, tooLarge: 413, mismatch: 422, unavailable: 503 };
 
 function bytesOf({ length, seed }: { length: number; seed: number }): Uint8Array<ArrayBuffer> {
   return new Uint8Array(length).map((_, index) => (index * 31 + seed) % 251);
@@ -144,6 +144,17 @@ describe('multipart media upload', () => {
     const completed = await complete({ token, uploadId, parts, sha256: WRONG_SHA256 });
     expect(completed.status).toBe(STATUS.mismatch);
     expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: WRONG_SHA256 }))).toBeNull();
+    expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
+  });
+
+  it('answers 503 and registers nothing when the verified copy cannot be written', async () => {
+    const token = await tokenOf({});
+    const uploadId = await createdUploadId({ token });
+    const parts = await uploadBothParts({ token, uploadId });
+    const failingPut = vi.spyOn(env.MEDIA, 'put').mockRejectedValueOnce(new Error('put: connection reset'));
+    const completed = await complete({ token, uploadId, parts });
+    failingPut.mockRestore();
+    expect(completed.status).toBe(STATUS.unavailable);
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
   });
 

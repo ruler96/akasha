@@ -17,6 +17,7 @@ import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
+import type { SessionLock } from './session-lock';
 
 export enum ImportSourceKind {
   Plan = 'plan',
@@ -335,6 +336,7 @@ export async function runImport({
   limits,
   preparer,
   progress,
+  lock,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -346,10 +348,11 @@ export async function runImport({
   limits?: MediaLimits;
   preparer: MediaPreparer;
   progress: ProgressReporter;
+  lock: SessionLock;
 }): Promise<ImportReport> {
   const { state, batches, files, report } = plan;
   const boxesOutcome = await ensureBoxes({ session, fetcher, definitions: boxes });
-  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress });
+  const uploaded = await uploadFiles({ session, fetcher, files, state, statePath, limits, progress, lock });
   const outcome = await batches.reduce<Promise<{ state: ImportState; totals: Totals }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -360,14 +363,14 @@ export async function runImport({
         duplicates: [...current.state.duplicates, ...duplicates.map((prepared) => completionKey(prepared))],
         moves: [...current.state.moves, ...totals.moved],
       };
-      await saveState({ path: statePath, state: next });
+      await saveState({ lock, path: statePath, state: next });
       progress.update({ phase: SEND_BATCHES_PHASE, unit: ProgressUnit.Batches, done: index + 1, total: batches.length, alreadyDone: 0 });
       return { state: next, totals: addTotals({ first: current.totals, second: totals }) };
     },
     Promise.resolve({ state: uploaded, totals: NO_TOTALS }),
   );
   const works = attachWorksOf({ preparation, state: outcome.state });
-  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer, progress });
+  const attachment = await attachRenditions({ session, fetcher, works, state: outcome.state, statePath, limits, preparer, progress, lock });
   return {
     ...report,
     ...outcome.totals,

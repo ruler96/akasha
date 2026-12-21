@@ -77,6 +77,12 @@ describe('decision record index', () => {
     expect([...rows.map((row) => row.number)].sort()).toEqual([...numbers].sort());
   });
 
+  it('has one record file and one index row per number', () => {
+    const numbers = decisionRecordNumbersOf({ directory: join(REPOSITORY_ROOT, DECISION_RECORDS_DIRECTORY) });
+    expect(new Set(numbers).size).toEqual(numbers.length);
+    expect(new Set(rows.map((row) => row.number)).size).toEqual(rows.length);
+  });
+
   it('states for each record the status its file states', () => {
     const mismatched = rows.flatMap(({ number, statusKind }) => {
       const name = recordFiles.find((candidate) => candidate.startsWith(`${number}-`));

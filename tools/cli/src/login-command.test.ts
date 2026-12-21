@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
+import { createTemporaryLock } from './fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { originOfAddress } from './oauth-client';
+import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -24,7 +26,14 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     const { opened, openBrowser } = browserThat({ server });
     const lines: string[] = [];
-    await runLogin({ url: ORIGIN, keychain, fetcher: server.fetcher, openBrowser, announce: (line) => lines.push(line) });
+    await runLogin({
+      lock: await createTemporaryLock(),
+      url: ORIGIN,
+      keychain,
+      fetcher: server.fetcher,
+      openBrowser,
+      announce: (line) => lines.push(line),
+    });
     const [registration] = server.registrations;
     expect(registration?.client_name).toBe('akasha CLI');
     expect(registration?.token_endpoint_auth_method).toBe('none');
@@ -44,7 +53,14 @@ describe('login', () => {
     const server = createFakeAuthServer();
     const keychain = createFakeKeychain();
     const { opened, openBrowser } = browserThat({ server });
-    await runLogin({ url: `${ORIGIN}/mcp`, keychain, fetcher: server.fetcher, openBrowser, announce: () => undefined });
+    await runLogin({
+      lock: await createTemporaryLock(),
+      url: `${ORIGIN}/mcp`,
+      keychain,
+      fetcher: server.fetcher,
+      openBrowser,
+      announce: () => undefined,
+    });
     expect(new URL(opened[0] === undefined ? '' : opened[0]).origin).toBe(ORIGIN);
     expect(keychain.items.get(HOST)).toMatchObject({ url: ORIGIN });
   });
@@ -53,6 +69,7 @@ describe('login', () => {
     const server = createFakeAuthServer();
     const keychain = createFakeKeychain();
     await runLogin({
+      lock: await createTemporaryLock(),
       url: ORIGIN,
       keychain,
       fetcher: server.fetcher,
@@ -68,6 +85,7 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     await expect(
       runLogin({
+        lock: await createTemporaryLock(),
         url: ORIGIN,
         keychain,
         fetcher: server.fetcher,
@@ -83,9 +101,16 @@ describe('login', () => {
     const server = createFakeAuthServer();
     const { opened, openBrowser } = browserThat({ server });
     const keychain = { ...createFakeKeychain(), isAvailable: false };
-    await expect(runLogin({ url: ORIGIN, keychain, fetcher: server.fetcher, openBrowser, announce: () => undefined })).rejects.toThrow(
-      'AKASHA_TOKEN',
-    );
+    await expect(
+      runLogin({
+        lock: await createTemporaryLock(),
+        url: ORIGIN,
+        keychain,
+        fetcher: server.fetcher,
+        openBrowser,
+        announce: () => undefined,
+      }),
+    ).rejects.toThrow('AKASHA_TOKEN');
     expect(opened).toEqual([]);
     expect(server.requests).toEqual([]);
   });
@@ -110,5 +135,48 @@ describe('logout', () => {
     await runLogout({ url: ORIGIN, keychain, announce: () => undefined });
     expect(keychain.items.size).toBe(0);
     expect(keychain.events).toEqual(['remove', 'remove']);
+  });
+});
+
+describe('login under the session lock', () => {
+  it('writes the refresh token while holding the session lock', async () => {
+    const server = createFakeAuthServer();
+    const events: string[] = [];
+    const keychain = createFakeKeychain();
+    const write = keychain.write;
+    keychain.write = async (target) => {
+      events.push('write');
+      return write(target);
+    };
+    const lock: SessionLock = {
+      run: async (work) => {
+        events.push('lock');
+        const result = await work({ waitedMilliseconds: 0, isTakenOver: false });
+        events.push('unlock');
+        return result;
+      },
+    };
+    const { openBrowser } = browserThat({ server });
+    await runLogin({ lock, url: ORIGIN, keychain, fetcher: server.fetcher, openBrowser, announce: () => undefined });
+    expect(events).toEqual(['lock', 'write', 'unlock']);
+  });
+
+  it('reports a browser that cannot open without leaving a sign-in wait unhandled', async () => {
+    const server = createFakeAuthServer();
+    const openBrowser = async (): Promise<void> => {
+      throw new Error('spawn open ENOENT');
+    };
+    await expect(
+      runLogin({
+        lock: await createTemporaryLock(),
+        url: ORIGIN,
+        keychain: createFakeKeychain(),
+        fetcher: server.fetcher,
+        openBrowser,
+        announce: () => undefined,
+        timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
+      }),
+    ).rejects.toThrow('spawn open ENOENT');
+    await new Promise((resolve) => setTimeout(resolve, SHORT_TIMEOUT_MILLISECONDS * 2));
   });
 });

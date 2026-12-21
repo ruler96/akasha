@@ -3,7 +3,7 @@ import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { MediaPreparer, MediaTiler, PreparationInput } from '@akasha/media-preparer';
+import { MediaMime, type MediaPreparer, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -23,7 +23,7 @@ import {
 
 type Rendition = { name: string; mime: string; size: number; path: string };
 
-type StartRequest = { mime: string; size: number };
+type StartRequest = { mime: string; size: number; extractText: boolean };
 
 type TilesRequest = { mime: string; size: number; bandCount: number };
 
@@ -60,14 +60,20 @@ async function readJson({ request, maxBytes }: { request: IncomingMessage; maxBy
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-function isStartRequest(value: unknown): value is StartRequest {
+function isSizedRequest(value: unknown): value is { mime: string; size: number } {
   if (typeof value !== 'object' || value === null) return false;
   const { mime, size } = value as Record<string, unknown>;
   return typeof mime === 'string' && typeof size === 'number' && Number.isInteger(size) && size >= 0;
 }
 
+function isStartRequest(value: unknown): value is StartRequest {
+  if (!isSizedRequest(value)) return false;
+  const { extractText } = value as Record<string, unknown>;
+  return typeof extractText === 'boolean';
+}
+
 function isTilesRequest(value: unknown): value is TilesRequest {
-  if (!isStartRequest(value)) return false;
+  if (!isSizedRequest(value)) return false;
   const { bandCount } = value as Record<string, unknown>;
   return typeof bandCount === 'number' && Number.isInteger(bandCount) && bandCount > 0 && bandCount <= TILES_MAX_BAND_COUNT;
 }
@@ -115,13 +121,14 @@ export function createMediaService({
     return sendJson({ response, status: HttpStatus.Ok, body: { receivedBytes: state.receivedBytes } });
   }
 
-  async function prepare({ mime, size, generation }: { mime: string; size: number; generation: number }): Promise<void> {
+  async function prepare({ mime, size, extractText, generation }: StartRequest & { generation: number }): Promise<void> {
     try {
       await mkdir(renditionsDirectory, { recursive: true });
-      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory };
+      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText };
       const produced = await preparer(input);
       const renditions = await renditionsOf({ produced });
-      const note = await renderNoteOf(input);
+      const isTextLayer = produced.some((rendition) => rendition.mime === MediaMime.Text);
+      const note = isTextLayer ? null : await renderNoteOf(input);
       if (generation !== state.generation) return;
       state.renditions = renditions;
       state.note = note;
@@ -177,7 +184,7 @@ export function createMediaService({
     const isStartable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
     if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
-    void prepare({ mime: body.mime, size: body.size, generation: state.generation });
+    void prepare({ mime: body.mime, size: body.size, extractText: body.extractText, generation: state.generation });
     return sendJson({ response, status: HttpStatus.Accepted, body: { status: PreparationStatus.Running } });
   }
 
