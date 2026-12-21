@@ -1,6 +1,7 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
+import { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 import { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 import { MEDIA_SPLIT_SCHEMA_SQL } from './media-split-schema';
 import { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
@@ -29,4 +30,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   SOURCES_INDEX_SCHEMA_SQL,
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
   MEDIA_SPLIT_SCHEMA_SQL,
+  HANDOFFS_SCHEMA_SQL,
 ];

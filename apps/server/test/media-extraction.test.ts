@@ -1,5 +1,6 @@
 import {
   backoffMillisecondsOf,
+  KeyRejectedVerificationError,
   RejectedVerificationError,
   TransientVerificationError,
   IMPORT_BATCH_MAX_ITEMS,
@@ -340,6 +341,16 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 3 });
   });
 
+  it('retries a job whose object read fails in storage instead of failing it', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print lido') });
+    const sourceId = await importWithMedia({ token, externalReference: 'read-failure', media: [sha] });
+    const failingRead = vi.spyOn(env.MEDIA, 'get').mockRejectedValueOnce(new Error('get: connection reset'));
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    failingRead.mockRestore();
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1 });
+  });
+
   it('reschedules a daily allocation error for the next UTC midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print diario') });
@@ -667,7 +678,7 @@ describe('Jev on extracted text', () => {
     await requestVerification({ owner, sourceId });
     await makeDueNow({ owner, sourceId });
     const rejectingVerify: MediaVerifier = async () => {
-      throw new RejectedVerificationError(JEV_REJECTED_REASON);
+      throw new RejectedVerificationError(JEV_KEY_REJECTED_REASON);
     };
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify: rejectingVerify, port: null }),
@@ -1344,7 +1355,8 @@ const JEV_TRANSIENT_REASON = 'TypeSafe answered Jev with status 429';
 function isWellFormedOf(text: string): boolean {
   return new TextDecoder().decode(new TextEncoder().encode(text)) === text;
 }
-const JEV_REJECTED_REASON = 'TypeSafe rejected the TYPESAFE_API_KEY with status 401';
+const JEV_KEY_REJECTED_REASON = 'TypeSafe rejected the TYPESAFE_API_KEY with status 401';
+const JEV_REFUSED_REASON = 'TypeSafe refused the Jev request with status 400';
 const SPLIT_LINE_COUNT = 600;
 const SPLIT_LINE = 'linha de teste para dividir o texto grande '.repeat(25);
 const LARGE_LINE_COUNT = 30_000;
@@ -1564,17 +1576,44 @@ describe('splitting oversized text into linked parts', () => {
     expect(await partsOfSourceOf({ owner, sourceId })).toHaveLength(partsOfTextOf({ text }).length);
   });
 
-  it('fails the job at once with the precise reason when Jev rejects the call', async () => {
+  it('fails the job at once with the precise reason when Jev rejects the key', async () => {
     const { owner, token } = await setupOwner();
     const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
-    const sourceId = await importWithMedia({ token, externalReference: 'jev-rejected', media: [sha] });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-key-rejected', media: [sha] });
     const rejectingVerify: MediaVerifier = async () => {
-      throw new RejectedVerificationError(JEV_REJECTED_REASON);
+      throw new KeyRejectedVerificationError(JEV_KEY_REJECTED_REASON);
     };
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Failed, verify: rejectingVerify });
     expect(await partsOfSourceOf({ owner, sourceId })).toEqual([]);
-    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, attempts: 1, lastError: JEV_REJECTED_REASON });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Failed,
+      attempts: 1,
+      lastError: JEV_KEY_REJECTED_REASON,
+    });
+  });
+
+  it('stores a part that Jev refuses as unverified, the same as a non-split item, and finishes the job', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-refused-part', media: [sha] });
+    const verified: string[] = [];
+    const refusingVerify: MediaVerifier = async ({ text: part }) => {
+      const isSecondPart = verified.length === 1;
+      if (isSecondPart) {
+        verified.push(part);
+        throw new RejectedVerificationError(JEV_REFUSED_REASON);
+      }
+      verified.push(part);
+      return CLEAN_DECISION;
+    };
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, verify: refusingVerify });
+    const parts = await partsOfSourceOf({ owner, sourceId });
+    expect(parts).toHaveLength(partsOfTextOf({ text }).length);
+    const verifiedIds = await queryBrain({ owner, sql: 'SELECT source_id AS sourceId FROM source_verification', params: [] });
+    expect(verifiedIds.map(({ sourceId: id }) => id)).not.toContain(parts[1]?.id);
+    expect(verifiedIds).toHaveLength(parts.length - 1);
   });
 
   it('clears the attempts of a split job once a step makes progress', async () => {
@@ -1610,5 +1649,15 @@ describe('splitting oversized text into linked parts', () => {
     });
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending });
+  });
+});
+
+describe('media intake', () => {
+  it('stores the mime type in lower case, so a PDF sent as Application/PDF is still a PDF', async () => {
+    const { owner } = await setupOwner();
+    const sha = await registerMediaMetadata({ owner, mime: 'Application/PDF', size: TEN_MEGABYTES });
+    expect(await queryBrain({ owner, sql: 'SELECT mime FROM media WHERE sha256 = ?', params: [sha] })).toEqual([
+      { mime: 'application/pdf' },
+    ]);
   });
 });

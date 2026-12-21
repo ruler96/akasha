@@ -23,6 +23,7 @@ export enum HttpStatus {
   PayloadTooLarge = 413,
   UnprocessableEntity = 422,
   TooManyRequests = 429,
+  ServiceUnavailable = 503,
 }
 
 export enum HttpHeader {

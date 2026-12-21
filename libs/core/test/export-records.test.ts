@@ -106,6 +106,27 @@ beforeEach(async () => {
       await boxIdBySlug({ database, slug: CAREER_BOX.slug }),
     ],
   });
+  await database.run({
+    sql: 'INSERT INTO handoffs (id, title, goal, current_state, decisions, next_steps, open_questions, source_ids, model, target_hint, domain, sensitivity, box_id, injection_suspected, created_at, closed_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 0, ?, NULL)',
+    params: [
+      'Send the roadmap',
+      'Finish the roadmap',
+      'Draft ready',
+      '[]',
+      '["Send it"]',
+      '[]',
+      '["source-career-Marta Dias"]',
+      'claude-code',
+      CAREER_BOX.domain,
+      CAREER_BOX.sensitivity,
+      await boxIdBySlug({ database, slug: CAREER_BOX.slug }),
+      '2026-12-01T00:00:00.000Z',
+    ],
+  });
+  await database.run({
+    sql: 'INSERT INTO handoff_pickups (id, handoff_id, model, picked_up_at) VALUES (1, 1, ?, ?)',
+    params: ['grok-routine', '2026-12-02T00:00:00.000Z'],
+  });
 });
 
 describe('export pages', () => {

@@ -65,6 +65,16 @@ jobs:
       - uses: ./.github/actions/install
       - run: pnpm -r test
 
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.product == 'true' && github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/install
+      - run: pnpm --filter @akasha/e2e e2e
+
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -96,6 +106,7 @@ jobs:
       - changes
       - checks
       - unit
+      - e2e
       - security
     runs-on: ubuntu-latest
     timeout-minutes: 5

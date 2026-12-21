@@ -7,7 +7,10 @@ import {
   holdMediaJobStatement,
   holdReasonOf,
   intakeStatements,
+  KeyRejectedVerificationError,
   MediaJobStatus,
+  RejectedVerificationError,
+  VERIFIER_UNAVAILABLE_MESSAGE,
   partLinkStatement,
   progressMediaJobStatement,
   saveSplitProgressStatement,
@@ -26,6 +29,7 @@ import {
   textPartTitleOf,
   verifierDivergences,
   type DueMediaJob,
+  type JevDecision,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
@@ -67,6 +71,19 @@ function isHeldReason(reason: string | null): reason is string {
 
 function charactersOf({ parts }: { parts: string[] }): number {
   return parts.reduce((total, part) => total + part.length, 0);
+}
+
+async function partVerificationOf({ verify, text }: { verify: MediaVerifier; text: string }): Promise<{ decision: JevDecision | null }> {
+  try {
+    const decision = await verify({ text });
+    if (decision === null) throw new Error(MEDIA_VERIFIER_NOT_CONFIGURED_REASON);
+    return { decision };
+  } catch (error) {
+    const isStoredUnverified = error instanceof RejectedVerificationError && !(error instanceof KeyRejectedVerificationError);
+    if (!isStoredUnverified) throw error;
+    console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.message);
+    return { decision: null };
+  }
 }
 
 function nextAttemptAtOf(): string {
@@ -136,8 +153,7 @@ export async function runTextSplitStep({
       const isStoredDuplicate =
         (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
       if (isStoredDuplicate) return { duplicates: previous.duplicates + 1 };
-      const decision = await verify({ text: part });
-      if (decision === null) throw new Error(MEDIA_VERIFIER_NOT_CONFIGURED_REASON);
+      const { decision } = await partVerificationOf({ verify, text: part });
       const partIndex = progress.partsDone + index + 1;
       const partId = crypto.randomUUID();
       const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
@@ -146,7 +162,7 @@ export async function runTextSplitStep({
       const divergences = [
         ...new Set([
           ...(isRaised ? [Divergence.HigherSensitivity] : []),
-          ...verifierDivergences({ decision, domain: original.domain, sensitivity: original.sensitivity }),
+          ...(decision === null ? [] : verifierDivergences({ decision, domain: original.domain, sensitivity: original.sensitivity })),
         ]),
       ];
       await database.transaction([
@@ -163,13 +179,13 @@ export async function runTextSplitStep({
           occurredAt: parent.occurredAt,
           url: parent.url,
           intakeModel: parent.intakeModel,
-          injectionSuspected: assessment.injectionSuspected || decision.injection,
+          injectionSuspected: assessment.injectionSuspected || (decision !== null && decision.injection),
           divergences,
           originalDate: parent.originalDate,
           externalReference: null,
         }),
         partLinkStatement({ partId, parentId: job.sourceId, partIndex }),
-        sourceVerifiedStatement({ sourceId: partId, at }),
+        ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId: partId, at })]),
       ]);
       return previous;
     },

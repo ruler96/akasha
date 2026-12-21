@@ -7,15 +7,14 @@ import {
   deleteDirectoryRows,
   deleteOauthState,
   deleteOwnerRow,
-  deleteStoredObjects,
   destroyPreparationsOf,
   eraseBrain,
   finishOwnerDeletionAudit,
   oauthKeysOf,
   startOwnerDeletionAudit,
-  storedKeysOf,
   type OwnerDirectoryCounts,
 } from './owner-deletion-stores';
+import { r2MediaBlobStoreOf } from './media-blob-store';
 import { nowInstant } from './time';
 
 const NOTHING_LEFT = 0;
@@ -39,17 +38,17 @@ export function refusalOf({ owner, confirmation }: { owner: OwnerRecord | null; 
 }
 
 export async function countOwnerData({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<OwnerDeletionCounts> {
-  const [brainSources, mediaSha256s, storedKeys, oauthKeys, directoryCounts] = await Promise.all([
+  const [brainSources, mediaSha256s, storedObjects, oauthKeys, directoryCounts] = await Promise.all([
     brainSourceCountOf({ env, ownerId }),
     brainMediaSha256sOf({ env, ownerId }),
-    storedKeysOf({ bucket: env.MEDIA, ownerId }),
+    r2MediaBlobStoreOf({ env, ownerId }).count(),
     oauthKeysOf({ oauthNamespace: env.OAUTH_KV, ownerId }),
     countOwnerDirectoryRows({ directory: env.DIRECTORY, ownerId }),
   ]);
   return {
     brainSources,
     mediaPreparations: mediaSha256s.length,
-    storedObjects: storedKeys.length,
+    storedObjects,
     oauthKeys: oauthKeys.length,
     ...directoryCounts,
   };
@@ -108,7 +107,7 @@ export async function deleteOwner({
   const mediaSha256s = await brainMediaSha256sOf({ env, ownerId });
   await destroyPreparationsOf({ namespace: env.MEDIA_PREPARER, ownerId, sha256s: mediaSha256s });
   await eraseBrain({ env, ownerId });
-  await deleteStoredObjects({ bucket: env.MEDIA, ownerId });
+  await r2MediaBlobStoreOf({ env, ownerId }).deleteAll();
   await deleteDirectoryRows({ directory: env.DIRECTORY, ownerId });
   await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId });
   await assertBrainErased({ env, ownerId });

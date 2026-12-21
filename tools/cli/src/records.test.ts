@@ -129,6 +129,32 @@ const minimalRecordOf: Record<ExportRecordKind, Record<string, unknown>> = {
     originalSha256: SHA256,
     renditionSha256: RENDITION_SHA256,
   },
+  [ExportRecordKind.Handoff]: {
+    record: ExportRecordKind.Handoff,
+    id: 1,
+    title: 'Migrate the invoice script',
+    goal: 'Move the invoice generator to the new template engine',
+    currentState: 'The parser is done',
+    decisions: '["Keep the CSV layout"]',
+    nextSteps: '["Port the renderer"]',
+    openQuestions: '[]',
+    sourceIds: '[]',
+    model: 'claude-code',
+    targetHint: null,
+    domain: 'work',
+    sensitivity: 'personal',
+    boxId: 1,
+    injectionSuspected: 0,
+    createdAt: TIMESTAMP,
+    closedAt: null,
+  },
+  [ExportRecordKind.HandoffPickup]: {
+    record: ExportRecordKind.HandoffPickup,
+    id: 1,
+    handoffId: 1,
+    model: 'grok-routine',
+    pickedUpAt: TIMESTAMP,
+  },
 };
 
 describe('exportRecordSchema', () => {

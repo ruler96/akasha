@@ -1,9 +1,15 @@
-import { MEDIA_MULTIPART_MAX_BYTES, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, MEDIA_SHA256_PATTERN } from '@akasha/core';
+import {
+  MediaBlobOutcomeKind,
+  MEDIA_MULTIPART_MAX_BYTES,
+  MEDIA_MULTIPART_MAX_PARTS,
+  MEDIA_PART_MAX_BYTES,
+  MEDIA_SHA256_PATTERN,
+} from '@akasha/core';
 import { z } from 'zod';
 import type { OpenBrain } from './brain-routing';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_UPLOAD_ID_MAX_LENGTH, MEDIA_UPLOADS_SEGMENT } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
-import { mediaKeyOf, stagingKeyOf } from './media-key';
+import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 
@@ -30,6 +36,7 @@ const PART_TOO_LARGE_TEXT = 'Part is too large';
 const TOO_LARGE_TEXT = 'Media is too large';
 const MISMATCH_TEXT = 'Media does not match its sha256';
 const CORRUPT_MEDIA_MESSAGE = 'Stored media without content type';
+const STORAGE_UNAVAILABLE_TEXT = 'Media storage is unavailable';
 
 const completeBodySchema = z.object({
   parts: z
@@ -100,8 +107,8 @@ async function createUpload({
   const mime = request.headers.get(HttpHeader.ContentType);
   const isMime = mime !== null && mime.length <= MEDIA_MIME_MAX_LENGTH && MEDIA_MIME_PATTERN.test(mime);
   if (!isMime) return textResponse({ text: INVALID_TYPE_TEXT, status: HttpStatus.BadRequest });
-  const upload = await env.MEDIA.createMultipartUpload(stagingKeyOf({ ownerId, sha256 }), { httpMetadata: { contentType: mime } });
-  return jsonResponse({ body: { uploadId: upload.uploadId }, status: HttpStatus.Ok });
+  const uploadId = await r2MediaBlobStoreOf({ env, ownerId }).startUpload({ sha256, mime });
+  return jsonResponse({ body: { uploadId }, status: HttpStatus.Ok });
 }
 
 async function putPart({
@@ -121,9 +128,7 @@ async function putPart({
   const size = declaredPartSizeOf({ request });
   if (size instanceof Response) return size;
   const body = request.body.pipeThrough(new FixedLengthStream(size));
-  const part = await env.MEDIA.resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
-    .uploadPart(partNumber, body)
-    .catch(() => null);
+  const part = await r2MediaBlobStoreOf({ env, ownerId }).uploadPart({ sha256, uploadId, partNumber, body });
   if (part === null) return uploadNotFound();
   return jsonResponse({ body: { partNumber: part.partNumber, etag: part.etag }, status: HttpStatus.Ok });
 }
@@ -146,39 +151,33 @@ async function completeUpload({
   const body = await readJsonBody({ request, schema: completeBodySchema });
   if (uploadId === null) return uploadNotFound();
   if (body === null) return textResponse({ text: INVALID_PARTS_TEXT, status: HttpStatus.BadRequest });
-  const stagingKey = stagingKeyOf({ ownerId, sha256 });
-  const assembled = await env.MEDIA.resumeMultipartUpload(stagingKey, uploadId)
-    .complete(body.parts)
-    .catch(() => null);
-  if (assembled === null) return uploadNotFound();
-  const stored = await env.MEDIA.get(stagingKey);
+  const blobs = r2MediaBlobStoreOf({ env, ownerId });
+  const isAssembled = await blobs.completeUpload({ sha256, uploadId, parts: body.parts });
+  if (!isAssembled) return uploadNotFound();
+  const stored = await blobs.openStaged({ sha256 });
   if (stored === null) return uploadNotFound();
-  const contentType = stored.httpMetadata?.contentType;
-  if (contentType === undefined) {
-    await env.MEDIA.delete(stagingKey);
+  if (stored.mime === null) {
+    await blobs.deleteStaged({ sha256 });
     throw new Error(CORRUPT_MEDIA_MESSAGE);
   }
   if (stored.size > MEDIA_MULTIPART_MAX_BYTES) {
-    await env.MEDIA.delete(stagingKey);
+    await blobs.deleteStaged({ sha256 });
     return textResponse({ text: TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   }
-  const copied = await env.MEDIA.put(mediaKeyOf({ ownerId, sha256 }), stored.body, { sha256, httpMetadata: { contentType } }).catch(
-    () => null,
-  );
-  await env.MEDIA.delete(stagingKey);
-  if (copied === null) return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
-  await brain.registerMedia({ sha256, mime: contentType, size: stored.size });
-  return jsonResponse({ body: { sha256, size: stored.size }, status: HttpStatus.Ok });
+  const outcome = await blobs.write({ sha256, mime: stored.mime, body: stored.body });
+  await blobs.deleteStaged({ sha256 });
+  if (outcome.kind === MediaBlobOutcomeKind.Mismatch) return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
+  if (outcome.kind === MediaBlobOutcomeKind.Failed)
+    return textResponse({ text: STORAGE_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
+  await brain.registerMedia({ sha256, mime: stored.mime, size: outcome.size });
+  return jsonResponse({ body: { sha256, size: outcome.size }, status: HttpStatus.Ok });
 }
 
 async function abortUpload({ env, ownerId, route }: { env: Cloudflare.Env; ownerId: string; route: UploadRoute }): Promise<Response> {
   const { sha256, uploadId } = route;
   if (uploadId === null) return uploadNotFound();
-  const aborted = await env.MEDIA.resumeMultipartUpload(stagingKeyOf({ ownerId, sha256 }), uploadId)
-    .abort()
-    .then(() => true)
-    .catch(() => false);
-  if (!aborted) return uploadNotFound();
+  const isAborted = await r2MediaBlobStoreOf({ env, ownerId }).abortUpload({ sha256, uploadId });
+  if (!isAborted) return uploadNotFound();
   return jsonResponse({ body: { aborted: true }, status: HttpStatus.Ok });
 }
 

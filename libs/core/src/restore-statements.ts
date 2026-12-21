@@ -23,6 +23,8 @@ const RESTORE_ORDER = [
   ExportRecordKind.MediaJob,
   ExportRecordKind.MediaPreparation,
   ExportRecordKind.MediaRendition,
+  ExportRecordKind.Handoff,
+  ExportRecordKind.HandoffPickup,
 ];
 const MAPPED_ID_SQL = '(SELECT new_id FROM restore_map WHERE kind = ? AND old_id = ?)';
 const MAP_ID_FROM_LAST_INSERT_SQL = 'INSERT INTO restore_map (kind, old_id, new_id) VALUES (?, ?, last_insert_rowid())';
@@ -34,6 +36,7 @@ const MAPPED_KINDS = [
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
   ExportRecordKind.Commitment,
+  ExportRecordKind.Handoff,
 ];
 
 function isReference(value: ColumnValue): value is RestoreReference {
@@ -283,6 +286,47 @@ function commitmentStatements({ record }: { record: Extract<RestoreRecord, { rec
   ];
 }
 
+function handoffStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Handoff }> }): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'handoffs',
+      values: {
+        title: record.title,
+        goal: record.goal,
+        current_state: record.currentState,
+        decisions: record.decisions,
+        next_steps: record.nextSteps,
+        open_questions: record.openQuestions,
+        source_ids: record.sourceIds,
+        model: record.model,
+        target_hint: record.targetHint,
+        injection_suspected: record.injectionSuspected,
+        created_at: record.createdAt,
+        closed_at: record.closedAt,
+        ...scopeOf({ record }),
+      },
+    }),
+    mapStatement({ kind: ExportRecordKind.Handoff, oldId: record.id }),
+  ];
+}
+
+function handoffPickupStatements({
+  record,
+}: {
+  record: Extract<RestoreRecord, { record: ExportRecordKind.HandoffPickup }>;
+}): SqlStatement[] {
+  return [
+    insertStatement({
+      table: 'handoff_pickups',
+      values: {
+        handoff_id: reference({ kind: ExportRecordKind.Handoff, oldId: record.handoffId }),
+        model: record.model,
+        picked_up_at: record.pickedUpAt,
+      },
+    }),
+  ];
+}
+
 function restoredMediaStatements({
   record,
   at,
@@ -364,6 +408,8 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.MediaJob) return mediaJobStatements({ record });
   if (record.record === ExportRecordKind.MediaPreparation) return mediaPreparationStatements({ record });
   if (record.record === ExportRecordKind.MediaRendition) return mediaRenditionStatements({ record });
+  if (record.record === ExportRecordKind.Handoff) return handoffStatements({ record });
+  if (record.record === ExportRecordKind.HandoffPickup) return handoffPickupStatements({ record });
   return restoredMediaStatements({ record, at });
 }
 
@@ -389,6 +435,7 @@ function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[]
   )
     return [];
   if (record.record === ExportRecordKind.IdentityLink) return entityReferences({ ids: [record.entityAId, record.entityBId] });
+  if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
   const box = boxReferenceOf({ record });
   if (record.record === ExportRecordKind.Evidence) return [box, ...entityReferences({ ids: [record.entityId] })];
   if (record.record === ExportRecordKind.Alias) return [box, ...entityReferences({ ids: [record.entityId] })];
