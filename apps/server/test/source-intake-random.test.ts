@@ -2,6 +2,7 @@ import { AgentRole, createSourceVectorCache, JevLanguage, MediaType, Sensitivity
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
+import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import { withBrain } from './brain';
 import { primaryOwner } from './owners';
@@ -24,6 +25,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: { 
     preparesMedia: false,
     embedder: { model: INTAKE_MODEL, embed: ({ texts }) => Promise.resolve(texts.map(() => [1])) },
     vectorCache: createSourceVectorCache(),
+    pause: systemPause,
     scheduleSourceVectors: () => Promise.resolve(),
     random,
   };
