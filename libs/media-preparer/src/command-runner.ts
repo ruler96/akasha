@@ -3,8 +3,15 @@ import {
   COMMAND_ERROR_OUTPUT_MAX_BYTES,
   COMMAND_KILL_GRACE_MILLISECONDS,
   COMMAND_OUTPUT_MAX_BYTES,
+  COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX,
+  COMMAND_TIMED_OUT_REASON,
   COMMAND_TIMEOUT_MILLISECONDS,
 } from './constants';
+
+export enum CommandSignal {
+  Terminate = 'SIGTERM',
+  Kill = 'SIGKILL',
+}
 
 export enum CommandOutcomeKind {
   Completed = 'completed',
@@ -23,8 +30,8 @@ export type CommandOutcome = CommandResult | CommandStop;
 export type CommandRunner = (invocation: { program: string; args: string[]; input: string | null }) => Promise<CommandOutcome>;
 
 export function stoppedReasonOf({ outcome }: { outcome: CommandStop }): string {
-  if (outcome.kind === CommandOutcomeKind.TimedOut) return 'timed out';
-  if (outcome.kind === CommandOutcomeKind.Killed) return `was stopped by ${outcome.signal}`;
+  if (outcome.kind === CommandOutcomeKind.TimedOut) return COMMAND_TIMED_OUT_REASON;
+  if (outcome.kind === CommandOutcomeKind.Killed) return `${COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX} ${outcome.signal}`;
   return `printed more than ${COMMAND_OUTPUT_MAX_BYTES} bytes`;
 }
 
@@ -42,11 +49,16 @@ export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: 
       let errorTail = Buffer.alloc(0);
       let stoppedBy: CommandOutcome | null = null;
       let killTimer: NodeJS.Timeout | null = null;
-      const stopWith = ({ outcome }: { outcome: CommandOutcome }) => {
+      const stopWith = ({ outcome }: { outcome: CommandStop }) => {
         if (stoppedBy !== null) return;
         stoppedBy = outcome;
-        child.kill('SIGTERM');
-        killTimer = setTimeout(() => child.kill('SIGKILL'), COMMAND_KILL_GRACE_MILLISECONDS);
+        child.kill(CommandSignal.Terminate);
+        killTimer = setTimeout(() => {
+          child.kill(CommandSignal.Kill);
+          child.stdout.destroy();
+          child.stderr.destroy();
+          resolve(outcome);
+        }, COMMAND_KILL_GRACE_MILLISECONDS);
       };
       const timeoutTimer = setTimeout(() => stopWith({ outcome: { kind: CommandOutcomeKind.TimedOut } }), timeoutMilliseconds);
       const clearTimers = () => {
@@ -76,7 +88,11 @@ export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: 
           errorOutput: errorTail.toString('utf8'),
         });
       });
-      child.stdin.on('error', reject);
+      child.stdin.on('error', (error) => {
+        if (stoppedBy !== null) return;
+        clearTimers();
+        reject(error);
+      });
       child.stdin.end(input === null ? undefined : input);
     });
 }
