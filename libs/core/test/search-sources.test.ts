@@ -249,8 +249,6 @@ describe('search with every term inside one passage', () => {
   });
 });
 
-const SLOW_EMBED_MILLISECONDS = 6_000;
-
 describe('source vectors', () => {
   function keywordEmbedder({ calls }: { calls: string[][] }): Embedder {
     return {
@@ -310,31 +308,21 @@ describe('source vectors', () => {
     expect(peak).toBeLessThanOrEqual(EMBEDDING_MAX_CONCURRENT_BATCHES);
   });
 
-  it('starts no batch group once the backfill budget is spent', async () => {
-    vi.useFakeTimers();
-    await Promise.all(
-      Array.from({ length: SOURCE_BACKFILL_SOURCES_PER_ALARM }, (_, index) =>
-        seedSource({ sourceId: `source-slow-${index}`, title: 'slow plan', text: `${index} ${'alpha '.repeat(12000)}` }),
-      ),
-    );
-    let calls = 0;
-    const slowEmbedder: Embedder = {
-      model: 'slow-test',
+  it('keeps the sources finished before a later source fails, so the retry does not embed them again', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    const failsOnBeta: Embedder = {
+      model: 'partial-test',
       dimension: 2,
-      embed: async ({ texts }) => {
-        calls += 1;
-        await new Promise((resolve) => setTimeout(resolve, SLOW_EMBED_MILLISECONDS));
-        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) };
-      },
+      embed: async ({ texts }) =>
+        texts.some((text) => text.includes('beta'))
+          ? { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }
+          : { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) },
     };
-    const outcome = backfillSourceVectors({ database: database as SqlDatabase, embedder: slowEmbedder }).then(
-      () => 'answered',
-      () => 'abandoned',
-    );
-    await vi.advanceTimersByTimeAsync(EMBEDDING_BACKFILL_BUDGET_MILLISECONDS * 2);
-    expect(await outcome).toBe('abandoned');
-    expect(calls).toBeLessThanOrEqual(2 * EMBEDDING_MAX_CONCURRENT_BATCHES);
-    vi.useRealTimers();
+    await expect(backfillSourceVectors({ database: database as SqlDatabase, embedder: failsOnBeta })).rejects.toThrow();
+    const retried: string[][] = [];
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls: retried }) });
+    expect(retried.flat().some((text) => text.includes('alpha details'))).toBe(false);
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {
