@@ -1,6 +1,6 @@
 import type { GrantScope } from './boxes';
 import {
-  EMBEDDING_BACKFILL_BUDGET_MS,
+  EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
   EMBEDDING_BATCH_SIZE,
   QUERY_DIACRITICS_PATTERN,
   QUERY_SEPARATOR_PATTERN,
@@ -11,7 +11,7 @@ import {
   VECTOR_LEG_TIME_BUDGET_MS,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
-import { withinBudget } from './deadline';
+import { withDeadline } from './deadline';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
@@ -340,14 +340,14 @@ export async function hasUnembeddedSources({ database }: { database: SqlDatabase
 export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {
   const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
   const chunks = (await Promise.all(sources.map((source) => chunksOf({ database, source })))).flat();
-  const embeddedBatches = await withinBudget({
+  const embeddedBatches = await withDeadline({
     work: Promise.all(
       batchesOf({ chunks }).map(async (batch) => {
         const vectors = await embedder.embed({ texts: batch.map(({ text }) => text) });
         return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors, index }) }));
       }),
     ),
-    budgetMilliseconds: EMBEDDING_BACKFILL_BUDGET_MS,
+    budgetMilliseconds: EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
   });
   await database.transaction(
     embeddedBatches.flat().map(({ chunk, vector }) => insertChunkStatement({ chunk, model: embedder.model, vector })),

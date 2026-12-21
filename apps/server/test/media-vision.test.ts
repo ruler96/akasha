@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ExtractionOutcome, MediaKind, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
-import { MEDIA_PROVIDER_BUDGET_MS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import { MEDIA_PROVIDER_BUDGET_MILLISECONDS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
 
@@ -141,7 +141,7 @@ describe('workers ai provider calls are bounded', () => {
       () => 'answered',
       () => 'abandoned',
     );
-    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MS);
+    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MILLISECONDS);
     return outcome;
   }
 
@@ -158,7 +158,7 @@ describe('workers ai provider calls are bounded', () => {
       () => undefined,
       (error: unknown) => error,
     );
-    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MS);
+    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MILLISECONDS);
     expect(await rejection).toBeInstanceOf(TransientExtractionError);
     vi.useRealTimers();
   });
