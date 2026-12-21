@@ -27,6 +27,10 @@ Provider failures leave the code in three shapes. The Jev verifier returns `null
 | Return `null` for every failure | Simple | Loses the reason, so the owner cannot act on it | Same problem as today |
 | One retry rule for all providers | Less code | Rate limits, outages and bad input need different responses | The disposition table is the single place to change |
 
+## Decision record: G9 (split parts verify only when asked)
+
+Closed as won't change. The audit proposed that split parts verify with Jev only when the caller asks. Jev is always on in every box, by the owner's rule, so split parts keep verifying and no flag is added. The behaviour of `media-text-split.ts` is unchanged by this ADR.
+
 ## Consequences
 
 - A change to a disposition is a code change in one table, and the tests of each caller pin its rows.
