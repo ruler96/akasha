@@ -613,6 +613,25 @@ function mediaPlanOf({ directory, path, mime, reference }: { directory: string; 
   });
 }
 
+function corruptMediaScenario(): Scenario {
+  return {
+    name: 'corrupt-media-with-nothing-indexed-exits-non-zero',
+    group: ScenarioGroup.MediaAbsent,
+    run: async () => {
+      const directory = workDirectory('corrupt');
+      writeFixtureFiles({ directory });
+      writeFileSync(join(directory, 'corrupt.mp4'), Buffer.from('not really a video'));
+      const planPath = mediaPlanOf({ directory, path: 'corrupt.mp4', mime: 'video/mp4', reference: 'corrupt' });
+      const outcome = akasha({ args: ['import', '--plan', planPath] });
+      return verdict({
+        condition: outcome.status !== 0 && outcome.stdout.includes('the bytes are not video/mp4'),
+        detail: 'corrupt media that indexes nothing exits non-zero with the reason',
+        outcome,
+      });
+    },
+  };
+}
+
 function hintScenario({ name, path, mime, hint }: { name: string; path: string; mime: string; hint: string }): Scenario {
   return {
     name,
@@ -640,6 +659,7 @@ function hintScenario({ name, path, mime, hint }: { name: string; path: string; 
 
 function mediaAbsentScenarios(): Scenario[] {
   return [
+    corruptMediaScenario(),
     hintScenario({ name: 'video-stops-with-ffprobe-hint', path: 'clip.mp4', mime: 'video/mp4', hint: 'ffprobe is not installed' }),
     hintScenario({
       name: 'sparse-300mb-video-stops-before-reading-it',
