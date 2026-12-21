@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind } from '@akasha/core';
+import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
@@ -13,6 +13,7 @@ import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
 
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
+const INJECTED_BASE_MILLISECONDS = 1000;
 const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const MEDIA_COUNT = 40;
@@ -141,6 +142,25 @@ describe('uploadMedia', () => {
     });
     expect(sentInits).toEqual([
       expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
+    ]);
+  });
+
+  it('takes its base timeout from the limits it is given', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(null, { status: HTTP_OK });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.alloc(ONE_MEGABYTE_BYTES), mime: 'application/octet-stream' }),
+      limits: { singleMaxBytes: MEDIA_MAX_BYTES, partBytes: MEDIA_PART_MAX_BYTES, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
+      resume: null,
+      checkpoint: async () => undefined,
+    });
+    expect(sentInits).toEqual([
+      expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
     ]);
   });
 });
