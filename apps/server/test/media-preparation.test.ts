@@ -5,6 +5,7 @@ import {
   linkMediaStatements,
   MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_JOB_MAX_ATTEMPTS,
+  MEDIA_PDF_TEXT_CEILING_BYTES,
   MediaJobStatus,
   MediaKind,
   MediaPreparationStatus,
@@ -602,6 +603,28 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: statement })).toMatchObject({ status: MediaJobStatus.Rendered });
     expect(await sourceTextOf({ owner, sourceId })).toContain('Extrato de dezembro com o total');
+  });
+
+  it('fails the original when the container reports a text layer over the ceiling, without reading it into the object', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1);
+    const statement = await storeMedia({ owner, mime: 'application/pdf', bytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'huge-text-layer', media: [statement] });
+    const oversized = {
+      status: PreparationContainerStatus.Done,
+      reason: null,
+      note: null,
+      renditions: [{ name: TEXT_LAYER_NAME, mime: 'text/plain', size: MEDIA_PDF_TEXT_CEILING_BYTES + 1 }],
+    };
+    const container = fakeContainer({ renditions: [], script: [oversized] });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: statement })).toMatchObject({
+      status: MediaJobStatus.Failed,
+      lastError: `text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
+    });
+    expect(container.downloads).toEqual([]);
   });
 
   it('extracts every page of a three-page scanned PDF into its source, each page once', async () => {

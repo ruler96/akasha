@@ -126,6 +126,10 @@ describe('tooLargeReasonOf', () => {
     expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES })).toBeNull();
   });
 
+  it('answers null for a PDF within the ceiling, because the container reads it and its status is not size-bound', () => {
+    expect(tooLargeReasonOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBeNull();
+  });
+
   it('names the PDF ceiling of its text layer when a PDF is over it', () => {
     expect(tooLargeReasonOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES + 1 })).toBe(
       `PDF of ${MEDIA_PDF_MAX_BYTES + 1} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`,
