@@ -1,3 +1,4 @@
+import { systemClock, type Clock } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
@@ -11,7 +12,7 @@ import { readJsonBody } from './request-body';
 import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 enum InviteStep {
   Options = 'options',
@@ -30,15 +31,15 @@ const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who i
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ response: registrationResponseSchema });
 
-type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord };
+type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord; clock: Clock };
 
 function invalidInviteJson(): Response {
   return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
 }
 
-async function openInviteOf({ env, token }: { env: Cloudflare.Env; token: string }): Promise<InviteRecord | null> {
+async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token: string; clock: Clock }): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
-  return findOpenInvite({ directory: env.DIRECTORY, tokenHash: await hashInviteToken({ token }), at: nowInstant() });
+  return findOpenInvite({ directory: env.DIRECTORY, tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
 }
 
 function invalidInvitePage(): Response {
@@ -91,7 +92,7 @@ function displayNameOf({ invite, requested }: { invite: InviteRecord; requested:
   return RE_ENROLL_USER_NAME;
 }
 
-async function respondWithOptions({ request, env, invite }: InviteContext): Promise<Response> {
+async function respondWithOptions({ request, env, invite, clock }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const displayName = displayNameOf({ invite, requested: body.displayName });
@@ -101,16 +102,17 @@ async function respondWithOptions({ request, env, invite }: InviteContext): Prom
     env,
     challenge: options.challenge,
     details: { kind: ChallengeKind.Registration, binding: invite.tokenHash, ownerId, displayName },
+    clock,
   });
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
-async function respondWithVerification({ request, env, invite }: InviteContext): Promise<Response> {
+async function respondWithVerification({ request, env, invite, clock }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidInviteJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Registration, binding: invite.tokenHash });
+  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Registration, binding: invite.tokenHash, clock });
   if (record === null || record.ownerId === null || record.displayName === null) return invalidInviteJson();
   const isOwnerMismatch = invite.ownerId !== null && invite.ownerId !== record.ownerId;
   if (isOwnerMismatch) return invalidInviteJson();
@@ -122,7 +124,7 @@ async function respondWithVerification({ request, env, invite }: InviteContext):
     ownerId: record.ownerId,
     displayName: record.displayName,
     passkey,
-    at: nowInstant(),
+    at: instantOf({ clock }),
   }).catch(() => false);
   if (!isRedeemed) return invalidInviteJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
@@ -133,35 +135,55 @@ async function serveStep({
   env,
   token,
   step,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   token: string;
   step: InviteStep;
+  clock: Clock;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   if (!isSameOrigin({ request, env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
   if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.INVITE_LIMITER }), request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const invite = await openInviteOf({ env, token });
+  const invite = await openInviteOf({ env, token, clock });
   if (invite === null) return invalidInviteJson();
-  if (step === InviteStep.Options) return respondWithOptions({ request, env, invite });
-  return respondWithVerification({ request, env, invite });
+  if (step === InviteStep.Options) return respondWithOptions({ request, env, invite, clock });
+  return respondWithVerification({ request, env, invite, clock });
 }
 
-async function servePage({ request, env, token }: { request: Request; env: Cloudflare.Env; token: string }): Promise<Response> {
+async function servePage({
+  request,
+  env,
+  token,
+  clock,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  token: string;
+  clock: Clock;
+}): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
-  const invite = await openInviteOf({ env, token });
+  const invite = await openInviteOf({ env, token, clock });
   if (invite === null) return invalidInvitePage();
   return registrationPage({ token, env });
 }
 
-export function handleInvite({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response> {
+export function handleInvite({
+  request,
+  env,
+  clock = systemClock,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  clock?: Clock;
+}): Promise<Response> {
   const match = INVITE_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
   const [, token, step] = match;
   if (token === undefined) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (step === undefined) return servePage({ request, env, token });
-  return serveStep({ request, env, token, step: step as InviteStep });
+  if (step === undefined) return servePage({ request, env, token, clock });
+  return serveStep({ request, env, token, step: step as InviteStep, clock });
 }
