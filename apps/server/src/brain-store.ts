@@ -1,5 +1,6 @@
 import {
   AgentRole,
+  EMBEDDING_DAILY_SPEND_CAP_USD,
   JEV_DAILY_SPEND_CAP_USD,
   paidCallRecorderOf,
   registerMediaStatement,
@@ -11,6 +12,8 @@ import {
   type BoxRecord,
   type JevVerifier,
   type MediaTextExtractor,
+  type SpendLedger,
+  withEmbeddingSpendCap,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -145,7 +148,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected ownerJevVerifier(): JevVerifier {
-    const ledger = sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+    const ledger = this.ownerSpendLedger();
     return withSpendCap({
       verifier: typeSafeJevVerifier({
         key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
@@ -170,7 +173,19 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected sourceEmbedder(): Embedder {
-    return workersAiEmbedder({ ai: this.env.AI });
+    return withEmbeddingSpendCap({
+      embedder: workersAiEmbedder({ ai: this.env.AI }),
+      spend: {
+        ledger: this.ownerSpendLedger(),
+        provider: SpendProvider.Embedding,
+        capUsd: EMBEDDING_DAILY_SPEND_CAP_USD,
+        clock: systemClock,
+      },
+    });
+  }
+
+  protected ownerSpendLedger(): SpendLedger {
+    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   async alarm(): Promise<void> {

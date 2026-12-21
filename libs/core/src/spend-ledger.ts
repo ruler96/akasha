@@ -1,4 +1,11 @@
-import { ISO_DAY_LENGTH } from './constants';
+import {
+  CHARACTERS_PER_TOKEN,
+  EMBEDDING_PRICE_PER_MILLION_USD,
+  ISO_DAY_LENGTH,
+  SPEND_CAP_REACHED_MESSAGE,
+  TOKENS_PER_MILLION,
+} from './constants';
+import type { Embedder } from './source-vectors';
 import { ProviderFailureKind } from './provider-failure';
 import type { SqlDatabase } from './sql-database';
 import { JevVerdictStatus, type JevVerdict, type JevVerifier } from './jev-verifier';
@@ -6,7 +13,10 @@ import type { Clock } from './clock';
 
 export enum SpendProvider {
   Jev = 'Jev',
+  Embedding = 'Embedding',
 }
+
+export class SpendCapReachedError extends Error {}
 
 export type SpendLedger = {
   spentOn: ({ provider, day }: { provider: SpendProvider; day: string }) => Promise<number>;
@@ -88,6 +98,28 @@ export function withSpendCap({ verifier, spend }: { verifier: JevVerifier; spend
       const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
       if (spentUsd >= spend.capUsd) return BUDGET_EXHAUSTED_VERDICT;
       return verifier.verify({ text, language });
+    },
+  };
+}
+
+export function embeddingCostUsd({ texts }: { texts: string[] }): number {
+  const characterCount = texts.reduce((total, text) => total + text.length, 0);
+  const tokenCount = Math.ceil(characterCount / CHARACTERS_PER_TOKEN);
+  return (tokenCount * EMBEDDING_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION;
+}
+
+export function withEmbeddingSpendCap({ embedder, spend }: { embedder: Embedder; spend: SpendCap }): Embedder {
+  return {
+    model: embedder.model,
+    embed: async ({ texts }) => {
+      const day = dayOf({ milliseconds: spend.clock.now() });
+      const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
+      if (spentUsd >= spend.capUsd) throw new SpendCapReachedError(SPEND_CAP_REACHED_MESSAGE);
+      try {
+        return await embedder.embed({ texts });
+      } finally {
+        await spend.ledger.record({ provider: spend.provider, day, costUsd: embeddingCostUsd({ texts }) });
+      }
     },
   };
 }
