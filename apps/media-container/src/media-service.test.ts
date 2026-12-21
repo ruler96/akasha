@@ -91,7 +91,7 @@ describe('media service', () => {
   const start = ({ size, extractText = false, fromPage = 1 }: { size: number; extractText?: boolean; fromPage?: number }) =>
     fetch(`${baseUrl}/start`, {
       method: 'POST',
-      body: JSON.stringify({ mime: ORIGINAL_MIME, size, extractText }),
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size, extractText, fromPage }),
       headers: { 'content-type': 'application/json' },
     });
   const status = async () => (await (await fetch(`${baseUrl}/status`)).json()) as StatusBody;
@@ -427,7 +427,7 @@ describe('media service', () => {
       await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve(), { once: true }));
       await new Promise((resolve) => setTimeout(resolve, PREPARER_STOP_MILLISECONDS));
       hasStopped = true;
-      return { renditions: [], note: null };
+      return { renditions: [], note: null, pageBatch: null };
     };
     const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => abortable.listen(0, resolve));
@@ -435,7 +435,7 @@ describe('media service', () => {
     await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await fetch(`${abortableUrl}/start`, {
       method: 'POST',
-      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, extractText: false }),
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, extractText: false, fromPage: 1 }),
       headers: { 'content-type': 'application/json' },
     });
     await fetch(`${abortableUrl}/`, { method: 'DELETE' });
