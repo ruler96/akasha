@@ -1661,7 +1661,11 @@ describe('splitting oversized text into linked parts', () => {
     const textReadRanges = reads.mock.calls.filter(([key]) => key === textKey).map(([, options]) => options?.range);
     reads.mockRestore();
     expect(textReadRanges.length).toBeGreaterThan(1);
-    expect(textReadRanges.every((range) => range !== undefined && 'length' in range && range.length <= MEDIA_TEXT_WINDOW_BYTES)).toBe(true);
+    expect(
+      textReadRanges.every(
+        (range) => range !== undefined && 'length' in range && range.length !== undefined && range.length <= MEDIA_TEXT_WINDOW_BYTES,
+      ),
+    ).toBe(true);
   }, 600_000);
 
   it('cuts a text at the part limit without splitting an emoji, and sends every part well formed', async () => {
