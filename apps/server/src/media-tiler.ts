@@ -16,12 +16,12 @@ export function mediaTilerOf({ port, ownerId }: { port: MediaPreparationPort; ow
       return await renditions.reduce<Promise<TileBand[]>>(
         async (previous, rendition) => [
           ...(await previous),
-          { bytes: await port.download({ instance, name: rendition.name }), mime: rendition.mime },
+          { bytes: await port.download({ instance, name: rendition.name, size: rendition.size }), mime: rendition.mime },
         ],
         Promise.resolve([]),
       );
     } finally {
-      await port.cleanup({ instance });
+      await port.cleanup({ instance }).catch(() => undefined);
     }
   };
 }
