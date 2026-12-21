@@ -385,6 +385,25 @@ describe('the shell media preparer', () => {
     await expect(allFailing({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
   });
 
+  it('starts no further keyframe once the signal is aborted in the middle of them', async () => {
+    const file = await fileOf({ name: 'stopped.mp4', mime: 'video/mp4' });
+    const controller = new AbortController();
+    const invocations: Invocation[] = [];
+    const videoDuration = videoAnswer({ audio: NO_AUDIO, duration: '120.046' });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations,
+        answer: (invocation) => {
+          if (!invocation.args.includes('-frames:v')) return videoDuration(invocation);
+          controller.abort();
+          return {};
+        },
+      }),
+    });
+    await expect(preparer({ ...file, directory: await directoryOf(), signal: controller.signal })).rejects.toThrow();
+    expect(invocations.filter(({ args }) => args.includes('-frames:v'))).toHaveLength(1);
+  });
+
   it('caps the keyframes of a long video at the maximum count', async () => {
     const file = await fileOf({ name: 'lecture.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];

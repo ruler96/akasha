@@ -99,7 +99,7 @@ async function runPlannedImport({
   progress: ProgressReporter;
 }): Promise<ImportReport> {
   const { session, fetcher } = await openProcessSession();
-  const localPreparer = localPreparerOf({ run: runCommand, platform: process.platform });
+  const localPreparer = await localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
     session,

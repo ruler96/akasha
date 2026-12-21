@@ -11,6 +11,8 @@ type Faults = {
   delayMilliseconds: number;
   failPartOnce: string;
   expireAfterBatches: string;
+  nonJson: string;
+  dropImportBatch: string;
 };
 
 type GroupRun = { group: ScenarioGroup; faults: Faults };
@@ -76,6 +78,8 @@ const NO_FAULTS: Faults = {
   delayMilliseconds: 0,
   failPartOnce: NO_FAULT_VALUE,
   expireAfterBatches: NO_FAULT_VALUE,
+  nonJson: NO_FAULT_VALUE,
+  dropImportBatch: NO_FAULT_VALUE,
 };
 
 const DEBIAN_TOOLS =
@@ -94,6 +98,8 @@ const BARE_GROUPS: GroupRun[] = [
     faults: { ...NO_FAULTS, rateLimitedCalls: 2, retryAfter: '0', delayMilliseconds: 150, failPartOnce: '2' },
   },
   { group: ScenarioGroup.Expired, faults: { ...NO_FAULTS, expireAfterBatches: '1' } },
+  { group: ScenarioGroup.NonJson, faults: { ...NO_FAULTS, nonJson: 'true' } },
+  { group: ScenarioGroup.Dropped, faults: { ...NO_FAULTS, dropImportBatch: '1' } },
   { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
 const TOOLED_GROUPS: GroupRun[] = [
@@ -310,6 +316,10 @@ async function startSidecar({ faults }: { faults: Faults }): Promise<string | nu
       `FAKE_AKASHA_FAIL_PART_ONCE=${faults.failPartOnce}`,
       '-e',
       `FAKE_AKASHA_EXPIRE_AFTER_BATCHES=${faults.expireAfterBatches}`,
+      '-e',
+      `FAKE_AKASHA_NON_JSON=${faults.nonJson}`,
+      '-e',
+      `FAKE_AKASHA_DROP_IMPORT_BATCH=${faults.dropImportBatch}`,
       SIDECAR_IMAGE,
       'node',
       '/fake/fake-akasha-server.mjs',

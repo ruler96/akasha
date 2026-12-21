@@ -21,6 +21,7 @@ export enum HttpStatus {
   Conflict = 409,
   LengthRequired = 411,
   PayloadTooLarge = 413,
+  InternalServerError = 500,
   UnprocessableEntity = 422,
   TooManyRequests = 429,
   ServiceUnavailable = 503,

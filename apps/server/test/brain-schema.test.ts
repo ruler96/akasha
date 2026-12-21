@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { AgentRole, Domain, GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BRAIN_MIGRATIONS, applyBrainSchema } from '../src/brain-schema';
+import { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from '../src/brain-schema';
 import { withBrain } from './brain';
 import { callTool, obtainToken, sourcesOf, toolContent } from './client';
 import { defaultBoxIdOf } from './default-boxes';
@@ -9,8 +9,18 @@ import { createOwner, primaryOwner } from './owners';
 
 const INITIAL_VERSION = BRAIN_MIGRATIONS.length;
 const EXTRA_TABLE_MIGRATION = 'CREATE TABLE IF NOT EXISTS later_feature (id INTEGER PRIMARY KEY)';
+const BROKEN_MIGRATION = 'CREATE TABLE broken (';
 
 type Row = Record<string, unknown>;
+
+function captureThrown(work: () => void): unknown {
+  try {
+    work();
+  } catch (error) {
+    return error;
+  }
+  return null;
+}
 
 async function schemaVersionOf({ storage }: { storage: DurableObjectStorage }): Promise<number> {
   return storage.sql.exec<{ version: number }>('SELECT version FROM schema_version').one().version;
@@ -60,6 +70,19 @@ describe('brain schema inside the Durable Object', () => {
       },
     });
     expect(versions).toEqual({ unchanged: INITIAL_VERSION, appended: INITIAL_VERSION + 1 });
+  });
+
+  it('a migration that fails raises a typed schema error and leaves the applied version unchanged', async () => {
+    const owner = await createOwner();
+    const version = await withBrain({
+      owner,
+      work: async (_database, storage) => {
+        const thrown = captureThrown(() => applyBrainSchema({ storage, migrations: [...BRAIN_MIGRATIONS, BROKEN_MIGRATION] }));
+        expect(thrown).toBeInstanceOf(BrainSchemaError);
+        return schemaVersionOf({ storage });
+      },
+    });
+    expect(version).toBe(INITIAL_VERSION);
   });
 
   it('every owner has a separate object: a row written in one brain is absent from another', async () => {

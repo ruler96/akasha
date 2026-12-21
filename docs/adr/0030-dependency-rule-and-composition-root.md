@@ -15,6 +15,8 @@
 - Adapters live at the edge: `apps/server/src/*-adapter.ts` for the Worker, `libs/jev-client` for the TypeSafe HTTP client, `libs/media-preparer` for Node, and `tools/cli` for the command line.
 - Each runtime composes its dependencies once, in its entry point or the `BrainStore` constructor. Factories take named parameters. Tests pass fakes through the same factories. Subclass seams are not used.
 - A helper that needs a timer or a clock is allowed only in the file that owns it, as an allow-list entry, until a port replaces it.
+- The architecture gate (`tools/architecture`, run as its own `architecture` gate in `scripts/verify.sh` and in CI) enforces the import direction across every package: `libs/core` imports no workspace package and no `node:` or `cloudflare:` module; another lib imports only `@akasha/core`; an app imports only libs; a tool imports only libs; nothing imports an app; and no package deep-imports another workspace package. It also scans `libs/*` and `apps/server/src` for `fetch`, `setTimeout`, `setInterval`, `Date.now`, `new Date()`, `Math.random`, `randomUUID`, `performance.now`, `process.env` and `env.X` bindings, outside the adapter files (`*-adapter.ts`, `*-client.ts`, `*-container.ts`, `*-blob-store.ts`, `command-runner.ts`) and the composition root (`apps/server/src/index.ts`, `apps/server/src/config.ts`).
+- Every exception the gate still needs is an entry in `tools/architecture/allow-list.json` with the ADR that accepts it. The list only shrinks: an entry that no longer matches a violation fails the gate, and the gate caps the number of entries at exactly the list length, so removing an entry forces the cap down.
 
 ## Alternatives considered
 
@@ -27,11 +29,11 @@
 ## Consequences
 
 - New ports (`JevVerifier`, `Embedder`, `MediaBlobStore`, `Clock`, `Random`, `RateLimiter`) follow this rule; each one lands in its own pull request.
-- The allow-list in `dependency-rule.test.ts` is the progress record for the migration.
+- The allow-list in `tools/architecture/allow-list.json` is the progress record for the migration. The former `libs/core/test/dependency-rule.test.ts` moved into the gate.
 
 ## Evidence
 
-- `libs/core/test/dependency-rule.test.ts` scans `libs/core/src` for the forbidden tokens and fails on new violations or stale allow-list entries.
+- `tools/architecture/test/architecture.test.ts` plants a violation for every rule, checks that adapters and the composition root pass, and scans the repository: new violations, stale allow-list entries and missing ADRs fail the gate.
 
 ## Revisit when
 
