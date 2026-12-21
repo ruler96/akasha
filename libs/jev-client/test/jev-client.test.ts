@@ -114,6 +114,26 @@ describe('runJev with an injected transport', () => {
   });
 });
 
+describe('runJev Retry-After', () => {
+  const body = buildJevBody({ text: 'text', language: JevLanguage.English });
+
+  it('reports the Retry-After seconds of a rate limited answer in milliseconds', async () => {
+    const fetcher: typeof fetch = async () => new Response('slow down', { status: 429, headers: { 'retry-after': '2' } });
+    await expect(runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } })).rejects.toMatchObject({
+      status: 429,
+      retryAfterMilliseconds: 2_000,
+    });
+  });
+
+  it('reports no Retry-After when the answer does not advertise one', async () => {
+    const fetcher: typeof fetch = async () => new Response('slow down', { status: 429 });
+    await expect(runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } })).rejects.toMatchObject({
+      status: 429,
+      retryAfterMilliseconds: null,
+    });
+  });
+});
+
 describe('typeSafeTransportOf', () => {
   it('points at the url it is given', () => {
     expect(typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);

@@ -43,6 +43,24 @@ describe('typeSafeJevVerifier', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it('waits the advertised Retry-After before retrying a rate limited call', async () => {
+    const waits: number[] = [];
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('slow down', { status: STATUS_RATE_LIMITED, headers: { 'retry-after': '2' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
+    const verdict = await typeSafeJevVerifier({
+      key: 'key',
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      pause: async ({ milliseconds }) => {
+        waits.push(milliseconds);
+      },
+    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(waits).toEqual([2_000]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('decides from the answers of a successful call', async () => {
     const verdict = await typeSafeJevVerifier({
       key: 'key',
