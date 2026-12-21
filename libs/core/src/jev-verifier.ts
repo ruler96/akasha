@@ -10,7 +10,7 @@ import {
 } from './constants';
 import type { JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
-import { ProviderFailureKind } from './provider-failure';
+import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { JevResponseOversizedError, TypeSafeStatusError } from './typesafe';
 
 export enum JevVerdictStatus {
@@ -25,6 +25,28 @@ export type JevVerdict =
 export type JevVerifier = {
   verify: ({ text, language }: { text: string; language: JevLanguage }) => Promise<JevVerdict>;
 };
+
+export async function verifiedWithRetry({
+  verifier,
+  text,
+  language,
+  attempts,
+}: {
+  verifier: JevVerifier;
+  text: string;
+  language: JevLanguage;
+  attempts: number;
+}): Promise<JevVerdict> {
+  const verdict = await verifier.verify({ text, language });
+  if (attempts <= 1) return verdict;
+  if (!isRetryableVerdict({ verdict })) return verdict;
+  return verifiedWithRetry({ verifier, text, language, attempts: attempts - 1 });
+}
+
+function isRetryableVerdict({ verdict }: { verdict: JevVerdict }): boolean {
+  if (verdict.status === JevVerdictStatus.Decided) return false;
+  return dispositionOf({ consumer: ProviderConsumer.Verification, kind: verdict.failureKind }) === FailureDisposition.Retry;
+}
 
 export function decisionOf({ verdict }: { verdict: JevVerdict }): JevDecision | null {
   if (verdict.status === JevVerdictStatus.Decided) return verdict.decision;
