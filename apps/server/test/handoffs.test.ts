@@ -1,7 +1,17 @@
-import { AgentRole, Domain, Sensitivity, TITLE_MAX_LENGTH, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  HANDOFF_LIFETIME_DAYS,
+  MILLISECONDS_PER_DAY,
+  MILLISECONDS_PER_HOUR,
+  Sensitivity,
+  TITLE_MAX_LENGTH,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';
+import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';
 
 type Handoff = { handoffId: number; sensitivity: string; injectionSuspected: boolean };
@@ -241,10 +251,10 @@ describe('handoffs listing and resuming', () => {
     const token = await ownerToken();
     await writeHandoff({ token, args: baseHandoff({ title: 'Newest for brief' }) });
     const brief = toolContent(await callTool({ token, name: Tool.Brief, args: {} })) as {
-      handoffs: { open: number; newest: string | null };
+      handoffs: { open: number; newest: { title: string } | null };
     };
     expect(brief.handoffs.open).toBeGreaterThan(0);
-    expect(brief.handoffs.newest).toBe('Newest for brief');
+    expect(brief.handoffs.newest?.title).toBe('Newest for brief');
   });
 });
 
@@ -350,5 +360,51 @@ describe('handoff isolation across owners', () => {
       args: { handoffId: handoff.handoffId, model: OTHER_MODEL },
     });
     expect(toolError(resumed)).toBe('Handoff not found');
+  });
+});
+
+async function backdateHandoff({ handoffId, milliseconds }: { handoffId: number; milliseconds: number }): Promise<void> {
+  const createdAt = new Date(Date.now() - milliseconds).toISOString();
+  await withBrain({
+    owner: primaryOwner(),
+    work: (database) => database.run({ sql: 'UPDATE handoffs SET created_at = ? WHERE id = ?', params: [createdAt, handoffId] }),
+  });
+}
+
+describe('handoff lifetime and supersede', () => {
+  it('a handoff older than the lifetime is not listed, resumed or counted', async () => {
+    const token = await ownerToken();
+    const title = 'Lapsed handoff for lifetime';
+    const handoff = toolContent(await writeHandoff({ token, args: baseHandoff({ title }) })) as Handoff;
+    await backdateHandoff({ handoffId: handoff.handoffId, milliseconds: (HANDOFF_LIFETIME_DAYS + 1) * MILLISECONDS_PER_DAY });
+    const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as HandoffList;
+    expect(listed.handoffs.map((row) => row.id)).not.toContain(handoff.handoffId);
+    const resumed = await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: OTHER_MODEL } });
+    expect(toolError(resumed)).toBe('Handoff not found');
+    const brief = toolContent(await callTool({ token, name: Tool.Brief, args: {} })) as { handoffs: { newest: { title: string } | null } };
+    expect(brief.handoffs.newest?.title).not.toBe(title);
+  });
+
+  it('a handoff saved again with the same title in the same box supersedes the open one', async () => {
+    const token = await ownerToken();
+    const title = 'Superseded handoff title';
+    const first = toolContent(await writeHandoff({ token, args: baseHandoff({ title }) })) as Handoff;
+    const second = toolContent(await writeHandoff({ token, args: baseHandoff({ title }) })) as Handoff;
+    const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as HandoffList;
+    expect(listed.handoffs.filter((row) => row.title === title).map((row) => row.id)).toEqual([second.handoffId]);
+    const resumed = await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: first.handoffId, model: OTHER_MODEL } });
+    expect(toolError(resumed)).toBe('Handoff not found');
+  });
+
+  it('brief names the newest open handoff with its model and its age in hours', async () => {
+    const token = await ownerToken();
+    const title = 'Brief line handoff';
+    const handoff = toolContent(await writeHandoff({ token, args: baseHandoff({ title }) })) as Handoff;
+    await backdateHandoff({ handoffId: handoff.handoffId, milliseconds: 2 * MILLISECONDS_PER_HOUR });
+    const brief = toolContent(await callTool({ token, name: Tool.Brief, args: {} })) as {
+      handoffs: { newest: { title: string; model: string } | null; line: string | null };
+    };
+    expect(brief.handoffs.newest).toMatchObject({ title, model: HANDOFF_MODEL });
+    expect(brief.handoffs.line).toBe(`open handoff from ${HANDOFF_MODEL} 2 h ago: ${title}`);
   });
 });
