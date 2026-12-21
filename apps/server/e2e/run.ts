@@ -7,10 +7,11 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
+import { freePortsOf } from './free-port';
 
 const execute = promisify(execFile);
 
-const PORT = 8799;
+const [PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
 const ORIGIN = `http://localhost:${PORT}`;
 const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
 const E2E_DIRECTORY = import.meta.dirname;
@@ -21,6 +22,8 @@ const TEXT_LAYER_FIXTURE = 'text-layer.pdf';
 const MIXED_FIXTURE = 'mixed.pdf';
 const TEXT_LAYER_MIN_PARTS = 50;
 const MIXED_SCANNED_PAGE_COUNT = 4;
+const BATCHED_FIXTURE = 'batched.pdf';
+const BATCHED_SCANNED_PAGE_COUNT = 105;
 const PNG_MIME = 'image/png';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
@@ -81,6 +84,7 @@ const FIXTURE_FILES = [
   'audio-40min.wav',
   TEXT_LAYER_FIXTURE,
   MIXED_FIXTURE,
+  BATCHED_FIXTURE,
 ];
 
 function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
@@ -197,6 +201,8 @@ function startServer({ stateDirectory }: { stateDirectory: string }): ChildProce
       join(E2E_DIRECTORY, 'wrangler.toml'),
       '--port',
       String(PORT),
+      '--inspector-port',
+      String(INSPECTOR_PORT),
       '--persist-to',
       stateDirectory,
       '--var',
@@ -599,6 +605,10 @@ async function main(): Promise<void> {
     const isMixedScannedPagesKept =
       mixed !== undefined && mixed.renditionMimes[PNG_MIME] === MIXED_SCANNED_PAGE_COUNT && mixed.searchVerified;
     if (mixed !== undefined && !isMixedScannedPagesKept) throw new Error(`${MIXED_FIXTURE} lost its scanned pages from search`);
+    const batched = reports.find((report) => report.file === BATCHED_FIXTURE);
+    const isBatchedScannedPagesKept =
+      batched !== undefined && batched.renditionMimes[PNG_MIME] === BATCHED_SCANNED_PAGE_COUNT && batched.searchVerified;
+    if (batched !== undefined && !isBatchedScannedPagesKept) throw new Error(`${BATCHED_FIXTURE} lost its batched pages`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });

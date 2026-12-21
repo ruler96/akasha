@@ -2,6 +2,7 @@ import type { ClientRegistrationCallbackOptions, ClientRegistrationCallbackResul
 import { z } from 'zod';
 import { CLIENT_NAME_MAX_LENGTH, REDIRECT_URIS_MAX_COUNT, REGISTER_ROUTE, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
+import { BindingName, optionalBindingOf } from './config';
 import { bindingLimiterOf, type RateLimiter } from './rate-limiter';
 import { isRateLimited } from './request-guards';
 import { textResponse } from './responses';
@@ -24,8 +25,8 @@ export function refuseOversizedRegistration({
 function limiterFor({ request, env }: { request: Request; env: Cloudflare.Env }): RateLimiter | null {
   if (request.method !== HttpMethod.Post) return null;
   const pathname = new URL(request.url).pathname;
-  if (pathname === REGISTER_ROUTE) return bindingLimiterOf({ binding: env.REGISTER_LIMITER });
-  if (pathname === TOKEN_ROUTE) return bindingLimiterOf({ binding: env.TOKEN_LIMITER });
+  if (pathname === REGISTER_ROUTE) return bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.RegisterLimiter }) });
+  if (pathname === TOKEN_ROUTE) return bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.TokenLimiter }) });
   return null;
 }
 

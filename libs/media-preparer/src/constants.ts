@@ -50,6 +50,7 @@ export const PDF_PAGE_BREAK = '\f';
 export const PDF_SINGLE_FILE_FLAG = '-singlefile';
 export const PDF_TEXT_STDOUT = '-';
 export const PDF_MAX_PAGES = 100;
+export const PDF_SCANNED_BATCH_PAGES = 100;
 export const ARCHIVE_MAX_ENTRIES = 1000;
 export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 export const ARCHIVE_READER_TOOL = 'zip';
