@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
-import { HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
+import { HTTP_SERVER_ERROR, HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
 import { describeMemoryFile, downloadExportMedia, uploadMedia } from './media-client';
 import type { Fetcher, TimedRequestInit } from './protocol-client';
@@ -162,6 +162,24 @@ describe('uploadMedia', () => {
     expect(sentInits).toEqual([
       expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
     ]);
+  });
+
+  it('starts a multipart upload with the base timeout from the limits', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      if (init?.method === 'POST') return Response.json({ uploadId: 'upload-1' });
+      return new Response('stop', { status: HTTP_SERVER_ERROR });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.alloc(2), mime: 'application/octet-stream' }),
+      limits: { singleMaxBytes: 1, partBytes: 1, requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS },
+      resume: null,
+      checkpoint: async () => undefined,
+    }).catch(() => undefined);
+    expect(sentInits[0]).toEqual(expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS }));
   });
 });
 
