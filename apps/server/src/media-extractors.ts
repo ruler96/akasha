@@ -12,6 +12,7 @@ import {
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
+  type Pause,
   DeadlineExceededError,
   withProviderBudget,
 } from '@akasha/core';
@@ -43,6 +44,7 @@ import {
 } from './constants';
 import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
+import { systemPause } from './pause-adapter';
 
 type WorkersAiTranscript = { text?: string };
 
@@ -95,7 +97,7 @@ export function plainTextExtractor(): MediaTextExtractor {
   };
 }
 
-export function workersAiExtractor({ ai }: { ai: Ai | undefined }): MediaTextExtractor {
+export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai | undefined; pause?: Pause }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   function aiOrThrow(): Ai {
@@ -108,6 +110,7 @@ export function workersAiExtractor({ ai }: { ai: Ai | undefined }): MediaTextExt
     const converted = await withProviderBudget({
       work: aiOrThrow().toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+      pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     });
@@ -138,6 +141,7 @@ export function workersAiExtractor({ ai }: { ai: Ai | undefined }): MediaTextExt
         chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
       }),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+      pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     })) as WorkersAiVision;
@@ -155,6 +159,7 @@ export function workersAiExtractor({ ai }: { ai: Ai | undefined }): MediaTextExt
     const transcript = (await withProviderBudget({
       work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+      pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     })) as WorkersAiTranscript;

@@ -49,6 +49,7 @@ export * from './hybrid-search';
 export * from './deadline';
 export * from './embedder';
 export * from './provider-failure';
+export * from './pause';
 export * from './hybrid-sources';
 export * from './search-sources';
 export * from './source-chunk-schema';
