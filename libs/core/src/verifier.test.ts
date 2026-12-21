@@ -4,13 +4,7 @@ import { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { domainQuestionId } from './jev';
 import { JevLanguage, JevQuestion } from './jev-enums';
-import {
-  decideWithJev,
-  RejectedVerificationError,
-  TransientVerificationError,
-  verifierDivergences,
-  verifyWithJev,
-} from './verifier';
+import { decideWithJev, RejectedVerificationError, TransientVerificationError, verifierDivergences, verifyWithJev } from './verifier';
 
 const KEY = 'test-key';
 const CONFIRMED_DOMAIN = Domain.Home;

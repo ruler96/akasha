@@ -1,4 +1,18 @@
-import { CHARACTERS_PER_TOKEN, VERIFIER_CHARACTER_LIMIT, VERIFIER_UNAVAILABLE_MESSAGE } from './constants';
+import { ZodError } from 'zod';
+import {
+  CHARACTERS_PER_TOKEN,
+  JEV_KEY_REJECTED_STATUS_CODES,
+  JEV_TRANSIENT_STATUS_CODES,
+  SERVER_ERROR_STATUS_MINIMUM,
+  VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_FAILED_MESSAGE,
+  VERIFIER_KEY_REJECTED_MESSAGE,
+  VERIFIER_MALFORMED_ANSWER_MESSAGE,
+  VERIFIER_NO_ANSWER_MESSAGE,
+  VERIFIER_STATUS_REFUSED_MESSAGE,
+  VERIFIER_STATUS_UNAVAILABLE_MESSAGE,
+  VERIFIER_UNAVAILABLE_MESSAGE,
+} from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { buildJevBody, decideByJev, type JevBody, type JevDecision } from './jev';
@@ -8,6 +22,48 @@ import { estimateJevCostUsd, jevCostUsd, runJev, TypeSafeStatusError } from './t
 
 function verifierBodyOf({ text, language }: { text: string; language: JevLanguage }): JevBody {
   return buildJevBody({ text: text.slice(0, VERIFIER_CHARACTER_LIMIT), language });
+}
+
+export class TransientVerificationError extends Error {}
+
+export class RejectedVerificationError extends Error {}
+
+function failureOfStatus({ status }: { status: number }): Error {
+  const isTransient = JEV_TRANSIENT_STATUS_CODES.includes(status) || status >= SERVER_ERROR_STATUS_MINIMUM;
+  if (isTransient) return new TransientVerificationError(`${VERIFIER_STATUS_UNAVAILABLE_MESSAGE} ${status}`);
+  const isKeyRejected = JEV_KEY_REJECTED_STATUS_CODES.includes(status);
+  if (isKeyRejected) return new RejectedVerificationError(`${VERIFIER_KEY_REJECTED_MESSAGE} ${status}`);
+  return new RejectedVerificationError(`${VERIFIER_STATUS_REFUSED_MESSAGE} ${status}`);
+}
+
+function failureOf({ error }: { error: unknown }): Error {
+  if (error instanceof TypeSafeStatusError) return failureOfStatus({ status: error.status });
+  const isMalformedAnswer = error instanceof ZodError || error instanceof SyntaxError;
+  if (isMalformedAnswer) return new RejectedVerificationError(VERIFIER_MALFORMED_ANSWER_MESSAGE);
+  return new TransientVerificationError(VERIFIER_NO_ANSWER_MESSAGE);
+}
+
+export async function decideWithJev({
+  text,
+  key,
+  language,
+  fetcher,
+}: {
+  text: string;
+  key: string;
+  language: JevLanguage;
+  fetcher?: typeof fetch;
+}): Promise<JevDecision> {
+  try {
+    const { answers } = await runJev({ body: verifierBodyOf({ text, language }), key, fetcher });
+    return decideByJev({ answers });
+  } catch (error) {
+    throw failureOf({ error });
+  }
+}
+
+function messageOf({ error }: { error: unknown }): string {
+  return error instanceof Error ? error.message : VERIFIER_FAILED_MESSAGE;
 }
 
 export async function verifyWithJev({
@@ -23,15 +79,9 @@ export async function verifyWithJev({
 }): Promise<JevDecision | null> {
   if (key === null) return null;
   try {
-    const body = verifierBodyOf({ text, language });
-    const { answers } = await runJev({ body, key, fetcher });
-    return decideByJev({ answers });
+    return await decideWithJev({ text, key, language, fetcher });
   } catch (error) {
-    if (error instanceof TypeSafeStatusError) {
-      console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.status);
-      return null;
-    }
-    console.error(VERIFIER_UNAVAILABLE_MESSAGE);
+    console.error(VERIFIER_UNAVAILABLE_MESSAGE, messageOf({ error }));
     return null;
   }
 }

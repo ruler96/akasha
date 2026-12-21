@@ -656,7 +656,10 @@ describe('Jev on extracted text', () => {
     );
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
     const [source] = await queryBrain({ owner, sql: 'SELECT divergences FROM sources WHERE id = ?', params: [sourceId] });
-    expect(String(source?.divergences)).toContain(Divergence.VerifierUnavailable);
+    expect(String(source?.divergences)).toBe('[]');
+    expect(
+      await queryBrain({ owner, sql: 'SELECT verified_at AS verifiedAt FROM source_verification WHERE source_id = ?', params: [sourceId] }),
+    ).toEqual([{ verifiedAt: null }]);
   });
 
   it('does not call Jev for a source without a verification request', async () => {
@@ -1500,7 +1503,10 @@ describe('splitting oversized text into linked parts', () => {
     await withBrain({
       owner,
       work: (database) =>
-        database.run({ sql: 'UPDATE media_jobs SET attempts = ?, last_error = ? WHERE source_id = ?', params: [MEDIA_JOB_MAX_ATTEMPTS - 1, JEV_TRANSIENT_REASON, sourceId] }),
+        database.run({
+          sql: 'UPDATE media_jobs SET attempts = ?, last_error = ? WHERE source_id = ?',
+          params: [MEDIA_JOB_MAX_ATTEMPTS - 1, JEV_TRANSIENT_REASON, sourceId],
+        }),
     });
     await makeDueNow({ owner, sourceId });
     await runSlice({ owner, extractor: echoExtractor().extractor });
