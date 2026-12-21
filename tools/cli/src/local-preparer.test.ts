@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { CommandRunner, PreparationInput } from '@akasha/media-preparer';
+import { PDF_FIRST_PAGE, type CommandRunner, type PreparationInput } from '@akasha/media-preparer';
 import { Platform } from './auth-constants';
 import { localPreparerOf } from './local-preparer';
 
@@ -23,7 +23,7 @@ afterEach(async () => {
 async function heicInputOf(): Promise<PreparationInput> {
   const inputPath = join(workspace, 'photo.heic');
   await writeFile(inputPath, Buffer.from(HEIC_HEADER_HEX, 'hex'));
-  return { inputPath, mime: HEIC_MIME, size: HEIC_SIZE, label: 'photo.heic', directory: workspace, extractText: false };
+  return { inputPath, mime: HEIC_MIME, size: HEIC_SIZE, label: 'photo.heic', directory: workspace, extractText: false, fromPage: PDF_FIRST_PAGE };
 }
 
 function missingRunnerRecording({ programs }: { programs: string[] }): CommandRunner {

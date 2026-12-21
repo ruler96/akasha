@@ -36,3 +36,6 @@ CREATE TABLE media_renditions (
   PRIMARY KEY (original_sha256, rendition_sha256)
 ) STRICT;
 `;
+
+export const MEDIA_PAGE_CURSOR_SCHEMA_SQL = `ALTER TABLE media_preparations ADD COLUMN page_cursor INTEGER NOT NULL DEFAULT 1 CHECK (page_cursor >= 1);
+`;

@@ -9,12 +9,13 @@ export type MediaPreparationRow = {
   uploadedBytes: number;
   renderedBy: MediaRenderer;
   lastError: string | null;
+  pageCursor: number;
 };
 
 export function mediaPreparationStatement({ sha256 }: { sha256: string }): SqlStatement {
   return {
     sql: `SELECT original_sha256 AS sha256, status AS status, attempts AS attempts, uploaded_bytes AS uploadedBytes,
-        rendered_by AS renderedBy, last_error AS lastError
+        rendered_by AS renderedBy, last_error AS lastError, page_cursor AS pageCursor
       FROM media_preparations WHERE original_sha256 = ?`,
     params: [sha256],
   };
@@ -35,6 +36,7 @@ export function progressMediaPreparationStatement({
   uploadedBytes,
   nextAttemptAt,
   reason,
+  pageCursor,
   at,
 }: {
   sha256: string;
@@ -43,12 +45,13 @@ export function progressMediaPreparationStatement({
   uploadedBytes: number;
   nextAttemptAt: string;
   reason: string | null;
+  pageCursor: number;
   at: string;
 }): SqlStatement {
   return {
-    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = ?, next_attempt_at = ?, last_error = ?, updated_at = ?
+    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = ?, next_attempt_at = ?, last_error = ?, page_cursor = ?, updated_at = ?
       WHERE original_sha256 = ?`,
-    params: [status, attempts, uploadedBytes, nextAttemptAt, reason, at, sha256],
+    params: [status, attempts, uploadedBytes, nextAttemptAt, reason, pageCursor, at, sha256],
   };
 }
 
