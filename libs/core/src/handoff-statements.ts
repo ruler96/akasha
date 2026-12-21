@@ -34,8 +34,8 @@ export type NewHandoff = {
   sourceIds: string;
   model: string;
   targetHint: string | null;
-  domain: string;
-  sensitivity: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
   boxId: number;
   injectionSuspected: number;
   createdAt: string;
@@ -76,7 +76,7 @@ export function insertHandoffStatement(handoff: NewHandoff): SqlStatement {
 export function visibleHandoffsStatement({ scope, beforeId, limit }: { scope: GrantScope; beforeId: number; limit: number }): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
   return {
-    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM}
+    sql: `SELECT ${HANDOFF_COLUMNS}, (SELECT COUNT(*) FROM handoff_pickups p WHERE p.handoff_id = h.id) AS pickupCount ${HANDOFF_FROM}
       WHERE h.closed_at IS NULL AND h.id < ? AND ${visibility.sql}
       ORDER BY h.id DESC LIMIT ?`,
     params: [beforeId, ...visibility.params, limit],

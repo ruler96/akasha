@@ -2,6 +2,7 @@ import {
   addDays,
   boxCountsStatement,
   handoffSummaryStatement,
+  type HandoffSummary,
   type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
@@ -38,7 +39,6 @@ import { todayIsoDate } from './time';
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
 type RecentSourceRow = { title: string; occurredAt: string | null; ingestedAt: string };
-type HandoffSummary = { open: number; newest: string | null };
 type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
 function shortened({ text }: { text: string }): string {

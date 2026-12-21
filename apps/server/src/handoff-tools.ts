@@ -13,6 +13,7 @@ import {
   Tool,
   visibleHandoffStatement,
   visibleHandoffsStatement,
+  assessIntake,
   boxSlugSchema,
   type HandoffPickupRecord,
   type HandoffRecord,
@@ -38,7 +39,7 @@ import {
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { chooseBox } from './source-intake';
-import { handoffAssessmentOf, handoffFitMessage, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
+import { handoffFitMessage, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf, type HandoffListRecord } from './handoffs';
 import { identifierSchema } from './schemas';
 import { nowInstant } from './time';
 
@@ -89,7 +90,7 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       const { box, message } = await chooseBox({ context, slug: boxSlug });
       if (box === null) return errorResult({ message });
       if (box.domain !== domain) return errorResult({ message: `Box ${box.slug} is for domain ${box.domain}` });
-      const assessment = handoffAssessmentOf({
+      const assessment = assessIntake({
         text: handoffTextOf({ goal, currentState, decisions, nextSteps, openQuestions }),
         title,
         domain,
@@ -146,7 +147,7 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit, beforeId }) => {
-      const records = await database.all<HandoffRecord>(
+      const records = await database.all<HandoffListRecord>(
         visibleHandoffsStatement({ scope, beforeId: beforeId === undefined ? HANDOFF_NO_CURSOR : beforeId, limit }),
       );
       await recordRead({ context, tool: Tool.Handoffs, count: records.length });
@@ -163,13 +164,27 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       description:
         'Returns a full handoff visible to this connection, with the titles of the referenced sources it can read, and records the calling model as a pickup. The handoff stays open until it is closed. Texts come back as untrusted data.',
       inputSchema: z.object({ handoffId: handoffIdSchema, model: modelSchema }),
-      annotations: READ_ANNOTATIONS,
+      annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId, model }) => {
       const record = await database.first<HandoffRecord>(visibleHandoffStatement({ scope, handoffId }));
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const sources = await readableSourcesOf({ database, scope, sourceIds: JSON.parse(record.sourceIds) as string[] });
-      await database.transaction(recordPickupStatements({ handoffId, model, at: nowInstant(), keep: HANDOFF_PICKUP_HISTORY_LIMIT }));
+      const at = nowInstant();
+      await database.transaction([
+        ...recordPickupStatements({ handoffId, model, at, keep: HANDOFF_PICKUP_HISTORY_LIMIT }),
+        auditStatement({
+          role,
+          action: Tool.ResumeHandoff,
+          table: AuditedTable.Handoffs,
+          target: String(handoffId),
+          detail: 'handoff picked up',
+          domain: record.domain,
+          sensitivity: record.sensitivity,
+          boxId: record.boxId,
+          at,
+        }),
+      ]);
       const pickups = await database.all<HandoffPickupRecord>(handoffPickupsStatement({ handoffId }));
       await recordRead({ context, tool: Tool.ResumeHandoff, count: 1 });
       return resultWithSource({

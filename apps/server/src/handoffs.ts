@@ -1,15 +1,14 @@
 import {
-  assessIntake,
   DATABASE_TRUE,
   readableSourceStatement,
-  type Domain,
   type GrantScope,
   type HandoffRecord,
-  type IntakeAssessment,
   type ReadableSourceRow,
   type Sensitivity,
   type SqlDatabase,
 } from '@akasha/core';
+
+export type HandoffListRecord = HandoffRecord & { pickupCount: number };
 
 export type HandoffView = {
   id: number;
@@ -47,20 +46,6 @@ export function handoffFitMessage({ sensitivity, boxSlug }: { sensitivity: Sensi
   return `The handoff needs sensitivity ${sensitivity}, which does not fit box ${boxSlug}`;
 }
 
-export function handoffAssessmentOf({
-  text,
-  title,
-  domain,
-  proposedSensitivity,
-}: {
-  text: string;
-  title: string;
-  domain: Domain;
-  proposedSensitivity: Sensitivity;
-}): IntakeAssessment {
-  return assessIntake({ text, title, domain, proposedSensitivity });
-}
-
 export function handoffViewOf({ record }: { record: HandoffRecord }): HandoffView {
   return {
     id: record.id,
@@ -88,9 +73,11 @@ export type HandoffSummaryView = {
   sensitivity: string;
   injectionSuspected: boolean;
   createdAt: string;
+  sourceCount: number;
+  pickupCount: number;
 };
 
-export function handoffSummaryOf({ record }: { record: HandoffRecord }): HandoffSummaryView {
+export function handoffSummaryOf({ record }: { record: HandoffListRecord }): HandoffSummaryView {
   return {
     id: record.id,
     title: record.title,
@@ -100,6 +87,8 @@ export function handoffSummaryOf({ record }: { record: HandoffRecord }): Handoff
     sensitivity: record.sensitivity,
     injectionSuspected: record.injectionSuspected === DATABASE_TRUE,
     createdAt: record.createdAt,
+    sourceCount: (JSON.parse(record.sourceIds) as string[]).length,
+    pickupCount: record.pickupCount,
   };
 }
 

@@ -29,7 +29,7 @@ The owner starts a task in one AI (for example Claude Code) and wants to continu
 ## Data flow
 
 1. `handoff`: the connection's role and grant set choose the box by slug (visible, not archived, domain matches). The server runs `assessIntake` on the joined text and title, takes the higher sensitivity, requires it to equal the box sensitivity, keeps only the source ids the writer can read with `readableSourceStatement`, and inserts the row. Result: `{ handoffId, sensitivity, injectionSuspected }`, and nothing about dropped source ids.
-2. `handoffs`: `boxVisibility` joined to `handoffs.box_id`, `closed_at IS NULL`, `id < beforeId` when given, ordered by id descending, `limit` rows. Result items carry title, box slug, target hint, model, sensitivity, injection flag, instant, count of referenced ids (readable ones only) and pickup count.
+2. `handoffs`: `boxVisibility` joined to `handoffs.box_id`, `closed_at IS NULL`, `id < beforeId` when given, ordered by id descending, `limit` rows. Result items carry title, box slug, target hint, model, sensitivity, injection flag, instant, count of stored referenced ids (the writer could read them when the handoff was written) and pickup count.
 3. `resume_handoff`: the same visibility filter for one id. Stored source ids are read again with `readableSourceStatement` for the caller's scope; unreadable ones are left out silently. A pickup row is inserted and the history trimmed to `HANDOFF_PICKUP_HISTORY_LIMIT`. Result carries the handoff, the readable sources (`sourceId`, `title`, `box`) and the pickups.
 4. `close_handoff`: the same visibility filter; sets `closed_at`.
 5. All results go through `resultWithSource`, so the text is untrusted data.
