@@ -39,11 +39,11 @@ function mediaUrl({ sha256 }: { sha256: string }): string {
   return `${SERVER_ORIGIN}${MEDIA_ROUTE}/${sha256}`;
 }
 
-function randomBytesOf({ length }: { length: number }): Uint8Array {
+function randomBytesOf({ length }: { length: number }): Uint8Array<ArrayBuffer> {
   return new Uint8Array(randomBytes(length));
 }
 
-async function storeSimple({ token, bytes }: { token: string; bytes: Uint8Array }): Promise<Response> {
+async function storeSimple({ token, bytes }: { token: string; bytes: Uint8Array<ArrayBuffer> }): Promise<Response> {
   return fetch(mediaUrl({ sha256: shaOf({ bytes }) }), {
     method: 'PUT',
     headers: { ...bearerOf({ token }), 'content-type': MIME },
@@ -51,7 +51,7 @@ async function storeSimple({ token, bytes }: { token: string; bytes: Uint8Array 
   });
 }
 
-async function storeMultipart({ token, bytes }: { token: string; bytes: Uint8Array }): Promise<Response> {
+async function storeMultipart({ token, bytes }: { token: string; bytes: Uint8Array<ArrayBuffer> }): Promise<Response> {
   const base = `${mediaUrl({ sha256: shaOf({ bytes }) })}/uploads`;
   const created = (await (await fetch(base, { method: 'POST', headers: { ...bearerOf({ token }), 'content-type': MIME } })).json()) as {
     uploadId: string;
