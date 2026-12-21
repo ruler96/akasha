@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 
 type Faults = {
   rateLimitedCalls: number;
@@ -13,9 +13,11 @@ type Faults = {
   expireAfterBatches: string;
   nonJson: string;
   dropImportBatch: string;
+  largeMediaBytes: string;
+  corruptMedia: string;
 };
 
-type GroupRun = { group: ScenarioGroup; faults: Faults };
+type GroupRun = { group: ScenarioGroup; faults: Faults; clientMemory?: string };
 
 type MatrixImage = {
   label: string;
@@ -80,6 +82,8 @@ const NO_FAULTS: Faults = {
   expireAfterBatches: NO_FAULT_VALUE,
   nonJson: NO_FAULT_VALUE,
   dropImportBatch: NO_FAULT_VALUE,
+  largeMediaBytes: NO_FAULT_VALUE,
+  corruptMedia: NO_FAULT_VALUE,
 };
 
 const DEBIAN_TOOLS =
@@ -91,6 +95,7 @@ const UBUNTU_NODE =
   'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y -qq --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*';
 
 const INTERRUPT_DELAY_MILLISECONDS = 2000;
+const CLIENT_MEMORY_LIMIT = '128m';
 
 const BARE_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.Cli, faults: NO_FAULTS },
@@ -103,6 +108,16 @@ const BARE_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.NonJson, faults: { ...NO_FAULTS, nonJson: 'true' } },
   { group: ScenarioGroup.Dropped, faults: { ...NO_FAULTS, dropImportBatch: '1' } },
   { group: ScenarioGroup.Interrupted, faults: { ...NO_FAULTS, delayMilliseconds: INTERRUPT_DELAY_MILLISECONDS } },
+  {
+    group: ScenarioGroup.Download,
+    faults: { ...NO_FAULTS, largeMediaBytes: String(LARGE_MEDIA_BYTES) },
+    clientMemory: CLIENT_MEMORY_LIMIT,
+  },
+  {
+    group: ScenarioGroup.CorruptDownload,
+    faults: { ...NO_FAULTS, largeMediaBytes: String(LARGE_MEDIA_BYTES), corruptMedia: 'true' },
+    clientMemory: CLIENT_MEMORY_LIMIT,
+  },
   { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
 const TOOLED_GROUPS: GroupRun[] = [
@@ -323,6 +338,10 @@ async function startSidecar({ faults }: { faults: Faults }): Promise<string | nu
       `FAKE_AKASHA_NON_JSON=${faults.nonJson}`,
       '-e',
       `FAKE_AKASHA_DROP_IMPORT_BATCH=${faults.dropImportBatch}`,
+      '-e',
+      `FAKE_AKASHA_LARGE_MEDIA_BYTES=${faults.largeMediaBytes}`,
+      '-e',
+      `FAKE_AKASHA_CORRUPT_MEDIA=${faults.corruptMedia}`,
       SIDECAR_IMAGE,
       'node',
       '/fake/fake-akasha-server.mjs',
@@ -352,6 +371,7 @@ function runClient({
   group,
   networkArguments,
   environmentArguments,
+  memoryArguments,
   mountArguments,
 }: {
   tag: string;
@@ -359,6 +379,7 @@ function runClient({
   group: ScenarioGroup;
   networkArguments: string[];
   environmentArguments: string[];
+  memoryArguments: string[];
   mountArguments: string[];
 }): GroupResult {
   const client = spawnSync(
@@ -366,6 +387,7 @@ function runClient({
     [
       'run',
       '--rm',
+      ...memoryArguments,
       ...platformArgumentsOf({ image }),
       ...networkArguments,
       '--read-only',
@@ -400,6 +422,7 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
     group: groupRun.group,
     networkArguments: ['--network', NETWORK_NAME],
     environmentArguments: ['-e', `AKASHA_MATRIX_SERVER=${SERVER_URL}`, '-e', `NODE_EXTRA_CA_CERTS=${CLIENT_CERTIFICATE}`],
+    memoryArguments: groupRun.clientMemory === undefined ? [] : ['--memory', groupRun.clientMemory, '--memory-swap', groupRun.clientMemory],
     mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`],
   });
 }
@@ -504,6 +527,7 @@ async function runRealGroup({ tag, image, realServer }: { tag: string; image: Ma
       image,
       group: ScenarioGroup.Real,
       networkArguments: ['--network', `container:${proxyName}`],
+      memoryArguments: [],
       environmentArguments: [
         '-e',
         `AKASHA_MATRIX_SERVER=${REAL_ORIGIN}`,

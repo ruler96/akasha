@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaType, Sensitivity } from '@akasha/core';
-import { ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
-import { SEND_BATCHES_PHASE } from '../src/constants';
+import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
 
 type Outcome = { status: number; stdout: string; stderr: string };
 
@@ -621,11 +621,21 @@ function corruptMediaScenario(): Scenario {
       const directory = workDirectory('corrupt');
       writeFixtureFiles({ directory });
       writeFileSync(join(directory, 'corrupt.mp4'), Buffer.from('not really a video'));
-      const planPath = mediaPlanOf({ directory, path: 'corrupt.mp4', mime: 'video/mp4', reference: 'corrupt' });
+      const planPath = writePlan({
+        directory,
+        lines: [
+          {
+            externalReference: referenceOf('corrupt'),
+            box: BOX_SLUG,
+            title: 'corrupt',
+            mediaPaths: [{ path: 'corrupt.mp4', mime: 'video/mp4' }],
+          },
+        ],
+      });
       const outcome = akasha({ args: ['import', '--plan', planPath] });
       return verdict({
         condition: outcome.status !== 0 && outcome.stdout.includes('the bytes are not video/mp4'),
-        detail: 'corrupt media that indexes nothing exits non-zero with the reason',
+        detail: 'corrupt media with no text, indexing nothing, exits non-zero with the reason',
         outcome,
       });
     },
@@ -880,6 +890,49 @@ function interruptedScenarios(): Scenario[] {
             signal === 'SIGKILL' && resumed.status === 0 && resumed.stdout.includes('failed 0') && again.stdout.includes('created 0'),
           detail: `killed mid-run (${signal}), resume completes, then a rerun creates nothing`,
           outcome: resumed,
+        });
+      },
+    },
+  ];
+}
+
+const ALTERED_MEDIA_REASON = 'arrived altered';
+
+function downloadScenarios(): Scenario[] {
+  return [
+    {
+      name: 'large-media-download-streams-under-memory-limit',
+      group: ScenarioGroup.Download,
+      run: async () => {
+        const directory = join(workDirectory('download'), 'brain');
+        const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
+        const mediaDirectory = join(directory, MEDIA_DIRECTORY);
+        const mediaFiles = existsSync(mediaDirectory) ? readdirSync(mediaDirectory) : [];
+        const mediaSizes = mediaFiles.map((name) => statSync(join(mediaDirectory, name)).size);
+        return verdict({
+          condition: outcome.status === 0 && mediaSizes.length === 1 && mediaSizes[0] === LARGE_MEDIA_BYTES,
+          detail: `a ${LARGE_MEDIA_BYTES} byte download is written under the client memory limit`,
+          outcome,
+        });
+      },
+    },
+  ];
+}
+
+function corruptDownloadScenarios(): Scenario[] {
+  return [
+    {
+      name: 'corrupt-download-is-refused-and-leaves-no-partial',
+      group: ScenarioGroup.CorruptDownload,
+      run: async () => {
+        const directory = join(workDirectory('corrupt-download'), 'brain');
+        const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
+        const mediaDirectory = join(directory, MEDIA_DIRECTORY);
+        const mediaFiles = existsSync(mediaDirectory) ? readdirSync(mediaDirectory) : [];
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(ALTERED_MEDIA_REASON) && mediaFiles.length === 0,
+          detail: 'a download that does not match its hash is refused and leaves no file behind',
+          outcome,
         });
       },
     },
@@ -1314,6 +1367,8 @@ export function scenariosOf({ group }: { group: ScenarioGroup }): Scenario[] {
   if (group === ScenarioGroup.Faults) return faultScenarios();
   if (group === ScenarioGroup.Expired) return expiredScenarios();
   if (group === ScenarioGroup.Interrupted) return interruptedScenarios();
+  if (group === ScenarioGroup.Download) return downloadScenarios();
+  if (group === ScenarioGroup.CorruptDownload) return corruptDownloadScenarios();
   if (group === ScenarioGroup.NonJson) return nonJsonScenarios();
   if (group === ScenarioGroup.Dropped) return droppedScenarios();
   if (group === ScenarioGroup.Real) return realScenarios();
