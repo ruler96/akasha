@@ -1,4 +1,5 @@
 import {
+  MEDIA_ARCHIVE_MAX_BYTES,
   MEDIA_AUDIO_MAX_BYTES,
   MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_IMAGE_MAX_BYTES,
@@ -23,6 +24,7 @@ export enum MediaJobStatus {
 export enum MediaKind {
   Text = 'text',
   Document = 'document',
+  Archive = 'archive',
   Image = 'image',
   Audio = 'audio',
   Video = 'video',
@@ -65,6 +67,7 @@ export const CSV_MIME = 'text/csv';
 export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
 const VIDEO_MIME_PREFIX = 'video/';
+const ARCHIVE_MIMES: string[] = ['application/zip'];
 const DOCUMENT_MIMES: string[] = [
   PDF_MIME,
   'text/html',
@@ -81,11 +84,13 @@ const DOCUMENT_MIMES: string[] = [
 const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
 const TEXT_MIME_PREFIX = 'text/';
 const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', ...CONVERTIBLE_IMAGE_MIMES];
-const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a'];
+export const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
+const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...OGG_MIMES];
 
 const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
   [MediaKind.Text]: MEDIA_TEXT_CEILING_BYTES,
   [MediaKind.Document]: MEDIA_DOCUMENT_MAX_BYTES,
+  [MediaKind.Archive]: MEDIA_ARCHIVE_MAX_BYTES,
   [MediaKind.Image]: MEDIA_IMAGE_MAX_BYTES,
   [MediaKind.Audio]: MEDIA_AUDIO_MAX_BYTES,
   [MediaKind.Video]: null,
@@ -99,6 +104,7 @@ export function isEmailOf({ mime }: { mime: string }): boolean {
 export function mediaKindOf({ mime }: { mime: string }): MediaKind {
   const normalized = mime.toLowerCase();
   if (DOCUMENT_MIMES.includes(normalized)) return MediaKind.Document;
+  if (ARCHIVE_MIMES.includes(normalized)) return MediaKind.Archive;
   if (normalized.startsWith(TEXT_MIME_PREFIX) || TEXT_MIMES.includes(normalized)) return MediaKind.Text;
   if (IMAGE_MIMES.includes(normalized)) return MediaKind.Image;
   if (AUDIO_MIMES.includes(normalized)) return MediaKind.Audio;
@@ -134,6 +140,8 @@ function isPdfOverCeilingOf({ mime, size }: { mime: string; size: number }): boo
 export function isPreparationNeeded({ mime, size }: { mime: string; size: number }): boolean {
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Video) return true;
+  if (kind === MediaKind.Archive) return size <= MEDIA_ARCHIVE_MAX_BYTES;
+  if (OGG_MIMES.includes(mime.toLowerCase())) return true;
   if (isTextLayerPdfOf({ mime, size })) return true;
   if (kind === MediaKind.Image && CONVERTIBLE_IMAGE_MIMES.includes(mime.toLowerCase())) return true;
   const maxBytes = MAX_BYTES_BY_KIND[kind];
