@@ -28,9 +28,7 @@ describe('dispositionOf for verification', () => {
     expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Unauthorized })).toBe(
       FailureDisposition.Permanent,
     );
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Rejected })).toBe(
-      FailureDisposition.Degrade,
-    );
+    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Rejected })).toBe(FailureDisposition.Degrade);
     expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Malformed })).toBe(
       FailureDisposition.Degrade,
     );
