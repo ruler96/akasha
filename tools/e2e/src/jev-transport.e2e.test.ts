@@ -1,7 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ConnectionBoxMode, Divergence, Domain, MediaType, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  Divergence,
+  Domain,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  JEV_REFUSED_STATUS_CODE,
+  MediaType,
+  Sensitivity,
+  Tool,
+  VERIFIER_MAX_PAID_CALLS,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -15,6 +26,9 @@ const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
 const VERIFY_BATCH = { maxSources: 5 };
+const RETRY_MEMO_TEXT = 'Retry memo\nPending: send the synthetic retry check to Marta';
+const REFUSED_MEMO_TEXT = 'Refused memo\nPending: send the synthetic refusal check to Marta';
+const EXHAUSTED_MEMO_TEXT = 'Exhausted memo\nPending: send the synthetic exhaustion check to Marta';
 
 type Remembered = { sourceId: string; divergences: string[] };
 type VerifyOutcome = { verified: number; unavailable: number };
@@ -68,4 +82,55 @@ describe('Jev through the injected transport pointed at a local stub', () => {
     const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
     expect(outcome.unavailable).toBe(0);
   });
+
+  it('retries a rate limited verification and stores it verified when a later attempt answers', async () => {
+    const requestsBefore = stub.requests.length;
+    stub.script({ statuses: [HTTP_TOO_MANY_REQUESTS_STATUS_CODE] });
+    const stored = await rememberMemo({ text: RETRY_MEMO_TEXT });
+    expect(stored.divergences).not.toContain(Divergence.VerifierUnavailable);
+    expect(stub.requests.length - requestsBefore).toBe(2);
+  });
+
+  it('stops after the bounded attempts and stores the source unverified when every attempt is rate limited', async () => {
+    const requestsBefore = stub.requests.length;
+    stub.script({ statuses: Array(VERIFIER_MAX_PAID_CALLS).fill(HTTP_TOO_MANY_REQUESTS_STATUS_CODE) });
+    const stored = await rememberMemo({ text: EXHAUSTED_MEMO_TEXT });
+    expect(stored.divergences).toContain(Divergence.VerifierUnavailable);
+    expect(stub.requests.length - requestsBefore).toBe(VERIFIER_MAX_PAID_CALLS);
+  });
+
+  it('spends one paid call on a refused request and one on each transient retry, then stops at the budget', async () => {
+    const requestsBefore = stub.requests.length;
+    stub.script({
+      statuses: [JEV_REFUSED_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE],
+    });
+    const stored = await rememberMemo({ text: REFUSED_MEMO_TEXT });
+    expect(stored.divergences).toContain(Divergence.VerifierUnavailable);
+    expect(stub.requests.length - requestsBefore).toBe(VERIFIER_MAX_PAID_CALLS);
+  });
+
+  it('retries a rate limited verify_sources call and verifies the stored sources', async () => {
+    const requestsBefore = stub.requests.length;
+    stub.script({ statuses: [HTTP_TOO_MANY_REQUESTS_STATUS_CODE] });
+    const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
+    expect(outcome.verified).toBeGreaterThanOrEqual(1);
+    expect(outcome.unavailable).toBe(0);
+    expect(stub.requests.length - requestsBefore).toBe(outcome.verified + 1);
+  });
+
+  async function rememberMemo({ text }: { text: string }): Promise<Remembered> {
+    return contentOfCall<Remembered>({
+      token: owner.accessToken,
+      name: Tool.Remember,
+      args: {
+        sourceType: MediaType.Note,
+        title: 'Retry memo',
+        model: 'e2e',
+        text,
+        box: CAREER.slug,
+        domain: CAREER.domain,
+        sensitivity: CAREER.sensitivity,
+      },
+    });
+  }
 });

@@ -32,29 +32,41 @@ describe('mediaVerifierOf', () => {
 
   it('returns no decision when the verifier is not configured, so the job keeps its existing rule', async () => {
     await expect(
-      verifyWith({ verdict: { status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.NotConfigured, detail: null } }),
+      verifyWith({
+        verdict: {
+          status: JevVerdictStatus.Failed,
+          failureKind: ProviderFailureKind.NotConfigured,
+          detail: null,
+          retryAfterMilliseconds: null,
+        },
+      }),
     ).resolves.toBeNull();
   });
 
   it.each([ProviderFailureKind.RateLimited, ProviderFailureKind.ProviderDown, ProviderFailureKind.Timeout, ProviderFailureKind.Network])(
     'throws a transient error for %s',
     async (failureKind) => {
-      await expect(verifyWith({ verdict: { status: JevVerdictStatus.Failed, failureKind, detail: null } })).rejects.toBeInstanceOf(
-        TransientVerificationError,
-      );
+      await expect(
+        verifyWith({ verdict: { status: JevVerdictStatus.Failed, failureKind, detail: null, retryAfterMilliseconds: null } }),
+      ).rejects.toBeInstanceOf(TransientVerificationError);
     },
   );
 
   it('throws a key rejected error for an unauthorized key, which is not a stored-unverified case', async () => {
     const failure = await verifyWith({
-      verdict: { status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Unauthorized, detail: null },
+      verdict: {
+        status: JevVerdictStatus.Failed,
+        failureKind: ProviderFailureKind.Unauthorized,
+        detail: null,
+        retryAfterMilliseconds: null,
+      },
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(KeyRejectedVerificationError);
   });
 
   it('throws a rejected error that names the kind and the bounded detail', async () => {
     const failure = await verifyWith({
-      verdict: { status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: DETAIL },
+      verdict: { status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: DETAIL, retryAfterMilliseconds: null },
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(RejectedVerificationError);
     expect((failure as Error).message).toBe(`Jev verification failed ${ProviderFailureKind.Rejected}: ${DETAIL}`);
