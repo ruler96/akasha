@@ -1,6 +1,7 @@
 import {
   buildJevBody,
   Domain,
+  paidCallBudgetOf,
   domainQuestionId,
   Sensitivity,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
@@ -11,6 +12,7 @@ import {
   TYPESAFE_SYSTEM_ONE_URL,
   TypeSafeStatusError,
   VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { decisionWithRefusalRetry, runJev, typeSafeTransportOf } from '../src/index';
@@ -148,8 +150,27 @@ describe('decisionWithRefusalRetry', () => {
       key: 'k',
       language: JevLanguage.English,
       transport: { url: TEST_URL, fetcher: refuseThenAnswer },
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+  });
+
+  it('does not retry a refusal when the paid call budget has no call left', async () => {
+    let calls = 0;
+    const refusing: typeof fetch = async () => {
+      calls += 1;
+      return new Response('too large', { status: 400 });
+    };
+    await expect(
+      decisionWithRefusalRetry({
+        text: 'text',
+        key: 'k',
+        language: JevLanguage.English,
+        transport: { url: TEST_URL, fetcher: refusing },
+        budget: paidCallBudgetOf({ maxCalls: 1 }),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(calls).toBe(1);
   });
 
   it('does not retry a refused key', async () => {

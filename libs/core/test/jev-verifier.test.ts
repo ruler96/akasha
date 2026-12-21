@@ -11,7 +11,7 @@ import {
   type JevVerifier,
 } from '../src/jev-verifier';
 import { JevLanguage } from '../src/jev-enums';
-import { VERIFIER_ATTEMPTS } from '../src/constants';
+import { VERIFIER_MAX_PAID_CALLS } from '../src/constants';
 import { JevResponseOversizedError } from '../src/typesafe';
 import { ProviderFailureKind } from '../src/provider-failure';
 import { TypeSafeStatusError } from '../src/typesafe';
@@ -81,9 +81,10 @@ describe('verifiedWithRetry', () => {
   function verifierAnswering(verdicts: JevVerdict[]): { verifier: JevVerifier; calls: () => number } {
     let calls = 0;
     const verifier: JevVerifier = {
-      verify: async () => {
+      verify: async ({ budget }) => {
         const verdict = verdicts.at(Math.min(calls, verdicts.length - 1));
         calls += 1;
+        budget.spendCall();
         if (verdict === undefined) throw new Error('no scripted verdict');
         return verdict;
       },
@@ -98,28 +99,28 @@ describe('verifiedWithRetry', () => {
       failedWith(ProviderFailureKind.RateLimited),
       { status: JevVerdictStatus.Decided, decision: DECISION },
     ]);
-    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
     expect(verdict).toEqual({ status: JevVerdictStatus.Decided, decision: DECISION });
     expect(calls()).toBe(2);
   });
 
   it('gives up after the bounded attempts and returns the last failure, so the caller degrades', async () => {
     const { verifier, calls } = verifierAnswering([failedWith(ProviderFailureKind.ProviderDown)]);
-    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
     expect(verdict).toEqual(failedWith(ProviderFailureKind.ProviderDown));
-    expect(calls()).toBe(VERIFIER_ATTEMPTS);
+    expect(calls()).toBe(VERIFIER_MAX_PAID_CALLS);
   });
 
   it('makes a single call when the first answer is decided', async () => {
     const { verifier, calls } = verifierAnswering([DECIDED]);
-    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
     expect(verdict).toEqual(DECIDED);
     expect(calls()).toBe(1);
   });
 
-  it('makes a single call when only one attempt is allowed', async () => {
+  it('makes a single call when only one paid call is allowed', async () => {
     const { verifier, calls } = verifierAnswering([failedWith(ProviderFailureKind.Timeout)]);
-    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: 1 });
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, maxPaidCalls: 1 });
     expect(verdict).toEqual(failedWith(ProviderFailureKind.Timeout));
     expect(calls()).toBe(1);
   });
@@ -133,7 +134,7 @@ describe('verifiedWithRetry', () => {
     ProviderFailureKind.NotConfigured,
   ])('does not retry a %s failure, because its disposition is not Retry', async (failureKind) => {
     const { verifier, calls } = verifierAnswering([failedWith(failureKind)]);
-    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
     expect(verdict).toEqual(failedWith(failureKind));
     expect(calls()).toBe(1);
   });

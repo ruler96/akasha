@@ -7,10 +7,11 @@ import {
   Divergence,
   Domain,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  JEV_REFUSED_STATUS_CODE,
   MediaType,
   Sensitivity,
   Tool,
-  VERIFIER_ATTEMPTS,
+  VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
@@ -26,6 +27,7 @@ const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivit
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
 const VERIFY_BATCH = { maxSources: 5 };
 const RETRY_MEMO_TEXT = 'Retry memo\nPending: send the synthetic retry check to Marta';
+const REFUSED_MEMO_TEXT = 'Refused memo\nPending: send the synthetic refusal check to Marta';
 const EXHAUSTED_MEMO_TEXT = 'Exhausted memo\nPending: send the synthetic exhaustion check to Marta';
 
 type Remembered = { sourceId: string; divergences: string[] };
@@ -91,10 +93,20 @@ describe('Jev through the injected transport pointed at a local stub', () => {
 
   it('stops after the bounded attempts and stores the source unverified when every attempt is rate limited', async () => {
     const requestsBefore = stub.requests.length;
-    stub.script({ statuses: Array(VERIFIER_ATTEMPTS).fill(HTTP_TOO_MANY_REQUESTS_STATUS_CODE) });
+    stub.script({ statuses: Array(VERIFIER_MAX_PAID_CALLS).fill(HTTP_TOO_MANY_REQUESTS_STATUS_CODE) });
     const stored = await rememberMemo({ text: EXHAUSTED_MEMO_TEXT });
     expect(stored.divergences).toContain(Divergence.VerifierUnavailable);
-    expect(stub.requests.length - requestsBefore).toBe(VERIFIER_ATTEMPTS);
+    expect(stub.requests.length - requestsBefore).toBe(VERIFIER_MAX_PAID_CALLS);
+  });
+
+  it('spends one paid call on a refused request and one on each transient retry, then stops at the budget', async () => {
+    const requestsBefore = stub.requests.length;
+    stub.script({
+      statuses: [JEV_REFUSED_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE, HTTP_TOO_MANY_REQUESTS_STATUS_CODE],
+    });
+    const stored = await rememberMemo({ text: REFUSED_MEMO_TEXT });
+    expect(stored.divergences).toContain(Divergence.VerifierUnavailable);
+    expect(stub.requests.length - requestsBefore).toBe(VERIFIER_MAX_PAID_CALLS);
   });
 
   it('retries a rate limited verify_sources call and verifies the stored source', async () => {
