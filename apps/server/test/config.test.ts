@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigKey, ConfigurationError, presentConfigOf, requiredConfigOf } from '../src/config';
+import {
+  BindingName,
+  ConfigKey,
+  ConfigurationError,
+  presentConfigOf,
+  publicOriginOf,
+  requiredBindingOf,
+  requiredConfigOf,
+} from '../src/config';
 
 describe('requiredConfigOf', () => {
   it('returns a configured value', () => {
@@ -28,5 +36,26 @@ describe('presentConfigOf', () => {
 
   it('throws a typed configuration error for a missing value', () => {
     expect(() => presentConfigOf({ key: ConfigKey.TrustedRedirectUris, value: undefined })).toThrow(ConfigurationError);
+  });
+});
+
+describe('requiredBindingOf', () => {
+  it('returns a bound binding', () => {
+    const directory = { prepare: () => null };
+    expect(requiredBindingOf({ env: { DIRECTORY: directory } as unknown as Cloudflare.Env, name: BindingName.Directory })).toBe(directory);
+  });
+
+  it('throws a typed configuration error for a missing binding', () => {
+    expect(() => requiredBindingOf({ env: {} as Cloudflare.Env, name: BindingName.Directory })).toThrow(ConfigurationError);
+  });
+});
+
+describe('publicOriginOf', () => {
+  it('returns the configured public origin', () => {
+    expect(publicOriginOf({ env: { PUBLIC_ORIGIN: 'https://akasha.example' } as Cloudflare.Env })).toBe('https://akasha.example');
+  });
+
+  it('throws a typed configuration error when the public origin is missing', () => {
+    expect(() => publicOriginOf({ env: {} as Cloudflare.Env })).toThrow(ConfigurationError);
   });
 });

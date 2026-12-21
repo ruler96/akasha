@@ -1,7 +1,7 @@
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
-import { ConfigKey, requiredConfigOf } from './config';
+import { publicOriginOf } from './config';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore } from './brain-store';
 import { handleConnectionApproval } from './connection-approval';
@@ -195,7 +195,7 @@ async function serveRequest({
   if (rejection !== null) return rejection;
   const bounded = await publicRequestOf({ request });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
-  const origin = new URL(requiredConfigOf({ key: ConfigKey.PublicOrigin, value: env.PUBLIC_ORIGIN })).origin;
+  const origin = new URL(publicOriginOf({ env })).origin;
   const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
   const application = new OAuthProvider(options);
   return serveWithRefreshGuard({
