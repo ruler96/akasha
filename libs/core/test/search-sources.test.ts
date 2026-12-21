@@ -17,6 +17,7 @@ import {
   VectorLegStatus,
   hasUnembeddedSources,
   invalidateChunkCache,
+  nextSourceRetryAt,
   staleChunksStatement,
   encodeVector,
   type GrantScope,
@@ -374,6 +375,19 @@ describe('source vectors', () => {
       params: [],
     });
     expect(embedded).toEqual({ count: GOOD_SOURCE_COUNT });
+  });
+
+  it('does not count a source waiting out its backoff as work, and reports when it is due', async () => {
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    const rejectsEverything: Embedder = {
+      model: 'backoff-test',
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: rejectsEverything });
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
+    const dueAt = await nextSourceRetryAt({ database: database as SqlDatabase });
+    expect(dueAt).toBeGreaterThan(Date.now());
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {
