@@ -5,6 +5,7 @@ const LOOPBACK_HOST = '127.0.0.1';
 const JEV_PATH = '/v1/systemone';
 const STATUS_OK = 200;
 const FAKE_INPUT_TOKENS = 100;
+const SCRIPTED_RETRY_AFTER_SECONDS = '0';
 
 export type JevStubRequest = { authorization: string | undefined; body: string };
 
@@ -38,7 +39,7 @@ export async function startJevStub(): Promise<JevStub> {
     requests.push({ authorization: request.headers.authorization, body });
     const next = scripted.shift();
     if (next !== undefined && next !== STATUS_OK) {
-      response.writeHead(next, { 'content-type': 'text/plain' });
+      response.writeHead(next, { 'content-type': 'text/plain', 'retry-after': SCRIPTED_RETRY_AFTER_SECONDS });
       response.end('rate limited');
       return;
     }
