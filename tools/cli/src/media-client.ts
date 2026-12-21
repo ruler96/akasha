@@ -16,7 +16,7 @@ import {
   MEDIA_ROUTE_SEGMENT,
   UPLOADS_SEGMENT,
 } from './constants';
-import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
+import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND, MILLISECONDS_PER_SECOND } from './auth-constants';
 import { jsonOf, timedInit } from './provider-fetch';
 import { assertAnswered, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
@@ -44,6 +44,10 @@ const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 export const multipartProgressSchema = z.object({ uploadId: z.string(), parts: z.array(partSchema) });
 const createdUploadSchema = z.object({ uploadId: z.string() });
 export const DEFAULT_MEDIA_LIMITS: MediaLimits = { singleMaxBytes: MEDIA_MAX_BYTES, partBytes: MEDIA_PART_MAX_BYTES };
+
+function transferTimeoutOf({ bytes }: { bytes: number }): number {
+  return MEDIA_REQUEST_TIMEOUT_MILLISECONDS + Math.floor((bytes * MILLISECONDS_PER_SECOND) / MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND);
+}
 
 const HASH_ALGORITHM = 'sha256';
 const DIGEST_ENCODING = 'hex';
@@ -102,7 +106,7 @@ async function uploadSingle({ session, fetcher, file }: { session: Session; fetc
         headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
         body: bytes,
       },
-      timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+      timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length }),
     }),
   );
   await assertAnswered({ response });
@@ -156,7 +160,7 @@ async function uploadMultipart({
       `${uploadAddress}/${partNumber}`,
       timedInit({
         init: { method: 'PUT', headers: { ...authorization({ session }), 'content-length': String(bytes.length) }, body: bytes },
-        timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+        timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length }),
       }),
     );
     await answeredOrForgotten({ response, checkpoint });
@@ -164,15 +168,16 @@ async function uploadMultipart({
     await checkpoint(next);
     return next;
   }, Promise.resolve(started));
+  const completion = JSON.stringify({ parts: progress.parts });
   const completed = await fetcher(
     `${uploadAddress}/complete`,
     timedInit({
       init: {
         method: 'POST',
         headers: { ...authorization({ session }), 'content-type': JSON_CONTENT_TYPE },
-        body: JSON.stringify({ parts: progress.parts }),
+        body: completion,
       },
-      timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+      timeoutMilliseconds: transferTimeoutOf({ bytes: Buffer.byteLength(completion) }),
     }),
   );
   await answeredOrForgotten({ response: completed, checkpoint });
@@ -210,18 +215,18 @@ export async function downloadExportMedia({
   records: ExportedRecord[];
   progress: ProgressReporter;
 }): Promise<void> {
-  const hashes = [...new Set(recordsOfKind({ records, kind: ExportRecordKind.SourceMedia }).map((entry) => entry.sha256))];
+  const media = [...new Map(recordsOfKind({ records, kind: ExportRecordKind.SourceMedia }).map((entry) => [entry.sha256, entry])).values()];
   const target = join(directory, MEDIA_DIRECTORY);
   await mkdir(target, { recursive: true, mode: DIRECTORY_MODE });
   await chmod(target, DIRECTORY_MODE);
   const downloaded = { count: 0 };
   await runWorkerPool({
-    items: hashes,
+    items: media,
     size: MEDIA_DOWNLOAD_CONCURRENCY,
-    work: async (sha256) => {
+    work: async ({ sha256, size }) => {
       const response = await fetcher(
         mediaAddress({ session, sha256 }),
-        timedInit({ init: { headers: authorization({ session }) }, timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS }),
+        timedInit({ init: { headers: authorization({ session }) }, timeoutMilliseconds: transferTimeoutOf({ bytes: size }) }),
       );
       await assertAnswered({ response });
       const bytes = Buffer.from(await response.arrayBuffer());
@@ -235,7 +240,7 @@ export async function downloadExportMedia({
         phase: MEDIA_DOWNLOAD_PHASE,
         unit: ProgressUnit.Files,
         done: downloaded.count,
-        total: hashes.length,
+        total: media.length,
         alreadyDone: 0,
       });
     },
