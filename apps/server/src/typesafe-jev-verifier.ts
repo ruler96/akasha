@@ -10,12 +10,13 @@ import {
   type JevLanguage,
   type JevVerdict,
   type JevVerifier,
+  type PaidCallBudget,
 } from '@akasha/core';
 import { decisionWithRefusalRetry, type JevTransport } from '@akasha/jev-client';
 
 export function typeSafeJevVerifier({ key, transportOf }: { key: string | null; transportOf: () => JevTransport }): JevVerifier {
   return {
-    verify: ({ text, language }) => verdictOf({ text, language, key, transportOf }),
+    verify: ({ text, language, budget }) => verdictOf({ text, language, key, transportOf, budget }),
   };
 }
 
@@ -24,16 +25,18 @@ async function verdictOf({
   language,
   key,
   transportOf,
+  budget,
 }: {
   text: string;
   language: JevLanguage;
   key: string | null;
   transportOf: () => JevTransport;
+  budget: PaidCallBudget;
 }): Promise<JevVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null });
   const transport = transportOf();
   try {
-    const decision = await decisionWithRefusalRetry({ text, key, language, transport });
+    const decision = await decisionWithRefusalRetry({ text, key, language, transport, budget });
     return { status: JevVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });

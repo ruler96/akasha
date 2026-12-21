@@ -4,7 +4,7 @@ import {
   auditStatement,
   decisionOf,
   AuditedTable,
-  VERIFIER_ATTEMPTS,
+  VERIFIER_MAX_PAID_CALLS,
   verifiedWithRetry,
   DATABASE_FALSE,
   intakeStatements,
@@ -139,7 +139,7 @@ export async function ingestSource({
           verifier: context.jevVerifier,
           text,
           language: context.jevLanguage,
-          attempts: VERIFIER_ATTEMPTS,
+          maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
         }),
       })
     : null;

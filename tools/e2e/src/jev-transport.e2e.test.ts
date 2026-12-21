@@ -109,11 +109,13 @@ describe('Jev through the injected transport pointed at a local stub', () => {
     expect(stub.requests.length - requestsBefore).toBe(VERIFIER_MAX_PAID_CALLS);
   });
 
-  it('retries a rate limited verify_sources call and verifies the stored source', async () => {
+  it('retries a rate limited verify_sources call and verifies the stored sources', async () => {
+    const requestsBefore = stub.requests.length;
     stub.script({ statuses: [HTTP_TOO_MANY_REQUESTS_STATUS_CODE] });
     const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
-    expect(outcome.verified).toBe(1);
+    expect(outcome.verified).toBeGreaterThanOrEqual(1);
     expect(outcome.unavailable).toBe(0);
+    expect(stub.requests.length - requestsBefore).toBe(outcome.verified + 1);
   });
 
   async function rememberMemo({ text }: { text: string }): Promise<Remembered> {

@@ -3,7 +3,7 @@ import {
   AuditedTable,
   boxSlugSchema,
   decisionOf,
-  VERIFIER_ATTEMPTS,
+  VERIFIER_MAX_PAID_CALLS,
   verifiedWithRetry,
   Divergence,
   recentVerificationsStatement,
@@ -56,7 +56,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
         verifier: context.jevVerifier,
         text: source.text,
         language: context.jevLanguage,
-        attempts: VERIFIER_ATTEMPTS,
+        maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       }),
     });
     if (decision === null) return { isVerified: false, isInjection: false };

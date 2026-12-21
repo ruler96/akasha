@@ -157,6 +157,8 @@ describe('decisionWithRefusalRetry', () => {
 
   it('does not retry a refusal when the paid call budget has no call left', async () => {
     let calls = 0;
+    const budget = paidCallBudgetOf({ maxCalls: 1 });
+    budget.spendCall();
     const refusing: typeof fetch = async () => {
       calls += 1;
       return new Response('too large', { status: 400 });
@@ -167,7 +169,7 @@ describe('decisionWithRefusalRetry', () => {
         key: 'k',
         language: JevLanguage.English,
         transport: { url: TEST_URL, fetcher: refusing },
-        budget: paidCallBudgetOf({ maxCalls: 1 }),
+        budget,
       }),
     ).rejects.toMatchObject({ status: 400 });
     expect(calls).toBe(1);
@@ -185,6 +187,7 @@ describe('decisionWithRefusalRetry', () => {
         key: 'k',
         language: JevLanguage.English,
         transport: { url: TEST_URL, fetcher: refusedKey },
+        budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
       }),
     ).rejects.toBeInstanceOf(TypeSafeStatusError);
     expect(calls).toBe(1);
