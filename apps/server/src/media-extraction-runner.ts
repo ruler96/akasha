@@ -2,6 +2,8 @@ import {
   type MediaBlobStore,
   backoffMillisecondsOf,
   dueMediaJobStatement,
+  isEmailOf,
+  parseEmailOf,
   heldMediaJobsStatement,
   holdMediaJobStatement,
   holdReasonOf,
@@ -54,7 +56,8 @@ import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REA
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
-import { runPreparation, type PreparationEnvironment } from './media-preparation-runner';
+import { runPreparation, type PreparationEnvironment, type WriteMedia } from './media-preparation-runner';
+import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { nowInstant } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 
@@ -369,6 +372,7 @@ async function runJob({
   verify,
   preparation,
   deadline,
+  writeMedia,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
@@ -377,6 +381,7 @@ async function runJob({
   verify: MediaVerifier;
   preparation: PreparationEnvironment | null;
   deadline: number;
+  writeMedia: WriteMedia;
 }): Promise<void> {
   const prepared = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: job.sha256 }));
   if (prepared !== null || isPreparationNeeded({ mime: job.mime, size: job.size })) {
@@ -405,6 +410,13 @@ async function runJob({
       });
       return;
     }
+    if (isEmailOf({ mime: job.mime })) {
+      const email = parseEmailOf({ bytes });
+      await linkEmailAttachmentsOf({ database, job, parts: email.parts, writeMedia, at: nowInstant() });
+      const extracted = await emailExtractionOf({ email });
+      await completeJob({ database, job, kind: MediaKind.Document, extracted, verify, isPreparationAvailable: preparation !== null });
+      return;
+    }
     const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(bytes) });
     const kind = mediaKindOf({ mime });
     const tiler = preparation === null ? null : mediaTilerOf({ port: preparation.port, ownerId: preparation.ownerId });
@@ -426,12 +438,14 @@ export async function runExtractionSlice({
   readMedia,
   verify,
   preparation,
+  writeMedia,
 }: {
   database: SqlDatabase;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
   preparation: PreparationEnvironment | null;
+  writeMedia: WriteMedia;
 }): Promise<string | null> {
   const startedAt = Date.now();
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
@@ -439,7 +453,7 @@ export async function runExtractionSlice({
     if (Date.now() >= deadline) return;
     const [job] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
     if (job === undefined) return;
-    await runJob({ database, job, extractor, readMedia, verify, preparation, deadline });
+    await runJob({ database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
     return drain();
   }
   await drain();

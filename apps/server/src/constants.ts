@@ -77,6 +77,7 @@ export const OWNER_SELECTION_LIMITED_MESSAGE =
   'This connection is limited to some boxes; use an unrestricted owner connection for account-wide tools';
 export const VERIFICATION_BATCH_OVER_WINDOW_MESSAGE = 'A verification batch is larger than the owner rate window';
 export const VERIFICATION_RUNNING_MESSAGE = 'Verification already running; wait for it to finish';
+export const MEDIA_PROVIDER_BUDGET_MILLISECONDS = 120_000;
 export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 export const MEDIA_TRANSCRIPTION_LANGUAGE = 'pt';
@@ -138,6 +139,14 @@ export const MEDIA_RENDITION_OF_ORIGINAL_REASON = 'A media cannot be a rendition
 export const MEDIA_RENDITION_TYPE_REASON = 'A rendition must be a JPEG, PNG or MP3 made by the media preparer';
 export const MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON = 'The original needs no preparation, so it has no renditions';
 export const MEDIA_HTML_MIMES: string[] = ['text/html', 'application/xhtml+xml'];
+export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
+  ['from', 'From'],
+  ['to', 'To'],
+  ['date', 'Date'],
+  ['subject', 'Subject'],
+];
+export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
+export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
 export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
 export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
 export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;

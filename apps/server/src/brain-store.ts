@@ -124,6 +124,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
+      writeMedia: writeMediaOf({ blobs }),
       preparation:
         port === null
           ? null
@@ -209,6 +210,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
       clock: systemClock,
+      pause: systemPause,
     });
     if (outcome.status === BackfillStatus.Deferred) return new Date(outcome.resumeAtMilliseconds).toISOString();
     if (outcome.embeddedCount !== SOURCE_BACKFILL_SOURCES_PER_ALARM) return null;
@@ -244,6 +246,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             embedder: this.sourceEmbedder(),
             embeddingSpend: this.embeddingSpend(),
             vectorCache: this.sourceVectorCache,
+            pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,
