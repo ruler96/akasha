@@ -58,13 +58,13 @@ import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
 import { classifyAiError } from '../src/media-extractors';
-import { MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
+import { MEDIA_TEXT_WINDOW_BYTES, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
+import { mediaKeyOf } from '../src/media-key';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
-import { mediaKeyOf } from '../src/media-key';
 import { nowInstant } from '../src/time';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -1648,6 +1648,20 @@ describe('splitting oversized text into linked parts', () => {
     const parts = await partsOfSourceOf({ owner, sourceId });
     expect(parts.length).toBe(partsOfTextOf({ text }).length);
     expect(parts.map(({ partIndex }) => partIndex)).toEqual(parts.map((_, index) => index + 1));
+  }, 600_000);
+
+  it('reads a split text from R2 in ranges no longer than one window, never the whole file', async () => {
+    const { owner, token } = await setupOwner();
+    const lines = Array.from({ length: LARGE_TEXT_LINE_COUNT }, (_, index) => `${index} ${LARGE_LINE}`);
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(lines.join('\n')) });
+    const sourceId = await importWithMedia({ token, externalReference: 'text-window-reads', media: [sha] });
+    const reads = vi.spyOn(env.MEDIA, 'get');
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done });
+    const textKey = mediaKeyOf({ ownerId: owner.ownerId, sha256: sha });
+    const textReadRanges = reads.mock.calls.filter(([key]) => key === textKey).map(([, options]) => options?.range);
+    reads.mockRestore();
+    expect(textReadRanges.length).toBeGreaterThan(1);
+    expect(textReadRanges.every((range) => range !== undefined && 'length' in range && range.length <= MEDIA_TEXT_WINDOW_BYTES)).toBe(true);
   }, 600_000);
 
   it('cuts a text at the part limit without splitting an emoji, and sends every part well formed', async () => {
