@@ -678,6 +678,10 @@ describe('server media preparation', () => {
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).not.toMatchObject({ status: MediaJobStatus.Rendered });
+    const listedBatch = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      inProgress: { sourceId: string; reason: string }[];
+    };
+    expect(listedBatch.inProgress).toEqual([expect.objectContaining({ sourceId, reason: 'in progress, 1 of 2 pages' })]);
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
     await makeDueNow({ owner });
