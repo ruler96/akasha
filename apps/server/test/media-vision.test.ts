@@ -160,7 +160,12 @@ describe('workers ai provider calls are bounded', () => {
 
   it('abandons a document conversion that never answers once its budget is spent', async () => {
     vi.useFakeTimers();
-    const pdf = { bytes: bufferOf({ bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]) }), mime: 'application/pdf', kind: MediaKind.Document, name: 'sha' };
+    const pdf = {
+      bytes: bufferOf({ bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]) }),
+      mime: 'application/pdf',
+      kind: MediaKind.Document,
+      name: 'sha',
+    };
     expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi() }).extract(pdf) })).toBe('abandoned');
     vi.useRealTimers();
   });

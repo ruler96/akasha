@@ -1,0 +1,9 @@
+import { DEADLINE_EXCEEDED_MESSAGE } from './constants';
+
+export function withinBudget<Value>({ work, budgetMilliseconds }: { work: Promise<Value>; budgetMilliseconds: number }): Promise<Value> {
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    expiry = setTimeout(() => reject(new Error(DEADLINE_EXCEEDED_MESSAGE)), budgetMilliseconds);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(expiry));
+}

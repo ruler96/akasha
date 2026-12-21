@@ -1,5 +1,6 @@
 import type { GrantScope } from './boxes';
 import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
+import { withinBudget } from './deadline';
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
@@ -15,19 +16,9 @@ export type HybridSearchOutcome = SearchOutcome & { vectorLeg: VectorLegStatus; 
 
 type VectorLegOutcome = { status: VectorLegStatus; sourceIds: string[] };
 
-const VECTOR_LEG_BUDGET_EXCEEDED_MESSAGE = 'The vector leg exceeded its time budget';
-
 export function vectorQueryOf({ question, terms }: { question: string | undefined; terms: string[] }): string {
   if (question === undefined) return terms.join(' ');
   return question;
-}
-
-function withinBudget<Value>({ work, budgetMilliseconds }: { work: Promise<Value>; budgetMilliseconds: number }): Promise<Value> {
-  let expiry: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    expiry = setTimeout(() => reject(new Error(VECTOR_LEG_BUDGET_EXCEEDED_MESSAGE)), budgetMilliseconds);
-  });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(expiry));
 }
 
 function measuredEmbedder({ embedder, embedding }: { embedder: Embedder; embedding: { milliseconds: number } }): Embedder {

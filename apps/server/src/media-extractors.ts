@@ -9,6 +9,7 @@ import {
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
+  withinBudget,
 } from '@akasha/core';
 import {
   PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
@@ -17,6 +18,7 @@ import {
   PDF_MARKDOWN_TITLE_PATTERN,
   MEDIA_BASE64_CHUNK_BYTES,
   MEDIA_CONVERSION_FAILED_MESSAGE,
+  MEDIA_PROVIDER_BUDGET_MS,
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
   MEDIA_HTML_MIMES,
@@ -82,11 +84,12 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
 
   async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
     if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlTextOf({ bytes: input.bytes }) });
-    const converted = await ai
-      .toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }])
-      .catch((error: unknown) => {
-        throw classifyAiError({ error });
-      });
+    const converted = await withinBudget({
+      work: ai.toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
+      budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MS,
+    }).catch((error: unknown) => {
+      throw classifyAiError({ error });
+    });
     const result = (converted as WorkersAiMarkdown)[0];
     if (result === undefined || result.data === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
     if (input.mime.toLowerCase() === PDF_MIME) return textOutcome({ text: pdfBodyTextOf({ markdown: result.data }) });
@@ -97,8 +100,8 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
     const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
     if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
-    const response = (await ai
-      .run(MEDIA_VISION_MODEL, {
+    const response = (await withinBudget({
+      work: ai.run(MEDIA_VISION_MODEL, {
         messages: [
           {
             role: 'user',
@@ -110,10 +113,11 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
         ],
         max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS,
         chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
-      })
-      .catch((error: unknown) => {
-        throw classifyAiError({ error });
-      })) as WorkersAiVision;
+      }),
+      budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MS,
+    }).catch((error: unknown) => {
+      throw classifyAiError({ error });
+    })) as WorkersAiVision;
     const choice = response.choices[0];
     if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
     const isTruncated = choice.finish_reason === VisionFinishReason.Length;
@@ -124,11 +128,12 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
   }
 
   async function audioText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    const transcript = (await ai
-      .run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE })
-      .catch((error: unknown) => {
-        throw classifyAiError({ error });
-      })) as WorkersAiTranscript;
+    const transcript = (await withinBudget({
+      work: ai.run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
+      budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MS,
+    }).catch((error: unknown) => {
+      throw classifyAiError({ error });
+    })) as WorkersAiTranscript;
     return textOutcome({ text: transcript.text });
   }
 

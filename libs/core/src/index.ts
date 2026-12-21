@@ -40,6 +40,7 @@ export * from './restore-statements';
 export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS } from './rule-keywords';
 export * from './role-queries';
 export * from './hybrid-search';
+export * from './deadline';
 export * from './hybrid-sources';
 export * from './search-sources';
 export * from './source-chunk-schema';

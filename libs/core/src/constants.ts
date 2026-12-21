@@ -111,6 +111,7 @@ export const SOURCE_CHUNK_OVERLAP_CHARACTERS = 200;
 export const VECTOR_QUANTIZATION_SCALE = 127;
 export const EMBEDDING_BATCH_SIZE = 32;
 export const EMBEDDING_BACKFILL_BUDGET_MS = 10_000;
+export const DEADLINE_EXCEEDED_MESSAGE = 'The work exceeded its time budget';
 export const SOURCE_BACKFILL_SOURCES_PER_ALARM = 10;
 export const QUERY_VECTOR_CACHE_CAPACITY = 256;
 export const VECTOR_SCAN_PAGE_ROWS = 2_048;
