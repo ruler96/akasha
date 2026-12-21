@@ -32,6 +32,7 @@ import {
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
+  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   MediaJobStatus,
   Divergence,
   type JevDecision,
@@ -1320,6 +1321,32 @@ describe('dense images are read in bands', () => {
       status: MediaJobStatus.Failed,
       attempts: 1,
       lastError: MEDIA_VISION_TRUNCATED_MESSAGE,
+    });
+  });
+});
+
+describe('generic declared mime', () => {
+  it('sniffs a PDF declared as application/octet-stream and extracts it as a PDF', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new TextEncoder().encode(`%PDF-1.4\n${EMAIL_MARKER} pdf\n`);
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes });
+    const sourceId = await importWithMedia({ token, externalReference: 'octet-pdf', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    const extractor = echoExtractor();
+    await runSlice({ owner, extractor: extractor.extractor });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(extractor.calls).toEqual([expect.objectContaining({ mime: 'application/pdf' })]);
+  });
+
+  it('fails unrecognized binary declared as application/octet-stream with the reason', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes: new Uint8Array([0, 159, 146, 150, 0, 1]) });
+    const sourceId = await importWithMedia({ token, externalReference: 'octet-binary', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: MEDIA_UNRECOGNIZED_CONTENT_REASON,
     });
   });
 });

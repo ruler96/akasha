@@ -133,6 +133,7 @@ export const UTC_DAY_STEP = 1;
 export const MEDIA_QUOTA_JITTER_MAX_MILLISECONDS = 5 * 60 * 1000;
 export const MEDIA_MISSING_TEXT_REASON = 'No text layer found; render the pages as images and attach them';
 export const MEDIA_MISSING_IMAGE_TEXT_REASON = 'No text found in this image';
+export const MEDIA_UNRECOGNIZED_CONTENT_REASON = 'The content is not a type with text to index';
 export const TITLE_MAX_LENGTH = 300;
 export const MODEL_MAX_LENGTH = 100;
 export const URL_MAX_LENGTH = 2048;
