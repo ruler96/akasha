@@ -21,7 +21,7 @@ import type { SqlDatabase, SqlStatement } from './sql-database';
 
 export class EmbeddingFailedError extends Error {}
 
-type UnembeddedSource = { sourceId: string; title: string; domain: string; sensitivity: string; boxId: number };
+type UnembeddedSource = { sourceId: string; title: string };
 
 type SourceText = { text: string | null };
 
@@ -104,7 +104,7 @@ function unembeddedSourceExistsStatement(): SqlStatement {
 
 function unembeddedSourcesStatement({ limit }: { limit: number }): SqlStatement {
   return {
-    sql: `SELECT s.id AS sourceId, s.title AS title, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId
+    sql: `SELECT s.id AS sourceId, s.title AS title
       FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id) ORDER BY s.id LIMIT ?`,
     params: [limit],
   };
@@ -116,16 +116,9 @@ function sourceTextStatement({ sourceId }: { sourceId: string }): SqlStatement {
 
 function insertChunkStatement({ chunk, model, vector }: { chunk: ChunkToStore; model: string; vector: number[] }): SqlStatement {
   return {
-    sql: 'INSERT INTO source_chunks (source_id, chunk_index, domain, sensitivity, box_id, model, vector) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    params: [
-      chunk.source.sourceId,
-      chunk.chunkIndex,
-      chunk.source.domain,
-      chunk.source.sensitivity,
-      chunk.source.boxId,
-      model,
-      encodeVector({ vector }),
-    ],
+    sql: `INSERT INTO source_chunks (source_id, chunk_index, domain, sensitivity, box_id, model, vector)
+      SELECT s.id, ?, s.domain, s.sensitivity, s.box_id, ?, ? FROM sources s WHERE s.id = ?`,
+    params: [chunk.chunkIndex, model, encodeVector({ vector }), chunk.source.sourceId],
   };
 }
 
