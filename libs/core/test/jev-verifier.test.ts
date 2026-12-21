@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { Sensitivity } from '../src/contract';
+import type { JevDecision } from '../src/jev';
 import { decisionOf, failureKindOfError, failureKindOfStatus, JevVerdictStatus, type JevVerdict } from '../src/jev-verifier';
 import { ProviderFailureKind } from '../src/provider-failure';
 import { TypeSafeStatusError } from '../src/typesafe';
@@ -11,7 +13,7 @@ const PAYLOAD_TOO_LARGE = 413;
 const TOO_MANY_REQUESTS = 429;
 const SERVICE_UNAVAILABLE = 503;
 
-const DECISION = { domains: [], sensitivity: 'Personal', injection: false, commitment: false } as const;
+const DECISION: JevDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
 
 describe('decisionOf', () => {
   it('returns the decision of a decided verdict', () => {

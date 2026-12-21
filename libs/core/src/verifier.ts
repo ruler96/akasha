@@ -21,7 +21,7 @@ import { SENSITIVITY_ORDER } from './policy';
 import { sanitizeTextOf, sliceTextOf } from './text-parts';
 import { estimateJevCostUsd, jevCostUsd, runJev, TypeSafeStatusError } from './typesafe';
 
-function verifierBodyOf({ text, language }: { text: string; language: JevLanguage }): JevBody {
+export function verifierBodyOf({ text, language }: { text: string; language: JevLanguage }): JevBody {
   return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: VERIFIER_CHARACTER_LIMIT }) }), language });
 }
 
