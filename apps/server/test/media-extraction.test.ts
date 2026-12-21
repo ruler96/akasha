@@ -641,6 +641,24 @@ describe('Jev on extracted text', () => {
     ).toEqual([{ verifiedAt: expect.any(String) }]);
   });
 
+  it('stores the media as unverified when Jev is unavailable, without re-running the extraction', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('exame de sangue') });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-outage-item', media: [sha] });
+    await holdJob({ owner, sourceId });
+    await requestVerification({ owner, sourceId });
+    await makeDueNow({ owner, sourceId });
+    const unavailableVerify: MediaVerifier = async () => {
+      throw new TransientVerificationError(JEV_TRANSIENT_REASON);
+    };
+    const { extractor, calls } = echoExtractor();
+    await runInDurableObject(brainOf({ owner }), (instance) =>
+      instance.runMediaExtractionSlice({ extractor, verify: unavailableVerify, port: null }),
+    );
+    expect(calls).toHaveLength(1);
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+  });
+
   it('stores the media as unverified when Jev rejects the call, without failing the job', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('exame de sangue') });

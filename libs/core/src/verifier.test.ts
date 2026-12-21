@@ -128,6 +128,13 @@ describe('decideWithJev', () => {
     await expect(decideWithJev({ ...request, fetcher: unreachableFetch })).rejects.toBeInstanceOf(TransientVerificationError);
   });
 
+  it('throws a rejected error for a failure inside this module, not a transient one', async () => {
+    const buggyFetch: typeof fetch = async () => {
+      throw new RangeError('unexpected state');
+    };
+    await expect(decideWithJev({ ...request, fetcher: buggyFetch })).rejects.toBeInstanceOf(RejectedVerificationError);
+  });
+
   it('throws a rejected error when the answer has an unexpected shape', async () => {
     const brokenFetch: typeof fetch = async () => Response.json({ answers: 'the owner is in debt' });
     await expect(decideWithJev({ ...request, fetcher: brokenFetch })).rejects.toBeInstanceOf(RejectedVerificationError);
