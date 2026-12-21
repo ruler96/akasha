@@ -1,6 +1,6 @@
 import type { GrantScope } from './boxes';
 import {
-  EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
+  EMBEDDING_BATCH_BUDGET_MILLISECONDS,
   EMBEDDING_BATCH_SIZE,
   EMBEDDING_FAILED_MESSAGE,
   EMBEDDING_MAX_CONCURRENT_BATCHES,
@@ -343,37 +343,29 @@ export async function hasUnembeddedSources({ database }: { database: SqlDatabase
 }
 
 async function embedBatch({ batch, embedder }: { batch: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
-  const answer = await embedder.embed({ texts: batch.map(({ text }) => text) });
+  const answer = await withDeadline({
+    work: embedder.embed({ texts: batch.map(({ text }) => text) }),
+    budgetMilliseconds: EMBEDDING_BATCH_BUDGET_MILLISECONDS,
+  });
   if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
   return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors: answer.vectors, index }) }));
 }
 
-async function embedBatchesInGroups({
-  batches,
-  embedder,
-  deadline,
-}: {
-  batches: ChunkToStore[][];
-  embedder: Embedder;
-  deadline: number;
-}): Promise<EmbeddedChunk[]> {
-  const groups = groupsOf({ items: batches, size: EMBEDDING_MAX_CONCURRENT_BATCHES });
-  return groups.reduce<Promise<EmbeddedChunk[]>>(async (previous, group) => {
-    const embeddedSoFar = await previous;
-    assertWithinDeadline({ deadline });
-    return [...embeddedSoFar, ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder })))).flat()];
-  }, Promise.resolve([]));
+async function embedSourceChunks({ chunks, embedder }: { chunks: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
+  const groups = groupsOf({ items: groupsOf({ items: chunks, size: EMBEDDING_BATCH_SIZE }), size: EMBEDDING_MAX_CONCURRENT_BATCHES });
+  return groups.reduce<Promise<EmbeddedChunk[]>>(
+    async (previous, group) => [...(await previous), ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder })))).flat()],
+    Promise.resolve([]),
+  );
 }
 
 export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {
   const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
-  const chunks = (await Promise.all(sources.map((source) => chunksOf({ database, source })))).flat();
-  const deadline = Date.now() + EMBEDDING_BACKFILL_BUDGET_MILLISECONDS;
-  const embeddedChunks = await withDeadline({
-    work: embedBatchesInGroups({ batches: groupsOf({ items: chunks, size: EMBEDDING_BATCH_SIZE }), embedder, deadline }),
-    budgetMilliseconds: EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
-  });
-  await database.transaction(embeddedChunks.map(({ chunk, vector }) => insertChunkStatement({ chunk, model: embedder.model, vector })));
+  await sources.reduce<Promise<void>>(async (previous, source) => {
+    await previous;
+    const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder });
+    await database.transaction(embeddedChunks.map(({ chunk, vector }) => insertChunkStatement({ chunk, model: embedder.model, vector })));
+  }, Promise.resolve());
   return sources.length;
 }
 

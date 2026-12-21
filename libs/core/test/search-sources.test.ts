@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
-  EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
+  EMBEDDING_BATCH_BUDGET_MILLISECONDS,
   EMBEDDING_MAX_CONCURRENT_BATCHES,
   EmbedOutcomeKind,
   ProviderFailureKind,
@@ -280,7 +280,7 @@ describe('source vectors', () => {
       () => 'answered',
       () => 'abandoned',
     );
-    await vi.advanceTimersByTimeAsync(EMBEDDING_BACKFILL_BUDGET_MILLISECONDS);
+    await vi.advanceTimersByTimeAsync(EMBEDDING_BATCH_BUDGET_MILLISECONDS);
     expect(await outcome).toBe('abandoned');
     vi.useRealTimers();
   });
