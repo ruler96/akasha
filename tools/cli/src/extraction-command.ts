@@ -18,14 +18,6 @@ const extractionItemSchema = z.object({
 
 const awaitingAttachmentSchema = z.object({ sourceId: z.string(), sha256: z.string() });
 
-const pendingItemSchema = z.object({
-  sourceId: z.string(),
-  sha256: z.string(),
-  mime: z.string(),
-  reason: z.string(),
-  nextAttemptAt: z.string(),
-});
-
 const retryAnswerSchema = z.object({ retried: z.number().int() });
 
 const FIRST_PAGE_OFFSET = 0;
@@ -36,8 +28,6 @@ const extractionAnswerSchema = z.object({
   itemTotal: z.number().int(),
   awaitingAttachment: z.array(awaitingAttachmentSchema),
   awaitingAttachmentTotal: z.number().int(),
-  pending: z.array(pendingItemSchema),
-  pendingTotal: z.number().int(),
   preparesMedia: z.boolean().optional(),
 });
 
@@ -55,19 +45,17 @@ function extractionPageOf({
   fetcher,
   offset,
   awaitingOffset = FIRST_PAGE_OFFSET,
-  pendingOffset = FIRST_PAGE_OFFSET,
 }: {
   session: Session;
   fetcher: Fetcher;
   offset: number;
   awaitingOffset?: number;
-  pendingOffset?: number;
 }): Promise<ExtractionPage> {
   return callTool({
     session,
     fetcher,
     name: Tool.ExtractionStatus,
-    toolArguments: { offset, awaitingOffset, pendingOffset },
+    toolArguments: { offset, awaitingOffset },
     answer: extractionAnswerSchema,
   });
 }
@@ -109,23 +97,6 @@ async function allAwaitingOf({
   return allAwaitingOf({ session, fetcher, page: nextPage, awaiting: [...awaiting, ...nextPage.awaitingAttachment] });
 }
 
-async function allPendingOf({
-  session,
-  fetcher,
-  page,
-  pending,
-}: {
-  session: Session;
-  fetcher: Fetcher;
-  page: ExtractionPage;
-  pending: ExtractionPage['pending'];
-}): Promise<ExtractionPage['pending']> {
-  const hasEveryPending = page.pending.length === 0 || pending.length >= page.pendingTotal;
-  if (hasEveryPending) return pending;
-  const nextPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET, pendingOffset: pending.length });
-  return allPendingOf({ session, fetcher, page: nextPage, pending: [...pending, ...nextPage.pending] });
-}
-
 export async function runExtractionStatus({
   session,
   fetcher,
@@ -138,8 +109,7 @@ export async function runExtractionStatus({
   const firstPage = await extractionPageOf({ session, fetcher, offset: FIRST_PAGE_OFFSET });
   const report = await allPagesOf({ session, fetcher, progress, page: firstPage, items: firstPage.items });
   const awaitingAttachment = await allAwaitingOf({ session, fetcher, page: firstPage, awaiting: firstPage.awaitingAttachment });
-  const pending = await allPendingOf({ session, fetcher, page: firstPage, pending: firstPage.pending });
-  return { ...report, awaitingAttachment, pending };
+  return { ...report, awaitingAttachment };
 }
 
 export async function runExtractionRetryFailed({
@@ -178,8 +148,5 @@ export function extractionReportLines({ report }: { report: ExtractionReport }):
     `extraction: ${counts.join(', ')}, awaiting attachment ${report.awaitingAttachment.length}`,
     ...report.items.map((item) => itemLineOf({ item })),
     ...report.awaitingAttachment.map((item) => `awaiting attachment ${item.sourceId} ${item.sha256}: its full text is not attached yet`),
-    ...report.pending.map(
-      (item) => `pending ${item.sourceId} ${item.sha256} ${item.mime}: ${item.reason}, next attempt ${item.nextAttemptAt}`,
-    ),
   ];
 }
