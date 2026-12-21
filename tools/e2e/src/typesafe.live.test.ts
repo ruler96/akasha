@@ -9,6 +9,7 @@ import {
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
+import { systemPause } from '../../../apps/server/src/pause-adapter';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });
@@ -23,12 +24,15 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
     expect(LIVE_TEXT.length).toBeLessThanOrEqual(LIVE_TEXT_MAX_CHARACTERS);
     const language = JevLanguage.Portuguese;
     expect(estimateJevCostUsd({ body: buildJevBody({ text: LIVE_TEXT, language }) })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
-    const verdict = await typeSafeJevVerifier({ key: LIVE_KEY, transportOf: () => LIVE_TRANSPORT }).verify({ text: LIVE_TEXT, language });
+    const verdict = await typeSafeJevVerifier({ key: LIVE_KEY, transportOf: () => LIVE_TRANSPORT, pause: systemPause }).verify({
+      text: LIVE_TEXT,
+      language,
+    });
     expect(verdict.status).toBe(JevVerdictStatus.Decided);
   });
 
   it('fails an invalid key as Unauthorized', async () => {
-    const verdict = await typeSafeJevVerifier({ key: INVALID_KEY, transportOf: () => LIVE_TRANSPORT }).verify({
+    const verdict = await typeSafeJevVerifier({ key: INVALID_KEY, transportOf: () => LIVE_TRANSPORT, pause: systemPause }).verify({
       text: LIVE_TEXT,
       language: JevLanguage.Portuguese,
     });
