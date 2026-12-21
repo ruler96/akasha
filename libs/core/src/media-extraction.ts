@@ -48,6 +48,8 @@ export class TransientExtractionError extends Error {}
 
 export class VisionTruncatedError extends Error {}
 
+export class UnsupportedMediaError extends Error {}
+
 export type TileBand = { bytes: ArrayBuffer; mime: string };
 
 export type MediaTiler = (input: ExtractionInput) => Promise<TileBand[]>;

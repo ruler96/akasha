@@ -1,6 +1,11 @@
 import {
   addDays,
+  AgentRole,
   boxCountsStatement,
+  dayOf,
+  EMBEDDING_SPEND_CAP_REASON,
+  unembeddedSourceCount,
+  type SqlDatabase,
   handoffSummaryStatement,
   type HandoffSummary,
   type BoxRecord,
@@ -43,6 +48,14 @@ type BoxCount = { slug: string; domain: string; sensitivity: string; sources: nu
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
+}
+
+async function vectorBackfillOf({ context, database }: { context: RoleContext; database: SqlDatabase }) {
+  const pendingSources = await unembeddedSourceCount({ database });
+  const { ledger, provider, capUsd, clock } = context.embeddingSpend;
+  const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
+  const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
+  return { pendingSources, spentTodayUsd, capUsd, reason };
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
@@ -153,6 +166,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       }>(boxCountsStatement({ scope }));
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       if (enrichment === null) throw new Error('Count query returned no row');
+      const vectorBackfill = await vectorBackfillOf({ context, database });
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
       return resultWithSource({
         tool: Tool.Status,
@@ -163,6 +177,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           connection: { state: connectionBoxStateOf({ selection }), selection },
           boxes,
           pendingEnrichment: enrichment.count,
+          ...(scope.role === AgentRole.Owner ? { vectorBackfill } : {}),
         },
       });
     },
