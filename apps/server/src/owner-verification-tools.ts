@@ -3,8 +3,6 @@ import {
   AuditedTable,
   boxSlugSchema,
   decisionOf,
-  VERIFIER_MAX_PAID_CALLS,
-  verifiedWithRetry,
   Divergence,
   recentVerificationsStatement,
   Tool,
@@ -52,12 +50,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
     const decision = decisionOf({
-      verdict: await verifiedWithRetry({
-        verifier: context.jevVerifier,
-        text: source.text,
-        language: context.jevLanguage,
-        maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
-      }),
+      verdict: await context.jevVerifier.verify({ text: source.text, language: context.jevLanguage }),
     });
     if (decision === null) return { isVerified: false, isInjection: false };
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
