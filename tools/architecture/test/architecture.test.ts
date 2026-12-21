@@ -87,6 +87,17 @@ describe('forbidden API rule', () => {
     expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const at = Date.now();' }).length).toBe(1);
   });
 
+  it.each(['tools/cli/src/planted.ts', 'apps/media-container/src/planted.ts', 'apps/future-app/src/planted.ts'])(
+    'flags a forbidden call in a plain file under %s',
+    (file) => {
+      expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+    },
+  );
+
+  it('allows the same calls in a node adapters file', () => {
+    expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/node-adapters.ts', text: 'const at = Date.now();' })).toEqual([]);
+  });
+
   it('allows the same calls in an adapter file', () => {
     expect(forbiddenApiViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
     expect(forbiddenApiViolationsOf({ file: 'apps/server/src/media-blob-store.ts', text: 'const db = env.MEDIA;' })).toEqual([]);
