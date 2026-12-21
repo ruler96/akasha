@@ -11,6 +11,8 @@ type Faults = {
   delayMilliseconds: number;
   failPartOnce: string;
   expireAfterBatches: string;
+  nonJson: string;
+  dropImportBatch: string;
 };
 
 type GroupRun = { group: ScenarioGroup; faults: Faults };
@@ -76,15 +78,19 @@ const NO_FAULTS: Faults = {
   delayMilliseconds: 0,
   failPartOnce: NO_FAULT_VALUE,
   expireAfterBatches: NO_FAULT_VALUE,
+  nonJson: NO_FAULT_VALUE,
+  dropImportBatch: NO_FAULT_VALUE,
 };
 
 const DEBIAN_TOOLS =
-  'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg poppler-utils && rm -rf /var/lib/apt/lists/*';
-const ALPINE_TOOLS = 'apk add --no-cache ffmpeg poppler-utils';
+  'apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg poppler-utils imagemagick && rm -rf /var/lib/apt/lists/*';
+const ALPINE_TOOLS = 'apk add --no-cache ffmpeg poppler-utils imagemagick';
 const DEBIAN_NODE =
   'apt-get update -qq && apt-get install -y -qq --no-install-recommends nodejs ca-certificates && rm -rf /var/lib/apt/lists/*';
 const UBUNTU_NODE =
   'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y -qq --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*';
+
+const INTERRUPT_DELAY_MILLISECONDS = 2000;
 
 const BARE_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.Cli, faults: NO_FAULTS },
@@ -94,6 +100,9 @@ const BARE_GROUPS: GroupRun[] = [
     faults: { ...NO_FAULTS, rateLimitedCalls: 2, retryAfter: '0', delayMilliseconds: 150, failPartOnce: '2' },
   },
   { group: ScenarioGroup.Expired, faults: { ...NO_FAULTS, expireAfterBatches: '1' } },
+  { group: ScenarioGroup.NonJson, faults: { ...NO_FAULTS, nonJson: 'true' } },
+  { group: ScenarioGroup.Dropped, faults: { ...NO_FAULTS, dropImportBatch: '1' } },
+  { group: ScenarioGroup.Interrupted, faults: { ...NO_FAULTS, delayMilliseconds: INTERRUPT_DELAY_MILLISECONDS } },
   { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
 const TOOLED_GROUPS: GroupRun[] = [
@@ -310,6 +319,10 @@ async function startSidecar({ faults }: { faults: Faults }): Promise<string | nu
       `FAKE_AKASHA_FAIL_PART_ONCE=${faults.failPartOnce}`,
       '-e',
       `FAKE_AKASHA_EXPIRE_AFTER_BATCHES=${faults.expireAfterBatches}`,
+      '-e',
+      `FAKE_AKASHA_NON_JSON=${faults.nonJson}`,
+      '-e',
+      `FAKE_AKASHA_DROP_IMPORT_BATCH=${faults.dropImportBatch}`,
       SIDECAR_IMAGE,
       'node',
       '/fake/fake-akasha-server.mjs',

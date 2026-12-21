@@ -6,6 +6,9 @@ export enum ScenarioGroup {
   MediaPresent = 'media-present',
   Faults = 'faults',
   Expired = 'expired',
+  NonJson = 'non-json',
+  Dropped = 'dropped',
+  Interrupted = 'interrupted',
   Real = 'real',
 }
 
