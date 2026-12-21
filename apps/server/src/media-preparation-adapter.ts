@@ -7,7 +7,8 @@ import {
   MEDIA_PREPARATION_STATUS_PATH,
   MEDIA_PREPARATION_TILES_PATH,
 } from './constants';
-import { ContentType, HttpHeader, HttpMethod, HttpStatus } from './enums';
+import { z } from 'zod';
+import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationContainerStatus } from './enums';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -17,6 +18,28 @@ import {
 } from './media-preparation-port';
 
 const SERVER_ERROR_FLOOR = 500;
+
+const RENDITION_SCHEMA = z.object({ name: z.string(), mime: z.string(), size: z.number().int().nonnegative() });
+
+const PAGE_BATCH_SCHEMA = z.object({ nextPage: z.number().int().nullable(), pageTotal: z.number().int() });
+
+const PREPARATION_STATUS_SCHEMA = z.object({
+  status: z.enum(PreparationContainerStatus),
+  reason: z.string().nullable(),
+  note: z.string().nullable(),
+  pageBatch: PAGE_BATCH_SCHEMA.nullable(),
+  renditions: z.array(RENDITION_SCHEMA),
+});
+
+const TILES_SCHEMA = z.object({ renditions: z.array(RENDITION_SCHEMA) });
+
+const MALFORMED_MESSAGE = 'Media preparation container answered a malformed body';
+
+async function parsedOf<Schema extends z.ZodType>({ response, schema }: { response: Response; schema: Schema }): Promise<z.infer<Schema>> {
+  const parsed = schema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) throw new TransientPreparationError(MALFORMED_MESSAGE);
+  return parsed.data;
+}
 
 function failureOf({ response }: { response: Response }): Error {
   const message = `Media preparation container answered ${response.status}`;
@@ -55,12 +78,12 @@ export function containerPreparationPort({
       if (response.status !== HttpStatus.Ok && response.status !== HttpStatus.Conflict) throw failureOf({ response });
       return (await response.json()) as { receivedBytes: number };
     },
-    async start({ instance, mime, size, extractText }) {
+    async start({ instance, mime, size, extractText, fromPage }) {
       const response = await send({
         instance,
         path: MEDIA_PREPARATION_START_PATH,
         method: HttpMethod.Post,
-        body: JSON.stringify({ mime, size, extractText }),
+        body: JSON.stringify({ mime, size, extractText, fromPage }),
         headers: { [HttpHeader.ContentType]: ContentType.Json },
       });
       if (response.ok || response.status === HttpStatus.Conflict) return;
@@ -70,7 +93,7 @@ export function containerPreparationPort({
       const response = await send({ instance, path: MEDIA_PREPARATION_STATUS_PATH, method: HttpMethod.Get });
       if (response.status === HttpStatus.NotFound) return null;
       if (!response.ok) throw failureOf({ response });
-      return (await response.json()) as PreparationStatus;
+      return parsedOf({ response, schema: PREPARATION_STATUS_SCHEMA });
     },
     async tile({ instance, mime, size, bandCount }) {
       const response = await send({
@@ -85,17 +108,19 @@ export function containerPreparationPort({
         throw new Error(reason);
       }
       if (!response.ok) throw failureOf({ response });
-      const { renditions } = (await response.json()) as { renditions: PreparedRenditionInfo[] };
+      const { renditions } = await parsedOf({ response, schema: TILES_SCHEMA });
       return renditions;
     },
-    async download({ instance, name }) {
+    async download({ instance, name, size }) {
       const response = await send({
         instance,
         path: `${MEDIA_PREPARATION_RENDITIONS_PATH}${encodeURIComponent(name)}`,
         method: HttpMethod.Get,
       });
       if (!response.ok) throw failureOf({ response });
-      return response.arrayBuffer();
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength !== size) throw new TransientPreparationError(MALFORMED_MESSAGE);
+      return bytes;
     },
     async cleanup({ instance }) {
       const response = await send({ instance, path: MEDIA_PREPARATION_ROOT_PATH, method: HttpMethod.Delete });
