@@ -11,6 +11,7 @@ import {
   OVERSIZED_TEXT_POINTER_PREFIX,
   tooLargeReasonOf,
   AttachmentOutcome,
+  unsupportedMediaReasonOf,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
@@ -161,6 +162,8 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s }));
   if (registered.length !== sha256s.length)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOT_UPLOADED_REASON });
+  const unsupportedReason = unsupportedMediaReasonOf({ media: registered });
+  if (unsupportedReason !== null) return failureOf({ externalReference, sourceId: source.sourceId, reason: unsupportedReason });
   if (renditionOf !== undefined) return linkRenditions({ context, source, externalReference, renditionOf, renditions: registered });
   const alreadyLinked = (await database.all<{ sha256: string }>(linkedSha256sStatement({ sourceId: source.sourceId, sha256s }))).map(
     (row) => row.sha256,

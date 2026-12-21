@@ -9,7 +9,9 @@ import {
   importBatchBytes,
   ImportOutcome,
   proposedBySourceStatement,
-  registeredMediaStatement,
+  type LinkableMedia,
+  registeredMediaRowsStatement,
+  unsupportedMediaReasonOf,
   Tool,
   EXTERNAL_REFERENCE_MAX_LENGTH,
   type AcceptSelection,
@@ -70,10 +72,12 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     const isUnchanged = existing !== null && existing.contentHash === contentHashOf({ text: item.text });
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON };
     const registered =
-      item.media.length === 0 ? [] : await database.all<{ sha256: string }>(registeredMediaStatement({ sha256s: item.media }));
+      item.media.length === 0 ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: item.media }));
     const registeredHashes = registered.map((row) => row.sha256);
     const missingMedia = item.media.filter((sha256) => !registeredHashes.includes(sha256));
     if (missingMedia.length > 0) return failed({ reason: `Media not uploaded: ${missingMedia.join(', ')}` });
+    const unsupportedReason = unsupportedMediaReasonOf({ media: registered });
+    if (unsupportedReason !== null) return failed({ reason: unsupportedReason });
     const outcome = await ingestSource({
       context,
       tool: Tool.ImportSources,

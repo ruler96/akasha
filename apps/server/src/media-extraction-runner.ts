@@ -149,7 +149,8 @@ async function completeJob({
     await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: nowInstant() }));
     return;
   }
-  if (extracted.outcome === ExtractionOutcome.NoText) {
+  const hasNoText = extracted.outcome === ExtractionOutcome.NoText || extracted.text.trim().length === 0;
+  if (hasNoText) {
     await finishJob({
       database,
       job,
@@ -160,7 +161,6 @@ async function completeJob({
     });
     return;
   }
-  const isVerifiable = extracted.text.length > 0;
   const requested = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (requested === null) {
     await finishJob({
@@ -173,7 +173,7 @@ async function completeJob({
     });
     return;
   }
-  const isVerificationAsked = isVerifiable && requested.isVerificationRequested === DATABASE_TRUE;
+  const isVerificationAsked = requested.isVerificationRequested === DATABASE_TRUE;
   const decision = isVerificationAsked ? await decisionOrUnavailable({ verify, text: extracted.text }) : null;
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   const at = nowInstant();
@@ -188,7 +188,7 @@ async function completeJob({
     });
     return;
   }
-  const holdReason = isVerifiable ? holdReasonOf({ current, extracted: extracted.text }) : null;
+  const holdReason = holdReasonOf({ current, extracted: extracted.text });
   if (holdReason !== null) {
     await database.run(
       holdMediaJobStatement({
@@ -203,9 +203,7 @@ async function completeJob({
     );
     return;
   }
-  const indexStatements = isVerifiable
-    ? indexExtractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text, decision, at })
-    : [];
+  const indexStatements = indexExtractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
   await database.transaction([
     ...indexStatements,
     finishMediaJobStatement({

@@ -7,6 +7,7 @@ import {
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
+  MEDIA_UNSUPPORTED_TYPE_REASON,
   TEXT_MAX_LENGTH,
   UTC_DAY_STEP,
 } from './constants';
@@ -174,6 +175,12 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
   const maxBytes = maxBytesOf({ mime });
   if (maxBytes !== null && size > maxBytes) return MediaJobStatus.TooLarge;
   return MediaJobStatus.Pending;
+}
+
+export function unsupportedMediaReasonOf({ media }: { media: { mime: string; size: number }[] }): string | null {
+  const unsupported = media.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Unsupported);
+  if (unsupported.length === 0) return null;
+  return unsupported.map(({ mime }) => `not supported: ${mime}, ${MEDIA_UNSUPPORTED_TYPE_REASON}`).join('; ');
 }
 
 export function tooLargeReasonOf({ mime, size }: { mime: string; size: number }): string | null {
