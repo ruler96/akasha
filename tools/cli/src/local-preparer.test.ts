@@ -45,6 +45,6 @@ describe('the local preparer', () => {
     const programs: string[] = [];
     const preparer = localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Linux });
     await expect(preparer(await heicInputOf())).rejects.toThrow('magick is not installed');
-    expect(programs).toEqual(['magick']);
+    expect(programs).toEqual(['magick', 'convert', 'magick']);
   });
 });
