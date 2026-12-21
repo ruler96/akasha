@@ -24,6 +24,7 @@ import {
   type SourceVectorCache,
   type Embedder,
 } from '@akasha/core';
+import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -103,10 +104,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
+    const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       extractor,
-      readMedia: readMediaOf({ bucket: this.env.MEDIA, ownerId }),
+      readMedia: readMediaOf({ blobs }),
       verify,
       preparation:
         port === null
@@ -114,8 +116,8 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           : {
               port,
               ownerId,
-              readRange: readMediaRangeOf({ bucket: this.env.MEDIA, ownerId }),
-              writeMedia: writeMediaOf({ bucket: this.env.MEDIA, ownerId }),
+              readRange: readMediaRangeOf({ blobs }),
+              writeMedia: writeMediaOf({ blobs }),
             },
     });
   }
