@@ -25,12 +25,12 @@ describe('withProviderBudget', () => {
           cancelledPauseCount += 1;
         });
       });
-    expect(await withDeadline({ work: Promise.resolve('done'), budgetMilliseconds: 500, pause })).toBe('done');
+    expect(await withProviderBudget({ work: Promise.resolve('done'), budgetMilliseconds: 500, pause })).toBe('done');
     expect(cancelledPauseCount).toBe(1);
   });
 
   it('returns the work when the injected pause elapses after the work has finished', async () => {
     const pause: Pause = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
-    expect(await withDeadline({ work: Promise.resolve('done'), budgetMilliseconds: 10_000, pause })).toBe('done');
+    expect(await withProviderBudget({ work: Promise.resolve('done'), budgetMilliseconds: 10_000, pause })).toBe('done');
   });
 });
