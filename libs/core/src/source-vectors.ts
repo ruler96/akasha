@@ -13,7 +13,7 @@ import {
   VECTOR_LEG_TIME_BUDGET_MS,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
-import { withDeadline } from './deadline';
+import { withProviderBudget } from './deadline';
 import { EmbedOutcomeKind, type Embedder } from './embedder';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
@@ -336,7 +336,7 @@ export async function hasUnembeddedSources({ database }: { database: SqlDatabase
 }
 
 async function embedBatch({ batch, embedder }: { batch: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
-  const answer = await withDeadline({
+  const answer = await withProviderBudget({
     work: embedder.embed({ texts: batch.map(({ text }) => text) }),
     budgetMilliseconds: EMBEDDING_BATCH_BUDGET_MILLISECONDS,
   });

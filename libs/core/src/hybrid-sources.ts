@@ -1,6 +1,6 @@
 import type { GrantScope } from './boxes';
 import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
-import { withDeadline } from './deadline';
+import { withProviderBudget } from './deadline';
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
@@ -53,7 +53,7 @@ async function vectorLegOf({
   budgetMilliseconds: number;
 }): Promise<VectorLegOutcome> {
   try {
-    const sourceIds = await withDeadline({
+    const sourceIds = await withProviderBudget({
       work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds }),
       budgetMilliseconds,
     });
