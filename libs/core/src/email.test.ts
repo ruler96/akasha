@@ -49,6 +49,12 @@ describe('parseEmailOf', () => {
     expect(email.headers.subject).toBe('extrato de dezembro');
   });
 
+  it('fails with the charset named when an encoded header declares a charset that does not exist', () => {
+    expect(() => parseEmailOf({ bytes: bytesOf({ text: 'Subject: =?x-made-up?Q?Extrato?=\n\ncorpo\n' }) })).toThrow(
+      'unknown charset x-made-up',
+    );
+  });
+
   it('decodes a quoted-printable body with its declared charset', () => {
     const email = parseEmailOf({
       bytes: bytesOf({

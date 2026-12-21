@@ -1487,6 +1487,27 @@ describe('email sources', () => {
   });
 });
 
+describe('email charsets', () => {
+  it('fails the email job with the unknown charset as its reason, and does not crash the slice', async () => {
+    const { owner, token } = await setupOwner();
+    const message = [
+      'From: Maria <maria@example.com>',
+      'Content-Type: text/plain; charset=x-made-up',
+      '',
+      `Corpo ${EMAIL_MARKER} email`,
+    ].join('\n');
+    const sha = await storeMedia({ owner, mime: 'message/rfc822', bytes: new TextEncoder().encode(message) });
+    const sourceId = await importWithMedia({ token, externalReference: 'email-charset', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Failed });
+    const [job] = await queryBrain({
+      owner,
+      sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ? AND sha256 = ?',
+      params: [sourceId, sha],
+    });
+    expect(job).toMatchObject({ status: MediaJobStatus.Failed, reason: 'unknown charset x-made-up' });
+  });
+});
+
 describe('splitting oversized text into linked parts', () => {
   it('splits a long text into parts that name the original and count themselves', async () => {
     const { owner, token } = await setupOwner();
