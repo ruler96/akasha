@@ -1,11 +1,4 @@
-import {
-  AgentRole,
-  registerMediaStatement,
-  decideWithJev,
-  visibleBoxesStatement,
-  type BoxRecord,
-  type MediaTextExtractor,
-} from '@akasha/core';
+import { AgentRole, registerMediaStatement, visibleBoxesStatement, type BoxRecord, type MediaTextExtractor } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -31,6 +24,7 @@ import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
+import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
@@ -131,10 +125,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   private jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return async ({ text }) => {
-      if (key === null) return null;
-      return decideWithJev({ text, key, language });
-    };
+    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key }), language });
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
