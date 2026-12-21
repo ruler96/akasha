@@ -1548,6 +1548,21 @@ describe('splitting oversized text into linked parts', () => {
     expect(partTexts.map((text) => text.split('\n')[0])).toEqual(partTexts.map(() => header));
   }, 600_000);
 
+  it('keeps two parts that share a header and differ in their rows, as two indexed parts', async () => {
+    const { owner, token } = await setupOwner();
+    const header = 'data,descricao,valor';
+    const firstRows = Array.from({ length: LARGE_CSV_ROW_COUNT / 2 }, (_, index) => `2026-12-01,primeira ${index} ${LARGE_LINE},10.00`);
+    const secondRows = Array.from({ length: LARGE_CSV_ROW_COUNT / 2 }, (_, index) => `2026-12-02,segunda ${index} ${LARGE_LINE},20.00`);
+    const body = [...firstRows, ...secondRows].join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/csv', bytes: new TextEncoder().encode(`${header}\n${body}`) });
+    const sourceId = await importWithMedia({ token, externalReference: 'csv-distinct-rows', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done });
+    const partTexts = await partTextsOf({ owner, sourceId });
+    expect(partTexts.length).toBe(partsOfTextOf({ text: body }).length);
+    expect(partTexts.some((text) => text.includes('primeira 0 '))).toBe(true);
+    expect(partTexts.some((text) => text.includes('segunda 0 '))).toBe(true);
+  }, 600_000);
+
   it('cuts a text at the part limit without splitting an emoji, and sends every part well formed', async () => {
     const { owner, token } = await setupOwner();
     const text = `${'a'.repeat(TEXT_MAX_LENGTH - 1)}😀${'b'.repeat(TEXT_MAX_LENGTH)}`;
