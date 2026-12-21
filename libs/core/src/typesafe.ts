@@ -1,20 +1,34 @@
 import { z } from 'zod';
 import {
-  AUTHORIZATION_HEADER,
-  BEARER_PREFIX,
   CHARACTERS_PER_TOKEN,
   CLIENT_ERROR_STATUS_MINIMUM,
-  CONTENT_TYPE_HEADER,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   JEV_INPUT_PRICE_PER_MILLION_USD,
-  JEV_REQUEST_TIMEOUT_MILLISECONDS,
-  NO_CONTENT_TYPE_LABEL,
   SERVER_ERROR_STATUS_MINIMUM,
   TOKENS_PER_MILLION,
-  TYPESAFE_SYSTEM_ONE_URL,
 } from './constants';
 import type { JevBody } from './jev';
 import { sanitizeTextOf, sliceTextOf } from './text-parts';
+
+export function typeSafeStatusErrorOf({
+  status,
+  json,
+  contentType,
+}: {
+  status: number;
+  json: string;
+  contentType: string;
+}): TypeSafeStatusError {
+  const isClientError = status >= CLIENT_ERROR_STATUS_MINIMUM && status < SERVER_ERROR_STATUS_MINIMUM;
+  const detail = isClientError ? refusalDetailOf({ json, contentType }) : null;
+  return new TypeSafeStatusError({ status, detail });
+}
+
+export class JevResponseOversizedError extends Error {
+  constructor() {
+    super('TypeSafe answered with more than the Jev response cap');
+  }
+}
 
 export class TypeSafeStatusError extends Error {
   readonly status: number;
@@ -43,16 +57,11 @@ function excerptOf({ text }: { text: string }): string {
   return sliceTextOf({ text: sanitizeTextOf({ text }), length: JEV_ERROR_EXCERPT_MAX_LENGTH });
 }
 
-function refusalDetailOf({ json, contentType }: { json: string; contentType: string }): string {
+export function refusalDetailOf({ json, contentType }: { json: string; contentType: string }): string {
   const refusal = refusalSchema.safeParse(jsonOrNull({ json }));
   if (!refusal.success) return `${contentType}: ${excerptOf({ text: json })}`;
   const message = typeof refusal.data.error === 'string' ? refusal.data.error : refusal.data.error.message;
   return excerptOf({ text: message });
-}
-
-function contentTypeOf({ response }: { response: Response }): string {
-  const contentType = response.headers.get(CONTENT_TYPE_HEADER);
-  return contentType === null ? NO_CONTENT_TYPE_LABEL : contentType;
 }
 
 const jevResponseSchema = z.object({
@@ -76,21 +85,4 @@ export function parseJevResponse({ json, durationMs }: { json: string; durationM
     costUsd: jevCostUsd({ inputTokens: response.usage.input_tokens }),
     durationMs,
   };
-}
-
-export async function runJev({ body, key, fetcher = fetch }: { body: JevBody; key: string; fetcher?: typeof fetch }): Promise<JevResponse> {
-  const startedAt = performance.now();
-  const response = await fetcher(TYPESAFE_SYSTEM_ONE_URL, {
-    method: 'POST',
-    headers: { [AUTHORIZATION_HEADER]: `${BEARER_PREFIX} ${key}`, [CONTENT_TYPE_HEADER]: 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(JEV_REQUEST_TIMEOUT_MILLISECONDS),
-  });
-  const json = await response.text();
-  if (!response.ok) {
-    const isClientError = response.status >= CLIENT_ERROR_STATUS_MINIMUM && response.status < SERVER_ERROR_STATUS_MINIMUM;
-    const detail = isClientError ? refusalDetailOf({ json, contentType: contentTypeOf({ response }) }) : null;
-    throw new TypeSafeStatusError({ status: response.status, detail });
-  }
-  return parseJevResponse({ json, durationMs: performance.now() - startedAt });
 }

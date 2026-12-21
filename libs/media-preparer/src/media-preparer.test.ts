@@ -21,7 +21,7 @@ import {
   VIDEO_STREAM_SELECTOR,
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
-import { createMediaPreparer, keyframeTimesOf, pdfRenderNoteOf, type MediaPreparer } from './media-preparer';
+import { createMediaPreparation, createMediaPreparer, keyframeTimesOf, renderNoteOfPages, type MediaPreparer } from './media-preparer';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;
@@ -342,6 +342,25 @@ describe('the shell media preparer', () => {
     await expect(allFailing({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
   });
 
+  it('starts no further keyframe once the signal is aborted in the middle of them', async () => {
+    const file = await fileOf({ name: 'stopped.mp4', mime: 'video/mp4' });
+    const controller = new AbortController();
+    const invocations: Invocation[] = [];
+    const videoDuration = videoAnswer({ audio: NO_AUDIO, duration: '120.046' });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations,
+        answer: (invocation) => {
+          if (!invocation.args.includes('-frames:v')) return videoDuration(invocation);
+          controller.abort();
+          return {};
+        },
+      }),
+    });
+    await expect(preparer({ ...file, directory: await directoryOf(), signal: controller.signal })).rejects.toThrow();
+    expect(invocations.filter(({ args }) => args.includes('-frames:v'))).toHaveLength(1);
+  });
+
   it('caps the keyframes of a long video at the maximum count', async () => {
     const file = await fileOf({ name: 'lecture.mp4', mime: 'video/mp4' });
     const invocations: Invocation[] = [];
@@ -504,13 +523,22 @@ describe('the shell media preparer', () => {
     const longFile = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
     const shortFile = await fileOf({ name: 'short.pdf', mime: MediaMime.Pdf });
     const pageCountOf = (pages: number) => scriptedRunner({ invocations: [], answer: () => ({ output: `Pages: ${pages}\n` }) });
-    const longNote = await pdfRenderNoteOf({
-      run: pageCountOf(PDF_MAX_PAGES + 50),
-      input: { ...longFile, directory: await directoryOf() },
-    });
-    const shortNote = await pdfRenderNoteOf({ run: pageCountOf(PDF_MAX_PAGES), input: { ...shortFile, directory: await directoryOf() } });
+    const longNote = renderNoteOfPages({ pageCount: PDF_MAX_PAGES + 50 });
+    const shortNote = renderNoteOfPages({ pageCount: PDF_MAX_PAGES });
     expect(longNote).toBe(`rendered ${PDF_MAX_PAGES} of ${PDF_MAX_PAGES + 50} pages`);
     expect(shortNote).toBeNull();
+  });
+
+  it('returns the page count it read from the PDF, so the caller needs no second pdfinfo', async () => {
+    const file = await fileOf({ name: 'pages.pdf', mime: MediaMime.Pdf });
+    const invocations: Invocation[] = [];
+    const preparation = createMediaPreparation({
+      run: scriptedRunner({ invocations, answer: pdfAnswerOf({ files: PAGE_FILES }) }),
+      imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+    });
+    const { pageCount } = await preparation({ ...file, directory: await directoryOf() });
+    expect(pageCount).toBe(PAGE_FILES.length);
+    expect(invocations.filter(({ program }) => program === MediaTool.Pdfinfo)).toHaveLength(1);
   });
 
   it('keeps the last lines of the error output of a failed tool, and no path in them', async () => {

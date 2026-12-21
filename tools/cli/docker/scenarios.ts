@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkS
 import { join } from 'node:path';
 import { Domain, ExportRecordKind, MediaType, Sensitivity } from '@akasha/core';
 import { ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
 
 type Outcome = { status: number; stdout: string; stderr: string };
 
@@ -941,6 +942,49 @@ function expiredScenarios(): Scenario[] {
   ];
 }
 
+function nonJsonScenarios(): Scenario[] {
+  return [
+    {
+      name: 'non-json-body-names-the-problem',
+      group: ScenarioGroup.NonJson,
+      run: async () => {
+        const directory = workDirectory('non-json');
+        const planPath = text120Plan({ directory, prefix: 'non-json' });
+        const outcome = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition: outcome.status !== 0 && outcome.stderr.includes(NOT_JSON_MESSAGE),
+          detail: 'a non-JSON answer is reported in plain words',
+          outcome,
+        });
+      },
+    },
+  ];
+}
+
+function droppedScenarios(): Scenario[] {
+  return [
+    {
+      name: 'server-drops-mid-import-then-resumes',
+      group: ScenarioGroup.Dropped,
+      run: async () => {
+        const directory = workDirectory('dropped');
+        const planPath = text120Plan({ directory, prefix: 'dropped' });
+        const interrupted = akasha({ args: ['import', '--plan', planPath] });
+        const resumed = akasha({ args: ['import', '--plan', planPath] });
+        return verdict({
+          condition:
+            interrupted.status !== 0 &&
+            interrupted.stderr.includes(PROVIDER_UNREACHABLE_MESSAGE) &&
+            resumed.status === 0 &&
+            resumed.stdout.includes(`created ${BATCH_ITEM_COUNT}`),
+          detail: 'dropped import names the server and the same command finishes it',
+          outcome: resumed,
+        });
+      },
+    },
+  ];
+}
+
 const REAL_ORIGINAL_DATE = '2020-01-01';
 const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
@@ -1234,6 +1278,8 @@ export function scenariosOf({ group }: { group: ScenarioGroup }): Scenario[] {
   if (group === ScenarioGroup.MediaPresent) return mediaPresentScenarios();
   if (group === ScenarioGroup.Faults) return faultScenarios();
   if (group === ScenarioGroup.Expired) return expiredScenarios();
+  if (group === ScenarioGroup.NonJson) return nonJsonScenarios();
+  if (group === ScenarioGroup.Dropped) return droppedScenarios();
   if (group === ScenarioGroup.Real) return realScenarios();
   throw new Error(`unknown scenario group ${group}`);
 }

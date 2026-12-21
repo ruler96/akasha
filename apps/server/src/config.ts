@@ -1,6 +1,7 @@
 export enum ConfigKey {
   PublicOrigin = 'PUBLIC_ORIGIN',
   TrustedRedirectUris = 'TRUSTED_REDIRECT_URIS',
+  JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL',
 }
 
 export class ConfigurationError extends Error {}
