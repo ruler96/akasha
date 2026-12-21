@@ -59,8 +59,13 @@ export type MediaVerifier = ({ text }: { text: string }) => Promise<JevDecision 
 type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
 export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
-  return ({ sha256, range }) =>
-    range === null ? blobs.read({ sha256 }) : blobs.readRange({ sha256, offset: range.offset, length: range.length });
+  return async ({ sha256, range }) => {
+    try {
+      return range === null ? await blobs.read({ sha256 }) : await blobs.readRange({ sha256, offset: range.offset, length: range.length });
+    } catch (error) {
+      throw new TransientExtractionError(reasonOf({ error }));
+    }
+  };
 }
 
 async function finishJob({
@@ -349,7 +354,7 @@ async function runJob({
     return;
   }
   try {
-    const bytes = await readJobBytes({ readMedia, job });
+    const bytes = await readMedia({ sha256: job.sha256, range: null });
     if (bytes === null) {
       await finishJob({
         database,
@@ -372,14 +377,6 @@ async function runJob({
     await completeJob({ database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
     await failJob({ database, job, error });
-  }
-}
-
-async function readJobBytes({ readMedia, job }: { readMedia: ReadMedia; job: DueMediaJob }): Promise<ArrayBuffer | null> {
-  try {
-    return await readMedia({ sha256: job.sha256, range: null });
-  } catch (error) {
-    throw new TransientExtractionError(reasonOf({ error }));
   }
 }
 
