@@ -110,7 +110,7 @@ Every command and flag, with the file formats, the limits and the errors, is in 
 | `akasha whoami`                   | Calls `status` and prints the server version, your role and the counts.                                                                        |
 | `akasha logout`                   | Deletes the Keychain item. Revoke the connection from the app or with `revoke_connection` to cut the grant off on the server too.             |
 | `akasha export` / `akasha import` | Described below. They use the signed-in session and refresh it by themselves.                                                                  |
-| `akasha setup [--marketplace <repository or path>]` | Installs the Claude Code plugin from the marketplace (default `dhyegocalota/akasha`; or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
+| `akasha setup [--marketplace <repository or path>]` | Installs the Claude Code plugin from the marketplace (default `ruler96/akasha`; or prints the two `claude plugin` commands when it cannot), signs in if needed and runs `whoami`. Safe to repeat. |
 
 The access token stays in memory and the refresh token rotates on every use, so nothing is written to disk. Outside macOS, or in CI, set `AKASHA_URL` and `AKASHA_TOKEN` as before: the CLI then skips the Keychain. `AKASHA_URL` and `login --url` accept the origin (`https://host`) or the `/mcp` address; both the MCP address and the media address are derived from it. `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` replace the Keychain service name and the program that opens the sign-in address; tests use them so the real Keychain item and the default browser stay untouched. When the server answers HTTP 429 the CLI waits for `Retry-After` (or backs off with jitter, at most 60 seconds) and continues.
 
@@ -232,7 +232,7 @@ The step-by-step guide for each client, with the address to paste and the limits
 
 ### Claude Code
 
-1. Add the marketplace and install the plugin: `/plugin marketplace add dhyegocalota/akasha`, then `/plugin install akasha@akasha`.
+1. Add the marketplace and install the plugin: `/plugin marketplace add ruler96/akasha`, then `/plugin install akasha@akasha`.
 2. Claude Code asks for the MCP address of your akasha when the plugin is enabled. Without the plugin, `claude mcp add --transport http akasha <your MCP address>` does the same.
 3. Run `/mcp`, pick `akasha` and authenticate: Claude Code runs the OAuth sign-in with your passkey.
 4. The plugin brings the skills `akasha-recall`, `akasha-remember`, `akasha-review` and `akasha-handoff`, and a `SessionStart` hook that asks the model to call `brief`. The hook stores no token; see [ADR 0011](adr/0011-hook-authentication.md).

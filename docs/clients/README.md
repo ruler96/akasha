@@ -2,7 +2,7 @@
 
 One guide per AI client. Each guide ends where the client can call akasha; the rules every client follows are in [Connect your AI](../connect-your-ai.md).
 
-Every address below is `https://<your-domain>/mcp`: replace `<your-domain>` with the host your operator gave you. The invite link shows the exact address with a copy button.
+Every address below is `https://<your-domain>/mcp`: replace `<your-domain>` with the host your operator gave you, or with the host of the public instance if you use it. The invite link shows the exact address with a copy button.
 
 - [Claude Code](claude-code.md): the plugin, or a plain MCP server.
 - [Claude on the web, desktop and iOS](claude-web-desktop-ios.md): a custom connector.

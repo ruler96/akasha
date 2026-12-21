@@ -17,9 +17,9 @@ After a change on the server, open the connection in ChatGPT Plugins and press `
 
 Account and workspace policies apply to adding and using custom MCP servers. If you cannot add the server, ask whoever administers your ChatGPT account.
 
-## Not verified
+## To confirm
 
-These points are not in the page the steps came from, so check them on your screen before you rely on them:
+These points are not in the page the steps came from. Confirm them on your screen before you rely on them:
 
 - The developer-mode switch: whether it is needed to see `Add custom MCP server`, and where it is.
 - Whether a Plus or Pro account can use write tools, or only read tools.

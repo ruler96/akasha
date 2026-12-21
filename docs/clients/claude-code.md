@@ -4,7 +4,7 @@ Two ways to connect: the plugin (recommended: it adds the skills and a start-of-
 
 ## With the plugin
 
-1. Add the marketplace from the public akasha repository: `/plugin marketplace add <owner>/akasha`.
+1. Add the marketplace from the public akasha repository: `/plugin marketplace add ruler96/akasha`.
 2. Install the plugin: `/plugin install akasha@akasha`.
 3. Enable it. Claude Code asks for the MCP address of your akasha (`https://<your-domain>/mcp`). Type it.
 4. Run `/mcp`, pick `akasha` and sign in. Claude Code opens the sign-in page; sign in with your passkey and pick the role this client gets. See [Get access](../connect-your-ai.md#get-access) for the roles.

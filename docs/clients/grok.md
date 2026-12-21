@@ -1,6 +1,6 @@
 # Grok on the web and mobile
 
-Status: the steps for adding a custom connector in Grok are not yet verified. The connectors page at grok.com could not be read when this guide was written, so no menu path is given here. Check the steps on your screen before you rely on this guide.
+Status: to confirm. The steps for adding a custom connector in Grok are not yet verified. The connectors page at grok.com could not be read when this guide was written, so no menu path is given here. Check the steps on your screen before you rely on this guide.
 
 ## What akasha needs from a connector
 
