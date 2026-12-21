@@ -96,12 +96,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/hybrid-sources.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "adr": "0030"
-  },
-  {
     "file": "tools/docs-check/src/generated-blocks.ts",
     "rule": "import",
     "detail": "@akasha/cli/src/constants",
