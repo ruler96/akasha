@@ -166,7 +166,7 @@ describe('media type check', () => {
   it('refuses an svg saved as png and runs no converter on it', async () => {
     const path = join(workspace, 'logo.png');
     await writeFile(path, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-    const file: StoredFile = { inputPath: path, mime: MediaMime.Png, size: (await stat(path)).size, label: 'logo' };
+    const file: StoredFile = { inputPath: path, mime: MediaMime.Png, size: (await stat(path)).size, label: 'logo', extractText: false };
     const invocations: Invocation[] = [];
     const run = scriptedRunner({ invocations });
     const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
@@ -179,7 +179,7 @@ describe('media type check', () => {
   it('refuses png bytes declared as heic before the converter runs', async () => {
     const path = join(workspace, 'photo.heic');
     await writeFile(path, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('photo')]));
-    const file: StoredFile = { inputPath: path, mime: MediaMime.Heic, size: (await stat(path)).size, label: 'photo' };
+    const file: StoredFile = { inputPath: path, mime: MediaMime.Heic, size: (await stat(path)).size, label: 'photo', extractText: false };
     const invocations: Invocation[] = [];
     const run = scriptedRunner({ invocations });
     const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
@@ -190,7 +190,7 @@ describe('media type check', () => {
   it('lets an mpeg program stream declared as video through', async () => {
     const path = join(workspace, 'camera.mpg');
     await writeFile(path, Buffer.concat([Buffer.from('000001ba44', 'hex'), Buffer.from('camera')]));
-    const file: StoredFile = { inputPath: path, mime: 'video/mpeg', size: (await stat(path)).size, label: 'camera' };
+    const file: StoredFile = { inputPath: path, mime: 'video/mpeg', size: (await stat(path)).size, label: 'camera', extractText: false };
     const invocations: Invocation[] = [];
     const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
     await preparer({ ...file, directory: await directoryOf() });
@@ -200,7 +200,7 @@ describe('media type check', () => {
   it('lets a transport stream declared as video through', async () => {
     const path = join(workspace, 'camcorder.ts');
     await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188, 376] }));
-    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'camcorder' };
+    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'camcorder', extractText: false };
     const invocations: Invocation[] = [];
     const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
     await preparer({ ...file, directory: await directoryOf() });
@@ -210,7 +210,7 @@ describe('media type check', () => {
   it('refuses a transport stream whose third packet does not start with the sync byte', async () => {
     const path = join(workspace, 'broken.ts');
     await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188] }));
-    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'broken' };
+    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'broken', extractText: false };
     const invocations: Invocation[] = [];
     const preparer = preparerOf({ run: scriptedRunner({ invocations }) });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
@@ -727,7 +727,7 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
       '-y',
       path,
     ]);
-    const file: StoredFile = { inputPath: path, mime: 'video/mp4', size: (await stat(path)).size, label: 'generated' };
+    const file: StoredFile = { inputPath: path, mime: 'video/mp4', size: (await stat(path)).size, label: 'generated', extractText: false };
     const renditions = await preparerOf({ run: runCommand })({ ...file, directory: await directoryOf() });
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Jpeg]);
     const sizes = await Promise.all(renditions.map(async ({ path: renditionPath }) => (await stat(renditionPath)).size));

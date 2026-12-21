@@ -4,6 +4,7 @@ import {
   doneMediaPreparationStatement,
   failPendingMediaJobsStatement,
   finishMediaJobStatement,
+  isTextLayerPdfOf,
   MEDIA_JOB_MAX_ATTEMPTS,
   mediaPreparationStatement,
   mediaRenditionsOfStatement,
@@ -211,7 +212,12 @@ async function upload({
     });
     return;
   }
-  await environment.port.start({ instance, mime: original.mime, size: original.size });
+  await environment.port.start({
+    instance,
+    mime: original.mime,
+    size: original.size,
+    extractText: isTextLayerPdfOf({ mime: original.mime, size: original.size }),
+  });
   await saveProgress({
     database,
     row,

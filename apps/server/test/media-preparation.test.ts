@@ -681,7 +681,7 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port });
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port });
-    expect(container.starts).toEqual([{ mime: 'image/heic', size: 10 }]);
+    expect(container.starts).toEqual([{ mime: 'image/heic', size: 10, extractText: false }]);
     expect(await jobOf({ owner, sourceId, sha256: heic })).toMatchObject({ status: MediaJobStatus.Rendered });
   });
 
@@ -721,7 +721,7 @@ describe('server media preparation', () => {
     const port = containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     expect(await port.upload({ instance, offset: 0, mime: 'video/mp4', bytes: new Uint8Array(3).buffer })).toEqual({ receivedBytes: 3 });
-    await port.start({ instance, mime: 'video/mp4', size: 3 });
+    await port.start({ instance, mime: 'video/mp4', size: 3, extractText: false });
     expect(await port.status({ instance })).toBeNull();
     expect(names).toEqual(Array.from({ length: 3 }, () => `owner-one:${'b'.repeat(64)}`));
     expect(requests).toEqual([

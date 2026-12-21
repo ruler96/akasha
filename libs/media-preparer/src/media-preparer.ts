@@ -1,6 +1,6 @@
 import { readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
 import type { CommandRunner } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
@@ -35,6 +35,9 @@ import {
   PDF_MAX_PAGES,
   PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
+  PDF_TEXT_ENCODING,
+  PDF_TEXT_FILE_NAME,
+  PDF_TEXT_NO_PAGE_BREAKS_FLAG,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
   SPEECH_CHANNELS,
@@ -49,13 +52,13 @@ import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
-export type PreparationInput = { inputPath: string; mime: string; size: number; label: string; directory: string };
+export type PreparationInput = { inputPath: string; mime: string; size: number; label: string; directory: string; extractText: boolean };
 
 export type PreparedRendition = { path: string; mime: string };
 
 export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
 
-export type TilingInput = PreparationInput & { bandCount: number };
+export type TilingInput = Omit<PreparationInput, 'extractText'> & { bandCount: number };
 
 export type MediaTiler = (input: TilingInput) => Promise<PreparedRendition[]>;
 
@@ -268,6 +271,32 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
   return pages;
 }
 
+async function pdfTextOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition | null> {
+  const outputPath = join(input.directory, PDF_TEXT_FILE_NAME);
+  await invoke({
+    run,
+    tool: MediaTool.Pdftotext,
+    label: input.label,
+    args: ['-enc', PDF_TEXT_ENCODING, PDF_TEXT_NO_PAGE_BREAKS_FLAG, input.inputPath, outputPath],
+  });
+  const { size } = await stat(outputPath);
+  if (size > MEDIA_PDF_TEXT_CEILING_BYTES)
+    throw new MediaToolFailedError({
+      tool: MediaTool.Pdftotext,
+      label: input.label,
+      reason: `text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
+    });
+  if (size === 0) return null;
+  return { path: outputPath, mime: MediaMime.Text };
+}
+
+async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  if (!input.extractText) return pdfPages({ run, input });
+  const text = await pdfTextOf({ run, input });
+  if (text === null) return pdfPages({ run, input });
+  return [text];
+}
+
 export async function pdfRenderNoteOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string | null> {
   if (input.mime !== MediaMime.Pdf) return null;
   const pageCount = await pdfPageCountOf({ run, input });
@@ -363,7 +392,7 @@ export function createMediaPreparer({ run, imageConverter }: { run: CommandRunne
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     if (isVideo({ input })) return videoRenditions({ run, input });
     if (isSpeechSource({ input })) return speechSourceRenditions({ run, input });
-    if (input.mime === MediaMime.Pdf) return pdfPages({ run, input });
+    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run, input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input })) return jpegOf({ imageConverter, input });
     return [];
   };

@@ -7,6 +7,7 @@ export enum MediaTool {
   Ffprobe = 'ffprobe',
   Pdfinfo = 'pdfinfo',
   Pdftoppm = 'pdftoppm',
+  Pdftotext = 'pdftotext',
   Sips = 'sips',
   Magick = 'magick',
 }
@@ -23,6 +24,7 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
   [MediaTool.Pdfinfo]: POPPLER_HINT,
   [MediaTool.Pdftoppm]: POPPLER_HINT,
+  [MediaTool.Pdftotext]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
 };
