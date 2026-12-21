@@ -2,14 +2,13 @@ import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
-import { withRateLimitRetry } from './retry-fetcher';
+import { openBrowser } from './open-browser';
+import { providerFetcherOf } from './provider-fetch';
 import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
 import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-command';
-
-const OPEN_SUCCESS_STATUS = 0;
 
 const keychain = createKeychain({
   platform: process.platform,
@@ -22,9 +21,8 @@ function announce(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-async function openBrowser({ address }: { address: string }): Promise<void> {
-  const { status } = await runCommand({ program: openProgramOfEnvironment({ environment: process.env }), args: [address], input: null });
-  if (status !== OPEN_SUCCESS_STATUS) throw new Error('Could not open the browser');
+function openProcessBrowser({ address }: { address: string }): Promise<void> {
+  return openBrowser({ program: openProgramOfEnvironment({ environment: process.env }), address, runner: runCommand });
 }
 
 export function openProcessSession(): Promise<OpenedSession> {
@@ -33,14 +31,14 @@ export function openProcessSession(): Promise<OpenedSession> {
     origin: originOfEnvironment({ environment: process.env }),
     keychain,
     lock,
-    fetcher: withRateLimitRetry({ fetcher: fetch }),
+    fetcher: providerFetcherOf({ fetcher: fetch }),
     attempts: createProcessSessionLog(),
   });
 }
 
 export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  return runLogin({ url, keychain, fetcher: fetch, openBrowser, announce });
+  return runLogin({ url, keychain, fetcher: providerFetcherOf({ fetcher: fetch }), openBrowser: openProcessBrowser, announce });
 }
 
 export function logoutCommand(): Promise<void> {
@@ -61,10 +59,10 @@ export function setupCommand({ argv }: { argv: string[] }): Promise<void> {
     runner: runCommand,
     keychain,
     lock,
-    fetcher: fetch,
+    fetcher: providerFetcherOf({ fetcher: fetch }),
     environment: process.env,
     isInteractive: process.stdin.isTTY,
-    openBrowser,
+    openBrowser: openProcessBrowser,
     announce,
   });
 }

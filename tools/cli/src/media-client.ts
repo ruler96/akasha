@@ -16,6 +16,8 @@ import {
   MEDIA_ROUTE_SEGMENT,
   UPLOADS_SEGMENT,
 } from './constants';
+import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
+import { jsonOf, timedInit } from './provider-fetch';
 import { assertAnswered, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { recordsOfKind, type ExportedRecord } from './records';
@@ -92,11 +94,17 @@ export async function readRange({ file, start, length }: { file: MediaFile; star
 
 async function uploadSingle({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<void> {
   const bytes = await readRange({ file, start: 0, length: file.size });
-  const response = await fetcher(mediaAddress({ session, sha256: file.sha256 }), {
-    method: 'PUT',
-    headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
-    body: bytes,
-  });
+  const response = await fetcher(
+    mediaAddress({ session, sha256: file.sha256 }),
+    timedInit({
+      init: {
+        method: 'PUT',
+        headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
+        body: bytes,
+      },
+      timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+    }),
+  );
   await assertAnswered({ response });
 }
 
@@ -107,12 +115,15 @@ async function answeredOrForgotten({ response, checkpoint }: { response: Respons
 }
 
 async function startUpload({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<string> {
-  const response = await fetcher(`${mediaAddress({ session, sha256: file.sha256 })}/${UPLOADS_SEGMENT}`, {
-    method: 'POST',
-    headers: { ...authorization({ session }), 'content-type': file.mime },
-  });
+  const response = await fetcher(
+    `${mediaAddress({ session, sha256: file.sha256 })}/${UPLOADS_SEGMENT}`,
+    timedInit({
+      init: { method: 'POST', headers: { ...authorization({ session }), 'content-type': file.mime } },
+      timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+    }),
+  );
   await assertAnswered({ response });
-  return createdUploadSchema.parse(await response.json()).uploadId;
+  return createdUploadSchema.parse(await jsonOf({ response })).uploadId;
 }
 
 async function uploadMultipart({
@@ -141,21 +152,29 @@ async function uploadMultipart({
     const current = await previous;
     const start = (partNumber - 1) * limits.partBytes;
     const bytes = await readRange({ file, start, length: Math.min(limits.partBytes, size - start) });
-    const response = await fetcher(`${uploadAddress}/${partNumber}`, {
-      method: 'PUT',
-      headers: { ...authorization({ session }), 'content-length': String(bytes.length) },
-      body: bytes,
-    });
+    const response = await fetcher(
+      `${uploadAddress}/${partNumber}`,
+      timedInit({
+        init: { method: 'PUT', headers: { ...authorization({ session }), 'content-length': String(bytes.length) }, body: bytes },
+        timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+      }),
+    );
     await answeredOrForgotten({ response, checkpoint });
-    const next = { ...current, parts: [...current.parts, partSchema.parse(await response.json())] };
+    const next = { ...current, parts: [...current.parts, partSchema.parse(await jsonOf({ response }))] };
     await checkpoint(next);
     return next;
   }, Promise.resolve(started));
-  const completed = await fetcher(`${uploadAddress}/complete`, {
-    method: 'POST',
-    headers: { ...authorization({ session }), 'content-type': JSON_CONTENT_TYPE },
-    body: JSON.stringify({ parts: progress.parts }),
-  });
+  const completed = await fetcher(
+    `${uploadAddress}/complete`,
+    timedInit({
+      init: {
+        method: 'POST',
+        headers: { ...authorization({ session }), 'content-type': JSON_CONTENT_TYPE },
+        body: JSON.stringify({ parts: progress.parts }),
+      },
+      timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+    }),
+  );
   await answeredOrForgotten({ response: completed, checkpoint });
 }
 
@@ -200,7 +219,10 @@ export async function downloadExportMedia({
     items: hashes,
     size: MEDIA_DOWNLOAD_CONCURRENCY,
     work: async (sha256) => {
-      const response = await fetcher(mediaAddress({ session, sha256 }), { headers: authorization({ session }) });
+      const response = await fetcher(
+        mediaAddress({ session, sha256 }),
+        timedInit({ init: { headers: authorization({ session }) }, timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS }),
+      );
       await assertAnswered({ response });
       const bytes = Buffer.from(await response.arrayBuffer());
       const received = createHash(HASH_ALGORITHM).update(bytes).digest(DIGEST_ENCODING);
