@@ -1,5 +1,5 @@
 import type { ConnectionCapability } from './connection-capability';
-import type { SourceVectorCache, Embedder, GrantScope, JevLanguage, SqlDatabase } from '@akasha/core';
+import type { SourceVectorCache, Embedder, GrantScope, JevLanguage, JevVerifier, SqlDatabase } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
 
@@ -7,7 +7,7 @@ export type RoleContext = {
   scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
-  typesafeKey: string | null;
+  jevVerifier: JevVerifier;
   jevLanguage: JevLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;

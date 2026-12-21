@@ -2,8 +2,10 @@ import { env } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
+import { HttpStatus } from '../src/enums';
 import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
 import { createAuthorizationOptions } from '../src';
+import { GrantStoreError, GrantStoreFailure, kvGrantStore, type GrantStore } from '../src/grant-store';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
@@ -155,6 +157,7 @@ describe('what the guard records', () => {
       request: tokenRequest(),
       env,
       helpers,
+      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
     });
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
@@ -163,6 +166,7 @@ describe('what the guard records', () => {
       request: tokenRequest(),
       env,
       helpers,
+      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
     });
     expect(retried.status).toBe(200);
@@ -187,4 +191,31 @@ describe('what the guard records', () => {
     expect(await spentCount()).toBe(before);
     expect(await statusOf({ accessToken: issued.access_token })).toBe(200);
   });
+});
+
+describe('a grant the guard cannot read', () => {
+  it.each([GrantStoreFailure.Unavailable, GrantStoreFailure.Malformed])(
+    'answers 503 on a replay when the grant store fails with %s, and revokes nothing',
+    async (failure) => {
+      const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS });
+      const helpers = getOAuthApi(options, env);
+      const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
+      const chain = await rotations({ issued, count: 1 });
+      const failingGrants: GrantStore = {
+        refreshTokenIdsOf: () => Promise.reject(new GrantStoreError({ failure })),
+      };
+      const replay = await serveWithRefreshGuard({
+        request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+          method: 'POST',
+          body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
+        }),
+        env,
+        helpers,
+        grants: failingGrants,
+        serve: () => Promise.resolve(new Response('ok')),
+      });
+      expect(replay.status).toBe(HttpStatus.ServiceUnavailable);
+      expect(await statusOf({ accessToken: generationOf({ chain, index: -1 }).access_token })).toBe(200);
+    },
+  );
 });

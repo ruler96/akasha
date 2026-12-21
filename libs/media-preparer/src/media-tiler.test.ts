@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandResult, CommandRunner } from './command-runner';
+import { CommandOutcomeKind } from './command-runner';
+import type { CommandOutcome, CommandRunner } from './command-runner';
 import { MediaMime } from './constants';
 import { createMediaTiler, tileBandsOf } from './media-preparer';
 
@@ -9,9 +10,9 @@ const BAND_COUNT = 3;
 
 function recordingRunner({ identifyOutput }: { identifyOutput: string }): { run: CommandRunner; invocations: string[][] } {
   const invocations: string[][] = [];
-  const run: CommandRunner = async ({ args }): Promise<CommandResult> => {
+  const run: CommandRunner = async ({ args }): Promise<CommandOutcome> => {
     invocations.push(args);
-    return { status: 0, output: identifyOutput, errorOutput: '' };
+    return { kind: CommandOutcomeKind.Completed, status: 0, output: identifyOutput, errorOutput: '' };
   };
   return { run, invocations };
 }
@@ -49,5 +50,22 @@ describe('createMediaTiler', () => {
     ]);
     expect(invocations[0]).toEqual(['identify', '-format', '%w %h', '/work/input[0]']);
     expect(invocations[1]).toEqual(['/work/input[0]', '-crop', `${WIDTH}x350+0+0`, '+repage', '/work/renditions/band-01.png']);
+  });
+
+  it('keeps the bands already cropped when a later crop fails, so the image is not lost to its last band', async () => {
+    const run: CommandRunner = async ({ args }) => {
+      const isSecondBandCrop = args.at(-1)?.endsWith('band-02.png') === true;
+      if (isSecondBandCrop) return { kind: CommandOutcomeKind.Completed, status: 1, output: '', errorOutput: 'crop failed' };
+      return { kind: CommandOutcomeKind.Completed, status: 0, output: `${WIDTH} ${HEIGHT}`, errorOutput: '' };
+    };
+    const renditions = await createMediaTiler({ run })({
+      inputPath: '/work/input',
+      mime: MediaMime.Png,
+      size: 1,
+      label: 'original',
+      directory: '/work/renditions',
+      bandCount: BAND_COUNT,
+    });
+    expect(renditions.map((rendition) => rendition.path)).toEqual(['/work/renditions/band-01.png']);
   });
 });

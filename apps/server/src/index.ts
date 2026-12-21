@@ -1,6 +1,8 @@
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
+import { ConfigKey, requiredConfigOf } from './config';
+import { DirectoryUnavailableError } from './directory';
 import { BrainStore } from './brain-store';
 import { handleConnectionApproval } from './connection-approval';
 import {
@@ -24,6 +26,7 @@ import { handleInvite } from './invites';
 import { handleOwnerDeletionOperator } from './operator-route';
 import { serveMedia } from './media';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
+import { kvGrantStore } from './grant-store';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
@@ -33,6 +36,7 @@ import { textResponse, withHardenedHeaders } from './responses';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
 const BEARER_CHALLENGE = 'Bearer';
 const NOT_FOUND_TEXT = 'Not found';
+const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const PAYLOAD_TOO_LARGE_TEXT = 'Payload too large';
 
@@ -183,14 +187,19 @@ export default {
     if (rejection !== null) return rejection;
     const bounded = await publicRequestOf({ request });
     if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
-    const origin = new URL(env.PUBLIC_ORIGIN).origin;
+    const origin = new URL(requiredConfigOf({ key: ConfigKey.PublicOrigin, value: env.PUBLIC_ORIGIN })).origin;
     const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
     const application = new OAuthProvider(options);
     const response = await serveWithRefreshGuard({
       request: bounded,
       env,
       helpers: getOAuthApi(options, env),
+      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: (guarded) => application.fetch(guarded, env, executionContext),
+    }).catch((error: unknown) => {
+      if (error instanceof DirectoryUnavailableError)
+        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
+      throw error;
     });
     return withHardenedHeaders({ response });
   },

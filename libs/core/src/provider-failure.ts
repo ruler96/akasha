@@ -30,15 +30,15 @@ const VERIFICATION_DISPOSITION_BY_KIND: Record<ProviderFailureKind, FailureDispo
   [ProviderFailureKind.NotConfigured]: FailureDisposition.Permanent,
   [ProviderFailureKind.Unauthorized]: FailureDisposition.Permanent,
   [ProviderFailureKind.Rejected]: FailureDisposition.Degrade,
-  [ProviderFailureKind.RateLimited]: FailureDisposition.Degrade,
-  [ProviderFailureKind.ProviderDown]: FailureDisposition.Degrade,
-  [ProviderFailureKind.Timeout]: FailureDisposition.Degrade,
-  [ProviderFailureKind.Network]: FailureDisposition.Degrade,
+  [ProviderFailureKind.RateLimited]: FailureDisposition.Retry,
+  [ProviderFailureKind.ProviderDown]: FailureDisposition.Retry,
+  [ProviderFailureKind.Timeout]: FailureDisposition.Retry,
+  [ProviderFailureKind.Network]: FailureDisposition.Retry,
   [ProviderFailureKind.Oversized]: FailureDisposition.Degrade,
-  [ProviderFailureKind.Malformed]: FailureDisposition.Degrade,
+  [ProviderFailureKind.Malformed]: FailureDisposition.Retry,
   [ProviderFailureKind.Truncated]: FailureDisposition.Degrade,
-  [ProviderFailureKind.QuotaExhausted]: FailureDisposition.Degrade,
-  [ProviderFailureKind.BudgetExhausted]: FailureDisposition.Degrade,
+  [ProviderFailureKind.QuotaExhausted]: FailureDisposition.Defer,
+  [ProviderFailureKind.BudgetExhausted]: FailureDisposition.Defer,
 };
 
 const EXTRACTION_DISPOSITION_BY_KIND: Record<ProviderFailureKind, FailureDisposition> = {

@@ -1,20 +1,9 @@
-import { ZodError } from 'zod';
 import {
   CHARACTERS_PER_TOKEN,
-  JEV_KEY_REJECTED_STATUS_CODES,
   JEV_REFUSED_STATUS_CODE,
-  JEV_TRANSIENT_STATUS_CODES,
-  SERVER_ERROR_STATUS_MINIMUM,
   VERIFIER_CHARACTER_LIMIT,
-  VERIFIER_FAILED_MESSAGE,
-  VERIFIER_KEY_REJECTED_MESSAGE,
-  VERIFIER_MALFORMED_ANSWER_MESSAGE,
-  VERIFIER_NO_ANSWER_MESSAGE,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
   VERIFIER_REFUSED_RETRY_MESSAGE,
-  VERIFIER_STATUS_REFUSED_MESSAGE,
-  VERIFIER_STATUS_UNAVAILABLE_MESSAGE,
-  VERIFIER_UNAVAILABLE_MESSAGE,
 } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
@@ -28,34 +17,11 @@ function verifierBodyOf({ text, language, characterLimit }: { text: string; lang
   return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: characterLimit }) }), language });
 }
 
-function withDetailOf({ message, detail }: { message: string; detail: string | null }): string {
-  return detail === null ? message : `${message}: ${detail}`;
-}
-
 export class TransientVerificationError extends Error {}
 
 export class RejectedVerificationError extends Error {}
 
 export class KeyRejectedVerificationError extends RejectedVerificationError {}
-
-function failureOfStatus({ status, detail }: { status: number; detail: string | null }): Error {
-  const isTransient = JEV_TRANSIENT_STATUS_CODES.includes(status) || status >= SERVER_ERROR_STATUS_MINIMUM;
-  if (isTransient) return new TransientVerificationError(`${VERIFIER_STATUS_UNAVAILABLE_MESSAGE} ${status}`);
-  const isKeyRejected = JEV_KEY_REJECTED_STATUS_CODES.includes(status);
-  if (isKeyRejected) {
-    return new KeyRejectedVerificationError(withDetailOf({ message: `${VERIFIER_KEY_REJECTED_MESSAGE} ${status}`, detail }));
-  }
-  return new RejectedVerificationError(withDetailOf({ message: `${VERIFIER_STATUS_REFUSED_MESSAGE} ${status}`, detail }));
-}
-
-function failureOf({ error }: { error: unknown }): Error {
-  if (error instanceof TypeSafeStatusError) return failureOfStatus({ status: error.status, detail: error.detail });
-  const isMalformedAnswer = error instanceof ZodError || error instanceof SyntaxError;
-  if (isMalformedAnswer) return new RejectedVerificationError(VERIFIER_MALFORMED_ANSWER_MESSAGE);
-  const isUnreachable = error instanceof TypeError || error instanceof DOMException;
-  if (isUnreachable) return new TransientVerificationError(VERIFIER_NO_ANSWER_MESSAGE);
-  return new RejectedVerificationError(VERIFIER_FAILED_MESSAGE);
-}
 
 function refusedRetryCharacterLimit(): number {
   return Math.max(VERIFIER_CHARACTER_LIMIT / 2, VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR);
@@ -78,7 +44,7 @@ async function decisionWithinLimit({
   return decideByJev({ answers });
 }
 
-export async function decideWithJev({
+export async function decisionWithRefusalRetry({
   text,
   key,
   language,
@@ -94,38 +60,10 @@ export async function decideWithJev({
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {
     const isRefused = error instanceof TypeSafeStatusError && error.status === JEV_REFUSED_STATUS_CODE;
-    if (!isRefused) throw failureOf({ error });
-    console.error(VERIFIER_REFUSED_RETRY_MESSAGE, failureOf({ error }).message);
+    if (!isRefused) throw error;
+    console.error(VERIFIER_REFUSED_RETRY_MESSAGE, error.message);
   }
-  try {
-    return await decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
-  } catch (error) {
-    throw failureOf({ error });
-  }
-}
-
-function messageOf({ error }: { error: unknown }): string {
-  return error instanceof Error ? error.message : VERIFIER_FAILED_MESSAGE;
-}
-
-export async function verifyWithJev({
-  text,
-  key,
-  language,
-  fetcher,
-}: {
-  text: string;
-  key: string | null;
-  language: JevLanguage;
-  fetcher?: typeof fetch;
-}): Promise<JevDecision | null> {
-  if (key === null) return null;
-  try {
-    return await decideWithJev({ text, key, language, fetcher });
-  } catch (error) {
-    console.error(VERIFIER_UNAVAILABLE_MESSAGE, messageOf({ error }));
-    return null;
-  }
+  return decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
 }
 
 export function verifierDivergences({

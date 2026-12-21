@@ -352,6 +352,15 @@ describe('owner deletion stores', () => {
     await expect(destroyPreparationsOf({ namespace: undefined, ownerId: 'owner-one', sha256s: [SHA256] })).resolves.toBeUndefined();
   });
 
+  it('removes an orphan blob that no media row references', async () => {
+    const owner = await suspendedStockOwner();
+    const orphanSha256 = 'c'.repeat(64);
+    await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256: orphanSha256 }), MEDIA_BYTES);
+    const result = await deleteOwner({ env, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME });
+    expect(result.refusal).toBeNull();
+    expect(await mediaObjectKeysOf({ ownerId: owner.ownerId })).toEqual([]);
+  });
+
   it('deletes only the objects under the owner prefix', async () => {
     const owner = await suspendedStockOwner();
     const rival = await suspendedStockOwner();
