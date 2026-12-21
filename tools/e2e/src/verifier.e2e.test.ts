@@ -8,7 +8,7 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
@@ -25,7 +25,7 @@ let owner: Connection;
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  server = await startServer({ directory });
+  server = await startServer({ directory, ai: AiMode.Local });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e verifier' }) });
   expect(mcpAddress).toBeTruthy();
