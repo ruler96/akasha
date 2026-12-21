@@ -130,9 +130,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     },
   });
   process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
-  const mediaFailureCount = report.renditionFailures.length + report.attachFailures.length;
-  const isNothingIndexed = report.created === 0 && report.attached === 0 && mediaFailureCount > 0;
-  if (report.failures.length > 0 || isNothingIndexed) process.exit(FAILURE_EXIT_CODE);
+  if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
 async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
