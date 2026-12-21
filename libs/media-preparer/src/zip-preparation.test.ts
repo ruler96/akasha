@@ -112,7 +112,9 @@ describe('archive preparation', () => {
   });
 
   it('renders the first batch of a scanned PDF inside the zip, and names the pages it did not render', async () => {
-    const input = await zipInputOf({ bytes: zipOf({ entries: [{ name: 'extrato-longo.pdf', data: Buffer.concat([PDF_HEADER, Buffer.from('scan')]) }] }) });
+    const input = await zipInputOf({
+      bytes: zipOf({ entries: [{ name: 'extrato-longo.pdf', data: Buffer.concat([PDF_HEADER, Buffer.from('scan')]) }] }),
+    });
     const renderedPages = Array.from({ length: PDF_SCANNED_BATCH_PAGES }, (_, index) => `page-${index + 1}.png`);
     const preparation = createMediaPreparation({
       run: scriptedRunnerOf({
@@ -127,7 +129,9 @@ describe('archive preparation', () => {
     });
     const { renditions, note } = await preparation(input);
     expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_SCANNED_BATCH_PAGES);
-    expect(note).toBe(`${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} extrato-longo.pdf (rendered ${PDF_SCANNED_BATCH_PAGES} of ${PDF_SCANNED_BATCH_PAGES + 1} pages)`);
+    expect(note).toBe(
+      `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} extrato-longo.pdf (rendered ${PDF_SCANNED_BATCH_PAGES} of ${PDF_SCANNED_BATCH_PAGES + 1} pages)`,
+    );
   });
 
   it('fails a zip that is not an archive, naming the reason', async () => {
