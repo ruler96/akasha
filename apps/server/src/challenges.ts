@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { d1SqlDatabaseOf } from './d1-sql-database';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
+import { directoryOf } from './config';
 
 const challengeRowSchema = z.object({
   kind: z.enum(ChallengeKind),
@@ -28,7 +29,7 @@ export async function saveChallenge({
   clock?: Clock;
 }): Promise<void> {
   const expiresAt = new Date(clock.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
-  await d1SqlDatabaseOf({ directory: env.DIRECTORY }).transaction([
+  await d1SqlDatabaseOf({ directory: directoryOf({ env }) }).transaction([
     { sql: 'DELETE FROM challenges WHERE expires_at <= ?', params: [new Date(clock.now()).toISOString()] },
     {
       sql: 'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -51,7 +52,7 @@ export async function consumeChallenge({
   binding: string;
   clock?: Clock;
 }): Promise<ChallengeRecord | null> {
-  const row = await d1SqlDatabaseOf({ directory: env.DIRECTORY }).first<unknown>({
+  const row = await d1SqlDatabaseOf({ directory: directoryOf({ env }) }).first<unknown>({
     sql: 'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',
     params: [challenge, new Date(clock.now()).toISOString()],
   });

@@ -13,6 +13,7 @@ import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
+import { directoryOf, publicOriginOf } from './config';
 
 enum InviteStep {
   Options = 'options',
@@ -39,7 +40,7 @@ function invalidInviteJson(): Response {
 
 async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token: string; clock: Clock }): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
-  return findOpenInvite({ directory: env.DIRECTORY, tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
+  return findOpenInvite({ directory: directoryOf({ env }), tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
 }
 
 function invalidInvitePage(): Response {
@@ -53,7 +54,7 @@ function invalidInvitePage(): Response {
 
 function registrationPage({ token, env }: { token: string; env: Cloudflare.Env }): Response {
   const base = `${INVITE_ROUTE_PREFIX}${token}`;
-  const mcpUrl = escapeHtml({ text: `${env.PUBLIC_ORIGIN}${RESOURCE_ROUTE}` });
+  const mcpUrl = escapeHtml({ text: `${publicOriginOf({ env })}${RESOURCE_ROUTE}` });
   return pageResponse({
     title: 'Create your passkey',
     body: `<section id="registration">
@@ -119,7 +120,7 @@ async function respondWithVerification({ request, env, invite, clock }: InviteCo
   const passkey = await verifyRegistration({ env, response: body.response, expectedChallenge: challenge });
   if (passkey === null) return invalidInviteJson();
   const isRedeemed = await redeemInvite({
-    directory: env.DIRECTORY,
+    directory: directoryOf({ env }),
     invite,
     ownerId: record.ownerId,
     displayName: record.displayName,

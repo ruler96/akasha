@@ -8,6 +8,7 @@ import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
+import { directoryOf } from './config';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
@@ -58,7 +59,8 @@ async function replyToReuse({
 }): Promise<Response> {
   try {
     const isIssued = await isIssuedToken({ grants, presented });
-    if (isIssued) await revokeGrantWithBoxes({ helpers, directory: env.DIRECTORY, grantId: presented.grantId, ownerId: presented.ownerId });
+    if (isIssued)
+      await revokeGrantWithBoxes({ helpers, directory: directoryOf({ env }), grantId: presented.grantId, ownerId: presented.ownerId });
     return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
   } catch (error) {
     if (!(error instanceof GrantStoreError)) throw error;
@@ -83,7 +85,7 @@ export async function serveWithRefreshGuard({
   const presented = await presentedTokenOf({ request });
   if (presented === null) return serve(request);
   const isFirstUse = await claimRefreshToken({
-    directory: env.DIRECTORY,
+    directory: directoryOf({ env }),
     tokenHash: presented.tokenHash,
     grantId: presented.grantId,
     ownerId: presented.ownerId,
@@ -91,7 +93,7 @@ export async function serveWithRefreshGuard({
     spentBefore: new Date(Date.now() - REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
   });
   if (!isFirstUse) return replyToReuse({ env, helpers, grants, presented });
-  const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: env.DIRECTORY, tokenHash: presented.tokenHash });
+  const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: directoryOf({ env }), tokenHash: presented.tokenHash });
   const response = await serve(request).catch(async (error: unknown) => {
     await releaseClaim();
     throw error;
