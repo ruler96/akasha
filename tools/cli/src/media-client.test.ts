@@ -12,6 +12,8 @@ import { describeMemoryFile, downloadExportMedia, uploadMedia } from './media-cl
 import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
 
+const ONE_MEGABYTE_BYTES = 1000 * 1000;
+const ONE_MEGABYTE_TRANSFER_MILLISECONDS = 8000;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const MEDIA_COUNT = 40;
 const REQUESTS_PER_WINDOW = 7;
@@ -99,6 +101,47 @@ describe('uploadMedia', () => {
       checkpoint: async () => undefined,
     });
     expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS })]);
+  });
+
+  it('scales the upload timeout with the bytes it sends, at the transfer floor', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(null, { status: HTTP_OK });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.alloc(ONE_MEGABYTE_BYTES), mime: 'application/octet-stream' }),
+      resume: null,
+      checkpoint: async () => undefined,
+    });
+    expect(sentInits).toEqual([
+      expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
+    ]);
+  });
+
+  it('scales the download timeout with the size of the media it fetches', async () => {
+    const content = 'x'.repeat(ONE_MEGABYTE_BYTES);
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const workspaceDirectory = await mkdtemp(join(tmpdir(), 'akasha-timeout-'));
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(content);
+    };
+    await downloadExportMedia({
+      session: SESSION,
+      fetcher,
+      directory: workspaceDirectory,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: ONE_MEGABYTE_BYTES },
+      ],
+      progress: SILENT_PROGRESS,
+    });
+    expect(sentInits).toEqual([
+      expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS + ONE_MEGABYTE_TRANSFER_MILLISECONDS }),
+    ]);
   });
 });
 

@@ -107,6 +107,7 @@ export const LOOPBACK_HOSTNAMES = ['localhost', LOOPBACK_HOST, '[::1]'];
 export const SECURE_PROTOCOL = 'https:';
 export const INSECURE_ADDRESS_MESSAGE = 'The address must use https, except for a loopback address';
 export const MEDIA_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
+export const MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND = 125 * 1000;
 export const PROVIDER_TIMEOUT_MESSAGE = 'The akasha server did not answer in time: run the same command again';
 export const PROVIDER_UNREACHABLE_MESSAGE =
   'Could not reach the akasha server: check the address and your network, then run the same command again';
