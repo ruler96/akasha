@@ -1,9 +1,12 @@
 import {
   decideByJev,
   failureKindOfError,
+  JEV_ERROR_EXCERPT_MAX_LENGTH,
   JevVerdictStatus,
   ProviderFailureKind,
   runJev,
+  sanitizeTextOf,
+  sliceTextOf,
   TypeSafeStatusError,
   verifierBodyOf,
   VERIFIER_UNAVAILABLE_MESSAGE,
@@ -46,6 +49,7 @@ function failedVerdictOf({ failureKind, detail }: { failureKind: ProviderFailure
 }
 
 function detailOf({ error }: { error: unknown }): string | null {
-  if (error instanceof TypeSafeStatusError) return error.detail;
-  return null;
+  if (!(error instanceof TypeSafeStatusError)) return null;
+  if (error.detail === null) return null;
+  return sanitizeTextOf({ text: sliceTextOf({ text: error.detail, length: JEV_ERROR_EXCERPT_MAX_LENGTH }) });
 }

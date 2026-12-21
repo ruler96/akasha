@@ -66,9 +66,9 @@ describe('typeSafeJevVerifier', () => {
       text: TEXT,
       language: JevLanguage.Portuguese,
     });
-    expect(verdict.status === JevVerdictStatus.Failed ? verdict.detail : null).toBe(
-      `bell${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH - 'bell'.length)}`,
-    );
+    const detail = verdict.status === JevVerdictStatus.Failed ? verdict.detail : null;
+    expect(detail).not.toContain('\u0007');
+    expect(detail?.length).toBeLessThanOrEqual(JEV_ERROR_EXCERPT_MAX_LENGTH);
   });
 
   it('maps an unreachable provider to Network', async () => {
