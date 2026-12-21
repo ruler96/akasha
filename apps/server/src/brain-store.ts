@@ -18,7 +18,7 @@ import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS 
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
-  hasUnembeddedSources,
+  nextSourceRetryAt,
   invalidateChunkCache,
   createSourceVectorCache,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
@@ -43,19 +43,19 @@ export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: Medi
 
 function nextAlarmWakeOf({
   isBackfillFull,
-  hasWaitingSources,
+  retryAtMilliseconds,
   mediaWake,
   nowIso,
 }: {
   isBackfillFull: boolean;
-  hasWaitingSources: boolean;
+  retryAtMilliseconds: number | null;
   mediaWake: string | null;
   nowIso: string;
 }): string | null {
   if (isBackfillFull) return nowIso;
-  if (!hasWaitingSources) return mediaWake;
-  const retryWake = new Date(Date.parse(nowIso) + SOURCE_BACKFILL_RETRY_MILLISECONDS).toISOString();
+  const retryWake = retryAtMilliseconds === null ? null : new Date(retryAtMilliseconds).toISOString();
   if (mediaWake === null) return retryWake;
+  if (retryWake === null) return mediaWake;
   return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
 }
 
@@ -173,16 +173,20 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     );
   }
 
+  private async retryAtMillisecondsOf({ embeddedCount }: { embeddedCount: number | null }): Promise<number | null> {
+    if (embeddedCount === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   async alarm(): Promise<void> {
     const embeddedCount = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    const hasWaitingSources =
-      embeddedCount === null || (await hasUnembeddedSources({ database: createDurableDatabase({ storage: this.ctx.storage }) }));
+    const retryAtMilliseconds = await this.retryAtMillisecondsOf({ embeddedCount });
     const wake = nextAlarmWakeOf({
       isBackfillFull: embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
-      hasWaitingSources,
+      retryAtMilliseconds,
       mediaWake: nextWake,
       nowIso: new Date().toISOString(),
     });

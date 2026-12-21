@@ -28,6 +28,7 @@ const PNG_MIME = 'image/png';
 const PENDING_STATUS = 'pending';
 const DONE_STATUS = 'done';
 const MAX_STATUS_POLLS = 200;
+const NEGATIVE_WAIT_TIMEOUT_MILLISECONDS = 20_000;
 
 function brainOf({ owner }: { owner: TestOwner }) {
   return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
@@ -140,12 +141,16 @@ describe('media alarm', () => {
     expect(calls.map((input) => input.kind)).toEqual(['image']);
   });
 
-  it('does nothing when no dependencies are armed', async () => {
-    const { owner, token } = await setupOwner();
-    const sha256 = await storeImage({ owner });
-    armMediaAlarm({ dependencies: null });
-    const sourceId = await importWithMedia({ token, sha256 });
+  it(
+    'does nothing when no dependencies are armed',
+    async () => {
+      const { owner, token } = await setupOwner();
+      const sha256 = await storeImage({ owner });
+      armMediaAlarm({ dependencies: null });
+      const sourceId = await importWithMedia({ token, sha256 });
 
-    expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(PENDING_STATUS);
-  });
+      expect(await observedJobStatus({ owner, sourceId, status: DONE_STATUS })).toBe(PENDING_STATUS);
+    },
+    NEGATIVE_WAIT_TIMEOUT_MILLISECONDS,
+  );
 });

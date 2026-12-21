@@ -97,10 +97,11 @@ async function queryVectorOf({
   return vector;
 }
 
-function unembeddedSourceExistsStatement(): SqlStatement {
+function unembeddedSourceExistsStatement({ nowMilliseconds }: { nowMilliseconds: number }): SqlStatement {
   return {
-    sql: 'SELECT 1 AS found FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id) LIMIT 1',
-    params: [],
+    sql: `SELECT 1 AS found FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)
+      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ?) LIMIT 1`,
+    params: [nowMilliseconds],
   };
 }
 
@@ -360,8 +361,17 @@ function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): n
 }
 
 export async function hasUnembeddedSources({ database }: { database: SqlDatabase }): Promise<boolean> {
-  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement());
+  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement({ nowMilliseconds: Date.now() }));
   return row !== null;
+}
+
+export async function nextSourceRetryAt({ database }: { database: SqlDatabase }): Promise<number | null> {
+  const row = await database.first<{ dueAt: number | null }>({
+    sql: 'SELECT MIN(f.next_attempt_at) AS dueAt FROM source_embedding_failures f JOIN sources s ON s.id = f.source_id WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)',
+    params: [],
+  });
+  if (row === null) return null;
+  return row.dueAt;
 }
 
 async function embedBatch({ batch, embedder }: { batch: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
