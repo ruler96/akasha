@@ -7,7 +7,6 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
-import { systemPause } from './pause-adapter';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import {
