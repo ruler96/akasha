@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, MediaMime, PDF_SCANNED_BATCH_PAGES } from './constants';
+import { ARCHIVE_NOT_INDEXED_NOTE_PREFIX, ARCHIVE_PAGES_NOT_INDEXED_REASON, MediaMime, PDF_BATCH_PAGES } from './constants';
 import { CommandOutcomeKind, type CommandOutcome, type CommandRunner } from './command-runner';
 import { MediaTool } from './media-tool';
 import { createMediaPreparation } from './media-preparer';
@@ -115,12 +115,12 @@ describe('archive preparation', () => {
     const input = await zipInputOf({
       bytes: zipOf({ entries: [{ name: 'extrato-longo.pdf', data: Buffer.concat([PDF_HEADER, Buffer.from('scan')]) }] }),
     });
-    const renderedPages = Array.from({ length: PDF_SCANNED_BATCH_PAGES }, (_, index) => `page-${index + 1}.png`);
+    const renderedPages = Array.from({ length: PDF_BATCH_PAGES }, (_, index) => `page-${index + 1}.png`);
     const preparation = createMediaPreparation({
       run: scriptedRunnerOf({
         invocations: [],
         answer: ({ program }) => {
-          if (program === MediaTool.Pdfinfo) return { output: `Pages: ${PDF_SCANNED_BATCH_PAGES + 1}\n` };
+          if (program === MediaTool.Pdfinfo) return { output: `Pages: ${PDF_BATCH_PAGES + 1}\n` };
           if (program === MediaTool.Pdftoppm) return { files: renderedPages };
           return {};
         },
@@ -128,9 +128,9 @@ describe('archive preparation', () => {
       imageConverter: sipsImageConverter({ run: unusedRunner }),
     });
     const { renditions, note } = await preparation(input);
-    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_SCANNED_BATCH_PAGES);
+    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_BATCH_PAGES);
     expect(note).toBe(
-      `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} extrato-longo.pdf (rendered ${PDF_SCANNED_BATCH_PAGES} of ${PDF_SCANNED_BATCH_PAGES + 1} pages)`,
+      `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} extrato-longo.pdf (${ARCHIVE_PAGES_NOT_INDEXED_REASON} ${PDF_BATCH_PAGES + 1}-${PDF_BATCH_PAGES + 1})`,
     );
   });
 
