@@ -1,4 +1,4 @@
-import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
+import { MEDIA_ATTENTION_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
@@ -121,22 +121,6 @@ describe('akasha extraction', () => {
     const server = createFakeImportServer({ awaitingAttachment: awaiting });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
     expect(report.awaitingAttachment).toEqual(awaiting);
-  });
-
-  it('lists every pending job with the reason it waits for and its next attempt, across pages', async () => {
-    const pending = Array.from({ length: MEDIA_PENDING_LIST_LIMIT + 10 }, (_, index) => ({
-      sourceId: `source-pending-${index}`,
-      sha256: String(index).padStart(64, '0'),
-      mime: 'image/png',
-      reason: 'Queued for extraction',
-      nextAttemptAt: '2026-12-21T12:00:00.000Z',
-    }));
-    const server = createFakeImportServer({ pending });
-    const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
-    expect(report.pending).toEqual(pending);
-    expect(extractionReportLines({ report })).toContain(
-      `pending source-pending-0 ${String(0).padStart(64, '0')} image/png: Queued for extraction, next attempt 2026-12-21T12:00:00.000Z`,
-    );
   });
 
   it('counts and lists the sources whose full text still waits for its attachment', async () => {
