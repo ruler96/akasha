@@ -406,6 +406,25 @@ describe('source vectors', () => {
     expect(dueAt).toBeGreaterThan(Date.now());
   });
 
+  it('measures a failed source backoff and its due time on the injected clock', async () => {
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    const rejectsEverything: Embedder = {
+      model: 'clock-test',
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
+    };
+    const fixedAtMilliseconds = 1_000_000;
+    let nowMilliseconds = fixedAtMilliseconds;
+    const clock: Clock = { now: () => nowMilliseconds };
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: rejectsEverything, clock });
+    expect(await nextSourceRetryAt({ database: database as SqlDatabase })).toBe(
+      fixedAtMilliseconds + EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
+    );
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase, clock })).toBe(false);
+    nowMilliseconds += EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS;
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase, clock })).toBe(true);
+  });
+
   it('ranks the sources the scope can see by similarity to the query', async () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
