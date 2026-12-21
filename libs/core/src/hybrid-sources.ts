@@ -1,5 +1,5 @@
 import type { GrantScope } from './boxes';
-import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
+import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_FAILURE_LOG, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
 import { withProviderBudget } from './deadline';
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
@@ -62,7 +62,8 @@ async function vectorLegOf({
       pause,
     });
     return { status: VectorLegStatus.Available, sourceIds };
-  } catch {
+  } catch (error) {
+    console.error(VECTOR_LEG_FAILURE_LOG, error);
     return { status: VectorLegStatus.Unavailable, sourceIds: [] };
   }
 }

@@ -23,6 +23,7 @@ import {
   encodeVector,
   type GrantScope,
   type Pause,
+  VECTOR_LEG_FAILURE_LOG,
   type SearchOutcome,
   type SqlDatabase,
   type SqlStatement,
@@ -653,6 +654,14 @@ describe('source vector leg under failure and scale', () => {
     const outcome = await hybridSearch({ embedder: failingEmbedder() });
     expect(outcome.vectorLeg).toBe(VectorLegStatus.Unavailable);
     expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical']);
+  });
+
+  it('logs the cause when the vector leg fails and answers without it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await seedLexicalAndSemantic();
+    await hybridSearch({ embedder: failingEmbedder() });
+    expect(logged).toHaveBeenCalledWith(VECTOR_LEG_FAILURE_LOG, expect.any(Error));
+    logged.mockRestore();
   });
 
   it('answers with the lexical sources and marks the vector leg unavailable when it exceeds its time budget', async () => {
