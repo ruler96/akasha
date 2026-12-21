@@ -11,8 +11,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';
+import { approve } from './approval-client';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';
+import { HttpStatus } from '../src/enums';
 
 type Handoff = { handoffId: number; sensitivity: string; injectionSuspected: boolean };
 type HandoffRow = { id: number; title: string; boxSlug: string; model: string; targetHint: string | null; sourceIds: string[] };
@@ -406,5 +408,40 @@ describe('handoff lifetime and supersede', () => {
     };
     expect(brief.handoffs.newest).toMatchObject({ title, model: HANDOFF_MODEL });
     expect(brief.handoffs.line).toBe(`open handoff from ${HANDOFF_MODEL} 2 h ago: ${title}`);
+  });
+});
+
+describe('a restricted box handoff needs the box approval of the connection', () => {
+  it('stays hidden from list, resume and brief until the owner approves the box, then shows', async () => {
+    await ensureSecretBox();
+    const handoff = toolContent(
+      await writeHandoff({ token: await ownerToken(), args: baseHandoff({ box: SECRET_WORK_BOX.slug, title: 'Approval gated handoff' }) }),
+    ) as Handoff;
+    const legal = (await obtainToken({ owner: primaryOwner(), role: AgentRole.Legal })).access_token;
+    const listedBefore = toolContent(await callTool({ token: legal, name: Tool.Handoffs, args: {} })) as HandoffList;
+    expect(listedBefore.handoffs.map((row) => row.id)).not.toContain(handoff.handoffId);
+    expect(
+      toolError(await callTool({ token: legal, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: OTHER_MODEL } })),
+    ).toBe('Handoff not found');
+    const briefBefore = toolContent(await callTool({ token: legal, name: Tool.Brief, args: {} })) as {
+      handoffs: { newest: { title: string } | null };
+    };
+    expect(briefBefore.handoffs.newest?.title).not.toBe('Approval gated handoff');
+
+    const requested = toolContent(
+      await callTool({ token: legal, name: Tool.SetConnectionBoxes, args: { mode: 'selected', boxes: [SECRET_WORK_BOX.slug] } }),
+    ) as { approval_url: string };
+    const approvalId = requested.approval_url.slice(requested.approval_url.lastIndexOf('/') + 1);
+    expect((await approve({ id: approvalId, owner: primaryOwner() })).status).toBe(HttpStatus.Ok);
+
+    const listedAfter = toolContent(await callTool({ token: legal, name: Tool.Handoffs, args: {} })) as HandoffList;
+    expect(listedAfter.handoffs.map((row) => row.id)).toContain(handoff.handoffId);
+    expect(
+      toolError(await callTool({ token: legal, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: OTHER_MODEL } })),
+    ).toBeNull();
+    const briefAfter = toolContent(await callTool({ token: legal, name: Tool.Brief, args: {} })) as {
+      handoffs: { newest: { title: string } | null };
+    };
+    expect(briefAfter.handoffs.newest?.title).toBe('Approval gated handoff');
   });
 });
