@@ -138,6 +138,14 @@ export const MEDIA_RENDITION_OF_ORIGINAL_REASON = 'A media cannot be a rendition
 export const MEDIA_RENDITION_TYPE_REASON = 'A rendition must be a JPEG, PNG or MP3 made by the media preparer';
 export const MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON = 'The original needs no preparation, so it has no renditions';
 export const MEDIA_HTML_MIMES: string[] = ['text/html', 'application/xhtml+xml'];
+export const MEDIA_EMAIL_HEADER_LABELS: [string, string][] = [
+  ['from', 'From'],
+  ['to', 'To'],
+  ['date', 'Date'],
+  ['subject', 'Subject'],
+];
+export const MEDIA_EMAIL_TEXT_MIME = 'text/plain';
+export const MEDIA_EMAIL_BLOCK_SEPARATOR = '\n\n';
 export const PDF_MARKDOWN_TITLE_PATTERN = /^# .*$/m;
 export const PDF_MARKDOWN_METADATA_PATTERN = /^## Metadata\n[\s\S]*?(?=^## )/m;
 export const PDF_MARKDOWN_CONTENTS_HEADING_PATTERN = /^## Contents$/m;

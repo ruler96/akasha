@@ -58,6 +58,7 @@ export function nextUtcMidnightOf({ at }: { at: Date }): Date {
 }
 
 export const PDF_MIME = 'application/pdf';
+export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
 const VIDEO_MIME_PREFIX = 'video/';
 const DOCUMENT_MIMES: string[] = [
@@ -65,6 +66,7 @@ const DOCUMENT_MIMES: string[] = [
   'text/html',
   'application/xhtml+xml',
   'text/csv',
+  EMAIL_MIME,
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
@@ -85,6 +87,10 @@ const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
   [MediaKind.Video]: null,
   [MediaKind.Unsupported]: null,
 };
+
+export function isEmailOf({ mime }: { mime: string }): boolean {
+  return mime.toLowerCase() === EMAIL_MIME;
+}
 
 export function mediaKindOf({ mime }: { mime: string }): MediaKind {
   const normalized = mime.toLowerCase();

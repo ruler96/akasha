@@ -107,6 +107,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
+      writeMedia: writeMediaOf({ blobs }),
       preparation:
         port === null
           ? null

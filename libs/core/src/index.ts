@@ -27,6 +27,7 @@ export * from './provider-failure';
 export { JEV_TEXTS, type JevTexts } from './jev-texts';
 export * from './media-blob-store';
 export * from './media-extraction';
+export * from './email';
 export * from './media-job-statements';
 export { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 export { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
