@@ -3,10 +3,12 @@ import {
   BindingName,
   ConfigKey,
   ConfigurationError,
+  optionalBindingOf,
   presentConfigOf,
   publicOriginOf,
   requiredBindingOf,
   requiredConfigOf,
+  trustedRedirectUrisOf,
 } from '../src/config';
 
 describe('requiredConfigOf', () => {

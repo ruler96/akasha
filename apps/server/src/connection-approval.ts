@@ -16,7 +16,7 @@ import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { nowInstant } from './time';
-import { directoryOf } from './config';
+import { BindingName, directoryOf, optionalBindingOf } from './config';
 
 enum ApprovalStep {
   Options = 'options',
@@ -196,7 +196,9 @@ export async function handleConnectionApproval({
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   const [, id, step] = match;
   if (id === undefined) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }), request })) {
+  if (
+    await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.AuthorizeLimiter }) }), request })
+  ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: nowInstant() });
