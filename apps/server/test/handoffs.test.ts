@@ -279,6 +279,23 @@ describe('handoff list counts', () => {
   });
 });
 
+describe('handoff list hides invisible sources', () => {
+  it('handoffs carries no trace of a referenced source the reader cannot see', async () => {
+    await ensureSecretBox();
+    const hiddenSourceId = await rememberInSecretBox('Hidden clause for the list trace check');
+    const handoff = toolContent(
+      await writeHandoff({ token: await ownerToken(), args: baseHandoff({ title: 'Trace check', sourceIds: [hiddenSourceId] }) }),
+    ) as Handoff;
+    const listed = toolContent(await callTool({ token: await mentorToken(), name: Tool.Handoffs, args: {} })) as {
+      handoffs: Record<string, unknown>[];
+    };
+    const row = listed.handoffs.find((candidate) => candidate.id === handoff.handoffId);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty('sourceCount');
+    expect(JSON.stringify(listed)).not.toContain(hiddenSourceId);
+  });
+});
+
 describe('close_handoff', () => {
   it('close_handoff hides the handoff from lists and resume', async () => {
     const token = await ownerToken();
