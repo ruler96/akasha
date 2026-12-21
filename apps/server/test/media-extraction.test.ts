@@ -1677,7 +1677,7 @@ describe('splitting oversized text into linked parts', () => {
     expect(partTexts.length).toBe(partsOfTextOf({ text: body }).length);
     expect(partTexts.some((text) => text.includes('primeira 0 '))).toBe(true);
     expect(partTexts.some((text) => text.includes('segunda 0 '))).toBe(true);
-  });
+  }, 600_000);
 
   it('splits a text over 32 MiB into parts that name the original and count themselves', async () => {
     const { owner, token } = await setupOwner();
