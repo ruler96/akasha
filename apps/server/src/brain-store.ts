@@ -27,6 +27,7 @@ import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
+import { pauseFor } from './pause';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf } from './config';
 import { verifierKeyOf } from './verifier-key';
@@ -128,7 +129,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   protected jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key, transportOf: () => this.jevTransport() }), language });
+    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key, transportOf: () => this.jevTransport(), pause: pauseFor }), language });
   }
 
   private jevTransport(): JevTransport {
@@ -183,6 +184,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             jevVerifier: typeSafeJevVerifier({
               key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
               transportOf: () => this.jevTransport(),
+              pause: pauseFor,
             }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,

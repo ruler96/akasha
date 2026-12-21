@@ -35,7 +35,12 @@ describe('decisionOf', () => {
   });
 
   it('returns null for a failed verdict', () => {
-    const verdict: JevVerdict = { status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: null };
+    const verdict: JevVerdict = {
+      status: JevVerdictStatus.Failed,
+      failureKind: ProviderFailureKind.Rejected,
+      detail: null,
+      retryAfterMilliseconds: null,
+    };
     expect(decisionOf({ verdict })).toBeNull();
   });
 });
@@ -62,9 +67,9 @@ describe('failureKindOfError', () => {
   });
 
   it('maps a status error through its status', () => {
-    expect(failureKindOfError({ error: new TypeSafeStatusError({ status: TOO_MANY_REQUESTS, detail: null }) })).toBe(
-      ProviderFailureKind.RateLimited,
-    );
+    expect(
+      failureKindOfError({ error: new TypeSafeStatusError({ status: TOO_MANY_REQUESTS, detail: null, retryAfterMilliseconds: null }) }),
+    ).toBe(ProviderFailureKind.RateLimited);
   });
 
   it('maps an unreachable provider to Network and a malformed answer to Malformed', () => {
@@ -199,7 +204,13 @@ describe('verifiedWithRetry', () => {
   ])('does not retry or wait for a %s failure, because its disposition is not Retry', async (failureKind) => {
     const { attempt, calls } = attemptAnswering([failedWith({ failureKind })]);
     const { pause, waits } = recordingPause();
-    const verdict = await verifiedWithRetry({ attempt, text: 'texto', language: JevLanguage.Portuguese, pause, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
+    const verdict = await verifiedWithRetry({
+      attempt,
+      text: 'texto',
+      language: JevLanguage.Portuguese,
+      pause,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+    });
     expect(verdict).toEqual(failedWith({ failureKind }));
     expect(calls()).toBe(1);
     expect(waits()).toEqual([]);
