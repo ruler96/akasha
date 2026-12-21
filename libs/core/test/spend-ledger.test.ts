@@ -7,6 +7,7 @@ import {
   dayOf,
   embeddingCostUsd,
   memorySpendLedger,
+  nextUtcMidnightMilliseconds,
   paidCallRecorderOf,
   SpendCapReachedError,
   SpendProvider,
@@ -156,5 +157,11 @@ describe('embeddingCostUsd', () => {
   it('prices the input at the published embedding rate per million tokens, estimated from characters', () => {
     const tokens = Math.ceil(35 / CHARACTERS_PER_TOKEN);
     expect(embeddingCostUsd({ texts: ['a'.repeat(35)] })).toBe((tokens * EMBEDDING_PRICE_PER_MILLION_USD) / TOKENS_PER_MILLION);
+  });
+});
+
+describe('nextUtcMidnightMilliseconds', () => {
+  it('names the start of the next UTC day', () => {
+    expect(nextUtcMidnightMilliseconds({ milliseconds: Date.UTC(2026, 11, 21, 23, 30) })).toBe(Date.UTC(2026, 11, 22));
   });
 });
