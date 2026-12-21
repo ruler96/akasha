@@ -12,6 +12,7 @@ const LOOPBACK_HOST = '127.0.0.1';
 const ORIGINAL = 'original-bytes';
 const FIRST_PART = 'original-';
 const SECOND_PART = 'bytes';
+const TEXT_LAYER_MIME = 'text/plain';
 const RENDITION_NAME = 'speech-001.mp3';
 const RENDITION_CONTENT = 'mp3-bytes';
 const RENDITION_MIME = 'audio/mpeg';
@@ -60,14 +61,15 @@ describe('media service', () => {
   let gate: Gate;
   let preparedInputs: PreparationInput[];
   let tilingFailure: string | null;
-  let pageCount: number | null;
+  let preparedNote: string | null;
+  let producesTextLayer: boolean;
 
   const preparer: MediaPreparation = async (input) => {
     preparedInputs.push(input);
     await untilReleasedOrStopped({ released: gate.promise, signal: input.signal });
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
-    return { renditions: [{ path, mime: RENDITION_MIME }], pageCount };
+    return { renditions: [{ path, mime: producesTextLayer ? TEXT_LAYER_MIME : RENDITION_MIME }], note: preparedNote };
   };
 
   const tiler: MediaTiler = async (input) => {
@@ -95,7 +97,8 @@ describe('media service', () => {
     gate = createGate();
     preparedInputs = [];
     tilingFailure = null;
-    pageCount = null;
+    preparedNote = null;
+    producesTextLayer = false;
     server = createServer(createMediaService({ preparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -201,9 +204,20 @@ describe('media service', () => {
 
   it('reports the note of a PDF longer than the pages it renders, once it is done', async () => {
     const note = 'rendered 100 of 150 pages';
-    pageCount = 150;
+    preparedNote = note;
     await put({ offset: 0, body: ORIGINAL });
     await start({ size: ORIGINAL.length });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect((await status()).note).toBe(note);
+  });
+
+  it('reports the note of the scanned pages a text-layer PDF leaves out, once it is done', async () => {
+    const note = 'rendered 100 of 105 pages without text';
+    preparedNote = note;
+    producesTextLayer = true;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length, extractText: true });
     gate.release();
     await waitFor(PreparationStatus.Done);
     expect((await status()).note).toBe(note);
@@ -377,7 +391,7 @@ describe('media service', () => {
       await new Promise<void>((resolve) => input.signal?.addEventListener('abort', () => resolve(), { once: true }));
       await new Promise((resolve) => setTimeout(resolve, PREPARER_STOP_MILLISECONDS));
       hasStopped = true;
-      return { renditions: [], pageCount: null };
+      return { renditions: [], note: null };
     };
     const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => abortable.listen(0, LOOPBACK_HOST, resolve));
