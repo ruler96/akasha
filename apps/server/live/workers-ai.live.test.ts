@@ -3,10 +3,12 @@ import {
   LIVE_CALL_LIMIT,
   LIVE_ERROR_BODY_MAX_CHARACTERS,
   LIVE_PDF_BYTES_TEXT,
+  LIVE_PPTX_BASE64,
   LIVE_PNG_BASE64,
   LIVE_WAV_SECONDS,
   LIVE_WAV_SAMPLE_RATE,
 } from './constants';
+import { PDF_MIME, PPTX_MIME } from '@akasha/core';
 import { MEDIA_TRANSCRIPTION_MODEL, MEDIA_VISION_MODEL, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../src/constants';
 
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -43,12 +45,20 @@ async function runModel<Answer>({ model, body }: { model: string; body: unknown 
   return (JSON.parse(payload) as { success: boolean; result: Answer }).result;
 }
 
-async function convertToMarkdown(): Promise<{ format: string; data: string }[]> {
+async function convertToMarkdown({
+  bytes,
+  mime,
+  fileName,
+}: {
+  bytes: BlobPart;
+  mime: string;
+  fileName: string;
+}): Promise<{ format: string; data: string }[]> {
   const { accountId, token } = requireCredentials();
   if (callCount >= LIVE_CALL_LIMIT) throw new Error(`Live call limit of ${LIVE_CALL_LIMIT} reached`);
   callCount += 1;
   const form = new FormData();
-  form.append('files', new Blob([LIVE_PDF_BYTES_TEXT], { type: 'application/pdf' }), 'contract.pdf');
+  form.append('files', new Blob([bytes], { type: mime }), fileName);
   const response = await fetch(`${API_BASE}/accounts/${accountId}/ai/tomarkdown`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
@@ -89,9 +99,22 @@ describe('live Workers AI contract', () => {
   });
 
   it('converts a tiny PDF to markdown', async () => {
-    const result = await convertToMarkdown();
+    const result = await convertToMarkdown({
+      bytes: new TextEncoder().encode(LIVE_PDF_BYTES_TEXT),
+      mime: PDF_MIME,
+      fileName: 'contract.pdf',
+    });
     expect(result.length).toBeGreaterThan(0);
     expect(typeof result[0]?.data).toBe('string');
+  });
+
+  it('converts a tiny PPTX to markdown and keeps its slide text', async () => {
+    const result = await convertToMarkdown({
+      bytes: Buffer.from(LIVE_PPTX_BASE64, 'base64'),
+      mime: PPTX_MIME,
+      fileName: 'deck.pptx',
+    });
+    expect(result.map((converted) => converted.data).join('\n')).toContain('Marco entregue');
   });
 
   it('describes a tiny image with the vision model', async () => {
