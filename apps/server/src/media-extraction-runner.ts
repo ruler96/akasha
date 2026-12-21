@@ -55,6 +55,8 @@ import {
   type MediaTextExtractor,
   type SourceTextRow,
   type SqlDatabase,
+  systemClock,
+  systemRandom,
 } from '@akasha/core';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
@@ -303,8 +305,8 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
     await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });
     return;
   }
-  const jitter = Math.floor(Math.random() * MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
-  const nextAttemptAt = new Date(Date.now() + backoffMillisecondsOf({ attempts }) + jitter).toISOString();
+  const jitter = Math.floor(systemRandom.fraction() * MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
+  const nextAttemptAt = new Date(systemClock.now() + backoffMillisecondsOf({ attempts }) + jitter).toISOString();
   await database.run(
     retryMediaJobStatement({
       sourceId: job.sourceId,
@@ -326,8 +328,8 @@ async function rescheduleForDailyWindow({
   job: DueMediaJob;
   error: unknown;
 }): Promise<void> {
-  const resetAt = nextUtcMidnightOf({ at: new Date() }).getTime();
-  const jitter = Math.floor(Math.random() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  const resetAt = nextUtcMidnightOf({ at: new Date(systemClock.now()) }).getTime();
+  const jitter = Math.floor(systemRandom.fraction() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   await database.run(
     rescheduleMediaJobStatement({
       sourceId: job.sourceId,
@@ -503,10 +505,10 @@ export async function runExtractionSlice({
   preparation: PreparationEnvironment | null;
   writeMedia: WriteMedia;
 }): Promise<string | null> {
-  const startedAt = Date.now();
+  const startedAt = systemClock.now();
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
-    if (Date.now() >= deadline) return;
+    if (systemClock.now() >= deadline) return;
     const [declaredJob] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
     if (declaredJob === undefined) return;
     const job = isGenericMimeOf({ mime: declaredJob.mime }) ? await sniffedJobOf({ database, job: declaredJob, readMedia }) : declaredJob;
@@ -516,6 +518,6 @@ export async function runExtractionSlice({
   await drain();
   const next = await database.first<{ nextAttemptAt: string | null }>(nextMediaJobAttemptStatement());
   if (next === null || next.nextAttemptAt === null) return null;
-  const wakeAt = Math.max(Date.parse(next.nextAttemptAt), Date.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
+  const wakeAt = Math.max(Date.parse(next.nextAttemptAt), systemClock.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
   return new Date(wakeAt).toISOString();
 }
