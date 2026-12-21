@@ -19,12 +19,12 @@ akasha stores intimate data. Isolation between owners comes before every feature
 apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, the MCP tools and the Brain Durable Object
 apps/media-container @akasha/media-container: the Cloudflare Container image (ffmpeg, poppler, ImageMagick, libheif) that the server binds to prepare media
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
+libs/free-port    @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
 libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifier; posts through an injected transport (url and fetch) and bounds the response
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, Jev question builder and decision parser, TypeSafe client; no I/O
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
 tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local server with a virtual passkey, run by hand
-tools/free-port     @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
 tools/cli           @akasha/cli: the akasha command line (sign-in with a Keychain-held refresh token, setup of the Claude Code plugin, export of the whole brain to Markdown and raw records, import)
 tools/recall-eval    @akasha/recall-eval: retrieval telemetry, with gold mapping, model-free search recall, a tracing proxy and the failure classifier
 tools/docs-check     @akasha/docs-check: keeps the docs true to the code: generated sections, the decision record index, internal links and the facts the docs state
