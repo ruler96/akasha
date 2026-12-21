@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ExtractionOutcome, MediaKind, VisionTruncatedError } from '@akasha/core';
+import { ExtractionOutcome, MediaKind, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
 import { MEDIA_PROVIDER_BUDGET_MS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
@@ -148,6 +148,18 @@ describe('workers ai provider calls are bounded', () => {
   it('abandons a vision call that never answers once its budget is spent', async () => {
     vi.useFakeTimers();
     expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi() }).extract(imageInput()) })).toBe('abandoned');
+    vi.useRealTimers();
+  });
+
+  it('classifies a vision call abandoned at its budget as transient, so the job retries', async () => {
+    vi.useFakeTimers();
+    const outcome = workersAiExtractor({ ai: hangingAi() }).extract(imageInput());
+    const rejection = outcome.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MS);
+    expect(await rejection).toBeInstanceOf(TransientExtractionError);
     vi.useRealTimers();
   });
 
