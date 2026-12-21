@@ -30,6 +30,7 @@ import {
   systemClock,
 } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
+import { BackfillStatus, backfillSourceVectorsUnlessCapped, memorySpendLedger, SpendProvider, withEmbeddingSpendCap } from '../src';
 import {
   backfillSourceVectors,
   createSourceVectorCache,
@@ -989,6 +990,50 @@ describe('source vector cache, search timings and budgets', () => {
 });
 
 describe('unembedded sources', () => {
+  it('defers the backfill at the embedding spend cap and leaves the source pending until the next day', async () => {
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
+    const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
+    const capped = withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 0, clock },
+    });
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      database: database as SqlDatabase,
+      embedder: capped,
+      clock,
+      pause: timerPause,
+    });
+    expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22) });
+    expect(await hasUnembeddedSources({ clock: systemClock, database: database as SqlDatabase })).toBe(true);
+    expect(await nextSourceRetryAt({ database: database as SqlDatabase })).toBeNull();
+  });
+
+  it('embeds under the spend cap and reports how many sources it embedded', async () => {
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
+    const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
+    const uncapped = withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 1, clock },
+    });
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      database: database as SqlDatabase,
+      embedder: uncapped,
+      clock,
+      pause: timerPause,
+    });
+    expect(outcome).toEqual({ status: BackfillStatus.Embedded, embeddedCount: 1 });
+  });
+
   it('reports an unembedded source only until the backfill embeds it', async () => {
     const embedder: Embedder = {
       model: 'keyword-test',

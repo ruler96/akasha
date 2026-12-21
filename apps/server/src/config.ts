@@ -2,6 +2,8 @@ export enum ConfigKey {
   PublicOrigin = 'PUBLIC_ORIGIN',
   TrustedRedirectUris = 'TRUSTED_REDIRECT_URIS',
   JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL',
+  JevDailySpendCapUsd = 'JEV_DAILY_SPEND_CAP_USD',
+  EmbeddingDailySpendCapUsd = 'EMBEDDING_DAILY_SPEND_CAP_USD',
 }
 
 export class ConfigurationError extends Error {}
@@ -15,6 +17,12 @@ export function requiredConfigOf({ key, value }: { key: ConfigKey; value: string
   const configured = presentConfigOf({ key, value });
   if (configured.length === 0) throw new ConfigurationError(`Empty configuration: ${key}`);
   return configured;
+}
+
+export function spendCapUsdOf({ key, value }: { key: ConfigKey; value: string | undefined }): number {
+  const amount = Number(requiredConfigOf({ key, value }));
+  if (Number.isNaN(amount)) throw new ConfigurationError(`Invalid configuration: ${key}`);
+  return amount;
 }
 
 export enum BindingName {

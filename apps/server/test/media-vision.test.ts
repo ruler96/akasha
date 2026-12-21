@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ExtractionOutcome, MediaKind, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
-import { MEDIA_PROVIDER_BUDGET_MILLISECONDS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import { ExtractionOutcome, MediaKind, TransientExtractionError, UnsupportedMediaError, VisionTruncatedError } from '@akasha/core';
+import {
+  MEDIA_AI_NOT_CONFIGURED_MESSAGE,
+  MEDIA_MALFORMED_ANSWER_MESSAGE,
+  MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+  MEDIA_VISION_MAX_COMPLETION_TOKENS,
+  MEDIA_VISION_MODEL,
+} from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
 import { systemPause } from '../src/pause-adapter';
@@ -43,6 +49,7 @@ function visionAiReturning({ response }: { response: unknown }): { ai: Ai; reque
 }
 
 const JPEG_HEADER = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+const ONE_PIXEL_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
 function bufferOf({ bytes }: { bytes: Uint8Array }): ArrayBuffer {
   const buffer = new ArrayBuffer(bytes.byteLength);
@@ -78,6 +85,17 @@ describe('workers ai vision extraction', () => {
     await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInputOf({ bytes: binary }))).rejects.toThrow(
       'unrecognized content: binary',
     );
+    expect(requests).toEqual([]);
+  });
+
+  it('refuses an image below the vision model minimum as unsupported, without asking the model', async () => {
+    const { ai, requests } = visionAiReturning({
+      response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
+    });
+    const onePixelPng = Uint8Array.from(atob(ONE_PIXEL_PNG_BASE64), (character) => character.charCodeAt(0));
+    await expect(
+      workersAiExtractor({ ai, pause: systemPause }).extract({ ...imageInputOf({ bytes: onePixelPng }), mime: 'image/png' }),
+    ).rejects.toThrow(UnsupportedMediaError);
     expect(requests).toEqual([]);
   });
 
@@ -190,5 +208,24 @@ describe('workers ai provider calls are bounded', () => {
     };
     expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi(), pause: systemPause }).extract(pdf) })).toBe('abandoned');
     vi.useRealTimers();
+  });
+});
+
+describe('workers ai answers are total', () => {
+  it('names the missing AI binding instead of failing on an undefined call', async () => {
+    await expect(workersAiExtractor({ ai: undefined, pause: systemPause }).extract(imageInput())).rejects.toThrow(
+      MEDIA_AI_NOT_CONFIGURED_MESSAGE,
+    );
+  });
+
+  it('treats a transcription without text as a malformed answer', async () => {
+    const ai = { run: async () => ({}) } as unknown as Ai;
+    const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(audio)).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
+  });
+
+  it('treats a vision choice without a message as a malformed answer', async () => {
+    const ai = { run: async () => ({ choices: [{ finish_reason: 'stop' }] }) } as unknown as Ai;
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
 });

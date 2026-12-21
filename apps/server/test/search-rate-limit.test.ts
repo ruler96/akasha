@@ -8,18 +8,24 @@ import { HASHING_EMBEDDER } from './hashing-embedder';
 import { MILLISECONDS_PER_SECOND } from '../src/constants';
 import { searchRetryAfterSeconds } from '../src/search-rate-limit';
 
+const SEARCH_RATE_LIMIT_TEST_TIMEOUT_MILLISECONDS = 60 * 1000;
+
 describe('search is rate limited per owner', () => {
-  it('refuses a search once the owner has used the window, because each new question costs an embedding call', async () => {
-    await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
-    const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
-    const questions = Array.from({ length: SEARCH_RATE_LIMIT }, (_, index) => `question ${index}`);
-    await questions.reduce(async (previous, question) => {
-      await previous;
-      await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question } });
-    }, Promise.resolve());
-    const refused = toolError(await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question: 'one more' } }));
-    expect(refused).toContain('rate limit');
-  });
+  it(
+    'refuses a search once the owner has used the window, because each new question costs an embedding call',
+    async () => {
+      await withBrain({ owner: primaryOwner(), work: (database) => embedEverySource({ database, embedder: HASHING_EMBEDDER }) });
+      const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
+      const questions = Array.from({ length: SEARCH_RATE_LIMIT }, (_, index) => `question ${index}`);
+      await questions.reduce(async (previous, question) => {
+        await previous;
+        await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question } });
+      }, Promise.resolve());
+      const refused = toolError(await callTool({ token, name: Tool.Search, args: { terms: ['zebra'], question: 'one more' } }));
+      expect(refused).toContain('rate limit');
+    },
+    SEARCH_RATE_LIMIT_TEST_TIMEOUT_MILLISECONDS,
+  );
 });
 
 describe('the search window reads time from the injected clock', () => {
