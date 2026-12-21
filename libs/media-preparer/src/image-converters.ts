@@ -1,9 +1,9 @@
-import type { CommandRunner } from './command-runner';
+import { type CommandRunner, scopedRunOf } from './command-runner';
 import { PIXEL_WIDTH_PATTERN } from './constants';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export interface ImageConverter {
-  toJpeg(input: { inputPath: string; outputPath: string; maxWidth: number; quality: number }): Promise<void>;
+  toJpeg(input: { inputPath: string; outputPath: string; maxWidth: number; quality: number; signal?: AbortSignal }): Promise<void>;
 }
 
 async function pixelWidthOf({ run, inputPath }: { run: CommandRunner; inputPath: string }): Promise<number> {
@@ -15,11 +15,12 @@ async function pixelWidthOf({ run, inputPath }: { run: CommandRunner; inputPath:
 
 export function sipsImageConverter({ run }: { run: CommandRunner }): ImageConverter {
   return {
-    async toJpeg({ inputPath, outputPath, maxWidth, quality }) {
-      const isTooWide = (await pixelWidthOf({ run, inputPath })) > maxWidth;
+    async toJpeg({ inputPath, outputPath, maxWidth, quality, signal }) {
+      const scoped = scopedRunOf({ run, signal });
+      const isTooWide = (await pixelWidthOf({ run: scoped, inputPath })) > maxWidth;
       const resample = isTooWide ? ['--resampleWidth', String(maxWidth)] : [];
       await invoke({
-        run,
+        run: scoped,
         tool: MediaTool.Sips,
         label: inputPath,
         args: ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(quality), ...resample, inputPath, '--out', outputPath],
@@ -30,9 +31,9 @@ export function sipsImageConverter({ run }: { run: CommandRunner }): ImageConver
 
 export function magickImageConverter({ run }: { run: CommandRunner }): ImageConverter {
   return {
-    async toJpeg({ inputPath, outputPath, maxWidth, quality }) {
+    async toJpeg({ inputPath, outputPath, maxWidth, quality, signal }) {
       await invoke({
-        run,
+        run: scopedRunOf({ run, signal }),
         tool: MediaTool.Magick,
         label: inputPath,
         args: [
