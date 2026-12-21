@@ -9,6 +9,9 @@ const MANIFEST_FILE_NAME = 'totality-manifest.json';
 const LARGE_CSV_BYTES = 21 * MEBIBYTE;
 const LARGE_IMAGE_WIDTH_PIXELS = 3000;
 const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
+const WHATSAPP_ZIP_FILE = 'whatsapp-grande.zip';
+const WHATSAPP_PHOTO_NAMES = ['IMG-0001.jpg', 'IMG-0002.jpg', 'IMG-0003.jpg'];
+const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_ROW = `2026-12-01,${MARKER} grande,10.00\n`;
 
 export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
@@ -68,8 +71,18 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     ],
   });
   writeFileSync(join(directory, 'meet.vtt'), `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n${MARKER} meet\n`);
-  writeFileSync(join(directory, 'conversa.txt'), `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n`);
-  run({ directory, program: 'zip', args: ['-q', 'whatsapp.zip', 'conversa.txt'] });
+  writeFileSync(
+    join(directory, 'Conversa do WhatsApp com Maria.txt'),
+    `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n01/12/2026, 10:01 - Joao: Certo,\nvamos amanha\n`,
+  );
+  WHATSAPP_PHOTO_NAMES.forEach((name) =>
+    run({ directory, program: 'magick', args: ['-size', WHATSAPP_PHOTO_SIZE, 'plasma:fractal', '-quality', '100', name] }),
+  );
+  run({
+    directory,
+    program: 'zip',
+    args: ['-q', WHATSAPP_ZIP_FILE, 'Conversa do WhatsApp com Maria.txt', ...WHATSAPP_PHOTO_NAMES],
+  });
   writeFileSync(
     join(directory, 'mensagem.eml'),
     `From: maria@example.com\nSubject: ${MARKER} email\nContent-Type: text/plain\n\nCorpo ${MARKER} email\n`,
@@ -88,7 +101,7 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfText, file: 'pdf-text.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
-    { sourceType: MediaType.ZipWhatsapp, file: 'whatsapp.zip', mime: 'application/zip' },
+    { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.Email, file: 'mensagem.eml', mime: 'message/rfc822' },
     { sourceType: MediaType.Url, file: 'pagina.html', mime: 'text/html' },
     { sourceType: MediaType.BankCsv, file: 'conta.csv', mime: 'text/csv' },
