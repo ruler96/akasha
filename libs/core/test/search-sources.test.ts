@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
   EMBEDDING_BATCH_BUDGET_MILLISECONDS,
+  EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
   EMBEDDING_MAX_CONCURRENT_BATCHES,
   EmbedOutcomeKind,
   ProviderFailureKind,
@@ -417,11 +418,10 @@ describe('source vectors', () => {
     let nowMilliseconds = fixedAtMilliseconds;
     const clock: Clock = { now: () => nowMilliseconds };
     await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: rejectsEverything, clock });
-    expect(await nextSourceRetryAt({ database: database as SqlDatabase })).toBe(
-      fixedAtMilliseconds + EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
-    );
+    const firstFailureBackoffMilliseconds = EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS * 2;
+    expect(await nextSourceRetryAt({ database: database as SqlDatabase })).toBe(fixedAtMilliseconds + firstFailureBackoffMilliseconds);
     expect(await hasUnembeddedSources({ database: database as SqlDatabase, clock })).toBe(false);
-    nowMilliseconds += EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS;
+    nowMilliseconds += firstFailureBackoffMilliseconds;
     expect(await hasUnembeddedSources({ database: database as SqlDatabase, clock })).toBe(true);
   });
 
