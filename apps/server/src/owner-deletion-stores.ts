@@ -57,7 +57,11 @@ export async function destroyPreparationsOf({
   sha256s: string[];
 }): Promise<void> {
   if (namespace === undefined) return;
-  await Promise.all(sha256s.map((sha256) => preparationStubOf({ namespace, instance: { ownerId, sha256 } }).destroyInstance()));
+  const outcomes = await Promise.allSettled(
+    sha256s.map((sha256) => preparationStubOf({ namespace, instance: { ownerId, sha256 } }).destroyInstance()),
+  );
+  const failure = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+  if (failure !== undefined) throw failure.reason;
 }
 
 async function listStoredKeys({

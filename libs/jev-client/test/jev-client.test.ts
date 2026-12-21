@@ -1,6 +1,7 @@
 import {
   buildJevBody,
   Domain,
+  paidCallBudgetOf,
   domainQuestionId,
   Sensitivity,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
@@ -11,6 +12,7 @@ import {
   TYPESAFE_SYSTEM_ONE_URL,
   TypeSafeStatusError,
   VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { decisionWithRefusalRetry, runJev, typeSafeTransportOf } from '../src/index';
@@ -112,6 +114,26 @@ describe('runJev with an injected transport', () => {
   });
 });
 
+describe('runJev Retry-After', () => {
+  const body = buildJevBody({ text: 'text', language: JevLanguage.English });
+
+  it('reports the Retry-After seconds of a rate limited answer in milliseconds', async () => {
+    const fetcher: typeof fetch = async () => new Response('slow down', { status: 429, headers: { 'retry-after': '2' } });
+    await expect(runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } })).rejects.toMatchObject({
+      status: 429,
+      retryAfterMilliseconds: 2_000,
+    });
+  });
+
+  it('reports no Retry-After when the answer does not advertise one', async () => {
+    const fetcher: typeof fetch = async () => new Response('slow down', { status: 429 });
+    await expect(runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } })).rejects.toMatchObject({
+      status: 429,
+      retryAfterMilliseconds: null,
+    });
+  });
+});
+
 describe('typeSafeTransportOf', () => {
   it('points at the url it is given', () => {
     expect(typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
@@ -148,8 +170,29 @@ describe('decisionWithRefusalRetry', () => {
       key: 'k',
       language: JevLanguage.English,
       transport: { url: TEST_URL, fetcher: refuseThenAnswer },
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+  });
+
+  it('does not retry a refusal when the paid call budget has no call left', async () => {
+    let calls = 0;
+    const budget = paidCallBudgetOf({ maxCalls: 1 });
+    budget.spendCall();
+    const refusing: typeof fetch = async () => {
+      calls += 1;
+      return new Response('too large', { status: 400 });
+    };
+    await expect(
+      decisionWithRefusalRetry({
+        text: 'text',
+        key: 'k',
+        language: JevLanguage.English,
+        transport: { url: TEST_URL, fetcher: refusing },
+        budget,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(calls).toBe(1);
   });
 
   it('does not retry a refused key', async () => {
@@ -164,6 +207,7 @@ describe('decisionWithRefusalRetry', () => {
         key: 'k',
         language: JevLanguage.English,
         transport: { url: TEST_URL, fetcher: refusedKey },
+        budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
       }),
     ).rejects.toBeInstanceOf(TypeSafeStatusError);
     expect(calls).toBe(1);

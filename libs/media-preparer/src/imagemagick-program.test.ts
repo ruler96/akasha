@@ -29,6 +29,14 @@ describe('the ImageMagick program on this machine', () => {
     expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Magick);
   });
 
+  it('is detected once per runner, so a second import with the same runner runs no probe', async () => {
+    const calls: string[] = [];
+    const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls });
+    await imageMagickProgramOf({ run });
+    await imageMagickProgramOf({ run });
+    expect(calls).toEqual([MediaTool.Magick, MediaTool.Convert]);
+  });
+
   it('is probed once per detection with the version flag', async () => {
     const calls: string[] = [];
     const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls });
@@ -38,6 +46,17 @@ describe('the ImageMagick program on this machine', () => {
 });
 
 describe('the program alias runner', () => {
+  it('runs the identify form of magick as identify when magick is aliased to convert, since ImageMagick 6 has no identify subcommand', async () => {
+    const invocations: { program: string; args: string[] }[] = [];
+    const run: CommandRunner = async ({ program, args }) => {
+      invocations.push({ program, args });
+      return { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
+    };
+    const aliased = programAliasRunnerOf({ run, from: MediaTool.Magick, to: MediaTool.Convert });
+    await aliased({ program: MediaTool.Magick, args: ['identify', '-format', '%w %h', '/work/input[0]'], input: null });
+    expect(invocations).toEqual([{ program: MediaTool.Identify, args: ['-format', '%w %h', '/work/input[0]'] }]);
+  });
+
   it('runs the magick invocations with the resolved program and leaves other programs alone', async () => {
     const programs: string[] = [];
     const run: CommandRunner = async ({ program }) => {

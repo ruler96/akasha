@@ -4,6 +4,7 @@ import {
   CLIENT_ERROR_STATUS_MINIMUM,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   JEV_INPUT_PRICE_PER_MILLION_USD,
+  MILLISECONDS_PER_SECOND,
   SERVER_ERROR_STATUS_MINIMUM,
   TOKENS_PER_MILLION,
 } from './constants';
@@ -14,14 +15,23 @@ export function typeSafeStatusErrorOf({
   status,
   json,
   contentType,
+  retryAfterMilliseconds,
 }: {
   status: number;
   json: string;
   contentType: string;
+  retryAfterMilliseconds: number | null;
 }): TypeSafeStatusError {
   const isClientError = status >= CLIENT_ERROR_STATUS_MINIMUM && status < SERVER_ERROR_STATUS_MINIMUM;
   const detail = isClientError ? refusalDetailOf({ json, contentType }) : null;
-  return new TypeSafeStatusError({ status, detail });
+  return new TypeSafeStatusError({ status, detail, retryAfterMilliseconds });
+}
+
+export function retryAfterMillisecondsOf({ header }: { header: string | null }): number | null {
+  if (header === null) return null;
+  const seconds = Number(header);
+  if (!Number.isFinite(seconds) || seconds < 0) return null;
+  return seconds * MILLISECONDS_PER_SECOND;
 }
 
 export class JevResponseOversizedError extends Error {
@@ -33,11 +43,21 @@ export class JevResponseOversizedError extends Error {
 export class TypeSafeStatusError extends Error {
   readonly status: number;
   readonly detail: string | null;
+  readonly retryAfterMilliseconds: number | null;
 
-  constructor({ status, detail }: { status: number; detail: string | null }) {
+  constructor({
+    status,
+    detail,
+    retryAfterMilliseconds,
+  }: {
+    status: number;
+    detail: string | null;
+    retryAfterMilliseconds: number | null;
+  }) {
     super(`TypeSafe responded ${status}`);
     this.status = status;
     this.detail = detail;
+    this.retryAfterMilliseconds = retryAfterMilliseconds;
   }
 }
 
