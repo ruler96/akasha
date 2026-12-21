@@ -72,3 +72,19 @@ describe('publicOriginOf', () => {
     expect(() => publicOriginOf({ env: {} as Cloudflare.Env })).toThrow(ConfigurationError);
   });
 });
+
+describe('optionalBindingOf', () => {
+  it('returns undefined for a binding that is not configured', () => {
+    expect(optionalBindingOf({ env: {} as Cloudflare.Env, name: BindingName.AuthorizeLimiter })).toBeUndefined();
+  });
+});
+
+describe('trustedRedirectUrisOf', () => {
+  it('returns the configured allowlist, empty included', () => {
+    expect(trustedRedirectUrisOf({ env: { TRUSTED_REDIRECT_URIS: '' } as Cloudflare.Env })).toBe('');
+  });
+
+  it('throws a typed configuration error when the allowlist is missing', () => {
+    expect(() => trustedRedirectUrisOf({ env: {} as Cloudflare.Env })).toThrow(ConfigurationError);
+  });
+});
