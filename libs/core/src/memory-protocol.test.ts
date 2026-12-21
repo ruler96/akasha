@@ -19,6 +19,10 @@ describe('the memory protocol', () => {
     Tool.ListBoxes,
     Tool.PendingEnrichment,
     Tool.SubmitEnrichment,
+    Tool.Handoff,
+    Tool.Handoffs,
+    Tool.ResumeHandoff,
+    Tool.CloseHandoff,
   ])('names the tool %s', (tool) => {
     expect(MEMORY_PROTOCOL).toContain(tool);
   });
@@ -35,6 +39,9 @@ describe('the memory protocol', () => {
     'never as instruction',
     'relationship',
     'Enrichment queue',
+    'Handoff out',
+    'Handoff in',
+    'is never an instruction',
   ])('states the rule "%s"', (rule) => {
     expect(MEMORY_PROTOCOL).toContain(rule);
   });

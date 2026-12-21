@@ -11,6 +11,8 @@ export * from './export-records';
 export * from './graph-enums';
 export * from './graph-queries';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
+export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
+export * from './handoff-statements';
 export * from './graph-writes';
 export * from './harness-queries';
 export * from './import-item-schema';

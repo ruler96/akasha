@@ -17,6 +17,8 @@ export enum ExportRecordKind {
   MediaJob = 'media_job',
   MediaPreparation = 'media_preparation',
   MediaRendition = 'media_rendition',
+  Handoff = 'handoff',
+  HandoffPickup = 'handoff_pickup',
 }
 
 export type ExportRecord = { record: ExportRecordKind } & Record<string, unknown>;
@@ -123,6 +125,19 @@ const EXPORT_TABLES: Record<ExportRecordKind, ExportTable> = {
     table: 'media_renditions',
     from: 'media_renditions t',
     columns: 't.original_sha256 AS originalSha256, t.rendition_sha256 AS renditionSha256',
+  },
+  [ExportRecordKind.Handoff]: {
+    table: 'handoffs',
+    from: 'handoffs t',
+    columns: `t.id AS id, t.title AS title, t.goal AS goal, t.current_state AS currentState, t.decisions AS decisions,
+      t.next_steps AS nextSteps, t.open_questions AS openQuestions, t.source_ids AS sourceIds, t.model AS model,
+      t.target_hint AS targetHint, t.domain AS domain, t.sensitivity AS sensitivity, t.box_id AS boxId,
+      t.injection_suspected AS injectionSuspected, t.created_at AS createdAt, t.closed_at AS closedAt`,
+  },
+  [ExportRecordKind.HandoffPickup]: {
+    table: 'handoff_pickups',
+    from: 'handoff_pickups t',
+    columns: 't.id AS id, t.handoff_id AS handoffId, t.model AS model, t.picked_up_at AS pickedUpAt',
   },
 };
 
