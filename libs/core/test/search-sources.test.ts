@@ -2,8 +2,13 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
-  EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
+  EMBEDDING_BATCH_BUDGET_MILLISECONDS,
+  EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
+  EMBEDDING_MAX_CONCURRENT_BATCHES,
+  EmbedOutcomeKind,
+  ProviderFailureKind,
   intakeStatements,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
   MediaType,
   SearchKind,
   SearchStrategy,
@@ -13,15 +18,18 @@ import {
   VectorLegStatus,
   hasUnembeddedSources,
   invalidateChunkCache,
+  nextSourceRetryAt,
   staleChunksStatement,
   encodeVector,
   type GrantScope,
   type Pause,
+  VECTOR_LEG_FAILURE_LOG,
   type SearchOutcome,
   type SqlDatabase,
   type SqlStatement,
 } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
+import { BackfillStatus, backfillSourceVectorsUnlessCapped, memorySpendLedger, SpendProvider, withEmbeddingSpendCap } from '../src';
 import {
   backfillSourceVectors,
   createSourceVectorCache,
@@ -30,6 +38,7 @@ import {
   vectorSourceIds,
   type Clock,
   type Embedder,
+  type EmbedOutcome,
 } from '../src';
 import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
@@ -256,9 +265,10 @@ describe('source vectors', () => {
   function keywordEmbedder({ calls }: { calls: string[][] }): Embedder {
     return {
       model: 'keyword-test',
+      dimension: 2,
       embed: async ({ texts }) => {
         calls.push(texts);
-        return texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1]));
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])) };
       },
     };
   }
@@ -282,17 +292,139 @@ describe('source vectors', () => {
     expect(again).toBe(0);
   });
 
-  it('abandons a backfill whose embedder never answers once its budget is spent', async () => {
+  it('records a source whose embedder never answers once its budget is spent, instead of failing the backfill', async () => {
     vi.useFakeTimers();
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
-    const neverAnswers: Embedder = { model: 'hanging-test', embed: () => new Promise<number[][]>(() => undefined) };
+    const neverAnswers: Embedder = { model: 'hanging-test', dimension: 2, embed: () => new Promise<EmbedOutcome>(() => undefined) };
     const outcome = backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: neverAnswers }).then(
       () => 'answered',
       () => 'abandoned',
     );
-    await vi.advanceTimersByTimeAsync(EMBEDDING_BACKFILL_BUDGET_MILLISECONDS);
-    expect(await outcome).toBe('abandoned');
+    await vi.advanceTimersByTimeAsync(EMBEDDING_BATCH_BUDGET_MILLISECONDS);
+    expect(await outcome).toBe('answered');
     vi.useRealTimers();
+  });
+
+  it('never embeds more batches at once than the concurrency cap', async () => {
+    await Promise.all(
+      Array.from({ length: SOURCE_BACKFILL_SOURCES_PER_ALARM }, (_, index) =>
+        seedSource({ sourceId: `source-long-${index}`, title: 'long plan', text: `${index} ${'alpha '.repeat(6000)}` }),
+      ),
+    );
+    let inFlight = 0;
+    let peak = 0;
+    const embedder: Embedder = {
+      model: 'cap-test',
+      dimension: 2,
+      embed: async ({ texts }) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        inFlight -= 1;
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) };
+      },
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder });
+    expect(peak).toBeLessThanOrEqual(EMBEDDING_MAX_CONCURRENT_BATCHES);
+  });
+
+  it('stores each chunk with the box the source has when the chunks are written, not when they were read', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const clientBoxId = await boxIdBySlug({ database: database as SqlDatabase, slug: CLIENT_BOX.slug });
+    const movesWhileEmbedding: Embedder = {
+      model: 'move-test',
+      dimension: 2,
+      embed: async ({ texts }) => {
+        await database.transaction([
+          {
+            sql: 'UPDATE sources SET box_id = ?, sensitivity = ? WHERE id = ?',
+            params: [clientBoxId, CLIENT_BOX.sensitivity, 'source-alpha'],
+          },
+        ]);
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) };
+      },
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: movesWhileEmbedding });
+    const storedBoxes = await database.all<{ boxId: number }>({
+      sql: 'SELECT DISTINCT box_id AS boxId FROM source_chunks WHERE source_id = ?',
+      params: ['source-alpha'],
+    });
+    expect(storedBoxes).toEqual([{ boxId: clientBoxId }]);
+  });
+
+  it('keeps the sources finished before a later source fails, so the retry does not embed them again', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    const failsOnBeta: Embedder = {
+      model: 'partial-test',
+      dimension: 2,
+      embed: async ({ texts }) =>
+        texts.some((text) => text.includes('beta'))
+          ? { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }
+          : { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) },
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: failsOnBeta });
+    const retried: string[][] = [];
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: keywordEmbedder({ calls: retried }) });
+    expect(retried.flat().some((text) => text.includes('alpha details'))).toBe(false);
+  });
+
+  it('skips a source that keeps failing, so the sources after it still get embedded', async () => {
+    const GOOD_SOURCE_COUNT = 20;
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    await Promise.all(
+      Array.from({ length: GOOD_SOURCE_COUNT }, (_, index) =>
+        seedSource({ sourceId: `source-good-${index}`, title: `good plan ${index}`, text: `good details ${index}` }),
+      ),
+    );
+    const rejectsPoison: Embedder = {
+      model: 'poison-test',
+      dimension: 2,
+      embed: async ({ texts }) =>
+        texts.some((text) => text.includes('poison'))
+          ? { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }
+          : { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) },
+    };
+    await [1, 2, 3].reduce(async (previous) => {
+      await previous;
+      await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: rejectsPoison });
+    }, Promise.resolve());
+    const embedded = await database.first<{ count: number }>({
+      sql: "SELECT COUNT(DISTINCT source_id) AS count FROM source_chunks WHERE source_id LIKE 'source-good-%'",
+      params: [],
+    });
+    expect(embedded).toEqual({ count: GOOD_SOURCE_COUNT });
+  });
+
+  it('does not count a source waiting out its backoff as work, and reports when it is due', async () => {
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    const rejectsEverything: Embedder = {
+      model: 'backoff-test',
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: rejectsEverything });
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
+    const dueAt = await nextSourceRetryAt({ database: database as SqlDatabase });
+    expect(dueAt).toBeGreaterThan(Date.now());
+  });
+
+  it('measures a failed source backoff and its due time on the injected clock', async () => {
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    const rejectsEverything: Embedder = {
+      model: 'clock-test',
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
+    };
+    const fixedAtMilliseconds = 1_000_000;
+    let nowMilliseconds = fixedAtMilliseconds;
+    const clock: Clock = { now: () => nowMilliseconds };
+    await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: rejectsEverything, clock });
+    const firstFailureBackoffMilliseconds = EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS * 2;
+    expect(await nextSourceRetryAt({ database: database as SqlDatabase })).toBe(fixedAtMilliseconds + firstFailureBackoffMilliseconds);
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase, clock })).toBe(false);
+    nowMilliseconds += firstFailureBackoffMilliseconds;
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase, clock })).toBe(true);
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {
@@ -468,21 +600,24 @@ describe('source vector leg under failure and scale', () => {
   function keywordEmbedder(): Embedder {
     return {
       model: 'keyword-test',
-      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      dimension: 2,
+      embed: async ({ texts }) => ({
+        outcome: EmbedOutcomeKind.Vectors,
+        vectors: texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      }),
     };
   }
 
   function failingEmbedder(): Embedder {
     return {
       model: 'keyword-test',
-      embed: async () => {
-        throw new Error('embedder unreachable');
-      },
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
     };
   }
 
   function silentEmbedder(): Embedder {
-    return { model: 'keyword-test', embed: () => new Promise<number[][]>(() => undefined) };
+    return { model: 'keyword-test', dimension: 2, embed: () => new Promise<EmbedOutcome>(() => undefined) };
   }
 
   async function insertChunks({ sourceId, vector, count }: { sourceId: string; vector: string; count: number }): Promise<void> {
@@ -520,6 +655,14 @@ describe('source vector leg under failure and scale', () => {
     const outcome = await hybridSearch({ embedder: failingEmbedder() });
     expect(outcome.vectorLeg).toBe(VectorLegStatus.Unavailable);
     expect(outcome.sources.map((source) => source.sourceId)).toEqual(['source-lexical']);
+  });
+
+  it('logs the cause when the vector leg fails and answers without it', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await seedLexicalAndSemantic();
+    await hybridSearch({ embedder: failingEmbedder() });
+    expect(logged).toHaveBeenCalledWith(VECTOR_LEG_FAILURE_LOG, expect.any(Error));
+    logged.mockRestore();
   });
 
   it('answers with the lexical sources and marks the vector leg unavailable when it exceeds its time budget', async () => {
@@ -591,7 +734,11 @@ describe('source vector cache, search timings and budgets', () => {
   function keywordEmbedder(): Embedder {
     return {
       model: 'keyword-test',
-      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      dimension: 2,
+      embed: async ({ texts }) => ({
+        outcome: EmbedOutcomeKind.Vectors,
+        vectors: texts.map((text) => (text.includes('alpha') ? [1, 0] : [0, 1])),
+      }),
     };
   }
 
@@ -760,7 +907,11 @@ describe('source vector cache, search timings and budgets', () => {
     await database.transaction([staleChunksStatement({ sourceId: 'source-alpha' })]);
     const reversedEmbedder: Embedder = {
       model: 'keyword-test',
-      embed: async ({ texts }) => texts.map((text) => (text.includes('alpha') ? [0, 1] : [1, 0])),
+      dimension: 2,
+      embed: async ({ texts }) => ({
+        outcome: EmbedOutcomeKind.Vectors,
+        vectors: texts.map((text) => (text.includes('alpha') ? [0, 1] : [1, 0])),
+      }),
     };
     await backfillSourceVectors({ database: database as SqlDatabase, pause: timerPause, embedder: reversedEmbedder });
     invalidateChunkCache({ cache });
@@ -769,8 +920,56 @@ describe('source vector cache, search timings and budgets', () => {
 });
 
 describe('unembedded sources', () => {
+  it('defers the backfill at the embedding spend cap and leaves the source pending until the next day', async () => {
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
+    const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
+    const capped = withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 0, clock },
+    });
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      database: database as SqlDatabase,
+      embedder: capped,
+      clock,
+      pause: timerPause,
+    });
+    expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22) });
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(true);
+    expect(await nextSourceRetryAt({ database: database as SqlDatabase })).toBeNull();
+  });
+
+  it('embeds under the spend cap and reports how many sources it embedded', async () => {
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
+    const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
+    const uncapped = withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 1, clock },
+    });
+    await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      database: database as SqlDatabase,
+      embedder: uncapped,
+      clock,
+      pause: timerPause,
+    });
+    expect(outcome).toEqual({ status: BackfillStatus.Embedded, embeddedCount: 1 });
+  });
+
   it('reports an unembedded source only until the backfill embeds it', async () => {
-    const embedder: Embedder = { model: 'keyword-test', embed: async ({ texts }) => texts.map(() => [1, 0]) };
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
     expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(true);

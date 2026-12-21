@@ -36,6 +36,8 @@ import {
   MEDIA_PREPARATION_FAILED_REASON,
   MEDIA_PREPARATION_PART_BYTES,
   MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE,
+  MEDIA_PREPARATION_AWAITING_SLOT_REASON,
+  MEDIA_PREPARATION_RUNNING_REASON,
   MEDIA_PREPARATION_POLL_MILLISECONDS,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
 } from './constants';
@@ -233,7 +235,7 @@ async function upload({
     attempts: row.attempts,
     uploadedBytes,
     nextAttemptAt: instantAfter({ milliseconds: MEDIA_PREPARATION_POLL_MILLISECONDS }),
-    reason: null,
+    reason: MEDIA_PREPARATION_RUNNING_REASON,
   });
 }
 
@@ -349,7 +351,7 @@ async function poll({
       attempts: row.attempts,
       uploadedBytes: row.uploadedBytes,
       nextAttemptAt: instantAfter({ milliseconds: MEDIA_PREPARATION_POLL_MILLISECONDS }),
-      reason: null,
+      reason: MEDIA_PREPARATION_RUNNING_REASON,
     });
     return;
   }
@@ -441,7 +443,7 @@ export async function runPreparation({
       reschedulePendingMediaJobsStatement({
         sha256: original.sha256,
         nextAttemptAt: instantAfter({ milliseconds: MEDIA_PREPARATION_POLL_MILLISECONDS }),
-        reason: null,
+        reason: MEDIA_PREPARATION_AWAITING_SLOT_REASON,
         at: nowInstant(),
       }),
     );

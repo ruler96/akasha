@@ -36,7 +36,6 @@ export {
   CLASSIFICATION_LIST_MAX_COUNT,
 } from '@akasha/core';
 export const TERM_MAX_LENGTH = 100;
-export const QUESTION_MAX_LENGTH = 500;
 export const QUERY_MAX_LENGTH = 500;
 export const IDENTIFIER_MAX_LENGTH = 64;
 export const CREDENTIAL_ID_PREFIX_LENGTH = 12;
@@ -102,8 +101,13 @@ export const MEDIA_SOURCE_AMBIGUOUS_REASON = 'More than one live source has this
 export const MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS = 1000;
 export const MEDIA_CONVERSION_FAILED_MESSAGE = 'Document conversion failed';
 export const SOURCE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
-export const EMBEDDING_FAILED_MESSAGE = 'The embedding model did not answer with vectors';
+export const SOURCE_EMBEDDING_DIMENSION = 1024;
+export const SOURCE_BACKFILL_RETRY_MILLISECONDS = 60_000;
 export const MEDIA_UNSUPPORTED_KIND_MESSAGE = 'Unsupported media kind';
+export const MEDIA_IMAGE_TOO_SMALL_MESSAGE = 'Image is smaller than the vision model accepts';
+export const MEDIA_VISION_MIN_DIMENSION_PIXELS = 10;
+export const MEDIA_AI_NOT_CONFIGURED_MESSAGE = 'The Workers AI binding is not configured';
+export const MEDIA_MALFORMED_ANSWER_MESSAGE = 'The model answer is missing the expected field';
 export const MEDIA_SOURCE_MISSING_REASON = 'Source is missing its text';
 export const MEDIA_PREPARATION_PART_BYTES = 32 * 1024 * 1024;
 export const MEDIA_PREPARATION_POLL_MILLISECONDS = 5000;
@@ -133,6 +137,8 @@ export const MEDIA_PREPARATION_EMPTY_REASON = 'Media preparation produced no ren
 export const MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE = 'Media preparation container did not accept connections';
 export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'Container is not enabled for this Durable Object';
 export const MEDIA_PREPARATION_CONCURRENCY_PER_OWNER = 2;
+export const MEDIA_PREPARATION_AWAITING_SLOT_REASON = 'Waiting for a free preparation container slot';
+export const MEDIA_PREPARATION_RUNNING_REASON = 'Being prepared in the container';
 export const MEDIA_PREPARATION_CONTAINER_IMAGE_NAME = 'base';
 export const MEDIA_PREPARATION_INSTANCE_SIZE = 'standard-1';
 export const MEDIA_PREPARATION_IMAGE_MISSING_MESSAGE = 'Media preparation container image is not declared';

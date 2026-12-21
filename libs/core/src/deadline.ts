@@ -3,7 +3,7 @@ import type { Pause } from './pause';
 
 export class DeadlineExceededError extends Error {}
 
-export function withDeadline<Value>({
+export function withProviderBudget<Value>({
   work,
   budgetMilliseconds,
   pause,

@@ -31,12 +31,14 @@ import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_OWNER_ID_KEY,
   MEDIA_PREPARATION_EMPTY_REASON,
+  MEDIA_PREPARATION_AWAITING_SLOT_REASON,
   MEDIA_PREPARATION_CONCURRENCY_PER_OWNER,
   MEDIA_PREPARATION_PART_BYTES,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
   MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
   MEDIA_RENDITION_TYPE_REASON,
+  MEDIA_PREPARATION_RUNNING_REASON,
 } from '../src/constants';
 import { PreparationContainerStatus } from '../src/enums';
 import { htmlTextOf } from '../src/html-text';
@@ -345,6 +347,18 @@ function attach({ token, attachment }: { token: string; attachment: Record<strin
 }
 
 describe('server media preparation', () => {
+  it('shows a job whose original is being prepared in the container as waiting for that, not as queued', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new Uint8Array(LARGE_VIDEO_BYTES) });
+    const sourceId = await importLinked({ owner, token, externalReference: 'clip-running', media: [video] });
+    const container = fakeContainer({ renditions: [FRAME], script: [runningStatus()] });
+    await runSlice({ owner, port: container.port });
+    const page = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      pending: { sourceId: string; reason: string }[];
+    };
+    expect(page.pending).toEqual([expect.objectContaining({ sourceId, reason: MEDIA_PREPARATION_RUNNING_REASON })]);
+  });
+
   it('uploads the original in ordered parts, registers each rendition once, marks the original rendered and extracts the renditions', async () => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new Uint8Array(LARGE_VIDEO_BYTES) });
@@ -540,6 +554,24 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: containers.port });
     expect(containers.started.has(waiting)).toBe(true);
     expect(containers.started.size).toBe(MEDIA_PREPARATION_CONCURRENCY_PER_OWNER + 1);
+  });
+
+  it('shows a waiting original with the reason it waits for a preparation slot', async () => {
+    const { owner, token } = await setupOwner();
+    const originals = await Promise.all(
+      Array.from({ length: MEDIA_PREPARATION_CONCURRENCY_PER_OWNER + 1 }, (_, index) =>
+        storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode(`slot reason clip ${index}`) }),
+      ),
+    );
+    const sourceId = await importLinked({ owner, token, externalReference: 'slot-reason', media: originals });
+    const containers = containersOfEachOriginal({ renditions: [FRAME] });
+    await runSlice({ owner, port: containers.port });
+    const waiting = originals.find((sha256) => !containers.started.has(sha256));
+    if (waiting === undefined) throw new Error('expected one waiting original');
+    expect(await jobOf({ owner, sourceId, sha256: waiting })).toMatchObject({
+      status: MediaJobStatus.Pending,
+      lastError: MEDIA_PREPARATION_AWAITING_SLOT_REASON,
+    });
   });
 
   it('lets a waiting original start when the source of a running one is forgotten, so its slot is not held', async () => {
