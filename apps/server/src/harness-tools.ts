@@ -41,8 +41,8 @@ import {
   BRIEF_SOURCES_PER_BOX,
   BRIEF_TEXT_MAX_CHARACTERS,
 } from './harness-constants';
-import { handoffBriefLineOf } from './handoffs';
-import { nowInstant, todayIsoDate } from './time';
+import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
+import { instantOf, todayIsoDate } from './time';
 
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
@@ -88,10 +88,11 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
-      const handoffSummary = await database.first<HandoffSummary>(handoffSummaryStatement({ scope }));
-      const newestRow = (await database.all<HandoffRecord>(visibleHandoffsStatement({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1 }))).at(
-        0,
-      );
+      const handoffSince = handoffLiveSinceOf({ clock: context.clock });
+      const handoffSummary = await database.first<HandoffSummary>(handoffSummaryStatement({ scope, since: handoffSince }));
+      const newestRow = (
+        await database.all<HandoffRecord>(visibleHandoffsStatement({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince }))
+      ).at(0);
       if (enrichment === null || proposed === null || handoffSummary === null) throw new Error('Count query returned no row');
       const newestHandoff =
         newestRow === undefined
@@ -148,7 +149,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           handoffs: {
             open: handoffSummary.open,
             newest: newestHandoff,
-            line: handoffBriefLineOf({ newest: newestHandoff, now: nowInstant() }),
+            line: handoffBriefLineOf({ newest: newestHandoff, now: instantOf({ clock: context.clock }) }),
           },
           enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
           truncated: isTruncated,

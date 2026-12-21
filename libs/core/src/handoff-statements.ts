@@ -1,6 +1,5 @@
 import type { GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
-import { HANDOFF_LIFETIME_DAYS } from './constants';
 import { scopeCondition } from './graph-queries';
 import type { SqlStatement } from './sql-database';
 
@@ -50,13 +49,6 @@ const HANDOFF_COLUMNS = `h.id AS id, h.title AS title, h.goal AS goal, h.current
   h.created_at AS createdAt, b.slug AS boxSlug`;
 const HANDOFF_FROM = 'FROM handoffs h JOIN boxes b ON b.id = h.box_id';
 
-function liveHandoffOf({ alias }: { alias: string }): SqlStatement {
-  return {
-    sql: `${alias}.closed_at IS NULL AND ${alias}.created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', ?)`,
-    params: [`-${HANDOFF_LIFETIME_DAYS} days`],
-  };
-}
-
 export function insertHandoffStatement(handoff: NewHandoff): SqlStatement {
   return {
     sql: `INSERT INTO handoffs (title, goal, current_state, decisions, next_steps, open_questions, source_ids, model, target_hint,
@@ -81,32 +73,47 @@ export function insertHandoffStatement(handoff: NewHandoff): SqlStatement {
   };
 }
 
-export function visibleHandoffsStatement({ scope, beforeId, limit }: { scope: GrantScope; beforeId: number; limit: number }): SqlStatement {
+export function visibleHandoffsStatement({
+  scope,
+  beforeId,
+  limit,
+  since,
+}: {
+  scope: GrantScope;
+  beforeId: number;
+  limit: number;
+  since: string;
+}): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
-  const live = liveHandoffOf({ alias: 'h' });
   return {
     sql: `SELECT ${HANDOFF_COLUMNS}, (SELECT COUNT(*) FROM handoff_pickups p WHERE p.handoff_id = h.id) AS pickupCount ${HANDOFF_FROM}
-      WHERE ${live.sql} AND h.id < ? AND ${visibility.sql}
+      WHERE h.closed_at IS NULL AND h.created_at > ? AND h.id < ? AND ${visibility.sql}
       ORDER BY h.id DESC LIMIT ?`,
-    params: [...live.params, beforeId, ...visibility.params, limit],
+    params: [since, beforeId, ...visibility.params, limit],
   };
 }
 
-export function visibleHandoffStatement({ scope, handoffId }: { scope: GrantScope; handoffId: number }): SqlStatement {
+export function visibleHandoffStatement({
+  scope,
+  handoffId,
+  since,
+}: {
+  scope: GrantScope;
+  handoffId: number;
+  since: string;
+}): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
-  const live = liveHandoffOf({ alias: 'h' });
   return {
-    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM} WHERE h.id = ? AND ${live.sql} AND ${visibility.sql}`,
-    params: [handoffId, ...live.params, ...visibility.params],
+    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM} WHERE h.id = ? AND h.closed_at IS NULL AND h.created_at > ? AND ${visibility.sql}`,
+    params: [handoffId, since, ...visibility.params],
   };
 }
 
-export function handoffSummaryStatement({ scope }: { scope: GrantScope }): SqlStatement {
+export function handoffSummaryStatement({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
-  const live = liveHandoffOf({ alias: 'h' });
   return {
-    sql: `SELECT COUNT(*) AS open FROM handoffs h WHERE ${live.sql} AND ${visibility.sql}`,
-    params: [...live.params, ...visibility.params],
+    sql: `SELECT COUNT(*) AS open FROM handoffs h WHERE h.closed_at IS NULL AND h.created_at > ? AND ${visibility.sql}`,
+    params: [since, ...visibility.params],
   };
 }
 

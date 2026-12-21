@@ -7,8 +7,12 @@ import {
   type ReadableSourceRow,
   type Sensitivity,
   type SqlDatabase,
+  HANDOFF_LIFETIME_DAYS,
+  MILLISECONDS_PER_DAY,
+  type Clock,
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
+import { instantBefore } from './time';
 
 export type HandoffListRecord = HandoffRecord & { pickupCount: number };
 
@@ -114,3 +118,7 @@ export function handoffBriefLineOf({ newest, now }: { newest: HandoffBriefItem |
 }
 
 export type HandoffBriefItem = { title: string; model: string; createdAt: string };
+
+export function handoffLiveSinceOf({ clock }: { clock: Clock }): string {
+  return instantBefore({ clock, milliseconds: HANDOFF_LIFETIME_DAYS * MILLISECONDS_PER_DAY });
+}

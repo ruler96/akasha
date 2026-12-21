@@ -7,7 +7,9 @@ const fakeClock: Clock = { now: () => NOW_MILLISECONDS };
 
 describe('handoff lifetime cutoff', () => {
   it('is the injected clock minus the lifetime', () => {
-    expect(handoffLiveSinceOf({ clock: fakeClock })).toBe(new Date(NOW_MILLISECONDS - HANDOFF_LIFETIME_DAYS * MILLISECONDS_PER_DAY).toISOString());
+    expect(handoffLiveSinceOf({ clock: fakeClock })).toBe(
+      new Date(NOW_MILLISECONDS - HANDOFF_LIFETIME_DAYS * MILLISECONDS_PER_DAY).toISOString(),
+    );
   });
 
   it('keeps a handoff 6 days 23 hours old and drops one 7 days 1 hour old', () => {
