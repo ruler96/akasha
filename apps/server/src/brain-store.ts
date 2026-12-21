@@ -82,7 +82,9 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
-    await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
+    await createDurableDatabase({ storage: this.ctx.storage }).run(
+      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: nowInstant() }),
+    );
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
