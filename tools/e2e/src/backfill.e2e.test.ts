@@ -17,7 +17,7 @@ const NO_LEXICAL_MATCH_TERM = 'zzqxvkw';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLOUDFLARE_CREDENTIALS_PRESENT = process.env.CLOUDFLARE_ACCOUNT_ID !== undefined && process.env.CLOUDFLARE_API_TOKEN !== undefined;
 const TOPICS = [
-  'Receita de bolo de cenoura com cobertura de chocolate e forno preaquecido',
+  'Guia de manutenção de bicicletas com troca de corrente e ajuste de freios',
   'Manutenção do motor de popa de um barco a vela antes da temporada',
   'Plano de treino de corrida para uma maratona com longões aos domingos',
   'Cultivo de tomates em vaso na varanda com rega por gotejamento',

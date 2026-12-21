@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_CALL_LIMIT, LIVE_PDF_BYTES_TEXT, LIVE_PNG_BASE64, LIVE_WAV_SECONDS, LIVE_WAV_SAMPLE_RATE } from './constants';
+import {
+  LIVE_CALL_LIMIT,
+  LIVE_ERROR_BODY_MAX_CHARACTERS,
+  LIVE_PDF_BYTES_TEXT,
+  LIVE_PNG_BASE64,
+  LIVE_WAV_SECONDS,
+  LIVE_WAV_SAMPLE_RATE,
+} from './constants';
 import { MEDIA_TRANSCRIPTION_MODEL, MEDIA_VISION_MODEL, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../src/constants';
 
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -18,6 +25,10 @@ function requireCredentials(): { accountId: string; token: string } {
   return { accountId: ACCOUNT_ID, token: API_TOKEN };
 }
 
+function bodyExcerptOf({ payload }: { payload: string }): string {
+  return payload.slice(0, LIVE_ERROR_BODY_MAX_CHARACTERS);
+}
+
 async function runModel<Answer>({ model, body }: { model: string; body: unknown }): Promise<Answer> {
   const { accountId, token } = requireCredentials();
   if (callCount >= LIVE_CALL_LIMIT) throw new Error(`Live call limit of ${LIVE_CALL_LIMIT} reached`);
@@ -27,9 +38,9 @@ async function runModel<Answer>({ model, body }: { model: string; body: unknown 
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json()) as { success: boolean; result: Answer };
-  if (!response.ok || !payload.success) throw new Error(`Workers AI ${model} answered ${response.status}`);
-  return payload.result;
+  const payload = await response.text();
+  if (!response.ok) throw new Error(`Workers AI ${model} answered ${response.status}: ${bodyExcerptOf({ payload })}`);
+  return (JSON.parse(payload) as { success: boolean; result: Answer }).result;
 }
 
 async function convertToMarkdown(): Promise<{ format: string; data: string }[]> {
@@ -43,9 +54,9 @@ async function convertToMarkdown(): Promise<{ format: string; data: string }[]> 
     headers: { Authorization: `Bearer ${token}` },
     body: form,
   });
-  const payload = (await response.json()) as { success: boolean; result: { format: string; data: string }[] };
-  if (!response.ok || !payload.success) throw new Error(`Workers AI toMarkdown answered ${response.status}`);
-  return payload.result;
+  const payload = await response.text();
+  if (!response.ok) throw new Error(`Workers AI toMarkdown answered ${response.status}: ${bodyExcerptOf({ payload })}`);
+  return (JSON.parse(payload) as { success: boolean; result: { format: string; data: string }[] }).result;
 }
 
 function silentWavBase64(): string {
