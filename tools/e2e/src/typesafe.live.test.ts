@@ -1,4 +1,4 @@
-import { estimateJevCostUsd, JevLanguage, JevVerdictStatus, ProviderFailureKind, verifierBodyOf } from '@akasha/core';
+import { buildJevBody, estimateJevCostUsd, JevLanguage, JevVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
@@ -13,7 +13,7 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
   it('decides a short text within the spend cap', async () => {
     expect(LIVE_TEXT.length).toBeLessThanOrEqual(LIVE_TEXT_MAX_CHARACTERS);
     const language = JevLanguage.Portuguese;
-    expect(estimateJevCostUsd({ body: verifierBodyOf({ text: LIVE_TEXT, language }) })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
+    expect(estimateJevCostUsd({ body: buildJevBody({ text: LIVE_TEXT, language }) })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
     const verdict = await typeSafeJevVerifier({ key: LIVE_KEY }).verify({ text: LIVE_TEXT, language });
     expect(verdict.status).toBe(JevVerdictStatus.Decided);
   });
