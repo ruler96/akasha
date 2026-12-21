@@ -42,6 +42,9 @@ const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
 const SERVER_DIRECTORY = resolve(CLI_DIRECTORY, '..', '..', 'apps', 'server');
 const REAL_DEV_PORT = 8790;
+const OBSERVABILITY_ORIGIN = `http://127.0.0.1:${REAL_DEV_PORT}`;
+const OBSERVABILITY_QUERY_PATH = '/cdn-cgi/local/explorer/api/local/observability/query';
+const OBSERVABILITY_QUERIES = ['SELECT * FROM spans', 'SELECT * FROM logs'];
 const REAL_PROXY_PORT = 8787;
 const REAL_ORIGIN = `http://localhost:${REAL_PROXY_PORT}`;
 const REAL_TARGET_HOST = 'host.docker.internal';
@@ -476,9 +479,26 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
   if (!isReady) throw new Error(`wrangler dev did not start: ${realServer.output().slice(-1000)}`);
 }
 
+async function observabilityDumpOf(): Promise<string> {
+  const dumps = await Promise.all(
+    OBSERVABILITY_QUERIES.map(async (sql) => {
+      const response = await fetch(`${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql }),
+      });
+      return `${sql}\n${await response.text()}`;
+    }),
+  );
+  return dumps.join('\n\n');
+}
+
 async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
-  writeFileSync(REAL_SERVER_LOG, realServer.output());
-  realServer.child.kill();
+  try {
+    writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${await observabilityDumpOf()}\n`);
+  } finally {
+    realServer.child.kill();
+  }
   await waitUntil({
     condition: () => realServer.child.exitCode !== null || realServer.child.signalCode !== null,
     timeoutMilliseconds: REAL_STARTUP_TIMEOUT_MILLISECONDS,
