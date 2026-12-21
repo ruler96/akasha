@@ -14,6 +14,7 @@ import {
   MediaKind,
   VisionTruncatedError,
   MEDIA_ATTENTION_LIST_LIMIT,
+  MEDIA_PENDING_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
   OVERSIZED_TEXT_POINTER_PREFIX,
   AgentRole,
@@ -58,7 +59,7 @@ import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
 import { classifyAiError, workersAiExtractor } from '../src/media-extractors';
-import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
+import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_QUEUED_REASON, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -244,12 +245,23 @@ async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: str
   });
 }
 
+const TRANSIENT_PENDING_REASON = 'Rate limit reached for the extraction model';
+
 async function failedItemsOf({ owner, token, count }: { owner: TestOwner; token: string; count: number }): Promise<string[]> {
   return Array.from({ length: count }, (_, index) => index).reduce<Promise<string[]>>(async (previous, index) => {
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(`page item ${index}`) });
     return [...(await previous), await importWithMedia({ token, externalReference: `page-${index}`, media: [sha] })];
   }, Promise.resolve([]));
 }
+
+async function pendingItemsOf({ owner, token, count }: { owner: TestOwner; token: string; count: number }): Promise<string[]> {
+  return Array.from({ length: count }, (_, index) => index).reduce<Promise<string[]>>(async (previous, index) => {
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode(`pending item ${index}`) });
+    return [...(await previous), await importWithMedia({ token, externalReference: `pending-${index}`, media: [sha] })];
+  }, Promise.resolve([]));
+}
+
+type PendingPage = { pending: { sourceId: string; reason: string; nextAttemptAt: string }[]; pendingTotal: number };
 
 async function statusItemsOf({ token, offset }: { token: string; offset: number }): Promise<{ sourceId: string }[]> {
   const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset } })) as {
@@ -1062,6 +1074,29 @@ describe('held extracted text in an open box', () => {
     expect(firstPage.items).toHaveLength(MEDIA_ATTENTION_LIST_LIMIT);
     expect(secondPage.items).toHaveLength(1);
     expect([...firstPage.items, ...secondPage.items].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
+  });
+
+  it('lists the pending jobs with the reason they wait for and their next attempt, paged', async () => {
+    const { owner, token } = await setupOwner();
+    const sourceIds = await pendingItemsOf({ owner, token, count: MEDIA_PENDING_LIST_LIMIT + 1 });
+    const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as PendingPage;
+    const secondPage = toolContent(
+      await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0, pendingOffset: MEDIA_PENDING_LIST_LIMIT } }),
+    ) as PendingPage;
+    expect(firstPage.pendingTotal).toBe(sourceIds.length);
+    expect(firstPage.pending).toHaveLength(MEDIA_PENDING_LIST_LIMIT);
+    expect(secondPage.pending).toHaveLength(1);
+    expect(firstPage.pending[0]).toMatchObject({ reason: MEDIA_QUEUED_REASON, nextAttemptAt: expect.any(String) });
+    expect([...firstPage.pending, ...secondPage.pending].map((item) => item.sourceId).sort()).toEqual([...sourceIds].sort());
+  });
+
+  it('lists a job waiting on a transient failure with that failure as its pending reason', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('transient photo') });
+    const sourceId = await importWithMedia({ token, externalReference: 'transient-pending', media: [sha] });
+    await runSlice({ owner, extractor: failingExtractor({ error: new TransientExtractionError(TRANSIENT_PENDING_REASON) }) });
+    const page = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as PendingPage;
+    expect(page.pending).toEqual([expect.objectContaining({ sourceId, reason: TRANSIENT_PENDING_REASON })]);
   });
 
   it('indexes held text only once it is released into a box that fits it', async () => {
