@@ -36,7 +36,7 @@ import {
   requeueMediaJobStatement,
   retryMediaJobStatement,
   sourceTextStatement,
-  TEXT_MAX_LENGTH,
+  isSplitJobOf,
   TransientExtractionError,
   TransientVerificationError,
   RejectedVerificationError,
@@ -388,7 +388,7 @@ async function runJob({
     await finishJob({ database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
     return;
   }
-  if (mediaKindOf({ mime: job.mime }) === MediaKind.Text && job.size > TEXT_MAX_LENGTH) {
+  if (isSplitJobOf({ mime: job.mime, size: job.size })) {
     await runSplitJob({ database, job, readMedia, verify });
     return;
   }
