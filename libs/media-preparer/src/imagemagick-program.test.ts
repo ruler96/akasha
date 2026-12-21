@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { CommandOutcomeKind, type CommandRunner } from './command-runner';
+import { imageMagickProgramOf, programAliasRunnerOf } from './imagemagick-program';
+import { MediaTool } from './media-tool';
+
+const MISSING_PROGRAM_CODE = 'ENOENT';
+
+function runnerWithInstalled({ programs, calls }: { programs: string[]; calls: string[] }): CommandRunner {
+  return async ({ program }) => {
+    calls.push(program);
+    if (programs.includes(program)) return { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
+    throw Object.assign(new Error(`spawn ${program} ${MISSING_PROGRAM_CODE}`), { code: MISSING_PROGRAM_CODE });
+  };
+}
+
+describe('the ImageMagick program on this machine', () => {
+  it('is magick when magick is installed', async () => {
+    const run = runnerWithInstalled({ programs: [MediaTool.Magick], calls: [] });
+    expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Magick);
+  });
+
+  it('is convert when only ImageMagick 6 is installed', async () => {
+    const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls: [] });
+    expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Convert);
+  });
+
+  it('stays magick when neither is installed, so the install hint names the program the CLI expects', async () => {
+    const run = runnerWithInstalled({ programs: [], calls: [] });
+    expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Magick);
+  });
+
+  it('is probed once per detection with the version flag', async () => {
+    const calls: string[] = [];
+    const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls });
+    await imageMagickProgramOf({ run });
+    expect(calls).toEqual([MediaTool.Magick, MediaTool.Convert]);
+  });
+});
+
+describe('the program alias runner', () => {
+  it('runs the magick invocations with the resolved program and leaves other programs alone', async () => {
+    const programs: string[] = [];
+    const run: CommandRunner = async ({ program }) => {
+      programs.push(program);
+      return { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
+    };
+    const aliased = programAliasRunnerOf({ run, from: MediaTool.Magick, to: MediaTool.Convert });
+    await aliased({ program: MediaTool.Magick, args: [], input: null });
+    await aliased({ program: MediaTool.Ffmpeg, args: [], input: null });
+    expect(programs).toEqual([MediaTool.Convert, MediaTool.Ffmpeg]);
+  });
+});
