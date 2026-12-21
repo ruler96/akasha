@@ -11,6 +11,7 @@ import { createMediaService } from './media-service';
 const ORIGINAL = 'original-bytes';
 const FIRST_PART = 'original-';
 const SECOND_PART = 'bytes';
+const TEXT_LAYER_MIME = 'text/plain';
 const RENDITION_NAME = 'speech-001.mp3';
 const RENDITION_CONTENT = 'mp3-bytes';
 const RENDITION_MIME = 'audio/mpeg';
@@ -50,13 +51,14 @@ describe('media service', () => {
   let preparedInputs: PreparationInput[];
   let tilingFailure: string | null;
   let renderNote: string | null;
+  let producesTextLayer: boolean;
 
   const preparer: MediaPreparer = async (input) => {
     preparedInputs.push(input);
     await gate.promise;
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
-    return [{ path, mime: RENDITION_MIME }];
+    return [{ path, mime: producesTextLayer ? TEXT_LAYER_MIME : RENDITION_MIME }];
   };
 
   const tiler: MediaTiler = async (input) => {
@@ -85,6 +87,7 @@ describe('media service', () => {
     preparedInputs = [];
     tilingFailure = null;
     renderNote = null;
+    producesTextLayer = false;
     server = createServer(createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -187,6 +190,17 @@ describe('media service', () => {
       note: null,
       renditions: [{ name: RENDITION_NAME, mime: RENDITION_MIME, size: RENDITION_CONTENT.length }],
     });
+  });
+
+  it('reports the note of the scanned pages a text-layer PDF leaves out, once it is done', async () => {
+    const note = 'rendered 100 of 105 pages without text';
+    renderNote = note;
+    producesTextLayer = true;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length, extractText: true });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect((await status()).note).toBe(note);
   });
 
   it('reports the note of a PDF longer than the pages it renders, once it is done', async () => {
