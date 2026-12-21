@@ -9,6 +9,8 @@ const IGNORES_TERMINATION = "process.on('SIGTERM', () => {}); setInterval(() => 
 const NOISY_OUTPUT_BYTES = 200_000;
 const OVERSIZED_OUTPUT_BYTES = COMMAND_OUTPUT_MAX_BYTES + 1;
 const SIGKILL_DEADLINE_MILLISECONDS = 3_000;
+const HOLDS_OUTPUT_AFTER_PARENT_STOPS = 'sleep 5 & sleep 5';
+const REFUSED_INPUT_BYTES = 8 * 1024 * 1024;
 
 function completedOf({ outcome }: { outcome: CommandOutcome }) {
   if (outcome.kind !== CommandOutcomeKind.Completed) throw new Error(`expected a completed command, got ${outcome.kind}`);
@@ -52,6 +54,20 @@ describe('the command runner', () => {
     const outcome = await run({ program: process.execPath, args: ['-e', IGNORES_TERMINATION], input: null });
     expect(outcome).toEqual({ kind: CommandOutcomeKind.TimedOut });
     expect(Date.now() - startedAt).toBeLessThan(SIGKILL_DEADLINE_MILLISECONDS);
+  });
+
+  it('settles a stopped command even when a grandchild keeps its output open, so a stuck tool cannot hold the request', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const startedAt = Date.now();
+    const outcome = await run({ program: 'sh', args: ['-c', HOLDS_OUTPUT_AFTER_PARENT_STOPS], input: null });
+    expect(outcome).toEqual({ kind: CommandOutcomeKind.TimedOut });
+    expect(Date.now() - startedAt).toBeLessThan(SIGKILL_DEADLINE_MILLISECONDS);
+  });
+
+  it('reports the stop as the outcome when the input is refused because the command was stopped', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const outcome = await run({ program: process.execPath, args: ['-e', RUNS_FOREVER], input: 'x'.repeat(REFUSED_INPUT_BYTES) });
+    expect(outcome).toEqual({ kind: CommandOutcomeKind.TimedOut });
   });
 
   it('stops a command whose output passes the cap and reports it as too large, so a runaway tool cannot exhaust memory', async () => {
