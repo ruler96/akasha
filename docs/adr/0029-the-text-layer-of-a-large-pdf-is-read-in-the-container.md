@@ -23,4 +23,4 @@ A text-layer PDF over 20 MiB was marked `too_large` before its text was read, so
 - `pdftotext` runs once per batch. The text rendition is only made by the first batch.
 - The per-invocation budget is unchanged. The largest text the Durable Object holds at once is 16 MiB, and the upload is in parts of 32 MiB. A rendition the container reports over 16 MiB fails the job before it is downloaded.
 - The container disk holds the input and the text: about twice the input's size, as ADR 0018 already states.
-- A scanned PDF over 20 MiB without a text layer is rendered page by page, up to the page limit, as a scanned PDF of any size was before.
+- A scanned PDF without a text layer is rendered page by page in batches of 100 with the same cursor as a text-layer PDF, so no page is dropped at any size. Under 20 MiB the batches come from the non-extract path, over it from the text-layer path.
