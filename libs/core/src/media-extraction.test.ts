@@ -110,6 +110,9 @@ describe('oversized CSV', () => {
 
   it('keeps a CSV within the document limit on the whole-file path', () => {
     expect(isSplitJobOf({ mime: 'text/csv', size: MEDIA_DOCUMENT_MAX_BYTES })).toBe(false);
+  });
+});
+
 const TEXT_OVER_THIRTY_TWO_MIB_BYTES = 33 * 1024 * 1024;
 
 describe('large text', () => {
