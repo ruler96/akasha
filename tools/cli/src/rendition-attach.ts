@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { AttachmentOutcome, Tool } from '@akasha/core';
 import { z } from 'zod';
 import { ATTACH_ATTACHMENTS_MAX_COUNT, ATTACHMENT_SHA256_MAX_COUNT, RENDITION_DIRECTORY_PREFIX } from './constants';
-import { MediaToolFailedError, type MediaPreparer } from '@akasha/media-preparer';
+import { MediaToolFailedError, PDF_FIRST_PAGE, type MediaPreparer } from '@akasha/media-preparer';
 import { MediaLocationKind, describeMediaFile, filePathOf, type MediaFile, type MediaLimits } from './media-client';
 import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
 import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
@@ -97,6 +97,7 @@ async function renditionsOfOriginal({
       label: file.sha256,
       directory,
       extractText: false,
+      fromPage: PDF_FIRST_PAGE,
     });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
     const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock });

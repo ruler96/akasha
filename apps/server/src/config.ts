@@ -28,8 +28,14 @@ export function requiredConfigOf({ key, value }: { key: ConfigKey; value: string
 }
 
 export enum BindingName {
+  AuthorizeLimiter = 'AUTHORIZE_LIMITER',
   Brain = 'BRAIN',
   Directory = 'DIRECTORY',
+  InviteLimiter = 'INVITE_LIMITER',
+  MediaPreparer = 'MEDIA_PREPARER',
+  OauthKv = 'OAUTH_KV',
+  RegisterLimiter = 'REGISTER_LIMITER',
+  TokenLimiter = 'TOKEN_LIMITER',
 }
 
 export function requiredBindingOf<Name extends BindingName>({
@@ -42,6 +48,24 @@ export function requiredBindingOf<Name extends BindingName>({
   const binding = env[name];
   if (binding === undefined) throw new ConfigurationError(`Missing binding: ${name}`);
   return binding;
+}
+
+export function optionalBindingOf<Name extends BindingName>({
+  env,
+  name,
+}: {
+  env: Cloudflare.Env;
+  name: Name;
+}): Cloudflare.Env[Name] | undefined {
+  return env[name];
+}
+
+export function trustedRedirectUrisOf({ env }: { env: Cloudflare.Env }): string {
+  return presentConfigOf({ key: ConfigKey.TrustedRedirectUris, value: env.TRUSTED_REDIRECT_URIS });
+}
+
+export function operatorTokenOf({ env }: { env: Cloudflare.Env }): string | undefined {
+  return env.OPERATOR_TOKEN;
 }
 
 export function directoryOf({ env }: { env: Cloudflare.Env }): D1Database {

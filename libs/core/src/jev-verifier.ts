@@ -7,10 +7,13 @@ import {
   CLIENT_ERROR_STATUS_MINIMUM,
   REDIRECT_STATUS_MINIMUM,
   SERVER_ERROR_STATUS_MINIMUM,
+  VERIFIER_RETRY_AFTER_MAX_MILLISECONDS,
+  VERIFIER_RETRY_BASE_DELAY_MILLISECONDS,
 } from './constants';
 import type { JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
-import { ProviderFailureKind } from './provider-failure';
+import type { Pause } from './pause';
+import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { JevResponseOversizedError, TypeSafeStatusError } from './typesafe';
 
 export enum JevVerdictStatus {
@@ -20,11 +23,103 @@ export enum JevVerdictStatus {
 
 export type JevVerdict =
   | { status: JevVerdictStatus.Decided; decision: JevDecision }
-  | { status: JevVerdictStatus.Failed; failureKind: ProviderFailureKind; detail: string | null };
+  | {
+      status: JevVerdictStatus.Failed;
+      failureKind: ProviderFailureKind;
+      detail: string | null;
+      retryAfterMilliseconds: number | null;
+    };
+
+export type PaidCallBudget = { hasCallsLeft: () => boolean; spendCall: () => void };
+
+export function paidCallBudgetOf({ maxCalls }: { maxCalls: number }): PaidCallBudget {
+  let callsLeft = maxCalls;
+  return {
+    hasCallsLeft: () => callsLeft > 0,
+    spendCall: () => {
+      callsLeft -= 1;
+    },
+  };
+}
 
 export type JevVerifier = {
   verify: ({ text, language }: { text: string; language: JevLanguage }) => Promise<JevVerdict>;
 };
+
+export type VerificationAttempt = ({
+  text,
+  language,
+  budget,
+}: {
+  text: string;
+  language: JevLanguage;
+  budget: PaidCallBudget;
+}) => Promise<JevVerdict>;
+
+export async function verifiedWithRetry({
+  attempt,
+  text,
+  language,
+  pause,
+  maxPaidCalls,
+}: {
+  attempt: VerificationAttempt;
+  text: string;
+  language: JevLanguage;
+  pause: Pause;
+  maxPaidCalls: number;
+}): Promise<JevVerdict> {
+  const verificationDone = new AbortController();
+  try {
+    return await verifiedWithBudget({
+      attempt,
+      text,
+      language,
+      pause,
+      signal: verificationDone.signal,
+      budget: paidCallBudgetOf({ maxCalls: maxPaidCalls }),
+      retryNumber: 0,
+    });
+  } finally {
+    verificationDone.abort();
+  }
+}
+
+async function verifiedWithBudget({
+  attempt,
+  text,
+  language,
+  pause,
+  signal,
+  budget,
+  retryNumber,
+}: {
+  attempt: VerificationAttempt;
+  text: string;
+  language: JevLanguage;
+  pause: Pause;
+  signal: AbortSignal;
+  budget: PaidCallBudget;
+  retryNumber: number;
+}): Promise<JevVerdict> {
+  budget.spendCall();
+  const verdict = await attempt({ text, language, budget });
+  if (!budget.hasCallsLeft()) return verdict;
+  if (!isRetryableVerdict({ verdict })) return verdict;
+  await pause({ milliseconds: retryDelayMillisecondsOf({ verdict, retryNumber }), signal });
+  return verifiedWithBudget({ attempt, text, language, pause, signal, budget, retryNumber: retryNumber + 1 });
+}
+
+function retryDelayMillisecondsOf({ verdict, retryNumber }: { verdict: JevVerdict; retryNumber: number }): number {
+  if (verdict.status === JevVerdictStatus.Decided) return 0;
+  if (verdict.retryAfterMilliseconds !== null) return Math.min(verdict.retryAfterMilliseconds, VERIFIER_RETRY_AFTER_MAX_MILLISECONDS);
+  return VERIFIER_RETRY_BASE_DELAY_MILLISECONDS * 2 ** retryNumber;
+}
+
+function isRetryableVerdict({ verdict }: { verdict: JevVerdict }): boolean {
+  if (verdict.status === JevVerdictStatus.Decided) return false;
+  return dispositionOf({ consumer: ProviderConsumer.Verification, kind: verdict.failureKind }) === FailureDisposition.Retry;
+}
 
 export function decisionOf({ verdict }: { verdict: JevVerdict }): JevDecision | null {
   if (verdict.status === JevVerdictStatus.Decided) return verdict.decision;

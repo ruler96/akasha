@@ -51,6 +51,7 @@ fix_for() {
     gh-auth) echo "gh auth login (run it yourself; the agent cannot)" ;;
     skills) echo "ln -sfn ../.agents/skills .claude/skills" ;;
     gitleaks) install_with gitleaks "https://github.com/gitleaks/gitleaks#installing" ;;
+    docker) echo "update Docker to 23 or newer, or run: docker buildx install" ;;
   esac
 }
 
@@ -62,6 +63,7 @@ lost_for() {
     gh) echo "/open-pr and every pull request command" ;;
     skills) echo "every Claude Code skill (ADR 0001)" ;;
     gitleaks) echo "the secret scan; pnpm verify fails without it" ;;
+    docker) echo "the deploy and the real e2e (docker build --load)" ;;
   esac
 }
 
@@ -79,6 +81,7 @@ gh_version_is_enough() {
 check_gh() { have gh && gh_version_is_enough && run gh auth token >/dev/null 2>&1; }
 check_skills() { [[ "$(cd "$root/.claude/skills" 2>/dev/null && pwd -P)" == "$(cd "$root/.agents/skills" && pwd -P)" ]]; }
 check_gitleaks() { have gitleaks; }
+check_docker() { have docker && run docker build --help 2>/dev/null | grep -q -- --load; }
 
 fix_name_for() {
   [[ "$1" == gh ]] && have gh && ! gh_version_is_enough && { echo gh-upgrade; return; }
@@ -115,5 +118,6 @@ report jq required
 report gh required
 report skills required
 report gitleaks optional
+report docker optional
 echo "doctor: $missing_required missing required, $missing_optional missing optional"
 [[ "$missing_required" == 0 ]]
