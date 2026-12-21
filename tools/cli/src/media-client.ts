@@ -34,7 +34,7 @@ export type MediaLocation = { kind: MediaLocationKind.File; path: string } | { k
 
 export type MediaFile = { sha256: string; mime: string; size: number; location: MediaLocation };
 
-export type MediaLimits = { singleMaxBytes: number; partBytes: number };
+export type MediaLimits = { singleMaxBytes: number; partBytes: number; requestBaseMilliseconds: number };
 
 export type MultipartProgress = z.infer<typeof multipartProgressSchema>;
 
@@ -43,10 +43,14 @@ export type Checkpoint = (progress: MultipartProgress | null) => Promise<void>;
 const partSchema = z.object({ partNumber: z.number().int(), etag: z.string() });
 export const multipartProgressSchema = z.object({ uploadId: z.string(), parts: z.array(partSchema) });
 const createdUploadSchema = z.object({ uploadId: z.string() });
-export const DEFAULT_MEDIA_LIMITS: MediaLimits = { singleMaxBytes: MEDIA_MAX_BYTES, partBytes: MEDIA_PART_MAX_BYTES };
+export const DEFAULT_MEDIA_LIMITS: MediaLimits = {
+  singleMaxBytes: MEDIA_MAX_BYTES,
+  partBytes: MEDIA_PART_MAX_BYTES,
+  requestBaseMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+};
 
-function transferTimeoutOf({ bytes }: { bytes: number }): number {
-  return MEDIA_REQUEST_TIMEOUT_MILLISECONDS + Math.floor((bytes * MILLISECONDS_PER_SECOND) / MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND);
+function transferTimeoutOf({ base, bytes }: { base: number; bytes: number }): number {
+  return base + Math.floor((bytes * MILLISECONDS_PER_SECOND) / MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND);
 }
 
 const HASH_ALGORITHM = 'sha256';
@@ -96,7 +100,17 @@ export async function readRange({ file, start, length }: { file: MediaFile; star
   }
 }
 
-async function uploadSingle({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<void> {
+async function uploadSingle({
+  session,
+  fetcher,
+  file,
+  limits,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  file: MediaFile;
+  limits: MediaLimits;
+}): Promise<void> {
   const bytes = await readRange({ file, start: 0, length: file.size });
   const response = await fetcher(
     mediaAddress({ session, sha256: file.sha256 }),
@@ -106,7 +120,7 @@ async function uploadSingle({ session, fetcher, file }: { session: Session; fetc
         headers: { ...authorization({ session }), 'content-type': file.mime, 'content-length': String(bytes.length) },
         body: bytes,
       },
-      timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length }),
+      timeoutMilliseconds: transferTimeoutOf({ base: limits.requestBaseMilliseconds, bytes: bytes.length }),
     }),
   );
   await assertAnswered({ response });
@@ -160,7 +174,7 @@ async function uploadMultipart({
       `${uploadAddress}/${partNumber}`,
       timedInit({
         init: { method: 'PUT', headers: { ...authorization({ session }), 'content-length': String(bytes.length) }, body: bytes },
-        timeoutMilliseconds: transferTimeoutOf({ bytes: bytes.length }),
+        timeoutMilliseconds: transferTimeoutOf({ base: limits.requestBaseMilliseconds, bytes: bytes.length }),
       }),
     );
     await answeredOrForgotten({ response, checkpoint });
@@ -177,7 +191,7 @@ async function uploadMultipart({
         headers: { ...authorization({ session }), 'content-type': JSON_CONTENT_TYPE },
         body: completion,
       },
-      timeoutMilliseconds: transferTimeoutOf({ bytes: Buffer.byteLength(completion) }),
+      timeoutMilliseconds: transferTimeoutOf({ base: limits.requestBaseMilliseconds, bytes: Buffer.byteLength(completion) }),
     }),
   );
   await answeredOrForgotten({ response: completed, checkpoint });
@@ -198,7 +212,7 @@ export async function uploadMedia({
   resume: MultipartProgress | null;
   checkpoint: Checkpoint;
 }): Promise<void> {
-  if (file.size <= limits.singleMaxBytes) return uploadSingle({ session, fetcher, file });
+  if (file.size <= limits.singleMaxBytes) return uploadSingle({ session, fetcher, file, limits });
   return uploadMultipart({ session, fetcher, file, size: file.size, limits, resume, checkpoint });
 }
 
@@ -226,7 +240,10 @@ export async function downloadExportMedia({
     work: async ({ sha256, size }) => {
       const response = await fetcher(
         mediaAddress({ session, sha256 }),
-        timedInit({ init: { headers: authorization({ session }) }, timeoutMilliseconds: transferTimeoutOf({ bytes: size }) }),
+        timedInit({
+          init: { headers: authorization({ session }) },
+          timeoutMilliseconds: transferTimeoutOf({ base: DEFAULT_MEDIA_LIMITS.requestBaseMilliseconds, bytes: size }),
+        }),
       );
       await assertAnswered({ response });
       const bytes = Buffer.from(await response.arrayBuffer());
