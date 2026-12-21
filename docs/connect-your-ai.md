@@ -222,6 +222,8 @@ While the question is unanswered every tool result carries connection_setup_need
 
 ## Connect each client
 
+The step-by-step guide for each client, with the address to paste and the limits, is in [client guides](clients/README.md). The sections below are the short version.
+
 ### Claude app (claude.ai and Claude Desktop)
 
 1. Settings, Connectors, add a custom connector with your MCP address, then sign in with your passkey and pick the role.
