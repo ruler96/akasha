@@ -308,6 +308,30 @@ describe('source vectors', () => {
     expect(peak).toBeLessThanOrEqual(EMBEDDING_MAX_CONCURRENT_BATCHES);
   });
 
+  it('stores each chunk with the box the source has when the chunks are written, not when they were read', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const clientBoxId = await boxIdBySlug({ database: database as SqlDatabase, slug: CLIENT_BOX.slug });
+    const movesWhileEmbedding: Embedder = {
+      model: 'move-test',
+      dimension: 2,
+      embed: async ({ texts }) => {
+        await database.transaction([
+          {
+            sql: 'UPDATE sources SET box_id = ?, sensitivity = ? WHERE id = ?',
+            params: [clientBoxId, CLIENT_BOX.sensitivity, 'source-alpha'],
+          },
+        ]);
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) };
+      },
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: movesWhileEmbedding });
+    const storedBoxes = await database.all<{ boxId: number }>({
+      sql: 'SELECT DISTINCT box_id AS boxId FROM source_chunks WHERE source_id = ?',
+      params: ['source-alpha'],
+    });
+    expect(storedBoxes).toEqual([{ boxId: clientBoxId }]);
+  });
+
   it('keeps the sources finished before a later source fails, so the retry does not embed them again', async () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
