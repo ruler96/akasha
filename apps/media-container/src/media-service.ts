@@ -137,9 +137,9 @@ export function createMediaService({
       );
       state.receivedBytes = (await stat(inputPath)).size;
     } catch (error) {
-      if (!(error instanceof UploadTooLargeError)) throw error;
       await truncate(inputPath, state.receivedBytes);
-      return sendStatus({ response, status: HttpStatus.PayloadTooLarge });
+      if (error instanceof UploadTooLargeError) return sendStatus({ response, status: HttpStatus.PayloadTooLarge });
+      return sendStatus({ response, status: HttpStatus.InternalServerError });
     } finally {
       state.isUploading = false;
     }

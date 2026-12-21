@@ -1,5 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { createServer, type Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -312,5 +312,45 @@ describe('media service', () => {
     await fetch(`${baseUrl}/`, { method: 'DELETE' });
     expect(preparedInputs.at(0)?.signal?.aborted).toBe(true);
     gate.release();
+  });
+
+  it('cuts the file back to the received bytes when a part stops mid-way, so a retry appends at the right offset', async () => {
+    await put({ offset: 0, body: FIRST_PART });
+    const partial = SECOND_PART.slice(0, 2);
+    const request = httpRequest(`${baseUrl}/input?offset=${FIRST_PART.length}&mime=${ORIGINAL_MIME}`, { method: 'PUT' });
+    request.on('error', () => undefined);
+    request.write(partial);
+    await expect.poll(async () => readFile(join(workDirectory, 'input'), 'utf8')).toBe(FIRST_PART + partial);
+    request.destroy();
+    await expect.poll(async () => readFile(join(workDirectory, 'input'), 'utf8')).toBe(FIRST_PART);
+  });
+
+  it('ignores a tiling that finishes after a delete, so its bands are not served after the wipe', async () => {
+    const tilingGate = createGate();
+    const gatedTiler: MediaTiler = async (input) => {
+      await tilingGate.promise;
+      const path = join(input.directory, BAND_NAME);
+      await writeFile(path, BAND_CONTENT);
+      return [{ path, mime: BAND_MIME }];
+    };
+    const gated = createServer(createMediaService({ preparer, tiler: gatedTiler, workDirectory }));
+    await new Promise<void>((resolve) => gated.listen(0, resolve));
+    const gatedUrl = `http://127.0.0.1:${(gated.address() as AddressInfo).port}`;
+    await fetch(`${gatedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
+    const tiling = fetch(`${gatedUrl}/tiles`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length, bandCount: 1 }),
+      headers: { 'content-type': 'application/json' },
+    });
+    await expect
+      .poll(async () => ((await (await fetch(`${gatedUrl}/status`)).json()) as StatusBody).status)
+      .toBe(PreparationStatus.Running);
+    await fetch(`${gatedUrl}/`, { method: 'DELETE' });
+    tilingGate.release();
+    const tilingResponse = await tiling;
+    const finalStatus = (await (await fetch(`${gatedUrl}/status`)).json()) as StatusBody;
+    gated.close();
+    expect(tilingResponse.status).toBe(HttpStatus.Conflict);
+    expect(finalStatus).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
   });
 });

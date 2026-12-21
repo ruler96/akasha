@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import { MEDIA_MAX_BYTES } from '@akasha/core';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,9 +9,11 @@ import {
   AUDIO_WAV_MIME,
   CONTAINER_PORT,
   DELETE_AFTER_TOOL_STARTS_MILLISECONDS,
-  LONG_AUDIO_CONTAINER_NAME,
+  HttpStatus,
   LONG_AUDIO_SECONDS,
-  StartOutcome,
+  STOPPED_FIRST_PART_BYTES,
+  STOPPED_PART_WRITE_BYTES,
+  STOPPED_RESUME_BYTES,
   TOOL_EXIT_WAIT_ATTEMPTS,
   TOOL_PROCESS_NAME,
   CORRUPT_FILL_BYTE,
@@ -187,26 +190,34 @@ async function uploadPastCapStatusOf({ directory }: { directory: string }): Prom
   }
 }
 
-async function toolProcessesOf({ name }: { name: string }): Promise<string[]> {
-  const { stdout } = await execute('docker', ['top', name]);
+async function withUploadContainer<Result>(action: (url: string) => Promise<Result>): Promise<Result> {
+  await execute('docker', ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  try {
+    const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
+    await waitForStatus({ url });
+    return await action(url);
+  } finally {
+    await execute('docker', ['rm', '-f', UPLOAD_CONTAINER_NAME]);
+  }
+}
+
+async function toolProcessesOf(): Promise<string[]> {
+  const { stdout } = await execute('docker', ['top', UPLOAD_CONTAINER_NAME]);
   return stdout.split('\n').filter((line) => line.includes(TOOL_PROCESS_NAME));
 }
 
-async function waitForToolExit({ name }: { name: string }): Promise<number> {
+async function waitForToolExit(): Promise<number> {
   return Array.from({ length: TOOL_EXIT_WAIT_ATTEMPTS }).reduce<Promise<number>>(async (previous, _, attempt) => {
     const count = await previous;
     if (count === 0) return 0;
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
-    return (await toolProcessesOf({ name })).length;
+    return (await toolProcessesOf()).length;
   }, Promise.resolve(1));
 }
 
 async function deletedPreparationStopsToolOf({ directory }: { directory: string }): Promise<number> {
   const body = await readFile(join(directory, FixtureName.LongAudio));
-  await execute('docker', ['run', '-d', '--name', LONG_AUDIO_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
-  try {
-    const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
-    await waitForStatus({ url });
+  return withUploadContainer(async (url) => {
     const uploaded = await fetch(`${url}/input?offset=0&mime=${AUDIO_WAV_MIME}`, { method: 'PUT', body });
     if (!uploaded.ok) throw new Error(`upload answered ${uploaded.status}`);
     const started = await fetch(`${url}/start`, {
@@ -214,15 +225,37 @@ async function deletedPreparationStopsToolOf({ directory }: { directory: string 
       body: JSON.stringify({ mime: AUDIO_WAV_MIME, size: body.length, extractText: false }),
       headers: { 'content-type': 'application/json' },
     });
-    if (started.status !== StartOutcome.Accepted) throw new Error(`start answered ${started.status}`);
+    if (started.status !== HttpStatus.Accepted) throw new Error(`start answered ${started.status}`);
     await new Promise((resolve) => setTimeout(resolve, DELETE_AFTER_TOOL_STARTS_MILLISECONDS));
-    const runningBefore = await toolProcessesOf({ name: LONG_AUDIO_CONTAINER_NAME });
+    const runningBefore = await toolProcessesOf();
     if (runningBefore.length === 0) throw new Error('no ffmpeg was running before the delete');
     await fetch(`${url}/`, { method: 'DELETE' });
-    return waitForToolExit({ name: LONG_AUDIO_CONTAINER_NAME });
-  } finally {
-    await execute('docker', ['rm', '-f', LONG_AUDIO_CONTAINER_NAME]);
-  }
+    return waitForToolExit();
+  });
+}
+
+async function stoppedPartResumeStatusOf(): Promise<number> {
+  return withUploadContainer(async (url) => {
+    const first = await fetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, {
+      method: 'PUT',
+      body: Buffer.alloc(STOPPED_FIRST_PART_BYTES, CORRUPT_FILL_BYTE),
+    });
+    if (!first.ok) throw new Error(`first part answered ${first.status}`);
+    await new Promise<void>((resolve) => {
+      const stopped = httpRequest(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, { method: 'PUT' });
+      stopped.on('error', () => resolve());
+      stopped.write(Buffer.alloc(STOPPED_PART_WRITE_BYTES, CORRUPT_FILL_BYTE), () => {
+        stopped.destroy();
+        resolve();
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
+    const resumed = await fetch(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, {
+      method: 'PUT',
+      body: Buffer.alloc(STOPPED_RESUME_BYTES, CORRUPT_FILL_BYTE),
+    });
+    return resumed.status;
+  });
 }
 
 async function main(): Promise<void> {
@@ -252,6 +285,12 @@ async function main(): Promise<void> {
     name: 'upload past the byte cap is refused',
     passed: uploadStatus === UploadOutcome.Refused,
     detail: String(uploadStatus),
+  });
+  const resumeStatus = await stoppedPartResumeStatusOf();
+  checks.push({
+    name: 'a part stopped mid-way is cut back, so the retry at the received offset is accepted',
+    passed: resumeStatus === HttpStatus.Ok,
+    detail: String(resumeStatus),
   });
   checks.forEach(({ name, passed, detail }) => console.log(`${passed ? 'pass' : 'FAIL'}\t${name}\t${detail}`));
   process.exitCode = checks.every(({ passed }) => passed) ? 0 : 1;
