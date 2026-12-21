@@ -1,6 +1,7 @@
 import {
   AgentRole,
   JEV_DAILY_SPEND_CAP_USD,
+  paidCallRecorderOf,
   registerMediaStatement,
   SpendProvider,
   sqlSpendLedger,
@@ -144,18 +145,15 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected ownerJevVerifier(): JevVerifier {
+    const ledger = sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
     return withSpendCap({
       verifier: typeSafeJevVerifier({
         key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
         transportOf: () => this.jevTransport(),
         pause: systemPause,
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: SpendProvider.Jev, clock: systemClock }),
       }),
-      spend: {
-        ledger: sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) }),
-        provider: SpendProvider.Jev,
-        capUsd: JEV_DAILY_SPEND_CAP_USD,
-        clock: systemClock,
-      },
+      spend: { ledger, provider: SpendProvider.Jev, capUsd: JEV_DAILY_SPEND_CAP_USD, clock: systemClock },
     });
   }
 

@@ -11,6 +11,7 @@ import {
   verifiedWithRetry,
   type JevLanguage,
   type JevVerdict,
+  type PaidCallRecorder,
   type JevVerifier,
   type Pause,
   type PaidCallBudget,
@@ -22,19 +23,35 @@ export function typeSafeJevVerifier({
   key,
   transportOf,
   pause,
+  recordPaidCall,
 }: {
   key: string | null;
   transportOf: () => JevTransport;
   pause: Pause;
+  recordPaidCall: PaidCallRecorder;
 }): JevVerifier {
   return {
     verify: ({ text, language }) =>
-      verifiedWithRetry({ attempt: attemptOf({ key, transportOf }), text, language, pause, maxPaidCalls: VERIFIER_MAX_PAID_CALLS }),
+      verifiedWithRetry({
+        attempt: attemptOf({ key, transportOf, recordPaidCall }),
+        text,
+        language,
+        pause,
+        maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      }),
   };
 }
 
-function attemptOf({ key, transportOf }: { key: string | null; transportOf: () => JevTransport }): VerificationAttempt {
-  return ({ text, language, budget }) => verdictOf({ text, language, key, transportOf, budget });
+function attemptOf({
+  key,
+  transportOf,
+  recordPaidCall,
+}: {
+  key: string | null;
+  transportOf: () => JevTransport;
+  recordPaidCall: PaidCallRecorder;
+}): VerificationAttempt {
+  return ({ text, language, budget }) => verdictOf({ text, language, key, transportOf, budget, recordPaidCall });
 }
 
 async function verdictOf({
@@ -43,18 +60,20 @@ async function verdictOf({
   key,
   transportOf,
   budget,
+  recordPaidCall,
 }: {
   text: string;
   language: JevLanguage;
   key: string | null;
   transportOf: () => JevTransport;
   budget: PaidCallBudget;
+  recordPaidCall: PaidCallRecorder;
 }): Promise<JevVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null, retryAfterMilliseconds: null });
   const transport = transportOf();
   try {
-    const { decision, costUsd } = await decisionWithRefusalRetry({ text, key, language, transport, budget });
-    return { status: JevVerdictStatus.Decided, decision, costUsd };
+    const decision = await decisionWithRefusalRetry({ text, key, language, transport, budget, recordPaidCall });
+    return { status: JevVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });
     const detail = detailOf({ error });

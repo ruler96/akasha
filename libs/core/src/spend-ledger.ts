@@ -1,8 +1,8 @@
 import { ISO_DAY_LENGTH } from './constants';
-import type { Clock } from './clock';
 import { ProviderFailureKind } from './provider-failure';
 import type { SqlDatabase } from './sql-database';
 import { JevVerdictStatus, type JevVerdict, type JevVerifier } from './jev-verifier';
+import type { Clock } from './clock';
 
 export enum SpendProvider {
   Jev = 'Jev',
@@ -67,16 +67,27 @@ const BUDGET_EXHAUSTED_VERDICT: JevVerdict = {
   retryAfterMilliseconds: null,
 };
 
+export type PaidCallRecorder = ({ costUsd }: { costUsd: number }) => Promise<void>;
+
+export function paidCallRecorderOf({
+  ledger,
+  provider,
+  clock,
+}: {
+  ledger: SpendLedger;
+  provider: SpendProvider;
+  clock: Clock;
+}): PaidCallRecorder {
+  return ({ costUsd }) => ledger.record({ provider, day: dayOf({ milliseconds: clock.now() }), costUsd });
+}
+
 export function withSpendCap({ verifier, spend }: { verifier: JevVerifier; spend: SpendCap }): JevVerifier {
   return {
     verify: async ({ text, language }) => {
       const day = dayOf({ milliseconds: spend.clock.now() });
       const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
       if (spentUsd >= spend.capUsd) return BUDGET_EXHAUSTED_VERDICT;
-      const verdict = await verifier.verify({ text, language });
-      if (verdict.status !== JevVerdictStatus.Decided) return verdict;
-      await spend.ledger.record({ provider: spend.provider, day, costUsd: verdict.costUsd });
-      return verdict;
+      return verifier.verify({ text, language });
     },
   };
 }
