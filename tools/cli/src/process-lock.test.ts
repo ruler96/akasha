@@ -1,0 +1,20 @@
+import { homedir } from 'node:os';
+import { describe, expect, it, vi } from 'vitest';
+import { processLockOf } from './session';
+
+vi.mock('node:os', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:os')>();
+  return { ...original, homedir: vi.fn(original.homedir) };
+});
+
+const TOKEN_ENVIRONMENT = { AKASHA_URL: 'https://akasha.example', AKASHA_TOKEN: 'token-for-tests' };
+
+describe('processLockOf', () => {
+  it('runs the work without touching the home directory when the token comes from the environment', async () => {
+    vi.mocked(homedir).mockImplementationOnce(() => {
+      throw new Error('uv_os_homedir ENOENT');
+    });
+    await expect(processLockOf({ environment: TOKEN_ENVIRONMENT }).run(async () => 'written')).resolves.toBe('written');
+    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
+  });
+});
