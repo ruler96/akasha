@@ -1,33 +1,71 @@
 import { describe, expect, it } from 'vitest';
-import { commandRunnerOf } from './command-runner';
-import { COMMAND_ERROR_OUTPUT_MAX_BYTES } from './constants';
+import { CommandOutcome, CommandOutcomeKind, commandRunnerOf } from './command-runner';
+import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from './constants';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
 const RUNS_FOREVER = 'setInterval(() => {}, 1000)';
+const IGNORES_TERMINATION = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
 const NOISY_OUTPUT_BYTES = 200_000;
+const OVERSIZED_OUTPUT_BYTES = COMMAND_OUTPUT_MAX_BYTES + 1;
+const SIGKILL_DEADLINE_MILLISECONDS = 3_000;
+
+function completedOf({ outcome }: { outcome: CommandOutcome }) {
+  if (outcome.kind !== CommandOutcomeKind.Completed) throw new Error(`expected a completed command, got ${outcome.kind}`);
+  return outcome;
+}
 
 describe('the command runner', () => {
   it('keeps only the end of a long error output, so a noisy failure cannot grow the memory without bound', async () => {
     const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
-    const result = await run({
-      program: process.execPath,
-      args: ['-e', `process.stderr.write('x'.repeat(${NOISY_OUTPUT_BYTES}) + 'END')`],
-      input: null,
+    const outcome = completedOf({
+      outcome: await run({
+        program: process.execPath,
+        args: ['-e', `process.stderr.write('x'.repeat(${NOISY_OUTPUT_BYTES}) + 'END')`],
+        input: null,
+      }),
     });
-    expect(result.errorOutput.length).toBeLessThanOrEqual(COMMAND_ERROR_OUTPUT_MAX_BYTES);
-    expect(result.errorOutput.endsWith('END')).toBe(true);
+    expect(outcome.errorOutput.length).toBeLessThanOrEqual(COMMAND_ERROR_OUTPUT_MAX_BYTES);
+    expect(outcome.errorOutput.endsWith('END')).toBe(true);
   });
 
   it('keeps the error output of a command that fails, so the reason of the failure can be named', async () => {
     const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
-    const result = await run({ program: 'sh', args: ['-c', 'echo "Output file does not contain any stream" >&2; exit 3'], input: null });
-    expect(result).toEqual({ status: 3, output: '', errorOutput: 'Output file does not contain any stream\n' });
+    const outcome = await run({ program: 'sh', args: ['-c', 'echo "Output file does not contain any stream" >&2; exit 3'], input: null });
+    expect(outcome).toEqual({
+      kind: CommandOutcomeKind.Completed,
+      status: 3,
+      output: '',
+      errorOutput: 'Output file does not contain any stream\n',
+    });
   });
 
-  it('stops a command that runs past its timeout and names the signal that stopped it', async () => {
+  it('reports a command that runs past its timeout as timed out', async () => {
     const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
-    await expect(run({ program: process.execPath, args: ['-e', RUNS_FOREVER], input: null })).rejects.toThrow(
-      `${process.execPath} was stopped by SIGTERM`,
-    );
+    const outcome = await run({ program: process.execPath, args: ['-e', RUNS_FOREVER], input: null });
+    expect(outcome).toEqual({ kind: CommandOutcomeKind.TimedOut });
+  });
+
+  it('kills a command that ignores SIGTERM after the timeout, so a stuck preparer cannot hold the request forever', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const startedAt = Date.now();
+    const outcome = await run({ program: process.execPath, args: ['-e', IGNORES_TERMINATION], input: null });
+    expect(outcome).toEqual({ kind: CommandOutcomeKind.TimedOut });
+    expect(Date.now() - startedAt).toBeLessThan(SIGKILL_DEADLINE_MILLISECONDS);
+  });
+
+  it('stops a command whose output passes the cap and reports it as too large, so a runaway tool cannot exhaust memory', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const outcome = await run({
+      program: process.execPath,
+      args: ['-e', `process.stdout.write('x'.repeat(${OVERSIZED_OUTPUT_BYTES}))`],
+      input: null,
+    });
+    expect(outcome).toEqual({ kind: CommandOutcomeKind.OutputTooLarge });
+  });
+
+  it('keeps the whole standard output of a command under the cap', async () => {
+    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const outcome = completedOf({ outcome: await run({ program: process.execPath, args: ['-e', "process.stdout.write('ok')"], input: null }) });
+    expect(outcome.output).toBe('ok');
   });
 });
