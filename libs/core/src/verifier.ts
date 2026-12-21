@@ -40,7 +40,9 @@ function failureOf({ error }: { error: unknown }): Error {
   if (error instanceof TypeSafeStatusError) return failureOfStatus({ status: error.status });
   const isMalformedAnswer = error instanceof ZodError || error instanceof SyntaxError;
   if (isMalformedAnswer) return new RejectedVerificationError(VERIFIER_MALFORMED_ANSWER_MESSAGE);
-  return new TransientVerificationError(VERIFIER_NO_ANSWER_MESSAGE);
+  const isUnreachable = error instanceof TypeError || error instanceof DOMException;
+  if (isUnreachable) return new TransientVerificationError(VERIFIER_NO_ANSWER_MESSAGE);
+  return new RejectedVerificationError(VERIFIER_FAILED_MESSAGE);
 }
 
 export async function decideWithJev({

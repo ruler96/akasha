@@ -109,9 +109,11 @@ async function decisionOrUnavailable({ verify, text }: { verify: MediaVerifier; 
   try {
     return await verify({ text });
   } catch (error) {
-    if (!(error instanceof RejectedVerificationError)) throw error;
-    console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.message);
-    return null;
+    if (error instanceof TransientVerificationError || error instanceof RejectedVerificationError) {
+      console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.message);
+      return null;
+    }
+    throw error;
   }
 }
 
