@@ -9,7 +9,6 @@ import { createMediaPreparation } from './media-preparer';
 import { MediaToolFailedError } from './media-tool';
 import { sipsImageConverter } from './image-converters';
 import { zipOf, STORED } from './zip-fixture';
-import { ArchiveSkipReason } from './zip-archive';
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 const JPEG_BYTES = Buffer.from('ffd8ffe0', 'hex');
@@ -59,7 +58,7 @@ describe('archive preparation', () => {
         entries: [
           { name: 'Conversa do WhatsApp.txt', data: Buffer.from(CHAT) },
           { name: 'IMG-0001.jpg', data: JPEG_BYTES, method: STORED },
-          { name: 'PTT-0002.opus', data: Buffer.from('voice') },
+          { name: 'notes.xyz', data: Buffer.from('unknown') },
           { name: '../escape.txt', data: Buffer.from('nope') },
           { name: 'link.txt', data: Buffer.from('/etc/passwd'), externalAttributes: 0o120777 * 2 ** 16 },
         ],
@@ -74,9 +73,7 @@ describe('archive preparation', () => {
     );
     expect(photo === undefined ? null : await readFile(photo.path)).toEqual(JPEG_BYTES);
     expect(renditions).toHaveLength(2);
-    expect(note).toBe(
-      `archive entries not indexed: 3 (${ArchiveSkipReason.UnsafePath}, ${ArchiveSkipReason.Symlink}, ${ArchiveSkipReason.UnsupportedType})`,
-    );
+    expect(note).toBe(`${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ../escape.txt (unsafe_path); link.txt (symlink); notes.xyz (unsupported_type)`);
   });
 
   it('reads a voice note of the export through the audio path, so its speech chunks become renditions', async () => {

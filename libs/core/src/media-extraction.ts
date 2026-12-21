@@ -78,7 +78,8 @@ const DOCUMENT_MIMES: string[] = [
 const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
 const TEXT_MIME_PREFIX = 'text/';
 const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', ...CONVERTIBLE_IMAGE_MIMES];
-const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a'];
+export const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
+const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...OGG_MIMES];
 
 const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
   [MediaKind.Text]: MEDIA_TEXT_CEILING_BYTES,
@@ -115,6 +116,7 @@ export function isPreparationNeeded({ mime, size }: { mime: string; size: number
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Video) return true;
   if (kind === MediaKind.Archive) return size <= MEDIA_ARCHIVE_MAX_BYTES;
+  if (OGG_MIMES.includes(mime.toLowerCase())) return true;
   if (isTextLayerPdfOf({ mime, size })) return true;
   if (kind === MediaKind.Image && CONVERTIBLE_IMAGE_MIMES.includes(mime.toLowerCase())) return true;
   const maxBytes = MAX_BYTES_BY_KIND[kind];

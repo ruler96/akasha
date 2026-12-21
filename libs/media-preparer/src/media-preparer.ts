@@ -1,7 +1,8 @@
-import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
+  OGG_MIMES,
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
@@ -58,8 +59,12 @@ import {
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
   ARCHIVE_MEDIA_MIMES,
-  ARCHIVE_MEDIA_NAME_PREFIX,
+  ARCHIVE_ENTRY_DIRECTORY_PREFIX,
+  ARCHIVE_ENTRY_FILE_NAME,
+  ARCHIVE_RENDITION_NAME_PREFIX,
+  ARCHIVE_NO_RENDITION_REASON,
   ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
+  ARCHIVE_PASSTHROUGH_MIMES,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
   ARCHIVE_TEXT_EXTENSION,
@@ -67,7 +72,14 @@ import {
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import {
+  ArchiveRejectedError,
+  ArchiveSkipReason,
+  readArchive,
+  type ArchiveEntry,
+  type ArchiveReading,
+  type ArchiveSkip,
+} from './zip-archive';
 import { normalizeChatText } from './whatsapp-chat';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
@@ -99,6 +111,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 
 function isSpeechSource({ input }: { input: PreparationInput }): boolean {
   if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
+  if (OGG_MIMES.includes(input.mime.toLowerCase())) return true;
   return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
 }
 
@@ -513,34 +526,104 @@ function archiveMimeOf({ name }: { name: string }): string | null {
 
 function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
   if (skipped.length === 0) return null;
-  return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.length} (${skipped.map(({ reason }) => reason).join(', ')})`;
+  return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
 }
 
-async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
+type ArchiveEntryOutcome = { renditions: PreparedRendition[]; skip: ArchiveSkip | null };
+
+async function archiveTextOutcomeOf({
+  input,
+  entry,
+  index,
+}: {
+  input: PreparationInput;
+  entry: ArchiveEntry;
+  index: number;
+}): Promise<ArchiveEntryOutcome> {
+  const text = normalizeChatText({ text: entry.bytes.toString('utf8') });
+  if (text.trim().length === 0) return { renditions: [], skip: null };
+  const path = join(input.directory, `${ARCHIVE_TEXT_NAME_PREFIX}-${index}${ARCHIVE_TEXT_EXTENSION}`);
+  await writeFile(path, text, 'utf8');
+  return { renditions: [{ path, mime: MediaMime.Text }], skip: null };
+}
+
+async function archiveEntryOutcomeOf({
+  run,
+  imageConverter,
+  input,
+  entry,
+  mime,
+  index,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  input: PreparationInput;
+  entry: ArchiveEntry;
+  mime: string;
+  index: number;
+}): Promise<ArchiveEntryOutcome> {
+  const entryDirectory = join(input.directory, `${ARCHIVE_ENTRY_DIRECTORY_PREFIX}-${index}`);
+  const entryPath = join(entryDirectory, `${ARCHIVE_ENTRY_FILE_NAME}${extname(entry.name).toLowerCase()}`);
+  await mkdir(entryDirectory);
+  await writeFile(entryPath, entry.bytes);
+  try {
+    const prepared = await createMediaPreparation({ run, imageConverter })({
+      inputPath: entryPath,
+      mime,
+      size: entry.bytes.length,
+      label: `${input.label} ${entry.name}`,
+      extractText: false,
+      directory: entryDirectory,
+      signal: input.signal,
+    });
+    const noteSkip = prepared.note === null ? null : { name: entry.name, reason: prepared.note };
+    if (prepared.renditions.length > 0) {
+      const renditions = await Promise.all(
+        prepared.renditions.map(async (rendition, position) => {
+          const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${position}-${basename(rendition.path)}`);
+          await rename(rendition.path, path);
+          return { path, mime: rendition.mime };
+        }),
+      );
+      return { renditions, skip: noteSkip };
+    }
+    if (!ARCHIVE_PASSTHROUGH_MIMES.includes(mime)) {
+      const reason = prepared.note === null ? ARCHIVE_NO_RENDITION_REASON : prepared.note;
+      return { renditions: [], skip: { name: entry.name, reason } };
+    }
+    const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${basename(entryPath)}`);
+    await rename(entryPath, path);
+    return { renditions: [{ path, mime }], skip: noteSkip };
+  } catch (error: unknown) {
+    if (!(error instanceof MediaToolFailedError)) throw error;
+    return { renditions: [], skip: { name: entry.name, reason: error.tool } };
+  }
+}
+
+async function archiveRenditions({
+  run,
+  imageConverter,
+  input,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  input: PreparationInput;
+}): Promise<PreparedMedia> {
   const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
   const planned = reading.entries.map((entry) => ({ entry, mime: archiveMimeOf({ name: entry.name }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
     .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
-  const indexed = planned.flatMap(({ entry, mime }) => (mime === null ? [] : [{ entry, mime }]));
-  const renditions = await Promise.all(
-    indexed.map(async ({ entry, mime }, index): Promise<PreparedRendition | null> => {
-      const extension = extname(entry.name).toLowerCase();
-      if (mime === MediaMime.Text) {
-        const text = normalizeChatText({ text: entry.bytes.toString('utf8') });
-        if (text.trim().length === 0) return null;
-        const path = join(input.directory, `${ARCHIVE_TEXT_NAME_PREFIX}-${index}${ARCHIVE_TEXT_EXTENSION}`);
-        await writeFile(path, text, 'utf8');
-        return { path, mime };
-      }
-      const path = join(input.directory, `${ARCHIVE_MEDIA_NAME_PREFIX}-${index}${extension}`);
-      await writeFile(path, entry.bytes);
-      return { path, mime };
+  const outcomes = await Promise.all(
+    planned.flatMap(({ entry, mime }, index) => {
+      if (mime === null) return [];
+      if (mime === MediaMime.Text) return [archiveTextOutcomeOf({ input, entry, index })];
+      return [archiveEntryOutcomeOf({ run, imageConverter, input, entry, mime, index })];
     }),
   );
-  const skipped = [...reading.skipped, ...unsupported];
+  const skipped = [...reading.skipped, ...unsupported, ...outcomes.flatMap(({ skip }) => (skip === null ? [] : [skip]))];
   return {
-    renditions: renditions.flatMap((rendition) => (rendition === null ? [] : [rendition])),
+    renditions: outcomes.flatMap(({ renditions }) => renditions),
     note: archiveNoteOf({ skipped }),
   };
 }
@@ -552,7 +635,7 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null };
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ run, imageConverter, input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null };
     return { renditions: [], note: null };

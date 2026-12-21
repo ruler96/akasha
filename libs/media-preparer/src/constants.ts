@@ -13,6 +13,10 @@ export enum MediaMime {
   Mp4Audio = 'audio/mp4',
   Text = 'text/plain',
   Zip = 'application/zip',
+  Ogg = 'audio/ogg',
+  Opus = 'audio/opus',
+  Quicktime = 'video/quicktime',
+  Mp4Video = 'video/mp4',
 }
 
 export type ImageStep = { maxWidth: number; quality: number };
@@ -51,16 +55,36 @@ export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
 export const ARCHIVE_READER_TOOL = 'zip';
 export const ARCHIVE_REJECTED_REASON_PREFIX = 'the archive was rejected:';
 export const ARCHIVE_TEXT_NAME_PREFIX = 'archive-text';
-export const ARCHIVE_MEDIA_NAME_PREFIX = 'archive-media';
 export const ARCHIVE_TEXT_EXTENSION = '.txt';
+export const ARCHIVE_ENTRY_DIRECTORY_PREFIX = 'archive-entry';
+export const ARCHIVE_NO_RENDITION_REASON = 'no rendition';
+export const ARCHIVE_PASSTHROUGH_MIMES: string[] = [
+  MediaMime.Png,
+  MediaMime.Jpeg,
+  MediaMime.Webp,
+  MediaMime.Mp3,
+  MediaMime.Wav,
+  MediaMime.Mp4Audio,
+];
+export const ARCHIVE_ENTRY_FILE_NAME = 'entry';
+export const ARCHIVE_RENDITION_NAME_PREFIX = 'archive-rendition';
 export const ARCHIVE_MEDIA_MIMES: Partial<Record<string, string>> = {
   '.jpg': MediaMime.Jpeg,
   '.jpeg': MediaMime.Jpeg,
   '.png': MediaMime.Png,
   '.webp': MediaMime.Webp,
+  '.heic': MediaMime.Heic,
+  '.heif': MediaMime.Heif,
+  '.tif': MediaMime.Tiff,
+  '.tiff': MediaMime.Tiff,
+  '.pdf': MediaMime.Pdf,
   '.mp3': MediaMime.Mp3,
   '.wav': MediaMime.Wav,
   '.m4a': MediaMime.Mp4Audio,
+  '.opus': MediaMime.Opus,
+  '.ogg': MediaMime.Ogg,
+  '.mp4': MediaMime.Mp4Video,
+  '.mov': MediaMime.Quicktime,
 };
 export const ARCHIVE_NOT_INDEXED_NOTE_PREFIX = 'archive entries not indexed:';
 export const PDF_FIRST_PAGE = 1;

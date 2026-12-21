@@ -10,6 +10,7 @@ const LARGE_CSV_BYTES = 21 * MEBIBYTE;
 const LARGE_IMAGE_WIDTH_PIXELS = 3000;
 const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
 const WHATSAPP_ZIP_FILE = 'whatsapp-grande.zip';
+const WHATSAPP_TYPES_ZIP_FILE = 'whatsapp-tipos.zip';
 const WHATSAPP_PHOTO_NAMES = ['IMG-0001.jpg', 'IMG-0002.jpg', 'IMG-0003.jpg'];
 const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_ROW = `2026-12-01,${MARKER} grande,10.00\n`;
@@ -83,6 +84,14 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     program: 'zip',
     args: ['-q', WHATSAPP_ZIP_FILE, 'Conversa do WhatsApp com Maria.txt', ...WHATSAPP_PHOTO_NAMES],
   });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'libopus', 'PTT-0001.opus'],
+  });
+  run({ directory, program: 'magick', args: ['-size', '200x200', 'xc:white', 'IMG-0004.png'] });
+  run({ directory, program: 'sips', args: ['-s', 'format', 'heic', 'IMG-0004.png', '--out', 'IMG-0004.heic'] });
+  run({ directory, program: 'zip', args: ['-q', WHATSAPP_TYPES_ZIP_FILE, 'PTT-0001.opus', 'IMG-0004.heic', 'pdf-text.pdf', 'video.mp4'] });
   writeFileSync(
     join(directory, 'mensagem.eml'),
     `From: maria@example.com\nSubject: ${MARKER} email\nContent-Type: text/plain\n\nCorpo ${MARKER} email\n`,
@@ -102,6 +111,7 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
+    { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_TYPES_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.Email, file: 'mensagem.eml', mime: 'message/rfc822' },
     { sourceType: MediaType.Url, file: 'pagina.html', mime: 'text/html' },
     { sourceType: MediaType.BankCsv, file: 'conta.csv', mime: 'text/csv' },

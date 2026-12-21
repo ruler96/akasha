@@ -32,7 +32,7 @@ export type ArchiveLimits = { maxEntries: number; maxUncompressedBytes: number }
 
 export type ArchiveEntry = { name: string; bytes: Buffer };
 
-export type ArchiveSkip = { name: string; reason: ArchiveSkipReason };
+export type ArchiveSkip = { name: string; reason: string };
 
 export type ArchiveReading = { entries: ArchiveEntry[]; skipped: ArchiveSkip[] };
 
