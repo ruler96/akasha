@@ -46,7 +46,15 @@ beforeAll(async () => {
   await contentOfCall({
     token: owner.accessToken,
     name: Tool.Remember,
-    args: { sourceType: MediaType.Note, title: 'Embedding memo', model: 'e2e', text: MEMO_TEXT, box: CAREER.slug },
+    args: {
+      sourceType: MediaType.Note,
+      title: 'Embedding memo',
+      model: 'e2e',
+      text: MEMO_TEXT,
+      box: CAREER.slug,
+      domain: CAREER.domain,
+      sensitivity: CAREER.sensitivity,
+    },
   });
 });
 

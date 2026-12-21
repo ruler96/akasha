@@ -1,4 +1,4 @@
-import { FTS_PREFIX_MARK } from './constants';
+import { FTS_PREFIX_MARK, MILLISECONDS_PER_DAY } from './constants';
 import { TermMatch } from './graph-enums';
 
 const NON_WORD_PATTERN = /[^\p{L}\p{N}]+/u;
@@ -79,7 +79,6 @@ const MONTHS_IN_PORTUGUESE: Record<string, number> = {
 };
 const MONTH_YEAR_PATTERN = /\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: de)? (\d{4})\b/;
 const FULL_ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MILLISECONDS_PER_DAY = 86400000;
 const ISO_DATE_LENGTH = 10;
 const TERM_PATTERN_CACHE = new Map<string, RegExp>();
 

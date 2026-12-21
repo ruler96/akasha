@@ -2,6 +2,7 @@ import {
   CHARACTERS_PER_TOKEN,
   EMBEDDING_PRICE_PER_MILLION_USD,
   ISO_DAY_LENGTH,
+  MILLISECONDS_PER_DAY,
   SPEND_CAP_REACHED_MESSAGE,
   TOKENS_PER_MILLION,
 } from './constants';
@@ -26,6 +27,10 @@ export type SpendLedger = {
 export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: number; clock: Clock };
 
 const SPEND_LEDGER_ROW_MISSING = 0;
+
+export function nextUtcMidnightMilliseconds({ milliseconds }: { milliseconds: number }): number {
+  return (Math.floor(milliseconds / MILLISECONDS_PER_DAY) + 1) * MILLISECONDS_PER_DAY;
+}
 
 export function dayOf({ milliseconds }: { milliseconds: number }): string {
   return new Date(milliseconds).toISOString().slice(0, ISO_DAY_LENGTH);
