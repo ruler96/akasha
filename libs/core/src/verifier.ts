@@ -78,7 +78,7 @@ async function decisionWithinLimit({
   return decideByJev({ answers });
 }
 
-export async function decideWithJev({
+export async function decisionWithRefusalRetry({
   text,
   key,
   language,
@@ -94,11 +94,25 @@ export async function decideWithJev({
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {
     const isRefused = error instanceof TypeSafeStatusError && error.status === JEV_REFUSED_STATUS_CODE;
-    if (!isRefused) throw failureOf({ error });
+    if (!isRefused) throw error;
     console.error(VERIFIER_REFUSED_RETRY_MESSAGE, failureOf({ error }).message);
   }
+  return decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
+}
+
+export async function decideWithJev({
+  text,
+  key,
+  language,
+  fetcher,
+}: {
+  text: string;
+  key: string;
+  language: JevLanguage;
+  fetcher?: typeof fetch;
+}): Promise<JevDecision> {
   try {
-    return await decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
+    return await decisionWithRefusalRetry({ text, key, language, fetcher });
   } catch (error) {
     throw failureOf({ error });
   }
