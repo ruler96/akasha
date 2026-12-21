@@ -26,14 +26,18 @@ let server: Server;
 beforeEach(async () => {
   fake = createFakeImportServer({});
   server = createServer(async (request: IncomingMessage, response) => {
-    const body = await readThrottled({ request, bytesPerSecond: THROTTLED_BYTES_PER_SECOND });
-    const answer = await fake.fetcher(`http://127.0.0.1${request.url}`, {
-      method: request.method,
-      headers: request.headers as Record<string, string>,
-      body: new Uint8Array(body),
-    });
-    response.writeHead(answer.status, Object.fromEntries(answer.headers));
-    response.end(Buffer.from(await answer.arrayBuffer()));
+    try {
+      const body = await readThrottled({ request, bytesPerSecond: THROTTLED_BYTES_PER_SECOND });
+      const answer = await fake.fetcher(`http://127.0.0.1${request.url}`, {
+        method: request.method,
+        headers: request.headers as Record<string, string>,
+        body: new Uint8Array(body),
+      });
+      response.writeHead(answer.status, Object.fromEntries(answer.headers));
+      response.end(Buffer.from(await answer.arrayBuffer()));
+    } catch {
+      response.destroy();
+    }
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 });

@@ -132,12 +132,22 @@ async function answeredOrForgotten({ response, checkpoint }: { response: Respons
   await assertAnswered({ response });
 }
 
-async function startUpload({ session, fetcher, file }: { session: Session; fetcher: Fetcher; file: MediaFile }): Promise<string> {
+async function startUpload({
+  session,
+  fetcher,
+  file,
+  limits,
+}: {
+  session: Session;
+  fetcher: Fetcher;
+  file: MediaFile;
+  limits: MediaLimits;
+}): Promise<string> {
   const response = await fetcher(
     `${mediaAddress({ session, sha256: file.sha256 })}/${UPLOADS_SEGMENT}`,
     timedInit({
       init: { method: 'POST', headers: { ...authorization({ session }), 'content-type': file.mime } },
-      timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS,
+      timeoutMilliseconds: limits.requestBaseMilliseconds,
     }),
   );
   await assertAnswered({ response });
@@ -161,7 +171,7 @@ async function uploadMultipart({
   resume: MultipartProgress | null;
   checkpoint: Checkpoint;
 }): Promise<void> {
-  const started = resume === null ? { uploadId: await startUpload({ session, fetcher, file }), parts: [] } : resume;
+  const started = resume === null ? { uploadId: await startUpload({ session, fetcher, file, limits }), parts: [] } : resume;
   if (resume === null) await checkpoint(started);
   const uploadAddress = `${mediaAddress({ session, sha256: file.sha256 })}/${UPLOADS_SEGMENT}/${encodeURIComponent(started.uploadId)}`;
   const partCount = Math.ceil(size / limits.partBytes);
