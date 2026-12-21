@@ -61,8 +61,16 @@ function latin1Of({ bytes }: { bytes: ArrayBuffer }): string {
   ).join(EMPTY_TEXT);
 }
 
-function textOf({ bytes, charset }: { bytes: Uint8Array; charset: string }): string {
-  return new TextDecoder(charset).decode(bytes);
+function decoderOf({ charset }: { charset: string }): TextDecoder {
+  try {
+    return new TextDecoder(charset);
+  } catch {
+    throw new Error(`unknown charset ${charset}`);
+  }
+}
+
+export function decodeTextOf({ bytes, charset }: { bytes: Uint8Array; charset: string }): string {
+  return decoderOf({ charset }).decode(bytes);
 }
 
 function quotedPrintableTextOf({ text }: { text: string }): string {
@@ -76,7 +84,7 @@ function decodedWordOf({ charset, encoding, payload }: { charset: string; encodi
     encoding.toLowerCase() === BASE64_ENCODED_WORD
       ? bytesOfLatin1({ text: atob(payload) })
       : bytesOfLatin1({ text: quotedPrintableTextOf({ text: payload.replaceAll(ENCODED_WORD_SPACE, ' ') }) });
-  return textOf({ bytes, charset });
+  return decodeTextOf({ bytes, charset });
 }
 
 function decodedEncodedWordsOf({ text }: { text: string }): string {
@@ -100,7 +108,7 @@ function headersOf({ block }: { block: string }): Record<string, string> {
       const name = line.slice(0, colonAt).trim().toLowerCase();
       if (colonAt <= 0) return headers;
       if (name in headers) return headers;
-      const value = textOf({ bytes: bytesOfLatin1({ text: line.slice(colonAt + 1) }), charset: DEFAULT_CHARSET });
+      const value = decodeTextOf({ bytes: bytesOfLatin1({ text: line.slice(colonAt + 1) }), charset: DEFAULT_CHARSET });
       return { ...headers, [name]: decodedEncodedWordsOf({ text: value.trim() }) };
     }, {});
 }

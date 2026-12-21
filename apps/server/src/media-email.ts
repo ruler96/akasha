@@ -2,6 +2,7 @@ import {
   ExtractionOutcome,
   linkedMediaOfSourceStatement,
   linkMediaStatements,
+  decodeTextOf,
   mediaRenditionStatement,
   parseEmailOf,
   registerMediaStatement,
@@ -19,10 +20,6 @@ import { htmlTextOf } from './html-text';
 import type { WriteMedia } from './media-preparation-runner';
 import { bytesSha256Hex } from './sha256-hex';
 
-function textOf({ part }: { part: EmailPart }): string {
-  return new TextDecoder(part.charset).decode(part.bytes);
-}
-
 function headerLinesOf({ email }: { email: ParsedEmail }): string[] {
   return MEDIA_EMAIL_HEADER_LABELS.flatMap(([name, label]) => {
     const value = email.headers[name];
@@ -34,7 +31,8 @@ function headerLinesOf({ email }: { email: ParsedEmail }): string[] {
 async function bodyTextOf({ email }: { email: ParsedEmail }): Promise<string> {
   const bodyParts = email.parts.filter((part) => part.isAttachment === false);
   const plainParts = bodyParts.filter((part) => part.mime === MEDIA_EMAIL_TEXT_MIME);
-  if (plainParts.length > 0) return plainParts.map((part) => textOf({ part })).join(TEXT_LINE_BREAK);
+  if (plainParts.length > 0)
+    return plainParts.map((part) => decodeTextOf({ bytes: new Uint8Array(part.bytes), charset: part.charset })).join(TEXT_LINE_BREAK);
   const htmlParts = bodyParts.filter((part) => MEDIA_HTML_MIMES.includes(part.mime));
   const htmlTexts = await Promise.all(htmlParts.map((part) => htmlTextOf({ bytes: part.bytes })));
   return htmlTexts.join(TEXT_LINE_BREAK);
