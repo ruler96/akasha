@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
   EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
+  EMBEDDING_MAX_CONCURRENT_BATCHES,
+  EmbedOutcomeKind,
   intakeStatements,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
   MediaType,
   SearchKind,
   SearchStrategy,
@@ -277,6 +280,29 @@ describe('source vectors', () => {
     await vi.advanceTimersByTimeAsync(EMBEDDING_BACKFILL_BUDGET_MILLISECONDS);
     expect(await outcome).toBe('abandoned');
     vi.useRealTimers();
+  });
+
+  it('never embeds more batches at once than the concurrency cap', async () => {
+    await Promise.all(
+      Array.from({ length: SOURCE_BACKFILL_SOURCES_PER_ALARM }, (_, index) =>
+        seedSource({ sourceId: `source-long-${index}`, title: 'long plan', text: `${index} ${'alpha '.repeat(6000)}` }),
+      ),
+    );
+    let inFlight = 0;
+    let peak = 0;
+    const embedder: Embedder = {
+      model: 'cap-test',
+      dimension: 2,
+      embed: async ({ texts }) => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        inFlight -= 1;
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) };
+      },
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder });
+    expect(peak).toBeLessThanOrEqual(EMBEDDING_MAX_CONCURRENT_BATCHES);
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {
