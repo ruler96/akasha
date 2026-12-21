@@ -8,7 +8,12 @@ const FAKE_INPUT_TOKENS = 100;
 
 export type JevStubRequest = { authorization: string | undefined; body: string };
 
-export type JevStub = { url: string; requests: JevStubRequest[]; stop: () => Promise<void> };
+export type JevStub = {
+  url: string;
+  requests: JevStubRequest[];
+  script: ({ statuses }: { statuses: number[] }) => void;
+  stop: () => Promise<void>;
+};
 
 async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
   const chunks: Buffer[] = [];
@@ -27,9 +32,16 @@ function listen({ server }: { server: Server }): Promise<number> {
 
 export async function startJevStub(): Promise<JevStub> {
   const requests: JevStubRequest[] = [];
+  const scripted: number[] = [];
   const server = createServer(async (request, response) => {
     const body = await bodyOf({ request });
     requests.push({ authorization: request.headers.authorization, body });
+    const next = scripted.shift();
+    if (next !== undefined && next !== STATUS_OK) {
+      response.writeHead(next, { 'content-type': 'text/plain' });
+      response.end('rate limited');
+      return;
+    }
     response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } }));
   });
@@ -37,6 +49,9 @@ export async function startJevStub(): Promise<JevStub> {
   return {
     url: `http://${LOOPBACK_HOST}:${port}${JEV_PATH}`,
     requests,
+    script: ({ statuses }) => {
+      scripted.push(...statuses);
+    },
     stop: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

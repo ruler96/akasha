@@ -4,7 +4,9 @@ import {
   ProviderFailureKind,
   RejectedVerificationError,
   TransientVerificationError,
+  VERIFIER_MAX_PAID_CALLS,
   VERIFIER_FAILED_MESSAGE,
+  verifiedWithRetry,
   type JevDecision,
   type JevLanguage,
   type JevVerdict,
@@ -20,7 +22,8 @@ const TRANSIENT_FAILURE_KINDS: ProviderFailureKind[] = [
 ];
 
 export function mediaVerifierOf({ verifier, language }: { verifier: JevVerifier; language: JevLanguage }): MediaVerifier {
-  return async ({ text }) => decisionOrThrow({ verdict: await verifier.verify({ text, language }) });
+  return async ({ text }) =>
+    decisionOrThrow({ verdict: await verifiedWithRetry({ verifier, text, language, maxPaidCalls: VERIFIER_MAX_PAID_CALLS }) });
 }
 
 function decisionOrThrow({ verdict }: { verdict: JevVerdict }): JevDecision | null {
