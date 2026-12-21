@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BRAIN_OUTPUT_MAX_BYTES, HttpStatus, OUTPUT_TOO_LARGE_TEXT } from '../src/constants';
 import { cappedResponseOf } from '../src/brain-response';
+import { BRAIN_OUTPUT_MAX_BYTES, OUTPUT_TOO_LARGE_TEXT } from '../src/constants';
+import { HttpStatus } from '../src/enums';
 
 const CONTENT_TYPE = 'text/event-stream';
 
