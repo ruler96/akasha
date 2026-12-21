@@ -85,7 +85,7 @@ export const MEDIA_VISION_TRUNCATED_MESSAGE = 'Vision answer was cut at the comp
 export const MEDIA_VISION_THINKING_ENABLED = false;
 export const MEDIA_BASE64_CHUNK_BYTES = 8192;
 export const MEDIA_DATA_URL_PREFIX = 'data:';
-export const MEDIA_ERROR_REASON_MAX_LENGTH = 200;
+export const MEDIA_ERROR_REASON_MAX_LENGTH = 320;
 export const MEDIA_QUOTA_EXHAUSTED_PATTERN = /4006|daily.*allocation|used up your daily/i;
 // NB ADR 0027: a provider's internal error is transient, so it is retried with backoff and keeps its provider code as the reason.
 export const MEDIA_TRANSIENT_ERROR_PATTERN =
