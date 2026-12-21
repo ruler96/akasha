@@ -1,4 +1,10 @@
-import { JevLanguage, JevVerdictStatus, ProviderFailureKind, VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/core';
+import {
+  JEV_ERROR_EXCERPT_MAX_LENGTH,
+  JevLanguage,
+  JevVerdictStatus,
+  ProviderFailureKind,
+  VERIFIER_UNAVAILABLE_MESSAGE,
+} from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
@@ -52,6 +58,17 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: REFUSAL_DETAIL });
+  });
+
+  it('keeps only the sanitised, capped excerpt of a refusal', async () => {
+    const body = { error: `bell\u0007${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH * 2)}` };
+    const verdict = await typeSafeJevVerifier({ key: 'key', fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }).verify({
+      text: TEXT,
+      language: JevLanguage.Portuguese,
+    });
+    expect(verdict.status === JevVerdictStatus.Failed ? verdict.detail : null).toBe(
+      `bell${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH - 'bell'.length)}`,
+    );
   });
 
   it('maps an unreachable provider to Network', async () => {
