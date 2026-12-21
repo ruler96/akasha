@@ -1,3 +1,4 @@
+import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
@@ -14,8 +15,6 @@ import { ImportSourceKind, planImport, prepareImport, runImport, statePathOf, ty
 import { FloorPolicy } from './import-floor';
 import { hashFile } from './media-client';
 import type { MediaPreparer } from '@akasha/media-preparer';
-import type { Fetcher } from './protocol-client';
-import { withRateLimitRetry } from './retry-fetcher';
 import { SERVER_URL, TOKEN } from './fake-server';
 import { SILENT_PROGRESS } from './progress';
 

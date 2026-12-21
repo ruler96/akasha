@@ -1,5 +1,5 @@
-import { EnvironmentVariable } from '@akasha/cli/src/constants';
-import type { Fetcher } from '@akasha/cli/src/protocol-client';
+import { EnvironmentVariable } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
 import { createGateway, type Gateway } from './gateway';
 import { fileTokenSource, staticTokenSource } from './token-source';
 

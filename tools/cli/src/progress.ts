@@ -1,4 +1,4 @@
-import { MILLISECONDS_PER_SECOND } from './auth-constants';
+import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { CLOCK_DIGITS, MINUTES_PER_HOUR, PROGRESS_INTERVAL_MILLISECONDS, PROGRESS_START_PHASE, SECONDS_PER_MINUTE } from './constants';
 
 export enum ProgressUnit {

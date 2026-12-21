@@ -1,7 +1,7 @@
+import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MILLISECONDS_PER_SECOND } from './auth-constants';
 import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
 import { TOKEN } from './fake-server';
 import { describeMemoryFile, uploadMedia, type MediaLimits } from './media-client';

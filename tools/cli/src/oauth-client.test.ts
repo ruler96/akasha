@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest';
 import {
   MALFORMED_ADDRESS_MESSAGE,
   NOT_JSON_MESSAGE,
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-} from './auth-constants';
-import { originOfAddress, refreshTokens, registerClient, TokenRequestFailedError } from './oauth-client';
-import type { TimedRequestInit } from './protocol-client';
+  originOfAddress,
+  refreshTokens,
+  registerClient,
+  TokenRequestFailedError,
+  type TimedRequestInit,
+} from '@akasha/client';
+import { describe, expect, it } from 'vitest';
 
 const HTTP_SERVER_ERROR_STATUS = 500;
 

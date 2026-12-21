@@ -1,3 +1,4 @@
+import { callTool, type Fetcher } from '@akasha/client';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ExportRecordKind, restoreBatchesOf, restoreRecordSchema, Tool, type RestoreRecord } from '@akasha/core';
@@ -7,7 +8,6 @@ import { isMissingFile } from './file-errors';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile, type MediaLimits } from './media-client';
 import { uploadFiles } from './media-upload';
-import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 import type { SessionLock } from './session-lock';

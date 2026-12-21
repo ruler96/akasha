@@ -1,8 +1,12 @@
+import {
+  RATE_LIMIT_MAX_DELAY_MILLISECONDS,
+  RATE_LIMIT_MAX_RETRIES,
+  SERVER_ERROR_MAX_RETRIES,
+  type Fetcher,
+  withRateLimitRetry,
+} from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { RATE_LIMIT_MAX_DELAY_MILLISECONDS, RATE_LIMIT_MAX_RETRIES, SERVER_ERROR_MAX_RETRIES } from './constants';
 import { createFakeImportServer } from './fake-import-server';
-import type { Fetcher } from './protocol-client';
-import { withRateLimitRetry } from './retry-fetcher';
 
 const ADDRESS = 'https://akasha.example/mcp';
 const IMPORT_BODY = JSON.stringify({ params: { name: 'import_sources', arguments: { items: [] } } });

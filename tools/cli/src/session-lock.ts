@@ -1,3 +1,4 @@
+import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -13,7 +14,6 @@ import {
   SESSION_LOCK_TIMEOUT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
-import { DIRECTORY_MODE, FILE_MODE } from './constants';
 import { isMissingFile } from './file-errors';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };

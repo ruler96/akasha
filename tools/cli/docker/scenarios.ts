@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkS
 import { join } from 'node:path';
 import { Domain, ExportRecordKind, MediaType, Sensitivity } from '@akasha/core';
 import { ScenarioGroup, ToolState, type CheckResult } from './groups';
-import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
+import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 
 type Outcome = { status: number; stdout: string; stderr: string };
 

@@ -8,7 +8,7 @@
     "recall-eval": "tsx src/main.ts"
   },
   "dependencies": {
-    "@akasha/cli": "workspace:*",
+    "@akasha/client": "workspace:*",
     "@akasha/core": "workspace:*",
     "zod": "4.6.7"
   },

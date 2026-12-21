@@ -1,6 +1,6 @@
+import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { AttachmentOutcome, IMPORT_DUPLICATE_REASON, ImportOutcome, MEDIA_ATTENTION_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
-import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
 

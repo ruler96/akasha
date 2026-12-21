@@ -7,7 +7,7 @@ import { createFakeImportServer } from '../src/fake-import-server';
 import { createFakeMoveServer } from '../src/fake-move-server';
 import { createFakeServer } from '../src/fake-server';
 import { createFakeVerifyServer } from '../src/fake-verify-server';
-import type { Fetcher } from '../src/protocol-client';
+import type { Fetcher } from '@akasha/client';
 
 const MEDIA_PATH_SEGMENT = '/media/';
 const MCP_PATH = '/mcp';

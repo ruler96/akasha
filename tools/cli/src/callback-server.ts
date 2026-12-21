@@ -1,6 +1,7 @@
+import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { CALLBACK_DONE_PAGE, CALLBACK_PATH, HTTP_BAD_REQUEST, HTTP_NOT_FOUND, LOOPBACK_HOST, OAuthParameter } from './auth-constants';
+import { CALLBACK_DONE_PAGE, CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
 
 const HTTP_OK = 200;
 const INVALID_STATE_TEXT = 'Invalid state';

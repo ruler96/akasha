@@ -22,7 +22,7 @@ const SERVER_ENVIRONMENT = { WRANGLER_SEND_METRICS: 'false', CI: 'true', NO_COLO
 
 export type RunningServer = { stop: () => Promise<void> };
 
-function wranglerEnvironment({ directory }: { directory: string }): NodeJS.ProcessEnv {
+export function wranglerEnvironment({ directory }: { directory: string }): NodeJS.ProcessEnv {
   return { ...process.env, ...SERVER_ENVIRONMENT, WRANGLER_LOG_PATH: join(directory, LOG_DIRECTORY) };
 }
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Command, USAGE } from '@akasha/cli/src/constants';
+import { cliCommandsOf, cliUsageText } from './cli-usage';
 import {
   AGENTS_DOCUMENT,
   ARCHITECTURE_FILE,
@@ -109,12 +109,12 @@ describe('configuration', () => {
 describe('command line', () => {
   const commandLineText = textOf({ path: COMMAND_LINE_DOCUMENT });
 
-  it.each(Object.values(Command))('documents the %s command', (command) => {
+  it.each(cliCommandsOf({ usage: cliUsageText() }))('documents the %s command', (command) => {
     expect(mentionsWordOf({ text: commandLineText, word: `${COMMAND_LINE_PREFIX}${command}` })).toBe(true);
   });
 
   it('documents every flag the usage text declares', () => {
-    const undocumented = flagsOf({ text: USAGE }).filter((flag) => !mentionsWordOf({ text: commandLineText, word: flag }));
+    const undocumented = flagsOf({ text: cliUsageText() }).filter((flag) => !mentionsWordOf({ text: commandLineText, word: flag }));
     expect(undocumented).toEqual([]);
   });
 });

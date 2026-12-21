@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { z } from 'zod';
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/cli/src/constants';
+import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { JSON_INDENT, LINE_SEPARATOR } from './constants';
 
 export async function readJsonLines<Schema extends z.ZodType>({

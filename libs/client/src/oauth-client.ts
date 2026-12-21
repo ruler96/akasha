@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import {
   AUTHORIZE_ROUTE,
   CLIENT_NAME,
@@ -19,10 +18,11 @@ import {
   RESPONSE_TYPE_CODE,
   SECURE_PROTOCOL,
   TOKEN_ROUTE,
-} from './auth-constants';
-import { HTTP_UNAUTHORIZED } from './constants';
+  HTTP_UNAUTHORIZED,
+} from './constants';
 import { jsonOf, timedInit } from './provider-fetch';
-import type { Fetcher } from './protocol-client';
+import { type Fetcher } from './protocol-client';
+import { z } from 'zod';
 
 export type IssuedTokens = { accessToken: string; refreshToken: string; expiresInSeconds: number };
 
