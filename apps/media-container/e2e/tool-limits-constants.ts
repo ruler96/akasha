@@ -5,6 +5,20 @@ export const CONTAINER_PORT = 8080;
 export const STATUS_POLL_MILLISECONDS = 500;
 export const STATUS_POLL_ATTEMPTS = 120;
 export const UPLOAD_MIME = 'video/mp4';
+export const STOPPED_FIRST_PART_BYTES = 1024 * 1024;
+export const STOPPED_PART_WRITE_BYTES = 1024;
+export const STOPPED_RESUME_BYTES = 512;
+
+export enum HttpStatus {
+  Ok = 200,
+  Accepted = 202,
+}
+
+export const LONG_AUDIO_SECONDS = 1200;
+export const DELETE_AFTER_TOOL_STARTS_MILLISECONDS = 1000;
+export const TOOL_EXIT_WAIT_ATTEMPTS = 20;
+export const TOOL_PROCESS_NAME = 'ffmpeg';
+export const AUDIO_WAV_MIME = 'audio/wav';
 export const PROBE_BUNDLE_NAME = 'tool-limits-probe.mjs';
 export const FIXTURE_DIRECTORY_IN_CONTAINER = '/fixtures';
 export const PROBE_BUNDLE_PATH_IN_CONTAINER = '/app/probe.mjs';
@@ -45,6 +59,7 @@ export enum FixtureName {
   CorruptVideo = 'corrupt-video.mp4',
   Pdf = 'pages.pdf',
   CorruptPdf = 'corrupt-pdf-page2.pdf',
+  LongAudio = 'long-audio.wav',
 }
 
 export enum ProbeScenario {

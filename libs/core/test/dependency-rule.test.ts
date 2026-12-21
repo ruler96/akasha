@@ -18,10 +18,9 @@ const FORBIDDEN_TOKENS: Record<string, RegExp> = {
 };
 
 const PENDING_ALLOW_LIST: Record<string, string[]> = {
-  fetch: ['typesafe.ts', 'verifier.ts'],
   setTimeout: ['hybrid-sources.ts'],
-  'performance.now': ['typesafe.ts', 'hybrid-sources.ts'],
-  'Date.now': ['source-vectors.ts'],
+  'performance.now': ['hybrid-sources.ts'],
+  'Date.now': ['clock.ts'],
 };
 
 type Violation = { file: string; token: string };
