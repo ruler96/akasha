@@ -1861,6 +1861,31 @@ describe('splitting oversized text into linked parts', () => {
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending });
   });
+
+  it('keeps an unsupported media unsupported when its type is still unsupported', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const sourceId = await importWithMedia({ token, externalReference: 'retry-still-unsupported', media: [sha] });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 0 });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Unsupported });
+  });
+
+  it('puts an unsupported media back in the queue once its type is supported, and extracts it', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new TextEncoder().encode(`${EMAIL_MARKER} recuperado`);
+    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes });
+    const sourceId = await importWithMedia({ token, externalReference: 'retry-unsupported', media: [sha] });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Unsupported });
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE media SET mime = ? WHERE sha256 = ?', params: ['text/plain', sha] }),
+    });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(await sourceTextOf({ owner, sourceId })).toContain(`${EMAIL_MARKER} recuperado`);
+  });
 });
 
 describe('media intake', () => {
