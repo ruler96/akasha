@@ -4,6 +4,7 @@ import { dirname, join, normalize } from 'node:path';
 export enum Rule {
   Import = 'import',
   ForbiddenApi = 'forbidden-api',
+  SystemDefault = 'system-default',
 }
 
 export type Violation = { file: string; rule: Rule; detail: string };
