@@ -24,6 +24,7 @@ import { handleInvite } from './invites';
 import { handleOwnerDeletionOperator } from './operator-route';
 import { serveMedia } from './media';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
+import { kvGrantStore } from './grant-store';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
@@ -190,6 +191,7 @@ export default {
       request: bounded,
       env,
       helpers: getOAuthApi(options, env),
+      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: (guarded) => application.fetch(guarded, env, executionContext),
     });
     return withHardenedHeaders({ response });
