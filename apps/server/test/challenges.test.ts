@@ -8,6 +8,7 @@ import { authorizationUrl, generateVerifierPair, registerClient, requestSignInOp
 import { countRows } from './invite-client';
 
 const MINUTE_MS = 60 * MILLISECONDS_PER_SECOND;
+const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 11, 21, 12);
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
 const DETAILS: ChallengeRecord = { kind: ChallengeKind.Registration, binding: 'binding-one', ownerId: OWNER_ID, displayName: 'Maria' };
 
@@ -24,6 +25,14 @@ describe('webauthn challenges in the directory', () => {
     expect(await countRows({ table: 'challenges' })).toBe(before + 1);
     const keys = await env.OAUTH_KV.list({ prefix: 'challenge' });
     expect(keys.keys).toEqual([]);
+  });
+
+  it('expire a fixed time after the injected clock reads, not after the wall clock', async () => {
+    await saveChallenge({ env, challenge: 'clocked-challenge', details: DETAILS, clock: { now: () => CLOCKED_AT_MILLISECONDS } });
+    const row = await env.DIRECTORY.prepare('SELECT expires_at AS expiresAt FROM challenges WHERE challenge = ?')
+      .bind('clocked-challenge')
+      .first<{ expiresAt: string }>();
+    expect(row?.expiresAt).toBe(new Date(CLOCKED_AT_MILLISECONDS + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString());
   });
 
   it('are consumed by exactly one of two simultaneous presentations', async () => {
