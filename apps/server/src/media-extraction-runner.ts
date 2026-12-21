@@ -12,8 +12,13 @@ import {
   DATABASE_TRUE,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
+  BudgetExhaustedError,
+  FailureDisposition,
   nextUtcMidnightOf,
+  ProviderConsumer,
+  ProviderFailureKind,
   QuotaExhaustedError,
+  dispositionOf,
   rescheduleMediaJobStatement,
   isPreparationNeeded,
   mediaPreparationStatement,
@@ -257,15 +262,25 @@ export async function reapplyHeldJobs({ database, sourceIds }: { database: SqlDa
   }, Promise.resolve());
 }
 
+function failureKindOf({ error }: { error: unknown }): ProviderFailureKind | null {
+  if (error instanceof QuotaExhaustedError) return ProviderFailureKind.QuotaExhausted;
+  if (error instanceof BudgetExhaustedError) return ProviderFailureKind.BudgetExhausted;
+  const isTransient =
+    error instanceof TransientExtractionError || error instanceof TransientPreparationError || error instanceof TransientVerificationError;
+  if (isTransient) return ProviderFailureKind.ProviderDown;
+  return null;
+}
+
 async function failJob({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
-  if (error instanceof QuotaExhaustedError) {
-    await rescheduleForQuota({ database, job, error });
+  const failureKind = failureKindOf({ error });
+  const disposition =
+    failureKind === null ? FailureDisposition.Permanent : dispositionOf({ consumer: ProviderConsumer.Extraction, kind: failureKind });
+  if (disposition === FailureDisposition.Defer) {
+    await rescheduleForDailyWindow({ database, job, error });
     return;
   }
   const attempts = job.attempts + 1;
-  const isTransient =
-    error instanceof TransientExtractionError || error instanceof TransientPreparationError || error instanceof TransientVerificationError;
-  const isRetryable = isTransient && attempts < MEDIA_JOB_MAX_ATTEMPTS;
+  const isRetryable = disposition === FailureDisposition.Retry && attempts < MEDIA_JOB_MAX_ATTEMPTS;
   if (!isRetryable) {
     await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });
     return;
@@ -284,7 +299,15 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
   );
 }
 
-async function rescheduleForQuota({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
+async function rescheduleForDailyWindow({
+  database,
+  job,
+  error,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  error: unknown;
+}): Promise<void> {
   const resetAt = nextUtcMidnightOf({ at: new Date() }).getTime();
   const jitter = Math.floor(Math.random() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   await database.run(
