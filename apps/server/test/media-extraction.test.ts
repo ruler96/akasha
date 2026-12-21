@@ -20,6 +20,7 @@ import {
   Domain,
   ExportRecordKind,
   ExtractionOutcome,
+  ImportOutcome,
   restoreBatchesOf,
   restoreRecordSchema,
   intakeStatements,
@@ -1439,6 +1440,32 @@ describe('splitting oversized text into linked parts', () => {
     );
     expect(parts.every(({ boxId }) => boxId === parts[0]?.boxId)).toBe(true);
     expect(TEXT_MAX_LENGTH).toBeGreaterThan(0);
+  });
+
+  it('keeps the part links, their order and one copy of each part when the same text is imported again', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'split-again', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done });
+    const firstParts = await partsOfSourceOf({ owner, sourceId });
+
+    const replay = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: {
+        items: [
+          importItem({ externalReference: 'split-again', title: 'Note split-again', text: 'Nota com anexo split-again', media: [sha] }),
+        ],
+      },
+    });
+    expect((toolContent(replay) as { results: { outcome: string }[] }).results[0]?.outcome).toBe(ImportOutcome.Skipped);
+
+    const replayedParts = await partsOfSourceOf({ owner, sourceId });
+    expect(replayedParts.map(({ id, partIndex }) => ({ id, partIndex }))).toEqual(
+      firstParts.map(({ id, partIndex }) => ({ id, partIndex })),
+    );
+    expect(replayedParts.map(({ partIndex }) => partIndex)).toEqual(replayedParts.map((_, index) => index + 1));
   });
 
   it('flags the part whose text is an injection, and only that part', async () => {

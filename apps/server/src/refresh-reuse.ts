@@ -3,7 +3,8 @@ import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from
 import { claimRefreshToken, releaseRefreshToken } from './directory';
 import { HttpMethod, HttpStatus } from './enums';
 import { revokeGrantWithBoxes } from './grants';
-import { issuedTokenPartsOf, TOKEN_PART_SEPARATOR } from './issued-token';
+import { GrantStoreError, type GrantStore } from './grant-store';
+import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
@@ -11,11 +12,10 @@ import { nowInstant } from './time';
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
 const REFRESH_TOKEN_FIELD = 'refresh_token';
-const GRANT_KEY_PREFIX = 'grant';
 const REUSE_BODY = { error: 'invalid_grant', error_description: 'Refresh token already used' };
+const UNAVAILABLE_BODY = { error: 'temporarily_unavailable', error_description: 'The grant could not be read, try again' };
 
 type PresentedToken = { tokenHash: string; ownerId: string; grantId: string };
-type StoredGrant = { refreshTokenId?: string; previousRefreshTokenId?: string };
 
 async function formOf({ request }: { request: Request }): Promise<FormData | null> {
   try {
@@ -39,11 +39,31 @@ async function presentedTokenOf({ request }: { request: Request }): Promise<Pres
   return { tokenHash: await sha256Hex({ text: token }), ...parts };
 }
 
-async function isIssuedToken({ env, presented }: { env: Cloudflare.Env; presented: PresentedToken }): Promise<boolean> {
-  const grantKey = [GRANT_KEY_PREFIX, presented.ownerId, presented.grantId].join(TOKEN_PART_SEPARATOR);
-  const grant = await env.OAUTH_KV.get<StoredGrant>(grantKey, { type: 'json' });
+async function isIssuedToken({ grants, presented }: { grants: GrantStore; presented: PresentedToken }): Promise<boolean> {
+  const grant = await grants.refreshTokenIdsOf({ ownerId: presented.ownerId, grantId: presented.grantId });
   if (grant === null) return false;
   return grant.refreshTokenId === presented.tokenHash || grant.previousRefreshTokenId === presented.tokenHash;
+}
+
+async function replyToReuse({
+  env,
+  helpers,
+  grants,
+  presented,
+}: {
+  env: Cloudflare.Env;
+  helpers: OAuthHelpers;
+  grants: GrantStore;
+  presented: PresentedToken;
+}): Promise<Response> {
+  try {
+    const isIssued = await isIssuedToken({ grants, presented });
+    if (isIssued) await revokeGrantWithBoxes({ helpers, directory: env.DIRECTORY, grantId: presented.grantId, ownerId: presented.ownerId });
+    return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
+  } catch (error) {
+    if (!(error instanceof GrantStoreError)) throw error;
+    return jsonResponse({ body: UNAVAILABLE_BODY, status: HttpStatus.ServiceUnavailable });
+  }
 }
 
 // NB ADR 0006: a refresh token is accepted once; presenting it again revokes the grant only when the token is one the grant issued, so a forged token cannot revoke anyone's grant.
@@ -51,11 +71,13 @@ export async function serveWithRefreshGuard({
   request,
   env,
   helpers,
+  grants,
   serve,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
+  grants: GrantStore;
   serve: (request: Request) => Promise<Response>;
 }): Promise<Response> {
   const presented = await presentedTokenOf({ request });
@@ -68,11 +90,7 @@ export async function serveWithRefreshGuard({
     at: nowInstant(),
     spentBefore: new Date(Date.now() - REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND).toISOString(),
   });
-  if (!isFirstUse) {
-    if (await isIssuedToken({ env, presented }))
-      await revokeGrantWithBoxes({ helpers, directory: env.DIRECTORY, grantId: presented.grantId, ownerId: presented.ownerId });
-    return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
-  }
+  if (!isFirstUse) return replyToReuse({ env, helpers, grants, presented });
   const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: env.DIRECTORY, tokenHash: presented.tokenHash });
   const response = await serve(request).catch(async (error: unknown) => {
     await releaseClaim();

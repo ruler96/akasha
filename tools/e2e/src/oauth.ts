@@ -103,6 +103,20 @@ export async function connect({ page, role }: { page: Page; role: string }): Pro
   return connectionOf({ clientId, body: await readJson<TokenBody>({ response }) });
 }
 
+export async function presentRefreshToken({
+  connection,
+  refreshToken,
+}: {
+  connection: Connection;
+  refreshToken: string;
+}): Promise<{ status: number; error: string | null }> {
+  const response = await tokenRequest({
+    parameters: { grant_type: 'refresh_token', refresh_token: refreshToken, client_id: connection.clientId },
+  });
+  const body = JSON.parse(await response.text()) as { error?: unknown };
+  return { status: response.status, error: typeof body.error === 'string' ? body.error : null };
+}
+
 export async function refresh({ connection }: { connection: Connection }): Promise<Connection> {
   const response = await tokenRequest({
     parameters: { grant_type: 'refresh_token', refresh_token: connection.refreshToken, client_id: connection.clientId },
