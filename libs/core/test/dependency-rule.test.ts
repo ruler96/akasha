@@ -26,8 +26,7 @@ const PENDING_ALLOW_LIST: Record<string, string[]> = {
 type Violation = { file: string; token: string };
 
 function sourceFilesOf({ directory }: { directory: string }): string[] {
-  return readdirSync(directory)
-    .filter((name) => name.endsWith('.ts') && !TEST_FILE_PATTERN.test(name));
+  return readdirSync(directory).filter((name) => name.endsWith('.ts') && !TEST_FILE_PATTERN.test(name));
 }
 
 function violationsOf({ file }: { file: string }): Violation[] {
