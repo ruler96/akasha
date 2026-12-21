@@ -1,3 +1,4 @@
+import { CLI_CLIENT_NAME } from './auth-constants';
 import {
   MALFORMED_ADDRESS_MESSAGE,
   NOT_JSON_MESSAGE,
@@ -47,7 +48,12 @@ describe('token and registration responses', () => {
       sentInits.push(init);
       return Response.json({ client_id: 'client' });
     };
-    await registerClient({ origin: 'https://akasha.example', redirectUri: 'http://127.0.0.1/callback', fetcher });
+    await registerClient({
+      origin: 'https://akasha.example',
+      redirectUri: 'http://127.0.0.1/callback',
+      clientName: CLI_CLIENT_NAME,
+      fetcher,
+    });
     expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS })]);
   });
 });

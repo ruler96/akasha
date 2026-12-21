@@ -79,8 +79,6 @@ export const AUTHORIZE_ROUTE = '/authorize';
 
 export const TOKEN_ROUTE = '/token';
 
-export const CLIENT_NAME = 'akasha CLI';
-
 export const LOOPBACK_HOST = '127.0.0.1';
 
 export const REFRESH_MARGIN_MILLISECONDS = 60 * 1000;

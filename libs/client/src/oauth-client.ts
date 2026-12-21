@@ -1,6 +1,5 @@
 import {
   AUTHORIZE_ROUTE,
-  CLIENT_NAME,
   CODE_CHALLENGE_METHOD,
   EMPTY_SCOPE,
   FORM_CONTENT_TYPE,
@@ -74,10 +73,12 @@ export function resourceOf({ origin }: { origin: string }): string {
 export async function registerClient({
   origin,
   redirectUri,
+  clientName,
   fetcher,
 }: {
   origin: string;
   redirectUri: string;
+  clientName: string;
   fetcher: Fetcher;
 }): Promise<string> {
   const response = await fetcher(
@@ -87,7 +88,7 @@ export async function registerClient({
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          client_name: CLIENT_NAME,
+          client_name: clientName,
           redirect_uris: [redirectUri],
           grant_types: Object.values(GrantType),
           response_types: [RESPONSE_TYPE_CODE],
