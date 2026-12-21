@@ -338,6 +338,16 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done, attempts: 3 });
   });
 
+  it('retries a job whose object read fails in storage instead of failing it', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print lido') });
+    const sourceId = await importWithMedia({ token, externalReference: 'read-failure', media: [sha] });
+    const failingRead = vi.spyOn(env.MEDIA, 'get').mockRejectedValueOnce(new Error('get: connection reset'));
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    failingRead.mockRestore();
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1 });
+  });
+
   it('reschedules a daily allocation error for the next UTC midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print diario') });
