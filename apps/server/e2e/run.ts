@@ -479,6 +479,7 @@ async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; to
     searchVerified: await searchFinds({ toolbox, sourceId }),
     parts: 0,
     partSearchVerified: false,
+    lastPartSearchVerified: null,
     renditionMimes: {},
     jobReasons: {},
     workerPeakMebibytes: 0,
