@@ -1,0 +1,171 @@
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const MEBIBYTE = 1024 * 1024;
+const TEXT_LAYER_FILE = 'text-layer.pdf';
+const MIXED_FILE = 'mixed.pdf';
+const MANIFEST_FILE_NAME = 'manifest.json';
+const TARGET_BYTES = 21 * MEBIBYTE;
+const LINES_PER_PAGE = 60;
+const TEXT_LAYER_LINE = 'Extrato sintetico do dia, lancamento numero';
+const MIXED_LINE = 'Recibo sintetico digitalizado em parte, item numero';
+const SCANNED_PAGE_COUNT = 4;
+const SCANNED_IMAGE_WIDTH = 2000;
+const PDF_MIME = 'application/pdf';
+const PAGE_WIDTH = 612;
+const PAGE_HEIGHT = 792;
+const FONT_OBJECT_NUMBER = 3;
+const FIRST_PAGE_OBJECT_NUMBER = 4;
+const OBJECTS_PER_PAGE = 2;
+const TEXT_PAGE_COUNT = 2700;
+const PHOTO_NOISE_STRIDE = 97;
+const IMAGE_PLACEHOLDER = -1;
+
+type ManifestEntry = { file: string; mime: string; size: number; durationSeconds: number | null };
+
+type PageSpec = { content: string; imageObjectNumber: number | null };
+
+function textContentOf({ pageNumber, lineText }: { pageNumber: number; lineText: string }): string {
+  const lines = Array.from({ length: LINES_PER_PAGE }, (_, index) => {
+    const number = (pageNumber - 1) * LINES_PER_PAGE + index + 1;
+    return `(${lineText} ${number}, valor sintetico ${number * 7}) Tj T*`;
+  });
+  return `BT /F1 9 Tf 36 760 Td 11 TL\n${lines.join('\n')}\nET`;
+}
+
+function scannedContentOf(): string {
+  return `q ${PAGE_WIDTH} 0 0 ${PAGE_HEIGHT} 0 0 cm /Im1 Do Q`;
+}
+
+function streamObjectOf({ dictionary, data }: { dictionary: string; data: Buffer }): Buffer {
+  return Buffer.concat([
+    Buffer.from(`<< ${dictionary} /Length ${data.length} >>\nstream\n`, 'latin1'),
+    data,
+    Buffer.from('\nendstream', 'latin1'),
+  ]);
+}
+
+function assemble({ bodies }: { bodies: Buffer[] }): Buffer {
+  const header = Buffer.from('%PDF-1.4\n', 'latin1');
+  const offsets: number[] = [];
+  const chunks: Buffer[] = [header];
+  let position = header.length;
+  bodies.forEach((body, index) => {
+    offsets.push(position);
+    const chunk = Buffer.concat([Buffer.from(`${index + 1} 0 obj\n`, 'latin1'), body, Buffer.from('\nendobj\n', 'latin1')]);
+    chunks.push(chunk);
+    position += chunk.length;
+  });
+  const entries = offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('');
+  const xref = `xref\n0 ${bodies.length + 1}\n0000000000 65535 f \n${entries}trailer\n<< /Size ${bodies.length + 1} /Root 1 0 R >>\nstartxref\n${position}\n%%EOF\n`;
+  chunks.push(Buffer.from(xref, 'latin1'));
+  return Buffer.concat(chunks);
+}
+
+function documentOf({ pages, image }: { pages: PageSpec[]; image: { data: Buffer; width: number; height: number } }): Buffer {
+  const kids = pages.map((_, index) => `${FIRST_PAGE_OBJECT_NUMBER + index * OBJECTS_PER_PAGE} 0 R`).join(' ');
+  const pageBodies = pages.flatMap((page, index) => {
+    const contentObjectNumber = FIRST_PAGE_OBJECT_NUMBER + index * OBJECTS_PER_PAGE + 1;
+    const xobjects = page.imageObjectNumber === null ? '' : ` /XObject << /Im1 ${page.imageObjectNumber} 0 R >>`;
+    const pageDictionary = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${FONT_OBJECT_NUMBER} 0 R >>${xobjects} >> /Contents ${contentObjectNumber} 0 R >>`;
+    return [Buffer.from(pageDictionary, 'latin1'), streamObjectOf({ dictionary: '', data: Buffer.from(page.content, 'latin1') })];
+  });
+  const imageBodies = [
+    streamObjectOf({
+      dictionary: `/Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceGray /BitsPerComponent 8`,
+      data: image.data,
+    }),
+  ];
+  return assemble({
+    bodies: [
+      Buffer.from('<< /Type /Catalog /Pages 2 0 R >>', 'latin1'),
+      Buffer.from(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`, 'latin1'),
+      Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', 'latin1'),
+      ...pageBodies,
+      ...imageBodies,
+    ],
+  });
+}
+
+function photoImageOf({ bytes }: { bytes: number }): { data: Buffer; width: number; height: number } {
+  const height = Math.ceil(bytes / SCANNED_IMAGE_WIDTH);
+  const data = Buffer.alloc(SCANNED_IMAGE_WIDTH * height);
+  for (let index = 0; index < data.length; index += PHOTO_NOISE_STRIDE) data[index] = index % 256;
+  return { data, width: SCANNED_IMAGE_WIDTH, height };
+}
+
+function textPagesOf({ lineText }: { lineText: string }): PageSpec[] {
+  return Array.from({ length: TEXT_PAGE_COUNT }, (_, index) => ({
+    content: textContentOf({ pageNumber: index + 1, lineText }),
+    imageObjectNumber: null,
+  }));
+}
+
+function sizedPdfOf({
+  pages,
+  imageNumberOf,
+  makeImage,
+}: {
+  pages: PageSpec[];
+  imageNumberOf: (pageCount: number) => number;
+  makeImage: (bytes: number) => { data: Buffer; width: number; height: number };
+}): Buffer {
+  const baseline = documentOf({ pages: withImageNumber({ pages, imageNumberOf }), image: makeImage(0) });
+  const image = makeImage(TARGET_BYTES - baseline.length);
+  return documentOf({ pages: withImageNumber({ pages, imageNumberOf }), image });
+}
+
+function withImageNumber({ pages, imageNumberOf }: { pages: PageSpec[]; imageNumberOf: (pageCount: number) => number }): PageSpec[] {
+  return pages.map((page) =>
+    page.imageObjectNumber === IMAGE_PLACEHOLDER ? { ...page, imageObjectNumber: imageNumberOf(pages.length) } : page,
+  );
+}
+
+function textLayerPdf(): Buffer {
+  const pages = [...textPagesOf({ lineText: TEXT_LAYER_LINE }), { content: scannedContentOf(), imageObjectNumber: IMAGE_PLACEHOLDER }];
+  return sizedPdfOf({ pages, imageNumberOf: imageObjectNumberOf, makeImage: (bytes) => photoImageOf({ bytes }) });
+}
+
+function mixedPdf(): Buffer {
+  const scanned = Array.from({ length: SCANNED_PAGE_COUNT }, () => ({ content: scannedContentOf(), imageObjectNumber: IMAGE_PLACEHOLDER }));
+  return sizedPdfOf({
+    pages: [...textPagesOf({ lineText: MIXED_LINE }), ...scanned],
+    imageNumberOf: imageObjectNumberOf,
+    makeImage: (bytes) => photoImageOf({ bytes }),
+  });
+}
+
+function imageObjectNumberOf(pageCount: number): number {
+  return FIRST_PAGE_OBJECT_NUMBER + pageCount * OBJECTS_PER_PAGE;
+}
+
+function entryOf({ file, bytes }: { file: string; bytes: Buffer }): ManifestEntry {
+  return { file, mime: PDF_MIME, size: bytes.length, durationSeconds: null };
+}
+
+function sha256Of({ bytes }: { bytes: Buffer }): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function main(): void {
+  const [directoryArgument] = process.argv.slice(2);
+  if (directoryArgument === undefined) throw new Error('usage: pdf-fixtures.ts <fixture directory>');
+  const directory = resolve(directoryArgument);
+  const textLayer = textLayerPdf();
+  const mixed = mixedPdf();
+  writeFileSync(join(directory, TEXT_LAYER_FILE), textLayer);
+  writeFileSync(join(directory, MIXED_FILE), mixed);
+  writeFileSync(
+    join(directory, MANIFEST_FILE_NAME),
+    JSON.stringify([entryOf({ file: TEXT_LAYER_FILE, bytes: textLayer }), entryOf({ file: MIXED_FILE, bytes: mixed })], null, 2),
+  );
+  console.log(
+    JSON.stringify({
+      textLayer: { bytes: textLayer.length, sha256: sha256Of({ bytes: textLayer }) },
+      mixed: { bytes: mixed.length, sha256: sha256Of({ bytes: mixed }) },
+    }),
+  );
+}
+
+main();
