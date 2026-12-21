@@ -122,7 +122,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
   }
 
-  private jevVerifier(): MediaVerifier {
+  protected jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
     return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key }), language });

@@ -1,8 +1,20 @@
 import { mkdtemp, readFile, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { createSessionLog, KeychainWriteOutcome, LockState, RefreshTimeout, reportingFailures } from './session-log';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createProcessSessionLog,
+  createSessionLog,
+  KeychainWriteOutcome,
+  LockState,
+  RefreshTimeout,
+  reportingFailures,
+} from './session-log';
+
+vi.mock('node:os', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:os')>();
+  return { ...original, homedir: vi.fn(original.homedir) };
+});
 
 const LOG_FILE_NAME = 'session.log';
 const OWNER_ONLY_MODE = 0o600;
@@ -58,5 +70,14 @@ describe('session log', () => {
     for (const attempt of Array.from({ length: APPENDS_PAST_CAP }, () => ATTEMPT)) await log.append(attempt);
     expect((await stat(`${path}.1`)).size).toBeGreaterThan(0);
     expect(await log.tail({ lines: APPENDS_PAST_CAP })).not.toHaveLength(APPENDS_PAST_CAP);
+  });
+
+  it('does not resolve the home directory until a log line is written or read', async () => {
+    vi.mocked(homedir).mockImplementationOnce(() => {
+      throw new Error('uv_os_homedir ENOENT');
+    });
+    const log = createProcessSessionLog();
+    expect(log).toBeDefined();
+    expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });
 });
