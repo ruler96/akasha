@@ -1,4 +1,5 @@
 import {
+  JEV_CALL_ESTIMATED_COST_USD,
   jevCostUsd,
   memorySpendLedger,
   SpendProvider,
@@ -102,13 +103,25 @@ describe('typeSafeJevVerifier', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it('records the cost billed by a decided answer on its day', async () => {
-    const ledger = memorySpendLedger();
-    await cappedVerifierOf({ ledger, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }).verify({
-      text: TEXT,
-      language: JevLanguage.Portuguese,
-    });
-    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: SPEND_DAY })).toBe(jevCostUsd({ inputTokens: 1 }));
+  it('records every paid call of a refusal, a rate limit and an answer as three entries', async () => {
+    const recordPaidCall = vi.fn(async () => undefined);
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
+      .mockResolvedValueOnce(new Response('{}', { status: STATUS_RATE_LIMITED }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK })) as unknown as typeof fetch;
+    const verdict = await typeSafeJevVerifier({
+      pause: noPause,
+      key: 'key',
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      recordPaidCall,
+    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(recordPaidCall.mock.calls.map(([call]) => call)).toEqual([
+      { costUsd: JEV_CALL_ESTIMATED_COST_USD },
+      { costUsd: JEV_CALL_ESTIMATED_COST_USD },
+      { costUsd: jevCostUsd({ inputTokens: 1 }) },
+    ]);
   });
 
   it('decides from the answers of a successful call', async () => {
@@ -124,7 +137,6 @@ describe('typeSafeJevVerifier', () => {
     expect(verdict).toEqual({
       status: JevVerdictStatus.Decided,
       decision: { domains: [VERIFIER_CONFIRMED_DOMAIN], sensitivity: VERIFIER_SENSITIVITY, injection: false, commitment: false },
-      costUsd: jevCostUsd({ inputTokens: 1 }),
     });
   });
 

@@ -1,5 +1,6 @@
 import {
   buildJevBody,
+  JEV_CALL_ESTIMATED_COST_USD,
   Domain,
   jevCostUsd,
   paidCallBudgetOf,
@@ -176,16 +177,23 @@ describe('decisionWithRefusalRetry', () => {
     expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
   });
 
-  it('returns the cost billed by the answer it decided from', async () => {
-    const answer: typeof fetch = async () => new Response(ANSWER_BODY, { status: 200 });
-    const { costUsd } = await decisionWithRefusalRetry({
+  it('records every paid call: the billed cost of an answer, the estimate of a refusal', async () => {
+    const recorded: number[] = [];
+    const answers = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'text part is too long' }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(ANSWER_BODY, { status: 200 })) as unknown as typeof fetch;
+    await decisionWithRefusalRetry({
       text: 'text',
       key: 'k',
       language: JevLanguage.English,
-      transport: { url: TEST_URL, fetcher: answer },
+      transport: { url: TEST_URL, fetcher: answers },
       budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
+      recordPaidCall: async ({ costUsd }) => {
+        recorded.push(costUsd);
+      },
     });
-    expect(costUsd).toBe(jevCostUsd({ inputTokens: 100 }));
+    expect(recorded).toEqual([JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 100 })]);
   });
 
   it('does not retry a refusal when the paid call budget has no call left', async () => {

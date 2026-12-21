@@ -28,7 +28,7 @@ const DECISION = { domains: [VERIFIER_CONFIRMED_DOMAIN], sensitivity: VERIFIER_S
 
 describe('mediaVerifierOf', () => {
   it('returns the decision of a decided verdict', async () => {
-    await expect(verifyWith({ verdict: { status: JevVerdictStatus.Decided, decision: DECISION, costUsd: 0 } })).resolves.toEqual(DECISION);
+    await expect(verifyWith({ verdict: { status: JevVerdictStatus.Decided, decision: DECISION } })).resolves.toEqual(DECISION);
   });
 
   it('returns no decision when the verifier is not configured, so the job keeps its existing rule', async () => {

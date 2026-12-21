@@ -3,7 +3,7 @@ import { JevLanguage } from '../src/jev-enums';
 import { Sensitivity } from '../src/contract';
 import { JevVerdictStatus, type JevVerdict, type JevVerifier } from '../src/jev-verifier';
 import { ProviderFailureKind } from '../src/provider-failure';
-import { dayOf, memorySpendLedger, SpendProvider, withSpendCap } from '../src/spend-ledger';
+import { dayOf, memorySpendLedger, paidCallRecorderOf, SpendProvider, withSpendCap } from '../src/spend-ledger';
 
 const DAY = '2026-12-21';
 const NEXT_DAY = '2026-12-22';
@@ -39,7 +39,6 @@ describe('withSpendCap', () => {
   const DECIDED: JevVerdict = {
     status: JevVerdictStatus.Decided,
     decision: { domains: [], sensitivity: Sensitivity.Public, injection: false, commitment: false },
-    costUsd: 2,
   };
 
   function verifierCalledWith({ verdict }: { verdict: JevVerdict }): { verifier: JevVerifier; calls: number[] } {
@@ -55,7 +54,7 @@ describe('withSpendCap', () => {
     };
   }
 
-  it('calls the verifier and records its billed cost while under the cap', async () => {
+  it('calls the verifier while the day is under the cap', async () => {
     const ledger = memorySpendLedger();
     const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
     const verdict = await withSpendCap({ verifier, spend: { ledger, provider: SpendProvider.Jev, capUsd: CAP_USD, clock: CLOCK } }).verify({
@@ -64,7 +63,6 @@ describe('withSpendCap', () => {
     });
     expect(verdict).toEqual(DECIDED);
     expect(calls).toHaveLength(1);
-    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: dayOf({ milliseconds: CLOCK.now() }) })).toBe(2);
   });
 
   it('returns BudgetExhausted without calling the verifier once the cap is reached', async () => {
@@ -83,20 +81,15 @@ describe('withSpendCap', () => {
     });
     expect(calls).toHaveLength(0);
   });
+});
 
-  it('records nothing for a failed verdict', async () => {
+describe('paidCallRecorderOf', () => {
+  it('records each paid call on the UTC day of the clock', async () => {
     const ledger = memorySpendLedger();
-    const failed: JevVerdict = {
-      status: JevVerdictStatus.Failed,
-      failureKind: ProviderFailureKind.Timeout,
-      detail: null,
-      retryAfterMilliseconds: null,
-    };
-    const { verifier } = verifierCalledWith({ verdict: failed });
-    await withSpendCap({ verifier, spend: { ledger, provider: SpendProvider.Jev, capUsd: CAP_USD, clock: CLOCK } }).verify({
-      text: 'text',
-      language: JevLanguage.Portuguese,
-    });
-    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: dayOf({ milliseconds: CLOCK.now() }) })).toBe(0);
+    const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
+    const record = paidCallRecorderOf({ ledger, provider: SpendProvider.Jev, clock });
+    await record({ costUsd: 0.5 });
+    await record({ costUsd: 0.25 });
+    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: '2026-12-21' })).toBe(0.75);
   });
 });
