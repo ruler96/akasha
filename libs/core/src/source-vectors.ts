@@ -1,4 +1,5 @@
 import type { GrantScope } from './boxes';
+import { systemClock, type Clock } from './clock';
 import {
   EMBEDDING_BATCH_SIZE,
   QUERY_DIACRITICS_PATTERN,
@@ -161,8 +162,14 @@ async function fingerprintOf({ database, model }: { database: SqlDatabase; model
   return { key: `${model}:${row.count}:${row.newest}:${row.total}`, count: row.count };
 }
 
-function assertWithinDeadline({ deadline }: { deadline: number }): void {
-  if (Date.now() >= deadline) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
+type Deadline = { at: number; clock: Clock };
+
+function deadlineOf({ clock, budgetMilliseconds }: { clock: Clock; budgetMilliseconds: number }): Deadline {
+  return { at: clock.now() + budgetMilliseconds, clock };
+}
+
+function assertWithinDeadline({ deadline }: { deadline: Deadline }): void {
+  if (deadline.clock.now() >= deadline.at) throw new Error(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
 }
 
 async function loadPagesInto({
@@ -176,7 +183,7 @@ async function loadPagesInto({
   model: string;
   chunks: ChunkVectorCache;
   afterRowId: number;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
   const page = await database.all<ScannedChunk>(loadPageStatement({ model, afterRowId }));
@@ -209,7 +216,7 @@ async function loadChunkCache({
   fingerprint: string;
   count: number;
   dimensions: number;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<ChunkVectorCache> {
   const generation = cache.generation;
   const chunks: ChunkVectorCache = {
@@ -238,7 +245,7 @@ async function chunkCacheOf({
   model: string;
   dimensions: number;
   cacheByteBudget: number;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<ChunkVectorCache | null> {
   const { key, count } = await fingerprintOf({ database, model });
   if (cache.chunks !== null && cache.chunks.fingerprint === key && cache.chunks.dimensions === dimensions) return cache.chunks;
@@ -269,7 +276,7 @@ async function scoreCachedChunks({
   query: Int8Array;
   chunks: ChunkVectorCache;
   bestBySource: Map<string, number>;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<boolean> {
   assertWithinDeadline({ deadline });
   const [row] = await database.all<{ rows: string }>(visibleRowIdsStatement({ scope, model }));
@@ -365,7 +372,7 @@ async function scanFrom({
   query: Int8Array;
   afterRowId: number;
   bestBySource: Map<string, number>;
-  deadline: number;
+  deadline: Deadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
   const page = await database.all<ScannedChunk>(scanPageStatement({ scope, model, afterRowId }));
@@ -390,6 +397,7 @@ export async function vectorSourceIds({
   limit,
   cache,
   budgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
+  clock = systemClock,
   cacheByteBudget = VECTOR_CACHE_BYTE_BUDGET,
 }: {
   database: SqlDatabase;
@@ -399,9 +407,10 @@ export async function vectorSourceIds({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds?: number;
+  clock?: Clock;
   cacheByteBudget?: number;
 }): Promise<string[]> {
-  const deadline = Date.now() + budgetMilliseconds;
+  const deadline = deadlineOf({ clock, budgetMilliseconds });
   const queryVector = await queryVectorOf({ embedder, cache, query });
   const quantizedQuery = quantizeVector({ vector: queryVector });
   const bestBySource = new Map<string, number>();

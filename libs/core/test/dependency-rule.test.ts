@@ -20,7 +20,7 @@ const FORBIDDEN_TOKENS: Record<string, RegExp> = {
 const PENDING_ALLOW_LIST: Record<string, string[]> = {
   setTimeout: ['hybrid-sources.ts'],
   'performance.now': ['hybrid-sources.ts'],
-  'Date.now': ['source-vectors.ts'],
+  'Date.now': ['clock.ts'],
 };
 
 type Violation = { file: string; token: string };

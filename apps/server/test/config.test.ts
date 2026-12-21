@@ -22,7 +22,9 @@ describe('requiredConfigOf', () => {
   });
 
   it('refuses an empty Jev System One URL, which would otherwise fail later inside fetch', () => {
-    expect(() => requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: '' })).toThrow(`Empty configuration: ${ConfigKey.JevSystemOneUrl}`);
+    expect(() => requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: '' })).toThrow(
+      `Empty configuration: ${ConfigKey.JevSystemOneUrl}`,
+    );
   });
 });
 

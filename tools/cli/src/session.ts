@@ -16,7 +16,7 @@ import type { Keychain, StoredCredentials } from './keychain';
 import { type IssuedTokens, originOfAddress, refreshTokens, resourceOf, TokenRequestRefusedError } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
-import type { LockAcquisition, SessionLock } from './session-lock';
+import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
 
 export type Session = { serverUrl: string; token: string };
 
@@ -35,6 +35,13 @@ function isSet({ environment, variable }: { environment: NodeJS.ProcessEnv; vari
 
 export function hasEnvironmentToken({ environment }: { environment: NodeJS.ProcessEnv }): boolean {
   return isSet({ environment, variable: EnvironmentVariable.Token });
+}
+
+const UNLOCKED: SessionLock = { run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
+
+export function processLockOf({ environment }: { environment: NodeJS.ProcessEnv }): SessionLock {
+  if (hasEnvironmentToken({ environment })) return UNLOCKED;
+  return createProcessLock();
 }
 
 export function sessionFromEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): Session {
