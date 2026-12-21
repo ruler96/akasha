@@ -116,9 +116,9 @@ describe('the repository', () => {
     expect(violations.staleEntries).toEqual([]);
   });
 
-  it('never grows the allow-list past its ratchet', () => {
+  it('keeps the ratchet equal to the allow-list length', () => {
     const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as unknown[];
-    expect(allowList.length).toBeLessThanOrEqual(MAXIMUM_ALLOW_LIST_ENTRIES);
+    expect(allowList.length).toBe(MAXIMUM_ALLOW_LIST_ENTRIES);
   });
 
   it('gives every allow-list entry an ADR that exists', () => {
