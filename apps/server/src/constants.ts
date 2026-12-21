@@ -36,7 +36,6 @@ export {
   CLASSIFICATION_LIST_MAX_COUNT,
 } from '@akasha/core';
 export const TERM_MAX_LENGTH = 100;
-export const QUESTION_MAX_LENGTH = 500;
 export const QUERY_MAX_LENGTH = 500;
 export const IDENTIFIER_MAX_LENGTH = 64;
 export const CREDENTIAL_ID_PREFIX_LENGTH = 12;
@@ -77,6 +76,7 @@ export const OWNER_SELECTION_LIMITED_MESSAGE =
   'This connection is limited to some boxes; use an unrestricted owner connection for account-wide tools';
 export const VERIFICATION_BATCH_OVER_WINDOW_MESSAGE = 'A verification batch is larger than the owner rate window';
 export const VERIFICATION_RUNNING_MESSAGE = 'Verification already running; wait for it to finish';
+export const MEDIA_PROVIDER_BUDGET_MILLISECONDS = 120_000;
 export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 export const MEDIA_TRANSCRIPTION_LANGUAGE = 'pt';
@@ -101,7 +101,8 @@ export const MEDIA_SOURCE_AMBIGUOUS_REASON = 'More than one live source has this
 export const MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS = 1000;
 export const MEDIA_CONVERSION_FAILED_MESSAGE = 'Document conversion failed';
 export const SOURCE_EMBEDDING_MODEL = '@cf/baai/bge-m3';
-export const EMBEDDING_FAILED_MESSAGE = 'The embedding model did not answer with vectors';
+export const SOURCE_EMBEDDING_DIMENSION = 1024;
+export const SOURCE_BACKFILL_RETRY_MILLISECONDS = 60_000;
 export const MEDIA_UNSUPPORTED_KIND_MESSAGE = 'Unsupported media kind';
 export const MEDIA_SOURCE_MISSING_REASON = 'Source is missing its text';
 export const MEDIA_PREPARATION_PART_BYTES = 32 * 1024 * 1024;
@@ -120,6 +121,8 @@ export const MEDIA_RETRY_COUNT_FAILED_MESSAGE = 'Could not count the failed medi
 export const MEDIA_AWAITING_COUNT_FAILED_MESSAGE = 'Counting the sources awaiting their attachment returned no row';
 export const MEDIA_UNRECOGNIZED_CONTENT_PREFIX = 'unrecognized content: ';
 export const MEDIA_ATTENTION_COUNT_FAILED_MESSAGE = 'Counting the media items that need attention returned no row';
+export const MEDIA_PENDING_COUNT_FAILED_MESSAGE = 'Counting the pending media jobs returned no row';
+export const MEDIA_QUEUED_REASON = 'Queued for extraction';
 export const MEDIA_HOLD_MISSING_MESSAGE = 'Held media job has no extracted text or source';
 export const MEDIA_PREPARATION_RENDITIONS_PATH = '/renditions/';
 export const MEDIA_PREPARATION_ROOT_PATH = '/';
