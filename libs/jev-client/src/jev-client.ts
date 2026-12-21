@@ -18,6 +18,7 @@ import {
   sanitizeTextOf,
   sliceTextOf,
   typeSafeStatusErrorOf,
+  JEV_CALL_ESTIMATED_COST_USD,
   VERIFIER_CHARACTER_LIMIT,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
   VERIFIER_REFUSED_RETRY_MESSAGE,
@@ -26,6 +27,7 @@ import {
   type JevDecision,
   type JevLanguage,
   type JevResponse,
+  type PaidCallRecorder,
   TypeSafeStatusError,
 } from '@akasha/core';
 
@@ -45,7 +47,26 @@ async function boundedTextOf({ response }: { response: Response }): Promise<Boun
   return readBoundedText({ stream: response.body, maxBytes: JEV_RESPONSE_MAX_BYTES });
 }
 
-export async function runJev({ body, key, transport }: { body: JevBody; key: string; transport: JevTransport }): Promise<JevResponse> {
+export async function runJev({
+  body,
+  key,
+  transport,
+  recordPaidCall,
+}: {
+  body: JevBody;
+  key: string;
+  transport: JevTransport;
+  recordPaidCall: PaidCallRecorder;
+}): Promise<JevResponse> {
+  const response = await requestJev({ body, key, transport }).catch(async (error: unknown) => {
+    await recordPaidCall({ costUsd: JEV_CALL_ESTIMATED_COST_USD });
+    throw error;
+  });
+  await recordPaidCall({ costUsd: response.costUsd });
+  return response;
+}
+
+async function requestJev({ body, key, transport }: { body: JevBody; key: string; transport: JevTransport }): Promise<JevResponse> {
   const startedAt = performance.now();
   const { url, fetcher } = transport;
   const response = await fetcher(url, {
@@ -83,14 +104,16 @@ async function decisionWithinLimit({
   language,
   transport,
   characterLimit,
+  recordPaidCall,
 }: {
   text: string;
   key: string;
   language: JevLanguage;
   transport: JevTransport;
   characterLimit: number;
+  recordPaidCall: PaidCallRecorder;
 }): Promise<JevDecision> {
-  const { answers } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, transport });
+  const { answers } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, transport, recordPaidCall });
   return decideByJev({ answers });
 }
 
@@ -100,14 +123,16 @@ export async function decisionWithRefusalRetry({
   language,
   transport,
   budget,
+  recordPaidCall,
 }: {
   text: string;
   key: string;
   language: JevLanguage;
   transport: JevTransport;
   budget: PaidCallBudget;
+  recordPaidCall: PaidCallRecorder;
 }): Promise<JevDecision> {
-  const request = { text, key, language, transport };
+  const request = { text, key, language, transport, recordPaidCall };
   try {
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {
