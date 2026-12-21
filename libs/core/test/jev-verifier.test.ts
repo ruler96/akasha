@@ -115,6 +115,21 @@ describe('verifiedWithRetry', () => {
     retryAfterMilliseconds?: number | null;
   }): JevVerdict => ({ status: JevVerdictStatus.Failed, failureKind, detail: null, retryAfterMilliseconds });
 
+  it('aborts the pause signal once the verification has finished', async () => {
+    const signals: AbortSignal[] = [];
+    const { attempt } = attemptAnswering([failedWith({ failureKind: ProviderFailureKind.RateLimited }), DECIDED]);
+    await verifiedWithRetry({
+      attempt,
+      text: 'texto',
+      language: JevLanguage.Portuguese,
+      pause: async ({ signal }) => {
+        signals.push(signal);
+      },
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+    });
+    expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+  });
+
   it('retries a retryable failure and returns the decision of a later attempt', async () => {
     const { attempt, calls } = attemptAnswering([failedWith({ failureKind: ProviderFailureKind.RateLimited }), DECIDED]);
     const verdict = await verifiedWithRetry({
