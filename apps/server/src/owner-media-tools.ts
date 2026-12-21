@@ -24,8 +24,8 @@ import {
   mediaJobCountsStatement,
   requeueMediaJobStatement,
   retryableFailedMediaJobCountStatement,
-  tooLargeMediaJobsStatement,
-  type TooLargeMediaJob,
+  mediaJobsWithStatusStatement,
+  type MediaJobWithMedia,
   mediaJobStatusOf,
   retryFailedMediaJobsStatement,
   retryFailedMediaPreparationsStatement,
@@ -269,7 +269,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
   server.registerTool(
     Tool.ExtractionRetryFailed,
     {
-      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too. Owner only.`,
+      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too, and so is an unsupported media whose type is now supported. Owner only.`,
       inputSchema: z.object({}),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -277,14 +277,17 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
       const at = nowInstant();
-      const tooLarge = await database.all<TooLargeMediaJob>(tooLargeMediaJobsStatement());
+      const tooLarge = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.TooLarge }));
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
+      const unsupported = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.Unsupported }));
+      const nowSupported = unsupported.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) !== MediaJobStatus.Unsupported);
+      const requeued = [...restorable, ...nowSupported];
       await database.transaction([
         retryFailedMediaPreparationsStatement({ at }),
         retryFailedMediaJobsStatement({ at }),
-        ...restorable.map(({ sourceId, sha256 }) => requeueMediaJobStatement({ sourceId, sha256, nextAttemptAt: at, at })),
+        ...requeued.map(({ sourceId, sha256 }) => requeueMediaJobStatement({ sourceId, sha256, nextAttemptAt: at, at })),
       ]);
-      const retried = counted.count + restorable.length;
+      const retried = counted.count + requeued.length;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
     },
