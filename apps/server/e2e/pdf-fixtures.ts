@@ -34,8 +34,8 @@ function textContentOf({ pageNumber, lineText }: { pageNumber: number; lineText:
   return `BT /F1 9 Tf 36 760 Td 11 TL\n${lines.join('\n')}\nET`;
 }
 
-function scannedContentOf(): string {
-  return `q ${PAGE_WIDTH} 0 0 ${PAGE_HEIGHT} 0 0 cm /Im1 Do Q`;
+function scannedContentOf({ shiftPoints }: { shiftPoints: number }): string {
+  return `q ${PAGE_WIDTH} 0 0 ${PAGE_HEIGHT} ${shiftPoints} 0 cm /Im1 Do Q`;
 }
 
 function streamObjectOf({ dictionary, data }: { dictionary: string; data: Buffer }): Buffer {
@@ -123,12 +123,18 @@ function withImageNumber({ pages, imageNumberOf }: { pages: PageSpec[]; imageNum
 }
 
 function textLayerPdf(): Buffer {
-  const pages = [...textPagesOf({ lineText: TEXT_LAYER_LINE }), { content: scannedContentOf(), imageObjectNumber: IMAGE_PLACEHOLDER }];
+  const pages = [
+    ...textPagesOf({ lineText: TEXT_LAYER_LINE }),
+    { content: scannedContentOf({ shiftPoints: 0 }), imageObjectNumber: IMAGE_PLACEHOLDER },
+  ];
   return sizedPdfOf({ pages, imageNumberOf: imageObjectNumberOf, makeImage: (bytes) => photoImageOf({ bytes }) });
 }
 
 function mixedPdf(): Buffer {
-  const scanned = Array.from({ length: SCANNED_PAGE_COUNT }, () => ({ content: scannedContentOf(), imageObjectNumber: IMAGE_PLACEHOLDER }));
+  const scanned = Array.from({ length: SCANNED_PAGE_COUNT }, (_, index) => ({
+    content: scannedContentOf({ shiftPoints: index + 1 }),
+    imageObjectNumber: IMAGE_PLACEHOLDER,
+  }));
   return sizedPdfOf({
     pages: [...textPagesOf({ lineText: MIXED_LINE }), ...scanned],
     imageNumberOf: imageObjectNumberOf,

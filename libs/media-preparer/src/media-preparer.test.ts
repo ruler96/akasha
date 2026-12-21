@@ -13,7 +13,9 @@ import {
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
   PDF_MAX_PAGES,
+  PDF_PAGE_BREAK,
   PDF_RENDER_DPI,
+  PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_TEXT_FILE_NAME,
   SPEECH_CHUNK_SECONDS,
   STREAM_PROBE_ENTRY,
@@ -121,6 +123,10 @@ function textLayerRunnerOf({
     if (overflow) return { kind: CommandOutcomeKind.OutputTooLarge };
     return { kind: CommandOutcomeKind.Completed, status: SUCCESS_STATUS, output: text, errorOutput: '' };
   };
+}
+
+function pdfTextOf({ pageTexts }: { pageTexts: string[] }): string {
+  return pageTexts.map((pageText) => `${pageText}${PDF_PAGE_BREAK}`).join('');
 }
 
 function isProbe({ invocation, entry }: { invocation: Invocation; entry: string }): boolean {
@@ -419,7 +425,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'statement.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparer = preparerOf({
-      run: textLayerRunnerOf({ invocations, text: 'Extrato de dezembro' }),
+      run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts: ['Extrato de dezembro'] }) }),
     });
     const directory = await directoryOf();
     const renditions = await preparer({ ...file, extractText: true, directory });
@@ -430,10 +436,45 @@ describe('the shell media preparer', () => {
 
   it('renders the pages of a PDF asked for its text layer when the text layer is empty or only whitespace', async () => {
     const file = await fileOf({ name: 'scan-big.pdf', mime: MediaMime.Pdf });
-    const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: '\n\n  ' }) });
-    const renditions = await preparer({ ...file, extractText: true, directory: await directoryOf() });
-    expect(renditions.map(({ mime }) => mime).every((mime) => mime === MediaMime.Png)).toBe(true);
-    expect(renditions).toHaveLength(PAGE_FILES.length);
+    const directory = await directoryOf();
+    const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts: ['\n\n  '] }) }) });
+    const renditions = await preparer({ ...file, extractText: true, directory });
+    expect(renditions).toEqual([{ path: join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-1.png`), mime: MediaMime.Png }]);
+  });
+
+  it('renders only the pages with no text layer of a mixed PDF, beside its text, so the scanned pages are kept', async () => {
+    const file = await fileOf({ name: 'mixed.pdf', mime: MediaMime.Pdf });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts: ['Extrato de dezembro\n', '', 'Extrato de janeiro\n'] }) }),
+    });
+    const directory = await directoryOf();
+    const renditions = await preparer({ ...file, extractText: true, directory });
+    expect(renditions).toEqual([
+      { path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text },
+      { path: join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-2.png`), mime: MediaMime.Png },
+    ]);
+    expect(await readFile(join(directory, PDF_TEXT_FILE_NAME), 'utf8')).toBe('Extrato de dezembro\nExtrato de janeiro\n');
+    const renderedPages = invocations
+      .filter(({ program }) => program === MediaTool.Pdftoppm)
+      .map(({ args }) => args.slice(args.indexOf('-f'), args.indexOf('-f') + 4));
+    expect(renderedPages).toEqual([['-f', '2', '-l', '2']]);
+  });
+
+  it('renders at most the page limit of scanned pages of a mixed PDF and names how many it left out', async () => {
+    const file = await fileOf({ name: 'mixed-long.pdf', mime: MediaMime.Pdf });
+    const pageTexts = [...Array.from({ length: PDF_MAX_PAGES + 5 }, () => ''), 'Extrato de dezembro\n'];
+    const invocations: Invocation[] = [];
+    const run = textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) });
+    const directory = await directoryOf();
+    const { renditions, note } = await createMediaPreparation({ run, imageConverter: sipsImageConverter({ run }) })({
+      ...file,
+      extractText: true,
+      directory,
+    });
+    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_MAX_PAGES);
+    expect(invocations.filter(({ program }) => program === MediaTool.Pdftoppm)).toHaveLength(PDF_MAX_PAGES);
+    expect(note).toBe(`rendered ${PDF_MAX_PAGES} of ${PDF_MAX_PAGES + 5} pages without text`);
   });
 
   it('refuses a text layer over the text ceiling, naming the media and the ceiling', async () => {
@@ -529,15 +570,18 @@ describe('the shell media preparer', () => {
     expect(shortNote).toBeNull();
   });
 
-  it('returns the page count it read from the PDF, so the caller needs no second pdfinfo', async () => {
+  it('names the pages rendered of a PDF over the page limit from one pdfinfo, so the note needs no second pdfinfo', async () => {
     const file = await fileOf({ name: 'pages.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparation = createMediaPreparation({
-      run: scriptedRunner({ invocations, answer: pdfAnswerOf({ files: PAGE_FILES }) }),
+      run: scriptedRunner({
+        invocations,
+        answer: ({ program }) => (program === MediaTool.Pdfinfo ? { output: `Pages: ${PDF_MAX_PAGES + 50}\n` } : { files: PAGE_FILES }),
+      }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     });
-    const { pageCount } = await preparation({ ...file, directory: await directoryOf() });
-    expect(pageCount).toBe(PAGE_FILES.length);
+    const { note } = await preparation({ ...file, directory: await directoryOf() });
+    expect(note).toBe(`rendered ${PDF_MAX_PAGES} of ${PDF_MAX_PAGES + 50} pages`);
     expect(invocations.filter(({ program }) => program === MediaTool.Pdfinfo)).toHaveLength(1);
   });
 

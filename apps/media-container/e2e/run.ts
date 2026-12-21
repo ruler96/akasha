@@ -137,7 +137,10 @@ async function prepareFixture({
   try {
     await upload({ url, path: join(directory, entry.file), mime: entry.mime, size: entry.size });
     const startedAt = Date.now();
-    const started = await fetch(`${url}/start`, { method: 'POST', body: JSON.stringify({ mime: entry.mime, size: entry.size }) });
+    const started = await fetch(`${url}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: entry.mime, size: entry.size, extractText: false }),
+    });
     if (started.status !== 202) throw new Error(`start answered ${started.status}`);
     let peakMemoryMebibytes = 0;
     let finished = false;

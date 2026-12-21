@@ -51,6 +51,12 @@
             "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/guard-verify-records.sh\"",
             "timeout": 10,
             "statusMessage": "Guarding the records of green commits"
+          },
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/guard-architecture.sh\"",
+            "timeout": 300,
+            "statusMessage": "Checking the architecture gate"
           }
         ]
       }

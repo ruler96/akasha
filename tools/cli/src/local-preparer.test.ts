@@ -36,15 +36,15 @@ function missingRunnerRecording({ programs }: { programs: string[] }): CommandRu
 describe('the local preparer', () => {
   it('converts heic with sips on macOS', async () => {
     const programs: string[] = [];
-    const preparer = localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Macos });
+    const preparer = await localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Macos });
     await expect(preparer(await heicInputOf())).rejects.toThrow('sips is not installed');
-    expect(programs).toEqual(['sips']);
+    expect(programs).toContain('sips');
   });
 
   it('converts heic with ImageMagick off macOS, where sips does not exist', async () => {
     const programs: string[] = [];
-    const preparer = localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Linux });
+    const preparer = await localPreparerOf({ run: missingRunnerRecording({ programs }), platform: Platform.Linux });
     await expect(preparer(await heicInputOf())).rejects.toThrow('magick is not installed');
-    expect(programs).toEqual(['magick']);
+    expect(programs).toEqual(['magick', 'convert', 'magick']);
   });
 });

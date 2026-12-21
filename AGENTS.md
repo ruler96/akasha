@@ -27,6 +27,7 @@ tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local 
 tools/cli           @akasha/cli: the akasha command line (sign-in with a Keychain-held refresh token, setup of the Claude Code plugin, export of the whole brain to Markdown and raw records, import)
 tools/recall-eval    @akasha/recall-eval: retrieval telemetry, with gold mapping, model-free search recall, a tracing proxy and the failure classifier
 tools/docs-check     @akasha/docs-check: keeps the docs true to the code: generated sections, the decision record index, internal links and the facts the docs state
+tools/architecture  @akasha/architecture: the architecture gate: import direction between packages, and the forbidden APIs (fetch, timers, clock, randomness, env bindings) outside the adapters and the composition root, with a ratcheted allow-list ([ADR 0030](docs/adr/0030-dependency-rule-and-composition-root.md))
 docs/adr            architecture decision records
 docs/learnings      dated traps, with what inspired them and when they were revisited
 docs/features       one folder per feature: spec.md + plan.md + test-plan.md
@@ -76,4 +77,5 @@ A change without tests is not done. Vitest for unit and request-level tests, red
 - `.mcp.json` (Claude, Cursor) and `.codex/config.toml` (Codex) declare the same MCP server: `context7`.
 - One source per agent surface, thin adapters per tool ([ADR 0001](docs/adr/0001-harness-single-source-in-agents.md)).
 - `pnpm verify` is the local gate; `scripts/verify-gates.tsv` maps paths to gates.
+- The `architecture` gate (`pnpm --filter @akasha/architecture test`) runs on every change and in CI (`ci-ok` requires it). To add a port: declare the interface in `libs/core`, write the adapter in a `*-adapter.ts` (or `-client.ts`, `-container.ts`, `-blob-store.ts`) file, and build it at the composition root (`apps/server/src/index.ts`). A direct call to `fetch`, a timer, `Date.now`, `Math.random`, `randomUUID` or an `env.X` binding anywhere else fails the gate. A new exception needs an entry in `tools/architecture/allow-list.json` with the ADR that accepts it; the list may only shrink.
 - `pnpm docs:generate` rewrites the generated sections of the docs from the code; `pnpm docs:check` (the `docs` gate) fails when they, a link, a decision record or a stated fact drifts.
