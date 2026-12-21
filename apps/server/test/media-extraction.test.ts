@@ -59,9 +59,8 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifyAiError } from '../src/media-extractors';
-import { MEDIA_QUEUED_REASON } from '../src/constants';
-import { MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
+import { classifyAiError, workersAiExtractor } from '../src/media-extractors';
+import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_QUEUED_REASON, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -298,6 +297,8 @@ async function extractionStatus({
   return content;
 }
 
+const ONE_PIXEL_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
 describe('media text extraction', () => {
   it.each([
     ['text/plain', 'text'],
@@ -428,6 +429,26 @@ describe('media text extraction', () => {
       status: MediaJobStatus.Failed,
       attempts: 1,
       lastError: 'Document conversion failed',
+    });
+  });
+
+  it('marks an image below the vision model minimum unsupported with its size, without calling the model', async () => {
+    const { owner, token } = await setupOwner();
+    const onePixelPng = Uint8Array.from(atob(ONE_PIXEL_PNG_BASE64), (character) => character.charCodeAt(0));
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: onePixelPng });
+    const sourceId = await importWithMedia({ token, externalReference: 'tiny', media: [sha] });
+    const requests: unknown[] = [];
+    const ai = {
+      run: async (...args: unknown[]) => {
+        requests.push(args);
+        return {};
+      },
+    } as unknown as Ai;
+    await runSlice({ owner, extractor: workersAiExtractor({ ai }) });
+    expect(requests).toEqual([]);
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (1x1)`,
     });
   });
 
