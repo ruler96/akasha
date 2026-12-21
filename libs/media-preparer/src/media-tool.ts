@@ -60,17 +60,17 @@ function sanitizedLineOf({ line }: { line: string }): string {
     .trim();
 }
 
-function diagnosticOf({ errorOutput }: { errorOutput: string }): string {
+function diagnosticOf({ errorOutput, paths }: { errorOutput: string; paths: string[] }): string {
   const lines = errorOutput
     .split('\n')
-    .map((line) => sanitizedLineOf({ line }))
+    .map((line) => sanitizedLineOf({ line: paths.reduce((text, path) => text.split(`${path}:`).join('').split(path).join(''), line) }))
     .filter((line) => line !== '');
   return lines.slice(-MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT).join('; ').slice(0, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS);
 }
 
-function failureReasonOf({ status, errorOutput }: { status: number; errorOutput: string }): string {
+function failureReasonOf({ status, errorOutput, paths }: { status: number; errorOutput: string; paths: string[] }): string {
   const exitReason = `exited with status ${status}`;
-  const diagnostic = diagnosticOf({ errorOutput });
+  const diagnostic = diagnosticOf({ errorOutput, paths });
   if (diagnostic === '') return exitReason;
   return `${exitReason}: ${diagnostic}`;
 }
@@ -99,7 +99,11 @@ export async function invoke({
     throw new MediaToolFailedError({ tool, label, reason: stoppedReasonOf({ outcome: result }) });
   }
   if (result.status !== SUCCESS_STATUS) {
-    throw new MediaToolFailedError({ tool, label, reason: failureReasonOf({ status: result.status, errorOutput: result.errorOutput }) });
+    throw new MediaToolFailedError({
+      tool,
+      label,
+      reason: failureReasonOf({ status: result.status, errorOutput: result.errorOutput, paths: args.filter((arg) => arg.includes('/')) }),
+    });
   }
   return result;
 }
