@@ -45,6 +45,7 @@ export const PDF_PAGE_BREAK = '\f';
 export const PDF_SINGLE_FILE_FLAG = '-singlefile';
 export const PDF_TEXT_STDOUT = '-';
 export const PDF_MAX_PAGES = 100;
+export const PDF_SCANNED_BATCH_PAGES = 100;
 export const PDF_FIRST_PAGE = 1;
 export const MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT = 3;
 export const COMMAND_ERROR_OUTPUT_MAX_BYTES = 8_192;
