@@ -13,6 +13,7 @@ import {
   segmentsOf,
   Sensitivity,
   type SqlStatement,
+  systemClock,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
@@ -64,6 +65,7 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
           await backfillSourceVectors({ database, embedder: CONSTANT_EMBEDDER });
         }, Promise.resolve());
         return hybridSearchSources({
+          clock: systemClock,
           database,
           terms: ['absent'],
           vectorQuery: 'roadmap',

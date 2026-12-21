@@ -3,6 +3,7 @@ import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_TIME_BUDGET_MS } from './co
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
+import type { Clock } from './clock';
 import type { SqlDatabase, SqlStatement } from './sql-database';
 import { vectorSourceIds, type SourceVectorCache, type Embedder } from './source-vectors';
 import { VectorLegStatus, type SearchKind } from './graph-enums';
@@ -50,6 +51,7 @@ async function vectorLegOf({
   limit,
   cache,
   budgetMilliseconds,
+  clock,
 }: {
   database: SqlDatabase;
   scope: GrantScope;
@@ -58,10 +60,11 @@ async function vectorLegOf({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds: number;
+  clock: Clock;
 }): Promise<VectorLegOutcome> {
   try {
     const sourceIds = await withinBudget({
-      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds }),
+      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
       budgetMilliseconds,
     });
     return { status: VectorLegStatus.Available, sourceIds };
@@ -89,6 +92,7 @@ export async function hybridSearchSources({
   embedder,
   cache,
   vectorBudgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
+  clock,
 }: {
   database: SqlDatabase;
   terms: string[];
@@ -99,6 +103,7 @@ export async function hybridSearchSources({
   embedder: Embedder;
   cache: SourceVectorCache;
   vectorBudgetMilliseconds?: number;
+  clock: Clock;
 }): Promise<HybridSearchOutcome> {
   const lexicalStarted = performance.now();
   const outcome = await searchSources({ database, terms, kind, scope, limit });
@@ -114,6 +119,7 @@ export async function hybridSearchSources({
     limit,
     cache,
     budgetMilliseconds: vectorBudgetMilliseconds,
+    clock,
   });
   const fusedIds = reciprocalRankFusion({ rankings: [lexicalIds, vectorOutcome.sourceIds], constant: RECIPROCAL_RANK_FUSION_CONSTANT })
     .map(({ id }) => id)

@@ -10,6 +10,7 @@ import {
   type Embedder,
   type SqlDatabase,
   type SqlStatement,
+  systemClock,
 } from '../src';
 import { CAREER_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
@@ -125,6 +126,7 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
     const durationsSoFar = await previous;
     const started = performance.now();
     await vectorSourceIds({
+      clock: systemClock,
       database: measured,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder: syntheticEmbedder(),

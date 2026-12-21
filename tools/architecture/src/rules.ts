@@ -21,6 +21,8 @@ const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|impor
 const ADAPTER_FILE_PATTERN = /(-adapter|-client|-container|-blob-store|command-runner)\.ts$/;
 const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/server/src/'];
+const SYSTEM_DEFAULT_ROOTS = [...COMPOSITION_ROOTS, 'apps/server/src/brain-store.ts'];
+const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
 const CORE_DIRECTORY = 'libs/core';
 const ADAPTER_PACKAGE_PREFIXES = ['libs/', 'apps/'];
 const PRODUCT_LIB_PREFIX = 'libs/';
@@ -53,6 +55,10 @@ function isCompositionOrAdapter({ file }: { file: string }): boolean {
 
 function isForbiddenApiScope({ file }: { file: string }): boolean {
   return FORBIDDEN_API_SCOPE.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !isCompositionOrAdapter({ file });
+}
+
+function isSystemDefaultScope({ file }: { file: string }): boolean {
+  return !TEST_PATTERN.test(file) && !SYSTEM_DEFAULT_ROOTS.includes(file);
 }
 
 function specifiersOf({ text }: { text: string }): string[] {
@@ -116,6 +122,15 @@ export function forbiddenApiViolationsOf({ file, text }: { file: string; text: s
     .map(([api]) => ({ file, rule: Rule.ForbiddenApi, detail: api }));
 }
 
+export function systemDefaultViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isSystemDefaultScope({ file })) return [];
+  const codeText = text
+    .split('\n')
+    .filter((line) => !COMMENT_PATTERN.test(line))
+    .join('\n');
+  return [...codeText.matchAll(SYSTEM_DEFAULT_PATTERN)].map(([detail]) => ({ file, rule: Rule.SystemDefault, detail }));
+}
+
 export const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   core: 'libs/core',
   'jev-client': 'libs/jev-client',
@@ -156,7 +171,11 @@ export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const violations = sourceFilesOf({ root }).flatMap((file) => {
     const text = readFileSync(join(root, file), 'utf8');
-    return [...importViolationsOf({ file, text, packageDirs }), ...forbiddenApiViolationsOf({ file, text })];
+    return [
+      ...importViolationsOf({ file, text, packageDirs }),
+      ...forbiddenApiViolationsOf({ file, text }),
+      ...systemDefaultViolationsOf({ file, text }),
+    ];
   });
   const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];
   const allowed = new Set(allowList.map(allowKeyOf));

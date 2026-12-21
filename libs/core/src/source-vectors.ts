@@ -1,5 +1,5 @@
 import type { GrantScope } from './boxes';
-import { systemClock, type Clock } from './clock';
+import type { Clock } from './clock';
 import {
   EMBEDDING_BATCH_SIZE,
   QUERY_DIACRITICS_PATTERN,
@@ -397,7 +397,7 @@ export async function vectorSourceIds({
   limit,
   cache,
   budgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
-  clock = systemClock,
+  clock,
   cacheByteBudget = VECTOR_CACHE_BYTE_BUDGET,
 }: {
   database: SqlDatabase;
@@ -407,7 +407,7 @@ export async function vectorSourceIds({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds?: number;
-  clock?: Clock;
+  clock: Clock;
   cacheByteBudget?: number;
 }): Promise<string[]> {
   const deadline = deadlineOf({ clock, budgetMilliseconds });

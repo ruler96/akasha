@@ -218,6 +218,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             vectorCache: this.sourceVectorCache,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
             random: systemRandom,
+            clock: systemClock,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

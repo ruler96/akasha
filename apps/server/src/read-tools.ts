@@ -61,7 +61,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     async ({ terms, question, kind, limit }) => {
       const words = terms.flatMap((term) => tokenize({ text: term }));
       if (words.length === 0) throw new Error('Provide at least one term with letters or numbers');
-      const retryAfterSeconds = await searchRetryAfterSeconds({ database });
+      const retryAfterSeconds = await searchRetryAfterSeconds({ clock: context.clock, database });
       if (retryAfterSeconds !== null) return errorResult({ message: searchRateLimitMessage({ retryAfterSeconds }) });
       const outcome = await hybridSearchSources({
         database,
@@ -72,6 +72,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         limit,
         embedder: context.embedder,
         cache: context.vectorCache,
+        clock: context.clock,
       });
       if (await hasUnembeddedSources({ database })) await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);

@@ -1,3 +1,4 @@
+import { systemClock, systemRandom } from '@akasha/core';
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
@@ -150,13 +151,14 @@ export function createAuthorizationOptions({
           request,
           serve(servedRequest) {
             const { pathname } = new URL(servedRequest.url);
-            if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env });
+            if (pathname.startsWith(INVITE_ROUTE_PREFIX))
+              return handleInvite({ request: servedRequest, env, clock: systemClock, random: systemRandom });
             if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request: servedRequest, env });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
-              return handleConnectionApproval({ request: servedRequest, env, helpers: getOAuthApi(options, env) });
+              return handleConnectionApproval({ request: servedRequest, env, helpers: getOAuthApi(options, env), clock: systemClock });
             }
             if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE) {
-              return handleAuthorization({ request: servedRequest, env, options, resource });
+              return handleAuthorization({ request: servedRequest, env, options, resource, clock: systemClock });
             }
             return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
           },
@@ -204,6 +206,7 @@ async function serveRequest({
     helpers: getOAuthApi(options, env),
     grants: kvGrantStore({ namespace: env.OAUTH_KV }),
     serve: (guarded) => application.fetch(guarded, env, executionContext),
+    clock: systemClock,
   });
 }
 

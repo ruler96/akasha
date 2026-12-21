@@ -1,4 +1,4 @@
-import { AgentRole, createSourceVectorCache, JevLanguage, MediaType, Sensitivity, type SqlDatabase, Tool } from '@akasha/core';
+import { AgentRole, createSourceVectorCache, JevLanguage, MediaType, Sensitivity, systemClock, type SqlDatabase, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
@@ -26,6 +26,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: { 
     vectorCache: createSourceVectorCache(),
     scheduleSourceVectors: () => Promise.resolve(),
     random,
+    clock: systemClock,
   };
 }
 

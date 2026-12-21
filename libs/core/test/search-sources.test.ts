@@ -18,6 +18,7 @@ import {
   type SearchOutcome,
   type SqlDatabase,
   type SqlStatement,
+  systemClock,
 } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
 import {
@@ -276,6 +277,7 @@ describe('source vectors', () => {
     const embedder = keywordEmbedder({ calls: [] });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -292,6 +294,7 @@ describe('source vectors', () => {
     const embedder = keywordEmbedder({ calls: [] });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
       embedder,
@@ -309,6 +312,7 @@ describe('source vectors', () => {
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     await database.transaction(forgetSourceStatements({ sourceId: 'source-alpha' }));
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -325,6 +329,7 @@ describe('source vectors', () => {
     const cache = createSourceVectorCache();
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -335,6 +340,7 @@ describe('source vectors', () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -351,6 +357,7 @@ describe('source vectors', () => {
     const cache = createSourceVectorCache();
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -360,6 +367,7 @@ describe('source vectors', () => {
     });
     await database.transaction(forgetSourceStatements({ sourceId: 'source-alpha' }));
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -377,8 +385,24 @@ describe('source vectors', () => {
     const cache = createSourceVectorCache();
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const scope = scopeOf({ role: AgentRole.Owner });
-    await vectorSourceIds({ database: database as SqlDatabase, scope, embedder, query: 'Alpha plan?', limit: 5, cache });
-    await vectorSourceIds({ database: database as SqlDatabase, scope, embedder, query: 'alpha   PLAN', limit: 5, cache });
+    await vectorSourceIds({
+      clock: systemClock,
+      database: database as SqlDatabase,
+      scope,
+      embedder,
+      query: 'Alpha plan?',
+      limit: 5,
+      cache,
+    });
+    await vectorSourceIds({
+      clock: systemClock,
+      database: database as SqlDatabase,
+      scope,
+      embedder,
+      query: 'alpha   PLAN',
+      limit: 5,
+      cache,
+    });
     expect(calls.filter((texts) => texts.length === 1 && texts[0] === 'Alpha plan?')).toHaveLength(1);
     expect(calls.filter((texts) => texts.length === 1 && texts[0] === 'alpha   PLAN')).toHaveLength(0);
   });
@@ -391,7 +415,8 @@ describe('source vectors', () => {
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     calls.splice(0);
     const scope = scopeOf({ role: AgentRole.Owner });
-    const ask = (query: string) => vectorSourceIds({ database: database as SqlDatabase, scope, embedder, query, limit: 5, cache });
+    const ask = (query: string) =>
+      vectorSourceIds({ clock: systemClock, database: database as SqlDatabase, scope, embedder, query, limit: 5, cache });
     await ask('first question');
     await ask('second question');
     await ask('first question');
@@ -409,6 +434,7 @@ describe('source vectors', () => {
     const embedder = keywordEmbedder({ calls: [] });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder,
@@ -425,6 +451,7 @@ describe('source vectors', () => {
     const embedder = keywordEmbedder({ calls: [] });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     const outcome = await hybridSearchSources({
+      clock: systemClock,
       database: database as SqlDatabase,
       terms: ['vendor'],
       vectorQuery: 'alpha',
@@ -477,6 +504,7 @@ describe('source vector leg under failure and scale', () => {
 
   function hybridSearch({ embedder, vectorBudgetMilliseconds }: { embedder: Embedder; vectorBudgetMilliseconds?: number }) {
     return hybridSearchSources({
+      clock: systemClock,
       database: database as SqlDatabase,
       terms: ['vendor'],
       vectorQuery: 'alpha',
@@ -532,6 +560,7 @@ describe('source vector leg under failure and scale', () => {
       transaction: (statements) => database.transaction(statements),
     };
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: measured,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder: keywordEmbedder(),
@@ -549,6 +578,7 @@ describe('source vector leg under failure and scale', () => {
     await insertChunks({ sourceId: 'source-secret', vector: encodeVector({ vector: [1, 0] }), count: VECTOR_SCAN_PAGE_ROWS + 1 });
     await insertChunks({ sourceId: 'source-career', vector: encodeVector({ vector: [0, 1] }), count: VECTOR_SCAN_PAGE_ROWS + 1 });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
       embedder: keywordEmbedder(),
@@ -617,10 +647,26 @@ describe('source vector cache, search timings and budgets', () => {
     const cache = createSourceVectorCache();
     const recorder = recordingDatabase({ real: database as SqlDatabase });
     const scope = scopeOf({ role: AgentRole.Owner });
-    await vectorSourceIds({ database: recorder.database, scope, embedder: keywordEmbedder(), query: 'alpha', limit: 5, cache });
+    await vectorSourceIds({
+      clock: systemClock,
+      database: recorder.database,
+      scope,
+      embedder: keywordEmbedder(),
+      query: 'alpha',
+      limit: 5,
+      cache,
+    });
     expect(recorder.statements.some((sql) => readsVectors({ sql }))).toBe(true);
     recorder.statements.splice(0);
-    const ids = await vectorSourceIds({ database: recorder.database, scope, embedder: keywordEmbedder(), query: 'beta', limit: 5, cache });
+    const ids = await vectorSourceIds({
+      clock: systemClock,
+      database: recorder.database,
+      scope,
+      embedder: keywordEmbedder(),
+      query: 'beta',
+      limit: 5,
+      cache,
+    });
     expect(recorder.statements.filter((sql) => readsVectors({ sql }))).toEqual([]);
     expect(ids[0]).toBe('source-beta');
   });
@@ -631,6 +677,7 @@ describe('source vector cache, search timings and budgets', () => {
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
     const cache = createSourceVectorCache();
     await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder: keywordEmbedder(),
@@ -639,6 +686,7 @@ describe('source vector cache, search timings and budgets', () => {
       cache,
     });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
       embedder: keywordEmbedder(),
@@ -656,6 +704,7 @@ describe('source vector cache, search timings and budgets', () => {
     const recorder = recordingDatabase({ real: database as SqlDatabase });
     const ask = () =>
       vectorSourceIds({
+        clock: systemClock,
         database: recorder.database,
         scope: scopeOf({ role: AgentRole.Owner }),
         embedder: keywordEmbedder(),
@@ -674,6 +723,7 @@ describe('source vector cache, search timings and budgets', () => {
     await seedSource({ sourceId: 'source-lexical', title: 'contract', text: 'the vendor renewal was signed' });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
     const outcome = await hybridSearchSources({
+      clock: systemClock,
       database: database as SqlDatabase,
       terms: ['vendor'],
       vectorQuery: 'alpha',
@@ -692,6 +742,7 @@ describe('source vector cache, search timings and budgets', () => {
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
     const cache = createSourceVectorCache();
     await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder: keywordEmbedder(),
@@ -703,6 +754,7 @@ describe('source vector cache, search timings and budgets', () => {
     await seedSource({ sourceId: 'source-replacement', title: 'alpha replacement', text: 'alpha again' });
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
     const ids = await vectorSourceIds({
+      clock: systemClock,
       database: database as SqlDatabase,
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder: keywordEmbedder(),
@@ -721,6 +773,7 @@ describe('source vector cache, search timings and budgets', () => {
     const cache = createSourceVectorCache();
     const ask = () =>
       vectorSourceIds({
+        clock: systemClock,
         database: database as SqlDatabase,
         scope: scopeOf({ role: AgentRole.Owner }),
         embedder: keywordEmbedder(),
