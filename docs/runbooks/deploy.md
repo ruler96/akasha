@@ -39,6 +39,7 @@ Routine deploys of the akasha Worker to production, and the invites that let peo
    ```
 
    Expected: the first prints `200`; the second answers `401` with a `WWW-Authenticate` header.
+   A live Durable Object can keep serving the previous version's code for a few minutes after a deploy, until it is evicted. So a check of a new field (a new key in a tool result) can show the old shape right after the deploy: repeat the check until the field appears, and only then call the deploy verified. Do not roll back on an old shape that is still within those minutes.
    If it fails: any other answer means the new version is bad; go to step 7 at once, then read `wrangler tail --env production`.
 
 7. **Roll back when a check fails.** Run `wrangler rollback <version id> --env production` with the id from step 3, then repeat step 6.
