@@ -3,7 +3,7 @@
 **Status:** Building
 **Tier:** 🔴 (touches owner isolation, box visibility and storage)
 **Owner approval:** approved 2026-12-21 (delegated to track-s by team-lead)
-**ADRs:** [0032](../../adr/0032-session-handoffs-are-box-scoped-rows-in-the-owner-object.md)
+**ADRs:** [0033](../../adr/0033-session-handoffs-are-box-scoped-rows-in-the-owner-object.md)
 **Not changing:** sources, facts, the enrichment queue, search ranking, the box model and the passkey approval flow.
 
 ## Problem
@@ -51,4 +51,4 @@ The owner starts a task in one AI (for example Claude Code) and wants to continu
 
 ## Open questions
 
-None for the owner. Decided in ADR 0032: sensitivity must equal the box's sensitivity (no divergence, no hold); any visible connection may resume and close; pickup history keeps the newest 20.
+None for the owner. Decided in ADR 0033: sensitivity must equal the box's sensitivity (no divergence, no hold); any visible connection may resume and close; pickup history keeps the newest 20.

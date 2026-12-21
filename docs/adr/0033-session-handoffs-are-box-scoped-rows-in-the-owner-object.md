@@ -1,4 +1,4 @@
-# 0032. Session handoffs are box-scoped rows in the owner's object, read through the same visibility as sources
+# 0033. Session handoffs are box-scoped rows in the owner's object, read through the same visibility as sources
 
 - Status: Accepted
 - Date: 2026-12-21

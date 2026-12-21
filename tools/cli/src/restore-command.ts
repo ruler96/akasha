@@ -10,6 +10,7 @@ import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
+import type { SessionLock } from './session-lock';
 
 export type RestorePreparation = { records: number; batches: RestoreRecord[][]; files: MediaFile[]; missingMedia: string[] };
 
@@ -95,6 +96,7 @@ export async function runRestore({
   statePath,
   limits,
   progress,
+  lock,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -104,9 +106,10 @@ export async function runRestore({
   statePath: string;
   limits?: MediaLimits;
   progress: ProgressReporter;
+  lock: SessionLock;
 }): Promise<RestoreReport> {
   const pendingFiles = preparation.files.filter((file) => !state.uploadedMedia.includes(file.sha256));
-  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress });
+  const uploaded = await uploadFiles({ session, fetcher, files: pendingFiles, state, statePath, limits, progress, lock });
   const { restored } = await preparation.batches.reduce<Promise<{ state: ImportState; restored: number }>>(
     async (previous, batch, index) => {
       const current = await previous;
@@ -120,7 +123,7 @@ export async function runRestore({
         answer: restoreAnswerSchema,
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };
-      await saveState({ path: statePath, state: next });
+      await saveState({ lock, path: statePath, state: next });
       progress.update({
         phase: RESTORE_PHASE,
         unit: ProgressUnit.Batches,

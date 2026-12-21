@@ -5,9 +5,9 @@
 **Seam:** `libs/core/src/schema-migrations.ts` (append), `libs/core/src/tool.ts`, `apps/server/src/write-tools.ts` and `read-tools.ts` pattern, `apps/server/src/harness-tools.ts` (brief), `libs/core/src/export-records.ts` and `restore-records.ts`.
 **Assumptions (decided, owner can override):**
 
-- Sensitivity equals the box sensitivity; a mismatch is rejected (ADR 0032 decision 2).
-- Any visible connection may resume and close (ADR 0032 decision 5).
-- Pickup history keeps the newest 20 per handoff (ADR 0032 decision 6).
+- Sensitivity equals the box sensitivity; a mismatch is rejected (ADR 0033 decision 2).
+- Any visible connection may resume and close (ADR 0033 decision 5).
+- Pickup history keeps the newest 20 per handoff (ADR 0033 decision 6).
 
 ## File map
 
