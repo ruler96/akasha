@@ -29,11 +29,13 @@ export class TransientVerificationError extends Error {}
 
 export class RejectedVerificationError extends Error {}
 
+export class KeyRejectedVerificationError extends RejectedVerificationError {}
+
 function failureOfStatus({ status, detail }: { status: number; detail: string | null }): Error {
   const isTransient = JEV_TRANSIENT_STATUS_CODES.includes(status) || status >= SERVER_ERROR_STATUS_MINIMUM;
   if (isTransient) return new TransientVerificationError(`${VERIFIER_STATUS_UNAVAILABLE_MESSAGE} ${status}`);
   const isKeyRejected = JEV_KEY_REJECTED_STATUS_CODES.includes(status);
-  if (isKeyRejected) return new RejectedVerificationError(`${VERIFIER_KEY_REJECTED_MESSAGE} ${status}`);
+  if (isKeyRejected) return new KeyRejectedVerificationError(`${VERIFIER_KEY_REJECTED_MESSAGE} ${status}`);
   const refusal = `${VERIFIER_STATUS_REFUSED_MESSAGE} ${status}`;
   return new RejectedVerificationError(detail === null ? refusal : `${refusal}: ${detail}`);
 }
