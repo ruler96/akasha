@@ -1,0 +1,42 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { FAKE_JEV_ANSWERS } from '../../../apps/server/test/typesafe-fake';
+
+const LOOPBACK_HOST = '127.0.0.1';
+const JEV_PATH = '/v1/systemone';
+const STATUS_OK = 200;
+const FAKE_INPUT_TOKENS = 100;
+
+export type JevStubRequest = { authorization: string | undefined; body: string };
+
+export type JevStub = { url: string; requests: JevStubRequest[]; stop: () => Promise<void> };
+
+async function bodyOf({ request }: { request: IncomingMessage }): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function listen({ server }: { server: Server }): Promise<number> {
+  return new Promise((resolve) => {
+    server.listen(0, LOOPBACK_HOST, () => {
+      const address = server.address();
+      resolve(typeof address === 'object' && address !== null ? address.port : 0);
+    });
+  });
+}
+
+export async function startJevStub(): Promise<JevStub> {
+  const requests: JevStubRequest[] = [];
+  const server = createServer(async (request, response) => {
+    const body = await bodyOf({ request });
+    requests.push({ authorization: request.headers.authorization, body });
+    response.writeHead(STATUS_OK, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ answers: FAKE_JEV_ANSWERS, usage: { input_tokens: FAKE_INPUT_TOKENS, output_tokens: 0 } }));
+  });
+  const port = await listen({ server });
+  return {
+    url: `http://${LOOPBACK_HOST}:${port}${JEV_PATH}`,
+    requests,
+    stop: () => new Promise((resolve) => server.close(() => resolve())),
+  };
+}

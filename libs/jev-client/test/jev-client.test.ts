@@ -1,5 +1,8 @@
 import {
   buildJevBody,
+  Domain,
+  domainQuestionId,
+  Sensitivity,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   JEV_RESPONSE_MAX_BYTES,
   JevLanguage,
@@ -35,6 +38,16 @@ describe('runJev with an injected transport', () => {
     expect(calls[0]?.init.method).toBe('POST');
     expect((calls[0]?.init.headers as Record<string, string>).Authorization).toBe('Bearer ts-test');
     expect(JSON.parse(String(calls[0]?.init.body))).toEqual(JSON.parse(JSON.stringify(body)));
+  });
+
+  it('calls the fetch without the transport as its receiver, as the native fetch requires', async () => {
+    const receivers: unknown[] = [];
+    const fetcher = function recordingFetch(this: unknown): Promise<Response> {
+      receivers.push(this);
+      return Promise.resolve(new Response(JEV_RESPONSE, { status: 200 }));
+    } as typeof fetch;
+    await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } });
+    expect(receivers).toEqual([undefined]);
   });
 
   it('bounds the request with a timeout signal', async () => {
@@ -91,13 +104,28 @@ describe('runJev with an injected transport', () => {
 
 describe('typeSafeTransportOf', () => {
   it('points at TypeSafe System One unless a url is given', () => {
-    expect(typeSafeTransportOf({ fetcher: fetch }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+    expect(typeSafeTransportOf({ url: undefined }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+  });
+
+  it('points at the given url, for the e2e harness stub', () => {
+    expect(typeSafeTransportOf({ url: TEST_URL }).url).toBe(TEST_URL);
   });
 });
 
 describe('decisionWithRefusalRetry', () => {
-  const ANSWERS = Object.fromEntries(Object.values(JevQuestion).map((question) => [question, { type: 'noul', noul: 0.1 }]));
-  const ANSWER_BODY = JSON.stringify({ answers: ANSWERS, usage: { input_tokens: 10, output_tokens: 1 } });
+  const ANSWER_BODY = JSON.stringify({
+    answers: {
+      ...Object.fromEntries(Object.values(Domain).map((domain) => [domainQuestionId({ domain }), { type: 'noul', noul: 0.1 }])),
+      [JevQuestion.Sensitivity]: {
+        type: 'choice',
+        choice: Sensitivity.Personal,
+        probabilities: { public: 0.1, personal: 0.9, intimate: 0, secret: 0 },
+      },
+      [JevQuestion.Injection]: { type: 'noul', noul: 0.1 },
+      [JevQuestion.Commitment]: { type: 'noul', noul: 0.1 },
+    },
+    usage: { input_tokens: 100, output_tokens: 0 },
+  });
 
   it('retries a refused request once with a shorter text', async () => {
     const sent: string[] = [];
@@ -121,7 +149,12 @@ describe('decisionWithRefusalRetry', () => {
       return new Response('invalid key', { status: 401 });
     };
     await expect(
-      decisionWithRefusalRetry({ text: 'text', key: 'k', language: JevLanguage.English, transport: { url: TEST_URL, fetcher: refusedKey } }),
+      decisionWithRefusalRetry({
+        text: 'text',
+        key: 'k',
+        language: JevLanguage.English,
+        transport: { url: TEST_URL, fetcher: refusedKey },
+      }),
     ).rejects.toBeInstanceOf(TypeSafeStatusError);
     expect(calls).toBe(1);
   });
