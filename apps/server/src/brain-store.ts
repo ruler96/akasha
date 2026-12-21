@@ -22,6 +22,7 @@ import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-ext
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
+import { cappedResponseOf } from './brain-response';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
@@ -197,7 +198,6 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         }),
       { route: RESOURCE_ROUTE },
     );
-    const response = await handler.fetch(request);
-    return new Response(await response.arrayBuffer(), response);
+    return cappedResponseOf({ response: await handler.fetch(request) });
   }
 }

@@ -20,6 +20,8 @@ const ONLY_FLAG = '--only';
 const TEXT_LAYER_FIXTURE = 'text-layer.pdf';
 const MIXED_FIXTURE = 'mixed.pdf';
 const TEXT_LAYER_MIN_PARTS = 50;
+const MIXED_SCANNED_PAGE_COUNT = 4;
+const PNG_MIME = 'image/png';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
 const MANIFEST_FILE_NAME = 'manifest.json';
@@ -520,6 +522,10 @@ async function main(): Promise<void> {
     const textLayer = reports.find((report) => report.file === TEXT_LAYER_FIXTURE);
     const isTextLayerSplit = textLayer !== undefined && textLayer.parts >= TEXT_LAYER_MIN_PARTS && textLayer.partSearchVerified;
     if (textLayer !== undefined && !isTextLayerSplit) throw new Error(`${TEXT_LAYER_FIXTURE} did not split into searchable parts`);
+    const mixed = reports.find((report) => report.file === MIXED_FIXTURE);
+    const isMixedScannedPagesKept =
+      mixed !== undefined && mixed.renditionMimes[PNG_MIME] === MIXED_SCANNED_PAGE_COUNT && mixed.searchVerified;
+    if (mixed !== undefined && !isMixedScannedPagesKept) throw new Error(`${MIXED_FIXTURE} lost its scanned pages from search`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });
