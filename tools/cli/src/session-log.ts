@@ -83,13 +83,20 @@ export function reportingFailures({ log, report }: { log: SessionLog; report: (m
   };
 }
 
+function processSessionLogOf(): SessionLog {
+  return createSessionLog({
+    path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
+    pid: process.pid,
+    command: process.argv.slice(2, 3).join(''),
+  });
+}
+
 export function createProcessSessionLog(): SessionLog {
   return reportingFailures({
-    log: createSessionLog({
-      path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
-      pid: process.pid,
-      command: process.argv.slice(2, 3).join(''),
-    }),
+    log: {
+      append: async (facts) => processSessionLogOf().append(facts),
+      tail: async (target) => processSessionLogOf().tail(target),
+    },
     report: (message) => process.stderr.write(`${message}\n`),
   });
 }
