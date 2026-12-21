@@ -1,6 +1,7 @@
+import { freePortsOf } from '@akasha/free-port';
 import { fileURLToPath } from 'node:url';
 
-export const SERVER_PORT = 8789;
+export const [SERVER_PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
 export const SERVER_ORIGIN = `http://localhost:${SERVER_PORT}`;
 export const SERVER_READY_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const POLL_INTERVAL_MILLISECONDS = 250;
