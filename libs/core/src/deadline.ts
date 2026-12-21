@@ -12,8 +12,9 @@ export function withDeadline<Value>({
   budgetMilliseconds: number;
   pause: Pause;
 }): Promise<Value> {
-  const expiry = pause({ milliseconds: budgetMilliseconds }).then(() => {
+  const cancellation = new AbortController();
+  const expiry = pause({ milliseconds: budgetMilliseconds, signal: cancellation.signal }).then(() => {
     throw new DeadlineExceededError(DEADLINE_EXCEEDED_MESSAGE);
   });
-  return Promise.race([work, expiry]);
+  return Promise.race([work, expiry]).finally(() => cancellation.abort());
 }
