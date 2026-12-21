@@ -24,12 +24,14 @@ import {
   type SourceVectorCache,
   type Embedder,
 } from '@akasha/core';
+import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
+import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -81,7 +83,9 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
-    await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
+    await createDurableDatabase({ storage: this.ctx.storage }).run(
+      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: nowInstant() }),
+    );
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
@@ -100,10 +104,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
+    const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       extractor,
-      readMedia: readMediaOf({ bucket: this.env.MEDIA, ownerId }),
+      readMedia: readMediaOf({ blobs }),
       verify,
       preparation:
         port === null
@@ -111,8 +116,8 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           : {
               port,
               ownerId,
-              readRange: readMediaRangeOf({ bucket: this.env.MEDIA, ownerId }),
-              writeMedia: writeMediaOf({ bucket: this.env.MEDIA, ownerId }),
+              readRange: readMediaRangeOf({ blobs }),
+              writeMedia: writeMediaOf({ blobs }),
             },
     });
   }
@@ -177,7 +182,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+            jevVerifier: typeSafeJevVerifier({ key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }) }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,

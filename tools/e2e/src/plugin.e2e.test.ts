@@ -42,7 +42,7 @@ describe('the Claude Code plugin files', () => {
   });
 
   it('gives every skill a frontmatter with its name and description', async () => {
-    const names = ['akasha-recall', 'akasha-remember', 'akasha-review'];
+    const names = ['akasha-recall', 'akasha-remember', 'akasha-review', 'akasha-handoff'];
     const skills = await Promise.all(names.map((name) => readFile(join(PLUGIN_DIRECTORY, SKILLS_DIRECTORY, name, SKILL_FILE), 'utf8')));
     expect(skills.map((skill) => FRONTMATTER_PATTERN.exec(skill)?.[1])).toEqual(names);
   });

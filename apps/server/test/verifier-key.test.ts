@@ -9,5 +9,10 @@ describe('verifierKeyOf', () => {
   it('returns null when the key is missing or empty, so nothing is sent to the verifier', () => {
     expect(verifierKeyOf({ value: undefined })).toBeNull();
     expect(verifierKeyOf({ value: '' })).toBeNull();
+    expect(verifierKeyOf({ value: '   ' })).toBeNull();
+  });
+
+  it('trims the surrounding whitespace of a key', () => {
+    expect(verifierKeyOf({ value: '  test-key\n' })).toBe('test-key');
   });
 });

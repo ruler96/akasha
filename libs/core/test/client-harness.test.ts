@@ -7,7 +7,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const DOCUMENT = 'docs/connect-your-ai.md';
 const MARKETPLACE = '.claude-plugin/marketplace.json';
 const PLUGIN_ROOT = 'plugins/claude-code';
-const SKILL_NAMES = ['akasha-recall', 'akasha-remember', 'akasha-review'];
+const SKILL_NAMES = ['akasha-recall', 'akasha-remember', 'akasha-review', 'akasha-handoff'];
 const PROTOCOL_HEADING = '## Memory protocol block';
 const FENCE = '```';
 const SECRET_ACCESS_PATTERN = /curl|wget|authorization|bearer|token=|\.env|keychain/i;

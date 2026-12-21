@@ -85,12 +85,13 @@ export const MEDIA_VISION_TRUNCATED_MESSAGE = 'Vision answer was cut at the comp
 export const MEDIA_VISION_THINKING_ENABLED = false;
 export const MEDIA_BASE64_CHUNK_BYTES = 8192;
 export const MEDIA_DATA_URL_PREFIX = 'data:';
-export const MEDIA_ERROR_REASON_MAX_LENGTH = 200;
+export const MEDIA_ERROR_REASON_MAX_LENGTH = 320;
 export const MEDIA_QUOTA_EXHAUSTED_PATTERN = /4006|daily.*allocation|used up your daily/i;
 // NB ADR 0027: a provider's internal error is transient, so it is retried with backoff and keeps its provider code as the reason.
 export const MEDIA_TRANSIENT_ERROR_PATTERN =
   /rate limit|quota|neuron|429|\b8005\b|internal server error|timed? ?out|overload|capacity|unavailable/i;
 export const MEDIA_MISSING_OBJECT_REASON = 'Media object is missing from storage';
+export const MEDIA_WRITE_FAILED_MESSAGE = 'Media object could not be written';
 export const MEDIA_OWNER_ID_KEY = 'mediaOwnerId';
 export const MEDIA_NOT_UPLOADED_REASON = 'Media is not uploaded';
 export const MEDIA_SOURCE_NOT_FOUND_REASON = 'No live source has this external reference';
@@ -174,3 +175,11 @@ export const MEDIA_DUPLICATE_PARTS_REASON = 'duplicate parts skipped';
 export const MEDIA_SPLIT_WINDOW_EMPTY_REASON = 'Text window holds no whole part';
 export const MEDIA_VERIFIER_NOT_CONFIGURED_REASON = 'Jev verification is not configured: TYPESAFE_API_KEY is missing';
 export const MEDIA_SPLIT_COUNT_MISSING_REASON = 'Text parts are written before they are counted';
+export const HANDOFF_ITEMS_MAX_COUNT = 20;
+export const HANDOFF_TEXT_MAX_LENGTH = 10_000;
+export const HANDOFF_ITEM_MAX_LENGTH = 1_000;
+export const HANDOFF_SOURCE_IDS_MAX_COUNT = 20;
+export const HANDOFF_PICKUP_HISTORY_LIMIT = 20;
+export const HANDOFF_NO_CURSOR = Number.MAX_SAFE_INTEGER;
+export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
+export const HANDOFF_INSERT_MISSING_MESSAGE = 'Handoff insert returned no row';
