@@ -17,6 +17,7 @@ import { authenticationResponseSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
+import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
@@ -199,7 +200,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
 async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
   const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, env });
   if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
-  if (await isRateLimited({ limiter: env.AUTHORIZE_LIMITER, request })) {
+  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }), request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   return null;

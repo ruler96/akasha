@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BindingName, ConfigKey, ConfigurationError, publicOriginOf, requiredBindingOf, requiredConfigOf } from '../src/config';
+import {
+  BindingName,
+  ConfigKey,
+  ConfigurationError,
+  presentConfigOf,
+  publicOriginOf,
+  requiredBindingOf,
+  requiredConfigOf,
+} from '../src/config';
 
 describe('requiredConfigOf', () => {
   it('returns a configured value', () => {
@@ -10,8 +18,24 @@ describe('requiredConfigOf', () => {
     expect(() => requiredConfigOf({ key: ConfigKey.PublicOrigin, value: undefined })).toThrow(ConfigurationError);
   });
 
+  it('throws a typed configuration error for an empty value', () => {
+    expect(() => requiredConfigOf({ key: ConfigKey.PublicOrigin, value: '' })).toThrow(ConfigurationError);
+  });
+});
+
+describe('presentConfigOf', () => {
+  it('returns a configured value', () => {
+    expect(presentConfigOf({ key: ConfigKey.TrustedRedirectUris, value: 'https://app.example/callback' })).toBe(
+      'https://app.example/callback',
+    );
+  });
+
   it('keeps an empty value as configured, so an empty allowlist is valid', () => {
-    expect(requiredConfigOf({ key: ConfigKey.TrustedRedirectUris, value: '' })).toBe('');
+    expect(presentConfigOf({ key: ConfigKey.TrustedRedirectUris, value: '' })).toBe('');
+  });
+
+  it('throws a typed configuration error for a missing value', () => {
+    expect(() => presentConfigOf({ key: ConfigKey.TrustedRedirectUris, value: undefined })).toThrow(ConfigurationError);
   });
 });
 
