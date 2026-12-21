@@ -8,7 +8,8 @@ import { mediaKeyOf } from '../src/media-key';
 
 const OWNER_ID = 'owner-blob-a';
 const READ_OWNER_ID = 'owner-blob-read';
-const DEDUPE_OWNER_ID = 'owner-blob-dedupe';
+const ORPHAN_OWNER_ID = 'owner-blob-orphan';
+const CONCURRENT_OWNER_ID = 'owner-blob-concurrent';
 const ERASE_OWNER_ID = 'owner-blob-erase';
 const OTHER_ERASE_OWNER_ID = 'owner-blob-other-erase';
 const BYTES = new TextEncoder().encode('blob bytes');
@@ -59,116 +60,50 @@ describe('r2MediaBlobStore', () => {
 });
 
 describe('storeMediaBlob', () => {
-  function fakeBlobsOf({ outcome, exists, deleted }: { outcome: MediaBlobOutcomeKind; exists: boolean; deleted: string[] }) {
-    return {
-      exists: vi.fn<MediaBlobStore['exists']>(async () => exists),
-      write: vi.fn<MediaBlobStore['write']>(async () =>
-        outcome === MediaBlobOutcomeKind.Stored ? { kind: MediaBlobOutcomeKind.Stored, size: BYTES.byteLength } : { kind: outcome },
-      ),
-      delete: vi.fn<MediaBlobStore['delete']>(async ({ sha256 }) => {
-        deleted.push(sha256);
+  it('leaves the blob in place when its registration fails', async () => {
+    const blobs = storeOf({ ownerId: ORPHAN_OWNER_ID });
+    await expect(
+      storeMediaBlob({
+        blobs,
+        sha256: SHA256,
+        mime: MIME,
+        body: BYTES.buffer,
+        register: async () => {
+          throw new Error('register failed');
+        },
       }),
-    };
-  }
+    ).rejects.toThrow('register failed');
+    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: ORPHAN_OWNER_ID, sha256: SHA256 }))).not.toBeNull();
+  });
 
-  it('registers the stored blob and keeps it', async () => {
-    const deleted: string[] = [];
-    const register = vi.fn(async () => undefined);
-    const outcome = await storeMediaBlob({
-      blobs: fakeBlobsOf({ outcome: MediaBlobOutcomeKind.Stored, exists: false, deleted }),
+  it('lets a concurrent registration of the same sha succeed after another registration failed', async () => {
+    const blobs = storeOf({ ownerId: CONCURRENT_OWNER_ID });
+    const failing = storeMediaBlob({
+      blobs,
       sha256: SHA256,
       mime: MIME,
       body: BYTES.buffer,
-      register,
-      isRegistered: async () => false,
+      register: async () => {
+        throw new Error('register failed');
+      },
     });
-    expect(outcome).toEqual({ kind: MediaBlobOutcomeKind.Stored, size: BYTES.byteLength });
-    expect(register).toHaveBeenCalledOnce();
-    expect(deleted).toEqual([]);
-  });
-
-  it('deletes a blob this request created when its registration fails and nothing references it', async () => {
-    const deleted: string[] = [];
-    await expect(
-      storeMediaBlob({
-        blobs: fakeBlobsOf({ outcome: MediaBlobOutcomeKind.Stored, exists: false, deleted }),
-        sha256: SHA256,
-        mime: MIME,
-        body: BYTES.buffer,
-        register: async () => {
-          throw new Error('register failed');
-        },
-        isRegistered: async () => false,
-      }),
-    ).rejects.toThrow('register failed');
-    expect(deleted).toEqual([SHA256]);
-  });
-
-  it('keeps a blob another registration already references when a later registration fails', async () => {
-    const deleted: string[] = [];
-    await expect(
-      storeMediaBlob({
-        blobs: fakeBlobsOf({ outcome: MediaBlobOutcomeKind.Stored, exists: false, deleted }),
-        sha256: SHA256,
-        mime: MIME,
-        body: BYTES.buffer,
-        register: async () => {
-          throw new Error('register failed');
-        },
-        isRegistered: async () => true,
-      }),
-    ).rejects.toThrow('register failed');
-    expect(deleted).toEqual([]);
-  });
-
-  it('keeps a blob that existed before this request when its registration fails', async () => {
-    const deleted: string[] = [];
-    await expect(
-      storeMediaBlob({
-        blobs: fakeBlobsOf({ outcome: MediaBlobOutcomeKind.Stored, exists: true, deleted }),
-        sha256: SHA256,
-        mime: MIME,
-        body: BYTES.buffer,
-        register: async () => {
-          throw new Error('register failed');
-        },
-        isRegistered: async () => false,
-      }),
-    ).rejects.toThrow('register failed');
-    expect(deleted).toEqual([]);
+    const succeeding = storeMediaBlob({ blobs, sha256: SHA256, mime: MIME, body: BYTES.buffer, register: async () => undefined });
+    await expect(failing).rejects.toThrow('register failed');
+    expect(await succeeding).toEqual({ kind: MediaBlobOutcomeKind.Stored, size: BYTES.byteLength });
+    const stored = await blobs.read({ sha256: SHA256 });
+    expect(stored === null ? null : new Uint8Array(stored)).toEqual(BYTES);
   });
 
   it('does not register when the write does not store', async () => {
-    const deleted: string[] = [];
     const register = vi.fn(async () => undefined);
     const outcome = await storeMediaBlob({
-      blobs: fakeBlobsOf({ outcome: MediaBlobOutcomeKind.Mismatch, exists: false, deleted }),
+      blobs: { write: vi.fn<MediaBlobStore['write']>(async () => ({ kind: MediaBlobOutcomeKind.Mismatch })) },
       sha256: SHA256,
       mime: MIME,
       body: BYTES.buffer,
       register,
-      isRegistered: async () => false,
     });
     expect(outcome).toEqual({ kind: MediaBlobOutcomeKind.Mismatch });
     expect(register).not.toHaveBeenCalled();
-  });
-
-  it('keeps an earlier registered blob readable after a dedupe write fails to register', async () => {
-    const earlier = storeOf({ ownerId: DEDUPE_OWNER_ID });
-    await earlier.write({ sha256: SHA256, mime: MIME, body: BYTES.buffer });
-    await expect(
-      storeMediaBlob({
-        blobs: earlier,
-        sha256: SHA256,
-        mime: MIME,
-        body: BYTES.buffer,
-        register: async () => {
-          throw new Error('register failed');
-        },
-        isRegistered: async () => true,
-      }),
-    ).rejects.toThrow('register failed');
-    const stored = await earlier.read({ sha256: SHA256 });
-    expect(stored === null ? null : new Uint8Array(stored)).toEqual(BYTES);
   });
 });
