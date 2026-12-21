@@ -90,7 +90,14 @@ async function renditionsOfOriginal({
 }): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
   const directory = await mkdtemp(join(tmpdir(), RENDITION_DIRECTORY_PREFIX));
   try {
-    const produced = await preparer({ inputPath: filePathOf({ file }), mime: file.mime, size: file.size, label: file.sha256, directory });
+    const produced = await preparer({
+      inputPath: filePathOf({ file }),
+      mime: file.mime,
+      size: file.size,
+      label: file.sha256,
+      directory,
+      extractText: false,
+    });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
     const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
