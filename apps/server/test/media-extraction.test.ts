@@ -33,6 +33,8 @@ import {
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
   MEDIA_UNRECOGNIZED_CONTENT_REASON,
+  MEDIA_UNSUPPORTED_TYPE_REASON,
+  AttachmentOutcome,
   MediaJobStatus,
   Divergence,
   type JevDecision,
@@ -1343,6 +1345,55 @@ describe('dense images are read in bands', () => {
       attempts: 1,
       lastError: MEDIA_VISION_TRUNCATED_MESSAGE,
     });
+  });
+});
+
+describe('intake answers for media with no text to index', () => {
+  it('attach_media refuses a media whose type is not supported, names its mime, and links nothing', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    await importWithMedia({ token, externalReference: 'attach-unsupported', media: [] });
+    const response = await callTool({
+      token,
+      name: Tool.AttachMedia,
+      args: { attachments: [{ externalReference: 'attach-unsupported', sha256s: [sha] }] },
+    });
+    const [result] = (toolContent(response) as { results: { outcome: string; reason: string | null }[] }).results;
+    expect(result).toMatchObject({
+      outcome: AttachmentOutcome.Error,
+      reason: `not supported: application/x-akasha-unknown, ${MEDIA_UNSUPPORTED_TYPE_REASON}`,
+    });
+    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE sha256 = ?', params: [sha] })).toEqual([
+      { count: 0 },
+    ]);
+  });
+
+  it('import_sources refuses an item whose media type is not supported, and creates no source', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const response = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: { items: [importItem({ externalReference: 'import-unsupported', title: 'Nota', text: 'Nota com anexo', media: [sha] })] },
+    });
+    const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; reason: string | null }[] }).results;
+    expect(result).toMatchObject({
+      outcome: ImportOutcome.Error,
+      sourceId: null,
+      reason: `not supported: application/x-akasha-unknown, ${MEDIA_UNSUPPORTED_TYPE_REASON}`,
+    });
+    expect(
+      await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?', params: ['import-unsupported'] }),
+    ).toEqual([{ count: 0 }]);
+  });
+
+  it('fails a job whose extraction yields only whitespace with the no-text reason, and never marks it done', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('x') });
+    const sourceId = await importWithMedia({ token, externalReference: 'whitespace-text', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: fixedExtractor({ outcome: { outcome: ExtractionOutcome.Text, text: ' \n\t ' } }) });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, lastError: MEDIA_MISSING_TEXT_REASON });
   });
 });
 
