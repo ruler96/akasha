@@ -4,8 +4,6 @@ import {
   auditStatement,
   decisionOf,
   AuditedTable,
-  VERIFIER_MAX_PAID_CALLS,
-  verifiedWithRetry,
   DATABASE_FALSE,
   intakeStatements,
   restrictedBoxFloorDivergence,
@@ -133,16 +131,7 @@ export async function ingestSource({
   const contentHash = contentHashOf({ text });
   const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
   if (duplicate !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicate.id };
-  const decision = shouldVerify
-    ? decisionOf({
-        verdict: await verifiedWithRetry({
-          verifier: context.jevVerifier,
-          text,
-          language: context.jevLanguage,
-          maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
-        }),
-      })
-    : null;
+  const decision = shouldVerify ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.jevLanguage }) }) : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
