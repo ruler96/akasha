@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { Sensitivity } from '../src/contract';
 import type { JevDecision } from '../src/jev';
-import { decisionOf, failureKindOfError, failureKindOfStatus, JevVerdictStatus, type JevVerdict } from '../src/jev-verifier';
+import {
+  decisionOf,
+  failureKindOfError,
+  failureKindOfStatus,
+  JevVerdictStatus,
+  verifiedWithRetry,
+  type JevVerdict,
+  type JevVerifier,
+} from '../src/jev-verifier';
+import { JevLanguage } from '../src/jev-enums';
+import { VERIFIER_ATTEMPTS } from '../src/constants';
 import { JevResponseOversizedError } from '../src/typesafe';
 import { ProviderFailureKind } from '../src/provider-failure';
 import { TypeSafeStatusError } from '../src/typesafe';
@@ -62,5 +72,51 @@ describe('failureKindOfError', () => {
 
   it('maps any other error to Rejected', () => {
     expect(failureKindOfError({ error: new Error('unknown') })).toBe(ProviderFailureKind.Rejected);
+  });
+});
+
+describe('verifiedWithRetry', () => {
+  const DECISION = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
+
+  function verifierAnswering(verdicts: JevVerdict[]): { verifier: JevVerifier; calls: () => number } {
+    let calls = 0;
+    const verifier: JevVerifier = {
+      verify: async () => {
+        const verdict = verdicts[Math.min(calls, verdicts.length - 1)];
+        calls += 1;
+        return verdict ?? { status: JevVerdictStatus.Decided, decision: DECISION };
+      },
+    };
+    return { verifier, calls: () => calls };
+  }
+
+  const failedWith = (failureKind: ProviderFailureKind): JevVerdict => ({ status: JevVerdictStatus.Failed, failureKind, detail: null });
+
+  it('retries a retryable failure and returns the decision of a later attempt', async () => {
+    const { verifier, calls } = verifierAnswering([failedWith(ProviderFailureKind.RateLimited), { status: JevVerdictStatus.Decided, decision: DECISION }]);
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    expect(verdict).toEqual({ status: JevVerdictStatus.Decided, decision: DECISION });
+    expect(calls()).toBe(2);
+  });
+
+  it('gives up after the bounded attempts and returns the last failure, so the caller degrades', async () => {
+    const { verifier, calls } = verifierAnswering([failedWith(ProviderFailureKind.ProviderDown)]);
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    expect(verdict).toEqual(failedWith(ProviderFailureKind.ProviderDown));
+    expect(calls()).toBe(VERIFIER_ATTEMPTS);
+  });
+
+  it.each([
+    ProviderFailureKind.Rejected,
+    ProviderFailureKind.Oversized,
+    ProviderFailureKind.BudgetExhausted,
+    ProviderFailureKind.QuotaExhausted,
+    ProviderFailureKind.Unauthorized,
+    ProviderFailureKind.NotConfigured,
+  ])('does not retry a %s failure, because its disposition is not Retry', async (failureKind) => {
+    const { verifier, calls } = verifierAnswering([failedWith(failureKind)]);
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    expect(verdict).toEqual(failedWith(failureKind));
+    expect(calls()).toBe(1);
   });
 });
