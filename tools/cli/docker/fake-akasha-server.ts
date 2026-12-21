@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Tool } from '@akasha/core';
+import { ExportRecordKind, Tool } from '@akasha/core';
 import { statusText } from '../src/fake-auth-server';
 import { createFakeImportServer } from '../src/fake-import-server';
 import { createFakeMoveServer } from '../src/fake-move-server';
-import { createFakeServer } from '../src/fake-server';
+import { createFakeServer, FAKE_RECORDS } from '../src/fake-server';
 import { createFakeVerifyServer } from '../src/fake-verify-server';
+import type { ExportedRecord } from '../src/records';
 import type { Fetcher } from '../src/protocol-client';
+import { createHash } from 'node:crypto';
 
 const MEDIA_PATH_SEGMENT = '/media/';
 const MCP_PATH = '/mcp';
@@ -42,7 +44,29 @@ const importFake = createFakeImportServer({
   failPartNumberOnce: optionalNumberVariable({ name: 'FAKE_AKASHA_FAIL_PART_ONCE' }),
   expireAfterBatches: optionalNumberVariable({ name: 'FAKE_AKASHA_EXPIRE_AFTER_BATCHES' }),
 });
-const exportFake = createFakeServer({});
+const LARGE_MEDIA_FILL = 'a';
+const LARGE_MEDIA_SOURCE = 'large-source';
+const LARGE_MEDIA_MIME = 'application/octet-stream';
+const largeMediaBytes = optionalNumberVariable({ name: 'FAKE_AKASHA_LARGE_MEDIA_BYTES' });
+const isCorruptMedia = requiredVariable({ name: 'FAKE_AKASHA_CORRUPT_MEDIA' }) === 'true';
+const largeMediaSha = largeMediaBytes === null ? null : createHash('sha256').update(LARGE_MEDIA_FILL.repeat(largeMediaBytes)).digest('hex');
+const largeMediaRecords: ExportedRecord[] =
+  largeMediaBytes === null || largeMediaSha === null
+    ? []
+    : [
+        {
+          record: ExportRecordKind.SourceMedia,
+          sourceId: LARGE_MEDIA_SOURCE,
+          sha256: largeMediaSha,
+          mime: LARGE_MEDIA_MIME,
+          size: largeMediaBytes,
+        },
+      ];
+const largeMediaServed: Record<string, string> =
+  largeMediaBytes === null || largeMediaSha === null
+    ? {}
+    : { [largeMediaSha]: (isCorruptMedia ? 'b' : LARGE_MEDIA_FILL).concat(LARGE_MEDIA_FILL.repeat(largeMediaBytes - 1)) };
+const exportFake = createFakeServer({ records: [...FAKE_RECORDS, ...largeMediaRecords], media: largeMediaServed });
 const verifyFake = createFakeVerifyServer({
   pages: Array.from({ length: VERIFY_PAGE_COUNT }, () => ({ sources: 2, nextCursor: null })),
 });
@@ -59,7 +83,8 @@ function readBody({ request }: { request: IncomingMessage }): Promise<Buffer> {
   });
 }
 
-function fetcherOf({ path, body }: { path: string; body: Buffer }): Fetcher {
+function fetcherOf({ method, path, body }: { method: string | undefined; path: string; body: Buffer }): Fetcher {
+  if (method === 'GET' && path.includes(MEDIA_PATH_SEGMENT)) return exportFake.fetcher;
   if (path.includes(MEDIA_PATH_SEGMENT)) return importFake.fetcher;
   if (!path.endsWith(MCP_PATH)) return async () => new Response('not found', { status: NOT_FOUND_STATUS });
   const { params } = JSON.parse(body.toString('utf8')) as { params: { name: string } };
@@ -96,7 +121,7 @@ async function handle({ request, response }: { request: IncomingMessage; respons
     headers: Object.entries(request.headers).flatMap(([key, value]) => (typeof value === 'string' ? [[key, value]] : [])),
     body: body.length === 0 ? undefined : body,
   } as RequestInit;
-  const answer = await fetcherOf({ path, body })(`https://${HOST_NAME}${path}`, init);
+  const answer = await fetcherOf({ method: request.method, path, body })(`https://${HOST_NAME}${path}`, init);
   response.writeHead(answer.status, Object.fromEntries(answer.headers));
   response.end(Buffer.from(await answer.arrayBuffer()));
 }

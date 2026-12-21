@@ -1,4 +1,17 @@
-import { AgentRole, registerMediaStatement, visibleBoxesStatement, type BoxRecord, type MediaTextExtractor } from '@akasha/core';
+import {
+  AgentRole,
+  JEV_DAILY_SPEND_CAP_USD,
+  paidCallRecorderOf,
+  registerMediaStatement,
+  SpendProvider,
+  sqlSpendLedger,
+  systemClock,
+  visibleBoxesStatement,
+  withSpendCap,
+  type BoxRecord,
+  type JevVerifier,
+  type MediaTextExtractor,
+} from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -128,11 +141,20 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected jevVerifier(): MediaVerifier {
-    const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({
-      verifier: typeSafeJevVerifier({ key, transportOf: () => this.jevTransport(), pause: systemPause }),
-      language,
+    return mediaVerifierOf({ verifier: this.ownerJevVerifier(), language });
+  }
+
+  protected ownerJevVerifier(): JevVerifier {
+    const ledger = sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+    return withSpendCap({
+      verifier: typeSafeJevVerifier({
+        key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+        transportOf: () => this.jevTransport(),
+        pause: systemPause,
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: SpendProvider.Jev, clock: systemClock }),
+      }),
+      spend: { ledger, provider: SpendProvider.Jev, capUsd: JEV_DAILY_SPEND_CAP_USD, clock: systemClock },
     });
   }
 
@@ -156,6 +178,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     const embeddedCount = await backfillSourceVectors({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
+      pause: systemPause,
     });
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
@@ -185,11 +208,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            jevVerifier: typeSafeJevVerifier({
-              key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
-              transportOf: () => this.jevTransport(),
-              pause: systemPause,
-            }),
+            jevVerifier: this.ownerJevVerifier(),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,
@@ -197,6 +216,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
             vectorCache: this.sourceVectorCache,
+            pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,

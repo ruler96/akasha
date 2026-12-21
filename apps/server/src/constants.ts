@@ -77,6 +77,7 @@ export const OWNER_SELECTION_LIMITED_MESSAGE =
   'This connection is limited to some boxes; use an unrestricted owner connection for account-wide tools';
 export const VERIFICATION_BATCH_OVER_WINDOW_MESSAGE = 'A verification batch is larger than the owner rate window';
 export const VERIFICATION_RUNNING_MESSAGE = 'Verification already running; wait for it to finish';
+export const MEDIA_PROVIDER_BUDGET_MILLISECONDS = 120_000;
 export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 export const MEDIA_TRANSCRIPTION_LANGUAGE = 'pt';
