@@ -10,7 +10,7 @@ describe('requiredConfigOf', () => {
     expect(() => requiredConfigOf({ key: ConfigKey.PublicOrigin, value: undefined })).toThrow(ConfigurationError);
   });
 
-  it('treats an empty value as missing', () => {
-    expect(() => requiredConfigOf({ key: ConfigKey.TrustedRedirectUris, value: '' })).toThrow(ConfigurationError);
+  it('keeps an empty value as configured, so an empty allowlist is valid', () => {
+    expect(requiredConfigOf({ key: ConfigKey.TrustedRedirectUris, value: '' })).toBe('');
   });
 });
