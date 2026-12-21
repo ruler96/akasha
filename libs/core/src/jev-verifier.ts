@@ -10,7 +10,7 @@ import {
 } from './constants';
 import type { JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
-import { ProviderFailureKind } from './provider-failure';
+import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { JevResponseOversizedError, TypeSafeStatusError } from './typesafe';
 
 export enum JevVerdictStatus {
@@ -22,9 +22,58 @@ export type JevVerdict =
   | { status: JevVerdictStatus.Decided; decision: JevDecision }
   | { status: JevVerdictStatus.Failed; failureKind: ProviderFailureKind; detail: string | null };
 
+export type PaidCallBudget = { hasCallsLeft: () => boolean; spendCall: () => void };
+
+export function paidCallBudgetOf({ maxCalls }: { maxCalls: number }): PaidCallBudget {
+  let callsLeft = maxCalls;
+  return {
+    hasCallsLeft: () => callsLeft > 0,
+    spendCall: () => {
+      callsLeft -= 1;
+    },
+  };
+}
+
 export type JevVerifier = {
-  verify: ({ text, language }: { text: string; language: JevLanguage }) => Promise<JevVerdict>;
+  verify: ({ text, language, budget }: { text: string; language: JevLanguage; budget: PaidCallBudget }) => Promise<JevVerdict>;
 };
+
+export function verifiedWithRetry({
+  verifier,
+  text,
+  language,
+  maxPaidCalls,
+}: {
+  verifier: JevVerifier;
+  text: string;
+  language: JevLanguage;
+  maxPaidCalls: number;
+}): Promise<JevVerdict> {
+  return verifiedWithBudget({ verifier, text, language, budget: paidCallBudgetOf({ maxCalls: maxPaidCalls }) });
+}
+
+async function verifiedWithBudget({
+  verifier,
+  text,
+  language,
+  budget,
+}: {
+  verifier: JevVerifier;
+  text: string;
+  language: JevLanguage;
+  budget: PaidCallBudget;
+}): Promise<JevVerdict> {
+  budget.spendCall();
+  const verdict = await verifier.verify({ text, language, budget });
+  if (!budget.hasCallsLeft()) return verdict;
+  if (!isRetryableVerdict({ verdict })) return verdict;
+  return verifiedWithBudget({ verifier, text, language, budget });
+}
+
+function isRetryableVerdict({ verdict }: { verdict: JevVerdict }): boolean {
+  if (verdict.status === JevVerdictStatus.Decided) return false;
+  return dispositionOf({ consumer: ProviderConsumer.Verification, kind: verdict.failureKind }) === FailureDisposition.Retry;
+}
 
 export function decisionOf({ verdict }: { verdict: JevVerdict }): JevDecision | null {
   if (verdict.status === JevVerdictStatus.Decided) return verdict.decision;

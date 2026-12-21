@@ -7,10 +7,11 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
+import { freePortsOf } from './free-port';
 
 const execute = promisify(execFile);
 
-const PORT = 8799;
+const [PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
 const ORIGIN = `http://localhost:${PORT}`;
 const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
 const E2E_DIRECTORY = import.meta.dirname;
@@ -24,6 +25,9 @@ const MIXED_SCANNED_PAGE_COUNT = 4;
 const PNG_MIME = 'image/png';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
+const TOTALITY_FLAG = '--totality';
+const TOTALITY_MANIFEST_FILE_NAME = 'totality-manifest.json';
+const INLINE_LABEL_SUFFIX = ' (inline text)';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const STATE_PREFIX = 'akasha-e2e-';
 const SAMPLE_INTERVAL_MILLISECONDS = 1000;
@@ -44,12 +48,17 @@ const EVENT_DATA_PREFIX = 'data:';
 
 type ManifestEntry = { file: string; mime: string; size: number };
 
-type Fixture = ManifestEntry & { sha256: string };
+type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
+
+type Fixture = { sourceType: MediaType; file: string | null; mime: string; size: number; sha256: string | null };
+
+type MediaFixture = Fixture & { file: string; sha256: string };
 
 type Toolbox = { call: (input: { name: string; args: Record<string, unknown> }) => Promise<unknown>; ownerId: string };
 
 type FileReport = {
   file: string;
+  sourceType: MediaType;
   size: number;
   importToDoneSeconds: number;
   renditions: number;
@@ -189,6 +198,8 @@ function startServer({ stateDirectory }: { stateDirectory: string }): ChildProce
       join(E2E_DIRECTORY, 'wrangler.toml'),
       '--port',
       String(PORT),
+      '--inspector-port',
+      String(INSPECTOR_PORT),
       '--persist-to',
       stateDirectory,
       '--var',
@@ -263,7 +274,15 @@ function authorized({ accessToken }: { accessToken: string }): Record<string, st
   return { authorization: `Bearer ${accessToken}` };
 }
 
-async function putSingle({ fixture, directory, accessToken }: { fixture: Fixture; directory: string; accessToken: string }): Promise<void> {
+async function putSingle({
+  fixture,
+  directory,
+  accessToken,
+}: {
+  fixture: MediaFixture;
+  directory: string;
+  accessToken: string;
+}): Promise<void> {
   const body = await readFile(join(directory, fixture.file));
   const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}`, {
     method: 'PUT',
@@ -278,7 +297,7 @@ async function putMultipart({
   directory,
   accessToken,
 }: {
-  fixture: Fixture;
+  fixture: MediaFixture;
   directory: string;
   accessToken: string;
 }): Promise<void> {
@@ -309,26 +328,31 @@ async function putMultipart({
   if (!completed.ok) throw new Error(`Complete failed: ${completed.status} ${await completed.text()}`);
 }
 
+function labelOf({ fixture }: { fixture: Fixture }): string {
+  return fixture.file === null ? `${fixture.sourceType}${INLINE_LABEL_SUFFIX}` : fixture.file;
+}
+
 async function importFixture({ toolbox, fixture }: { toolbox: Toolbox; fixture: Fixture }): Promise<string> {
+  const label = labelOf({ fixture });
   const outcome = (await toolbox.call({
     name: Tool.ImportSources,
     args: {
       items: [
         {
-          externalReference: `e2e-${fixture.file}`,
+          externalReference: `e2e-${label}`,
           originalDate: ORIGINAL_DATE,
           box: BOX.slug,
-          sourceType: MediaType.Note,
-          title: `Nota ${fixture.file}`,
-          text: `Nota de teste do arquivo ${fixture.file}`,
+          sourceType: fixture.sourceType,
+          title: `Nota ${label}`,
+          text: fixture.file === null ? `Nota de teste ${label} ${MARKER_TERM}` : `Nota de teste ${label}`,
           model: 'e2e',
-          media: [fixture.sha256],
+          media: fixture.sha256 === null ? [] : [fixture.sha256],
         },
       ],
     },
   })) as { results: { sourceId: string | null; reason: string | null }[] };
   const [result] = outcome.results;
-  if (result === undefined || result.sourceId === null) throw new Error(`Import of ${fixture.file} failed: ${result?.reason}`);
+  if (result === undefined || result.sourceId === null) throw new Error(`Import of ${label} failed: ${result?.reason}`);
   return result.sourceId;
 }
 
@@ -402,7 +426,31 @@ async function renditionMimesOf({ ownerId, sha256 }: { ownerId: string; sha256: 
 
 async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
-  return outcome.sources.some((source) => source.sourceId === sourceId);
+  return outcome.sources.some(
+    (source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
+  );
+}
+
+async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; toolbox: Toolbox }): Promise<FileReport> {
+  const startedAt = Date.now();
+  const sourceId = await importFixture({ toolbox, fixture });
+  const importToDoneSeconds = (Date.now() - startedAt) / MILLISECONDS_PER_SECOND;
+  return {
+    file: labelOf({ fixture }),
+    sourceType: fixture.sourceType,
+    size: fixture.size,
+    importToDoneSeconds,
+    renditions: 0,
+    statuses: {},
+    preparation: 'none',
+    searchVerified: await searchFinds({ toolbox, sourceId }),
+    parts: 0,
+    partSearchVerified: false,
+    renditionMimes: {},
+    jobReasons: {},
+    workerPeakMebibytes: 0,
+    containerPeakMebibytes: 0,
+  };
 }
 
 async function processFixture({
@@ -413,7 +461,7 @@ async function processFixture({
   rootPid,
   baselineContainers,
 }: {
-  fixture: Fixture;
+  fixture: MediaFixture;
   directory: string;
   accessToken: string;
   toolbox: Toolbox;
@@ -444,6 +492,7 @@ async function processFixture({
   ).map((row) => String(row.id));
   return {
     file: fixture.file,
+    sourceType: fixture.sourceType,
     size: fixture.size,
     importToDoneSeconds,
     ...outcome,
@@ -457,7 +506,19 @@ async function processFixture({
   };
 }
 
+async function loadTotalityFixtures({ directory }: { directory: string }): Promise<Fixture[]> {
+  const entries = JSON.parse(await readFile(join(directory, TOTALITY_MANIFEST_FILE_NAME), 'utf8')) as TotalityEntry[];
+  return Promise.all(
+    entries.map(async (entry) => {
+      if (entry.file === null) return { ...entry, size: 0, sha256: null };
+      const { size } = await stat(join(directory, entry.file));
+      return { ...entry, size, sha256: await sha256Of({ path: join(directory, entry.file) }) };
+    }),
+  );
+}
+
 async function loadFixtures({ directory }: { directory: string }): Promise<Fixture[]> {
+  if (process.argv.includes(TOTALITY_FLAG)) return loadTotalityFixtures({ directory });
   const manifest = JSON.parse(await readFile(join(directory, MANIFEST_FILE_NAME), 'utf8')) as ManifestEntry[];
   const selected = process.argv.includes(ONLY_FLAG) ? flagValue({ flag: ONLY_FLAG }).split(',') : FIXTURE_FILES;
   const entries = selected.map((file) => {
@@ -468,7 +529,13 @@ async function loadFixtures({ directory }: { directory: string }): Promise<Fixtu
   return Promise.all(
     entries.map(async (entry) => {
       const { size } = await stat(join(directory, entry.file));
-      return { ...entry, size, sha256: await sha256Of({ path: join(directory, entry.file) }) };
+      return {
+        sourceType: MediaType.Note,
+        file: entry.file,
+        mime: entry.mime,
+        size,
+        sha256: await sha256Of({ path: join(directory, entry.file) }),
+      };
     }),
   );
 }
@@ -514,7 +581,16 @@ async function main(): Promise<void> {
     const reports = await fixtures.reduce<Promise<FileReport[]>>(
       async (previous, fixture) => [
         ...(await previous),
-        await processFixture({ fixture, directory, accessToken, toolbox, rootPid, baselineContainers }),
+        fixture.file === null || fixture.sha256 === null
+          ? await processInlineFixture({ fixture, toolbox })
+          : await processFixture({
+              fixture: { ...fixture, file: fixture.file, sha256: fixture.sha256 },
+              directory,
+              accessToken,
+              toolbox,
+              rootPid,
+              baselineContainers,
+            }),
       ],
       Promise.resolve([]),
     );
