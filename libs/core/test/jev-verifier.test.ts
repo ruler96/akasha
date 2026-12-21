@@ -93,7 +93,10 @@ describe('verifiedWithRetry', () => {
   const failedWith = (failureKind: ProviderFailureKind): JevVerdict => ({ status: JevVerdictStatus.Failed, failureKind, detail: null });
 
   it('retries a retryable failure and returns the decision of a later attempt', async () => {
-    const { verifier, calls } = verifierAnswering([failedWith(ProviderFailureKind.RateLimited), { status: JevVerdictStatus.Decided, decision: DECISION }]);
+    const { verifier, calls } = verifierAnswering([
+      failedWith(ProviderFailureKind.RateLimited),
+      { status: JevVerdictStatus.Decided, decision: DECISION },
+    ]);
     const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
     expect(verdict).toEqual({ status: JevVerdictStatus.Decided, decision: DECISION });
     expect(calls()).toBe(2);
