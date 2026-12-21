@@ -9,7 +9,7 @@ import {
   intakeStatements,
   MediaJobStatus,
   partLinkStatement,
-  requeueMediaJobStatement,
+  progressMediaJobStatement,
   saveSplitProgressStatement,
   segmentsOf,
   SENSITIVITY_ORDER,
@@ -30,7 +30,7 @@ import {
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
   MEDIA_DUPLICATE_PARTS_REASON,
-  MEDIA_PART_VERIFICATION_REASON,
+  MEDIA_VERIFIER_NOT_CONFIGURED_REASON,
   MEDIA_SOURCE_MISSING_REASON,
   MEDIA_SPLIT_COUNT_MISSING_REASON,
   MEDIA_SPLIT_WINDOW_EMPTY_REASON,
@@ -101,7 +101,7 @@ export async function runTextSplitStep({
   const nextOffset = progress.byteOffset + consumedBytes;
   const at = nowInstant();
   const sourceKey = { sourceId: job.sourceId, sha256: job.sha256 };
-  const requeue = requeueMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf(), at });
+  const resumeStatement = progressMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf(), at });
 
   if (progress.phase === SplitPhase.Check) {
     const heldReason = take.parts.map((part) => holdReasonOf({ current: original, extracted: part })).find(isHeldReason);
@@ -117,7 +117,7 @@ export async function runTextSplitStep({
     const next: SplitProgress = isPassEnd
       ? { phase: SplitPhase.Write, byteOffset: 0, partsDone: 0, partCount: partsDone, heldReason: null, duplicateCount: 0, characters }
       : { ...progress, phase: SplitPhase.Check, byteOffset: nextOffset, partsDone, characters };
-    await database.transaction([saveSplitProgressStatement({ ...sourceKey, progress: next }), requeue]);
+    await database.transaction([saveSplitProgressStatement({ ...sourceKey, progress: next }), resumeStatement]);
     return SplitOutcome.Continued;
   }
 
@@ -135,7 +135,7 @@ export async function runTextSplitStep({
         : (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
       if (isBatchDuplicate || isStoredDuplicate) return { ...previous, duplicates: previous.duplicates + 1 };
       const decision = await verify({ text: part });
-      if (decision === null) throw new Error(MEDIA_PART_VERIFICATION_REASON);
+      if (decision === null) throw new Error(MEDIA_VERIFIER_NOT_CONFIGURED_REASON);
       const partIndex = progress.partsDone + index + 1;
       const partId = crypto.randomUUID();
       const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
@@ -199,6 +199,6 @@ export async function runTextSplitStep({
     partsDone: progress.partsDone + take.parts.length,
     duplicateCount,
   };
-  await database.transaction([...written.statements, saveSplitProgressStatement({ ...sourceKey, progress: next }), requeue]);
+  await database.transaction([...written.statements, saveSplitProgressStatement({ ...sourceKey, progress: next }), resumeStatement]);
   return SplitOutcome.Continued;
 }

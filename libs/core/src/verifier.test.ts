@@ -4,7 +4,7 @@ import { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { domainQuestionId } from './jev';
 import { JevLanguage, JevQuestion } from './jev-enums';
-import { verifierDivergences, verifyWithJev } from './verifier';
+import { decideWithJev, RejectedVerificationError, TransientVerificationError, verifierDivergences, verifyWithJev } from './verifier';
 
 const KEY = 'test-key';
 const CONFIRMED_DOMAIN = Domain.Home;
@@ -24,6 +24,9 @@ const ANSWERS = {
 
 const answeringFetch: typeof fetch = async () => Response.json({ answers: ANSWERS, usage: { input_tokens: 100, output_tokens: 0 } });
 const rejectingFetch: typeof fetch = async () => new Response('invalid key', { status: 401 });
+function statusFetchOf(status: number): typeof fetch {
+  return async () => new Response('upstream', { status });
+}
 
 describe('verifyWithJev', () => {
   it('reads the Jev decision', async () => {
@@ -54,15 +57,16 @@ describe('verifyWithJev', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const leakingFetch: typeof fetch = async () => new Response('echo of the memory: the owner is in debt', { status: 502 });
     await verifyWithJev({ text: 'Pedir orçamento da pintura.', key: KEY, language: JevLanguage.Portuguese, fetcher: leakingFetch });
-    expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, 502);
+    expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, expect.stringContaining('502'));
     expect(JSON.stringify(logged.mock.calls)).not.toContain('debt');
   });
 
-  it('logs only the fixed message when the failure is not an HTTP status', async () => {
+  it('logs a fixed message when the failure is not an HTTP status, never the response body', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const brokenFetch: typeof fetch = async () => Response.json({ answers: 'the owner is in debt' });
     await verifyWithJev({ text: 'Pedir orçamento da pintura.', key: KEY, language: JevLanguage.Portuguese, fetcher: brokenFetch });
-    expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE);
+    expect(logged).toHaveBeenLastCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, expect.any(String));
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('debt');
   });
 
   it('sends nothing and returns no decision without a key', async () => {
@@ -90,6 +94,60 @@ describe('verifyWithJev', () => {
       fetcher: capturingFetch,
     });
     expect(sentState).toHaveLength(VERIFIER_CHARACTER_LIMIT);
+  });
+});
+
+describe('decideWithJev', () => {
+  const request = { text: 'Pedir orçamento da pintura.', key: KEY, language: JevLanguage.Portuguese };
+
+  it('reads the Jev decision', async () => {
+    const decision = await decideWithJev({ ...request, fetcher: answeringFetch });
+    expect(decision).toEqual({ domains: [CONFIRMED_DOMAIN], sensitivity: Sensitivity.Personal, injection: false, commitment: false });
+  });
+
+  it.each([408, 429, 500, 503])('throws a transient error when TypeSafe answers %i', async (status) => {
+    await expect(decideWithJev({ ...request, fetcher: statusFetchOf(status) })).rejects.toBeInstanceOf(TransientVerificationError);
+  });
+
+  it.each([400, 401, 403, 413])('throws a rejected error when TypeSafe answers %i', async (status) => {
+    await expect(decideWithJev({ ...request, fetcher: statusFetchOf(status) })).rejects.toBeInstanceOf(RejectedVerificationError);
+  });
+
+  it('names the status and never the response body', async () => {
+    const leakingFetch: typeof fetch = async () => new Response('echo of the memory: the owner is in debt', { status: 429 });
+    const failure = await decideWithJev({ ...request, fetcher: leakingFetch }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(TransientVerificationError);
+    expect((failure as Error).message).toContain('429');
+    expect((failure as Error).message).not.toContain('debt');
+  });
+
+  it('throws a transient error when the request never reaches TypeSafe', async () => {
+    const unreachableFetch: typeof fetch = async () => {
+      throw new TypeError('fetch failed');
+    };
+    await expect(decideWithJev({ ...request, fetcher: unreachableFetch })).rejects.toBeInstanceOf(TransientVerificationError);
+  });
+
+  it('throws a rejected error for a failure inside this module, not a transient one', async () => {
+    const buggyFetch: typeof fetch = async () => {
+      throw new RangeError('unexpected state');
+    };
+    await expect(decideWithJev({ ...request, fetcher: buggyFetch })).rejects.toBeInstanceOf(RejectedVerificationError);
+  });
+
+  it('throws a rejected error when the answer has an unexpected shape', async () => {
+    const brokenFetch: typeof fetch = async () => Response.json({ answers: 'the owner is in debt' });
+    await expect(decideWithJev({ ...request, fetcher: brokenFetch })).rejects.toBeInstanceOf(RejectedVerificationError);
+  });
+
+  it('bounds the request with a timeout signal', async () => {
+    const signals: (AbortSignal | undefined | null)[] = [];
+    const capturingFetch: typeof fetch = async (input, init) => {
+      signals.push(init?.signal);
+      return answeringFetch(input, init);
+    };
+    await decideWithJev({ ...request, fetcher: capturingFetch });
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
   });
 });
 
