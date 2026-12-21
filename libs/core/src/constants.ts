@@ -95,7 +95,7 @@ export const READ_SOURCES_BUDGET_BYTES = 48_000;
 export const SEARCH_PASSAGE_SPAN_CHARACTERS = 1_500;
 export const SEARCH_PASSAGE_ROWS_PER_TERM = 2_000;
 export const TERMS_MAX_COUNT = 20;
-export const MEDIA_TEXT_CEILING_BYTES = 32 * 1024 * 1024;
+export const MEDIA_TEXT_CEILING_BYTES = MEDIA_MAX_BYTES;
 export const MEDIA_PDF_MAX_BYTES = 100 * 1024 * 1024;
 export const MEDIA_ARCHIVE_MAX_BYTES = 100 * 1024 * 1024;
 // NB ADR 0029: the text layer of a PDF is capped at 16 MiB because the Durable Object holds the whole rendition in memory.
