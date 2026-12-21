@@ -1437,6 +1437,77 @@ async function runUntilDone({
   expect(await jobOf({ owner, sourceId })).toMatchObject({ status });
 }
 
+const EMAIL_MARKER = 'EXTRATO DE TESTE';
+
+async function sourceTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<string> {
+  const rows = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
+  return rows.map(({ text }) => String(text)).join('\n');
+}
+
+async function mediaJobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: string; sha256: string }): Promise<Row> {
+  const [job] = await queryBrain({
+    owner,
+    sql: 'SELECT status FROM media_jobs WHERE source_id = ? AND sha256 = ?',
+    params: [sourceId, sha256],
+  });
+  if (job === undefined) throw new Error('no media job for the attachment');
+  return job;
+}
+
+describe('email sources', () => {
+  it('writes the headers and the text body of an email into its source, and extracts its attachment as media of its own', async () => {
+    const { owner, token } = await setupOwner();
+    const attachmentText = `ANEXO ${EMAIL_MARKER}`;
+    const message = [
+      'From: Maria <maria@example.com>',
+      `Subject: ${EMAIL_MARKER} email`,
+      'Content-Type: multipart/mixed; boundary="fronteira"',
+      '',
+      '--fronteira',
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      `Corpo ${EMAIL_MARKER} email`,
+      '--fronteira',
+      'Content-Type: text/plain; name="notas.txt"',
+      'Content-Disposition: attachment; filename="notas.txt"',
+      '',
+      attachmentText,
+      '--fronteira--',
+      '',
+    ].join('\n');
+    const sha = await storeMedia({ owner, mime: 'message/rfc822', bytes: new TextEncoder().encode(message) });
+    const attachmentSha = shaOf({ bytes: new TextEncoder().encode(attachmentText) });
+    const sourceId = await importWithMedia({ token, externalReference: 'email', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done });
+    const text = await sourceTextOf({ owner, sourceId });
+    expect(text).toContain(`Subject: ${EMAIL_MARKER} email`);
+    expect(text).toContain(`Corpo ${EMAIL_MARKER} email`);
+    expect(text).toContain(attachmentText);
+    expect(await mediaJobOf({ owner, sourceId, sha256: attachmentSha })).toMatchObject({ status: MediaJobStatus.Done });
+  });
+});
+
+describe('email charsets', () => {
+  it('fails the email job with the unknown charset as its reason, and does not crash the slice', async () => {
+    const { owner, token } = await setupOwner();
+    const message = [
+      'From: Maria <maria@example.com>',
+      'Content-Type: text/plain; charset=x-made-up',
+      '',
+      `Corpo ${EMAIL_MARKER} email`,
+    ].join('\n');
+    const sha = await storeMedia({ owner, mime: 'message/rfc822', bytes: new TextEncoder().encode(message) });
+    const sourceId = await importWithMedia({ token, externalReference: 'email-charset', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Failed });
+    const [job] = await queryBrain({
+      owner,
+      sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ? AND sha256 = ?',
+      params: [sourceId, sha],
+    });
+    expect(job).toMatchObject({ status: MediaJobStatus.Failed, reason: 'unknown charset x-made-up' });
+  });
+});
+
 describe('splitting oversized text into linked parts', () => {
   it('splits a long text into parts that name the original and count themselves', async () => {
     const { owner, token } = await setupOwner();
