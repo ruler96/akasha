@@ -248,6 +248,29 @@ describe('media service', () => {
     expect(preparedInputs.map(({ fromPage }) => fromPage)).toEqual([1, 102]);
   });
 
+  it('refuses a duplicate start of a finished original, which renders nothing again', async () => {
+    preparedBatch = null;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    const duplicate = await start({ size: ORIGINAL.length });
+    expect(duplicate.status).toBe(HttpStatus.Conflict);
+    expect(preparedInputs).toHaveLength(1);
+  });
+
+  it('refuses a start of a finished batch that does not continue from its cursor', async () => {
+    preparedBatch = { nextPage: 102, pageTotal: 105 };
+    producesTextLayer = true;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length, extractText: true });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    const wrongPage = await start({ size: ORIGINAL.length, extractText: true, fromPage: 1 });
+    expect(wrongPage.status).toBe(HttpStatus.Conflict);
+    expect(preparedInputs).toHaveLength(1);
+  });
+
   it('reports the note of the scanned pages a text-layer PDF leaves out, once it is done', async () => {
     const note = 'rendered 100 of 105 pages without text';
     preparedNote = note;
