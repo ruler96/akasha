@@ -22,6 +22,7 @@ import type { Pause } from './pause';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
+import { nextUtcMidnightMilliseconds, SpendCapReachedError } from './spend-ledger';
 
 export class EmbeddingFailedError extends Error {}
 
@@ -34,6 +35,7 @@ type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string
 type ScannedChunk = { rowId: number; sourceId: string; vector: string };
 
 const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
+const UNEMBEDDED_COUNT_FAILED_MESSAGE = 'Unembedded source count returned no row';
 
 export type ChunkVectorCache = {
   fingerprint: string;
@@ -104,6 +106,13 @@ function unembeddedSourceExistsStatement({ now }: { now: number }): SqlStatement
     sql: `SELECT 1 AS found FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)
       AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ?) LIMIT 1`,
     params: [now],
+  };
+}
+
+function unembeddedSourceCountStatement(): SqlStatement {
+  return {
+    sql: 'SELECT COUNT(*) AS count FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)',
+    params: [],
   };
 }
 
@@ -373,6 +382,40 @@ export async function hasUnembeddedSources({ database, clock = systemClock }: { 
   return row !== null;
 }
 
+export async function unembeddedSourceCount({ database }: { database: SqlDatabase }): Promise<number> {
+  const row = await database.first<{ count: number }>(unembeddedSourceCountStatement());
+  if (row === null) throw new Error(UNEMBEDDED_COUNT_FAILED_MESSAGE);
+  return row.count;
+}
+
+export enum BackfillStatus {
+  Embedded = 'Embedded',
+  Deferred = 'Deferred',
+}
+
+export type BackfillOutcome =
+  { status: BackfillStatus.Embedded; embeddedCount: number } | { status: BackfillStatus.Deferred; resumeAtMilliseconds: number };
+
+export async function backfillSourceVectorsUnlessCapped({
+  database,
+  embedder,
+  clock,
+  pause,
+}: {
+  database: SqlDatabase;
+  embedder: Embedder;
+  clock: Clock;
+  pause: Pause;
+}): Promise<BackfillOutcome> {
+  try {
+    const embeddedCount = await backfillSourceVectors({ database, embedder, pause, clock });
+    return { status: BackfillStatus.Embedded, embeddedCount };
+  } catch (error) {
+    if (!(error instanceof SpendCapReachedError)) throw error;
+    return { status: BackfillStatus.Deferred, resumeAtMilliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) };
+  }
+}
+
 export async function nextSourceRetryAt({ database }: { database: SqlDatabase }): Promise<number | null> {
   const row = await database.first<{ dueAt: number | null }>({
     sql: 'SELECT MIN(f.next_attempt_at) AS dueAt FROM source_embedding_failures f JOIN sources s ON s.id = f.source_id WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)',
@@ -454,7 +497,10 @@ async function embedSourceOrRecordFailure({
   clock: Clock;
 }): Promise<void> {
   const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder, pause }).catch(
-    (error: unknown) => recordFailureOf({ database, sourceId: source.sourceId, error, clock }),
+    (error: unknown) => {
+      if (error instanceof SpendCapReachedError) throw error;
+      return recordFailureOf({ database, sourceId: source.sourceId, error, clock });
+    },
   );
   if (embeddedChunks === null) return;
   await database.transaction([

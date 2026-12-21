@@ -37,6 +37,7 @@ function textPdfOf({ line }: { line: string }): string {
 
 function writeTotalityFixtures({ directory }: { directory: string }): TotalityEntry[] {
   writeFileSync(join(directory, 'pdf-text.pdf'), textPdfOf({ line: MARKER }));
+  writeFileSync(join(directory, 'pdf-octet.pdf'), textPdfOf({ line: MARKER }));
   run({ directory, program: 'magick', args: ['-size', '800x600', 'xc:white', 'chat.png'] });
   run({ directory, program: 'magick', args: ['chat.png', 'pdf-scanned.pdf'] });
   run({
@@ -111,6 +112,7 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
     { sourceType: MediaType.ChatScreenshot, file: 'chat.png', mime: 'image/png' },
     { sourceType: MediaType.PdfText, file: 'pdf-text.pdf', mime: 'application/pdf' },
+    { sourceType: MediaType.PdfText, file: 'pdf-octet.pdf', mime: 'application/octet-stream' },
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
