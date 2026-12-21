@@ -71,4 +71,20 @@ describe('workers ai embedder', () => {
       kind: ProviderFailureKind.ProviderDown,
     });
   });
+
+  it('rejects an answer whose entries are not vectors as malformed, instead of throwing', async () => {
+    const entries = TEXTS.map(() => null as unknown as number[]);
+    expect(await outcomeOf({ ai: aiAnsweringWith({ response: { data: entries } }) })).toEqual({
+      outcome: EmbedOutcomeKind.Failed,
+      kind: ProviderFailureKind.Malformed,
+    });
+  });
+
+  it('rejects an all-zero vector as malformed, since it has no direction to store', async () => {
+    const vectors = TEXTS.map(() => vectorOf({ dimension: SOURCE_EMBEDDING_DIMENSION }).map(() => 0));
+    expect(await outcomeOf({ ai: aiAnsweringWith({ response: { data: vectors } }) })).toEqual({
+      outcome: EmbedOutcomeKind.Failed,
+      kind: ProviderFailureKind.Malformed,
+    });
+  });
 });

@@ -249,6 +249,8 @@ describe('search with every term inside one passage', () => {
   });
 });
 
+const SLOW_EMBED_MILLISECONDS = 6_000;
+
 describe('source vectors', () => {
   function keywordEmbedder({ calls }: { calls: string[][] }): Embedder {
     return {
@@ -306,6 +308,33 @@ describe('source vectors', () => {
     };
     await backfillSourceVectors({ database: database as SqlDatabase, embedder });
     expect(peak).toBeLessThanOrEqual(EMBEDDING_MAX_CONCURRENT_BATCHES);
+  });
+
+  it('starts no batch group once the backfill budget is spent', async () => {
+    vi.useFakeTimers();
+    await Promise.all(
+      Array.from({ length: SOURCE_BACKFILL_SOURCES_PER_ALARM }, (_, index) =>
+        seedSource({ sourceId: `source-slow-${index}`, title: 'slow plan', text: `${index} ${'alpha '.repeat(12000)}` }),
+      ),
+    );
+    let calls = 0;
+    const slowEmbedder: Embedder = {
+      model: 'slow-test',
+      dimension: 2,
+      embed: async ({ texts }) => {
+        calls += 1;
+        await new Promise((resolve) => setTimeout(resolve, SLOW_EMBED_MILLISECONDS));
+        return { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) };
+      },
+    };
+    const outcome = backfillSourceVectors({ database: database as SqlDatabase, embedder: slowEmbedder }).then(
+      () => 'answered',
+      () => 'abandoned',
+    );
+    await vi.advanceTimersByTimeAsync(EMBEDDING_BACKFILL_BUDGET_MILLISECONDS * 2);
+    expect(await outcome).toBe('abandoned');
+    expect(calls).toBeLessThanOrEqual(2 * EMBEDDING_MAX_CONCURRENT_BATCHES);
+    vi.useRealTimers();
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {
