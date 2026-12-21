@@ -1,13 +1,5 @@
 import { createHash } from 'node:crypto';
-import {
-  AttachmentOutcome,
-  IMPORT_DUPLICATE_REASON,
-  ImportOutcome,
-  MEDIA_ATTENTION_LIST_LIMIT,
-  MEDIA_PENDING_LIST_LIMIT,
-  MediaJobStatus,
-  Tool,
-} from '@akasha/core';
+import { AttachmentOutcome, IMPORT_DUPLICATE_REASON, ImportOutcome, MEDIA_ATTENTION_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
 import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
@@ -38,8 +30,6 @@ export type FakeExtractionItem = {
 };
 export type FakeAwaitingAttachment = { sourceId: string; sha256: string };
 
-export type FakePendingJob = { sourceId: string; sha256: string; mime: string; reason: string; nextAttemptAt: string };
-
 const UNAUTHORIZED = 401;
 const UNPROCESSABLE = 422;
 const TOO_MANY_REQUESTS = 429;
@@ -69,7 +59,6 @@ export function createFakeImportServer({
   delayMilliseconds = 0,
   extractionItems = [],
   awaitingAttachment = [],
-  pending = [],
   preparesMedia,
 }: {
   expireAfterBatches?: number | null;
@@ -80,7 +69,6 @@ export function createFakeImportServer({
   delayMilliseconds?: number;
   extractionItems?: FakeExtractionItem[];
   awaitingAttachment?: FakeAwaitingAttachment[];
-  pending?: FakePendingJob[];
   preparesMedia?: boolean;
 }): FakeImportServer {
   let answered = 0;
@@ -208,8 +196,6 @@ export function createFakeImportServer({
       const page = extractionItems.slice(offset, offset + MEDIA_ATTENTION_LIST_LIMIT);
       const awaitingOffset = toolArguments.awaitingOffset as number;
       const awaitingPage = awaitingAttachment.slice(awaitingOffset, awaitingOffset + MEDIA_ATTENTION_LIST_LIMIT);
-      const pendingOffset = toolArguments.pendingOffset as number;
-      const pendingPage = pending.slice(pendingOffset, pendingOffset + MEDIA_PENDING_LIST_LIMIT);
       return answer({
         payload: {
           counts,
@@ -217,8 +203,6 @@ export function createFakeImportServer({
           itemTotal: extractionItems.length,
           awaitingAttachment: awaitingPage,
           awaitingAttachmentTotal: awaitingAttachment.length,
-          pending: pendingPage,
-          pendingTotal: pending.length,
           preparesMedia,
         },
       });
