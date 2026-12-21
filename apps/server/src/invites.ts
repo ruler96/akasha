@@ -1,4 +1,4 @@
-import { systemClock, type Clock } from '@akasha/core';
+import { systemClock, systemRandom, type Clock, type Random } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
@@ -32,7 +32,7 @@ const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who i
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ response: registrationResponseSchema });
 
-type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord; clock: Clock };
+type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord; clock: Clock; random: Random };
 
 function invalidInviteJson(): Response {
   return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
@@ -82,8 +82,8 @@ function registrationPage({ token, env }: { token: string; env: Cloudflare.Env }
   });
 }
 
-function ownerIdOf({ invite }: { invite: InviteRecord }): string {
-  if (invite.ownerId === null) return crypto.randomUUID();
+function ownerIdOf({ invite, random }: { invite: InviteRecord; random: Random }): string {
+  if (invite.ownerId === null) return random.uuid();
   return invite.ownerId;
 }
 
@@ -93,11 +93,11 @@ function displayNameOf({ invite, requested }: { invite: InviteRecord; requested:
   return RE_ENROLL_USER_NAME;
 }
 
-async function respondWithOptions({ request, env, invite, clock }: InviteContext): Promise<Response> {
+async function respondWithOptions({ request, env, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const displayName = displayNameOf({ invite, requested: body.displayName });
-  const ownerId = ownerIdOf({ invite });
+  const ownerId = ownerIdOf({ invite, random });
   const options = await createRegistrationOptions({ env, ownerId, displayName });
   await saveChallenge({
     env,
@@ -108,7 +108,7 @@ async function respondWithOptions({ request, env, invite, clock }: InviteContext
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
-async function respondWithVerification({ request, env, invite, clock }: InviteContext): Promise<Response> {
+async function respondWithVerification({ request, env, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
@@ -137,12 +137,14 @@ async function serveStep({
   token,
   step,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   token: string;
   step: InviteStep;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   if (!isSameOrigin({ request, env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
@@ -151,8 +153,8 @@ async function serveStep({
   }
   const invite = await openInviteOf({ env, token, clock });
   if (invite === null) return invalidInviteJson();
-  if (step === InviteStep.Options) return respondWithOptions({ request, env, invite, clock });
-  return respondWithVerification({ request, env, invite, clock });
+  if (step === InviteStep.Options) return respondWithOptions({ request, env, invite, clock, random });
+  return respondWithVerification({ request, env, invite, clock, random });
 }
 
 async function servePage({
@@ -160,11 +162,13 @@ async function servePage({
   env,
   token,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   token: string;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const invite = await openInviteOf({ env, token, clock });
@@ -176,15 +180,17 @@ export function handleInvite({
   request,
   env,
   clock = systemClock,
+  random = systemRandom,
 }: {
   request: Request;
   env: Cloudflare.Env;
   clock?: Clock;
+  random?: Random;
 }): Promise<Response> {
   const match = INVITE_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
   const [, token, step] = match;
   if (token === undefined) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (step === undefined) return servePage({ request, env, token, clock });
-  return serveStep({ request, env, token, step: step as InviteStep, clock });
+  if (step === undefined) return servePage({ request, env, token, clock, random });
+  return serveStep({ request, env, token, step: step as InviteStep, clock, random });
 }
