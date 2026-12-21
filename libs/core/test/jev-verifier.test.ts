@@ -29,6 +29,10 @@ describe('decisionOf', () => {
 });
 
 describe('failureKindOfStatus', () => {
+  it.each([301, 302, 307])('maps a redirect answer %i to ProviderDown, never to a decision', (status) => {
+    expect(failureKindOfStatus({ status })).toBe(ProviderFailureKind.ProviderDown);
+  });
+
   it('maps each status to its failure kind', () => {
     expect(failureKindOfStatus({ status: UNAUTHORIZED })).toBe(ProviderFailureKind.Unauthorized);
     expect(failureKindOfStatus({ status: FORBIDDEN })).toBe(ProviderFailureKind.Unauthorized);
