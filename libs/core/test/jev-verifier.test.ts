@@ -76,15 +76,16 @@ describe('failureKindOfError', () => {
 });
 
 describe('verifiedWithRetry', () => {
-  const DECISION = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
+  const DECIDED: JevVerdict = { status: JevVerdictStatus.Decided, decision: DECISION };
 
   function verifierAnswering(verdicts: JevVerdict[]): { verifier: JevVerifier; calls: () => number } {
     let calls = 0;
     const verifier: JevVerifier = {
       verify: async () => {
-        const verdict = verdicts[Math.min(calls, verdicts.length - 1)];
+        const verdict = verdicts.at(Math.min(calls, verdicts.length - 1));
         calls += 1;
-        return verdict ?? { status: JevVerdictStatus.Decided, decision: DECISION };
+        if (verdict === undefined) throw new Error('no scripted verdict');
+        return verdict;
       },
     };
     return { verifier, calls: () => calls };
@@ -107,6 +108,20 @@ describe('verifiedWithRetry', () => {
     const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
     expect(verdict).toEqual(failedWith(ProviderFailureKind.ProviderDown));
     expect(calls()).toBe(VERIFIER_ATTEMPTS);
+  });
+
+  it('makes a single call when the first answer is decided', async () => {
+    const { verifier, calls } = verifierAnswering([DECIDED]);
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: VERIFIER_ATTEMPTS });
+    expect(verdict).toEqual(DECIDED);
+    expect(calls()).toBe(1);
+  });
+
+  it('makes a single call when only one attempt is allowed', async () => {
+    const { verifier, calls } = verifierAnswering([failedWith(ProviderFailureKind.Timeout)]);
+    const verdict = await verifiedWithRetry({ verifier, text: 'texto', language: JevLanguage.Portuguese, attempts: 1 });
+    expect(verdict).toEqual(failedWith(ProviderFailureKind.Timeout));
+    expect(calls()).toBe(1);
   });
 
   it.each([

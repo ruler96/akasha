@@ -1,7 +1,17 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ConnectionBoxMode, Divergence, Domain, MediaType, Sensitivity, Tool, VERIFIER_ATTEMPTS } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  Divergence,
+  Domain,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  MediaType,
+  Sensitivity,
+  Tool,
+  VERIFIER_ATTEMPTS,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -15,7 +25,6 @@ const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const MEMO_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
 const VERIFY_BATCH = { maxSources: 5 };
-const STATUS_RATE_LIMITED = 429;
 const RETRY_MEMO_TEXT = 'Retry memo\nPending: send the synthetic retry check to Marta';
 const EXHAUSTED_MEMO_TEXT = 'Exhausted memo\nPending: send the synthetic exhaustion check to Marta';
 
@@ -74,7 +83,7 @@ describe('Jev through the injected transport pointed at a local stub', () => {
 
   it('retries a rate limited verification and stores it verified when a later attempt answers', async () => {
     const requestsBefore = stub.requests.length;
-    stub.script({ statuses: [STATUS_RATE_LIMITED] });
+    stub.script({ statuses: [HTTP_TOO_MANY_REQUESTS_STATUS_CODE] });
     const stored = await rememberMemo({ text: RETRY_MEMO_TEXT });
     expect(stored.divergences).not.toContain(Divergence.VerifierUnavailable);
     expect(stub.requests.length - requestsBefore).toBe(2);
@@ -82,10 +91,17 @@ describe('Jev through the injected transport pointed at a local stub', () => {
 
   it('stops after the bounded attempts and stores the source unverified when every attempt is rate limited', async () => {
     const requestsBefore = stub.requests.length;
-    stub.script({ statuses: Array(VERIFIER_ATTEMPTS).fill(STATUS_RATE_LIMITED) });
+    stub.script({ statuses: Array(VERIFIER_ATTEMPTS).fill(HTTP_TOO_MANY_REQUESTS_STATUS_CODE) });
     const stored = await rememberMemo({ text: EXHAUSTED_MEMO_TEXT });
     expect(stored.divergences).toContain(Divergence.VerifierUnavailable);
     expect(stub.requests.length - requestsBefore).toBe(VERIFIER_ATTEMPTS);
+  });
+
+  it('retries a rate limited verify_sources call and verifies the stored source', async () => {
+    stub.script({ statuses: [HTTP_TOO_MANY_REQUESTS_STATUS_CODE] });
+    const outcome = await contentOfCall<VerifyOutcome>({ token: owner.accessToken, name: Tool.VerifySources, args: VERIFY_BATCH });
+    expect(outcome.verified).toBe(1);
+    expect(outcome.unavailable).toBe(0);
   });
 
   async function rememberMemo({ text }: { text: string }): Promise<Remembered> {
