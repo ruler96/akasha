@@ -81,6 +81,7 @@ export const JSON_LINES_SEPARATOR = '\n';
 export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';
 export const RENDITION_DIRECTORY_PREFIX = 'akasha-renditions-';
 export const INLINE_TEXT_MAX_BYTES = 256 * 1024;
+export const PROVIDER_RESPONSE_MAX_BYTES = 64 * 1024 * 1024;
 export const ATTACHMENT_SHA256_MAX_COUNT = 20;
 export const ATTACH_ATTACHMENTS_MAX_COUNT = 50;
 export const NO_REASON_LABEL = 'no reason given';

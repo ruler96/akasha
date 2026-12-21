@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HTTP_OK, NOT_JSON_MESSAGE, PROVIDER_TIMEOUT_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE, TIMEOUT_ERROR_NAME } from './auth-constants';
 import { HTTP_TOO_MANY_REQUESTS, RETRY_AFTER_HEADER } from './constants';
+import { PROVIDER_OVERSIZED_MESSAGE } from './auth-constants';
 import { jsonOf, providerFetcherOf, withProviderErrors } from './provider-fetch';
 import type { Fetcher } from './protocol-client';
 
@@ -44,6 +45,11 @@ describe('withProviderErrors', () => {
 describe('jsonOf', () => {
   it('parses a JSON body', async () => {
     expect(await jsonOf({ response: Response.json({ ok: true }) })).toEqual({ ok: true });
+  });
+
+  it('refuses a body over the cap with one message', async () => {
+    const cap = 8;
+    await expect(jsonOf({ response: new Response('x'.repeat(cap + 1)), maxBytes: cap })).rejects.toThrow(PROVIDER_OVERSIZED_MESSAGE);
   });
 
   it('names a body that is not JSON instead of the raw parser error', async () => {
