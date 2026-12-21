@@ -306,4 +306,13 @@ describe('media service', () => {
     await expect.poll(async () => preparedInputs.length).toBe(1);
     expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
   });
+
+  it('stops the running preparation when the work is deleted', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length });
+    await expect.poll(async () => preparedInputs.length).toBe(1);
+    await fetch(`${baseUrl}/`, { method: 'DELETE' });
+    expect(preparedInputs.at(0)?.signal?.aborted).toBe(true);
+    gate.release();
+  });
 });
