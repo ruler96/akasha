@@ -90,12 +90,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/owner-verification-tools.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/page-script.ts",
     "rule": "forbidden-api",
     "detail": "fetch",

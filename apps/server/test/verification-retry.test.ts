@@ -8,7 +8,9 @@ const SECONDS_LEFT = 10;
 
 describe('the verification window reads time from the injected clock', () => {
   it('answers with the seconds left until the oldest run leaves the window', async () => {
-    const recentRuns = Array.from({ length: VERIFY_SOURCES_RATE_LIMIT }, () => ({ happenedAt: new Date(RAN_AT_MILLISECONDS).toISOString() }));
+    const recentRuns = Array.from({ length: VERIFY_SOURCES_RATE_LIMIT }, () => ({
+      happenedAt: new Date(RAN_AT_MILLISECONDS).toISOString(),
+    }));
     const database = { all: async () => recentRuns } as unknown as SqlDatabase;
     const clock = { now: () => RAN_AT_MILLISECONDS + VERIFY_SOURCES_RATE_WINDOW_MS - SECONDS_LEFT * MILLISECONDS_PER_SECOND };
     expect(await verificationRetryAfterSeconds({ batchSize: 1, clock, database })).toBe(SECONDS_LEFT);
