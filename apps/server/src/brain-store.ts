@@ -1,6 +1,5 @@
 import {
   AgentRole,
-  JEV_DAILY_SPEND_CAP_USD,
   paidCallRecorderOf,
   registerMediaStatement,
   SpendProvider,
@@ -11,6 +10,9 @@ import {
   type BoxRecord,
   type JevVerifier,
   type MediaTextExtractor,
+  type SpendCap,
+  type SpendLedger,
+  withEmbeddingSpendCap,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -24,11 +26,13 @@ import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS 
 import { systemPause } from './pause-adapter';
 import { createDurableDatabase } from './durable-sql-database';
 import {
-  backfillSourceVectors,
+  type BackfillOutcome,
+  BackfillStatus,
+  backfillSourceVectorsUnlessCapped,
   nextSourceRetryAt,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
   invalidateChunkCache,
   createSourceVectorCache,
-  SOURCE_BACKFILL_SOURCES_PER_ALARM,
   type SourceVectorCache,
   type Embedder,
 } from '@akasha/core';
@@ -43,7 +47,7 @@ import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
-import { ConfigKey, requiredConfigOf } from './config';
+import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -165,7 +169,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected ownerJevVerifier(): JevVerifier {
-    const ledger = sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+    const ledger = this.ownerSpendLedger();
     return withSpendCap({
       verifier: typeSafeJevVerifier({
         key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
@@ -173,7 +177,12 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         pause: systemPause,
         recordPaidCall: paidCallRecorderOf({ ledger, provider: SpendProvider.Jev, clock: systemClock }),
       }),
-      spend: { ledger, provider: SpendProvider.Jev, capUsd: JEV_DAILY_SPEND_CAP_USD, clock: systemClock },
+      spend: {
+        ledger,
+        provider: SpendProvider.Jev,
+        capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
+        clock: systemClock,
+      },
     });
   }
 
@@ -190,33 +199,49 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected sourceEmbedder(): Embedder {
-    return workersAiEmbedder({ ai: this.env.AI });
+    return withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: this.env.AI }), spend: this.embeddingSpend() });
   }
 
-  private async embedSourceVectorsOrNull(): Promise<number | null> {
-    return backfillSourceVectors({
+  protected embeddingSpend(): SpendCap {
+    return {
+      ledger: this.ownerSpendLedger(),
+      provider: SpendProvider.Embedding,
+      capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: this.env.EMBEDDING_DAILY_SPEND_CAP_USD }),
+      clock: systemClock,
+    };
+  }
+
+  protected ownerSpendLedger(): SpendLedger {
+    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
+    return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
+      clock: systemClock,
       pause: systemPause,
     }).then(
-      (embeddedCount) => embeddedCount,
+      (outcome) => outcome,
       () => null,
     );
   }
 
-  private async retryAtMillisecondsOf({ embeddedCount }: { embeddedCount: number | null }): Promise<number | null> {
-    if (embeddedCount === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+  private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
+    if (outcome === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
     return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   async alarm(): Promise<void> {
-    const embeddedCount = await this.embedSourceVectorsOrNull();
+    const outcome = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    const retryAtMilliseconds = await this.retryAtMillisecondsOf({ embeddedCount });
+    const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
     const wake = nextAlarmWakeOf({
-      isBackfillFull: embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
+      isBackfillFull:
+        outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
       mediaWake: nextWake,
       nowIso: new Date().toISOString(),
@@ -252,6 +277,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
+            embeddingSpend: this.embeddingSpend(),
             vectorCache: this.sourceVectorCache,
             pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
