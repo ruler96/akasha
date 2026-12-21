@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
   EMBEDDING_BATCH_BUDGET_MILLISECONDS,
+  EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
   EMBEDDING_MAX_CONCURRENT_BATCHES,
   EmbedOutcomeKind,
   ProviderFailureKind,
