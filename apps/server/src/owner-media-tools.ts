@@ -80,6 +80,13 @@ function failureOf({
   return { externalReference, outcome: AttachmentOutcome.Error, sourceId, reason };
 }
 
+function attentionReasonOf({ item }: { item: AttentionMediaJob }): string | null {
+  if (item.status !== MediaJobStatus.TooLarge) return item.reason;
+  const sizeReason = tooLargeReasonOf({ mime: item.mime, size: item.size });
+  if (sizeReason === null) return item.reason;
+  return sizeReason;
+}
+
 function countOf({ counts, status }: { counts: MediaJobCount[]; status: MediaJobStatus }): number {
   const found = counts.find((count) => count.status === status);
   if (found === undefined) return 0;
@@ -204,7 +211,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const items = await Promise.all(
         attention.map(async (item) => ({
           ...item,
-          reason: item.status === MediaJobStatus.TooLarge ? tooLargeReasonOf({ mime: item.mime, size: item.size }) : item.reason,
+          reason: attentionReasonOf({ item }),
           hold: await mediaHoldOf({ database, scope, item }),
         })),
       );

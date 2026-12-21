@@ -1,6 +1,5 @@
 import { isMissingFile } from './file-errors';
-import { CommandOutcomeKind } from './command-runner';
-import { stoppedReasonOf } from './command-runner';
+import { CommandOutcomeKind, stoppedReasonOf } from './command-runner';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from './constants';
 
@@ -9,6 +8,7 @@ export enum MediaTool {
   Ffprobe = 'ffprobe',
   Pdfinfo = 'pdfinfo',
   Pdftoppm = 'pdftoppm',
+  Pdftotext = 'pdftotext',
   Sips = 'sips',
   Magick = 'magick',
 }
@@ -25,6 +25,7 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
   [MediaTool.Pdfinfo]: POPPLER_HINT,
   [MediaTool.Pdftoppm]: POPPLER_HINT,
+  [MediaTool.Pdftotext]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
 };
@@ -79,16 +80,21 @@ export async function invoke({
   tool,
   args,
   label,
+  overflowReason,
 }: {
   run: CommandRunner;
   tool: MediaTool;
   args: string[];
   label: string;
+  overflowReason?: string;
 }): Promise<CommandResult> {
   const result = await run({ program: tool, args, input: null }).catch((error: unknown) => {
     if (isMissingFile({ error })) throw new MissingToolError({ tool });
     throw error;
   });
+  if (result.kind === CommandOutcomeKind.OutputTooLarge && overflowReason !== undefined) {
+    throw new MediaToolFailedError({ tool, label, reason: overflowReason });
+  }
   if (result.kind !== CommandOutcomeKind.Completed) {
     throw new MediaToolFailedError({ tool, label, reason: stoppedReasonOf({ outcome: result }) });
   }

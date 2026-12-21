@@ -98,7 +98,7 @@ export async function runSetup({
   await installPlugin({ runner, marketplace, isInteractive, announce });
   const origin = originOfAddress({ address: url });
   const isSignedIn = hasEnvironmentToken({ environment }) || (await keychain.read({ host: new URL(origin).host })) !== null;
-  if (!isSignedIn) await runLogin({ url, keychain, fetcher, openBrowser, announce });
+  if (!isSignedIn) await runLogin({ url, lock, keychain, fetcher, openBrowser, announce });
   const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }
