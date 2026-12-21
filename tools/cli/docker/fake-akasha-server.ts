@@ -30,6 +30,11 @@ function optionalNumberVariable({ name }: { name: string }): number | null {
   return value.length === 0 ? null : Number(value);
 }
 
+const IS_NON_JSON = requiredVariable({ name: 'FAKE_AKASHA_NON_JSON' }) === 'true';
+const DROPPED_IMPORT_BATCH = optionalNumberVariable({ name: 'FAKE_AKASHA_DROP_IMPORT_BATCH' });
+const NON_JSON_BODY = '<html><body>maintenance</body></html>';
+let importBatches = 0;
+
 const importFake = createFakeImportServer({
   rateLimitedCalls: numberVariable({ name: 'FAKE_AKASHA_RATE_LIMITED_CALLS' }),
   retryAfter: requiredVariable({ name: 'FAKE_AKASHA_RETRY_AFTER' }) || null,
@@ -65,10 +70,27 @@ function fetcherOf({ path, body }: { path: string; body: Buffer }): Fetcher {
   return importFake.fetcher;
 }
 
+function isDroppedImportBatch({ path, body }: { path: string; body: Buffer }): boolean {
+  if (!path.endsWith(MCP_PATH)) return false;
+  const { params } = JSON.parse(body.toString('utf8')) as { params: { name: string } };
+  if (params.name !== Tool.ImportSources) return false;
+  importBatches += 1;
+  return importBatches === DROPPED_IMPORT_BATCH;
+}
+
 async function handle({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
   const body = await readBody({ request });
   if (request.url === undefined) throw new Error('request has no path');
   const path = request.url;
+  if (path.endsWith(MCP_PATH) && IS_NON_JSON) {
+    response.writeHead(200, { 'content-type': 'text/html' });
+    response.end(NON_JSON_BODY);
+    return;
+  }
+  if (isDroppedImportBatch({ path, body })) {
+    request.socket.destroy();
+    return;
+  }
   const init = {
     method: request.method,
     headers: Object.entries(request.headers).flatMap(([key, value]) => (typeof value === 'string' ? [[key, value]] : [])),

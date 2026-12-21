@@ -1,9 +1,10 @@
 import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
-import { PROVIDER_RESPONSE_MAX_BYTES } from './constants';
+import { PROVIDER_FAILURE_LIMIT, PROVIDER_RESPONSE_MAX_BYTES } from './constants';
 import {
   NOT_JSON_MESSAGE,
   PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,
+  PROVIDER_UNAVAILABLE_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
 } from './auth-constants';
@@ -34,8 +35,23 @@ export function withProviderErrors({ fetcher }: { fetcher: Fetcher }): Fetcher {
   };
 }
 
+export function withProviderCircuit({ fetcher }: { fetcher: Fetcher }): Fetcher {
+  let consecutiveFailures = 0;
+  return async (input, init) => {
+    if (consecutiveFailures >= PROVIDER_FAILURE_LIMIT) throw new Error(PROVIDER_UNAVAILABLE_MESSAGE);
+    try {
+      const response = await fetcher(input, init);
+      consecutiveFailures = 0;
+      return response;
+    } catch (error) {
+      consecutiveFailures += 1;
+      throw error;
+    }
+  };
+}
+
 export function providerFetcherOf({ fetcher, pause }: { fetcher: Fetcher; pause?: Pause }): Fetcher {
-  return withRateLimitRetry({ fetcher: withProviderErrors({ fetcher }), pause });
+  return withRateLimitRetry({ fetcher: withProviderCircuit({ fetcher: withProviderErrors({ fetcher }) }), pause });
 }
 
 export function timedInit({ init, timeoutMilliseconds }: { init: RequestInit; timeoutMilliseconds: number }): TimedRequestInit {

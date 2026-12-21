@@ -113,6 +113,8 @@ export const PROVIDER_UNREACHABLE_MESSAGE =
   'Could not reach the akasha server: check the address and your network, then run the same command again';
 export const PROVIDER_OVERSIZED_MESSAGE =
   'The akasha server answered with more data than the CLI accepts: run the same command again, or report it if it repeats';
+export const PROVIDER_UNAVAILABLE_MESSAGE =
+  'The akasha server did not answer several times in a row, so this run stopped sending requests: run the same command again later';
 export const NOT_JSON_MESSAGE = 'The akasha server answered with a body that is not JSON';
 export const MALFORMED_ADDRESS_MESSAGE = 'The address is not a valid URL: pass it in full, for example https://akasha.example';
 export const OPEN_BROWSER_FAILED_MESSAGE = 'Could not open the browser: open the address printed above by hand';

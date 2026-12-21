@@ -229,6 +229,7 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ run, input }) });
   const failures = await times.reduce<Promise<Error[]>>(async (previous, seconds, index) => {
     const failuresSoFar = await previous;
+    input.signal?.throwIfAborted();
     const name = `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
     const failure = await keyframeAt({ run, input, seconds, name }).then(
       () => null,
@@ -397,6 +398,7 @@ export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
       async (previous, band, index) => {
         const soFar = await previous;
         if (soFar.failure !== null) return soFar;
+        input.signal?.throwIfAborted();
         const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
         const failure = await invoke({
           run: scoped,

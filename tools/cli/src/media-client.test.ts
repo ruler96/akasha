@@ -1,6 +1,6 @@
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
@@ -180,5 +180,77 @@ describe('uploadMedia', () => {
       checkpoint: async () => undefined,
     }).catch(() => undefined);
     expect(sentInits[0]).toEqual(expect.objectContaining({ timeoutMilliseconds: INJECTED_BASE_MILLISECONDS }));
+  });
+});
+
+describe('downloadExportMedia streaming', () => {
+  it('writes each download as it arrives instead of buffering it whole', async () => {
+    const content = 'media-streamed';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const workspaceDirectory = await mkdtemp(join(tmpdir(), 'akasha-stream-'));
+    const response = new Response(content);
+    Object.defineProperty(response, 'arrayBuffer', {
+      value: async () => {
+        throw new Error('buffered whole');
+      },
+    });
+    const fetcher: Fetcher = async () => response;
+    await downloadExportMedia({
+      session: SESSION,
+      fetcher,
+      directory: workspaceDirectory,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
+      ],
+      progress: SILENT_PROGRESS,
+    });
+    expect(await readdir(join(workspaceDirectory, MEDIA_DIRECTORY))).toEqual([sha256]);
+  });
+
+  it('leaves no partial file behind when the download breaks mid-stream', async () => {
+    const content = 'media-cut';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const workspaceDirectory = await mkdtemp(join(tmpdir(), 'akasha-cut-'));
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('media'));
+        controller.error(new Error('connection cut'));
+      },
+    });
+    const fetcher: Fetcher = async () => new Response(body);
+    await expect(
+      downloadExportMedia({
+        session: SESSION,
+        fetcher,
+        directory: workspaceDirectory,
+        records: [
+          { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
+        ],
+        progress: SILENT_PROGRESS,
+      }),
+    ).rejects.toThrow();
+    expect(await readdir(join(workspaceDirectory, MEDIA_DIRECTORY))).toEqual([]);
+  });
+
+  it('never writes a download through a symlink planted at its partial path', async () => {
+    const content = 'media-linked';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const workspaceDirectory = await mkdtemp(join(tmpdir(), 'akasha-link-'));
+    const target = join(workspaceDirectory, 'outside.txt');
+    await writeFile(target, 'keep me');
+    await mkdir(join(workspaceDirectory, MEDIA_DIRECTORY), { recursive: true });
+    await symlink(target, join(workspaceDirectory, MEDIA_DIRECTORY, `${sha256}.partial`));
+    const fetcher: Fetcher = async () => new Response(content);
+    await downloadExportMedia({
+      session: SESSION,
+      fetcher,
+      directory: workspaceDirectory,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
+      ],
+      progress: SILENT_PROGRESS,
+    });
+    expect(await readFile(target, 'utf8')).toBe('keep me');
+    expect(await readFile(join(workspaceDirectory, MEDIA_DIRECTORY, sha256), 'utf8')).toBe(content);
   });
 });
