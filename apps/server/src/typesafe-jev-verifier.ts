@@ -6,6 +6,7 @@ import {
   runJev,
   TypeSafeStatusError,
   verifierBodyOf,
+  VERIFIER_UNAVAILABLE_MESSAGE,
   type JevLanguage,
   type JevVerdict,
   type JevVerifier,
@@ -33,7 +34,10 @@ async function verdictOf({
     const { answers } = await runJev({ body: verifierBodyOf({ text, language }), key, fetcher });
     return { status: JevVerdictStatus.Decided, decision: decideByJev({ answers }) };
   } catch (error) {
-    return failedVerdictOf({ failureKind: failureKindOfError({ error }), detail: detailOf({ error }) });
+    const failureKind = failureKindOfError({ error });
+    const detail = detailOf({ error });
+    console.error(VERIFIER_UNAVAILABLE_MESSAGE, failureKind, detail);
+    return failedVerdictOf({ failureKind, detail });
   }
 }
 
