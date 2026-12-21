@@ -1,14 +1,12 @@
 import {
-  decideByJev,
+  decisionWithRefusalRetry,
   failureKindOfError,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   JevVerdictStatus,
   ProviderFailureKind,
-  runJev,
   sanitizeTextOf,
   sliceTextOf,
   TypeSafeStatusError,
-  verifierBodyOf,
   VERIFIER_UNAVAILABLE_MESSAGE,
   type JevLanguage,
   type JevVerdict,
@@ -34,8 +32,8 @@ async function verdictOf({
 }): Promise<JevVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null });
   try {
-    const { answers } = await runJev({ body: verifierBodyOf({ text, language }), key, fetcher });
-    return { status: JevVerdictStatus.Decided, decision: decideByJev({ answers }) };
+    const decision = await decisionWithRefusalRetry({ text, key, language, fetcher });
+    return { status: JevVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });
     const detail = detailOf({ error });

@@ -1,5 +1,6 @@
 import {
   JEV_ERROR_EXCERPT_MAX_LENGTH,
+  VERIFIER_CHARACTER_LIMIT,
   JevLanguage,
   JevVerdictStatus,
   ProviderFailureKind,
@@ -14,6 +15,7 @@ const STATUS_RATE_LIMITED = 429;
 const STATUS_REFUSED = 400;
 const REFUSAL_DETAIL = 'text part is too long';
 const TEXT = 'Ask for the painting quote.';
+const LONG_TEXT = 'x'.repeat(VERIFIER_CHARACTER_LIMIT + 1);
 
 function fetcherAnswering({ status, body }: { status: number; body: unknown }): typeof fetch {
   return vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -48,7 +50,7 @@ describe('typeSafeJevVerifier', () => {
       text: TEXT,
       language: JevLanguage.Portuguese,
     });
-    expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.RateLimited, detail: null });
+    expect(verdict).toMatchObject({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.RateLimited });
   });
 
   it('keeps the refusal excerpt of a 400 as a Rejected detail', async () => {
@@ -85,7 +87,7 @@ describe('typeSafeJevVerifier', () => {
       text: TEXT,
       language: JevLanguage.Portuguese,
     });
-    expect(consoleError).toHaveBeenCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, ProviderFailureKind.RateLimited, null);
+    expect(consoleError).toHaveBeenCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, ProviderFailureKind.RateLimited, expect.anything());
     consoleError.mockRestore();
   });
 
@@ -94,5 +96,28 @@ describe('typeSafeJevVerifier', () => {
     await typeSafeJevVerifier({ key: null }).verify({ text: TEXT, language: JevLanguage.Portuguese });
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it('retries a refused text with a shorter slice and decides when the retry is accepted', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK }));
+    const verdict = await typeSafeJevVerifier({ key: 'key', fetcher: fetcher as unknown as typeof fetch }).verify({
+      text: LONG_TEXT,
+      language: JevLanguage.Portuguese,
+    });
+    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails Rejected with the detail when the shorter retry is refused too', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }));
+    const verdict = await typeSafeJevVerifier({ key: 'key', fetcher: fetcher as unknown as typeof fetch }).verify({
+      text: LONG_TEXT,
+      language: JevLanguage.Portuguese,
+    });
+    expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: REFUSAL_DETAIL });
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });
