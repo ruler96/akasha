@@ -8,6 +8,8 @@ const LOG_FILE_NAME = 'session.log';
 const OWNER_ONLY_MODE = 0o600;
 const PERMISSION_BITS = 0o777;
 const TAIL_LINES = 2;
+const SMALL_LOG_MAX_BYTES = 600;
+const APPENDS_PAST_CAP = 20;
 
 async function logPathInTemporaryDirectory(): Promise<string> {
   return join(await mkdtemp(join(tmpdir(), 'akasha-log-')), LOG_FILE_NAME);
@@ -47,5 +49,14 @@ describe('session log', () => {
     const log = reportingFailures({ log: failing, report: (message) => reports.push(message) });
     await expect(log.append(ATTEMPT)).resolves.toBeUndefined();
     expect(reports).toEqual([expect.stringContaining('disk is full')]);
+  });
+
+  it('rotates the log once it passes its byte cap, so the current file stays bounded', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'akasha-log-'));
+    const path = join(directory, 'session.log');
+    const log = createSessionLog({ path, pid: 1, command: 'whoami', maxBytes: SMALL_LOG_MAX_BYTES });
+    for (const attempt of Array.from({ length: APPENDS_PAST_CAP }, () => ATTEMPT)) await log.append(attempt);
+    expect((await stat(path)).size).toBeLessThanOrEqual(SMALL_LOG_MAX_BYTES);
+    expect((await stat(`${path}.1`)).size).toBeGreaterThan(0);
   });
 });
