@@ -778,7 +778,12 @@ describe('unembedded sources', () => {
       spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 0, clock },
     });
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
-    const outcome = await backfillSourceVectorsUnlessCapped({ database: database as SqlDatabase, embedder: capped, clock, pause: timerPause });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      database: database as SqlDatabase,
+      embedder: capped,
+      clock,
+      pause: timerPause,
+    });
     expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22) });
     expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(true);
   });
@@ -791,7 +796,12 @@ describe('unembedded sources', () => {
       spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 1, clock },
     });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
-    const outcome = await backfillSourceVectorsUnlessCapped({ database: database as SqlDatabase, embedder: uncapped, clock, pause: timerPause });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      database: database as SqlDatabase,
+      embedder: uncapped,
+      clock,
+      pause: timerPause,
+    });
     expect(outcome).toEqual({ status: BackfillStatus.Embedded, embeddedCount: 1 });
   });
 
