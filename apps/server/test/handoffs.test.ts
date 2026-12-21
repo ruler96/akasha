@@ -248,6 +248,37 @@ describe('handoffs listing and resuming', () => {
   });
 });
 
+describe('handoff list counts', () => {
+  it('handoffs reports the referenced source count and the pickup count of each handoff', async () => {
+    const token = await ownerToken();
+    const sourceId = (
+      toolContent(
+        await callTool({
+          token,
+          name: Tool.Remember,
+          args: {
+            text: 'Counted source for the list',
+            sourceType: 'note',
+            title: 'Counted',
+            model: 'test',
+            box: HOME_BOX.slug,
+            domain: HOME_BOX.domain,
+            sensitivity: HOME_BOX.sensitivity,
+          },
+        }),
+      ) as { sourceId: string }
+    ).sourceId;
+    const handoff = toolContent(
+      await writeHandoff({ token, args: baseHandoff({ title: 'Counted handoff', sourceIds: [sourceId] }) }),
+    ) as Handoff;
+    await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: OTHER_MODEL } });
+    const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as {
+      handoffs: { id: number; sourceCount: number; pickupCount: number }[];
+    };
+    expect(listed.handoffs.find((row) => row.id === handoff.handoffId)).toMatchObject({ sourceCount: 1, pickupCount: 1 });
+  });
+});
+
 describe('close_handoff', () => {
   it('close_handoff hides the handoff from lists and resume', async () => {
     const token = await ownerToken();
