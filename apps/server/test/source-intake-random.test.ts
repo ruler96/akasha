@@ -4,7 +4,10 @@ import {
   EmbedOutcomeKind,
   JevLanguage,
   MediaType,
+  memorySpendLedger,
   Sensitivity,
+  SpendProvider,
+  systemClock,
   type SqlDatabase,
   Tool,
 } from '@akasha/core';
@@ -39,6 +42,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: { 
     },
     vectorCache: createSourceVectorCache(),
     pause: systemPause,
+    embeddingSpend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 1, clock: systemClock },
     scheduleSourceVectors: () => Promise.resolve(),
     random,
   };

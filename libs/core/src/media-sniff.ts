@@ -1,3 +1,5 @@
+import { isGenericMimeOf, PDF_MIME, TEXT_LAYER_MIME, ZIP_MIME } from './media-extraction';
+import { completeUtf8LengthOf } from './text-parts';
 import {
   BMP_SIGNATURE,
   GIF_SIGNATURE,
@@ -5,10 +7,12 @@ import {
   HTML_SNIFF_STARTS,
   ICON_SIGNATURE,
   JPEG_SIGNATURE,
+  PDF_SIGNATURE,
   PNG_SIGNATURE,
   RIFF_SIGNATURE,
   WEBP_FORM_OFFSET,
   WEBP_SIGNATURE,
+  ZIP_SIGNATURE,
 } from './constants';
 
 export enum SniffedMime {
@@ -72,10 +76,25 @@ function isUtf8({ bytes }: { bytes: Uint8Array }): boolean {
 
 export function unrecognizedKindOf({ bytes }: { bytes: Uint8Array }): SniffedKind | null {
   if (sniffedMimeOf({ bytes }) !== null) return null;
-  return isUtf8({ bytes }) ? SniffedKind.Text : SniffedKind.Binary;
+  return isUtf8({ bytes: bytes.subarray(0, completeUtf8LengthOf({ bytes })) }) ? SniffedKind.Text : SniffedKind.Binary;
+}
+
+function signatureMimeOf({ bytes }: { bytes: Uint8Array }): string | null {
+  if (startsWithBytes({ bytes, signature: PDF_SIGNATURE })) return PDF_MIME;
+  if (startsWithBytes({ bytes, signature: ZIP_SIGNATURE })) return ZIP_MIME;
+  return null;
+}
+
+function genericContentMimeOf({ declaredMime, bytes }: { declaredMime: string; bytes: Uint8Array }): string {
+  const sniffedMime = sniffedMimeOf({ bytes });
+  if (sniffedMime !== null) return sniffedMime;
+  const signedMime = signatureMimeOf({ bytes });
+  if (signedMime !== null) return signedMime;
+  return unrecognizedKindOf({ bytes }) === SniffedKind.Text ? TEXT_LAYER_MIME : declaredMime;
 }
 
 export function contentMimeOf({ declaredMime, bytes }: { declaredMime: string; bytes: Uint8Array }): string {
+  if (isGenericMimeOf({ mime: declaredMime })) return genericContentMimeOf({ declaredMime, bytes });
   const sniffedMime = sniffedMimeOf({ bytes });
   if (sniffedMime === null) return declaredMime;
   if (sniffedMime === SniffedMime.Html) return sniffedMime;
