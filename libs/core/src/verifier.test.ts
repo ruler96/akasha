@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_KEY_REJECTED_MESSAGE,
   VERIFIER_STATUS_REFUSED_MESSAGE,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from './constants';
@@ -131,6 +132,46 @@ describe('decideWithJev', () => {
 
   it.each([400, 413])('throws a plain rejected error, not a key error, when TypeSafe answers %i', async (status) => {
     await expect(decideWithJev({ ...request, fetcher: statusFetchOf(status) })).rejects.not.toBeInstanceOf(KeyRejectedVerificationError);
+  });
+
+  it('retries a refused request once with half the characters and returns the decision', async () => {
+    const sent: string[] = [];
+    const refuseThenAnswer: typeof fetch = async (input, init) => {
+      sent.push(String((JSON.parse(String(init?.body)) as { state: string }).state));
+      return sent.length === 1 ? new Response('too large', { status: 400 }) : answeringFetch(input, init);
+    };
+    await expect(
+      decideWithJev({ ...request, text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10), fetcher: refuseThenAnswer }),
+    ).resolves.toBeDefined();
+    expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+  });
+
+  it('rejects after one retry when the refused request is refused again, without a third call', async () => {
+    let calls = 0;
+    const alwaysRefused: typeof fetch = async () => {
+      calls += 1;
+      return new Response('too large', { status: 400 });
+    };
+    await expect(
+      decideWithJev({ ...request, text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10), fetcher: alwaysRefused }),
+    ).rejects.toBeInstanceOf(RejectedVerificationError);
+    expect(calls).toBe(2);
+  });
+
+  it('does not retry a refused key', async () => {
+    let calls = 0;
+    const refusedKey: typeof fetch = async () => {
+      calls += 1;
+      return new Response('invalid key', { status: 401 });
+    };
+    await expect(decideWithJev({ ...request, fetcher: refusedKey })).rejects.toBeInstanceOf(KeyRejectedVerificationError);
+    expect(calls).toBe(1);
+  });
+
+  it('names the TypeSafe message of a refused key, bounded', async () => {
+    const refusedKey: typeof fetch = async () => Response.json({ error: 'invalid key' }, { status: 401 });
+    const failure = await decideWithJev({ ...request, fetcher: refusedKey }).catch((error: unknown) => error);
+    expect((failure as Error).message).toBe(`${VERIFIER_KEY_REJECTED_MESSAGE} 401: invalid key`);
   });
 
   it('names the status and never the response body', async () => {

@@ -2,6 +2,7 @@ import { ZodError } from 'zod';
 import {
   CHARACTERS_PER_TOKEN,
   JEV_KEY_REJECTED_STATUS_CODES,
+  JEV_REFUSED_STATUS_CODE,
   JEV_TRANSIENT_STATUS_CODES,
   SERVER_ERROR_STATUS_MINIMUM,
   VERIFIER_CHARACTER_LIMIT,
@@ -9,6 +10,8 @@ import {
   VERIFIER_KEY_REJECTED_MESSAGE,
   VERIFIER_MALFORMED_ANSWER_MESSAGE,
   VERIFIER_NO_ANSWER_MESSAGE,
+  VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
+  VERIFIER_REFUSED_RETRY_MESSAGE,
   VERIFIER_STATUS_REFUSED_MESSAGE,
   VERIFIER_STATUS_UNAVAILABLE_MESSAGE,
   VERIFIER_UNAVAILABLE_MESSAGE,
@@ -21,8 +24,12 @@ import { SENSITIVITY_ORDER } from './policy';
 import { sanitizeTextOf, sliceTextOf } from './text-parts';
 import { estimateJevCostUsd, jevCostUsd, runJev, TypeSafeStatusError } from './typesafe';
 
-function verifierBodyOf({ text, language }: { text: string; language: JevLanguage }): JevBody {
-  return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: VERIFIER_CHARACTER_LIMIT }) }), language });
+function verifierBodyOf({ text, language, characterLimit }: { text: string; language: JevLanguage; characterLimit: number }): JevBody {
+  return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: characterLimit }) }), language });
+}
+
+function withDetailOf({ message, detail }: { message: string; detail: string | null }): string {
+  return detail === null ? message : `${message}: ${detail}`;
 }
 
 export class TransientVerificationError extends Error {}
@@ -35,9 +42,10 @@ function failureOfStatus({ status, detail }: { status: number; detail: string | 
   const isTransient = JEV_TRANSIENT_STATUS_CODES.includes(status) || status >= SERVER_ERROR_STATUS_MINIMUM;
   if (isTransient) return new TransientVerificationError(`${VERIFIER_STATUS_UNAVAILABLE_MESSAGE} ${status}`);
   const isKeyRejected = JEV_KEY_REJECTED_STATUS_CODES.includes(status);
-  if (isKeyRejected) return new KeyRejectedVerificationError(`${VERIFIER_KEY_REJECTED_MESSAGE} ${status}`);
-  const refusal = `${VERIFIER_STATUS_REFUSED_MESSAGE} ${status}`;
-  return new RejectedVerificationError(detail === null ? refusal : `${refusal}: ${detail}`);
+  if (isKeyRejected) {
+    return new KeyRejectedVerificationError(withDetailOf({ message: `${VERIFIER_KEY_REJECTED_MESSAGE} ${status}`, detail }));
+  }
+  return new RejectedVerificationError(withDetailOf({ message: `${VERIFIER_STATUS_REFUSED_MESSAGE} ${status}`, detail }));
 }
 
 function failureOf({ error }: { error: unknown }): Error {
@@ -47,6 +55,27 @@ function failureOf({ error }: { error: unknown }): Error {
   const isUnreachable = error instanceof TypeError || error instanceof DOMException;
   if (isUnreachable) return new TransientVerificationError(VERIFIER_NO_ANSWER_MESSAGE);
   return new RejectedVerificationError(VERIFIER_FAILED_MESSAGE);
+}
+
+function refusedRetryCharacterLimit(): number {
+  return Math.max(VERIFIER_CHARACTER_LIMIT / 2, VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR);
+}
+
+async function decisionWithinLimit({
+  text,
+  key,
+  language,
+  fetcher,
+  characterLimit,
+}: {
+  text: string;
+  key: string;
+  language: JevLanguage;
+  fetcher?: typeof fetch;
+  characterLimit: number;
+}): Promise<JevDecision> {
+  const { answers } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, fetcher });
+  return decideByJev({ answers });
 }
 
 export async function decideWithJev({
@@ -60,9 +89,16 @@ export async function decideWithJev({
   language: JevLanguage;
   fetcher?: typeof fetch;
 }): Promise<JevDecision> {
+  const request = { text, key, language, fetcher };
   try {
-    const { answers } = await runJev({ body: verifierBodyOf({ text, language }), key, fetcher });
-    return decideByJev({ answers });
+    return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
+  } catch (error) {
+    const isRefused = error instanceof TypeSafeStatusError && error.status === JEV_REFUSED_STATUS_CODE;
+    if (!isRefused) throw failureOf({ error });
+    console.error(VERIFIER_REFUSED_RETRY_MESSAGE, failureOf({ error }).message);
+  }
+  try {
+    return await decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
   } catch (error) {
     throw failureOf({ error });
   }
@@ -119,5 +155,7 @@ export function verificationCostUsd({ textLengths }: { textLengths: number[] }):
 }
 
 export function verificationRequestCostUsd({ texts, language }: { texts: string[]; language: JevLanguage }): number {
-  return texts.map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, language }) })).reduce((sum, cost) => sum + cost, 0);
+  return texts
+    .map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, language, characterLimit: VERIFIER_CHARACTER_LIMIT }) }))
+    .reduce((sum, cost) => sum + cost, 0);
 }
