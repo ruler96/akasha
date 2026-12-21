@@ -4,6 +4,7 @@ import type { CommandOutcome } from './command-runner';
 import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from './constants';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
+const OUTPUT_CAP_TIMEOUT_MILLISECONDS = 10_000;
 const RUNS_FOREVER = 'setInterval(() => {}, 1000)';
 const IGNORES_TERMINATION = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
 const NOISY_OUTPUT_BYTES = 200_000;
@@ -71,7 +72,7 @@ describe('the command runner', () => {
   });
 
   it('stops a command whose output passes the cap and reports it as too large, so a runaway tool cannot exhaust memory', async () => {
-    const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
+    const run = commandRunnerOf({ timeoutMilliseconds: OUTPUT_CAP_TIMEOUT_MILLISECONDS });
     const outcome = await run({
       program: process.execPath,
       args: ['-e', `process.stdout.write('x'.repeat(${OVERSIZED_OUTPUT_BYTES}))`],
