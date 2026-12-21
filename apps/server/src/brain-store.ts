@@ -20,10 +20,12 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
-import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
+import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import { systemPause } from './pause-adapter';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
+  nextSourceRetryAt,
   invalidateChunkCache,
   createSourceVectorCache,
   systemRandom,
@@ -41,7 +43,6 @@ import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
-import { systemPause } from './pause-adapter';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf } from './config';
 import { verifierKeyOf } from './verifier-key';
@@ -53,6 +54,24 @@ export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: stri
 const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
+
+function nextAlarmWakeOf({
+  isBackfillFull,
+  retryAtMilliseconds,
+  mediaWake,
+  nowIso,
+}: {
+  isBackfillFull: boolean;
+  retryAtMilliseconds: number | null;
+  mediaWake: string | null;
+  nowIso: string;
+}): string | null {
+  if (isBackfillFull) return nowIso;
+  const retryWake = retryAtMilliseconds === null ? null : new Date(retryAtMilliseconds).toISOString();
+  if (mediaWake === null) return retryWake;
+  if (retryWake === null) return mediaWake;
+  return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
+}
 
 export class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
@@ -175,16 +194,35 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return workersAiEmbedder({ ai: this.env.AI });
   }
 
-  async alarm(): Promise<void> {
-    const embeddedCount = await backfillSourceVectors({
+  private async embedSourceVectorsOrNull(): Promise<number | null> {
+    return backfillSourceVectors({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
       pause: systemPause,
-    });
+      clock: systemClock,
+    }).then(
+      (embeddedCount) => embeddedCount,
+      () => null,
+    );
+  }
+
+  private async retryAtMillisecondsOf({ embeddedCount }: { embeddedCount: number | null }): Promise<number | null> {
+    if (embeddedCount === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  async alarm(): Promise<void> {
+    const embeddedCount = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    const wake = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM ? new Date().toISOString() : nextWake;
+    const retryAtMilliseconds = await this.retryAtMillisecondsOf({ embeddedCount });
+    const wake = nextAlarmWakeOf({
+      isBackfillFull: embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
+      retryAtMilliseconds,
+      mediaWake: nextWake,
+      nowIso: new Date().toISOString(),
+    });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
   }

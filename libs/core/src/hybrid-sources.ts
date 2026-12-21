@@ -1,13 +1,14 @@
 import type { GrantScope } from './boxes';
-import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
-import { withDeadline } from './deadline';
+import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_FAILURE_LOG, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
+import { withProviderBudget } from './deadline';
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import type { Clock } from './clock';
 import type { Pause } from './pause';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { SqlDatabase, SqlStatement } from './sql-database';
-import { vectorSourceIds, type SourceVectorCache, type Embedder } from './source-vectors';
+import type { Embedder } from './embedder';
+import { vectorSourceIds, type SourceVectorCache } from './source-vectors';
 import { VectorLegStatus, type SearchKind } from './graph-enums';
 
 export type SourceSummary = Omit<SearchSource, 'hits'>;
@@ -26,6 +27,7 @@ export function vectorQueryOf({ question, terms }: { question: string | undefine
 function measuredEmbedder({ embedder, embedding }: { embedder: Embedder; embedding: { milliseconds: number } }): Embedder {
   return {
     model: embedder.model,
+    dimension: embedder.dimension,
     embed: async (input) => {
       const started = performance.now();
       const vectors = await embedder.embed(input);
@@ -57,13 +59,14 @@ async function vectorLegOf({
   pause: Pause;
 }): Promise<VectorLegOutcome> {
   try {
-    const sourceIds = await withDeadline({
+    const sourceIds = await withProviderBudget({
       work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
       budgetMilliseconds,
       pause,
     });
     return { status: VectorLegStatus.Available, sourceIds };
-  } catch {
+  } catch (error) {
+    console.error(VECTOR_LEG_FAILURE_LOG, error);
     return { status: VectorLegStatus.Unavailable, sourceIds: [] };
   }
 }

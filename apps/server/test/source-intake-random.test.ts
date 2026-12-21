@@ -1,4 +1,14 @@
-import { AgentRole, createSourceVectorCache, JevLanguage, MediaType, Sensitivity, systemClock, type SqlDatabase, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  createSourceVectorCache,
+  EmbedOutcomeKind,
+  JevLanguage,
+  MediaType,
+  Sensitivity,
+  systemClock,
+  type SqlDatabase,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
@@ -23,7 +33,11 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: { 
     verificationFlight: { isRunning: false },
     scheduleMediaExtraction: () => Promise.resolve(),
     preparesMedia: false,
-    embedder: { model: INTAKE_MODEL, embed: ({ texts }) => Promise.resolve(texts.map(() => [1])) },
+    embedder: {
+      model: INTAKE_MODEL,
+      dimension: 1,
+      embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
+    },
     vectorCache: createSourceVectorCache(),
     pause: systemPause,
     scheduleSourceVectors: () => Promise.resolve(),
