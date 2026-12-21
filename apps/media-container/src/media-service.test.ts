@@ -24,10 +24,13 @@ const BAND_COUNT = 3;
 const PREPARER_STOP_MILLISECONDS = 200;
 const TILING_FAILURE_REASON = 'magick failed on media original: crop refused';
 
+type PageBatch = { nextPage: number | null; pageTotal: number };
+
 type StatusBody = {
   status: PreparationStatus;
   reason: string | null;
   note: string | null;
+  pageBatch: PageBatch | null;
   renditions: { name: string; mime: string; size: number }[];
 };
 
@@ -62,13 +65,18 @@ describe('media service', () => {
   let tilingFailure: string | null;
   let preparedNote: string | null;
   let producesTextLayer: boolean;
+  let preparedBatch: PageBatch | null;
 
   const preparer: MediaPreparation = async (input) => {
     preparedInputs.push(input);
     await untilReleasedOrStopped({ released: gate.promise, signal: input.signal });
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
-    return { renditions: [{ path, mime: producesTextLayer ? TEXT_LAYER_MIME : RENDITION_MIME }], note: preparedNote };
+    return {
+      renditions: [{ path, mime: producesTextLayer ? TEXT_LAYER_MIME : RENDITION_MIME }],
+      note: preparedNote,
+      pageBatch: preparedBatch,
+    };
   };
 
   const tiler: MediaTiler = async (input) => {
@@ -80,7 +88,7 @@ describe('media service', () => {
 
   const put = ({ offset, body }: { offset: number; body: string }) =>
     fetch(`${baseUrl}/input?offset=${offset}&mime=${ORIGINAL_MIME}`, { method: 'PUT', body });
-  const start = ({ size, extractText = false }: { size: number; extractText?: boolean }) =>
+  const start = ({ size, extractText = false, fromPage = 1 }: { size: number; extractText?: boolean; fromPage?: number }) =>
     fetch(`${baseUrl}/start`, {
       method: 'POST',
       body: JSON.stringify({ mime: ORIGINAL_MIME, size, extractText }),
@@ -98,6 +106,7 @@ describe('media service', () => {
     tilingFailure = null;
     preparedNote = null;
     producesTextLayer = false;
+    preparedBatch = null;
     server = createServer(createMediaService({ preparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -109,7 +118,7 @@ describe('media service', () => {
   });
 
   it('is idle before any input', async () => {
-    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
   });
 
   it('appends parts in order and reports the received bytes', async () => {
@@ -196,6 +205,8 @@ describe('media service', () => {
       status: PreparationStatus.Done,
       reason: null,
       note: null,
+
+      pageBatch: null,
       renditions: [{ name: RENDITION_NAME, mime: RENDITION_MIME, size: RENDITION_CONTENT.length }],
     });
   });
@@ -208,6 +219,31 @@ describe('media service', () => {
     gate.release();
     await waitFor(PreparationStatus.Done);
     expect((await status()).note).toBe(note);
+  });
+
+  it('reports the next page of a text-layer PDF whose scanned pages are rendered in batches, once it is done', async () => {
+    preparedBatch = { nextPage: 102, pageTotal: 105 };
+    producesTextLayer = true;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length, extractText: true });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect((await status()).pageBatch).toEqual({ nextPage: 102, pageTotal: 105 });
+  });
+
+  it('starts the next batch of a text-layer PDF from the page it is given, after the batch is done', async () => {
+    preparedBatch = { nextPage: 102, pageTotal: 105 };
+    producesTextLayer = true;
+    await put({ offset: 0, body: ORIGINAL });
+    await start({ size: ORIGINAL.length, extractText: true });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    preparedBatch = null;
+    gate = createGate();
+    await start({ size: ORIGINAL.length, extractText: true, fromPage: 102 });
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect(preparedInputs.map(({ fromPage }) => fromPage)).toEqual([1, 102]);
   });
 
   it('reports the note of the scanned pages a text-layer PDF leaves out, once it is done', async () => {
@@ -226,7 +262,13 @@ describe('media service', () => {
     await start({ size: ORIGINAL.length });
     gate.fail(FAILURE_REASON);
     await waitFor(PreparationStatus.Failed);
-    expect(await status()).toEqual({ status: PreparationStatus.Failed, reason: FAILURE_REASON, note: null, renditions: [] });
+    expect(await status()).toEqual({
+      status: PreparationStatus.Failed,
+      reason: FAILURE_REASON,
+      note: null,
+      pageBatch: null,
+      renditions: [],
+    });
   });
 
   it('streams a rendition with its mime and answers 404 for an unknown one', async () => {
@@ -316,7 +358,7 @@ describe('media service', () => {
     const response = await fetch(`${baseUrl}/`, { method: 'DELETE' });
     expect(response.status).toBe(HttpStatus.Ok);
     expect(await readdir(workDirectory)).toEqual([]);
-    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
     expect((await put({ offset: 0, body: FIRST_PART })).status).toBe(HttpStatus.Ok);
   });
 
@@ -326,7 +368,7 @@ describe('media service', () => {
     await fetch(`${baseUrl}/`, { method: 'DELETE' });
     gate.fail(FAILURE_REASON);
     await expect.poll(async () => preparedInputs.length).toBe(1);
-    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
+    expect(await status()).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
   });
 
   it('stops the running preparation when the work is deleted', async () => {
@@ -375,7 +417,7 @@ describe('media service', () => {
     const finalStatus = (await (await fetch(`${gatedUrl}/status`)).json()) as StatusBody;
     gated.close();
     expect(tilingResponse.status).toBe(HttpStatus.Conflict);
-    expect(finalStatus).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, renditions: [] });
+    expect(finalStatus).toEqual({ status: PreparationStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] });
   });
 
   it('answers a delete only after the running preparation has stopped, so its tools cannot write into the wiped directory', async () => {
