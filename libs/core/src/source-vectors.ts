@@ -348,19 +348,29 @@ async function embedBatch({ batch, embedder }: { batch: ChunkToStore[]; embedder
   return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors: answer.vectors, index }) }));
 }
 
-async function embedBatchesInGroups({ batches, embedder }: { batches: ChunkToStore[][]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
+async function embedBatchesInGroups({
+  batches,
+  embedder,
+  deadline,
+}: {
+  batches: ChunkToStore[][];
+  embedder: Embedder;
+  deadline: number;
+}): Promise<EmbeddedChunk[]> {
   const groups = groupsOf({ items: batches, size: EMBEDDING_MAX_CONCURRENT_BATCHES });
-  return groups.reduce<Promise<EmbeddedChunk[]>>(
-    async (previous, group) => [...(await previous), ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder })))).flat()],
-    Promise.resolve([]),
-  );
+  return groups.reduce<Promise<EmbeddedChunk[]>>(async (previous, group) => {
+    const embeddedSoFar = await previous;
+    assertWithinDeadline({ deadline });
+    return [...embeddedSoFar, ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder })))).flat()];
+  }, Promise.resolve([]));
 }
 
 export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {
   const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
   const chunks = (await Promise.all(sources.map((source) => chunksOf({ database, source })))).flat();
+  const deadline = Date.now() + EMBEDDING_BACKFILL_BUDGET_MILLISECONDS;
   const embeddedChunks = await withDeadline({
-    work: embedBatchesInGroups({ batches: groupsOf({ items: chunks, size: EMBEDDING_BATCH_SIZE }), embedder }),
+    work: embedBatchesInGroups({ batches: groupsOf({ items: chunks, size: EMBEDDING_BATCH_SIZE }), embedder, deadline }),
     budgetMilliseconds: EMBEDDING_BACKFILL_BUDGET_MILLISECONDS,
   });
   await database.transaction(embeddedChunks.map(({ chunk, vector }) => insertChunkStatement({ chunk, model: embedder.model, vector })));

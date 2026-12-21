@@ -9,12 +9,13 @@ function failureOf({ error }: { error: unknown }): EmbedOutcome {
   return { outcome: EmbedOutcomeKind.Failed, kind };
 }
 
-function hasSourceShape(vector: number[]): boolean {
-  return vector.length === SOURCE_EMBEDDING_DIMENSION && vector.every(Number.isFinite);
+function isSourceVector(vector: number[]): boolean {
+  const hasDimension = Array.isArray(vector) && vector.length === SOURCE_EMBEDDING_DIMENSION;
+  return hasDimension && vector.every(Number.isFinite) && vector.some((value) => value !== 0);
 }
 
 function outcomeOf({ vectors, textCount }: { vectors: number[][] | undefined; textCount: number }): EmbedOutcome {
-  const isWellFormed = vectors !== undefined && vectors.length === textCount && vectors.every(hasSourceShape);
+  const isWellFormed = vectors !== undefined && vectors.length === textCount && vectors.every(isSourceVector);
   if (!isWellFormed) return { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.Malformed };
   return { outcome: EmbedOutcomeKind.Vectors, vectors };
 }
@@ -24,9 +25,9 @@ export function workersAiEmbedder({ ai }: { ai: Ai }): Embedder {
     model: SOURCE_EMBEDDING_MODEL,
     dimension: SOURCE_EMBEDDING_DIMENSION,
     embed: async ({ texts }) =>
-      ai.run(SOURCE_EMBEDDING_MODEL, { text: texts }).then(
-        (response) => outcomeOf({ vectors: (response as EmbeddingResponse).data, textCount: texts.length }),
-        (error: unknown) => failureOf({ error }),
-      ),
+      ai
+        .run(SOURCE_EMBEDDING_MODEL, { text: texts })
+        .then((response) => outcomeOf({ vectors: (response as EmbeddingResponse).data, textCount: texts.length }))
+        .catch((error: unknown) => failureOf({ error })),
   };
 }
