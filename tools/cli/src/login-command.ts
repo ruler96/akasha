@@ -4,6 +4,7 @@ import { startCallbackServer } from './callback-server';
 import { createCodeChallenge, createState } from './code-challenge';
 import { Command, LOGIN_USAGE } from './constants';
 import type { Keychain } from './keychain';
+import type { SessionLock } from './session-lock';
 import { authorizationAddress, exchangeAuthorizationCode, originOfAddress, registerClient } from './oauth-client';
 import type { Fetcher } from './protocol-client';
 
@@ -18,6 +19,7 @@ export function parseLoginCommandLine({ argv }: { argv: string[] }): LoginArgume
 
 export async function runLogin({
   url,
+  lock,
   keychain,
   fetcher,
   openBrowser,
@@ -25,6 +27,7 @@ export async function runLogin({
   timeoutMilliseconds = LOGIN_TIMEOUT_MILLISECONDS,
 }: {
   url: string;
+  lock: SessionLock;
   keychain: Keychain;
   fetcher: Fetcher;
   openBrowser: (target: { address: string }) => Promise<void>;
@@ -40,17 +43,18 @@ export async function runLogin({
     const clientId = await registerClient({ origin, redirectUri: callback.redirectUri, fetcher });
     const address = authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
     announce(`Opening ${address} (PKCE ${CODE_CHALLENGE_METHOD}); sign in with your passkey and choose the role`);
-    const code = callback.code;
-    await openBrowser({ address });
+    const [, code] = await Promise.all([openBrowser({ address }), callback.code]);
     const tokens = await exchangeAuthorizationCode({
       origin,
       clientId,
       redirectUri: callback.redirectUri,
-      code: await code,
+      code,
       verifier,
       fetcher,
     });
-    await keychain.write({ host: new URL(origin).host, credentials: { url: origin, clientId, refreshToken: tokens.refreshToken } });
+    await lock.run(() =>
+      keychain.write({ host: new URL(origin).host, credentials: { url: origin, clientId, refreshToken: tokens.refreshToken } }),
+    );
     announce(`Signed in to ${origin}; the refresh token is in the macOS Keychain`);
   } finally {
     callback.close();

@@ -6,6 +6,7 @@ import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
 import type { FloorPolicy } from './import-floor';
 import type { Preparation } from './import-plan';
 import { localPreparerOf } from './local-preparer';
+import { createProcessLock } from './session-lock';
 import { parseCommandLine, runExport } from './export-command';
 import {
   ImportSourceKind,
@@ -64,6 +65,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
         report: planned.report,
         statePath,
         progress,
+        lock: createProcessLock(),
       });
     },
   });
@@ -99,7 +101,7 @@ async function runPlannedImport({
   const { session, fetcher } = await openProcessSession();
   const localPreparer = localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
-  return runImport({ session, fetcher, preparation, plan, statePath, boxes, floorPolicy, preparer, progress });
+  return runImport({ session, fetcher, preparation, plan, statePath, boxes, floorPolicy, preparer, progress, lock: createProcessLock() });
 }
 
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
