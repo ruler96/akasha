@@ -10,7 +10,7 @@ import {
 } from './constants';
 import { type Fetcher, type TimedRequestInit } from './protocol-client';
 import { requestSignal } from './request-signal';
-import { withRateLimitRetry, type Pause } from './retry-fetcher';
+import { withRateLimitRetry, type RetryAdapters } from './retry-fetcher';
 import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
 
 class ProviderTimeoutError extends Error {
@@ -51,8 +51,8 @@ export function withProviderCircuit({ fetcher }: { fetcher: Fetcher }): Fetcher 
   };
 }
 
-export function providerFetcherOf({ fetcher, pause }: { fetcher: Fetcher; pause?: Pause }): Fetcher {
-  return withRateLimitRetry({ fetcher: withProviderCircuit({ fetcher: withProviderErrors({ fetcher }) }), pause });
+export function providerFetcherOf({ fetcher, ...adapters }: { fetcher: Fetcher } & RetryAdapters): Fetcher {
+  return withRateLimitRetry({ fetcher: withProviderCircuit({ fetcher: withProviderErrors({ fetcher }) }), ...adapters });
 }
 
 export function timedInit({ init, timeoutMilliseconds }: { init: RequestInit; timeoutMilliseconds: number }): TimedRequestInit {

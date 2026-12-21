@@ -1,4 +1,5 @@
-import { MILLISECONDS_PER_SECOND, callTool, type Fetcher, defaultPause, type Pause } from '@akasha/client';
+import { MILLISECONDS_PER_SECOND, callTool, type Fetcher, type Pause } from '@akasha/client';
+import { defaultPause } from './node-adapters';
 import { Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';

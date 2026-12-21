@@ -1,3 +1,4 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
@@ -31,14 +32,21 @@ export function openProcessSession(): Promise<OpenedSession> {
     origin: originOfEnvironment({ environment: process.env }),
     keychain,
     lock,
-    fetcher: providerFetcherOf({ fetcher: fetch }),
+    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
     attempts: createProcessSessionLog(),
   });
 }
 
 export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  return runLogin({ url, lock, keychain, fetcher: providerFetcherOf({ fetcher: fetch }), openBrowser: openProcessBrowser, announce });
+  return runLogin({
+    url,
+    lock,
+    keychain,
+    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
+    openBrowser: openProcessBrowser,
+    announce,
+  });
 }
 
 export function logoutCommand(): Promise<void> {
@@ -59,7 +67,7 @@ export function setupCommand({ argv }: { argv: string[] }): Promise<void> {
     runner: runCommand,
     keychain,
     lock,
-    fetcher: providerFetcherOf({ fetcher: fetch }),
+    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
     environment: process.env,
     isInteractive: process.stdin.isTTY,
     openBrowser: openProcessBrowser,
