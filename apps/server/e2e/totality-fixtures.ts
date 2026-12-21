@@ -9,7 +9,8 @@ const MANIFEST_FILE_NAME = 'totality-manifest.json';
 const LARGE_CSV_BYTES = 21 * MEBIBYTE;
 const LARGE_IMAGE_WIDTH_PIXELS = 3000;
 const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
-const LARGE_CSV_ROW = `2026-12-01,${MARKER} grande,10.00\n`;
+const LARGE_CSV_HEADER = 'data,descricao,valor';
+const LARGE_CSV_MIN_ROW_BYTES = 40;
 
 export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
 
@@ -80,7 +81,9 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     join(directory, 'agenda.ics'),
     `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:${MARKER} ics\nDTSTART:20261201T100000Z\nEND:VEVENT\nEND:VCALENDAR\n`,
   );
-  writeFileSync(join(directory, 'conta-grande.csv'), LARGE_CSV_ROW.repeat(Math.ceil(LARGE_CSV_BYTES / LARGE_CSV_ROW.length)));
+  const largeCsvRowCount = Math.ceil(LARGE_CSV_BYTES / LARGE_CSV_MIN_ROW_BYTES);
+  const largeCsvRows = Array.from({ length: largeCsvRowCount }, (_, index) => `2026-12-01,${MARKER} grande ${index},10.00`);
+  writeFileSync(join(directory, 'conta-grande.csv'), [LARGE_CSV_HEADER, ...largeCsvRows].join('\n'));
   return [
     { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
