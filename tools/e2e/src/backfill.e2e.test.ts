@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, POLL_INTERVAL_MILLISECONDS } from './constants';
 import { createInvite } from './invite';
+import { QUESTION_MAX_LENGTH } from '../../../apps/server/src/constants';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { migrateDatabase, startServer, type RunningServer } from './server';
@@ -31,7 +32,7 @@ const TOPICS = [
   'Instruções para soldar uma placa de circuito com estanho sem chumbo',
 ].slice(0, BACKFILL_SOURCE_COUNT);
 
-const ALL_TOPICS_QUESTION = TOPICS.join(' ');
+const POLL_QUESTION = 'Quais fontes estao guardadas?';
 
 type Remembered = { sourceId: string };
 type SearchResult = { vectorLeg: VectorLegStatus; sources: { sourceId: string }[] };
@@ -90,10 +91,12 @@ describe.skipIf(!CLOUDFLARE_CREDENTIALS_PRESENT)('embedding backfill over severa
     'embeds every source across the alarms and hybrid search finds each one by its topic',
     async () => {
       expect(sourceIds).toHaveLength(BACKFILL_SOURCE_COUNT);
+      expect(POLL_QUESTION.length).toBeLessThanOrEqual(QUESTION_MAX_LENGTH);
+      expect(TOPICS.every((topic) => topic.length <= QUESTION_MAX_LENGTH)).toBe(true);
       expect(BACKFILL_SOURCE_COUNT).toBeGreaterThan(SOURCE_BACKFILL_SOURCES_PER_ALARM);
       await vi.waitFor(
         async () => {
-          const answer = await searchOf({ question: ALL_TOPICS_QUESTION });
+          const answer = await searchOf({ question: POLL_QUESTION });
           expect(answer.vectorLeg).toBe(VectorLegStatus.Available);
           const answered = answer.sources.map((source) => source.sourceId);
           expect(sourceIds.every((sourceId) => answered.includes(sourceId))).toBe(true);
