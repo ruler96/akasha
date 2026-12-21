@@ -27,6 +27,7 @@ import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
+import { ConfigKey, requiredConfigOf } from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -130,7 +131,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: this.env.JEV_SYSTEM_ONE_URL });
+    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {

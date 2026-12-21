@@ -11,15 +11,9 @@ import {
   type JevVerdict,
   type JevVerifier,
 } from '@akasha/core';
-import { decisionWithRefusalRetry, typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
+import { decisionWithRefusalRetry, type JevTransport } from '@akasha/jev-client';
 
-export function typeSafeJevVerifier({
-  key,
-  transport = typeSafeTransportOf({}),
-}: {
-  key: string | null;
-  transport?: JevTransport;
-}): JevVerifier {
+export function typeSafeJevVerifier({ key, transport }: { key: string | null; transport: JevTransport }): JevVerifier {
   return {
     verify: ({ text, language }) => verdictOf({ text, language, key, transport }),
   };

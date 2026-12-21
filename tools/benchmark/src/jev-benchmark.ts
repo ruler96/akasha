@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { buildJevBody, decideByJev, estimateJevCostUsd, type GoldItem, type JevLanguage } from '@akasha/core';
+import { buildJevBody, decideByJev, estimateJevCostUsd, TYPESAFE_SYSTEM_ONE_URL, type GoldItem, type JevLanguage } from '@akasha/core';
 import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
@@ -46,7 +46,7 @@ async function runItem({
   const item = toInputItem({ item: gold });
   const body = buildJevBody({ text: item.text, language });
   requireBalance({ budget, estimateUsd: estimateJevCostUsd({ body }) });
-  const response = await runJev({ body, key, transport: typeSafeTransportOf({ fetcher }) });
+  const response = await runJev({ body, key, transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }) });
   recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
   try {

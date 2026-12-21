@@ -103,8 +103,8 @@ describe('runJev with an injected transport', () => {
 });
 
 describe('typeSafeTransportOf', () => {
-  it('points at TypeSafe System One unless a url is given', () => {
-    expect(typeSafeTransportOf({ url: undefined }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+  it('points at the url it is given', () => {
+    expect(typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
   });
 
   it('points at the given url, for the e2e harness stub', () => {

@@ -14,7 +14,6 @@ import {
   readBoundedText,
   sanitizeTextOf,
   sliceTextOf,
-  TYPESAFE_SYSTEM_ONE_URL,
   typeSafeStatusErrorOf,
   VERIFIER_CHARACTER_LIMIT,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
@@ -29,13 +28,7 @@ import {
 
 export type JevTransport = { url: string; fetcher: typeof fetch };
 
-export function typeSafeTransportOf({
-  fetcher = fetch,
-  url = TYPESAFE_SYSTEM_ONE_URL,
-}: {
-  fetcher?: typeof fetch;
-  url?: string;
-}): JevTransport {
+export function typeSafeTransportOf({ fetcher = fetch, url }: { fetcher?: typeof fetch; url: string }): JevTransport {
   return { url, fetcher };
 }
 
