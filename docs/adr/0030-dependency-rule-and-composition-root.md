@@ -18,6 +18,24 @@
 - The architecture gate (`tools/architecture`, run as its own `architecture` gate in `scripts/verify.sh` and in CI) enforces the import direction across every package: `libs/core` imports no workspace package and no `node:` or `cloudflare:` module; another lib imports only `@akasha/core`; an app imports only libs; a tool imports only libs; nothing imports an app; and no package deep-imports another workspace package. It also scans `libs/*` and `apps/server/src` for `fetch`, `setTimeout`, `setInterval`, `Date.now`, `new Date()`, `Math.random`, `randomUUID`, `performance.now`, `process.env` and `env.X` bindings, outside the adapter files (`*-adapter.ts`, `*-client.ts`, `*-container.ts`, `*-blob-store.ts`, `command-runner.ts`) and the composition root (`apps/server/src/index.ts`, `apps/server/src/config.ts`).
 - Every exception the gate still needs is an entry in `tools/architecture/allow-list.json` with the ADR that accepts it. The list only shrinks: an entry that no longer matches a violation fails the gate, and the gate caps the number of entries at exactly the list length, so removing an entry forces the cap down.
 
+## Ports
+
+A port is an interface exported from `libs/core` with its system implementation exported beside it as `system<Name>`, in the same file. `tools/docs-check/src/ports.test.ts` fails when this table and `libs/core/src` disagree, so a new port must land in the table.
+
+| Port | System implementation | File |
+| ---- | ---- | ---- |
+| `Clock` | `systemClock` | `libs/core/src/clock.ts` |
+| `Random` | `systemRandom` | `libs/core/src/random.ts` |
+
+## How to add a port
+
+1. Declare `export type <Name>` in a file of `libs/core/src` and export `system<Name>` beside it. The system implementation is the one place the runtime API is called; that call is recorded as an allow-list entry (see Decision).
+2. Add the row to the Ports table above.
+3. Take the port as a named parameter that defaults to `system<Name>` in the function signature, and fill it at the composition root (`apps/server/src/index.ts`, `apps/server/src/brain-store.ts` for `RoleContext`).
+4. Write the red test with a fake port first.
+5. A network call or a binding does not go in `libs/core`: it lives in an adapter file (`*-adapter.ts`, `*-client.ts`, `*-container.ts`, `*-blob-store.ts`) and is passed in through the same port.
+6. A new allow-list entry needs this ADR's number in `tools/architecture/allow-list.json`. The list only shrinks: removing an entry forces the cap down to the new length.
+
 ## Alternatives considered
 
 | Option | Pros | Cons | Why not |
