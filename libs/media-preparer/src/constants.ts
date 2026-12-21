@@ -12,6 +12,7 @@ export enum MediaMime {
   Wav = 'audio/wav',
   Mp4Audio = 'audio/mp4',
   Text = 'text/plain',
+  Zip = 'application/zip',
 }
 
 export type ImageStep = { maxWidth: number; quality: number };
@@ -45,6 +46,23 @@ export const PDF_PAGE_BREAK = '\f';
 export const PDF_SINGLE_FILE_FLAG = '-singlefile';
 export const PDF_TEXT_STDOUT = '-';
 export const PDF_MAX_PAGES = 100;
+export const ARCHIVE_MAX_ENTRIES = 1000;
+export const ARCHIVE_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
+export const ARCHIVE_READER_TOOL = 'zip';
+export const ARCHIVE_REJECTED_REASON_PREFIX = 'the archive was rejected:';
+export const ARCHIVE_TEXT_NAME_PREFIX = 'archive-text';
+export const ARCHIVE_MEDIA_NAME_PREFIX = 'archive-media';
+export const ARCHIVE_TEXT_EXTENSION = '.txt';
+export const ARCHIVE_MEDIA_MIMES: Partial<Record<string, string>> = {
+  '.jpg': MediaMime.Jpeg,
+  '.jpeg': MediaMime.Jpeg,
+  '.png': MediaMime.Png,
+  '.webp': MediaMime.Webp,
+  '.mp3': MediaMime.Mp3,
+  '.wav': MediaMime.Wav,
+  '.m4a': MediaMime.Mp4Audio,
+};
+export const ARCHIVE_NOT_INDEXED_NOTE_PREFIX = 'archive entries not indexed:';
 export const PDF_FIRST_PAGE = 1;
 export const MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT = 3;
 export const COMMAND_ERROR_OUTPUT_MAX_BYTES = 8_192;

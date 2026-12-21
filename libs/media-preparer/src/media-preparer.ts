@@ -1,5 +1,5 @@
-import { readdir, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
   MEDIA_IMAGE_MAX_BYTES,
@@ -55,9 +55,20 @@ import {
   SPEECH_SAMPLE_RATE,
   VIDEO_MIME_PREFIX,
   type ImageStep,
+  ARCHIVE_MAX_ENTRIES,
+  ARCHIVE_MAX_UNCOMPRESSED_BYTES,
+  ARCHIVE_MEDIA_MIMES,
+  ARCHIVE_MEDIA_NAME_PREFIX,
+  ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
+  ARCHIVE_READER_TOOL,
+  ARCHIVE_REJECTED_REASON_PREFIX,
+  ARCHIVE_TEXT_EXTENSION,
+  ARCHIVE_TEXT_NAME_PREFIX,
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
+import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
+import { normalizeChatText } from './whatsapp-chat';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -480,6 +491,60 @@ export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   };
 }
 
+function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Buffer }): ArchiveReading {
+  try {
+    return readArchive({ bytes, limits: { maxEntries: ARCHIVE_MAX_ENTRIES, maxUncompressedBytes: ARCHIVE_MAX_UNCOMPRESSED_BYTES } });
+  } catch (error: unknown) {
+    if (!(error instanceof ArchiveRejectedError)) throw error;
+    throw new MediaToolFailedError({
+      tool: ARCHIVE_READER_TOOL,
+      label: input.label,
+      reason: `${ARCHIVE_REJECTED_REASON_PREFIX} ${error.message}`,
+    });
+  }
+}
+
+function archiveMimeOf({ name }: { name: string }): string | null {
+  const extension = extname(name).toLowerCase();
+  if (extension === ARCHIVE_TEXT_EXTENSION) return MediaMime.Text;
+  const mime = ARCHIVE_MEDIA_MIMES[extension];
+  return mime === undefined ? null : mime;
+}
+
+function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
+  if (skipped.length === 0) return null;
+  return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.length} (${skipped.map(({ reason }) => reason).join(', ')})`;
+}
+
+async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
+  const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
+  const planned = reading.entries.map((entry) => ({ entry, mime: archiveMimeOf({ name: entry.name }) }));
+  const unsupported = planned
+    .filter(({ mime }) => mime === null)
+    .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
+  const indexed = planned.flatMap(({ entry, mime }) => (mime === null ? [] : [{ entry, mime }]));
+  const renditions = await Promise.all(
+    indexed.map(async ({ entry, mime }, index): Promise<PreparedRendition | null> => {
+      const extension = extname(entry.name).toLowerCase();
+      if (mime === MediaMime.Text) {
+        const text = normalizeChatText({ text: entry.bytes.toString('utf8') });
+        if (text.trim().length === 0) return null;
+        const path = join(input.directory, `${ARCHIVE_TEXT_NAME_PREFIX}-${index}${ARCHIVE_TEXT_EXTENSION}`);
+        await writeFile(path, text, 'utf8');
+        return { path, mime };
+      }
+      const path = join(input.directory, `${ARCHIVE_MEDIA_NAME_PREFIX}-${index}${extension}`);
+      await writeFile(path, entry.bytes);
+      return { path, mime };
+    }),
+  );
+  const skipped = [...reading.skipped, ...unsupported];
+  return {
+    renditions: renditions.flatMap((rendition) => (rendition === null ? [] : [rendition])),
+    note: archiveNoteOf({ skipped }),
+  };
+}
+
 export function createMediaPreparation({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
@@ -487,6 +552,7 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null };
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null };
     return { renditions: [], note: null };
