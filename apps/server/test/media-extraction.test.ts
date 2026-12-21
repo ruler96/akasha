@@ -33,7 +33,10 @@ import {
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
   MEDIA_UNRECOGNIZED_CONTENT_REASON,
-  MEDIA_UNSUPPORTED_TYPE_REASON,
+  MEDIA_FONT_NO_TEXT_REASON,
+  MEDIA_NOT_SUPPORTED_YET_REASON,
+  MEDIA_NOTHING_SUPPORTED_REASON,
+  MEDIA_NO_READABLE_TEXT_REASON,
   AttachmentOutcome,
   MediaJobStatus,
   Divergence,
@@ -1378,55 +1381,89 @@ describe('dense images are read in bands', () => {
 });
 
 describe('intake answers for media with no text to index', () => {
-  it('attach_media refuses a media whose type is not supported, names its mime, and links nothing', async () => {
+  it('attach_media links the supported media and reports each refused one', async () => {
     const { owner, token } = await setupOwner();
-    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes: new TextEncoder().encode(EMAIL_MARKER) });
-    await importWithMedia({ token, externalReference: 'attach-unsupported', media: [] });
+    const textSha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const fontSha = await storeMedia({ owner, mime: 'font/woff2', bytes: new TextEncoder().encode('font') });
+    const sourceId = await importWithMedia({ token, externalReference: 'attach-mixed', media: [] });
     const response = await callTool({
       token,
       name: Tool.AttachMedia,
-      args: { attachments: [{ externalReference: 'attach-unsupported', sha256s: [sha] }] },
+      args: { attachments: [{ externalReference: 'attach-mixed', sha256s: [textSha, fontSha] }] },
     });
-    const [result] = (toolContent(response) as { results: { outcome: string; reason: string | null }[] }).results;
+    const [result] = (toolContent(response) as { results: unknown[] }).results;
     expect(result).toMatchObject({
-      outcome: AttachmentOutcome.Error,
-      reason: `not supported: application/x-akasha-unknown, ${MEDIA_UNSUPPORTED_TYPE_REASON}`,
+      outcome: AttachmentOutcome.AttachedWithExceptions,
+      refusedMedia: [{ sha256: fontSha, reason: `not supported: font/woff2, ${MEDIA_FONT_NO_TEXT_REASON}` }],
     });
-    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE sha256 = ?', params: [sha] })).toEqual([
+    expect(await mediaJobOf({ owner, sourceId, sha256: textSha })).toMatchObject({ status: MediaJobStatus.Pending });
+    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE sha256 = ?', params: [fontSha] })).toEqual([
       { count: 0 },
     ]);
   });
 
-  it('import_sources refuses an item whose media type is not supported, and creates no source', async () => {
+  it('attach_media answers an unsupported yet type with the not supported yet reason and links nothing', async () => {
     const { owner, token } = await setupOwner();
-    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const gifSha = await storeMedia({ owner, mime: 'image/gif', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    await importWithMedia({ token, externalReference: 'attach-gif', media: [] });
+    const response = await callTool({
+      token,
+      name: Tool.AttachMedia,
+      args: { attachments: [{ externalReference: 'attach-gif', sha256s: [gifSha] }] },
+    });
+    const [result] = (toolContent(response) as { results: unknown[] }).results;
+    expect(result).toMatchObject({
+      outcome: AttachmentOutcome.Error,
+      reason: MEDIA_NOTHING_SUPPORTED_REASON,
+      refusedMedia: [{ sha256: gifSha, reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: image/gif` }],
+    });
+  });
+
+  it('import_sources keeps the text of an item with an unsupported attachment and reports the refused media', async () => {
+    const { owner, token } = await setupOwner();
+    const fontSha = await storeMedia({ owner, mime: 'font/woff2', bytes: new TextEncoder().encode('font') });
     const response = await callTool({
       token,
       name: Tool.ImportSources,
-      args: { items: [importItem({ externalReference: 'import-unsupported', title: 'Nota', text: 'Nota com anexo', media: [sha] })] },
+      args: { items: [importItem({ externalReference: 'import-mixed', title: 'Nota', text: 'Nota com anexo', media: [fontSha] })] },
+    });
+    const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; refusedMedia: unknown[] }[] }).results;
+    expect(result).toMatchObject({
+      outcome: ImportOutcome.CreatedWithExceptions,
+      refusedMedia: [{ sha256: fontSha, reason: `not supported: font/woff2, ${MEDIA_FONT_NO_TEXT_REASON}` }],
+    });
+    expect(result?.sourceId).not.toBeNull();
+    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE sha256 = ?', params: [fontSha] })).toEqual([
+      { count: 0 },
+    ]);
+  });
+
+  it('import_sources refuses an item with no text whose only media is not supported yet, and creates no source', async () => {
+    const { owner, token } = await setupOwner();
+    const gifSha = await storeMedia({ owner, mime: 'image/gif', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const response = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: { items: [importItem({ externalReference: 'import-gif-only', title: 'Gif', text: '', media: [gifSha] })] },
     });
     const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; reason: string | null }[] }).results;
     expect(result).toMatchObject({
       outcome: ImportOutcome.Error,
       sourceId: null,
-      reason: `not supported: application/x-akasha-unknown, ${MEDIA_UNSUPPORTED_TYPE_REASON}`,
+      reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: image/gif`,
     });
     expect(
-      await queryBrain({
-        owner,
-        sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?',
-        params: ['import-unsupported'],
-      }),
+      await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?', params: ['import-gif-only'] }),
     ).toEqual([{ count: 0 }]);
   });
 
-  it('fails a job whose extraction yields only whitespace with the no-text reason, and never marks it done', async () => {
+  it('fails a job whose extraction yields only whitespace with its own no-readable-text reason, and never marks it done', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('x') });
     const sourceId = await importWithMedia({ token, externalReference: 'whitespace-text', media: [sha] });
     await makeDueNow({ owner, sourceId });
     await runSlice({ owner, extractor: fixedExtractor({ outcome: { outcome: ExtractionOutcome.Text, text: ' \n\t ' } }) });
-    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, lastError: MEDIA_MISSING_TEXT_REASON });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, lastError: MEDIA_NO_READABLE_TEXT_REASON });
   });
 });
 
