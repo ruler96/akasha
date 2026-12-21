@@ -37,5 +37,7 @@ CREATE TABLE media_renditions (
 ) STRICT;
 `;
 
-export const MEDIA_PAGE_CURSOR_SCHEMA_SQL = `ALTER TABLE media_preparations ADD COLUMN page_cursor INTEGER NOT NULL DEFAULT 1 CHECK (page_cursor >= 1);
+export const MEDIA_PAGE_BATCH_SCHEMA_SQL = `ALTER TABLE media_preparations ADD COLUMN page_cursor INTEGER NOT NULL DEFAULT 1 CHECK (page_cursor >= 1);
+ALTER TABLE media_preparations ADD COLUMN pages_total INTEGER NOT NULL DEFAULT 0 CHECK (pages_total >= 0);
+ALTER TABLE media_preparations ADD COLUMN pages_rendered INTEGER NOT NULL DEFAULT 0 CHECK (pages_rendered >= 0);
 `;
