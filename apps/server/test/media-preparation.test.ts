@@ -76,7 +76,7 @@ type Rendition = { name: string; mime: string; bytes: Uint8Array };
 type FakeContainer = {
   port: MediaPreparationPort;
   uploads: { offset: number; length: number }[];
-  starts: { mime: string; size: number; extractText: boolean }[];
+  starts: { mime: string; size: number; extractText: boolean; fromPage: number }[];
   downloads: string[];
   cleanups: number;
   instances: PreparationInstance[];
@@ -90,11 +90,20 @@ function shaOf({ bytes }: { bytes: Uint8Array }): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function doneStatus({ renditions, note = null }: { renditions: Rendition[]; note?: string | null }): PreparationStatus {
+function doneStatus({
+  renditions,
+  note = null,
+  pageBatch = null,
+}: {
+  renditions: Rendition[];
+  note?: string | null;
+  pageBatch?: { nextPage: number | null; pageTotal: number } | null;
+}): PreparationStatus {
   return {
     status: PreparationContainerStatus.Done,
     reason: null,
     note,
+    pageBatch,
     renditions: renditions.map(({ name, mime, bytes }) => ({ name, mime, size: bytes.byteLength })),
   };
 }
@@ -132,11 +141,11 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
         state.received += bytes.byteLength;
         return { receivedBytes: state.received };
       },
-      async start({ instance, mime, size, extractText }) {
+      async start({ instance, mime, size, extractText, fromPage }) {
         container.instances.push(instance);
         if (size !== state.received) throw new Error('start before the whole input arrived');
         state.isStarted = true;
-        container.starts.push({ mime, size, extractText });
+        container.starts.push({ mime, size, extractText, fromPage });
       },
       async status({ instance }) {
         container.instances.push(instance);
@@ -652,28 +661,32 @@ describe('server media preparation', () => {
     );
   });
 
-  it('marks a PDF longer than the page limit rendered, with the note of the pages it read, and lists it', async () => {
+  it('reads a long scanned PDF in batches: a batch that leaves pages keeps the original in progress, and the next start begins at the next page', async () => {
     const { owner, token } = await setupOwner();
-    const longBytes = new TextEncoder().encode('long scanned pdf');
-    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: longBytes });
-    const sourceId = await importLinked({ owner, token, externalReference: 'long-scan', media: [scan] });
-    const note = 'rendered 100 of 150 pages';
-    const container = fakeContainer({ renditions: [PAGE_ONE], script: [doneStatus({ renditions: [PAGE_ONE], note })] });
-    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
-    await makeDueNow({ owner });
-    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
-    await makeDueNow({ owner });
-    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
-    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: longBytes }) })).toMatchObject({
-      status: MediaJobStatus.Rendered,
-      lastError: note,
+    const scanBytes = new TextEncoder().encode('scanned pdf in two batches');
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'batched-scan', media: [scan] });
+    const container = fakeContainer({
+      renditions: [PAGE_ONE, PAGE_TWO],
+      script: [
+        doneStatus({ renditions: [PAGE_ONE], pageBatch: { nextPage: 2, pageTotal: 2 } }),
+        doneStatus({ renditions: [PAGE_TWO], pageBatch: { nextPage: null, pageTotal: 2 } }),
+      ],
     });
-    const listed = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
-      items: Row[];
-      itemTotal: number;
-    };
-    expect(listed.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Rendered, reason: note })]);
-    expect(listed.itemTotal).toBe(1);
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).not.toMatchObject({ status: MediaJobStatus.Rendered });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(container.starts.map(({ fromPage }) => fromPage)).toEqual([1, 2]);
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({
+      status: MediaJobStatus.Rendered,
+      lastError: null,
+    });
+    expect(await renditionsOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toHaveLength(2);
   });
 
   it('keeps video unsupported with a reason when the server cannot prepare, and oversized or convertible images by kind', async () => {
