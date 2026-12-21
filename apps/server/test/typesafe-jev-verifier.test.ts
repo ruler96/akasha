@@ -1,4 +1,7 @@
 import {
+  jevCostUsd,
+  memorySpendLedger,
+  SpendProvider,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   TYPESAFE_SYSTEM_ONE_URL,
   VERIFIER_CHARACTER_LIMIT,
@@ -14,6 +17,9 @@ import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
 const STATUS_OK = 200;
+const SPEND_CAP_USD = 5;
+const SPEND_DAY = '2026-12-21';
+const SPEND_CLOCK = { now: () => Date.UTC(2026, 11, 21, 12) };
 const noPause = async () => undefined;
 const STATUS_RATE_LIMITED = 429;
 const STATUS_REFUSED = 400;
@@ -63,6 +69,37 @@ describe('typeSafeJevVerifier', () => {
     expect(verdict.status).toBe(JevVerdictStatus.Decided);
     expect(waits).toEqual([2_000]);
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not call TypeSafe once the daily cap is spent', async () => {
+    const ledger = memorySpendLedger();
+    await ledger.record({ provider: SpendProvider.Jev, day: SPEND_DAY, costUsd: SPEND_CAP_USD });
+    const fetcher = vi.fn();
+    const verdict = await typeSafeJevVerifier({
+      pause: noPause,
+      key: 'key',
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      spend: { ledger, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
+    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    expect(verdict).toEqual({
+      status: JevVerdictStatus.Failed,
+      failureKind: ProviderFailureKind.BudgetExhausted,
+      detail: null,
+      retryAfterMilliseconds: null,
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('records the cost billed by a decided answer on its day', async () => {
+    const ledger = memorySpendLedger();
+    await typeSafeJevVerifier({
+      pause: noPause,
+      key: 'key',
+      transportOf: () =>
+        typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }),
+      spend: { ledger, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
+    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: SPEND_DAY })).toBe(jevCostUsd({ inputTokens: 1 }));
   });
 
   it('decides from the answers of a successful call', async () => {

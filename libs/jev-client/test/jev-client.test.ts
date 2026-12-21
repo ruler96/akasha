@@ -1,6 +1,7 @@
 import {
   buildJevBody,
   Domain,
+  jevCostUsd,
   paidCallBudgetOf,
   domainQuestionId,
   Sensitivity,
@@ -173,6 +174,18 @@ describe('decisionWithRefusalRetry', () => {
       budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(sent.map((state) => state.length)).toEqual([VERIFIER_CHARACTER_LIMIT, VERIFIER_CHARACTER_LIMIT / 2]);
+  });
+
+  it('returns the cost billed by the answer it decided from', async () => {
+    const answer: typeof fetch = async () => new Response(ANSWER_BODY, { status: 200 });
+    const { costUsd } = await decisionWithRefusalRetry({
+      text: 'text',
+      key: 'k',
+      language: JevLanguage.English,
+      transport: { url: TEST_URL, fetcher: answer },
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
+    });
+    expect(costUsd).toBe(jevCostUsd({ inputTokens: 100 }));
   });
 
   it('does not retry a refusal when the paid call budget has no call left', async () => {

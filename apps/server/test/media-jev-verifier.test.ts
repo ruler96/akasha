@@ -1,4 +1,5 @@
 import {
+  BudgetExhaustedError,
   JevLanguage,
   JevVerdictStatus,
   KeyRejectedVerificationError,
@@ -62,6 +63,13 @@ describe('mediaVerifierOf', () => {
       },
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(KeyRejectedVerificationError);
+  });
+
+  it('throws a budget exhausted error for a spent daily cap, so the job is deferred', async () => {
+    const failure = await verifyWith({
+      verdict: { status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.BudgetExhausted, detail: null, retryAfterMilliseconds: null },
+    }).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BudgetExhaustedError);
   });
 
   it('throws a rejected error that names the kind and the bounded detail', async () => {
