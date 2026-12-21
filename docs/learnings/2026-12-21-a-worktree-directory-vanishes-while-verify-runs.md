@@ -2,7 +2,7 @@
 
 - Date: 2026-12-21
 - Inspired by: the handoff PR (#58) in worktree `akasha-track-s`: the unit gate reported `node_modules missing` and `No such module "vitest/worker"`, then every later command failed with "Unable to read current working directory"
-- Revisited: 2026-12-21 - the cause is outside the repo (see Cause); a fresh `verify` in a probe worktree passed
+- Revisited: 2026-12-21 - the cause is `gh pr merge --delete-branch` (see Cause); a fresh `verify` in a probe worktree passed
 
 ## Signal
 
@@ -10,16 +10,16 @@
 
 ## Cause
 
-The repository does not delete worktrees: `scripts/verify.sh`, the test scripts and the test code only remove directories they create under `tmpdir()` or the scratch directory. A search of the repo for `worktree remove`, `worktree prune` and `git clean` finds only the superpowers skill `finishing-a-development-branch`, which removes the worktree after a merge (`git worktree remove`, then `git worktree prune`). The incident matched that: the merge of #58 happened at 13:58Z, and the unit gate failed in the same minute while the worktree was being removed. This is the best explanation, not a proven one.
+The lead merged with `gh pr merge --squash --delete-branch` from the main checkout. gh 2.104 deletes the local branch too, and git refuses to keep a branch checked out in a worktree, so the worktree directory went with it. #58 merged at 2026-12-21T13:58:47Z, and the unit gate failed in that same minute. No repository script and no skill was involved. The superpowers `finishing-a-development-branch` skill also removes worktrees, but it did not run in this incident.
 
 ## Do
 
+- Merge with `gh pr merge --squash` and no `--delete-branch`. Delete only the remote branch, and remove the worktree yourself when its PR is merged.
 - Remove a worktree only after the last `verify` run of its branch has finished, and after the PR is merged.
-- After a merge, check that the worktree is still present before the next gate run in it.
 - A gate that fails with a missing `node_modules` or a missing package is a sign that the directory moved; check `git worktree list` before debugging the code.
 
 ## Anchor
 
 - `scripts/verify.sh` (no removal of worktrees)
-- The superpowers `finishing-a-development-branch` skill, step that runs `git worktree remove`
+- `gh pr merge --delete-branch` (gh 2.104 deletes the local branch, which removes the worktree that has it checked out)
 - Timestamps: PR #58 merged 2026-12-21T13:58:47Z, verify failure in the same window
