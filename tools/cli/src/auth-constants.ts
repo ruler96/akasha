@@ -54,9 +54,6 @@ export const REQUEST_TIMEOUT_MILLISECONDS = 20 * 1000;
 export const BATCH_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const TOKEN_REQUEST_TIMEOUT_MILLISECONDS = 45 * 1000;
 export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * 1000;
-export const SESSION_LOCK_WORK_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
-export const SESSION_LOCK_WORK_TIMEOUT_MESSAGE =
-  'The akasha work holding the session did not finish in time: the lock was released, run the same command again';
 export const TIMEOUT_ERROR_NAME = 'TimeoutError';
 export const HTTP_OK = 200;
 export const LOST_RESPONSE_MESSAGE =

@@ -12,8 +12,6 @@ import {
   SESSION_LOCK_HEARTBEAT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
-  SESSION_LOCK_WORK_TIMEOUT_MESSAGE,
-  SESSION_LOCK_WORK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { DIRECTORY_MODE, FILE_MODE } from './constants';
 import { isMissingFile } from './file-errors';
@@ -28,7 +26,7 @@ type LockOptions = {
   retryMilliseconds: number;
   timeoutMilliseconds: number;
   beforeTakeOver: () => Promise<void>;
-  touchFile: (target: { path: string }) => Promise<void>;
+  touchFile: (target: { path: string; at: Date }) => Promise<void>;
   clock: () => number;
 };
 
@@ -75,9 +73,8 @@ async function tryCreate({ path, token }: { path: string; token: string }): Prom
   }
 }
 
-async function touch({ path }: { path: string }): Promise<void> {
-  const now = new Date();
-  await utimes(path, now, now).catch((error: unknown) => {
+async function touch({ path, at }: { path: string; at: Date }): Promise<void> {
+  await utimes(path, at, at).catch((error: unknown) => {
     if (!isMissingFile({ error })) throw error;
   });
 }
@@ -158,20 +155,6 @@ async function acquire({
 }
 
 // NB ADR 0011: the refresh token rotates on every use, so the read of the Keychain, the refresh and the write of the new token run under one lock shared by every akasha process of the user.
-function withWorkDeadline<Result>({
-  pending,
-  timeoutMilliseconds,
-}: {
-  pending: Promise<Result>;
-  timeoutMilliseconds: number;
-}): Promise<Result> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(SESSION_LOCK_WORK_TIMEOUT_MESSAGE)), timeoutMilliseconds);
-  });
-  return Promise.race([pending, deadline]).finally(() => clearTimeout(timer));
-}
-
 export function createFileLock({
   path,
   staleMilliseconds = SESSION_LOCK_STALE_MILLISECONDS,
@@ -180,16 +163,14 @@ export function createFileLock({
   beforeTakeOver = async () => undefined,
   touchFile = touch,
   clock = Date.now,
-  workTimeoutMilliseconds = SESSION_LOCK_WORK_TIMEOUT_MILLISECONDS,
 }: {
   path: string;
   staleMilliseconds?: number;
   retryMilliseconds?: number;
   timeoutMilliseconds?: number;
   beforeTakeOver?: () => Promise<void>;
-  touchFile?: (target: { path: string }) => Promise<void>;
+  touchFile?: (target: { path: string; at: Date }) => Promise<void>;
   clock?: () => number;
-  workTimeoutMilliseconds?: number;
 }): SessionLock {
   const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock };
   return {
@@ -200,16 +181,13 @@ export function createFileLock({
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
       const heartbeat = setInterval(() => {
-        touchFile({ path }).catch((error: unknown) => {
+        touchFile({ path, at: new Date(clock()) }).catch((error: unknown) => {
           heartbeatFailure = error;
           clearInterval(heartbeat);
         });
       }, staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW);
       try {
-        const result = await withWorkDeadline({
-          pending: work({ waitedMilliseconds: clock() - startedAt, isTakenOver }),
-          timeoutMilliseconds: workTimeoutMilliseconds,
-        });
+        const result = await work({ waitedMilliseconds: clock() - startedAt, isTakenOver });
         if (heartbeatFailure !== null) throw new Error(SESSION_LOCK_HEARTBEAT_MESSAGE, { cause: heartbeatFailure });
         return result;
       } finally {

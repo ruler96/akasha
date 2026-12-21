@@ -2,12 +2,7 @@ import { access, mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  NO_HOME_DIRECTORY_MESSAGE,
-  SESSION_LOCK_HEARTBEAT_MESSAGE,
-  SESSION_LOCK_TIMEOUT_MESSAGE,
-  SESSION_LOCK_WORK_TIMEOUT_MESSAGE,
-} from './auth-constants';
+import { NO_HOME_DIRECTORY_MESSAGE, SESSION_LOCK_HEARTBEAT_MESSAGE, SESSION_LOCK_TIMEOUT_MESSAGE } from './auth-constants';
 import { lockPathInTemporaryDirectory } from './fake-session-lock';
 import { createFileLock, createProcessLock } from './session-lock';
 
@@ -266,18 +261,5 @@ describe('session lock', () => {
       clock: () => Date.now() + STALE_MILLISECONDS * WORK_STALE_MULTIPLE,
     });
     await expect(lock.run(async ({ isTakenOver }) => isTakenOver)).resolves.toBe(true);
-  });
-
-  it('fails a work that never ends and frees the lock', async () => {
-    const path = await lockPathInTemporaryDirectory();
-    const lock = createFileLock({
-      path,
-      staleMilliseconds: STALE_MILLISECONDS,
-      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
-      timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
-      workTimeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
-    });
-    await expect(lock.run(() => new Promise<void>(() => undefined))).rejects.toThrow(SESSION_LOCK_WORK_TIMEOUT_MESSAGE);
-    expect(await isPresent({ path })).toBe(false);
   });
 });
