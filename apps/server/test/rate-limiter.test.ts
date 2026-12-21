@@ -41,3 +41,10 @@ describe('bindingLimiterOf', () => {
     await expect(isOwnerRateLimited({ limiter, ownerId: 'owner-1' })).rejects.toBeInstanceOf(RateLimiterUnavailableError);
   });
 });
+
+describe('a limiter binding that is not configured', () => {
+  it('is unavailable, so the request fails closed', async () => {
+    const limiter = bindingLimiterOf({ binding: undefined });
+    await expect(limiter.limit({ key: ADDRESS })).rejects.toBeInstanceOf(RateLimiterUnavailableError);
+  });
+});

@@ -1,5 +1,6 @@
 import {
   assessIntake,
+  isCsvOf,
   deleteSplitProgressStatement,
   completeUtf8LengthOf,
   Divergence,
@@ -26,6 +27,7 @@ import {
   splitParentStatement,
   splitProgressStatement,
   takeTextPartsOf,
+  TEXT_LINE_BREAK,
   textPartTitleOf,
   verifierDivergences,
   type DueMediaJob,
@@ -35,6 +37,8 @@ import {
 } from '@akasha/core';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
+  MEDIA_CSV_HEADER_MAX_BYTES,
+  MEDIA_CSV_HEADER_TOO_LONG_REASON,
   MEDIA_DUPLICATE_PARTS_REASON,
   MEDIA_VERIFIER_NOT_CONFIGURED_REASON,
   MEDIA_SOURCE_MISSING_REASON,
@@ -55,15 +59,31 @@ export enum SplitOutcome {
   Missing = 'missing',
 }
 
-const INITIAL_PROGRESS: SplitProgress = {
-  phase: SplitPhase.Check,
-  byteOffset: 0,
-  partsDone: 0,
-  partCount: null,
-  heldReason: null,
-  duplicateCount: 0,
-  characters: 0,
-};
+type TextLayout = { headerLine: string | null; byteLength: number };
+
+const PLAIN_TEXT_LAYOUT: TextLayout = { headerLine: null, byteLength: 0 };
+
+function initialProgressOf({ byteOffset }: { byteOffset: number }): SplitProgress {
+  return { phase: SplitPhase.Check, byteOffset, partsDone: 0, partCount: null, heldReason: null, duplicateCount: 0, characters: 0 };
+}
+
+async function csvLayoutOf({ sha256, readMedia }: { sha256: string; readMedia: ReadMedia }): Promise<TextLayout | null> {
+  const bytes = await readMedia({ sha256, range: { offset: 0, length: MEDIA_CSV_HEADER_MAX_BYTES } });
+  if (bytes === null) return null;
+  const head = new Uint8Array(bytes);
+  const text = new TextDecoder(MEDIA_TEXT_ENCODING, { fatal: true, ignoreBOM: true }).decode(
+    head.subarray(0, completeUtf8LengthOf({ bytes: head })),
+  );
+  const lineBreakAt = text.indexOf(TEXT_LINE_BREAK);
+  if (lineBreakAt === -1) throw new Error(MEDIA_CSV_HEADER_TOO_LONG_REASON);
+  const headerLine = text.slice(0, lineBreakAt);
+  return { headerLine, byteLength: new TextEncoder().encode(`${headerLine}${TEXT_LINE_BREAK}`).byteLength };
+}
+
+function withHeaderOf({ layout, text }: { layout: TextLayout; text: string }): string {
+  if (layout.headerLine === null) return text;
+  return `${layout.headerLine}${TEXT_LINE_BREAK}${text}`;
+}
 
 function isHeldReason(reason: string | null): reason is string {
   return reason !== null;
@@ -105,8 +125,10 @@ export async function runTextSplitStep({
 }): Promise<SplitOutcome> {
   const parent = await database.first<SplitParent>(splitParentStatement({ sourceId: job.sourceId }));
   if (parent === null) throw new Error(MEDIA_SOURCE_MISSING_REASON);
+  const layout = isCsvOf({ mime: job.mime }) ? await csvLayoutOf({ sha256: job.sha256, readMedia }) : PLAIN_TEXT_LAYOUT;
+  if (layout === null) return SplitOutcome.Missing;
   const saved = await database.first<SplitProgress>(splitProgressStatement({ sourceId: job.sourceId, sha256: job.sha256 }));
-  const progress = saved === null ? INITIAL_PROGRESS : saved;
+  const progress = saved === null ? initialProgressOf({ byteOffset: layout.byteLength }) : saved;
   const bytes = await readMedia({ sha256: job.sha256, range: { offset: progress.byteOffset, length: MEDIA_TEXT_WINDOW_BYTES } });
   if (bytes === null) return SplitOutcome.Missing;
   const window = new Uint8Array(bytes);
@@ -123,7 +145,9 @@ export async function runTextSplitStep({
   const resumeStatement = progressMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf(), at });
 
   if (progress.phase === SplitPhase.Check) {
-    const heldReason = take.parts.map((part) => holdReasonOf({ current: original, extracted: part })).find(isHeldReason);
+    const heldReason = take.parts
+      .map((part) => holdReasonOf({ current: original, extracted: withHeaderOf({ layout, text: part }) }))
+      .find(isHeldReason);
     if (heldReason !== undefined) {
       await database.transaction([
         holdMediaJobStatement({ ...sourceKey, attempts: job.attempts, reason: heldReason, heldText: null, heldDecision: null, at }),
@@ -145,7 +169,7 @@ export async function runTextSplitStep({
   const written = await take.parts.reduce<Promise<{ duplicates: number }>>(
     async (previousPromise, rawPart, index) => {
       const previous = await previousPromise;
-      const part = sanitizeTextOf({ text: rawPart });
+      const part = withHeaderOf({ layout, text: sanitizeTextOf({ text: rawPart }) });
       const contentHash = await sha256Hex({ text: part });
       const isWrittenHere =
         (await database.first<{ id: string }>(sourceByParentHashStatement({ parentId: job.sourceId, contentHash }))) !== null;

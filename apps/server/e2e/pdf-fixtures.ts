@@ -5,12 +5,14 @@ import { join, resolve } from 'node:path';
 const MEBIBYTE = 1024 * 1024;
 const TEXT_LAYER_FILE = 'text-layer.pdf';
 const MIXED_FILE = 'mixed.pdf';
+const BATCHED_FILE = 'batched.pdf';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const TARGET_BYTES = 21 * MEBIBYTE;
 const LINES_PER_PAGE = 60;
 const TEXT_LAYER_LINE = 'Extrato sintetico do dia, lancamento numero';
 const MIXED_LINE = 'Recibo sintetico digitalizado em parte, item numero';
 const SCANNED_PAGE_COUNT = 4;
+const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_IMAGE_WIDTH = 2000;
 const PDF_MIME = 'application/pdf';
 const PAGE_WIDTH = 612;
@@ -142,6 +144,18 @@ function mixedPdf(): Buffer {
   });
 }
 
+function batchedPdf(): Buffer {
+  const scanned = Array.from({ length: BATCHED_SCANNED_PAGE_COUNT }, (_, index) => ({
+    content: scannedContentOf({ shiftPoints: index + 1 }),
+    imageObjectNumber: IMAGE_PLACEHOLDER,
+  }));
+  return sizedPdfOf({
+    pages: [...textPagesOf({ lineText: MIXED_LINE }).slice(0, 1), ...scanned],
+    imageNumberOf: imageObjectNumberOf,
+    makeImage: (bytes) => photoImageOf({ bytes }),
+  });
+}
+
 function imageObjectNumberOf(pageCount: number): number {
   return FIRST_PAGE_OBJECT_NUMBER + pageCount * OBJECTS_PER_PAGE;
 }
@@ -160,16 +174,27 @@ function main(): void {
   const directory = resolve(directoryArgument);
   const textLayer = textLayerPdf();
   const mixed = mixedPdf();
+  const batched = batchedPdf();
   writeFileSync(join(directory, TEXT_LAYER_FILE), textLayer);
   writeFileSync(join(directory, MIXED_FILE), mixed);
+  writeFileSync(join(directory, BATCHED_FILE), batched);
   writeFileSync(
     join(directory, MANIFEST_FILE_NAME),
-    JSON.stringify([entryOf({ file: TEXT_LAYER_FILE, bytes: textLayer }), entryOf({ file: MIXED_FILE, bytes: mixed })], null, 2),
+    JSON.stringify(
+      [
+        entryOf({ file: TEXT_LAYER_FILE, bytes: textLayer }),
+        entryOf({ file: MIXED_FILE, bytes: mixed }),
+        entryOf({ file: BATCHED_FILE, bytes: batched }),
+      ],
+      null,
+      2,
+    ),
   );
   console.log(
     JSON.stringify({
       textLayer: { bytes: textLayer.length, sha256: sha256Of({ bytes: textLayer }) },
       mixed: { bytes: mixed.length, sha256: sha256Of({ bytes: mixed }) },
+      batched: { bytes: batched.length, sha256: sha256Of({ bytes: batched }) },
     }),
   );
 }
