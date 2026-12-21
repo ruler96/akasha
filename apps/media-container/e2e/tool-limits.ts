@@ -5,7 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
+  AUDIO_WAV_MIME,
   CONTAINER_PORT,
+  DELETE_AFTER_TOOL_STARTS_MILLISECONDS,
+  LONG_AUDIO_CONTAINER_NAME,
+  LONG_AUDIO_SECONDS,
+  StartOutcome,
+  TOOL_EXIT_WAIT_ATTEMPTS,
+  TOOL_PROCESS_NAME,
   CORRUPT_FILL_BYTE,
   CORRUPT_VIDEO_BYTES,
   CORRUPT_VIDEO_TIMES_FRACTION,
@@ -180,11 +187,66 @@ async function uploadPastCapStatusOf({ directory }: { directory: string }): Prom
   }
 }
 
+async function toolProcessesOf({ name }: { name: string }): Promise<string[]> {
+  const { stdout } = await execute('docker', ['top', name]);
+  return stdout.split('\n').filter((line) => line.includes(TOOL_PROCESS_NAME));
+}
+
+async function waitForToolExit({ name }: { name: string }): Promise<number> {
+  return Array.from({ length: TOOL_EXIT_WAIT_ATTEMPTS }).reduce<Promise<number>>(async (previous, _, attempt) => {
+    const count = await previous;
+    if (count === 0) return 0;
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
+    return (await toolProcessesOf({ name })).length;
+  }, Promise.resolve(1));
+}
+
+async function deletedPreparationStopsToolOf({ directory }: { directory: string }): Promise<number> {
+  const body = await readFile(join(directory, FixtureName.LongAudio));
+  await execute('docker', ['run', '-d', '--name', LONG_AUDIO_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  try {
+    const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
+    await waitForStatus({ url });
+    const uploaded = await fetch(`${url}/input?offset=0&mime=${AUDIO_WAV_MIME}`, { method: 'PUT', body });
+    if (!uploaded.ok) throw new Error(`upload answered ${uploaded.status}`);
+    const started = await fetch(`${url}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: AUDIO_WAV_MIME, size: body.length, extractText: false }),
+      headers: { 'content-type': 'application/json' },
+    });
+    if (started.status !== StartOutcome.Accepted) throw new Error(`start answered ${started.status}`);
+    await new Promise((resolve) => setTimeout(resolve, DELETE_AFTER_TOOL_STARTS_MILLISECONDS));
+    const runningBefore = await toolProcessesOf({ name: LONG_AUDIO_CONTAINER_NAME });
+    if (runningBefore.length === 0) throw new Error('no ffmpeg was running before the delete');
+    await fetch(`${url}/`, { method: 'DELETE' });
+    return waitForToolExit({ name: LONG_AUDIO_CONTAINER_NAME });
+  } finally {
+    await execute('docker', ['rm', '-f', LONG_AUDIO_CONTAINER_NAME]);
+  }
+}
+
 async function main(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'akasha-tool-limits-'));
   await generateFixtures(directory);
+  await execute('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    `sine=f=440:d=${LONG_AUDIO_SECONDS}`,
+    '-ac',
+    '1',
+    '-ar',
+    '16000',
+    join(directory, FixtureName.LongAudio),
+  ]);
   await buildImage();
   const checks = checksOf(await runProbe({ directory }));
+  const toolsLeft = await deletedPreparationStopsToolOf({ directory });
+  checks.push({ name: 'deleting a running preparation stops its ffmpeg', passed: toolsLeft === 0, detail: `${toolsLeft} left` });
   const uploadStatus = await uploadPastCapStatusOf({ directory });
   checks.push({
     name: 'upload past the byte cap is refused',

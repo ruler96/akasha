@@ -4,7 +4,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { MediaMime, type MediaPreparer, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
+import { MediaMime, renderNoteOfPages, type MediaPreparation, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -50,6 +50,7 @@ type ServiceState = {
   generation: number;
   renditions: Rendition[];
   note: string | null;
+  work: AbortController | null;
 };
 
 function sendJson({ response, status, body }: { response: ServerResponse; status: HttpStatus; body: unknown }): void {
@@ -99,13 +100,11 @@ function describeFailure(error: unknown): string {
 
 export function createMediaService({
   preparer,
-  renderNoteOf,
   tiler,
   workDirectory,
   uploadMaxBytes = UPLOAD_MAX_BYTES,
 }: {
-  preparer: MediaPreparer;
-  renderNoteOf: (input: PreparationInput) => Promise<string | null>;
+  preparer: MediaPreparation;
   tiler: MediaTiler;
   workDirectory: string;
   uploadMaxBytes?: number;
@@ -120,6 +119,7 @@ export function createMediaService({
     generation: 0,
     renditions: [],
     note: null,
+    work: null,
   };
 
   async function receiveInput({ request, response, offset }: { request: IncomingMessage; response: ServerResponse; offset: number }) {
@@ -149,11 +149,13 @@ export function createMediaService({
   async function prepare({ mime, size, extractText, generation }: StartRequest & { generation: number }): Promise<void> {
     try {
       await mkdir(renditionsDirectory, { recursive: true });
-      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText };
-      const produced = await preparer(input);
+      const work = new AbortController();
+      state.work = work;
+      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText, signal: work.signal };
+      const { renditions: produced, pageCount } = await preparer(input);
       const renditions = await renditionsOf({ produced });
       const isTextLayer = produced.some((rendition) => rendition.mime === MediaMime.Text);
-      const note = isTextLayer ? null : await renderNoteOf(input);
+      const note = isTextLayer ? null : renderNoteOfPages({ pageCount });
       if (generation !== state.generation) return;
       state.renditions = renditions;
       state.note = note;
@@ -182,6 +184,10 @@ export function createMediaService({
     const isTilable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
     if (!isTilable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
+    const { generation } = state;
+    const work = new AbortController();
+    state.work = work;
+    const isStale = () => generation !== state.generation;
     try {
       await mkdir(renditionsDirectory, { recursive: true });
       const produced = await tiler({
@@ -191,12 +197,15 @@ export function createMediaService({
         label: INPUT_LABEL,
         directory: renditionsDirectory,
         bandCount: body.bandCount,
+        signal: work.signal,
       });
+      if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
       state.renditions = await renditionsOf({ produced });
       state.status = PreparationStatus.Done;
       const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
       return sendJson({ response, status: HttpStatus.Ok, body: { renditions } });
     } catch (error) {
+      if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
       state.reason = describeFailure(error);
       state.status = PreparationStatus.Failed;
       return sendJson({ response, status: HttpStatus.UnprocessableEntity, body: { reason: state.reason } });
@@ -235,6 +244,7 @@ export function createMediaService({
 
   async function wipe(response: ServerResponse): Promise<void> {
     state.generation += 1;
+    if (state.work !== null) state.work.abort();
     await emptyWorkDirectory();
     state.status = PreparationStatus.Idle;
     state.reason = null;

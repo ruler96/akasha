@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MediaPreparer, MediaTiler, PreparationInput } from '@akasha/media-preparer';
+import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
 import { createMediaService } from './media-service';
@@ -49,14 +49,14 @@ describe('media service', () => {
   let gate: Gate;
   let preparedInputs: PreparationInput[];
   let tilingFailure: string | null;
-  let renderNote: string | null;
+  let pageCount: number | null;
 
-  const preparer: MediaPreparer = async (input) => {
+  const preparer: MediaPreparation = async (input) => {
     preparedInputs.push(input);
     await gate.promise;
     const path = join(input.directory, RENDITION_NAME);
     await writeFile(path, RENDITION_CONTENT);
-    return [{ path, mime: RENDITION_MIME }];
+    return { renditions: [{ path, mime: RENDITION_MIME }], pageCount };
   };
 
   const tiler: MediaTiler = async (input) => {
@@ -84,8 +84,8 @@ describe('media service', () => {
     gate = createGate();
     preparedInputs = [];
     tilingFailure = null;
-    renderNote = null;
-    server = createServer(createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory }));
+    pageCount = null;
+    server = createServer(createMediaService({ preparer, tiler, workDirectory }));
     await new Promise<void>((resolve) => server.listen(0, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -116,9 +116,7 @@ describe('media service', () => {
   });
 
   it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
-    const capped = createServer(
-      createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }),
-    );
+    const capped = createServer(createMediaService({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }));
     await new Promise<void>((resolve) => capped.listen(0, resolve));
     const cappedUrl = `http://127.0.0.1:${(capped.address() as AddressInfo).port}`;
     const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
@@ -191,7 +189,7 @@ describe('media service', () => {
 
   it('reports the note of a PDF longer than the pages it renders, once it is done', async () => {
     const note = 'rendered 100 of 150 pages';
-    renderNote = note;
+    pageCount = 150;
     await put({ offset: 0, body: ORIGINAL });
     await start({ size: ORIGINAL.length });
     gate.release();
