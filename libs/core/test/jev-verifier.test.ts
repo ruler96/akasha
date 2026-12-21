@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Sensitivity } from '../src/contract';
 import type { JevDecision } from '../src/jev';
 import { decisionOf, failureKindOfError, failureKindOfStatus, JevVerdictStatus, type JevVerdict } from '../src/jev-verifier';
+import { JevResponseOversizedError } from '../src/typesafe';
 import { ProviderFailureKind } from '../src/provider-failure';
 import { TypeSafeStatusError } from '../src/typesafe';
 
@@ -28,6 +29,10 @@ describe('decisionOf', () => {
 });
 
 describe('failureKindOfStatus', () => {
+  it.each([301, 302, 307])('maps a redirect answer %i to ProviderDown, never to a decision', (status) => {
+    expect(failureKindOfStatus({ status })).toBe(ProviderFailureKind.ProviderDown);
+  });
+
   it('maps each status to its failure kind', () => {
     expect(failureKindOfStatus({ status: UNAUTHORIZED })).toBe(ProviderFailureKind.Unauthorized);
     expect(failureKindOfStatus({ status: FORBIDDEN })).toBe(ProviderFailureKind.Unauthorized);
@@ -40,6 +45,10 @@ describe('failureKindOfStatus', () => {
 });
 
 describe('failureKindOfError', () => {
+  it('maps a response over the cap to Oversized', () => {
+    expect(failureKindOfError({ error: new JevResponseOversizedError() })).toBe(ProviderFailureKind.Oversized);
+  });
+
   it('maps a status error through its status', () => {
     expect(failureKindOfError({ error: new TypeSafeStatusError({ status: TOO_MANY_REQUESTS, detail: null }) })).toBe(
       ProviderFailureKind.RateLimited,

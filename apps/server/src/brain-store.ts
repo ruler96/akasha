@@ -22,10 +22,13 @@ import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-ext
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
+import { cappedResponseOf } from './brain-response';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
+import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
+import { ConfigKey, requiredConfigOf } from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -122,10 +125,14 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
   }
 
-  private jevVerifier(): MediaVerifier {
+  protected jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key }), language });
+    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key, transportOf: () => this.jevTransport() }), language });
+  }
+
+  private jevTransport(): JevTransport {
+    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
@@ -173,7 +180,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            jevVerifier: typeSafeJevVerifier({ key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }) }),
+            jevVerifier: typeSafeJevVerifier({
+              key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+              transportOf: () => this.jevTransport(),
+            }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,
@@ -188,7 +198,6 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         }),
       { route: RESOURCE_ROUTE },
     );
-    const response = await handler.fetch(request);
-    return new Response(await response.arrayBuffer(), response);
+    return cappedResponseOf({ response: await handler.fetch(request) });
   }
 }

@@ -17,10 +17,12 @@ import { authenticationResponseSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
+import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
+import { directoryOf } from './config';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -169,7 +171,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
     binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
   });
   if (record === null) return refusal();
-  const passkey = await findPasskey({ directory: env.DIRECTORY, credentialId: body.response.id });
+  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
   if (passkey === null) return refusal();
   if (passkey.ownerSuspendedAt !== null) return refusal();
   const { userHandle } = body.response.response;
@@ -178,7 +180,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
   const counter = await verifyAuthentication({ env, response: body.response, expectedChallenge: challenge, passkey });
   if (counter === null) return refusal();
   const signedInAt = await recordPasskeyUse({
-    directory: env.DIRECTORY,
+    directory: directoryOf({ env }),
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
@@ -198,7 +200,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
 async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
   const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, env });
   if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
-  if (await isRateLimited({ limiter: env.AUTHORIZE_LIMITER, request })) {
+  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }), request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   return null;

@@ -14,12 +14,12 @@ stub_path="$repository/node_modules/.bin:$stub_bin:$linked_bin:/usr/bin:/bin"
 
 DEFAULT_NODE_VERSION=v24.7.0
 OTHER_NODE_VERSION=v25.0.0
-ALL_GATES="doctor format secrets docs typecheck audit hooks unit"
-DOCS_GATES="doctor format secrets docs audit"
+ALL_GATES="doctor format secrets docs typecheck audit hooks unit architecture"
+DOCS_GATES="doctor format secrets docs audit architecture"
 CORE_PACKAGES="@akasha/benchmark @akasha/core @akasha/server"
 SERVER_PACKAGES="@akasha/server"
-PRODUCT_GATES="doctor format secrets docs typecheck audit unit"
-TOOLING_GATES="doctor format secrets docs audit hooks"
+PRODUCT_GATES="doctor format secrets docs typecheck audit unit architecture"
+TOOLING_GATES="doctor format secrets docs audit hooks architecture"
 
 expect_match() {
   local name=$1 output=$2 pattern=$3
@@ -135,7 +135,7 @@ classify docs/architecture.md
 expect_line "a docs page" "$output" class docs
 
 classify .env.example
-expect_line "the environment template" "$output" gates "doctor format secrets docs audit unit"
+expect_line "the environment template" "$output" gates "doctor format secrets docs audit unit architecture"
 expect_line "the environment template" "$output" packages "$SERVER_PACKAGES"
 
 classify docs/adr/0001-x.md
@@ -230,7 +230,7 @@ new_repository
 commit_change README.md
 run_verify
 expect_equal "a README change runs green" "$status" 0
-expect_match "a README change reports the gates" "$output" "verify: 5 gates green at $(in_repository rev-parse --short HEAD) \(docs\)"
+expect_match "a README change reports the gates" "$output" "verify: 6 gates green at $(in_repository rev-parse --short HEAD) \(docs\)"
 expect_no_match "a README change skips the heavy gates" "$(calls)" 'typecheck|-r test'
 
 new_repository

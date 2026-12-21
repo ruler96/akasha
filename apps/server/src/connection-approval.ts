@@ -12,9 +12,11 @@ import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { readJsonBody } from './request-body';
+import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { nowInstant } from './time';
+import { directoryOf } from './config';
 
 enum ApprovalStep {
   Options = 'options',
@@ -139,8 +141,8 @@ function completeApproval({
   selection: ConnectionBoxSelection | null;
 }): Promise<boolean> {
   const at = nowInstant();
-  if (selection === null) return consumeApproval({ directory: env.DIRECTORY, approval, at });
-  return approveSelection({ directory: env.DIRECTORY, approval, selection, at });
+  if (selection === null) return consumeApproval({ directory: directoryOf({ env }), approval, at });
+  return approveSelection({ directory: directoryOf({ env }), approval, selection, at });
 }
 
 // NB ADR 0009: an approval completes only with a passkey of the owner of the connection, over a challenge bound to this approval id; every failure answers the same.
@@ -151,12 +153,12 @@ async function respondWithVerification({ request, env, helpers, approval }: Appr
   if (challenge === null) return invalidApprovalJson();
   const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const passkey = await findPasskey({ directory: env.DIRECTORY, credentialId: body.response.id });
+  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
   const counter = await verifyAuthentication({ env, response: body.response, expectedChallenge: challenge, passkey });
   if (counter === null) return invalidApprovalJson();
   const signedInAt = await recordPasskeyUse({
-    directory: env.DIRECTORY,
+    directory: directoryOf({ env }),
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
@@ -194,10 +196,10 @@ export async function handleConnectionApproval({
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   const [, id, step] = match;
   if (id === undefined) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  if (await isRateLimited({ limiter: env.AUTHORIZE_LIMITER, request })) {
+  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }), request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const approval = await findOpenApproval({ directory: env.DIRECTORY, id, at: nowInstant() });
+  const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: nowInstant() });
   const isPage = request.method === HttpMethod.Get;
   if (approval === null && isPage) return invalidApprovalPage();
   if (approval === null) return invalidApprovalJson();

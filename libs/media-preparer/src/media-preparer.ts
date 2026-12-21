@@ -6,7 +6,7 @@ import {
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
 } from '@akasha/core';
-import type { CommandRunner } from './command-runner';
+import { type CommandRunner, scopedRunOf } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
@@ -42,7 +42,9 @@ import {
   PDF_RENDER_DPI,
   PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
-  PDF_TEXT_NO_PAGE_BREAKS_FLAG,
+  PDF_PAGE_BREAK,
+  PDF_SCANNED_PAGE_NAME_PREFIX,
+  PDF_SINGLE_FILE_FLAG,
   PDF_TEXT_STDOUT,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
@@ -58,9 +60,21 @@ import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
-export type PreparationInput = { inputPath: string; mime: string; size: number; label: string; directory: string; extractText: boolean };
+export type PreparationInput = {
+  inputPath: string;
+  mime: string;
+  size: number;
+  label: string;
+  directory: string;
+  extractText: boolean;
+  signal?: AbortSignal;
+};
 
 export type PreparedRendition = { path: string; mime: string };
+
+export type PreparedMedia = { renditions: PreparedRendition[]; note: string | null };
+
+export type MediaPreparation = (input: PreparationInput) => Promise<PreparedMedia>;
 
 export type MediaPreparer = (input: PreparationInput) => Promise<PreparedRendition[]>;
 
@@ -217,6 +231,7 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   const times = keyframeTimesOf({ durationSeconds: await durationSecondsOf({ run, input }) });
   const failures = await times.reduce<Promise<Error[]>>(async (previous, seconds, index) => {
     const failuresSoFar = await previous;
+    input.signal?.throwIfAborted();
     const name = `${KEYFRAME_NAME_PREFIX}-${String(index + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`;
     const failure = await keyframeAt({ run, input, seconds, name }).then(
       () => null,
@@ -252,10 +267,10 @@ async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: Prepa
   return Number(match[1]);
 }
 
-async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   const pageCount = await pdfPageCountOf({ run, input });
   const lastPage = Math.min(pageCount, PDF_MAX_PAGES);
-  await invoke({
+  const renderFailure = await invoke({
     run,
     tool: MediaTool.Pdftoppm,
     label: input.label,
@@ -270,38 +285,100 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
       input.inputPath,
       join(input.directory, PDF_PAGE_NAME_PREFIX),
     ],
-  });
-  const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  const renderedPages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  const pages = renderFailure === null ? renderedPages : renderedPages.slice(0, -1);
+  if (pages.length === 0 && renderFailure !== null) throw renderFailure;
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  return pages;
+  return { renditions: pages, note: renderNoteOfPages({ pageCount }) };
 }
 
-async function pdfTextOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition | null> {
+async function pdfPageTextsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string[]> {
   const result = await invoke({
     run,
     tool: MediaTool.Pdftotext,
     label: input.label,
-    args: ['-enc', PDF_TEXT_ENCODING, PDF_TEXT_NO_PAGE_BREAKS_FLAG, input.inputPath, PDF_TEXT_STDOUT],
+    args: ['-enc', PDF_TEXT_ENCODING, input.inputPath, PDF_TEXT_STDOUT],
     overflowReason: MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   });
-  if (result.output.trim().length === 0) return null;
-  const outputPath = join(input.directory, PDF_TEXT_FILE_NAME);
-  await writeFile(outputPath, result.output, 'utf8');
-  return { path: outputPath, mime: MediaMime.Text };
+  return result.output.split(PDF_PAGE_BREAK).slice(0, -1);
 }
 
-async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+function scannedPageNumbersOf({ pageTexts }: { pageTexts: string[] }): number[] {
+  return pageTexts
+    .map((pageText, index) => ({ pageNumber: index + PDF_FIRST_PAGE, pageText }))
+    .filter(({ pageText }) => pageText.trim().length === 0)
+    .map(({ pageNumber }) => pageNumber);
+}
+
+async function pdfTextRenditionOf({ text, directory }: { text: string; directory: string }): Promise<PreparedRendition[]> {
+  if (text.trim().length === 0) return [];
+  const outputPath = join(directory, PDF_TEXT_FILE_NAME);
+  await writeFile(outputPath, text, 'utf8');
+  return [{ path: outputPath, mime: MediaMime.Text }];
+}
+
+async function scannedPageRenditionOf({
+  run,
+  input,
+  pageNumber,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  pageNumber: number;
+}): Promise<PreparedRendition> {
+  const outputBase = join(input.directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-${pageNumber}`);
+  await invoke({
+    run,
+    tool: MediaTool.Pdftoppm,
+    label: input.label,
+    args: [
+      '-png',
+      PDF_SINGLE_FILE_FLAG,
+      '-r',
+      String(PDF_RENDER_DPI),
+      '-f',
+      String(pageNumber),
+      '-l',
+      String(pageNumber),
+      input.inputPath,
+      outputBase,
+    ],
+  });
+  return { path: `${outputBase}.png`, mime: MediaMime.Png };
+}
+
+async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
+  const pageTexts = await pdfPageTextsOf({ run, input });
+  const textRenditions = await pdfTextRenditionOf({ text: pageTexts.join(''), directory: input.directory });
+  const scannedPageNumbers = scannedPageNumbersOf({ pageTexts });
+  const scannedPages = scannedPageNumbers.slice(0, PDF_MAX_PAGES);
+  const scannedRenditions = await scannedPages.reduce<Promise<PreparedRendition[]>>(
+    async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ run, input, pageNumber })],
+    Promise.resolve([]),
+  );
+  const renditions = [...textRenditions, ...scannedRenditions];
+  if (renditions.length === 0)
+    throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: NO_PAGES_RENDERED_REASON });
+  return { renditions, note: scannedNoteOf({ scannedCount: scannedPageNumbers.length }) };
+}
+
+function scannedNoteOf({ scannedCount }: { scannedCount: number }): string | null {
+  if (scannedCount <= PDF_MAX_PAGES) return null;
+  return `rendered ${PDF_MAX_PAGES} of ${scannedCount} pages without text`;
+}
+
+async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   if (!input.extractText) return pdfPages({ run, input });
-  const text = await pdfTextOf({ run, input });
-  if (text === null) return pdfPages({ run, input });
-  return [text];
+  return pdfTextLayerRenditions({ run, input });
 }
 
-export async function pdfRenderNoteOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string | null> {
-  if (input.mime !== MediaMime.Pdf) return null;
-  const pageCount = await pdfPageCountOf({ run, input });
-  if (pageCount <= PDF_MAX_PAGES) return null;
+export function renderNoteOfPages({ pageCount }: { pageCount: number | null }): string | null {
+  if (pageCount === null || pageCount <= PDF_MAX_PAGES) return null;
   return `rendered ${PDF_MAX_PAGES} of ${pageCount} pages`;
 }
 
@@ -324,7 +401,7 @@ async function convertStep({
   outputPath: string;
   step: ImageStep;
 }): Promise<boolean> {
-  await imageConverter.toJpeg({ inputPath: input.inputPath, outputPath, ...step }).catch((error: unknown) => {
+  await imageConverter.toJpeg({ inputPath: input.inputPath, outputPath, signal: input.signal, ...step }).catch((error: unknown) => {
     if (error instanceof MediaToolFailedError)
       throw new MediaToolFailedError({ tool: error.tool, label: input.label, reason: error.reason });
     throw error;
@@ -371,30 +448,52 @@ async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingIn
   return { width: Number(match[1]), height: Number(match[2]) };
 }
 
+type CroppedBands = { renditions: PreparedRendition[]; failure: unknown };
+
 export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   return async (input) => {
-    const { width, height } = await imageSizeOf({ run, input });
+    const scoped = scopedRunOf({ run, signal: input.signal });
+    const { width, height } = await imageSizeOf({ run: scoped, input });
     const bands = tileBandsOf({ height, bandCount: input.bandCount });
-    return bands.reduce<Promise<PreparedRendition[]>>(async (previous, band, index) => {
-      const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
-      await invoke({
-        run,
-        tool: MediaTool.Magick,
-        label: input.label,
-        args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
-      });
-      return [...(await previous), { path: outputPath, mime: MediaMime.Png }];
-    }, Promise.resolve([]));
+    const cropped = await bands.reduce<Promise<CroppedBands>>(
+      async (previous, band, index) => {
+        const soFar = await previous;
+        if (soFar.failure !== null) return soFar;
+        input.signal?.throwIfAborted();
+        const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
+        const failure = await invoke({
+          run: scoped,
+          tool: MediaTool.Magick,
+          label: input.label,
+          args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
+        }).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        if (failure !== null) return { renditions: soFar.renditions, failure };
+        return { renditions: [...soFar.renditions, { path: outputPath, mime: MediaMime.Png }], failure: null };
+      },
+      Promise.resolve({ renditions: [], failure: null }),
+    );
+    if (cropped.renditions.length === 0) throw cropped.failure;
+    return cropped.renditions;
+  };
+}
+
+export function createMediaPreparation({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparation {
+  return async (input) => {
+    await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
+    const scoped = scopedRunOf({ run, signal: input.signal });
+    if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null };
+    if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null };
+    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
+    if (isConvertibleImage({ input }) || isOversizedImage({ input }))
+      return { renditions: await jpegOf({ imageConverter, input }), note: null };
+    return { renditions: [], note: null };
   };
 }
 
 export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
-  return async (input) => {
-    await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
-    if (isVideo({ input })) return videoRenditions({ run, input });
-    if (isSpeechSource({ input })) return speechSourceRenditions({ run, input });
-    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run, input });
-    if (isConvertibleImage({ input }) || isOversizedImage({ input })) return jpegOf({ imageConverter, input });
-    return [];
-  };
+  const preparation = createMediaPreparation({ run, imageConverter });
+  return async (input) => (await preparation(input)).renditions;
 }
