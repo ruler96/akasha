@@ -1,4 +1,4 @@
-# 0030. Provider failures are typed outcomes with one disposition table, and every provider call has a time and size bound
+# 0031. Provider failures are typed outcomes with one disposition table, and every provider call has a time and size bound
 
 - Status: Accepted
 - Date: 2026-12-21
@@ -12,12 +12,13 @@ Provider failures leave the code in three shapes. The Jev verifier returns `null
 ## Decision
 
 - `libs/core/src/provider-failure.ts` defines `ProviderFailureKind` with twelve members: `NotConfigured`, `Unauthorized`, `Rejected`, `RateLimited`, `ProviderDown`, `Timeout`, `Network`, `Oversized`, `Malformed`, `Truncated`, `QuotaExhausted`, `BudgetExhausted`.
-- `FailureDisposition` has four members: `Degrade` (record a flag and continue), `Retry` (bounded, with backoff as in ADR 0027), `Defer` (to the next UTC midnight), and `Permanent` (fail with a reason). `dispositionOf({ kind })` is the default mapping: transient kinds retry, `BudgetExhausted` defers, and the rest are permanent. A caller whose table says `Degrade` (for example ingest for an unavailable verifier) maps that kind itself and documents the row in its own module.
-- Ports return outcomes and do not throw across the boundary. A port's failure is a value with a kind.
-- Every provider call runs under the shared deadline helper (`withProviderBudget`) with a named budget constant, and every provider body is read with `readBoundedText` (`libs/core/src/bounded-body.ts`) with a named byte cap. The budget and cap constants live in `constants.ts` of the module that owns the provider.
+- `FailureDisposition` has four members: `Degrade` (store the item with a flag and continue), `Retry` (bounded, with backoff as in ADR 0027), `Defer` (to the next UTC midnight or the next budget window), and `Permanent` (fail with a reason).
+- The disposition depends on the consumer, not only on the kind. `dispositionOf({ consumer, kind })` reads one table per `ProviderConsumer`: `Verification` (Jev), `Extraction` (media jobs) and `Embedding` (search). [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md) and the owner's rule that nothing is dropped mean verification never drops data: `Rejected`, `Malformed`, `Oversized`, rate limits, outages, timeouts, network errors and the spend cap store the source unverified with a flag. Only `NotConfigured` and `Unauthorized` are `Permanent`, because they are configuration faults that retrying cannot cure.
+- `Extraction` retries transient kinds and malformed output, defers quota and budget exhaustion to the next window (ADR 0015), and fails `Rejected`, `Oversized` and `Truncated` permanently.
+- `Embedding` degrades every runtime failure, so search still answers from the lexical leg; configuration is `Permanent`.
 - A missing key is `NotConfigured`. It is never `null` and never a silent skip.
-- A malformed provider response is `Malformed`. The default is `Permanent`; a caller that needs a bounded retry maps it to `Retry` in its own table.
-- The pinned model identifier of a provider is a constant with a one-line `// NB ADR 0030` pointer.
+- A malformed provider response is `Malformed`. Verification degrades it, and extraction retries it a bounded number of times before it fails.
+- The pinned model identifier of a provider is a constant with a one-line `// NB ADR 0031` pointer.
 
 ## Alternatives considered
 
@@ -39,10 +40,10 @@ Closed as won't change. The audit proposed that split parts verify with Jev only
 
 ## Evidence
 
-- `libs/core/test/provider-failure.test.ts` pins the twelve kinds and the default dispositions.
+- `libs/core/test/provider-failure.test.ts` pins the twelve kinds and the disposition of each consumer.
 - `libs/core/test/bounded-body.test.ts` pins the byte cap, including a body split across chunks.
 
 ## Revisit when
 
 - A provider adds a failure class that none of the twelve kinds describes.
-- The default disposition for `Malformed` proves wrong in production.
+- A consumer's table proves wrong in production, or a new consumer appears.

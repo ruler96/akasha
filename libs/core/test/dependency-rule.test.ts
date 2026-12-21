@@ -14,6 +14,7 @@ const FORBIDDEN_TOKENS: Record<string, RegExp> = {
   crypto: /\bcrypto\b|\brandomUUID\b/,
   'process.env': /\bprocess\.env\b/,
   'performance.now': /\bperformance\.now\(/,
+  'node module': /['"]node:/,
 };
 
 const PENDING_ALLOW_LIST: Record<string, string[]> = {
@@ -26,7 +27,9 @@ const PENDING_ALLOW_LIST: Record<string, string[]> = {
 type Violation = { file: string; token: string };
 
 function sourceFilesOf({ directory }: { directory: string }): string[] {
-  return readdirSync(directory).filter((name) => name.endsWith('.ts') && !TEST_FILE_PATTERN.test(name));
+  return readdirSync(directory, { recursive: true, encoding: 'utf8' }).filter(
+    (name) => name.endsWith('.ts') && !TEST_FILE_PATTERN.test(name),
+  );
 }
 
 function violationsOf({ file }: { file: string }): Violation[] {
