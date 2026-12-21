@@ -1,0 +1,118 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { checkRepository, forbiddenApiViolationsOf, importViolationsOf, type Violation } from '../src/rules';
+
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
+const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
+
+function keysOf({ violations }: { violations: Violation[] }): string[] {
+  return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
+}
+
+describe('import direction rule', () => {
+  it('flags libs/core importing another workspace package', () => {
+    const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { x } from '@akasha/jev-client';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags libs/core importing a Node module', () => {
+    const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { readFileSync } from 'node:fs';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows libs/core to import its own files', () => {
+    const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { y } from './other';" });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a lib importing anything but core', () => {
+    const violations = importViolationsOf({ file: 'libs/jev-client/src/planted.ts', text: "import { z } from '@akasha/cli';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a lib to import core', () => {
+    const violations = importViolationsOf({ file: 'libs/jev-client/src/planted.ts', text: "import { c } from '@akasha/core';" });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags an app importing a tool', () => {
+    const violations = importViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { t } from '../../../tools/cli/src/constants';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows an app to import a lib', () => {
+    const violations = importViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { c } from '@akasha/core';" });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags any package importing an app', () => {
+    const violations = importViolationsOf({ file: 'tools/e2e/src/planted.ts', text: "import { s } from '../../../apps/server/src/brain';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a deep import into another workspace package', () => {
+    const violations = importViolationsOf({ file: 'tools/recall-eval/src/planted.ts', text: "import { k } from '@akasha/cli/src/constants';" });
+    expect(violations.length).toBe(1);
+  });
+});
+
+describe('forbidden API rule', () => {
+  it.each([
+    ['Date.now()', "const at = Date.now();"],
+    ['new Date()', 'const at = new Date();'],
+    ['Math.random', 'const jitter = Math.random();'],
+    ['randomUUID', 'const id = crypto.randomUUID();'],
+    ['fetch', 'await fetch(url);'],
+    ['setTimeout', 'setTimeout(run, 10);'],
+    ['performance.now', 'const started = performance.now();'],
+    ['env.X', 'const db = env.DIRECTORY;'],
+  ])('flags %s in a plain libs file', (_name, line) => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text: line }).length).toBe(1);
+  });
+
+  it('flags a forbidden call in a plain apps/server file', () => {
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const at = Date.now();' }).length).toBe(1);
+  });
+
+  it('allows the same calls in an adapter file', () => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/media-blob-store.ts', text: 'const db = env.MEDIA;' })).toEqual([]);
+  });
+
+  it('allows the same calls in the composition root', () => {
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/index.ts', text: 'await fetch(url); const db = env.DIRECTORY;' })).toEqual([]);
+  });
+
+  it('ignores commented-out code', () => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text: '// const at = Date.now();' })).toEqual([]);
+  });
+
+  it('ignores the test files', () => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/test/planted.test.ts', text: 'const at = Date.now();' })).toEqual([]);
+  });
+});
+
+describe('the repository', () => {
+  const violations = checkRepository({ root: REPOSITORY_ROOT });
+
+  it('has no import or forbidden-API violation outside the allow-list', () => {
+    expect(keysOf({ violations: violations.unallowed })).toEqual([]);
+  });
+
+  it('keeps every allow-list entry tied to a violation that still exists', () => {
+    expect(violations.staleEntries).toEqual([]);
+  });
+
+  it('gives every allow-list entry an ADR that exists', () => {
+    const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as { adr: string }[];
+    const missing = allowList.filter(({ adr }) => !existsAdr({ adr }));
+    expect(missing).toEqual([]);
+  });
+});
+
+function existsAdr({ adr }: { adr: string }): boolean {
+  return readdirSync(ADR_DIRECTORY).some((name) => name.startsWith(`${adr}-`));
+}
