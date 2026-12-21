@@ -35,6 +35,7 @@ import {
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   sourceVerificationRequestedStatement,
   nextUtcMidnightOf,
+  BudgetExhaustedError,
   QuotaExhaustedError,
   Sensitivity,
   Tool,
@@ -363,6 +364,28 @@ describe('media text extraction', () => {
     const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  });
+
+  it('reschedules a spend cap hit for the next UTC midnight without counting an attempt', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print teto') });
+    const sourceId = await importWithMedia({ token, externalReference: 'budget', media: [sha] });
+    const reason = 'daily spend cap reached';
+    await runSlice({ owner, extractor: failingExtractor({ error: new BudgetExhaustedError(reason) }) });
+    const waiting = await jobOf({ owner, sourceId });
+    expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
+    const wakeAt = Date.parse(String(waiting.nextAttemptAt));
+    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    expect(wakeAt).toBeGreaterThanOrEqual(midnight);
+    expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  });
+
+  it('fails a rejected extraction at once instead of retrying it', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print recusado') });
+    const sourceId = await importWithMedia({ token, externalReference: 'rejected-extraction', media: [sha] });
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('extractor refused the image') }) });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, attempts: 1 });
   });
 
   it('gives up after the bounded attempts and records the job as failed', async () => {
