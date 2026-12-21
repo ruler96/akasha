@@ -641,6 +641,24 @@ describe('Jev on extracted text', () => {
     ).toEqual([{ verifiedAt: expect.any(String) }]);
   });
 
+  it('stores the media as unverified when Jev rejects the call, without failing the job', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('exame de sangue') });
+    const sourceId = await importWithMedia({ token, externalReference: 'jev-rejected-item', media: [sha] });
+    await holdJob({ owner, sourceId });
+    await requestVerification({ owner, sourceId });
+    await makeDueNow({ owner, sourceId });
+    const rejectingVerify: MediaVerifier = async () => {
+      throw new RejectedVerificationError(JEV_REJECTED_REASON);
+    };
+    await runInDurableObject(brainOf({ owner }), (instance) =>
+      instance.runMediaExtractionSlice({ extractor: echoExtractor().extractor, verify: rejectingVerify, port: null }),
+    );
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+    const [source] = await queryBrain({ owner, sql: 'SELECT divergences FROM sources WHERE id = ?', params: [sourceId] });
+    expect(String(source?.divergences)).toContain(Divergence.VerifierUnavailable);
+  });
+
   it('does not call Jev for a source without a verification request', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('sem verificacao') });
