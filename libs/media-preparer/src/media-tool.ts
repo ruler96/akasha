@@ -79,13 +79,15 @@ export async function invoke({
   tool,
   args,
   label,
+  maxOutputBytes = null,
 }: {
   run: CommandRunner;
   tool: MediaTool;
   args: string[];
   label: string;
+  maxOutputBytes?: number | null;
 }): Promise<CommandResult> {
-  const result = await run({ program: tool, args, input: null }).catch((error: unknown) => {
+  const result = await run({ program: tool, args, input: null, maxOutputBytes }).catch((error: unknown) => {
     if (isMissingFile({ error })) throw new MissingToolError({ tool });
     throw error;
   });

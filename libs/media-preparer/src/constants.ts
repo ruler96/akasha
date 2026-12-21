@@ -40,6 +40,7 @@ export const PDF_RENDER_DPI = 150;
 export const PDF_TEXT_FILE_NAME = 'text.txt';
 export const PDF_TEXT_ENCODING = 'UTF-8';
 export const PDF_TEXT_NO_PAGE_BREAKS_FLAG = '-nopgbrk';
+export const PDF_TEXT_STDOUT = '-';
 export const PDF_MAX_PAGES = 100;
 export const PDF_FIRST_PAGE = 1;
 export const MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT = 3;

@@ -1,7 +1,13 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
-import type { CommandRunner } from './command-runner';
+import {
+  MEDIA_AUDIO_MAX_BYTES,
+  MEDIA_IMAGE_MAX_BYTES,
+  MEDIA_PDF_TEXT_CEILING_BYTES,
+  MEDIA_PDF_TEXT_OVER_CEILING_REASON,
+  MEDIA_VISION_TILE_OVERLAP_RATIO,
+} from '@akasha/core';
+import { OutputLimitError, type CommandRunner } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
@@ -38,6 +44,7 @@ import {
   PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
   PDF_TEXT_NO_PAGE_BREAKS_FLAG,
+  PDF_TEXT_STDOUT,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
   SPEECH_CHANNELS,
@@ -272,21 +279,19 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
 }
 
 async function pdfTextOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition | null> {
-  const outputPath = join(input.directory, PDF_TEXT_FILE_NAME);
-  await invoke({
+  const result = await invoke({
     run,
     tool: MediaTool.Pdftotext,
     label: input.label,
-    args: ['-enc', PDF_TEXT_ENCODING, PDF_TEXT_NO_PAGE_BREAKS_FLAG, input.inputPath, outputPath],
+    args: ['-enc', PDF_TEXT_ENCODING, PDF_TEXT_NO_PAGE_BREAKS_FLAG, input.inputPath, PDF_TEXT_STDOUT],
+    maxOutputBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+  }).catch((error: unknown) => {
+    if (!(error instanceof OutputLimitError)) throw error;
+    throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
   });
-  const { size } = await stat(outputPath);
-  if (size > MEDIA_PDF_TEXT_CEILING_BYTES)
-    throw new MediaToolFailedError({
-      tool: MediaTool.Pdftotext,
-      label: input.label,
-      reason: `text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
-    });
-  if (size === 0) return null;
+  if (result.output.trim().length === 0) return null;
+  const outputPath = join(input.directory, PDF_TEXT_FILE_NAME);
+  await writeFile(outputPath, result.output, 'utf8');
   return { path: outputPath, mime: MediaMime.Text };
 }
 

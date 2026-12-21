@@ -94,6 +94,8 @@ export function mediaKindOf({ mime }: { mime: string }): MediaKind {
   return MediaKind.Unsupported;
 }
 
+export const TEXT_LAYER_MIME = 'text/plain';
+
 export function isTextLayerPdfOf({ mime, size }: { mime: string; size: number }): boolean {
   return mime.toLowerCase() === PDF_MIME && size > MEDIA_DOCUMENT_MAX_BYTES;
 }
@@ -133,7 +135,10 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
 }
 
 export function tooLargeReasonOf({ mime, size }: { mime: string; size: number }): string | null {
-  if (isPdfOverCeilingOf({ mime, size })) return `PDF of ${size} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`;
+  if (mime.toLowerCase() === PDF_MIME) {
+    if (!isPdfOverCeilingOf({ mime, size })) return null;
+    return `PDF of ${size} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`;
+  }
   const kind = mediaKindOf({ mime });
   const maxBytes = MAX_BYTES_BY_KIND[kind];
   if (maxBytes === null || size <= maxBytes) return null;
