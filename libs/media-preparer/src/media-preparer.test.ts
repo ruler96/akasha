@@ -450,6 +450,21 @@ describe('the shell media preparer', () => {
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Png]);
   });
 
+  it('drops the last page of a stopped render, because it may be cut short on disk', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) =>
+          invocation.program === MediaTool.Pdftoppm
+            ? { status: FAILED_STATUS, files: ['page-1.png', 'page-2.png'], errorOutput: 'killed' }
+            : { output: 'Pages: 3\n' },
+      }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions).toHaveLength(1);
+  });
+
   it('renders the pages of a PDF whose text layer is present too, because vision reads the page images', async () => {
     const file = await fileOf({ name: 'text.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
