@@ -1,0 +1,85 @@
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MILLISECONDS_PER_SECOND } from './auth-constants';
+import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
+import { TOKEN } from './fake-server';
+import { describeMemoryFile, uploadMedia, type MediaLimits } from './media-client';
+import type { Session } from './session';
+
+const THROTTLED_BYTES_PER_SECOND = 200 * 1000;
+const INJECTED_BASE_MILLISECONDS = 5 * MILLISECONDS_PER_SECOND;
+const FILE_BYTES = 8 * 1000 * 1000;
+const PART_BYTES = 2 * 1000 * 1000;
+const SINGLE_MAX_BYTES = 1000 * 1000;
+const THROTTLED_UPLOAD_TEST_MILLISECONDS = 120 * MILLISECONDS_PER_SECOND;
+
+const limits: MediaLimits = {
+  singleMaxBytes: SINGLE_MAX_BYTES,
+  partBytes: PART_BYTES,
+  requestBaseMilliseconds: INJECTED_BASE_MILLISECONDS,
+};
+
+let fake: FakeImportServer;
+let server: Server;
+
+beforeEach(async () => {
+  fake = createFakeImportServer({});
+  server = createServer(async (request: IncomingMessage, response) => {
+    const body = await readThrottled({ request, bytesPerSecond: THROTTLED_BYTES_PER_SECOND });
+    const answer = await fake.fetcher(`http://127.0.0.1${request.url}`, {
+      method: request.method,
+      headers: request.headers as Record<string, string>,
+      body: new Uint8Array(body),
+    });
+    response.writeHead(answer.status, Object.fromEntries(answer.headers));
+    response.end(Buffer.from(await answer.arrayBuffer()));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+});
+
+afterEach(async () => {
+  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+});
+
+async function readThrottled({ request, bytesPerSecond }: { request: IncomingMessage; bytesPerSecond: number }): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let tokens = 0;
+  let lastMarkMilliseconds = Date.now();
+  for await (const chunk of request) {
+    const elapsedMilliseconds = Date.now() - lastMarkMilliseconds;
+    tokens += (elapsedMilliseconds * bytesPerSecond) / MILLISECONDS_PER_SECOND - chunk.length;
+    chunks.push(Buffer.from(chunk));
+    if (tokens < 0) {
+      await new Promise((resolve) => setTimeout(resolve, (-tokens * MILLISECONDS_PER_SECOND) / bytesPerSecond));
+      tokens = 0;
+    }
+    lastMarkMilliseconds = Date.now();
+  }
+  return Buffer.concat(chunks);
+}
+
+describe('media upload over a throttled link', () => {
+  it(
+    'uploads a multipart file at 200 kB/s without tripping the size-scaled timeout',
+    async () => {
+      const { port } = server.address() as AddressInfo;
+      const session: Session = { serverUrl: `http://127.0.0.1:${port}/mcp`, token: TOKEN };
+      const file = describeMemoryFile({ bytes: Buffer.alloc(FILE_BYTES, 1), mime: 'application/octet-stream' });
+      const startedMilliseconds = Date.now();
+      await uploadMedia({
+        session,
+        fetcher: (input, init) => fetch(input, init),
+        file,
+        limits,
+        resume: null,
+        checkpoint: async () => undefined,
+      });
+      const elapsedMilliseconds = Date.now() - startedMilliseconds;
+      expect(elapsedMilliseconds).toBeGreaterThan(INJECTED_BASE_MILLISECONDS);
+      expect(fake.media.has(file.sha256)).toBe(true);
+      expect(fake.partUploads).toHaveLength(FILE_BYTES / PART_BYTES);
+    },
+    THROTTLED_UPLOAD_TEST_MILLISECONDS,
+  );
+});
