@@ -5,7 +5,7 @@ import { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 import { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 import { MEDIA_SPLIT_SCHEMA_SQL } from './media-split-schema';
 import { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
-import { MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
+import { MEDIA_PAGE_BATCH_SCHEMA_SQL, MEDIA_PREPARATION_SCHEMA_SQL } from './media-preparation-schema';
 import { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 import { RESTORE_SCHEMA_SQL } from './restore-schema';
 import { SERVER_SCHEMA_SQL } from './server-schema';
@@ -31,4 +31,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   ENRICHMENT_BACKFILL_SCHEMA_SQL,
   MEDIA_SPLIT_SCHEMA_SQL,
   HANDOFFS_SCHEMA_SQL,
+  MEDIA_PAGE_BATCH_SCHEMA_SQL,
 ];

@@ -13,7 +13,9 @@ import {
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
   PDF_MAX_PAGES,
+  PDF_FIRST_PAGE,
   PDF_PAGE_BREAK,
+  PDF_SCANNED_BATCH_PAGES,
   PDF_RENDER_DPI,
   PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_TEXT_FILE_NAME,
@@ -41,7 +43,7 @@ const SCALE_FILTER = "scale='min(1280,iw)':-2";
 
 type Invocation = { program: string; args: string[] };
 type Answer = { status?: number; output?: string; errorOutput?: string; files?: string[]; missing?: boolean; bytes?: number | null };
-type StoredFile = { inputPath: string; mime: string; size: number; label: string; extractText: boolean };
+type StoredFile = { inputPath: string; mime: string; size: number; label: string; extractText: boolean; fromPage: number };
 
 const SIPS_WIDTH_OUTPUT = (width: number): string => `/photo.heic\n  pixelWidth: ${width}\n`;
 const OVERSIZED_BYTES = MEDIA_IMAGE_MAX_BYTES + 1;
@@ -76,7 +78,7 @@ function bytesOf({ name, mime }: { name: string; mime: string }): Buffer {
 async function fileOf({ name, mime }: { name: string; mime: string }): Promise<StoredFile> {
   const path = join(workspace, name);
   await writeFile(path, bytesOf({ name, mime }));
-  return { inputPath: path, mime, size: (await stat(path)).size, label: `media-${name}`, extractText: false };
+  return { inputPath: path, mime, size: (await stat(path)).size, label: `media-${name}`, extractText: false, fromPage: PDF_FIRST_PAGE };
 }
 
 function preparerOf({ run }: { run: CommandRunner }): MediaPreparer {
@@ -190,7 +192,14 @@ describe('media type check', () => {
   it('refuses an svg saved as png and runs no converter on it', async () => {
     const path = join(workspace, 'logo.png');
     await writeFile(path, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-    const file: StoredFile = { inputPath: path, mime: MediaMime.Png, size: (await stat(path)).size, label: 'logo', extractText: false };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: MediaMime.Png,
+      size: (await stat(path)).size,
+      label: 'logo',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
     const invocations: Invocation[] = [];
     const run = scriptedRunner({ invocations });
     const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
@@ -203,7 +212,14 @@ describe('media type check', () => {
   it('refuses png bytes declared as heic before the converter runs', async () => {
     const path = join(workspace, 'photo.heic');
     await writeFile(path, Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('photo')]));
-    const file: StoredFile = { inputPath: path, mime: MediaMime.Heic, size: (await stat(path)).size, label: 'photo', extractText: false };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: MediaMime.Heic,
+      size: (await stat(path)).size,
+      label: 'photo',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
     const invocations: Invocation[] = [];
     const run = scriptedRunner({ invocations });
     const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
@@ -214,7 +230,14 @@ describe('media type check', () => {
   it('lets an mpeg program stream declared as video through', async () => {
     const path = join(workspace, 'camera.mpg');
     await writeFile(path, Buffer.concat([Buffer.from('000001ba44', 'hex'), Buffer.from('camera')]));
-    const file: StoredFile = { inputPath: path, mime: 'video/mpeg', size: (await stat(path)).size, label: 'camera', extractText: false };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'video/mpeg',
+      size: (await stat(path)).size,
+      label: 'camera',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
     const invocations: Invocation[] = [];
     const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
     await preparer({ ...file, directory: await directoryOf() });
@@ -224,7 +247,14 @@ describe('media type check', () => {
   it('lets a transport stream declared as video through', async () => {
     const path = join(workspace, 'camcorder.ts');
     await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188, 376] }));
-    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'camcorder', extractText: false };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'video/mp2t',
+      size: (await stat(path)).size,
+      label: 'camcorder',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
     const invocations: Invocation[] = [];
     const preparer = preparerOf({ run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }) });
     await preparer({ ...file, directory: await directoryOf() });
@@ -234,7 +264,14 @@ describe('media type check', () => {
   it('refuses a transport stream whose third packet does not start with the sync byte', async () => {
     const path = join(workspace, 'broken.ts');
     await writeFile(path, transportStreamBytesOf({ packetStarts: [0, 188] }));
-    const file: StoredFile = { inputPath: path, mime: 'video/mp2t', size: (await stat(path)).size, label: 'broken', extractText: false };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'video/mp2t',
+      size: (await stat(path)).size,
+      label: 'broken',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
     const invocations: Invocation[] = [];
     const preparer = preparerOf({ run: scriptedRunner({ invocations }) });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
@@ -428,7 +465,7 @@ describe('the shell media preparer', () => {
       run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts: ['Extrato de dezembro'] }) }),
     });
     const directory = await directoryOf();
-    const renditions = await preparer({ ...file, extractText: true, directory });
+    const renditions = await preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
     expect(renditions).toEqual([{ path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text }]);
     expect(await readFile(join(directory, PDF_TEXT_FILE_NAME), 'utf8')).toBe('Extrato de dezembro');
     expect(invocations.map(({ program }) => program)).not.toContain(MediaTool.Pdftoppm);
@@ -438,7 +475,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'scan-big.pdf', mime: MediaMime.Pdf });
     const directory = await directoryOf();
     const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts: ['\n\n  '] }) }) });
-    const renditions = await preparer({ ...file, extractText: true, directory });
+    const renditions = await preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
     expect(renditions).toEqual([{ path: join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-1.png`), mime: MediaMime.Png }]);
   });
 
@@ -449,7 +486,7 @@ describe('the shell media preparer', () => {
       run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts: ['Extrato de dezembro\n', '', 'Extrato de janeiro\n'] }) }),
     });
     const directory = await directoryOf();
-    const renditions = await preparer({ ...file, extractText: true, directory });
+    const renditions = await preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
     expect(renditions).toEqual([
       { path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text },
       { path: join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-2.png`), mime: MediaMime.Png },
@@ -461,26 +498,43 @@ describe('the shell media preparer', () => {
     expect(renderedPages).toEqual([['-f', '2', '-l', '2']]);
   });
 
-  it('renders at most the page limit of scanned pages of a mixed PDF and names how many it left out', async () => {
+  it('renders one batch of scanned pages of a mixed PDF with the text, and names the next page to render', async () => {
     const file = await fileOf({ name: 'mixed-long.pdf', mime: MediaMime.Pdf });
-    const pageTexts = [...Array.from({ length: PDF_MAX_PAGES + 5 }, () => ''), 'Extrato de dezembro\n'];
+    const pageTexts = ['Extrato de dezembro\n', ...Array.from({ length: PDF_SCANNED_BATCH_PAGES + 5 }, () => '')];
     const invocations: Invocation[] = [];
-    const run = textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) });
     const directory = await directoryOf();
-    const { renditions, note } = await createMediaPreparation({ run, imageConverter: sipsImageConverter({ run }) })({
-      ...file,
-      extractText: true,
-      directory,
-    });
-    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_MAX_PAGES);
-    expect(invocations.filter(({ program }) => program === MediaTool.Pdftoppm)).toHaveLength(PDF_MAX_PAGES);
-    expect(note).toBe(`rendered ${PDF_MAX_PAGES} of ${PDF_MAX_PAGES + 5} pages without text`);
+    const { renditions, pageBatch } = await createMediaPreparation({
+      run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) }),
+      imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+    })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
+    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_SCANNED_BATCH_PAGES);
+    expect(renditions[0]).toEqual({ path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text });
+    expect(pageBatch).toEqual({ nextPage: PDF_SCANNED_BATCH_PAGES + 2, pageTotal: PDF_SCANNED_BATCH_PAGES + 5 });
+    expect(invocations.filter(({ program }) => program === MediaTool.Pdftoppm)).toHaveLength(PDF_SCANNED_BATCH_PAGES);
+  });
+
+  it('renders the scanned pages from the page it starts at, with no text rendition, and names no next page on the last batch', async () => {
+    const file = await fileOf({ name: 'mixed-long.pdf', mime: MediaMime.Pdf });
+    const pageTexts = ['Extrato de dezembro\n', ...Array.from({ length: PDF_SCANNED_BATCH_PAGES + 5 }, () => '')];
+    const invocations: Invocation[] = [];
+    const directory = await directoryOf();
+    const { renditions, pageBatch } = await createMediaPreparation({
+      run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) }),
+      imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+    })({ ...file, extractText: true, fromPage: PDF_SCANNED_BATCH_PAGES + 2, directory });
+    expect(renditions.map(({ mime }) => mime).every((mime) => mime === MediaMime.Png)).toBe(true);
+    expect(renditions).toHaveLength(5);
+    expect(pageBatch).toEqual({ nextPage: null, pageTotal: PDF_SCANNED_BATCH_PAGES + 5 });
+    const renderedFirstPages = invocations
+      .filter(({ program }) => program === MediaTool.Pdftoppm)
+      .map(({ args }) => args[args.indexOf('-f') + 1]);
+    expect(renderedFirstPages).toEqual(['102', '103', '104', '105', '106']);
   });
 
   it('refuses a text layer over the text ceiling, naming the media and the ceiling', async () => {
     const file = await fileOf({ name: 'novel.pdf', mime: MediaMime.Pdf });
     const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: '', overflow: true }) });
-    await expect(preparer({ ...file, extractText: true, directory: await directoryOf() })).rejects.toThrow(
+    await expect(preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() })).rejects.toThrow(
       `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
     );
   });
@@ -490,7 +544,7 @@ describe('the shell media preparer', () => {
     const preparer = preparerOf({
       run: async () => ({ kind: CommandOutcomeKind.OutputTooLarge }),
     });
-    await expect(preparer({ ...file, extractText: true, directory: await directoryOf() })).rejects.toThrow(
+    await expect(preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() })).rejects.toThrow(
       `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
     );
   });
@@ -841,7 +895,14 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
       '-y',
       path,
     ]);
-    const file: StoredFile = { inputPath: path, mime: 'video/mp4', size: (await stat(path)).size, label: 'generated', extractText: false };
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'video/mp4',
+      size: (await stat(path)).size,
+      label: 'generated',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
     const renditions = await preparerOf({ run: runCommand })({ ...file, directory: await directoryOf() });
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Jpeg]);
     const sizes = await Promise.all(renditions.map(async ({ path: renditionPath }) => (await stat(renditionPath)).size));
