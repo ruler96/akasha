@@ -1,11 +1,19 @@
 import { DEADLINE_EXCEEDED_MESSAGE } from './constants';
+import type { Pause } from './pause';
 
 export class DeadlineExceededError extends Error {}
 
-export function withDeadline<Value>({ work, budgetMilliseconds }: { work: Promise<Value>; budgetMilliseconds: number }): Promise<Value> {
-  let expiry: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    expiry = setTimeout(() => reject(new DeadlineExceededError(DEADLINE_EXCEEDED_MESSAGE)), budgetMilliseconds);
+export function withDeadline<Value>({
+  work,
+  budgetMilliseconds,
+  pause,
+}: {
+  work: Promise<Value>;
+  budgetMilliseconds: number;
+  pause: Pause;
+}): Promise<Value> {
+  const expiry = pause({ milliseconds: budgetMilliseconds }).then(() => {
+    throw new DeadlineExceededError(DEADLINE_EXCEEDED_MESSAGE);
   });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(expiry));
+  return Promise.race([work, expiry]);
 }

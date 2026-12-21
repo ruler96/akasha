@@ -47,6 +47,7 @@ export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS 
 export * from './role-queries';
 export * from './hybrid-search';
 export * from './deadline';
+export * from './pause';
 export * from './hybrid-sources';
 export * from './search-sources';
 export * from './source-chunk-schema';

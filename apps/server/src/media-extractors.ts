@@ -9,6 +9,7 @@ import {
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
+  type Pause,
   DeadlineExceededError,
   withDeadline,
 } from '@akasha/core';
@@ -36,6 +37,7 @@ import {
 } from './constants';
 import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
+import { systemPause } from './pause-adapter';
 
 type WorkersAiTranscript = { text: string };
 
@@ -81,7 +83,7 @@ export function plainTextExtractor(): MediaTextExtractor {
   };
 }
 
-export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
+export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?: Pause }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
@@ -89,6 +91,7 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
     const converted = await withDeadline({
       work: ai.toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+      pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     });
@@ -117,6 +120,7 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
         chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
       }),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+      pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     })) as WorkersAiVision;
@@ -133,6 +137,7 @@ export function workersAiExtractor({ ai }: { ai: Ai }): MediaTextExtractor {
     const transcript = (await withDeadline({
       work: ai.run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+      pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     })) as WorkersAiTranscript;

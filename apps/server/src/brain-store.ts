@@ -7,6 +7,7 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
+import { systemPause } from './pause-adapter';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE } from './constants';
 import { createDurableDatabase } from './durable-sql-database';
 import {
@@ -151,6 +152,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     const embeddedCount = await backfillSourceVectors({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
+      pause: systemPause,
     });
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
@@ -191,6 +193,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
             vectorCache: this.sourceVectorCache,
+            pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,

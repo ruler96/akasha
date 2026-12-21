@@ -156,12 +156,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/deadline.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/hybrid-sources.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
