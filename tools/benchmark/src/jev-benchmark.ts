@@ -46,7 +46,12 @@ async function runItem({
   const item = toInputItem({ item: gold });
   const body = buildJevBody({ text: item.text, language });
   requireBalance({ budget, estimateUsd: estimateJevCostUsd({ body }) });
-  const response = await runJev({ body, key, transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }) });
+  const response = await runJev({
+    body,
+    key,
+    transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+    recordPaidCall: async () => undefined,
+  });
   recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
   try {
