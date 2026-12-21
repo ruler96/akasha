@@ -32,6 +32,7 @@ import {
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
+  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   MediaJobStatus,
   Divergence,
   type JevDecision,
@@ -59,9 +60,8 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifyAiError } from '../src/media-extractors';
-import { MEDIA_QUEUED_REASON } from '../src/constants';
-import { MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
+import { classifyAiError, workersAiExtractor } from '../src/media-extractors';
+import { MEDIA_IMAGE_TOO_SMALL_MESSAGE, MEDIA_QUEUED_REASON, MEDIA_VISION_TRUNCATED_MESSAGE } from '../src/constants';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -298,6 +298,8 @@ async function extractionStatus({
   return content;
 }
 
+const ONE_PIXEL_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
 describe('media text extraction', () => {
   it.each([
     ['text/plain', 'text'],
@@ -428,6 +430,26 @@ describe('media text extraction', () => {
       status: MediaJobStatus.Failed,
       attempts: 1,
       lastError: 'Document conversion failed',
+    });
+  });
+
+  it('marks an image below the vision model minimum unsupported with its size, without calling the model', async () => {
+    const { owner, token } = await setupOwner();
+    const onePixelPng = Uint8Array.from(atob(ONE_PIXEL_PNG_BASE64), (character) => character.charCodeAt(0));
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: onePixelPng });
+    const sourceId = await importWithMedia({ token, externalReference: 'tiny', media: [sha] });
+    const requests: unknown[] = [];
+    const ai = {
+      run: async (...args: unknown[]) => {
+        requests.push(args);
+        return {};
+      },
+    } as unknown as Ai;
+    await runSlice({ owner, extractor: workersAiExtractor({ ai }) });
+    expect(requests).toEqual([]);
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (1x1)`,
     });
   });
 
@@ -1320,6 +1342,32 @@ describe('dense images are read in bands', () => {
       status: MediaJobStatus.Failed,
       attempts: 1,
       lastError: MEDIA_VISION_TRUNCATED_MESSAGE,
+    });
+  });
+});
+
+describe('generic declared mime', () => {
+  it('sniffs a PDF declared as application/octet-stream and extracts it as a PDF', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new TextEncoder().encode(`%PDF-1.4\n${EMAIL_MARKER} pdf\n`);
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes });
+    const sourceId = await importWithMedia({ token, externalReference: 'octet-pdf', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    const extractor = echoExtractor();
+    await runSlice({ owner, extractor: extractor.extractor });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(extractor.calls).toEqual([expect.objectContaining({ mime: 'application/pdf' })]);
+  });
+
+  it('fails unrecognized binary declared as application/octet-stream with the reason', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes: new Uint8Array([0, 159, 146, 150, 0, 1]) });
+    const sourceId = await importWithMedia({ token, externalReference: 'octet-binary', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: MEDIA_UNRECOGNIZED_CONTENT_REASON,
     });
   });
 });
