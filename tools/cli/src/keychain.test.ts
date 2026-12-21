@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandResult, CommandRunner } from '@akasha/media-preparer';
 import { createKeychain, createMacosKeychain, type StoredCredentials } from './keychain';
 
@@ -19,7 +20,9 @@ function recordingRunner({ result }: { result: CommandResult }): { runner: Comma
 
 describe('macOS keychain adapter', () => {
   it('writes through the standard input of security -i and never puts the token in the arguments', async () => {
-    const { runner, invocations } = recordingRunner({ result: { status: 0, output: '', errorOutput: '' } });
+    const { runner, invocations } = recordingRunner({
+      result: { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' },
+    });
     await createMacosKeychain({ runner }).write({ host: HOST, credentials: CREDENTIALS });
     const [invocation] = invocations;
     const secretHexadecimal = Buffer.from(JSON.stringify(CREDENTIALS)).toString('hex');
@@ -31,41 +34,51 @@ describe('macOS keychain adapter', () => {
   });
 
   it('stops when the keychain refuses the write', async () => {
-    const { runner } = recordingRunner({ result: { status: 2, output: '', errorOutput: '' } });
+    const { runner } = recordingRunner({ result: { kind: CommandOutcomeKind.Completed, status: 2, output: '', errorOutput: '' } });
     await expect(createMacosKeychain({ runner }).write({ host: HOST, credentials: CREDENTIALS })).rejects.toThrow(
       'Keychain write failed with status 2',
     );
   });
 
   it('reads the item with find-generic-password and parses it', async () => {
-    const { runner, invocations } = recordingRunner({ result: { status: 0, output: `${JSON.stringify(CREDENTIALS)}\n`, errorOutput: '' } });
+    const { runner, invocations } = recordingRunner({
+      result: { kind: CommandOutcomeKind.Completed, status: 0, output: `${JSON.stringify(CREDENTIALS)}\n`, errorOutput: '' },
+    });
     expect(await createMacosKeychain({ runner }).read({ host: HOST })).toEqual(CREDENTIALS);
     expect(invocations[0]?.args).toEqual(['find-generic-password', '-s', 'akasha', '-a', HOST, '-w']);
     expect(invocations[0]?.input).toBeNull();
   });
 
   it('reads null when there is no item', async () => {
-    const { runner } = recordingRunner({ result: { status: NOT_FOUND_STATUS, output: '', errorOutput: '' } });
+    const { runner } = recordingRunner({
+      result: { kind: CommandOutcomeKind.Completed, status: NOT_FOUND_STATUS, output: '', errorOutput: '' },
+    });
     expect(await createMacosKeychain({ runner }).read({ host: HOST })).toBeNull();
   });
 
   it('deletes the item and treats a missing item as already deleted', async () => {
-    const found = recordingRunner({ result: { status: 0, output: '', errorOutput: '' } });
+    const found = recordingRunner({ result: { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' } });
     await createMacosKeychain({ runner: found.runner }).remove({ host: HOST });
     expect(found.invocations[0]?.args).toEqual(['delete-generic-password', '-s', 'akasha', '-a', HOST]);
-    const missing = recordingRunner({ result: { status: NOT_FOUND_STATUS, output: '', errorOutput: '' } });
+    const missing = recordingRunner({
+      result: { kind: CommandOutcomeKind.Completed, status: NOT_FOUND_STATUS, output: '', errorOutput: '' },
+    });
     await expect(createMacosKeychain({ runner: missing.runner }).remove({ host: HOST })).resolves.toBeUndefined();
   });
 
   it('keeps the item under the given service name', async () => {
-    const { runner, invocations } = recordingRunner({ result: { status: NOT_FOUND_STATUS, output: '', errorOutput: '' } });
+    const { runner, invocations } = recordingRunner({
+      result: { kind: CommandOutcomeKind.Completed, status: NOT_FOUND_STATUS, output: '', errorOutput: '' },
+    });
     const keychain = createKeychain({ platform: 'darwin', runner, service: 'akasha-test' });
     await keychain.read({ host: HOST });
     expect(invocations[0]?.args).toEqual(['find-generic-password', '-s', 'akasha-test', '-a', HOST, '-w']);
   });
 
   it('reports nothing stored outside macOS, refuses to store, and points at AKASHA_TOKEN', async () => {
-    const { runner, invocations } = recordingRunner({ result: { status: 0, output: '', errorOutput: '' } });
+    const { runner, invocations } = recordingRunner({
+      result: { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' },
+    });
     const keychain = createKeychain({ platform: 'linux', runner });
     expect(keychain.isAvailable).toBe(false);
     await expect(keychain.read({ host: HOST })).resolves.toBeNull();

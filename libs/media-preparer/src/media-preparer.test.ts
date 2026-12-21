@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
-import { OutputLimitError, type CommandResult, type CommandRunner } from './command-runner';
-import { runCommand } from './command-runner';
+import { CommandOutcomeKind, runCommand } from './command-runner';
+import type { CommandOutcome, CommandRunner } from './command-runner';
 import {
   IMAGE_STEPS,
   KEYFRAME_INTERVAL_SECONDS,
@@ -88,7 +88,7 @@ function scriptedRunner({
   invocations: Invocation[];
   answer?: (invocation: Invocation) => Answer;
 }): CommandRunner {
-  return async ({ program, args }): Promise<CommandResult> => {
+  return async ({ program, args }): Promise<CommandOutcome> => {
     const invocation = { program, args };
     invocations.push(invocation);
     const { status = SUCCESS_STATUS, output = '', errorOutput = '', files = [], missing = false, bytes = null } = answer(invocation);
@@ -97,7 +97,7 @@ function scriptedRunner({
     if (target !== undefined && isAbsolute(target)) {
       await Promise.all(files.map((name) => writeFile(join(dirname(target), name), bytes === null ? name : Buffer.alloc(bytes))));
     }
-    return { status, output, errorOutput };
+    return { kind: CommandOutcomeKind.Completed, status, output, errorOutput };
   };
 }
 
@@ -118,8 +118,8 @@ function textLayerRunnerOf({
   return async (invocation) => {
     if (invocation.program !== MediaTool.Pdftotext) return scripted(invocation);
     invocations.push({ program: invocation.program, args: invocation.args });
-    if (overflow) throw new OutputLimitError(MEDIA_PDF_TEXT_CEILING_BYTES);
-    return { status: SUCCESS_STATUS, output: text, errorOutput: '' };
+    if (overflow) return { kind: CommandOutcomeKind.OutputTooLarge };
+    return { kind: CommandOutcomeKind.Completed, status: SUCCESS_STATUS, output: text, errorOutput: '' };
   };
 }
 
@@ -427,15 +427,42 @@ describe('the shell media preparer', () => {
 
   it('caps the output of pdftotext at the text ceiling, so it cannot write past it', async () => {
     const file = await fileOf({ name: 'bomb.pdf', mime: MediaMime.Pdf });
-    const caps: (number | null | undefined)[] = [];
     const preparer = preparerOf({
-      run: async (invocation) => {
-        caps.push(invocation.maxOutputBytes);
-        throw new OutputLimitError(MEDIA_PDF_TEXT_CEILING_BYTES);
-      },
+      run: async () => ({ kind: CommandOutcomeKind.OutputTooLarge }),
     });
-    await expect(preparer({ ...file, extractText: true, directory: await directoryOf() })).rejects.toThrow(MediaTool.Pdftotext);
-    expect(caps).toContain(MEDIA_PDF_TEXT_CEILING_BYTES);
+    await expect(preparer({ ...file, extractText: true, directory: await directoryOf() })).rejects.toThrow(
+      `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
+    );
+  });
+
+  it('keeps the pages already rendered when pdftoppm stops part way, so a long PDF is not lost to its last page', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) =>
+          invocation.program === MediaTool.Pdftoppm
+            ? { status: FAILED_STATUS, files: ['page-1.png', 'page-2.png'], errorOutput: 'Syntax Error' }
+            : { output: 'Pages: 3\n' },
+      }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Png]);
+  });
+
+  it('drops the last page of a stopped render, because it may be cut short on disk', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: (invocation) =>
+          invocation.program === MediaTool.Pdftoppm
+            ? { status: FAILED_STATUS, files: ['page-1.png', 'page-2.png'], errorOutput: 'killed' }
+            : { output: 'Pages: 3\n' },
+      }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions).toHaveLength(1);
   });
 
   it('renders the pages of a PDF whose text layer is present too, because vision reads the page images', async () => {

@@ -3,11 +3,10 @@ import { join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
   MEDIA_IMAGE_MAX_BYTES,
-  MEDIA_PDF_TEXT_CEILING_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
 } from '@akasha/core';
-import { OutputLimitError, type CommandRunner } from './command-runner';
+import type { CommandRunner } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
   STREAM_PROBE_ENTRY,
@@ -256,7 +255,7 @@ async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: Prepa
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
   const pageCount = await pdfPageCountOf({ run, input });
   const lastPage = Math.min(pageCount, PDF_MAX_PAGES);
-  await invoke({
+  const renderFailure = await invoke({
     run,
     tool: MediaTool.Pdftoppm,
     label: input.label,
@@ -271,8 +270,13 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
       input.inputPath,
       join(input.directory, PDF_PAGE_NAME_PREFIX),
     ],
-  });
-  const pages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  }).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  const renderedPages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
+  const pages = renderFailure === null ? renderedPages : renderedPages.slice(0, -1);
+  if (pages.length === 0 && renderFailure !== null) throw renderFailure;
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
   return pages;
@@ -284,10 +288,7 @@ async function pdfTextOf({ run, input }: { run: CommandRunner; input: Preparatio
     tool: MediaTool.Pdftotext,
     label: input.label,
     args: ['-enc', PDF_TEXT_ENCODING, PDF_TEXT_NO_PAGE_BREAKS_FLAG, input.inputPath, PDF_TEXT_STDOUT],
-    maxOutputBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
-  }).catch((error: unknown) => {
-    if (!(error instanceof OutputLimitError)) throw error;
-    throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
+    overflowReason: MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   });
   if (result.output.trim().length === 0) return null;
   const outputPath = join(input.directory, PDF_TEXT_FILE_NAME);
@@ -375,20 +376,33 @@ async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingIn
   return { width: Number(match[1]), height: Number(match[2]) };
 }
 
+type CroppedBands = { renditions: PreparedRendition[]; failure: unknown };
+
 export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   return async (input) => {
     const { width, height } = await imageSizeOf({ run, input });
     const bands = tileBandsOf({ height, bandCount: input.bandCount });
-    return bands.reduce<Promise<PreparedRendition[]>>(async (previous, band, index) => {
-      const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
-      await invoke({
-        run,
-        tool: MediaTool.Magick,
-        label: input.label,
-        args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
-      });
-      return [...(await previous), { path: outputPath, mime: MediaMime.Png }];
-    }, Promise.resolve([]));
+    const cropped = await bands.reduce<Promise<CroppedBands>>(
+      async (previous, band, index) => {
+        const soFar = await previous;
+        if (soFar.failure !== null) return soFar;
+        const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
+        const failure = await invoke({
+          run,
+          tool: MediaTool.Magick,
+          label: input.label,
+          args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
+        }).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        if (failure !== null) return { renditions: soFar.renditions, failure };
+        return { renditions: [...soFar.renditions, { path: outputPath, mime: MediaMime.Png }], failure: null };
+      },
+      Promise.resolve({ renditions: [], failure: null }),
+    );
+    if (cropped.renditions.length === 0) throw cropped.failure;
+    return cropped.renditions;
   };
 }
 

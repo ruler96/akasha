@@ -4,6 +4,8 @@ const sources = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', impo
 const ROUTING_MODULE = '../src/brain-routing.ts';
 const ENVIRONMENT_DECLARATION = '../src/env.d.ts';
 const BRAIN_BINDING = /\bBRAIN\b/;
+const MEDIA_BUCKET = /\.MEDIA\b/;
+const BLOB_STORE_MODULE = '../src/media-blob-store.ts';
 const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|getExisting)\b/;
 const NAMESPACE_TYPE = /\bDurableObjectNamespace\b/;
 const REMOVED_SECRET = /OWNER_SECRET/;
@@ -27,6 +29,10 @@ describe('static guard on the server source', () => {
 
   it('only the routing module reaches the BRAIN binding', () => {
     expect(filesMatching({ pattern: BRAIN_BINDING, allowed: [ROUTING_MODULE, ENVIRONMENT_DECLARATION] })).toEqual([]);
+  });
+
+  it('only the blob store adapter reaches the MEDIA bucket', () => {
+    expect(filesMatching({ pattern: MEDIA_BUCKET, allowed: [BLOB_STORE_MODULE, ENVIRONMENT_DECLARATION] })).toEqual([]);
   });
 
   it('only the routing module turns an owner id into an object id', () => {

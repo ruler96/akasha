@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences, verifyWithJev } from '@akasha/core';
+import { AgentRole, decisionOf, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
+import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { verifierKeyOf } from '../src/verifier-key';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
@@ -11,11 +12,11 @@ type Registration = { sourceId: string; divergences: string[] };
 
 describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
-    const decision = await verifyWithJev({
+    const verdict = await typeSafeJevVerifier({ key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }) }).verify({
       text: 'Ask for the painting quote.',
-      key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       language: JevLanguage.Portuguese,
     });
+    const decision = decisionOf({ verdict });
     expect(decision).toEqual({
       domains: [VERIFIER_CONFIRMED_DOMAIN],
       sensitivity: VERIFIER_SENSITIVITY,

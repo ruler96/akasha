@@ -5,6 +5,7 @@ import type { AccountCapability } from './account-capability';
 import { registerBoxTools } from './box-tools';
 import { refuseLimitedOwner } from './limited-owner';
 import { registerConnectionTools } from './connection-tools';
+import { registerHandoffTools } from './handoff-tools';
 import { registerHarnessTools } from './harness-tools';
 import { registerOwnerBoxTools } from './owner-box-tools';
 import { registerOwnerDataTools } from './owner-data-tools';
@@ -42,6 +43,7 @@ export function createToolsServer({
   registerResources({ server, context });
   registerRelationshipTools({ server, context });
   registerWriteTools({ server, context });
+  registerHandoffTools({ server, context });
   if (account === null) return server;
   if (context.scope.allowedBoxes !== null) refuseLimitedOwner({ server });
   registerOwnerDataTools({ server, context });

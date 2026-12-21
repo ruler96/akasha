@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   assessIntake,
   auditStatement,
+  decisionOf,
   AuditedTable,
   DATABASE_FALSE,
   intakeStatements,
@@ -15,7 +16,6 @@ import {
   sourceVerifiedStatement,
   supersedeSourceStatements,
   verifierDivergences,
-  verifyWithJev,
   visibleBoxesStatement,
   type BoxRecord,
   type Domain,
@@ -131,7 +131,7 @@ export async function ingestSource({
   const contentHash = contentHashOf({ text });
   const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
   if (duplicate !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicate.id };
-  const decision = shouldVerify ? await verifyWithJev({ text, key: context.typesafeKey, language: context.jevLanguage }) : null;
+  const decision = shouldVerify ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.jevLanguage }) }) : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];

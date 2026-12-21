@@ -1,4 +1,4 @@
-import type { CommandRunner } from '@akasha/media-preparer';
+import { CommandOutcomeKind, type CommandRunner } from '@akasha/media-preparer';
 import { describe, expect, it } from 'vitest';
 import { OPEN_BROWSER_FAILED_MESSAGE } from './auth-constants';
 import { openBrowser } from './open-browser';
@@ -7,7 +7,7 @@ const ADDRESS = 'https://akasha.example/authorize?state=abc';
 const OPEN_PROGRAM = 'open';
 
 function runnerReturning({ status }: { status: number }): CommandRunner {
-  return async () => ({ status, output: '', errorOutput: '' });
+  return async () => ({ kind: CommandOutcomeKind.Completed, status, output: '', errorOutput: '' });
 }
 
 describe('openBrowser', () => {
@@ -15,7 +15,7 @@ describe('openBrowser', () => {
     const invocations: { program: string; args: string[]; input: string | null }[] = [];
     const runner: CommandRunner = async (invocation) => {
       invocations.push(invocation);
-      return { status: 0, output: '', errorOutput: '' };
+      return { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
     };
     await openBrowser({ program: OPEN_PROGRAM, address: ADDRESS, runner });
     expect(invocations).toEqual([{ program: OPEN_PROGRAM, args: [ADDRESS], input: null }]);
