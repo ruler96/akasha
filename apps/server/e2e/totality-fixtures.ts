@@ -7,6 +7,9 @@ const MEBIBYTE = 1024 * 1024;
 const MARKER = 'EXTRATO DE TESTE';
 const MANIFEST_FILE_NAME = 'totality-manifest.json';
 const LARGE_CSV_BYTES = 21 * MEBIBYTE;
+const LARGE_TEXT_LINE_COUNT = 1_500_000;
+const LARGE_TEXT_LAST_TERM = 'fimdotextogrande';
+const LARGE_AUDIO_SECONDS = 14 * 60;
 const LARGE_IMAGE_WIDTH_PIXELS = 3000;
 const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
 const WHATSAPP_ZIP_FILE = 'whatsapp-grande.zip';
@@ -16,7 +19,7 @@ const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_HEADER = 'data,descricao,valor';
 const LARGE_CSV_MIN_ROW_BYTES = 40;
 
-export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
+export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
 function run({ directory, program, args }: { directory: string; program: string; args: string[] }): void {
   execFileSync(program, args, { cwd: directory, stdio: 'ignore' });
@@ -107,6 +110,36 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
   const largeCsvRowCount = Math.ceil(LARGE_CSV_BYTES / LARGE_CSV_MIN_ROW_BYTES);
   const largeCsvRows = Array.from({ length: largeCsvRowCount }, (_, index) => `2026-12-01,${MARKER} grande ${index},10.00`);
   writeFileSync(join(directory, 'conta-grande.csv'), [LARGE_CSV_HEADER, ...largeCsvRows].join('\n'));
+  writeFileSync(
+    join(directory, 'texto-grande.txt'),
+    [
+      ...Array.from(
+        { length: LARGE_TEXT_LINE_COUNT - 1 },
+        (_, index) => `${MARKER} linha ${index}, texto de teste para encher o arquivo\n`,
+      ),
+      `${MARKER} ${LARGE_TEXT_LAST_TERM}\n`,
+    ].join(''),
+  );
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=440:duration=${LARGE_AUDIO_SECONDS}`,
+      '-ac',
+      '1',
+      '-ar',
+      '16000',
+      '-c:a',
+      'pcm_s16le',
+      'audio-grande.wav',
+    ],
+  });
   return [
     { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
@@ -115,6 +148,8 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfText, file: 'pdf-octet.pdf', mime: 'application/octet-stream' },
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.Audio, file: 'audio-grande.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.Note, file: 'texto-grande.txt', mime: 'text/plain', lastPartTerm: LARGE_TEXT_LAST_TERM },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_TYPES_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.Email, file: 'mensagem.eml', mime: 'message/rfc822' },
