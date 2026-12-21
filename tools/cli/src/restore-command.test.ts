@@ -1,3 +1,4 @@
+import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -101,7 +102,16 @@ async function executeRestore({ server, dryRun = false }: { server: FakeImportSe
   const statePath = statePathOf({ kind: ImportSourceKind.Export, path: directory });
   const { state, report } = await planRestore({ preparation, statePath, dryRun });
   if (dryRun) return report;
-  return runRestore({ session: SESSION, fetcher: server.fetcher, preparation, state, report, statePath, progress: SILENT_PROGRESS });
+  return runRestore({
+    lock: PASS_THROUGH_LOCK,
+    session: SESSION,
+    fetcher: server.fetcher,
+    preparation,
+    state,
+    report,
+    statePath,
+    progress: SILENT_PROGRESS,
+  });
 }
 
 describe('akasha import --from-export', () => {

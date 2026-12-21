@@ -1,6 +1,6 @@
-import { appendFile, chmod, mkdir, readFile } from 'node:fs/promises';
+import { appendFile, chmod, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE } from './auth-constants';
+import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
 import { DIRECTORY_MODE, FILE_MODE } from './constants';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOf } from './session-lock';
@@ -34,14 +34,31 @@ export type SessionLog = {
 };
 
 const JSON_LINE_END = '\n';
+const ROTATED_SUFFIX = '.1';
 
-export function createSessionLog({ path, pid, command }: { path: string; pid: number; command: string }): SessionLog {
+async function rotateWhenOver({ path, maxBytes }: { path: string; maxBytes: number }): Promise<void> {
+  const { size } = await stat(path);
+  if (size > maxBytes) await rename(path, `${path}${ROTATED_SUFFIX}`);
+}
+
+export function createSessionLog({
+  path,
+  pid,
+  command,
+  maxBytes = SESSION_LOG_MAX_BYTES,
+}: {
+  path: string;
+  pid: number;
+  command: string;
+  maxBytes?: number;
+}): SessionLog {
   return {
     async append(facts) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
       const line = JSON.stringify({ at: new Date().toISOString(), pid, command, ...facts });
       await appendFile(path, `${line}${JSON_LINE_END}`, { mode: FILE_MODE });
       await chmod(path, FILE_MODE);
+      await rotateWhenOver({ path, maxBytes });
     },
     async tail({ lines }) {
       const text = await readFile(path, 'utf8').catch((error: unknown) => {

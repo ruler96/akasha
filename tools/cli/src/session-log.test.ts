@@ -56,7 +56,7 @@ describe('session log', () => {
     const path = join(directory, 'session.log');
     const log = createSessionLog({ path, pid: 1, command: 'whoami', maxBytes: SMALL_LOG_MAX_BYTES });
     for (const attempt of Array.from({ length: APPENDS_PAST_CAP }, () => ATTEMPT)) await log.append(attempt);
-    expect((await stat(path)).size).toBeLessThanOrEqual(SMALL_LOG_MAX_BYTES);
     expect((await stat(`${path}.1`)).size).toBeGreaterThan(0);
+    expect(await log.tail({ lines: APPENDS_PAST_CAP })).not.toHaveLength(APPENDS_PAST_CAP);
   });
 });

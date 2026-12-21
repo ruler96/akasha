@@ -54,6 +54,9 @@ export const REQUEST_TIMEOUT_MILLISECONDS = 20 * 1000;
 export const BATCH_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const TOKEN_REQUEST_TIMEOUT_MILLISECONDS = 45 * 1000;
 export const SESSION_LOCK_TIMEOUT_MILLISECONDS = 180 * 1000;
+export const SESSION_LOCK_WORK_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
+export const SESSION_LOCK_WORK_TIMEOUT_MESSAGE =
+  'The akasha work holding the session did not finish in time: the lock was released, run the same command again';
 export const TIMEOUT_ERROR_NAME = 'TimeoutError';
 export const HTTP_OK = 200;
 export const LOST_RESPONSE_MESSAGE =
@@ -61,6 +64,7 @@ export const LOST_RESPONSE_MESSAGE =
 export const SESSION_LOCK_HEARTBEAT_MESSAGE =
   'The session lock could not be renewed while this command ran, so another command may have taken it: run the command again';
 export const SESSION_LOG_FILE = 'session.log';
+export const SESSION_LOG_MAX_BYTES = 256 * 1024;
 export const SESSION_LOG_TAIL_LINES = 20;
 export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
 export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;
