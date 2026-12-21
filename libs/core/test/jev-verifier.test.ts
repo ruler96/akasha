@@ -30,7 +30,7 @@ const DECISION: JevDecision = { domains: [], sensitivity: Sensitivity.Personal, 
 
 describe('decisionOf', () => {
   it('returns the decision of a decided verdict', () => {
-    const verdict: JevVerdict = { status: JevVerdictStatus.Decided, decision: DECISION };
+    const verdict: JevVerdict = { status: JevVerdictStatus.Decided, decision: DECISION, costUsd: 0 };
     expect(decisionOf({ verdict })).toBe(DECISION);
   });
 
@@ -83,7 +83,7 @@ describe('failureKindOfError', () => {
 });
 
 describe('verifiedWithRetry', () => {
-  const DECIDED: JevVerdict = { status: JevVerdictStatus.Decided, decision: DECISION };
+  const DECIDED: JevVerdict = { status: JevVerdictStatus.Decided, decision: DECISION, costUsd: 0 };
   const RETRY_AFTER_MILLISECONDS = 2_000;
 
   function attemptAnswering(verdicts: JevVerdict[]): { attempt: VerificationAttempt; calls: () => number } {

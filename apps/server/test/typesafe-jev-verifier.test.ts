@@ -2,6 +2,9 @@ import {
   jevCostUsd,
   memorySpendLedger,
   SpendProvider,
+  withSpendCap,
+  type JevVerifier,
+  type SpendLedger,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   TYPESAFE_SYSTEM_ONE_URL,
   VERIFIER_CHARACTER_LIMIT,
@@ -32,6 +35,17 @@ function fetcherAnswering({ status, body }: { status: number; body: unknown }): 
 }
 
 const ANSWERED = { answers: FAKE_JEV_ANSWERS, usage: { input_tokens: 1, output_tokens: 1 } };
+
+function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): JevVerifier {
+  return withSpendCap({
+    verifier: typeSafeJevVerifier({
+      pause: noPause,
+      key: 'key',
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+    }),
+    spend: { ledger, provider: SpendProvider.Jev, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
+  });
+}
 
 describe('typeSafeJevVerifier', () => {
   it('fails with NotConfigured and calls nothing when there is no key', async () => {
@@ -75,12 +89,10 @@ describe('typeSafeJevVerifier', () => {
     const ledger = memorySpendLedger();
     await ledger.record({ provider: SpendProvider.Jev, day: SPEND_DAY, costUsd: SPEND_CAP_USD });
     const fetcher = vi.fn();
-    const verdict = await typeSafeJevVerifier({
-      pause: noPause,
-      key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
-      spend: { ledger, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
-    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    const verdict = await cappedVerifierOf({ ledger, fetcher: fetcher as unknown as typeof fetch }).verify({
+      text: TEXT,
+      language: JevLanguage.Portuguese,
+    });
     expect(verdict).toEqual({
       status: JevVerdictStatus.Failed,
       failureKind: ProviderFailureKind.BudgetExhausted,
@@ -92,13 +104,10 @@ describe('typeSafeJevVerifier', () => {
 
   it('records the cost billed by a decided answer on its day', async () => {
     const ledger = memorySpendLedger();
-    await typeSafeJevVerifier({
-      pause: noPause,
-      key: 'key',
-      transportOf: () =>
-        typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }),
-      spend: { ledger, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
-    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    await cappedVerifierOf({ ledger, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }).verify({
+      text: TEXT,
+      language: JevLanguage.Portuguese,
+    });
     expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: SPEND_DAY })).toBe(jevCostUsd({ inputTokens: 1 }));
   });
 
@@ -115,6 +124,7 @@ describe('typeSafeJevVerifier', () => {
     expect(verdict).toEqual({
       status: JevVerdictStatus.Decided,
       decision: { domains: [VERIFIER_CONFIRMED_DOMAIN], sensitivity: VERIFIER_SENSITIVITY, injection: false, commitment: false },
+      costUsd: jevCostUsd({ inputTokens: 1 }),
     });
   });
 

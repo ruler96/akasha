@@ -22,7 +22,7 @@ export enum JevVerdictStatus {
 }
 
 export type JevVerdict =
-  | { status: JevVerdictStatus.Decided; decision: JevDecision }
+  | { status: JevVerdictStatus.Decided; decision: JevDecision; costUsd: number }
   | {
       status: JevVerdictStatus.Failed;
       failureKind: ProviderFailureKind;

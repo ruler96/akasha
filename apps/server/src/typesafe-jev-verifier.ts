@@ -53,8 +53,8 @@ async function verdictOf({
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null, retryAfterMilliseconds: null });
   const transport = transportOf();
   try {
-    const decision = await decisionWithRefusalRetry({ text, key, language, transport, budget });
-    return { status: JevVerdictStatus.Decided, decision };
+    const { decision, costUsd } = await decisionWithRefusalRetry({ text, key, language, transport, budget });
+    return { status: JevVerdictStatus.Decided, decision, costUsd };
   } catch (error) {
     const failureKind = failureKindOfError({ error });
     const detail = detailOf({ error });

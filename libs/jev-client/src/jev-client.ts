@@ -31,6 +31,8 @@ import {
 
 export type JevTransport = { url: string; fetcher: typeof fetch };
 
+export type BilledDecision = { decision: JevDecision; costUsd: number };
+
 export function typeSafeTransportOf({ fetcher = fetch, url }: { fetcher?: typeof fetch; url: string }): JevTransport {
   return { url, fetcher };
 }
@@ -89,9 +91,9 @@ async function decisionWithinLimit({
   language: JevLanguage;
   transport: JevTransport;
   characterLimit: number;
-}): Promise<JevDecision> {
-  const { answers } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, transport });
-  return decideByJev({ answers });
+}): Promise<BilledDecision> {
+  const { answers, costUsd } = await runJev({ body: verifierBodyOf({ text, language, characterLimit }), key, transport });
+  return { decision: decideByJev({ answers }), costUsd };
 }
 
 export async function decisionWithRefusalRetry({
@@ -106,7 +108,7 @@ export async function decisionWithRefusalRetry({
   language: JevLanguage;
   transport: JevTransport;
   budget: PaidCallBudget;
-}): Promise<JevDecision> {
+}): Promise<BilledDecision> {
   const request = { text, key, language, transport };
   try {
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
