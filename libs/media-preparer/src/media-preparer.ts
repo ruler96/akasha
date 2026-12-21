@@ -1,7 +1,8 @@
-import { readdir, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
+  OGG_MIMES,
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
@@ -37,13 +38,13 @@ import {
   NO_PAGE_COUNT_REASON,
   NO_PAGES_RENDERED_REASON,
   PDF_FIRST_PAGE,
-  PDF_MAX_PAGES,
+  PDF_BATCH_PAGES,
+  PDF_RENDERED_PAGE_NUMBER_PATTERN,
   PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
   PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
   PDF_PAGE_BREAK,
-  PDF_SCANNED_BATCH_PAGES,
   PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_SINGLE_FILE_FLAG,
   PDF_TEXT_STDOUT,
@@ -56,9 +57,32 @@ import {
   SPEECH_SAMPLE_RATE,
   VIDEO_MIME_PREFIX,
   type ImageStep,
+  ARCHIVE_MAX_ENTRIES,
+  ARCHIVE_MAX_UNCOMPRESSED_BYTES,
+  ARCHIVE_MEDIA_MIMES,
+  ARCHIVE_ENTRY_DIRECTORY_PREFIX,
+  ARCHIVE_ENTRY_FILE_NAME,
+  ARCHIVE_RENDITION_NAME_PREFIX,
+  ARCHIVE_NO_RENDITION_REASON,
+  ARCHIVE_PAGES_NOT_INDEXED_REASON,
+  ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
+  ARCHIVE_PASSTHROUGH_MIMES,
+  ARCHIVE_READER_TOOL,
+  ARCHIVE_REJECTED_REASON_PREFIX,
+  ARCHIVE_TEXT_EXTENSION,
+  ARCHIVE_TEXT_NAME_PREFIX,
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
+import {
+  ArchiveRejectedError,
+  ArchiveSkipReason,
+  readArchive,
+  type ArchiveEntry,
+  type ArchiveReading,
+  type ArchiveSkip,
+} from './zip-archive';
+import { normalizeChatText } from './whatsapp-chat';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -92,6 +116,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 
 function isSpeechSource({ input }: { input: PreparationInput }): boolean {
   if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
+  if (OGG_MIMES.includes(input.mime.toLowerCase())) return true;
   return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
 }
 
@@ -273,7 +298,8 @@ async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: Prepa
 
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   const pageCount = await pdfPageCountOf({ run, input });
-  const lastPage = Math.min(pageCount, PDF_MAX_PAGES);
+  const firstPage = input.fromPage;
+  const lastPage = Math.min(pageCount, firstPage + PDF_BATCH_PAGES - 1);
   const renderFailure = await invoke({
     run,
     tool: MediaTool.Pdftoppm,
@@ -283,7 +309,7 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
       '-r',
       String(PDF_RENDER_DPI),
       '-f',
-      String(PDF_FIRST_PAGE),
+      String(firstPage),
       '-l',
       String(lastPage),
       input.inputPath,
@@ -294,11 +320,22 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
     (error: unknown) => error,
   );
   const renderedPages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
-  const pages = renderFailure === null ? renderedPages : renderedPages.slice(0, -1);
+  const batchPages = renderedPages.filter(({ path }) => {
+    const pageNumber = renderedPageNumberOf({ path, label: input.label });
+    return pageNumber >= firstPage && pageNumber <= lastPage;
+  });
+  const pages = renderFailure === null ? batchPages : batchPages.slice(0, -1);
   if (pages.length === 0 && renderFailure !== null) throw renderFailure;
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  return { renditions: pages, note: renderNoteOfPages({ pageCount }), pageBatch: null };
+  const nextPage = firstPage + pages.length;
+  return { renditions: pages, note: null, pageBatch: { nextPage: nextPage > pageCount ? null : nextPage, pageTotal: pageCount } };
+}
+
+function renderedPageNumberOf({ path, label }: { path: string; label: string }): number {
+  const match = PDF_RENDERED_PAGE_NUMBER_PATTERN.exec(path);
+  if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label, reason: NO_PAGES_RENDERED_REASON });
+  return Number(match[1]);
 }
 
 async function pdfPageTextsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string[]> {
@@ -362,7 +399,7 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
     input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionOf({ text: pageTexts.join(''), directory: input.directory }) : [];
   const scannedPageNumbers = scannedPageNumbersOf({ pageTexts });
   const batchPages = scannedPageNumbers.filter((pageNumber) => pageNumber >= input.fromPage);
-  const renderedPages = batchPages.slice(0, PDF_SCANNED_BATCH_PAGES);
+  const renderedPages = batchPages.slice(0, PDF_BATCH_PAGES);
   const scannedRenditions = await renderedPages.reduce<Promise<PreparedRendition[]>>(
     async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ run, input, pageNumber })],
     Promise.resolve([]),
@@ -370,7 +407,7 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
   const renditions = [...textRenditions, ...scannedRenditions];
   if (renditions.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  const [pageAfterBatch] = batchPages.slice(PDF_SCANNED_BATCH_PAGES);
+  const [pageAfterBatch] = batchPages.slice(PDF_BATCH_PAGES);
   const nextPage = pageAfterBatch === undefined ? null : pageAfterBatch;
   return { renditions, note: null, pageBatch: { nextPage, pageTotal: scannedPageNumbers.length } };
 }
@@ -378,11 +415,6 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
 async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   if (!input.extractText) return pdfPages({ run, input });
   return pdfTextLayerRenditions({ run, input });
-}
-
-export function renderNoteOfPages({ pageCount }: { pageCount: number | null }): string | null {
-  if (pageCount === null || pageCount <= PDF_MAX_PAGES) return null;
-  return `rendered ${PDF_MAX_PAGES} of ${pageCount} pages`;
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
@@ -483,6 +515,139 @@ export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
   };
 }
 
+function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Buffer }): ArchiveReading {
+  try {
+    return readArchive({ bytes, limits: { maxEntries: ARCHIVE_MAX_ENTRIES, maxUncompressedBytes: ARCHIVE_MAX_UNCOMPRESSED_BYTES } });
+  } catch (error: unknown) {
+    if (!(error instanceof ArchiveRejectedError)) throw error;
+    throw new MediaToolFailedError({
+      tool: ARCHIVE_READER_TOOL,
+      label: input.label,
+      reason: `${ARCHIVE_REJECTED_REASON_PREFIX} ${error.message}`,
+    });
+  }
+}
+
+function archiveMimeOf({ name }: { name: string }): string | null {
+  const extension = extname(name).toLowerCase();
+  if (extension === ARCHIVE_TEXT_EXTENSION) return MediaMime.Text;
+  const mime = ARCHIVE_MEDIA_MIMES[extension];
+  return mime === undefined ? null : mime;
+}
+
+function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
+  if (skipped.length === 0) return null;
+  return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
+}
+
+type ArchiveEntryOutcome = { renditions: PreparedRendition[]; skip: ArchiveSkip | null };
+
+async function archiveTextOutcomeOf({
+  input,
+  entry,
+  index,
+}: {
+  input: PreparationInput;
+  entry: ArchiveEntry;
+  index: number;
+}): Promise<ArchiveEntryOutcome> {
+  const text = normalizeChatText({ text: entry.bytes.toString('utf8') });
+  if (text.trim().length === 0) return { renditions: [], skip: null };
+  const path = join(input.directory, `${ARCHIVE_TEXT_NAME_PREFIX}-${index}${ARCHIVE_TEXT_EXTENSION}`);
+  await writeFile(path, text, 'utf8');
+  return { renditions: [{ path, mime: MediaMime.Text }], skip: null };
+}
+
+function archiveEntryNoteOf({ prepared }: { prepared: PreparedMedia }): string | null {
+  if (prepared.pageBatch === null) return prepared.note;
+  if (prepared.pageBatch.nextPage === null) return prepared.note;
+  return `${ARCHIVE_PAGES_NOT_INDEXED_REASON} ${prepared.pageBatch.nextPage}-${prepared.pageBatch.pageTotal}`;
+}
+
+async function archiveEntryOutcomeOf({
+  run,
+  imageConverter,
+  input,
+  entry,
+  mime,
+  index,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  input: PreparationInput;
+  entry: ArchiveEntry;
+  mime: string;
+  index: number;
+}): Promise<ArchiveEntryOutcome> {
+  const entryDirectory = join(input.directory, `${ARCHIVE_ENTRY_DIRECTORY_PREFIX}-${index}`);
+  const entryPath = join(entryDirectory, `${ARCHIVE_ENTRY_FILE_NAME}${extname(entry.name).toLowerCase()}`);
+  await mkdir(entryDirectory);
+  await writeFile(entryPath, entry.bytes);
+  try {
+    const prepared = await createMediaPreparation({ run, imageConverter })({
+      inputPath: entryPath,
+      mime,
+      size: entry.bytes.length,
+      label: `${input.label} ${entry.name}`,
+      extractText: false,
+      directory: entryDirectory,
+      signal: input.signal,
+      fromPage: PDF_FIRST_PAGE,
+    });
+    const entryNote = archiveEntryNoteOf({ prepared });
+    const noteSkip = entryNote === null ? null : { name: entry.name, reason: entryNote };
+    if (prepared.renditions.length > 0) {
+      const renditions = await Promise.all(
+        prepared.renditions.map(async (rendition, position) => {
+          const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${position}-${basename(rendition.path)}`);
+          await rename(rendition.path, path);
+          return { path, mime: rendition.mime };
+        }),
+      );
+      return { renditions, skip: noteSkip };
+    }
+    if (!ARCHIVE_PASSTHROUGH_MIMES.includes(mime)) {
+      const reason = prepared.note === null ? ARCHIVE_NO_RENDITION_REASON : prepared.note;
+      return { renditions: [], skip: { name: entry.name, reason } };
+    }
+    const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${basename(entryPath)}`);
+    await rename(entryPath, path);
+    return { renditions: [{ path, mime }], skip: noteSkip };
+  } catch (error: unknown) {
+    if (!(error instanceof MediaToolFailedError)) throw error;
+    return { renditions: [], skip: { name: entry.name, reason: error.tool } };
+  }
+}
+
+async function archiveRenditions({
+  run,
+  imageConverter,
+  input,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  input: PreparationInput;
+}): Promise<PreparedMedia> {
+  const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
+  const planned = reading.entries.map((entry) => ({ entry, mime: archiveMimeOf({ name: entry.name }) }));
+  const unsupported = planned
+    .filter(({ mime }) => mime === null)
+    .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
+  const outcomes = await Promise.all(
+    planned.flatMap(({ entry, mime }, index) => {
+      if (mime === null) return [];
+      if (mime === MediaMime.Text) return [archiveTextOutcomeOf({ input, entry, index })];
+      return [archiveEntryOutcomeOf({ run, imageConverter, input, entry, mime, index })];
+    }),
+  );
+  const skipped = [...reading.skipped, ...unsupported, ...outcomes.flatMap(({ skip }) => (skip === null ? [] : [skip]))];
+  return {
+    renditions: outcomes.flatMap(({ renditions }) => renditions),
+    note: archiveNoteOf({ skipped }),
+    pageBatch: null,
+  };
+}
+
 export function createMediaPreparation({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
@@ -490,6 +655,7 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ run, imageConverter, input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };

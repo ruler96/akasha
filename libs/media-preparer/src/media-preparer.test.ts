@@ -12,10 +12,10 @@ import {
   KEYFRAME_MAX_COUNT,
   LOCAL_PROTOCOL_FLAGS,
   MediaMime,
-  PDF_MAX_PAGES,
+  PDF_BATCH_PAGES,
   PDF_FIRST_PAGE,
   PDF_PAGE_BREAK,
-  PDF_SCANNED_BATCH_PAGES,
+  PDF_RENDERED_PAGE_NUMBER_PATTERN,
   PDF_RENDER_DPI,
   PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_TEXT_FILE_NAME,
@@ -25,7 +25,7 @@ import {
   VIDEO_STREAM_SELECTOR,
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
-import { createMediaPreparation, createMediaPreparer, keyframeTimesOf, renderNoteOfPages, type MediaPreparer } from './media-preparer';
+import { createMediaPreparation, createMediaPreparer, keyframeTimesOf, type MediaPreparer } from './media-preparer';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
 const SUCCESS_STATUS = 0;
@@ -106,7 +106,8 @@ function scriptedRunner({
 }
 
 function pdfAnswerOf({ files }: { files: string[] }): (invocation: Invocation) => Answer {
-  return ({ program }) => (program === MediaTool.Pdfinfo ? { output: `Pages: ${files.length}\n` } : { files });
+  const pageCount = Math.max(0, ...files.map((name) => Number(PDF_RENDERED_PAGE_NUMBER_PATTERN.exec(name)?.[1])));
+  return ({ program }) => (program === MediaTool.Pdfinfo ? { output: `Pages: ${pageCount}\n` } : { files });
 }
 
 function textLayerRunnerOf({
@@ -149,6 +150,20 @@ function videoAnswer({ audio, duration }: { audio: string; duration: string }): 
     if (isProbe({ invocation, entry: VIDEO_DURATION_PROBE_ENTRY })) return { output: duration };
     if (invocation.args.includes('-vn')) return { files: SPEECH_FILES };
     return { files: [basename(String(invocation.args.at(-1)))] };
+  };
+}
+
+function pdfBatchAnswerOf({ pageCount }: { pageCount: number }): (invocation: Invocation) => Answer {
+  const digits = String(pageCount).length;
+  return ({ program, args }) => {
+    if (program === MediaTool.Pdfinfo) return { output: `Pages: ${pageCount}\n` };
+    const first = Number(args[args.indexOf('-f') + 1]);
+    const last = Number(args[args.indexOf('-l') + 1]);
+    const files = Array.from(
+      { length: last - first + 1 },
+      (_, index) => `page-${first}-${String(first + index).padStart(digits, '0')}.png`,
+    );
+    return { files };
   };
 }
 
@@ -500,31 +515,31 @@ describe('the shell media preparer', () => {
 
   it('renders one batch of scanned pages of a mixed PDF with the text, and names the next page to render', async () => {
     const file = await fileOf({ name: 'mixed-long.pdf', mime: MediaMime.Pdf });
-    const pageTexts = ['Extrato de dezembro\n', ...Array.from({ length: PDF_SCANNED_BATCH_PAGES + 5 }, () => '')];
+    const pageTexts = ['Extrato de dezembro\n', ...Array.from({ length: PDF_BATCH_PAGES + 5 }, () => '')];
     const invocations: Invocation[] = [];
     const directory = await directoryOf();
     const { renditions, pageBatch } = await createMediaPreparation({
       run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
-    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_SCANNED_BATCH_PAGES);
+    expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_BATCH_PAGES);
     expect(renditions[0]).toEqual({ path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text });
-    expect(pageBatch).toEqual({ nextPage: PDF_SCANNED_BATCH_PAGES + 2, pageTotal: PDF_SCANNED_BATCH_PAGES + 5 });
-    expect(invocations.filter(({ program }) => program === MediaTool.Pdftoppm)).toHaveLength(PDF_SCANNED_BATCH_PAGES);
+    expect(pageBatch).toEqual({ nextPage: PDF_BATCH_PAGES + 2, pageTotal: PDF_BATCH_PAGES + 5 });
+    expect(invocations.filter(({ program }) => program === MediaTool.Pdftoppm)).toHaveLength(PDF_BATCH_PAGES);
   });
 
   it('renders the scanned pages from the page it starts at, with no text rendition, and names no next page on the last batch', async () => {
     const file = await fileOf({ name: 'mixed-long.pdf', mime: MediaMime.Pdf });
-    const pageTexts = ['Extrato de dezembro\n', ...Array.from({ length: PDF_SCANNED_BATCH_PAGES + 5 }, () => '')];
+    const pageTexts = ['Extrato de dezembro\n', ...Array.from({ length: PDF_BATCH_PAGES + 5 }, () => '')];
     const invocations: Invocation[] = [];
     const directory = await directoryOf();
     const { renditions, pageBatch } = await createMediaPreparation({
       run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
-    })({ ...file, extractText: true, fromPage: PDF_SCANNED_BATCH_PAGES + 2, directory });
+    })({ ...file, extractText: true, fromPage: PDF_BATCH_PAGES + 2, directory });
     expect(renditions.map(({ mime }) => mime).every((mime) => mime === MediaMime.Png)).toBe(true);
     expect(renditions).toHaveLength(5);
-    expect(pageBatch).toEqual({ nextPage: null, pageTotal: PDF_SCANNED_BATCH_PAGES + 5 });
+    expect(pageBatch).toEqual({ nextPage: null, pageTotal: PDF_BATCH_PAGES + 5 });
     const renderedFirstPages = invocations
       .filter(({ program }) => program === MediaTool.Pdftoppm)
       .map(({ args }) => args[args.indexOf('-f') + 1]);
@@ -605,37 +620,58 @@ describe('the shell media preparer', () => {
       run: scriptedRunner({
         invocations,
         answer: (invocation) =>
-          invocation.program === MediaTool.Pdfinfo ? { output: `Pages: ${PDF_MAX_PAGES + 1}\n` } : { files: PAGE_FILES },
+          invocation.program === MediaTool.Pdfinfo ? { output: `Pages: ${PDF_BATCH_PAGES + 1}\n` } : { files: PAGE_FILES },
       }),
     });
     const renditions = await preparer({ ...file, directory: await directoryOf() });
     expect(renditions).toHaveLength(PAGE_FILES.length);
     const render = invocations.find(({ program }) => program === MediaTool.Pdftoppm);
-    expect(render?.args).toEqual(expect.arrayContaining(['-f', '1', '-l', String(PDF_MAX_PAGES)]));
+    expect(render?.args).toEqual(expect.arrayContaining(['-f', '1', '-l', String(PDF_BATCH_PAGES)]));
   });
 
-  it('names the pages rendered of a PDF over the page limit, and names nothing for a PDF within it', async () => {
-    const longFile = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
-    const shortFile = await fileOf({ name: 'short.pdf', mime: MediaMime.Pdf });
-    const pageCountOf = (pages: number) => scriptedRunner({ invocations: [], answer: () => ({ output: `Pages: ${pages}\n` }) });
-    const longNote = renderNoteOfPages({ pageCount: PDF_MAX_PAGES + 50 });
-    const shortNote = renderNoteOfPages({ pageCount: PDF_MAX_PAGES });
-    expect(longNote).toBe(`rendered ${PDF_MAX_PAGES} of ${PDF_MAX_PAGES + 50} pages`);
-    expect(shortNote).toBeNull();
-  });
-
-  it('names the pages rendered of a PDF over the page limit from one pdfinfo, so the note needs no second pdfinfo', async () => {
-    const file = await fileOf({ name: 'pages.pdf', mime: MediaMime.Pdf });
+  it('renders one batch of a scanned PDF over the page limit and names the page the next batch starts at', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparation = createMediaPreparation({
-      run: scriptedRunner({
-        invocations,
-        answer: ({ program }) => (program === MediaTool.Pdfinfo ? { output: `Pages: ${PDF_MAX_PAGES + 50}\n` } : { files: PAGE_FILES }),
-      }),
+      run: scriptedRunner({ invocations, answer: pdfBatchAnswerOf({ pageCount: PDF_BATCH_PAGES + 50 }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     });
-    const { note } = await preparation({ ...file, directory: await directoryOf() });
-    expect(note).toBe(`rendered ${PDF_MAX_PAGES} of ${PDF_MAX_PAGES + 50} pages`);
+    const { renditions, pageBatch } = await preparation({ ...file, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() });
+    expect(renditions).toHaveLength(PDF_BATCH_PAGES);
+    expect(pageBatch).toEqual({ nextPage: PDF_BATCH_PAGES + PDF_FIRST_PAGE, pageTotal: PDF_BATCH_PAGES + 50 });
+    const render = invocations.find(({ program }) => program === MediaTool.Pdftoppm);
+    expect(render?.args).toEqual(expect.arrayContaining(['-f', String(PDF_FIRST_PAGE), '-l', String(PDF_BATCH_PAGES)]));
+  });
+
+  it('renders the rest of a scanned PDF from the page it starts at, and names no next page on its last batch', async () => {
+    const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
+    const invocations: Invocation[] = [];
+    const preparation = createMediaPreparation({
+      run: scriptedRunner({ invocations, answer: pdfBatchAnswerOf({ pageCount: PDF_BATCH_PAGES + 50 }) }),
+      imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+    });
+    const { renditions, pageBatch } = await preparation({
+      ...file,
+      fromPage: PDF_BATCH_PAGES + PDF_FIRST_PAGE,
+      directory: await directoryOf(),
+    });
+    expect(renditions).toHaveLength(50);
+    expect(pageBatch).toEqual({ nextPage: null, pageTotal: PDF_BATCH_PAGES + 50 });
+    const render = invocations.find(({ program }) => program === MediaTool.Pdftoppm);
+    expect(render?.args).toEqual(
+      expect.arrayContaining(['-f', String(PDF_BATCH_PAGES + PDF_FIRST_PAGE), '-l', String(PDF_BATCH_PAGES + 50)]),
+    );
+  });
+
+  it('names no next page for a scanned PDF within the page limit, and reads its pdfinfo once', async () => {
+    const file = await fileOf({ name: 'short.pdf', mime: MediaMime.Pdf });
+    const invocations: Invocation[] = [];
+    const preparation = createMediaPreparation({
+      run: scriptedRunner({ invocations, answer: pdfBatchAnswerOf({ pageCount: PDF_BATCH_PAGES }) }),
+      imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+    });
+    const { pageBatch } = await preparation({ ...file, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() });
+    expect(pageBatch).toEqual({ nextPage: null, pageTotal: PDF_BATCH_PAGES });
     expect(invocations.filter(({ program }) => program === MediaTool.Pdfinfo)).toHaveLength(1);
   });
 
