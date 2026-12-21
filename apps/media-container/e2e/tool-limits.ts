@@ -1,9 +1,11 @@
 import { execFile } from 'node:child_process';
+import { MEDIA_MAX_BYTES } from '@akasha/core';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
+  CONTAINER_PORT,
   CORRUPT_FILL_BYTE,
   CORRUPT_VIDEO_BYTES,
   CORRUPT_VIDEO_TIMES_FRACTION,
@@ -14,6 +16,12 @@ import {
   PROBE_BUNDLE_PATH_IN_CONTAINER,
   ProbeScenario,
   SIGKILL_BOUND_MILLISECONDS,
+  STATUS_POLL_ATTEMPTS,
+  STATUS_POLL_MILLISECONDS,
+  UPLOAD_CONTAINER_NAME,
+  UPLOAD_HOST_PORT,
+  UPLOAD_MIME,
+  UploadOutcome,
 } from './tool-limits-constants';
 
 const execute = promisify(execFile);
@@ -147,11 +155,42 @@ function checksOf(results: ProbeResults): { name: string; passed: boolean; detai
   ];
 }
 
+async function waitForStatus({ url }: { url: string }): Promise<void> {
+  const isReady = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous, _, attempt) => {
+    if (await previous) return true;
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
+    return fetch(`${url}/status`).then(
+      (response) => response.ok,
+      () => false,
+    );
+  }, Promise.resolve(false));
+  if (!isReady) throw new Error('the upload container never answered /status');
+}
+
+async function uploadPastCapStatusOf({ directory }: { directory: string }): Promise<number> {
+  await execute('docker', ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  try {
+    const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
+    await waitForStatus({ url });
+    const oversized = Buffer.alloc(MEDIA_MAX_BYTES + 1, CORRUPT_FILL_BYTE);
+    const response = await fetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, { method: 'PUT', body: oversized });
+    return response.status;
+  } finally {
+    await execute('docker', ['rm', '-f', UPLOAD_CONTAINER_NAME]);
+  }
+}
+
 async function main(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'akasha-tool-limits-'));
   await generateFixtures(directory);
   await buildImage();
   const checks = checksOf(await runProbe({ directory }));
+  const uploadStatus = await uploadPastCapStatusOf({ directory });
+  checks.push({
+    name: 'upload past the byte cap is refused',
+    passed: uploadStatus === UploadOutcome.Refused,
+    detail: String(uploadStatus),
+  });
   checks.forEach(({ name, passed, detail }) => console.log(`${passed ? 'pass' : 'FAIL'}\t${name}\t${detail}`));
   process.exitCode = checks.every(({ passed }) => passed) ? 0 : 1;
 }
