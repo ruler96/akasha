@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MEDIA_ARCHIVE_MAX_BYTES,
   MEDIA_AUDIO_MAX_BYTES,
   MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_IMAGE_MAX_BYTES,
@@ -26,6 +27,7 @@ describe('mediaKindOf', () => {
     ['text/html', MediaKind.Document],
     ['text/csv', MediaKind.Document],
     ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', MediaKind.Document],
+    ['application/zip', MediaKind.Archive],
     ['text/plain', MediaKind.Text],
     ['application/json', MediaKind.Text],
     ['image/svg+xml', MediaKind.Text],
@@ -87,6 +89,20 @@ describe('isPreparationNeeded', () => {
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
     expect(isPreparationNeeded({ mime, size })).toBe(expected);
+  });
+});
+
+describe('archives', () => {
+  it('keeps a zip pending for the container up to the archive limit', () => {
+    expect(mediaJobStatusOf({ mime: 'application/zip', size: MEDIA_ARCHIVE_MAX_BYTES })).toBe(MediaJobStatus.Pending);
+    expect(isPreparationNeeded({ mime: 'application/zip', size: 1 })).toBe(true);
+  });
+
+  it('marks a zip over the archive limit too large, and names the limit', () => {
+    expect(mediaJobStatusOf({ mime: 'application/zip', size: MEDIA_ARCHIVE_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+    expect(tooLargeReasonOf({ mime: 'application/zip', size: MEDIA_ARCHIVE_MAX_BYTES + 1 })).toBe(
+      `archive of ${MEDIA_ARCHIVE_MAX_BYTES + 1} bytes is over the ${MEDIA_ARCHIVE_MAX_BYTES} bytes limit`,
+    );
   });
 });
 
