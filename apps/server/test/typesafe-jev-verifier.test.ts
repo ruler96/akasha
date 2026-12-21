@@ -1,4 +1,4 @@
-import { JevLanguage, JevVerdictStatus, ProviderFailureKind } from '@akasha/core';
+import { JevLanguage, JevVerdictStatus, ProviderFailureKind, VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
@@ -60,5 +60,22 @@ describe('typeSafeJevVerifier', () => {
     }) as unknown as typeof fetch;
     const verdict = await typeSafeJevVerifier({ key: 'key', fetcher }).verify({ text: TEXT, language: JevLanguage.Portuguese });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Network, detail: null });
+  });
+
+  it('logs a provider failure with its kind so an outage is visible', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await typeSafeJevVerifier({ key: 'key', fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }) }).verify({
+      text: TEXT,
+      language: JevLanguage.Portuguese,
+    });
+    expect(consoleError).toHaveBeenCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, ProviderFailureKind.RateLimited, null);
+    consoleError.mockRestore();
+  });
+
+  it('does not log when no key is configured', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await typeSafeJevVerifier({ key: null }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
