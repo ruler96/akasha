@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
-import { MEDIA_MAX_BYTES } from '@akasha/core';
+import { MEDIA_MAX_BYTES, systemClock } from '@akasha/core';
+import { httpFetch, pauseFor } from './node-adapters';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,7 +116,7 @@ async function runProbe({ directory }: { directory: string }): Promise<ProbeResu
       'run',
       '--rm',
       '--name',
-      `${PROBE_CONTAINER_NAME_PREFIX}-${Date.now()}`,
+      `${PROBE_CONTAINER_NAME_PREFIX}-${systemClock.now()}`,
       '--entrypoint',
       'node',
       '-v',
@@ -168,8 +169,8 @@ function checksOf(results: ProbeResults): { name: string; passed: boolean; detai
 async function waitForStatus({ url }: { url: string }): Promise<void> {
   const isReady = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous, _, attempt) => {
     if (await previous) return true;
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
-    return fetch(`${url}/status`).then(
+    if (attempt > 0) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    return httpFetch(`${url}/status`).then(
       (response) => response.ok,
       () => false,
     );
@@ -183,7 +184,7 @@ async function uploadPastCapStatusOf({ directory }: { directory: string }): Prom
     const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
     await waitForStatus({ url });
     const oversized = Buffer.alloc(MEDIA_MAX_BYTES + 1, CORRUPT_FILL_BYTE);
-    const response = await fetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, { method: 'PUT', body: oversized });
+    const response = await httpFetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, { method: 'PUT', body: oversized });
     return response.status;
   } finally {
     await execute('docker', ['rm', '-f', UPLOAD_CONTAINER_NAME]);
@@ -210,7 +211,7 @@ async function waitForToolExit(): Promise<number> {
   return Array.from({ length: TOOL_EXIT_WAIT_ATTEMPTS }).reduce<Promise<number>>(async (previous, _, attempt) => {
     const count = await previous;
     if (count === 0) return 0;
-    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
+    if (attempt > 0) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
     return (await toolProcessesOf()).length;
   }, Promise.resolve(1));
 }
@@ -218,25 +219,25 @@ async function waitForToolExit(): Promise<number> {
 async function deletedPreparationStopsToolOf({ directory }: { directory: string }): Promise<number> {
   const body = await readFile(join(directory, FixtureName.LongAudio));
   return withUploadContainer(async (url) => {
-    const uploaded = await fetch(`${url}/input?offset=0&mime=${AUDIO_WAV_MIME}`, { method: 'PUT', body });
+    const uploaded = await httpFetch(`${url}/input?offset=0&mime=${AUDIO_WAV_MIME}`, { method: 'PUT', body });
     if (!uploaded.ok) throw new Error(`upload answered ${uploaded.status}`);
-    const started = await fetch(`${url}/start`, {
+    const started = await httpFetch(`${url}/start`, {
       method: 'POST',
       body: JSON.stringify({ mime: AUDIO_WAV_MIME, size: body.length, extractText: false }),
       headers: { 'content-type': 'application/json' },
     });
     if (started.status !== HttpStatus.Accepted) throw new Error(`start answered ${started.status}`);
-    await new Promise((resolve) => setTimeout(resolve, DELETE_AFTER_TOOL_STARTS_MILLISECONDS));
+    await pauseFor({ milliseconds: DELETE_AFTER_TOOL_STARTS_MILLISECONDS });
     const runningBefore = await toolProcessesOf();
     if (runningBefore.length === 0) throw new Error('no ffmpeg was running before the delete');
-    await fetch(`${url}/`, { method: 'DELETE' });
+    await httpFetch(`${url}/`, { method: 'DELETE' });
     return waitForToolExit();
   });
 }
 
 async function stoppedPartResumeStatusOf(): Promise<number> {
   return withUploadContainer(async (url) => {
-    const first = await fetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, {
+    const first = await httpFetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, {
       method: 'PUT',
       body: Buffer.alloc(STOPPED_FIRST_PART_BYTES, CORRUPT_FILL_BYTE),
     });
@@ -249,8 +250,8 @@ async function stoppedPartResumeStatusOf(): Promise<number> {
         resolve();
       });
     });
-    await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
-    const resumed = await fetch(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, {
+    await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
+    const resumed = await httpFetch(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, {
       method: 'PUT',
       body: Buffer.alloc(STOPPED_RESUME_BYTES, CORRUPT_FILL_BYTE),
     });
