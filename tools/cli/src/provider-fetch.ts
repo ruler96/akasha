@@ -1,4 +1,12 @@
-import { NOT_JSON_MESSAGE, PROVIDER_TIMEOUT_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE, TIMEOUT_ERROR_NAME } from './auth-constants';
+import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
+import { PROVIDER_RESPONSE_MAX_BYTES } from './constants';
+import {
+  NOT_JSON_MESSAGE,
+  PROVIDER_OVERSIZED_MESSAGE,
+  PROVIDER_TIMEOUT_MESSAGE,
+  PROVIDER_UNREACHABLE_MESSAGE,
+  TIMEOUT_ERROR_NAME,
+} from './auth-constants';
 import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { requestSignal } from './request-signal';
 import { withRateLimitRetry, type Pause } from './retry-fetcher';
@@ -42,6 +50,19 @@ export function parseJson({ text }: { text: string }): unknown {
   }
 }
 
-export async function jsonOf({ response }: { response: Response }): Promise<unknown> {
-  return parseJson({ text: await response.text() });
+export async function bodyTextOf({
+  response,
+  maxBytes = PROVIDER_RESPONSE_MAX_BYTES,
+}: {
+  response: Response;
+  maxBytes?: number;
+}): Promise<string> {
+  if (response.body === null) return '';
+  const body = await readBoundedText({ stream: response.body, maxBytes });
+  if (body.status === BoundedBodyStatus.Oversized) throw new Error(PROVIDER_OVERSIZED_MESSAGE);
+  return body.text;
+}
+
+export async function jsonOf({ response, maxBytes }: { response: Response; maxBytes?: number }): Promise<unknown> {
+  return parseJson({ text: await bodyTextOf({ response, maxBytes }) });
 }

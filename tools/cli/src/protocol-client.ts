@@ -19,7 +19,7 @@ import {
   REDACTED_TEXT,
   SERVER_DETAIL_MAX_CHARACTERS,
 } from './constants';
-import { parseJson } from './provider-fetch';
+import { bodyTextOf, parseJson } from './provider-fetch';
 import { requestSignal } from './request-signal';
 import type { Session } from './session';
 
@@ -53,12 +53,12 @@ function detailOf({ text }: { text: string }): string {
 export async function assertAnswered({ response }: { response: Response }): Promise<void> {
   if (response.status === HTTP_UNAUTHORIZED) throw new AuthenticationExpiredError();
   if (response.ok) return;
-  const detail = detailOf({ text: await response.text() });
+  const detail = detailOf({ text: await bodyTextOf({ response }) });
   throw new Error(detail.length === 0 ? `Server answered ${response.status}` : `Server answered ${response.status}: ${detail}`);
 }
 
 export async function protocolBodyOf({ response }: { response: Response }): Promise<unknown> {
-  const text = await response.text();
+  const text = await bodyTextOf({ response });
   const contentType = response.headers.get('content-type');
   const isEventStream = contentType !== null && contentType.includes(EVENT_STREAM_TYPE);
   if (!isEventStream) return parseJson({ text });
