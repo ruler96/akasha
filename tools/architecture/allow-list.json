@@ -138,12 +138,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/invites.ts",
-    "rule": "forbidden-api",
-    "detail": "randomUUID",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/media-extraction-runner.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
@@ -180,21 +174,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/owner-verification-tools.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/page-script.ts",
     "rule": "forbidden-api",
     "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/source-intake.ts",
-    "rule": "forbidden-api",
-    "detail": "randomUUID",
     "adr": "0030"
   },
   {
@@ -345,6 +327,12 @@
     "file": "tools/recall-eval/src/trace-log.ts",
     "rule": "import",
     "detail": "@akasha/cli/src/constants",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/core/src/random.ts",
+    "rule": "forbidden-api",
+    "detail": "randomUUID",
     "adr": "0030"
   }
 ]

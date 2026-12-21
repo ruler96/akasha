@@ -138,6 +138,7 @@ export const MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE = 'Media preparation con
 export const MEDIA_PREPARATION_NO_CONTAINER_MESSAGE = 'Container is not enabled for this Durable Object';
 export const MEDIA_PREPARATION_CONCURRENCY_PER_OWNER = 2;
 export const MEDIA_PREPARATION_AWAITING_SLOT_REASON = 'Waiting for a free preparation container slot';
+export const MEDIA_PREPARATION_RUNNING_REASON = 'Being prepared in the container';
 export const MEDIA_PREPARATION_CONTAINER_IMAGE_NAME = 'base';
 export const MEDIA_PREPARATION_INSTANCE_SIZE = 'standard-1';
 export const MEDIA_PREPARATION_IMAGE_MISSING_MESSAGE = 'Media preparation container image is not declared';
