@@ -3,7 +3,7 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { runCommand } from './command-runner';
 import {
@@ -14,6 +14,7 @@ import {
   MediaMime,
   PDF_MAX_PAGES,
   PDF_RENDER_DPI,
+  PDF_TEXT_FILE_NAME,
   SPEECH_CHUNK_SECONDS,
   STREAM_PROBE_ENTRY,
   VIDEO_DURATION_PROBE_ENTRY,
@@ -38,7 +39,7 @@ const SCALE_FILTER = "scale='min(1280,iw)':-2";
 
 type Invocation = { program: string; args: string[] };
 type Answer = { status?: number; output?: string; errorOutput?: string; files?: string[]; missing?: boolean; bytes?: number | null };
-type StoredFile = { inputPath: string; mime: string; size: number; label: string };
+type StoredFile = { inputPath: string; mime: string; size: number; label: string; extractText: boolean };
 
 const SIPS_WIDTH_OUTPUT = (width: number): string => `/photo.heic\n  pixelWidth: ${width}\n`;
 const OVERSIZED_BYTES = MEDIA_IMAGE_MAX_BYTES + 1;
@@ -73,7 +74,7 @@ function bytesOf({ name, mime }: { name: string; mime: string }): Buffer {
 async function fileOf({ name, mime }: { name: string; mime: string }): Promise<StoredFile> {
   const path = join(workspace, name);
   await writeFile(path, bytesOf({ name, mime }));
-  return { inputPath: path, mime, size: (await stat(path)).size, label: `media-${name}` };
+  return { inputPath: path, mime, size: (await stat(path)).size, label: `media-${name}`, extractText: false };
 }
 
 function preparerOf({ run }: { run: CommandRunner }): MediaPreparer {
@@ -375,6 +376,51 @@ describe('the shell media preparer', () => {
     expect(renditions.every(({ mime }) => mime === MediaMime.Png)).toBe(true);
     const render = invocations.find(({ program }) => program === MediaTool.Pdftoppm);
     expect(render?.args).toEqual(expect.arrayContaining(['-png', '-r', String(PDF_RENDER_DPI)]));
+  });
+
+  it('reads the text layer of a PDF with pdftotext into one text rendition and renders no page when it is asked to', async () => {
+    const file = await fileOf({ name: 'statement.pdf', mime: MediaMime.Pdf });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations,
+        answer: ({ program }) => (program === MediaTool.Pdftotext ? { files: [PDF_TEXT_FILE_NAME], bytes: 12 } : { files: PAGE_FILES }),
+      }),
+    });
+    const renditions = await preparer({ ...file, extractText: true, directory: await directoryOf() });
+    expect(renditions.map(({ path, mime }) => ({ name: basename(path), mime }))).toEqual([
+      { name: PDF_TEXT_FILE_NAME, mime: MediaMime.Text },
+    ]);
+    expect(invocations.map(({ program }) => program)).not.toContain(MediaTool.Pdftoppm);
+  });
+
+  it('renders the pages of a PDF asked for its text layer when the text layer is empty', async () => {
+    const file = await fileOf({ name: 'scan-big.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: ({ program }) =>
+          program === MediaTool.Pdftotext
+            ? { files: [PDF_TEXT_FILE_NAME], bytes: 0 }
+            : pdfAnswerOf({ files: PAGE_FILES })({ program, args: [] }),
+      }),
+    });
+    const renditions = await preparer({ ...file, extractText: true, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime).every((mime) => mime === MediaMime.Png)).toBe(true);
+    expect(renditions).toHaveLength(PAGE_FILES.length);
+  });
+
+  it('refuses a text layer over the text ceiling, naming the media and the ceiling', async () => {
+    const file = await fileOf({ name: 'novel.pdf', mime: MediaMime.Pdf });
+    const preparer = preparerOf({
+      run: scriptedRunner({
+        invocations: [],
+        answer: () => ({ files: [PDF_TEXT_FILE_NAME], bytes: MEDIA_PDF_TEXT_CEILING_BYTES + 1 }),
+      }),
+    });
+    await expect(preparer({ ...file, extractText: true, directory: await directoryOf() })).rejects.toThrow(
+      `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
+    );
   });
 
   it('renders the pages of a PDF whose text layer is present too, because vision reads the page images', async () => {

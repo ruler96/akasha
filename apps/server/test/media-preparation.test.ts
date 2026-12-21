@@ -3,6 +3,7 @@ import {
   Domain,
   ExtractionOutcome,
   linkMediaStatements,
+  MEDIA_DOCUMENT_MAX_BYTES,
   MEDIA_JOB_MAX_ATTEMPTS,
   MediaJobStatus,
   MediaKind,
@@ -55,6 +56,7 @@ const ONE_MEGABYTE = 1024 * 1024;
 const LARGE_VIDEO_BYTES = MEDIA_PREPARATION_PART_BYTES + ONE_MEGABYTE;
 const SIXTEEN_MEGABYTES = 16 * ONE_MEGABYTE;
 const SCAN_FAILURE = 'ffmpeg exited with code 1';
+const TEXT_LAYER_NAME = 'text.txt';
 const FRAME = { name: 'frame-0.jpg', mime: 'image/jpeg', bytes: new TextEncoder().encode('frame zero') };
 const SPEECH = { name: 'speech-0.mp3', mime: 'audio/mpeg', bytes: new TextEncoder().encode('speech zero') };
 
@@ -73,7 +75,7 @@ type Rendition = { name: string; mime: string; bytes: Uint8Array };
 type FakeContainer = {
   port: MediaPreparationPort;
   uploads: { offset: number; length: number }[];
-  starts: { mime: string; size: number }[];
+  starts: { mime: string; size: number; extractText: boolean }[];
   downloads: string[];
   cleanups: number;
   instances: PreparationInstance[];
@@ -129,11 +131,11 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
         state.received += bytes.byteLength;
         return { receivedBytes: state.received };
       },
-      async start({ instance, mime, size }) {
+      async start({ instance, mime, size, extractText }) {
         container.instances.push(instance);
         if (size !== state.received) throw new Error('start before the whole input arrived');
         state.isStarted = true;
-        container.starts.push({ mime, size });
+        container.starts.push({ mime, size, extractText });
       },
       async status({ instance }) {
         container.instances.push(instance);
@@ -346,7 +348,7 @@ describe('server media preparation', () => {
       { offset: 0, length: MEDIA_PREPARATION_PART_BYTES },
       { offset: MEDIA_PREPARATION_PART_BYTES, length: ONE_MEGABYTE },
     ]);
-    expect(container.starts).toEqual([{ mime: 'video/mp4', size: LARGE_VIDEO_BYTES }]);
+    expect(container.starts).toEqual([{ mime: 'video/mp4', size: LARGE_VIDEO_BYTES, extractText: false }]);
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Running });
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port });
@@ -578,11 +580,28 @@ describe('server media preparation', () => {
     const sourceId = await importLinked({ owner, token, externalReference: 'scan', media: [scan] });
     const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
-    expect(container.starts).toEqual([{ mime: 'application/pdf', size: 11 }]);
+    expect(container.starts).toEqual([{ mime: 'application/pdf', size: 11, extractText: false }]);
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: scan })).toMatchObject({ status: MediaJobStatus.Rendered });
     expect(await renditionsOf({ owner, sha256: scan })).toEqual([shaOf({ bytes: FRAME.bytes })]);
+  });
+
+  it('reads the text layer of a PDF over the document limit in the container and extracts it as one text rendition', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1);
+    const statement = await storeMedia({ owner, mime: 'application/pdf', bytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'big-statement', media: [statement] });
+    const layer = { name: TEXT_LAYER_NAME, mime: 'text/plain', bytes: new TextEncoder().encode('Extrato de dezembro com o total') };
+    const container = fakeContainer({ renditions: [layer], script: [doneStatus({ renditions: [layer] })] });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    expect(container.starts).toEqual([{ mime: 'application/pdf', size: bytes.byteLength, extractText: true }]);
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: statement })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await sourceTextOf({ owner, sourceId })).toContain('Extrato de dezembro com o total');
   });
 
   it('extracts every page of a three-page scanned PDF into its source, each page once', async () => {
