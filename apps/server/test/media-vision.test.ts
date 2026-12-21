@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { ExtractionOutcome, MediaKind, VisionTruncatedError } from '@akasha/core';
-import { MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
+import { describe, expect, it, vi } from 'vitest';
+import { ExtractionOutcome, MediaKind, TransientExtractionError, VisionTruncatedError } from '@akasha/core';
+import { MEDIA_PROVIDER_BUDGET_MILLISECONDS, MEDIA_VISION_MAX_COMPLETION_TOKENS, MEDIA_VISION_MODEL } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/media-extractors';
+import { systemPause } from '../src/pause-adapter';
 
 type VisionRequest = { chat_template_kwargs?: { enable_thinking?: boolean }; max_completion_tokens?: number };
 
@@ -63,7 +64,9 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
     const text = new TextEncoder().encode('plain words, not a picture');
-    await expect(workersAiExtractor({ ai }).extract(imageInputOf({ bytes: text }))).rejects.toThrow('unrecognized content: text');
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInputOf({ bytes: text }))).rejects.toThrow(
+      'unrecognized content: text',
+    );
     expect(requests).toEqual([]);
   });
 
@@ -72,7 +75,9 @@ describe('workers ai vision extraction', () => {
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
     const binary = new Uint8Array([0x00, 0xfe, 0xc3, 0x28, 0x81, 0x00]);
-    await expect(workersAiExtractor({ ai }).extract(imageInputOf({ bytes: binary }))).rejects.toThrow('unrecognized content: binary');
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInputOf({ bytes: binary }))).rejects.toThrow(
+      'unrecognized content: binary',
+    );
     expect(requests).toEqual([]);
   });
 
@@ -80,7 +85,7 @@ describe('workers ai vision extraction', () => {
     const { ai, requests } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
-    await workersAiExtractor({ ai }).extract(imageInput());
+    await workersAiExtractor({ ai, pause: systemPause }).extract(imageInput());
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       model: MEDIA_VISION_MODEL,
@@ -93,39 +98,97 @@ describe('workers ai vision extraction', () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Stop } }),
     });
-    expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.Text, text: 'Item 1' });
+    expect(await workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).toEqual({
+      outcome: ExtractionOutcome.Text,
+      text: 'Item 1',
+    });
   });
 
   it('reports no text when the model stops with an empty answer', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: '', finish_reason: VisionFinishReason.Stop } }),
     });
-    expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
+    expect(await workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('reports no text when the model stops with a null answer', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Stop } }),
     });
-    expect(await workersAiExtractor({ ai }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
+    expect(await workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('reports a cut answer as truncated when reasoning used the whole budget and the answer is empty', async () => {
     const { ai } = visionAiReturning({ response: TRUNCATED_BY_REASONING });
-    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
   it('reports a cut answer as truncated when the answer is cut at the limit with a null content', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: null, finish_reason: VisionFinishReason.Length } }),
     });
-    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
   });
 
   it('reports a cut answer as truncated even with text, so no partial transcript is kept', async () => {
     const { ai } = visionAiReturning({
       response: visionResponseOf({ answer: { content: 'Item 1', finish_reason: VisionFinishReason.Length } }),
     });
-    await expect(workersAiExtractor({ ai }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).rejects.toBeInstanceOf(VisionTruncatedError);
+  });
+});
+
+describe('workers ai provider calls are bounded', () => {
+  function hangingAi(): Ai {
+    const neverAnswers = () => new Promise<unknown>(() => undefined);
+    return { run: neverAnswers, toMarkdown: neverAnswers } as unknown as Ai;
+  }
+
+  async function abandonedAt({ work }: { work: Promise<unknown> }): Promise<string> {
+    const outcome = work.then(
+      () => 'answered',
+      () => 'abandoned',
+    );
+    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MILLISECONDS);
+    return outcome;
+  }
+
+  it('abandons a vision call that never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi(), pause: systemPause }).extract(imageInput()) })).toBe(
+      'abandoned',
+    );
+    vi.useRealTimers();
+  });
+
+  it('classifies a vision call abandoned at its budget as transient, so the job retries', async () => {
+    vi.useFakeTimers();
+    const outcome = workersAiExtractor({ ai: hangingAi(), pause: systemPause }).extract(imageInput());
+    const rejection = outcome.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(MEDIA_PROVIDER_BUDGET_MILLISECONDS);
+    expect(await rejection).toBeInstanceOf(TransientExtractionError);
+    vi.useRealTimers();
+  });
+
+  it('abandons a transcription that never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    const audio = { bytes: bufferOf({ bytes: new Uint8Array([1, 2, 3]) }), mime: 'audio/mpeg', kind: MediaKind.Audio, name: 'sha' };
+    expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi(), pause: systemPause }).extract(audio) })).toBe('abandoned');
+    vi.useRealTimers();
+  });
+
+  it('abandons a document conversion that never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    const pdf = {
+      bytes: bufferOf({ bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]) }),
+      mime: 'application/pdf',
+      kind: MediaKind.Document,
+      name: 'sha',
+    };
+    expect(await abandonedAt({ work: workersAiExtractor({ ai: hangingAi(), pause: systemPause }).extract(pdf) })).toBe('abandoned');
+    vi.useRealTimers();
   });
 });

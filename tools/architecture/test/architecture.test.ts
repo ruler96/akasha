@@ -2,12 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkRepository, forbiddenApiViolationsOf, importViolationsOf, Rule, systemDefaultViolationsOf, type Violation } from '../src/rules';
+import {
+  checkRepository,
+  forbiddenApiViolationsOf,
+  importViolationsOf,
+  Rule,
+  systemDefaultViolationsOf,
+  type Violation,
+} from '../src/rules';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 37;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 36;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -122,7 +129,9 @@ describe('system default rule', () => {
 
   it('allows a system implementation assigned to a constant, and the export that defines it', () => {
     expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text: 'const clock = systemClock;' })).toEqual([]);
-    expect(systemDefaultViolationsOf({ file: 'libs/core/src/clock.ts', text: 'export const systemClock: Clock = { now: () => 1 };' })).toEqual([]);
+    expect(
+      systemDefaultViolationsOf({ file: 'libs/core/src/clock.ts', text: 'export const systemClock: Clock = { now: () => 1 };' }),
+    ).toEqual([]);
   });
 });
 

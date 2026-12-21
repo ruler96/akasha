@@ -51,6 +51,7 @@ import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { nowInstant } from '../src/time';
+import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
@@ -882,12 +883,15 @@ describe('attach_media with renditionOf', () => {
 
 describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
-    const handlers = new Map<string, (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>>();
+    const handlers = new Map<
+      string,
+      (args: { offset: number; awaitingOffset: number; pendingOffset: number }) => Promise<{ content: { text: string }[] }>
+    >();
     const server = {
       registerTool: (
         name: string,
         _config: unknown,
-        handler: (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>,
+        handler: (args: { offset: number; awaitingOffset: number; pendingOffset: number }) => Promise<{ content: { text: string }[] }>,
       ) => handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
@@ -900,7 +904,8 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0 })).content[0]?.text),
+      work: async (database) =>
+        String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0, pendingOffset: 0 })).content[0]?.text),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });
@@ -923,7 +928,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = workersAiExtractor({ ai });
+    const extractor = workersAiExtractor({ ai, pause: systemPause });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -973,13 +978,13 @@ describe('pdf markdown extraction', () => {
   }
 
   it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
-    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data: SCANNED_MARKDOWN }) });
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data: SCANNED_MARKDOWN }), pause: systemPause });
     expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }) });
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }), pause: systemPause });
     const extracted = await extractor.extract(pdfInput());
     expect(extracted.outcome).toBe(ExtractionOutcome.Text);
     expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');

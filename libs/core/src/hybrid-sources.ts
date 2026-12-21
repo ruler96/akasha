@@ -1,9 +1,11 @@
 import type { GrantScope } from './boxes';
 import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
+import { withDeadline } from './deadline';
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
-import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { Clock } from './clock';
+import type { Pause } from './pause';
+import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { SqlDatabase, SqlStatement } from './sql-database';
 import { vectorSourceIds, type SourceVectorCache, type Embedder } from './source-vectors';
 import { VectorLegStatus, type SearchKind } from './graph-enums';
@@ -16,19 +18,9 @@ export type HybridSearchOutcome = SearchOutcome & { vectorLeg: VectorLegStatus; 
 
 type VectorLegOutcome = { status: VectorLegStatus; sourceIds: string[] };
 
-const VECTOR_LEG_BUDGET_EXCEEDED_MESSAGE = 'The vector leg exceeded its time budget';
-
 export function vectorQueryOf({ question, terms }: { question: string | undefined; terms: string[] }): string {
   if (question === undefined) return terms.join(' ');
   return question;
-}
-
-function withinBudget<Value>({ work, budgetMilliseconds }: { work: Promise<Value>; budgetMilliseconds: number }): Promise<Value> {
-  let expiry: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    expiry = setTimeout(() => reject(new Error(VECTOR_LEG_BUDGET_EXCEEDED_MESSAGE)), budgetMilliseconds);
-  });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(expiry));
 }
 
 function measuredEmbedder({ embedder, embedding }: { embedder: Embedder; embedding: { milliseconds: number } }): Embedder {
@@ -52,6 +44,7 @@ async function vectorLegOf({
   cache,
   budgetMilliseconds,
   clock,
+  pause,
 }: {
   database: SqlDatabase;
   scope: GrantScope;
@@ -61,11 +54,13 @@ async function vectorLegOf({
   cache: SourceVectorCache;
   budgetMilliseconds: number;
   clock: Clock;
+  pause: Pause;
 }): Promise<VectorLegOutcome> {
   try {
-    const sourceIds = await withinBudget({
+    const sourceIds = await withDeadline({
       work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
       budgetMilliseconds,
+      pause,
     });
     return { status: VectorLegStatus.Available, sourceIds };
   } catch {
@@ -93,6 +88,7 @@ export async function hybridSearchSources({
   cache,
   vectorBudgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
   clock,
+  pause,
 }: {
   database: SqlDatabase;
   terms: string[];
@@ -104,6 +100,7 @@ export async function hybridSearchSources({
   cache: SourceVectorCache;
   vectorBudgetMilliseconds?: number;
   clock: Clock;
+  pause: Pause;
 }): Promise<HybridSearchOutcome> {
   const lexicalStarted = performance.now();
   const outcome = await searchSources({ database, terms, kind, scope, limit });
@@ -120,6 +117,7 @@ export async function hybridSearchSources({
     cache,
     budgetMilliseconds: vectorBudgetMilliseconds,
     clock,
+    pause,
   });
   const fusedIds = reciprocalRankFusion({ rankings: [lexicalIds, vectorOutcome.sourceIds], constant: RECIPROCAL_RANK_FUSION_CONSTANT })
     .map(({ id }) => id)
