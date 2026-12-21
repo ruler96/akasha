@@ -150,6 +150,23 @@ const mediaRenditionSchema = z.looseObject({
   renditionSha256: mediaSha256Schema,
 });
 
+const handoffSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.Handoff),
+  id: z.number(),
+  title: z.string(),
+  boxId: z.number(),
+  createdAt: z.string(),
+  closedAt: nullableText,
+});
+
+const handoffPickupSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.HandoffPickup),
+  id: z.number(),
+  handoffId: z.number(),
+  model: z.string(),
+  pickedUpAt: z.string(),
+});
+
 export const exportRecordSchema = z.discriminatedUnion('record', [
   boxSchema,
   sourceSchema,
@@ -164,6 +181,8 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   mediaJobSchema,
   mediaPreparationSchema,
   mediaRenditionSchema,
+  handoffSchema,
+  handoffPickupSchema,
 ]);
 
 export const exportPageSchema = z.object({

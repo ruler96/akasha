@@ -1,6 +1,7 @@
 import {
   addDays,
   boxCountsStatement,
+  handoffSummaryStatement,
   type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
@@ -37,6 +38,7 @@ import { todayIsoDate } from './time';
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
 type RecentSourceRow = { title: string; occurredAt: string | null; ingestedAt: string };
+type HandoffSummary = { open: number; newest: string | null };
 type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
 function shortened({ text }: { text: string }): string {
@@ -70,7 +72,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
-      if (enrichment === null || proposed === null) throw new Error('Count query returned no row');
+      const handoffSummary = await database.first<HandoffSummary>(handoffSummaryStatement({ scope }));
+      if (enrichment === null || proposed === null || handoffSummary === null) throw new Error('Count query returned no row');
       const commitments = withinBudget({
         items: commitmentRows.map((row) => ({ owner: row.owner, description: shortened({ text: row.description }), dueDate: row.dueDate })),
         budget: BRIEF_MAX_CHARACTERS,
@@ -119,6 +122,10 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           recentSources: sources.kept,
           boxes: boxes.kept,
           pending: { enrichment: enrichment.count, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
+          handoffs: {
+            open: handoffSummary.open,
+            newest: handoffSummary.newest === null ? null : shortened({ text: handoffSummary.newest }),
+          },
           enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
           truncated: isTruncated,
         },

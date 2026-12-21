@@ -1,4 +1,4 @@
-import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, Sensitivity, TITLE_MAX_LENGTH, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';
@@ -138,7 +138,7 @@ describe('handoff writes', () => {
   });
 
   it('handoff with a field over its limit is rejected and nothing is stored', async () => {
-    const args = { ...baseHandoff({ title: 'x'.repeat(201) }) };
+    const args = { ...baseHandoff({ title: 'x'.repeat(TITLE_MAX_LENGTH + 1) }) };
     const response = await writeHandoff({ token: await mentorToken(), args });
     expect(toolError(response)).not.toBeNull();
   });

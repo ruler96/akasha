@@ -333,6 +333,24 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
   await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
   await seedRendition({ owner });
+  const handoff = (await call({
+    token,
+    name: Tool.Handoff,
+    args: {
+      title: 'Client alpha handoff',
+      goal: 'Close the alpha contract',
+      currentState: 'Terms agreed',
+      decisions: [],
+      nextSteps: ['Sign the contract'],
+      openQuestions: [],
+      sourceIds: [],
+      model: 'seed',
+      box: CLIENT_BOX.slug,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Secret,
+    },
+  })) as { handoffId: number };
+  await call({ token, name: Tool.ResumeHandoff, args: { handoffId: handoff.handoffId, model: 'seed-reader' } });
 }
 
 function restoreRecordsOf({ exported }: { exported: ExportedRecord[] }): RestoreRecord[] {
