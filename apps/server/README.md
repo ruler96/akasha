@@ -24,6 +24,7 @@ The Worker: OAuth, passkeys, invites, the MCP tools and the Durable Object that 
 | `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `JEV_SYSTEM_ONE_URL` | var | required: the TypeSafe System One URL the Jev verifier posts to; the e2e harness overrides it with a local Jev stub, and a missing value fails with a configuration error |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
+| `TRUSTED_EXTENSION_IDS` | var | comma-separated Chrome extension IDs allowed to call the MCP endpoint from their `chrome-extension://` origin, besides localhost; empty by default |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
 | `OPERATOR_TOKEN` | secret | the bearer token of the owner deletion route; without it the route answers 404 |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |

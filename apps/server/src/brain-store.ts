@@ -1,4 +1,5 @@
 import { AgentRole, registerMediaStatement, visibleBoxesStatement, type BoxRecord, type MediaTextExtractor } from '@akasha/core';
+import { localhostAllowedOrigins } from '@modelcontextprotocol/server';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -28,7 +29,7 @@ import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
-import { ConfigKey, requiredConfigOf } from './config';
+import { ConfigKey, requiredConfigOf, trustedExtensionIdsOf } from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -196,7 +197,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           account,
           isSetupNeeded: grant.isSetupNeeded,
         }),
-      { route: RESOURCE_ROUTE },
+      { route: RESOURCE_ROUTE, allowedOriginHostnames: [...localhostAllowedOrigins(), ...trustedExtensionIdsOf({ env: this.env })] },
     );
     return cappedResponseOf({ response: await handler.fetch(request) });
   }

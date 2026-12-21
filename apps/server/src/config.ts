@@ -1,10 +1,20 @@
+const EXTENSION_ID_SEPARATOR = ',';
+
 export enum ConfigKey {
   PublicOrigin = 'PUBLIC_ORIGIN',
   TrustedRedirectUris = 'TRUSTED_REDIRECT_URIS',
+  TrustedExtensionIds = 'TRUSTED_EXTENSION_IDS',
   JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL',
 }
 
 export class ConfigurationError extends Error {}
+
+export function trustedExtensionIdsOf({ env }: { env: Cloudflare.Env }): string[] {
+  return presentConfigOf({ key: ConfigKey.TrustedExtensionIds, value: env.TRUSTED_EXTENSION_IDS })
+    .split(EXTENSION_ID_SEPARATOR)
+    .map((identifier) => identifier.trim())
+    .filter((identifier) => identifier.length > 0);
+}
 
 export function presentConfigOf({ key, value }: { key: ConfigKey; value: string | undefined }): string {
   if (value === undefined) throw new ConfigurationError(`Missing configuration: ${key}`);

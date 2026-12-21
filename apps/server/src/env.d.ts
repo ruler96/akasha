@@ -17,5 +17,6 @@ declare namespace Cloudflare {
     PUBLIC_ORIGIN: string;
     JEV_LANGUAGE: string;
     TRUSTED_REDIRECT_URIS: string;
+    TRUSTED_EXTENSION_IDS: string;
   }
 }
