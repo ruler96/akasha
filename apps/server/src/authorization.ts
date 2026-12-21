@@ -22,7 +22,7 @@ import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
-import { directoryOf } from './config';
+import { BindingName, directoryOf, optionalBindingOf } from './config';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -200,7 +200,9 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
 async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
   const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, env });
   if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
-  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }), request })) {
+  if (
+    await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.AuthorizeLimiter }) }), request })
+  ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   return null;

@@ -206,6 +206,7 @@ stub_all() {
   stub jq 'exit 0'
   stub_gh 'exit 0'
   stub gitleaks 'exit 0'
+  stub docker 'echo "  --load   Shorthand for --output=type=docker"'
   stub brew 'exit 0'
   stub git 'exit 0'
   rm -rf "$doctor_home/Library" "$doctor_home/.cache"
@@ -242,6 +243,13 @@ stub_all; rm "$doctor_bin/gitleaks"
 report=$(doctor Darwin)
 expect_match "doctor: an optional tool is counted apart" "$report" 'doctor: 0 missing required, 1 missing optional'
 doctor_exit "doctor: a missing optional tool exits 0" 0 Darwin
+
+stub_all; stub docker 'echo "  --tag string   Name and optionally a tag"'
+expect_match "doctor: docker without build --load is missing with the upgrade" "$(doctor_line Darwin docker)" '^docker \| missing \| optional \| lost: [^|]+ \| fix: update Docker to 23 or newer, or run: docker buildx install$'
+doctor_exit "doctor: an old docker is optional and exits 0" 0 Darwin
+
+stub_all
+expect_match "doctor: docker with build --load is ok" "$(doctor_line Darwin docker)" '^docker \| ok \| optional \| '
 
 stub_all; stub_gh 'exit 1'
 report=$(doctor Darwin)
