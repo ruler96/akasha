@@ -99,23 +99,21 @@ async function queryVectorOf({
   return vector;
 }
 
-const SQL_NOW_MILLISECONDS = "CAST(strftime('%s', 'now') AS INTEGER) * 1000";
-
-function unembeddedSourceExistsStatement(): SqlStatement {
+function unembeddedSourceExistsStatement({ now }: { now: number }): SqlStatement {
   return {
     sql: `SELECT 1 AS found FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)
-      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ${SQL_NOW_MILLISECONDS}) LIMIT 1`,
-    params: [],
+      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ?) LIMIT 1`,
+    params: [now],
   };
 }
 
-function unembeddedSourcesStatement({ limit }: { limit: number }): SqlStatement {
+function unembeddedSourcesStatement({ limit, now }: { limit: number; now: number }): SqlStatement {
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title
       FROM sources s WHERE NOT EXISTS (SELECT 1 FROM source_chunks sc WHERE sc.source_id = s.id)
-      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ${SQL_NOW_MILLISECONDS})
+      AND NOT EXISTS (SELECT 1 FROM source_embedding_failures f WHERE f.source_id = s.id AND f.next_attempt_at > ?)
       ORDER BY s.id LIMIT ?`,
-    params: [limit],
+    params: [now, limit],
   };
 }
 
@@ -123,10 +121,20 @@ function failureBackoffMillisecondsOf({ attempts }: { attempts: number }): numbe
   return Math.min(EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS * 2 ** attempts, EMBEDDING_FAILURE_BACKOFF_MAX_MILLISECONDS);
 }
 
-function recordFailureStatement({ sourceId, attempts, failure }: { sourceId: string; attempts: number; failure: string }): SqlStatement {
+function recordFailureStatement({
+  sourceId,
+  attempts,
+  failure,
+  now,
+}: {
+  sourceId: string;
+  attempts: number;
+  failure: string;
+  now: number;
+}): SqlStatement {
   return {
-    sql: `INSERT OR REPLACE INTO source_embedding_failures (source_id, attempts, next_attempt_at, last_failure) VALUES (?, ?, ${SQL_NOW_MILLISECONDS} + ?, ?)`,
-    params: [sourceId, attempts, failureBackoffMillisecondsOf({ attempts }), failure],
+    sql: 'INSERT OR REPLACE INTO source_embedding_failures (source_id, attempts, next_attempt_at, last_failure) VALUES (?, ?, ?, ?)',
+    params: [sourceId, attempts, now + failureBackoffMillisecondsOf({ attempts }), failure],
   };
 }
 
@@ -360,8 +368,8 @@ function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): n
   return vector;
 }
 
-export async function hasUnembeddedSources({ database }: { database: SqlDatabase }): Promise<boolean> {
-  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement());
+export async function hasUnembeddedSources({ database, clock = systemClock }: { database: SqlDatabase; clock?: Clock }): Promise<boolean> {
+  const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement({ now: clock.now() }));
   return row !== null;
 }
 
@@ -411,14 +419,24 @@ async function embedSourceChunks({
   );
 }
 
-async function recordFailureOf({ database, sourceId, error }: { database: SqlDatabase; sourceId: string; error: unknown }): Promise<null> {
+async function recordFailureOf({
+  database,
+  sourceId,
+  error,
+  clock,
+}: {
+  database: SqlDatabase;
+  sourceId: string;
+  error: unknown;
+  clock: Clock;
+}): Promise<null> {
   const previous = await database.first<{ attempts: number }>({
     sql: 'SELECT attempts FROM source_embedding_failures WHERE source_id = ?',
     params: [sourceId],
   });
   const attempts = (previous === null ? 0 : previous.attempts) + 1;
   const failure = error instanceof Error ? error.message : String(error);
-  await database.transaction([recordFailureStatement({ sourceId, attempts, failure })]);
+  await database.transaction([recordFailureStatement({ sourceId, attempts, failure, now: clock.now() })]);
   return null;
 }
 
@@ -427,14 +445,16 @@ async function embedSourceOrRecordFailure({
   source,
   embedder,
   pause,
+  clock,
 }: {
   database: SqlDatabase;
   source: UnembeddedSource;
   embedder: Embedder;
   pause: Pause;
+  clock: Clock;
 }): Promise<void> {
   const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder, pause }).catch(
-    (error: unknown) => recordFailureOf({ database, sourceId: source.sourceId, error }),
+    (error: unknown) => recordFailureOf({ database, sourceId: source.sourceId, error, clock }),
   );
   if (embeddedChunks === null) return;
   await database.transaction([
@@ -447,15 +467,19 @@ export async function backfillSourceVectors({
   database,
   embedder,
   pause,
+  clock = systemClock,
 }: {
   database: SqlDatabase;
   embedder: Embedder;
   pause: Pause;
+  clock?: Clock;
 }): Promise<number> {
-  const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
+  const sources = await database.all<UnembeddedSource>(
+    unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM, now: clock.now() }),
+  );
   await sources.reduce<Promise<void>>(async (previous, source) => {
     await previous;
-    await embedSourceOrRecordFailure({ database, source, embedder, pause });
+    await embedSourceOrRecordFailure({ database, source, embedder, pause, clock });
   }, Promise.resolve());
   return sources.length;
 }
