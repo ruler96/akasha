@@ -1,6 +1,7 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { runCommand } from '@akasha/media-preparer';
 import { Command, RETRY_FAILED_FLAG } from './constants';
+import { processEnvironment } from './node-adapters';
 import { runWithProgress, type ProgressReporter } from './progress';
 import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
 import type { FloorPolicy } from './import-floor';
@@ -65,7 +66,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
         report: planned.report,
         statePath,
         progress,
-        lock: processLockOf({ environment: process.env }),
+        lock: processLockOf({ environment: processEnvironment() }),
       });
     },
   });
@@ -111,7 +112,7 @@ async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
-    lock: processLockOf({ environment: process.env }),
+    lock: processLockOf({ environment: processEnvironment() }),
   });
 }
 
