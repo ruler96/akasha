@@ -84,21 +84,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/search-rate-limit.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/source-intake.ts",
     "rule": "forbidden-api",
     "detail": "randomUUID",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/time.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
     "adr": "0030"
   },
   {
@@ -117,12 +105,6 @@
     "file": "libs/core/src/hybrid-sources.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/hybrid-sources.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
     "adr": "0030"
   },
   {

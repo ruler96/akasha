@@ -7,6 +7,7 @@ import {
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
+  TEXT_MAX_LENGTH,
   UTC_DAY_STEP,
 } from './constants';
 
@@ -60,6 +61,8 @@ export function nextUtcMidnightOf({ at }: { at: Date }): Date {
 }
 
 export const PDF_MIME = 'application/pdf';
+export const CSV_MIME = 'text/csv';
+export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
 const VIDEO_MIME_PREFIX = 'video/';
 const ARCHIVE_MIMES: string[] = ['application/zip'];
@@ -67,7 +70,8 @@ const DOCUMENT_MIMES: string[] = [
   PDF_MIME,
   'text/html',
   'application/xhtml+xml',
-  'text/csv',
+  CSV_MIME,
+  EMAIL_MIME,
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
@@ -91,6 +95,10 @@ const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
   [MediaKind.Unsupported]: null,
 };
 
+export function isEmailOf({ mime }: { mime: string }): boolean {
+  return mime.toLowerCase() === EMAIL_MIME;
+}
+
 export function mediaKindOf({ mime }: { mime: string }): MediaKind {
   const normalized = mime.toLowerCase();
   if (DOCUMENT_MIMES.includes(normalized)) return MediaKind.Document;
@@ -106,6 +114,21 @@ export const TEXT_LAYER_MIME = 'text/plain';
 
 export function isTextLayerPdfOf({ mime, size }: { mime: string; size: number }): boolean {
   return mime.toLowerCase() === PDF_MIME && size > MEDIA_DOCUMENT_MAX_BYTES;
+}
+
+export function isCsvOf({ mime }: { mime: string }): boolean {
+  return mime.toLowerCase() === CSV_MIME;
+}
+
+export function maxBytesOf({ mime }: { mime: string }): number | null {
+  if (isCsvOf({ mime })) return MEDIA_TEXT_CEILING_BYTES;
+  return MAX_BYTES_BY_KIND[mediaKindOf({ mime })];
+}
+
+export function isSplitJobOf({ mime, size }: { mime: string; size: number }): boolean {
+  const isLongText = mediaKindOf({ mime }) === MediaKind.Text && size > TEXT_MAX_LENGTH;
+  const isOversizedCsv = isCsvOf({ mime }) && size > MEDIA_DOCUMENT_MAX_BYTES && size <= MEDIA_TEXT_CEILING_BYTES;
+  return isLongText || isOversizedCsv;
 }
 
 function isPdfOverCeilingOf({ mime, size }: { mime: string; size: number }): boolean {
@@ -139,7 +162,7 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
   if (isPreparationNeeded({ mime, size })) return MediaJobStatus.Pending;
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Unsupported) return MediaJobStatus.Unsupported;
-  const maxBytes = MAX_BYTES_BY_KIND[kind];
+  const maxBytes = maxBytesOf({ mime });
   if (maxBytes !== null && size > maxBytes) return MediaJobStatus.TooLarge;
   return MediaJobStatus.Pending;
 }
@@ -149,10 +172,9 @@ export function tooLargeReasonOf({ mime, size }: { mime: string; size: number })
     if (!isPdfOverCeilingOf({ mime, size })) return null;
     return `PDF of ${size} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`;
   }
-  const kind = mediaKindOf({ mime });
-  const maxBytes = MAX_BYTES_BY_KIND[kind];
+  const maxBytes = maxBytesOf({ mime });
   if (maxBytes === null || size <= maxBytes) return null;
-  return `${kind} of ${size} bytes is over the ${maxBytes} bytes limit`;
+  return `${mediaKindOf({ mime })} of ${size} bytes is over the ${maxBytes} bytes limit`;
 }
 
 export function backoffMillisecondsOf({ attempts }: { attempts: number }): number {

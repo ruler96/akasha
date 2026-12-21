@@ -24,7 +24,12 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
     expect(LIVE_TEXT.length).toBeLessThanOrEqual(LIVE_TEXT_MAX_CHARACTERS);
     const language = JevLanguage.Portuguese;
     expect(estimateJevCostUsd({ body: buildJevBody({ text: LIVE_TEXT, language }) })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
-    const verdict = await typeSafeJevVerifier({ key: LIVE_KEY, transportOf: () => LIVE_TRANSPORT, pause: systemPause }).verify({
+    const verdict = await typeSafeJevVerifier({
+      key: LIVE_KEY,
+      transportOf: () => LIVE_TRANSPORT,
+      pause: systemPause,
+      recordPaidCall: async () => undefined,
+    }).verify({
       text: LIVE_TEXT,
       language,
     });
@@ -32,7 +37,12 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
   });
 
   it('fails an invalid key as Unauthorized', async () => {
-    const verdict = await typeSafeJevVerifier({ key: INVALID_KEY, transportOf: () => LIVE_TRANSPORT, pause: systemPause }).verify({
+    const verdict = await typeSafeJevVerifier({
+      key: INVALID_KEY,
+      transportOf: () => LIVE_TRANSPORT,
+      pause: systemPause,
+      recordPaidCall: async () => undefined,
+    }).verify({
       text: LIVE_TEXT,
       language: JevLanguage.Portuguese,
     });

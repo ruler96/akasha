@@ -25,6 +25,7 @@ type Registration = { sourceId: string; divergences: string[] };
 describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
     const verdict = await typeSafeJevVerifier({
+      recordPaidCall: async () => undefined,
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }),
       pause: systemPause,
