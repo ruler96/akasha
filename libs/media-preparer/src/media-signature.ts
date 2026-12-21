@@ -17,6 +17,8 @@ export enum MediaFamily {
   Heif = 'heif',
   Tiff = 'tiff',
   Pdf = 'pdf',
+  Zip = 'zip',
+  Ogg = 'ogg',
   Mpeg = 'mpeg',
   MpegVideo = 'mpeg_video',
   Wave = 'wave',
@@ -29,6 +31,9 @@ export enum MediaFamily {
 const PNG_MAGIC = Buffer.from('89504e470d0a1a0a', 'hex');
 const JPEG_MAGIC = Buffer.from('ffd8ff', 'hex');
 const PDF_MAGIC = Buffer.from('%PDF-', 'ascii');
+const ZIP_MAGIC = Buffer.from('504b0304', 'hex');
+const ZIP_EMPTY_MAGIC = Buffer.from('504b0506', 'hex');
+const OGG_MAGIC = Buffer.from('OggS', 'ascii');
 const TIFF_LITTLE_ENDIAN_MAGIC = Buffer.from('49492a00', 'hex');
 const TIFF_BIG_ENDIAN_MAGIC = Buffer.from('4d4d002a', 'hex');
 const MATROSKA_MAGIC = Buffer.from('1a45dfa3', 'hex');
@@ -57,6 +62,9 @@ const FAMILIES_BY_MIME: Partial<Record<string, MediaFamily[]>> = {
   [MediaMime.Heif]: [MediaFamily.Heif],
   [MediaMime.Tiff]: [MediaFamily.Tiff],
   [MediaMime.Pdf]: [MediaFamily.Pdf],
+  [MediaMime.Zip]: [MediaFamily.Zip],
+  [MediaMime.Ogg]: [MediaFamily.Ogg],
+  [MediaMime.Opus]: [MediaFamily.Ogg],
   [MediaMime.Mp3]: [MediaFamily.Mpeg],
   [MediaMime.Wav]: [MediaFamily.Wave],
   [MediaMime.Mp4Audio]: [MediaFamily.IsoBase],
@@ -99,6 +107,8 @@ export function familyOf({ header }: { header: Buffer }): MediaFamily {
   if (startsWithBytes({ header, magic: PNG_MAGIC })) return MediaFamily.Png;
   if (startsWithBytes({ header, magic: JPEG_MAGIC })) return MediaFamily.Jpeg;
   if (startsWithBytes({ header, magic: PDF_MAGIC })) return MediaFamily.Pdf;
+  if (startsWithBytes({ header, magic: OGG_MAGIC })) return MediaFamily.Ogg;
+  if (startsWithBytes({ header, magic: ZIP_MAGIC }) || startsWithBytes({ header, magic: ZIP_EMPTY_MAGIC })) return MediaFamily.Zip;
   if (startsWithBytes({ header, magic: TIFF_LITTLE_ENDIAN_MAGIC }) || startsWithBytes({ header, magic: TIFF_BIG_ENDIAN_MAGIC })) {
     return MediaFamily.Tiff;
   }
