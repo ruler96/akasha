@@ -48,6 +48,8 @@ export class TransientExtractionError extends Error {}
 
 export class VisionTruncatedError extends Error {}
 
+export class UnsupportedMediaError extends Error {}
+
 export type TileBand = { bytes: ArrayBuffer; mime: string };
 
 export type MediaTiler = (input: ExtractionInput) => Promise<TileBand[]>;
@@ -65,7 +67,9 @@ export const CSV_MIME = 'text/csv';
 export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
 const VIDEO_MIME_PREFIX = 'video/';
-const ARCHIVE_MIMES: string[] = ['application/zip'];
+export const ZIP_MIME = 'application/zip';
+export const GENERIC_MIME = 'application/octet-stream';
+const ARCHIVE_MIMES: string[] = [ZIP_MIME];
 const DOCUMENT_MIMES: string[] = [
   PDF_MIME,
   'text/html',
@@ -157,7 +161,12 @@ export function unpreparedJobStatusOf({ mime }: { mime: string }): MediaJobStatu
   return MediaJobStatus.TooLarge;
 }
 
+export function isGenericMimeOf({ mime }: { mime: string }): boolean {
+  return mime.toLowerCase() === GENERIC_MIME;
+}
+
 export function mediaJobStatusOf({ mime, size }: { mime: string; size: number }): MediaJobStatus {
+  if (isGenericMimeOf({ mime })) return MediaJobStatus.Pending;
   if (isPdfOverCeilingOf({ mime, size })) return MediaJobStatus.TooLarge;
   if (isPreparationNeeded({ mime, size })) return MediaJobStatus.Pending;
   const kind = mediaKindOf({ mime });
