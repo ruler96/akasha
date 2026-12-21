@@ -310,12 +310,12 @@ export function progressMediaJobStatement({
   };
 }
 
-export type TooLargeMediaJob = { sourceId: string; sha256: string; mime: string; size: number };
+export type MediaJobWithMedia = { sourceId: string; sha256: string; mime: string; size: number };
 
-export function tooLargeMediaJobsStatement(): SqlStatement {
+export function mediaJobsWithStatusStatement({ status }: { status: MediaJobStatus }): SqlStatement {
   return {
     sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256 WHERE j.status = ?`,
-    params: [MediaJobStatus.TooLarge],
+    params: [status],
   };
 }

@@ -19,6 +19,7 @@ import {
   MEDIA_SHA256_LENGTH,
   OVERSIZED_TEXT_POINTER_PREFIX,
   AgentRole,
+  EmbedOutcomeKind,
   Domain,
   ExportRecordKind,
   ExtractionOutcome,
@@ -895,10 +896,11 @@ describe('held extracted text in an open box', () => {
     });
     const [source] = await queryBrain({ owner, sql: 'SELECT title FROM sources WHERE id = ?', params: [sourceId] });
     const [queued] = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
-    const vectors = await HASHING_EMBEDDER.embed({ texts: chunkText({ text: `${String(source?.title)}\n${String(queued?.text)}` }) });
+    const answer = await HASHING_EMBEDDER.embed({ texts: chunkText({ text: `${String(source?.title)}\n${String(queued?.text)}` }) });
+    if (answer.outcome !== EmbedOutcomeKind.Vectors) throw new Error('hashing embedder failed');
     return {
       stored: stored.map((row) => String(row.vector)),
-      expected: vectors.map((vector) => encodeVector({ vector })),
+      expected: answer.vectors.map((vector) => encodeVector({ vector })),
     };
   }
 
@@ -1858,6 +1860,31 @@ describe('splitting oversized text into linked parts', () => {
     });
     expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending });
+  });
+
+  it('keeps an unsupported media unsupported when its type is still unsupported', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const sourceId = await importWithMedia({ token, externalReference: 'retry-still-unsupported', media: [sha] });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 0 });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Unsupported });
+  });
+
+  it('puts an unsupported media back in the queue once its type is supported, and extracts it', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new TextEncoder().encode(`${EMAIL_MARKER} recuperado`);
+    const sha = await storeMedia({ owner, mime: 'application/x-akasha-unknown', bytes });
+    const sourceId = await importWithMedia({ token, externalReference: 'retry-unsupported', media: [sha] });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Unsupported });
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE media SET mime = ? WHERE sha256 = ?', params: ['text/plain', sha] }),
+    });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Done });
+    expect(await sourceTextOf({ owner, sourceId })).toContain(`${EMAIL_MARKER} recuperado`);
   });
 });
 
