@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
 import { createMediaService } from './media-service';
 
+const LOOPBACK_HOST = '127.0.0.1';
 const ORIGINAL = 'original-bytes';
 const FIRST_PART = 'original-';
 const SECOND_PART = 'bytes';
@@ -96,12 +97,13 @@ describe('media service', () => {
     tilingFailure = null;
     pageCount = null;
     server = createServer(createMediaService({ preparer, tiler, workDirectory }));
-    await new Promise<void>((resolve) => server.listen(0, resolve));
+    await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
     baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
   afterEach(async () => {
-    server.close();
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     await rm(join(workDirectory, '..'), { recursive: true, force: true });
   });
 
@@ -127,7 +129,7 @@ describe('media service', () => {
 
   it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
     const capped = createServer(createMediaService({ preparer, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }));
-    await new Promise<void>((resolve) => capped.listen(0, resolve));
+    await new Promise<void>((resolve) => capped.listen(0, LOOPBACK_HOST, resolve));
     const cappedUrl = `http://127.0.0.1:${(capped.address() as AddressInfo).port}`;
     const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     capped.close();
@@ -249,6 +251,10 @@ describe('media service', () => {
     expect((await status()).status).toBe(PreparationStatus.Done);
   });
 
+  it('serves on the loopback address the base URL names, so no other listener can answer for it', async () => {
+    expect((server.address() as AddressInfo).address).toBe(LOOPBACK_HOST);
+  });
+
   it('tiles the original into bands on demand and serves each band as a rendition', async () => {
     await put({ offset: 0, body: ORIGINAL });
     const response = await fetch(`${baseUrl}/tiles`, {
@@ -344,7 +350,7 @@ describe('media service', () => {
       return [{ path, mime: BAND_MIME }];
     };
     const gated = createServer(createMediaService({ preparer, tiler: gatedTiler, workDirectory }));
-    await new Promise<void>((resolve) => gated.listen(0, resolve));
+    await new Promise<void>((resolve) => gated.listen(0, LOOPBACK_HOST, resolve));
     const gatedUrl = `http://127.0.0.1:${(gated.address() as AddressInfo).port}`;
     await fetch(`${gatedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     const tiling = fetch(`${gatedUrl}/tiles`, {
@@ -374,7 +380,7 @@ describe('media service', () => {
       return { renditions: [], pageCount: null };
     };
     const abortable = createServer(createMediaService({ preparer: abortablePreparer, tiler, workDirectory }));
-    await new Promise<void>((resolve) => abortable.listen(0, resolve));
+    await new Promise<void>((resolve) => abortable.listen(0, LOOPBACK_HOST, resolve));
     const abortableUrl = `http://127.0.0.1:${(abortable.address() as AddressInfo).port}`;
     await fetch(`${abortableUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
     await fetch(`${abortableUrl}/start`, {
