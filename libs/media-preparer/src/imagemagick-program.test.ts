@@ -49,7 +49,6 @@ describe('the program alias runner', () => {
     expect(invocations).toEqual([{ program: MediaTool.Identify, args: ['-format', '%w %h', '/work/input[0]'] }]);
   });
 
-
   it('runs the magick invocations with the resolved program and leaves other programs alone', async () => {
     const programs: string[] = [];
     const run: CommandRunner = async ({ program }) => {
