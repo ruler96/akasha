@@ -1,7 +1,7 @@
 import {
   AgentRole,
   registerMediaStatement,
-  verifyWithJev,
+  decideWithJev,
   visibleBoxesStatement,
   type BoxRecord,
   type MediaTextExtractor,
@@ -126,7 +126,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   private jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return ({ text }) => verifyWithJev({ text, key, language });
+    return async ({ text }) => {
+      if (key === null) return null;
+      return decideWithJev({ text, key, language });
+    };
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {

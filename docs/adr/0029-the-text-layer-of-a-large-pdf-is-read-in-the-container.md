@@ -1,0 +1,24 @@
+# 0029. The text layer of a PDF over the document limit is read in the container and split like any long text
+
+- Status: Accepted; amends [ADR 0015](0015-media-text-extraction-as-durable-jobs.md) for PDFs over the document limit, which were `too_large`
+- Date: 2026-12-21
+- Deciders: Dhyego Calota (owner); Claude (advisor)
+- Inspired by: [ADR 0018](0018-server-prepares-media-in-a-container.md) (the container prepares media), [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md) (every part is checked the same way)
+
+## Context
+
+A text-layer PDF over 20 MiB was marked `too_large` before its text was read, so a statement or a book that a client sent in full was never searchable. Workers AI reads a PDF whole, and the Durable Object holds at most 128 MB per invocation, so the server cannot read such a file itself.
+
+## Decision
+
+- A PDF over `MEDIA_DOCUMENT_MAX_BYTES` (20 MiB) is queued for preparation. The server streams it to the container in parts, as it does for scanned PDFs, and starts the container with `extractText: true`.
+- The container runs `pdftotext` on the file and reads its output as a stream. It stops the tool once the text passes 16 MiB, so the disk and the memory stay bounded. The text is one rendition of type `text/plain`, linked to the source. It then goes through the text path: a text over 200,000 characters is split into linked parts, and Jev checks each part.
+- A text layer that is empty falls back to the page renditions of a scanned PDF, so a large scan is still read by vision.
+- A PDF over `MEDIA_PDF_MAX_BYTES` (100 MiB) is `too_large`, with the reason naming the ceiling. A text layer over `MEDIA_PDF_TEXT_CEILING_BYTES` (16 MiB) fails the job with the reason naming that ceiling, because the Durable Object holds the rendition whole while it stores it.
+
+## Consequences
+
+- A text-layer PDF over 20 MiB becomes searchable; its pages are not rendered, so no vision call is made for it.
+- The per-invocation budget is unchanged. The largest text the Durable Object holds at once is 16 MiB, and the upload is in parts of 32 MiB. A rendition the container reports over 16 MiB fails the job before it is downloaded.
+- The container disk holds the input and the text: about twice the input's size, as ADR 0018 already states.
+- A scanned PDF over 20 MiB without a text layer is rendered page by page, up to the page limit, as a scanned PDF of any size was before.

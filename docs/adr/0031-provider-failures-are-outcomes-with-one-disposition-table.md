@@ -1,4 +1,4 @@
-# 0030. Provider failures are typed outcomes with one disposition table, and every provider call has a time and size bound
+# 0031. Provider failures are typed outcomes with one disposition table, and every provider call has a time and size bound
 
 - Status: Accepted
 - Date: 2026-12-21
