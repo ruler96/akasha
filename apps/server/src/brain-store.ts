@@ -30,6 +30,7 @@ import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
+import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -177,7 +178,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+            jevVerifier: typeSafeJevVerifier({ key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }) }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,
