@@ -7,7 +7,10 @@ export const FILE_MODE = 0o600;
 export const RENDITION_ROUTE_PREFIX = '/renditions/';
 export const OFFSET_PARAMETER = 'offset';
 export const BASE_URL = 'http://container';
+import { MEDIA_MAX_BYTES } from '@akasha/core';
+
 export const START_BODY_MAX_BYTES = 1024;
+export const UPLOAD_MAX_BYTES = MEDIA_MAX_BYTES;
 export const TILES_MAX_BAND_COUNT = 8;
 
 export enum Route {
@@ -33,6 +36,7 @@ export enum HttpStatus {
   UnprocessableEntity = 422,
   MethodNotAllowed = 405,
   Conflict = 409,
+  PayloadTooLarge = 413,
 }
 
 export enum HttpHeader {
