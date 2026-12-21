@@ -61,6 +61,7 @@ export const LOST_RESPONSE_MESSAGE =
 export const SESSION_LOCK_HEARTBEAT_MESSAGE =
   'The session lock could not be renewed while this command ran, so another command may have taken it: run the command again';
 export const SESSION_LOG_FILE = 'session.log';
+export const SESSION_LOG_MAX_BYTES = 256 * 1024;
 export const SESSION_LOG_TAIL_LINES = 20;
 export const SESSION_LOCK_RETRY_MILLISECONDS = 50;
 export const SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW = 3;

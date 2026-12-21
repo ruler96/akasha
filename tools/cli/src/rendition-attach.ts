@@ -12,6 +12,7 @@ import { uploadFiles } from './media-upload';
 import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
+import type { SessionLock } from './session-lock';
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
 
@@ -75,24 +76,33 @@ async function renditionsOfOriginal({
   limits,
   preparer,
   progress,
+  lock,
 }: {
   session: Session;
   fetcher: Fetcher;
   file: MediaFile;
   state: ImportState;
   statePath: string;
+  lock: SessionLock;
   limits?: MediaLimits;
   preparer: MediaPreparer;
   progress: ProgressReporter;
 }): Promise<{ state: ImportState; failure: RenditionFailure | null }> {
   const directory = await mkdtemp(join(tmpdir(), RENDITION_DIRECTORY_PREFIX));
   try {
-    const produced = await preparer({ inputPath: filePathOf({ file }), mime: file.mime, size: file.size, label: file.sha256, directory });
+    const produced = await preparer({
+      inputPath: filePathOf({ file }),
+      mime: file.mime,
+      size: file.size,
+      label: file.sha256,
+      directory,
+      extractText: false,
+    });
     const described = await Promise.all(produced.map(({ path, mime }) => describeMediaFile({ path, mime })));
-    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress });
+    const uploaded = await uploadFiles({ session, fetcher, files: described, state, statePath, limits, progress, lock });
     const records: RenditionRecord[] = described.map(({ sha256, mime }) => ({ sha256, mime }));
     const next = withRenditions({ state: uploaded, sha256: file.sha256, renditions: records });
-    await saveState({ path: statePath, state: next });
+    await saveState({ lock, path: statePath, state: next });
     return { state: next, failure: null };
   } catch (error) {
     if (error instanceof MediaToolFailedError) return { state, failure: { sha256: file.sha256, reason: error.message } };
@@ -149,12 +159,14 @@ export async function attachRenditions({
   limits,
   preparer,
   progress,
+  lock,
 }: {
   session: Session;
   fetcher: Fetcher;
   works: AttachWork[];
   state: ImportState;
   statePath: string;
+  lock: SessionLock;
   limits?: MediaLimits;
   preparer: MediaPreparer;
   progress: ProgressReporter;
@@ -172,6 +184,7 @@ export async function attachRenditions({
         limits,
         preparer,
         progress,
+        lock,
       });
       progress.update({ phase: RENDITION_PHASE, unit: ProgressUnit.Files, done: index + 1, total: originals.length, alreadyDone: 0 });
       return { state: next, failures: failure === null ? current.failures : [...current.failures, failure] };
@@ -193,7 +206,7 @@ export async function attachRenditions({
     (work) => isRendered({ state: prepared.state, work }) && !failedReferences.includes(work.externalReference),
   );
   const next = withAttached({ state: prepared.state, completionKeys: finished.map((work) => work.completionKey) });
-  await saveState({ path: statePath, state: next });
+  await saveState({ lock, path: statePath, state: next });
   return {
     state: next,
     attached: finished.length,

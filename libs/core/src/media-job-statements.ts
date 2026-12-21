@@ -271,6 +271,23 @@ export function requeueMediaJobStatement({
   };
 }
 
+export function progressMediaJobStatement({
+  sourceId,
+  sha256,
+  nextAttemptAt,
+  at,
+}: {
+  sourceId: string;
+  sha256: string;
+  nextAttemptAt: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET status = ?, attempts = 0, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Pending, nextAttemptAt, at, sourceId, sha256],
+  };
+}
+
 export type TooLargeMediaJob = { sourceId: string; sha256: string; mime: string; size: number };
 
 export function tooLargeMediaJobsStatement(): SqlStatement {

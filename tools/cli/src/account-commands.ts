@@ -38,7 +38,7 @@ export function openProcessSession(): Promise<OpenedSession> {
 
 export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  return runLogin({ url, keychain, fetcher: providerFetcherOf({ fetcher: fetch }), openBrowser: openProcessBrowser, announce });
+  return runLogin({ url, lock, keychain, fetcher: providerFetcherOf({ fetcher: fetch }), openBrowser: openProcessBrowser, announce });
 }
 
 export function logoutCommand(): Promise<void> {

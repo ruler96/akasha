@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { importItemSchema, MEDIA_SHA256_PATTERN, OVERSIZED_TEXT_POINTER_PREFIX, TEXT_MAX_LENGTH } from '@akasha/core';
 import { z } from 'zod';
 import { MediaMime } from '@akasha/media-preparer';
-import { INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR } from './constants';
+import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR } from './constants';
 import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-client';
 
 export type PreparedItem = {
@@ -84,7 +84,9 @@ async function prepareLine({ line, directory }: { line: PlanLine; directory: str
   };
 }
 
-export async function readUtf8File({ path }: { path: string }): Promise<string> {
+export async function readUtf8File({ path, maxBytes = IMPORT_FILE_MAX_BYTES }: { path: string; maxBytes?: number }): Promise<string> {
+  const { size } = await stat(path);
+  if (size > maxBytes) throw new Error(`${path} is larger than ${maxBytes} bytes`);
   const bytes = await readFile(path);
   try {
     return new TextDecoder(UTF8_ENCODING, { fatal: true }).decode(bytes);

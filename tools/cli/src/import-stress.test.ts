@@ -1,3 +1,4 @@
+import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -73,6 +74,7 @@ async function runPlan({
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
   return runImport({
+    lock: PASS_THROUGH_LOCK,
     session: SESSION,
     fetcher,
     preparation,
