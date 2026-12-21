@@ -16,7 +16,7 @@ import {
 } from './owner-deletion-stores';
 import { r2MediaBlobStoreOf } from './media-blob-store';
 import { nowInstant } from './time';
-import { directoryOf } from './config';
+import { BindingName, directoryOf, optionalBindingOf, requiredBindingOf } from './config';
 
 const NOTHING_LEFT = 0;
 const BRAIN_NOT_ERASED_MESSAGE = 'Owner brain still holds sources after the erase; run the deletion again';
@@ -43,7 +43,7 @@ export async function countOwnerData({ env, ownerId }: { env: Cloudflare.Env; ow
     brainSourceCountOf({ env, ownerId }),
     brainMediaSha256sOf({ env, ownerId }),
     r2MediaBlobStoreOf({ env, ownerId }).count(),
-    oauthKeysOf({ oauthNamespace: env.OAUTH_KV, ownerId }),
+    oauthKeysOf({ oauthNamespace: requiredBindingOf({ env, name: BindingName.OauthKv }), ownerId }),
     countOwnerDirectoryRows({ directory: directoryOf({ env }), ownerId }),
   ]);
   return {
@@ -106,11 +106,11 @@ export async function deleteOwner({
     at: nowInstant(),
   });
   const mediaSha256s = await brainMediaSha256sOf({ env, ownerId });
-  await destroyPreparationsOf({ namespace: env.MEDIA_PREPARER, ownerId, sha256s: mediaSha256s });
+  await destroyPreparationsOf({ namespace: optionalBindingOf({ env, name: BindingName.MediaPreparer }), ownerId, sha256s: mediaSha256s });
   await eraseBrain({ env, ownerId });
   await r2MediaBlobStoreOf({ env, ownerId }).deleteAll();
   await deleteDirectoryRows({ directory: directoryOf({ env }), ownerId });
-  await deleteOauthState({ oauthNamespace: env.OAUTH_KV, ownerId });
+  await deleteOauthState({ oauthNamespace: requiredBindingOf({ env, name: BindingName.OauthKv }), ownerId });
   await assertBrainErased({ env, ownerId });
   const isOwnerRowDeleted = await deleteOwnerRow({ directory: directoryOf({ env }), ownerId });
   if (!isOwnerRowDeleted) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);

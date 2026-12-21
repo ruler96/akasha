@@ -29,6 +29,14 @@ describe('the ImageMagick program on this machine', () => {
     expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Magick);
   });
 
+  it('is detected once per runner, so a second import with the same runner runs no probe', async () => {
+    const calls: string[] = [];
+    const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls });
+    await imageMagickProgramOf({ run });
+    await imageMagickProgramOf({ run });
+    expect(calls).toEqual([MediaTool.Magick, MediaTool.Convert]);
+  });
+
   it('is probed once per detection with the version flag', async () => {
     const calls: string[] = [];
     const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls });

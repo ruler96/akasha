@@ -18,6 +18,6 @@ export interface MediaPreparationPort {
   start(input: { instance: PreparationInstance; mime: string; size: number; extractText: boolean }): Promise<void>;
   status(input: { instance: PreparationInstance }): Promise<PreparationStatus | null>;
   tile(input: { instance: PreparationInstance; mime: string; size: number; bandCount: number }): Promise<PreparedRenditionInfo[]>;
-  download(input: { instance: PreparationInstance; name: string }): Promise<ArrayBuffer>;
+  download(input: { instance: PreparationInstance; name: string; size: number }): Promise<ArrayBuffer>;
   cleanup(input: { instance: PreparationInstance }): Promise<void>;
 }
