@@ -37,7 +37,7 @@ beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   const identity = extensionIdentityOf();
   extensionIdentifier = identity.identifier;
-  const extensionDirectory = buildExtension({ directory, publicKey: identity.publicKey });
+  const extensionDirectory = buildExtension({ directory, publicKey: identity.publicKey, akashaOrigin: SERVER_ORIGIN });
   migrateDatabase({ directory });
   server = await startServer({
     directory,

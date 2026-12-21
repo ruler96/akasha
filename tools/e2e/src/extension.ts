@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, type BrowserContext } from 'playwright-core';
 import { PACKAGE_RUNNER } from './constants';
@@ -12,6 +12,8 @@ const EXTENSION_DIRECTORY = 'extension';
 const MANIFEST_FILE = 'manifest.json';
 const POPUP_FILE = 'popup.html';
 const EXTENSION_SCHEME = 'chrome-extension';
+const DEVELOPMENT_ORIGIN = 'http://localhost:8789';
+const BUNDLE_SUFFIX = '.js';
 const REDIRECT_HOST_SUFFIX = '.chromiumapp.org';
 const RSA_MODULUS_BITS = 2048;
 const IDENTIFIER_BYTES = 16;
@@ -37,10 +39,24 @@ export function extensionIdentityOf(): ExtensionIdentity {
   return { publicKey, identifier };
 }
 
-export function buildExtension({ directory, publicKey }: { directory: string; publicKey: Buffer }): string {
+export function buildExtension({
+  directory,
+  publicKey,
+  akashaOrigin,
+}: {
+  directory: string;
+  publicKey: Buffer;
+  akashaOrigin: string;
+}): string {
   execFileSync(PACKAGE_RUNNER, ['--filter', EXTENSION_PACKAGE, EXTENSION_BUILD_SCRIPT], { stdio: ['ignore', 'ignore', 'inherit'] });
   const extensionDirectory = join(directory, EXTENSION_DIRECTORY);
   cpSync(EXTENSION_DIST, extensionDirectory, { recursive: true });
+  readdirSync(extensionDirectory)
+    .filter((fileName) => fileName.endsWith(BUNDLE_SUFFIX) || fileName === MANIFEST_FILE)
+    .forEach((fileName) => {
+      const filePath = join(extensionDirectory, fileName);
+      writeFileSync(filePath, readFileSync(filePath, 'utf8').replaceAll(DEVELOPMENT_ORIGIN, akashaOrigin));
+    });
   const manifestPath = join(extensionDirectory, MANIFEST_FILE);
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
   writeFileSync(manifestPath, JSON.stringify({ ...manifest, key: publicKey.toString('base64') }, null, MANIFEST_INDENT));
