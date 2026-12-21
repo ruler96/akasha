@@ -27,7 +27,7 @@ import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
-import { pauseFor } from './pause';
+import { pauseFor } from './pause-adapter';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf } from './config';
 import { verifierKeyOf } from './verifier-key';

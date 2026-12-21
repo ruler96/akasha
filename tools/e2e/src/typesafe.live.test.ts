@@ -9,7 +9,7 @@ import {
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
-import { pauseFor } from '../../../apps/server/src/pause';
+import { pauseFor } from '../../../apps/server/src/pause-adapter';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });

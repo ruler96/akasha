@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
-import { pauseFor } from '../src/pause';
+import { pauseFor } from '../src/pause-adapter';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { verifierKeyOf } from '../src/verifier-key';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
