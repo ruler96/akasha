@@ -42,7 +42,9 @@ import {
   PDF_RENDER_DPI,
   PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
-  PDF_TEXT_NO_PAGE_BREAKS_FLAG,
+  PDF_PAGE_BREAK,
+  PDF_SCANNED_PAGE_NAME_PREFIX,
+  PDF_SINGLE_FILE_FLAG,
   PDF_TEXT_STDOUT,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
@@ -282,29 +284,87 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
   return pages;
 }
 
-async function pdfTextOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition | null> {
+async function pdfPageTextsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string[]> {
   const result = await invoke({
     run,
     tool: MediaTool.Pdftotext,
     label: input.label,
-    args: ['-enc', PDF_TEXT_ENCODING, PDF_TEXT_NO_PAGE_BREAKS_FLAG, input.inputPath, PDF_TEXT_STDOUT],
+    args: ['-enc', PDF_TEXT_ENCODING, input.inputPath, PDF_TEXT_STDOUT],
     overflowReason: MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   });
-  if (result.output.trim().length === 0) return null;
-  const outputPath = join(input.directory, PDF_TEXT_FILE_NAME);
-  await writeFile(outputPath, result.output, 'utf8');
-  return { path: outputPath, mime: MediaMime.Text };
+  return result.output.split(PDF_PAGE_BREAK).slice(0, -1);
+}
+
+function scannedPageNumbersOf({ pageTexts }: { pageTexts: string[] }): number[] {
+  return pageTexts
+    .map((pageText, index) => ({ pageNumber: index + PDF_FIRST_PAGE, pageText }))
+    .filter(({ pageText }) => pageText.trim().length === 0)
+    .map(({ pageNumber }) => pageNumber);
+}
+
+async function pdfTextRenditionOf({ text, directory }: { text: string; directory: string }): Promise<PreparedRendition[]> {
+  if (text.trim().length === 0) return [];
+  const outputPath = join(directory, PDF_TEXT_FILE_NAME);
+  await writeFile(outputPath, text, 'utf8');
+  return [{ path: outputPath, mime: MediaMime.Text }];
+}
+
+async function scannedPageRenditionOf({
+  run,
+  input,
+  pageNumber,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  pageNumber: number;
+}): Promise<PreparedRendition> {
+  const outputBase = join(input.directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-${pageNumber}`);
+  await invoke({
+    run,
+    tool: MediaTool.Pdftoppm,
+    label: input.label,
+    args: [
+      '-png',
+      PDF_SINGLE_FILE_FLAG,
+      '-r',
+      String(PDF_RENDER_DPI),
+      '-f',
+      String(pageNumber),
+      '-l',
+      String(pageNumber),
+      input.inputPath,
+      outputBase,
+    ],
+  });
+  return { path: `${outputBase}.png`, mime: MediaMime.Png };
+}
+
+async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
+  const pageTexts = await pdfPageTextsOf({ run, input });
+  const textRenditions = await pdfTextRenditionOf({ text: pageTexts.join(''), directory: input.directory });
+  const scannedPages = scannedPageNumbersOf({ pageTexts }).slice(0, PDF_MAX_PAGES);
+  const scannedRenditions = await scannedPages.reduce<Promise<PreparedRendition[]>>(
+    async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ run, input, pageNumber })],
+    Promise.resolve([]),
+  );
+  const renditions = [...textRenditions, ...scannedRenditions];
+  if (renditions.length === 0)
+    throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: NO_PAGES_RENDERED_REASON });
+  return renditions;
 }
 
 async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
   if (!input.extractText) return pdfPages({ run, input });
-  const text = await pdfTextOf({ run, input });
-  if (text === null) return pdfPages({ run, input });
-  return [text];
+  return pdfTextLayerRenditions({ run, input });
 }
 
 export async function pdfRenderNoteOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string | null> {
   if (input.mime !== MediaMime.Pdf) return null;
+  if (input.extractText) {
+    const scannedCount = scannedPageNumbersOf({ pageTexts: await pdfPageTextsOf({ run, input }) }).length;
+    if (scannedCount <= PDF_MAX_PAGES) return null;
+    return `rendered ${PDF_MAX_PAGES} of ${scannedCount} pages without text`;
+  }
   const pageCount = await pdfPageCountOf({ run, input });
   if (pageCount <= PDF_MAX_PAGES) return null;
   return `rendered ${PDF_MAX_PAGES} of ${pageCount} pages`;

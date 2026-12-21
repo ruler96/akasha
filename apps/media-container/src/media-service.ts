@@ -4,7 +4,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { MediaMime, type MediaPreparer, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
+import { type MediaPreparer, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -152,8 +152,7 @@ export function createMediaService({
       const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText };
       const produced = await preparer(input);
       const renditions = await renditionsOf({ produced });
-      const isTextLayer = produced.some((rendition) => rendition.mime === MediaMime.Text);
-      const note = isTextLayer ? null : await renderNoteOf(input);
+      const note = await renderNoteOf(input);
       if (generation !== state.generation) return;
       state.renditions = renditions;
       state.note = note;

@@ -436,7 +436,9 @@ describe('the shell media preparer', () => {
       { path: join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-2.png`), mime: MediaMime.Png },
     ]);
     expect(await readFile(join(directory, PDF_TEXT_FILE_NAME), 'utf8')).toBe('Extrato de dezembro\nExtrato de janeiro\n');
-    const renderedPages = invocations.filter(({ program }) => program === MediaTool.Pdftoppm).map(({ args }) => args.slice(args.indexOf('-f'), args.indexOf('-f') + 4));
+    const renderedPages = invocations
+      .filter(({ program }) => program === MediaTool.Pdftoppm)
+      .map(({ args }) => args.slice(args.indexOf('-f'), args.indexOf('-f') + 4));
     expect(renderedPages).toEqual([['-f', '2', '-l', '2']]);
   });
 
