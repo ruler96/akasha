@@ -38,6 +38,7 @@ import {
   MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
   MEDIA_RENDITION_TYPE_REASON,
+  MEDIA_PREPARATION_RUNNING_REASON,
 } from '../src/constants';
 import { PreparationContainerStatus } from '../src/enums';
 import { htmlTextOf } from '../src/html-text';
@@ -337,6 +338,18 @@ function attach({ token, attachment }: { token: string; attachment: Record<strin
 }
 
 describe('server media preparation', () => {
+  it('shows a job whose original is being prepared in the container as waiting for that, not as queued', async () => {
+    const { owner, token } = await setupOwner();
+    const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new Uint8Array(LARGE_VIDEO_BYTES) });
+    const sourceId = await importLinked({ owner, token, externalReference: 'clip-running', media: [video] });
+    const container = fakeContainer({ renditions: [FRAME], script: [runningStatus()] });
+    await runSlice({ owner, port: container.port });
+    const page = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      pending: { sourceId: string; reason: string }[];
+    };
+    expect(page.pending).toEqual([expect.objectContaining({ sourceId, reason: MEDIA_PREPARATION_RUNNING_REASON })]);
+  });
+
   it('uploads the original in ordered parts, registers each rendition once, marks the original rendered and extracts the renditions', async () => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new Uint8Array(LARGE_VIDEO_BYTES) });
