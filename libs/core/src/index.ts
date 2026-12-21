@@ -24,6 +24,7 @@ export * from './jev';
 export * from './jev-enums';
 export * from './jev-verifier';
 export * from './pause';
+export * from './spend-ledger';
 export * from './provider-failure';
 export { JEV_TEXTS, type JevTexts } from './jev-texts';
 export * from './media-blob-store';
