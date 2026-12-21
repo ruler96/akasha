@@ -10,6 +10,7 @@ import {
 } from './auth-constants';
 import { KeychainWriteOutcome, LockState } from './session-log';
 import { createTemporaryLock } from './fake-session-lock';
+import { providerFetcherOf } from './provider-fetch';
 import { callToolText } from './protocol-client';
 import {
   hasEnvironmentToken,
@@ -23,6 +24,7 @@ import type { Fetcher } from './protocol-client';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';
+const NO_PAUSE = async (): Promise<void> => undefined;
 const MINUTE_MILLISECONDS = 60_000;
 const INITIAL_REFRESH_TOKEN = 'refresh-0';
 
@@ -242,6 +244,34 @@ describe('session attempts log and lost responses', () => {
     });
     expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('retries a timed out refresh once even when the provider fetch wraps the timeout', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const keychain = signedInKeychain();
+    await openSession({
+      lock,
+      environment: {},
+      origin: ORIGIN,
+      keychain,
+      fetcher: providerFetcherOf({ fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }), pause: NO_PAUSE }),
+    });
+    expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
+    expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+
+  it('still says the session may have been rotated when the provider fetch wraps a lost response', async () => {
+    const server = createFakeAuthServer();
+    server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
+    const lost = openSession({
+      lock,
+      environment: {},
+      origin: ORIGIN,
+      keychain: signedInKeychain(),
+      fetcher: providerFetcherOf({ fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }), pause: NO_PAUSE }),
+    });
+    await expect(lost).rejects.toThrow('lost response');
   });
 
   it('says the session may have been rotated by a lost response when the retry is refused', async () => {
