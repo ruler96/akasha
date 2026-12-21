@@ -32,6 +32,7 @@ import {
   forgetSourceStatements,
   hybridSearchSources,
   vectorSourceIds,
+  type Clock,
   type Embedder,
   type EmbedOutcome,
 } from '../src';
@@ -40,6 +41,10 @@ import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const LIMIT = 10;
 const SECRET_MARKER = 'zanzibar';
+const CLOCK_START_MILLISECONDS = 0;
+const CLOCK_LATE_MILLISECONDS = 10_000;
+const VECTOR_TEST_BUDGET_MILLISECONDS = 1_000;
+const VECTOR_BUDGET_EXCEEDED_TEXT = 'The vector scan exceeded its time budget';
 
 let database: NodeSqliteDatabase;
 
@@ -712,6 +717,30 @@ describe('source vector cache, search timings and budgets', () => {
   function readsVectors({ sql }: { sql: string }): boolean {
     return sql.includes('vector AS vector');
   }
+
+  it('ends the vector scan when the injected clock passes the budget', async () => {
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder() });
+    let reads = 0;
+    const clock: Clock = {
+      now: () => {
+        reads += 1;
+        return reads === 1 ? CLOCK_START_MILLISECONDS : CLOCK_LATE_MILLISECONDS;
+      },
+    };
+    await expect(
+      vectorSourceIds({
+        database: database as SqlDatabase,
+        scope: scopeOf({ role: AgentRole.Owner }),
+        embedder: keywordEmbedder(),
+        query: 'alpha',
+        limit: 5,
+        cache: createSourceVectorCache(),
+        budgetMilliseconds: VECTOR_TEST_BUDGET_MILLISECONDS,
+        clock,
+      }),
+    ).rejects.toThrow(VECTOR_BUDGET_EXCEEDED_TEXT);
+  });
 
   it('answers a repeated search from the cache without reading the stored vectors again', async () => {
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });

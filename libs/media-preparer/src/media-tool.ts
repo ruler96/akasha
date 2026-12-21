@@ -11,6 +11,7 @@ export enum MediaTool {
   Pdftotext = 'pdftotext',
   Sips = 'sips',
   Magick = 'magick',
+  Convert = 'convert',
 }
 
 const FFMPEG_HINT =
@@ -28,6 +29,7 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Pdftotext]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
+  [MediaTool.Convert]: IMAGEMAGICK_HINT,
 };
 
 export class MissingToolError extends Error {

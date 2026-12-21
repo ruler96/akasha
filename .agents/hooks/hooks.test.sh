@@ -81,6 +81,10 @@ for rule in 'Edit(./**/.env)' 'Edit(./**/.env.local)' 'Write(./**/.env)' 'Write(
   expect_jq "settings: deny lists $rule" "$settings_file" ".permissions.deny | index(\"$rule\") != null"
 done
 expect_exit "empty input is allowed" 0 guard-secrets.sh '{}'
+expect_jq "settings: guard-architecture watches Bash" "$settings_file" '[.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command] | any(contains("guard-architecture.sh"))'
+expect_jq "codex: guard-architecture watches Bash" "$codex_hooks_file" '[.hooks.PreToolUse[] | select(.matcher == "^Bash$") | .hooks[].command] | any(contains("guard-architecture.sh"))'
+expect_exit "a command that is not a commit skips the architecture gate" 0 guard-architecture.sh "$(bash_call 'pnpm test')"
+expect_exit "a commit that passes the architecture gate is allowed" 0 guard-architecture.sh "$(bash_call 'git -C . commit -m x')"
 
 expect_exit "git add -A is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add -A')"
 expect_exit "git add . is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add .')"

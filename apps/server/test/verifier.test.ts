@@ -1,5 +1,16 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, decisionOf, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
+import {
+  AgentRole,
+  decisionOf,
+  Divergence,
+  Domain,
+  JevLanguage,
+  Sensitivity,
+  Tool,
+  TYPESAFE_SYSTEM_ONE_URL,
+  verifierDivergences,
+} from '@akasha/core';
+import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
 import { queryBrain } from './brain';
@@ -12,7 +23,10 @@ type Registration = { sourceId: string; divergences: string[] };
 
 describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
-    const verdict = await typeSafeJevVerifier({ key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }) }).verify({
+    const verdict = await typeSafeJevVerifier({
+      key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }),
+    }).verify({
       text: 'Ask for the painting quote.',
       language: JevLanguage.Portuguese,
     });

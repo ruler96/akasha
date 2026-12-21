@@ -16,6 +16,13 @@ const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
 const E2E_DIRECTORY = import.meta.dirname;
 const REPOSITORY_DIRECTORY = resolve(SERVER_DIRECTORY, '..', '..');
 const FIXTURES_FLAG = '--fixtures';
+const ONLY_FLAG = '--only';
+const TEXT_LAYER_FIXTURE = 'text-layer.pdf';
+const MIXED_FIXTURE = 'mixed.pdf';
+const TEXT_LAYER_MIN_PARTS = 50;
+const MIXED_SCANNED_PAGE_COUNT = 4;
+const PNG_MIME = 'image/png';
+const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const STATE_PREFIX = 'akasha-e2e-';
@@ -49,11 +56,24 @@ type FileReport = {
   statuses: Record<string, number>;
   preparation: string;
   searchVerified: boolean;
+  parts: number;
+  partSearchVerified: boolean;
+  renditionMimes: Record<string, number>;
+  jobReasons: Record<string, string>;
   workerPeakMebibytes: number;
   containerPeakMebibytes: number;
 };
 
-const FIXTURE_FILES = ['video-speech.mp4', 'screen-silent.mp4', 'scanned.pdf', 'photo.heic', 'noise-25mb.png', 'audio-40min.wav'];
+const FIXTURE_FILES = [
+  'video-speech.mp4',
+  'screen-silent.mp4',
+  'scanned.pdf',
+  'photo.heic',
+  'noise-25mb.png',
+  'audio-40min.wav',
+  TEXT_LAYER_FIXTURE,
+  MIXED_FIXTURE,
+];
 
 function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((done) => setTimeout(done, milliseconds));
@@ -174,7 +194,7 @@ function startServer({ stateDirectory }: { stateDirectory: string }): ChildProce
       '--var',
       `PUBLIC_ORIGIN:${ORIGIN}`,
     ],
-    { cwd: E2E_DIRECTORY, stdio: ['ignore', 'inherit', 'inherit'] },
+    { cwd: SERVER_DIRECTORY, stdio: ['ignore', 'inherit', 'inherit'] },
   );
 }
 
@@ -191,7 +211,7 @@ async function issueToken({ stateDirectory }: { stateDirectory: string }): Promi
       '--persist-to',
       stateDirectory,
     ],
-    { cwd: E2E_DIRECTORY },
+    { cwd: SERVER_DIRECTORY },
   );
   const issued = JSON.parse(stdout) as { access_token: string; ownerId: string };
   return { accessToken: issued.access_token, ownerId: issued.ownerId };
@@ -357,6 +377,29 @@ async function describeOutcome({ ownerId, sourceId, sha256 }: { ownerId: string;
   };
 }
 
+async function searchFindsAny({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => sourceIds.includes(source.sourceId));
+}
+
+async function jobReasonsOf({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, string>> {
+  const rows = await queryRows({
+    ownerId,
+    sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ?',
+    params: [sourceId],
+  });
+  return Object.fromEntries(rows.map((row) => [String(row.status), String(row.reason)]));
+}
+
+async function renditionMimesOf({ ownerId, sha256 }: { ownerId: string; sha256: string }): Promise<Record<string, number>> {
+  const rows = await queryRows({
+    ownerId,
+    sql: 'SELECT m.mime AS mime, COUNT(*) AS count FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? GROUP BY m.mime',
+    params: [sha256],
+  });
+  return Object.fromEntries(rows.map((row) => [String(row.mime), Number(row.count)]));
+}
+
 async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
   return outcome.sources.some((source) => source.sourceId === sourceId);
@@ -396,12 +439,19 @@ async function processFixture({
   const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
   const containerPeakMebibytes = await containerSampler.stop();
   const outcome = await describeOutcome({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
+  const partIds = (
+    await queryRows({ ownerId: toolbox.ownerId, sql: 'SELECT id FROM sources WHERE part_of_source_id = ?', params: [sourceId] })
+  ).map((row) => String(row.id));
   return {
     file: fixture.file,
     size: fixture.size,
     importToDoneSeconds,
     ...outcome,
     searchVerified: await searchFinds({ toolbox, sourceId }),
+    parts: partIds.length,
+    partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
+    renditionMimes: await renditionMimesOf({ ownerId: toolbox.ownerId, sha256: fixture.sha256 }),
+    jobReasons: await jobReasonsOf({ ownerId: toolbox.ownerId, sourceId }),
     workerPeakMebibytes,
     containerPeakMebibytes,
   };
@@ -409,7 +459,8 @@ async function processFixture({
 
 async function loadFixtures({ directory }: { directory: string }): Promise<Fixture[]> {
   const manifest = JSON.parse(await readFile(join(directory, MANIFEST_FILE_NAME), 'utf8')) as ManifestEntry[];
-  const entries = FIXTURE_FILES.map((file) => {
+  const selected = process.argv.includes(ONLY_FLAG) ? flagValue({ flag: ONLY_FLAG }).split(',') : FIXTURE_FILES;
+  const entries = selected.map((file) => {
     const entry = manifest.find((candidate) => candidate.file === file);
     if (entry === undefined) throw new Error(`${file} is not in the manifest`);
     return entry;
@@ -433,9 +484,23 @@ async function main(): Promise<void> {
   const stateDirectory = await mkdtemp(join(tmpdir(), STATE_PREFIX));
   const fixtures = await loadFixtures({ directory });
   await execute('pnpm', ['--filter', '@akasha/media-container', 'build'], { cwd: REPOSITORY_DIRECTORY });
-  await execute('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'DIRECTORY', '--local', '--persist-to', stateDirectory], {
-    cwd: E2E_DIRECTORY,
-  });
+  await execute(
+    'pnpm',
+    [
+      'exec',
+      'wrangler',
+      'd1',
+      'migrations',
+      'apply',
+      'DIRECTORY',
+      '--local',
+      '--config',
+      join(E2E_DIRECTORY, 'wrangler.toml'),
+      '--persist-to',
+      stateDirectory,
+    ],
+    { cwd: SERVER_DIRECTORY },
+  );
   const baselineContainers = await runningContainers();
   const server = startServer({ stateDirectory });
   try {
@@ -454,6 +519,13 @@ async function main(): Promise<void> {
       Promise.resolve([]),
     );
     console.log(JSON.stringify(reports, null, 2));
+    const textLayer = reports.find((report) => report.file === TEXT_LAYER_FIXTURE);
+    const isTextLayerSplit = textLayer !== undefined && textLayer.parts >= TEXT_LAYER_MIN_PARTS && textLayer.partSearchVerified;
+    if (textLayer !== undefined && !isTextLayerSplit) throw new Error(`${TEXT_LAYER_FIXTURE} did not split into searchable parts`);
+    const mixed = reports.find((report) => report.file === MIXED_FIXTURE);
+    const isMixedScannedPagesKept =
+      mixed !== undefined && mixed.renditionMimes[PNG_MIME] === MIXED_SCANNED_PAGE_COUNT && mixed.searchVerified;
+    if (mixed !== undefined && !isMixedScannedPagesKept) throw new Error(`${MIXED_FIXTURE} lost its scanned pages from search`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });
