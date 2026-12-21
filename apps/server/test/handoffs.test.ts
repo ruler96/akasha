@@ -445,3 +445,20 @@ describe('a restricted box handoff needs the box approval of the connection', ()
     expect(briefAfter.handoffs.newest?.title).toBe('Approval gated handoff');
   });
 });
+
+describe('handoff lifetime boundary', () => {
+  it('a handoff 6 days 23 hours old stays visible and one 7 days 1 hour old lapses from list and resume', async () => {
+    const token = await ownerToken();
+    const kept = toolContent(await writeHandoff({ token, args: baseHandoff({ title: 'Boundary kept' }) })) as Handoff;
+    const lapsed = toolContent(await writeHandoff({ token, args: baseHandoff({ title: 'Boundary lapsed' }) })) as Handoff;
+    await backdateHandoff({ handoffId: kept.handoffId, milliseconds: 6 * MILLISECONDS_PER_DAY + 23 * MILLISECONDS_PER_HOUR });
+    await backdateHandoff({ handoffId: lapsed.handoffId, milliseconds: 7 * MILLISECONDS_PER_DAY + MILLISECONDS_PER_HOUR });
+    const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as HandoffList;
+    expect(listed.handoffs.map((row) => row.id)).toContain(kept.handoffId);
+    expect(listed.handoffs.map((row) => row.id)).not.toContain(lapsed.handoffId);
+    expect(toolError(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: kept.handoffId, model: OTHER_MODEL } }))).toBeNull();
+    expect(toolError(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: lapsed.handoffId, model: OTHER_MODEL } }))).toBe(
+      'Handoff not found',
+    );
+  });
+});
