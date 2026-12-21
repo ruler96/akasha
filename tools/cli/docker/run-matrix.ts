@@ -36,6 +36,7 @@ const CLI_DIRECTORY = resolve(DOCKER_DIRECTORY, '..');
 const BUILD_DIRECTORY = join(DOCKER_DIRECTORY, '.build');
 const CONTEXT_DIRECTORY = join(BUILD_DIRECTORY, 'context');
 const SCRATCH_DIRECTORY = join(BUILD_DIRECTORY, 'scratch');
+const REAL_SERVER_LOG = join(BUILD_DIRECTORY, 'real-server.log');
 const SIDECAR_DIRECTORY = join(BUILD_DIRECTORY, 'sidecar');
 const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
@@ -476,6 +477,7 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
 }
 
 async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
+  writeFileSync(REAL_SERVER_LOG, realServer.output());
   realServer.child.kill();
   await waitUntil({
     condition: () => realServer.child.exitCode !== null || realServer.child.signalCode !== null,
