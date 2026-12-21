@@ -4,6 +4,7 @@ import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
+  MEDIA_PDF_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
   UTC_DAY_STEP,
 } from './constants';
@@ -93,9 +94,20 @@ export function mediaKindOf({ mime }: { mime: string }): MediaKind {
   return MediaKind.Unsupported;
 }
 
+export const TEXT_LAYER_MIME = 'text/plain';
+
+export function isTextLayerPdfOf({ mime, size }: { mime: string; size: number }): boolean {
+  return mime.toLowerCase() === PDF_MIME && size > MEDIA_DOCUMENT_MAX_BYTES;
+}
+
+function isPdfOverCeilingOf({ mime, size }: { mime: string; size: number }): boolean {
+  return mime.toLowerCase() === PDF_MIME && size > MEDIA_PDF_MAX_BYTES;
+}
+
 export function isPreparationNeeded({ mime, size }: { mime: string; size: number }): boolean {
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Video) return true;
+  if (isTextLayerPdfOf({ mime, size })) return true;
   if (kind === MediaKind.Image && CONVERTIBLE_IMAGE_MIMES.includes(mime.toLowerCase())) return true;
   const maxBytes = MAX_BYTES_BY_KIND[kind];
   const isSizedKind = kind === MediaKind.Image || kind === MediaKind.Audio;
@@ -113,6 +125,7 @@ export function unpreparedJobStatusOf({ mime }: { mime: string }): MediaJobStatu
 }
 
 export function mediaJobStatusOf({ mime, size }: { mime: string; size: number }): MediaJobStatus {
+  if (isPdfOverCeilingOf({ mime, size })) return MediaJobStatus.TooLarge;
   if (isPreparationNeeded({ mime, size })) return MediaJobStatus.Pending;
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Unsupported) return MediaJobStatus.Unsupported;
@@ -122,6 +135,10 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
 }
 
 export function tooLargeReasonOf({ mime, size }: { mime: string; size: number }): string | null {
+  if (mime.toLowerCase() === PDF_MIME) {
+    if (!isPdfOverCeilingOf({ mime, size })) return null;
+    return `PDF of ${size} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`;
+  }
   const kind = mediaKindOf({ mime });
   const maxBytes = MAX_BYTES_BY_KIND[kind];
   if (maxBytes === null || size <= maxBytes) return null;

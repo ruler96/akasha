@@ -33,6 +33,9 @@ import {
   sourceTextStatement,
   TEXT_MAX_LENGTH,
   TransientExtractionError,
+  TransientVerificationError,
+  RejectedVerificationError,
+  VERIFIER_UNAVAILABLE_MESSAGE,
   extractWithTilesOf,
   type DueMediaJob,
   type ExtractedText,
@@ -101,6 +104,18 @@ function noTextReasonOf({ kind }: { kind: MediaKind }): string {
   return MEDIA_MISSING_TEXT_REASON;
 }
 
+async function decisionOrUnavailable({ verify, text }: { verify: MediaVerifier; text: string }): Promise<JevDecision | null> {
+  try {
+    return await verify({ text });
+  } catch (error) {
+    if (error instanceof TransientVerificationError || error instanceof RejectedVerificationError) {
+      console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.message);
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function completeJob({
   database,
   job,
@@ -147,7 +162,7 @@ async function completeJob({
     return;
   }
   const isVerificationAsked = isVerifiable && requested.isVerificationRequested === DATABASE_TRUE;
-  const decision = isVerificationAsked ? await verify({ text: extracted.text }) : null;
+  const decision = isVerificationAsked ? await decisionOrUnavailable({ verify, text: extracted.text }) : null;
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   const at = nowInstant();
   if (current === null) {
@@ -248,7 +263,8 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
     return;
   }
   const attempts = job.attempts + 1;
-  const isTransient = error instanceof TransientExtractionError || error instanceof TransientPreparationError;
+  const isTransient =
+    error instanceof TransientExtractionError || error instanceof TransientPreparationError || error instanceof TransientVerificationError;
   const isRetryable = isTransient && attempts < MEDIA_JOB_MAX_ATTEMPTS;
   if (!isRetryable) {
     await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });

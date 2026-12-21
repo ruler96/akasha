@@ -3,15 +3,35 @@ import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_TIMEOUT_MILLISECONDS } from './
 
 export type CommandResult = { status: number; output: string; errorOutput: string };
 
-export type CommandRunner = (invocation: { program: string; args: string[]; input: string | null }) => Promise<CommandResult>;
+export class OutputLimitError extends Error {
+  constructor(readonly limitBytes: number) {
+    super(`output is over ${limitBytes} bytes`);
+  }
+}
+
+export type CommandRunner = (invocation: {
+  program: string;
+  args: string[];
+  input: string | null;
+  maxOutputBytes?: number | null;
+}) => Promise<CommandResult>;
 
 export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: number }): CommandRunner {
-  return ({ program, args, input }) =>
+  return ({ program, args, input, maxOutputBytes = null }) =>
     new Promise((resolve, reject) => {
       const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'], timeout: timeoutMilliseconds });
       const chunks: Buffer[] = [];
+      let outputBytes = 0;
       let errorTail = Buffer.alloc(0);
-      child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+      child.stdout.on('data', (chunk: Buffer) => {
+        outputBytes += chunk.length;
+        if (maxOutputBytes !== null && outputBytes > maxOutputBytes) {
+          child.kill();
+          reject(new OutputLimitError(maxOutputBytes));
+          return;
+        }
+        chunks.push(chunk);
+      });
       child.stderr.on('data', (chunk: Buffer) => {
         errorTail = Buffer.concat([errorTail, chunk]).subarray(-COMMAND_ERROR_OUTPUT_MAX_BYTES);
       });

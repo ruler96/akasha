@@ -6,7 +6,11 @@ import {
   doneMediaPreparationStatement,
   failPendingMediaJobsStatement,
   finishMediaJobStatement,
+  isTextLayerPdfOf,
   MEDIA_JOB_MAX_ATTEMPTS,
+  MEDIA_PDF_TEXT_CEILING_BYTES,
+  MEDIA_PDF_TEXT_OVER_CEILING_REASON,
+  TEXT_LAYER_MIME,
   mediaPreparationStatement,
   mediaRenditionsOfStatement,
   mediaRenditionStatement,
@@ -211,7 +215,12 @@ async function upload({
     });
     return;
   }
-  await environment.port.start({ instance, mime: original.mime, size: original.size });
+  await environment.port.start({
+    instance,
+    mime: original.mime,
+    size: original.size,
+    extractText: isTextLayerPdfOf({ mime: original.mime, size: original.size }),
+  });
   await saveProgress({
     database,
     row,
@@ -313,6 +322,12 @@ async function poll({
   if (status.renditions.length === 0) {
     await environment.port.cleanup({ instance }).catch(() => undefined);
     await failPermanently({ database, row, attempts: row.attempts + 1, reason: MEDIA_PREPARATION_EMPTY_REASON });
+    return;
+  }
+  const isOversizedTextLayer = status.renditions.some(({ mime, size }) => mime === TEXT_LAYER_MIME && size > MEDIA_PDF_TEXT_CEILING_BYTES);
+  if (isOversizedTextLayer) {
+    await environment.port.cleanup({ instance }).catch(() => undefined);
+    await failPermanently({ database, row, attempts: row.attempts + 1, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
     return;
   }
   await storeRenditions({ database, environment, original, names: status.renditions });

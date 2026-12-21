@@ -68,10 +68,10 @@ describe('media service', () => {
 
   const put = ({ offset, body }: { offset: number; body: string }) =>
     fetch(`${baseUrl}/input?offset=${offset}&mime=${ORIGINAL_MIME}`, { method: 'PUT', body });
-  const start = ({ size }: { size: number }) =>
+  const start = ({ size, extractText = false }: { size: number; extractText?: boolean }) =>
     fetch(`${baseUrl}/start`, {
       method: 'POST',
-      body: JSON.stringify({ mime: ORIGINAL_MIME, size }),
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size, extractText }),
       headers: { 'content-type': 'application/json' },
     });
   const status = async () => (await (await fetch(`${baseUrl}/status`)).json()) as StatusBody;
@@ -113,6 +113,25 @@ describe('media service', () => {
     expect(response.status).toBe(HttpStatus.Conflict);
     expect(await response.json()).toEqual({ receivedBytes: FIRST_PART.length });
     expect(await readFile(join(workDirectory, 'input'), 'utf8')).toBe(FIRST_PART);
+  });
+
+  it('hands the text-layer request to the preparer with the start', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    const response = await start({ size: ORIGINAL.length, extractText: true });
+    expect(response.status).toBe(HttpStatus.Accepted);
+    gate.release();
+    await waitFor(PreparationStatus.Done);
+    expect(preparedInputs.map(({ extractText }) => extractText)).toEqual([true]);
+  });
+
+  it('refuses a start that does not say whether to read the text layer', async () => {
+    await put({ offset: 0, body: ORIGINAL });
+    const response = await fetch(`${baseUrl}/start`, {
+      method: 'POST',
+      body: JSON.stringify({ mime: ORIGINAL_MIME, size: ORIGINAL.length }),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(response.status).toBe(HttpStatus.BadRequest);
   });
 
   it('refuses to start before the upload is complete', async () => {
