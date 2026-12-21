@@ -288,3 +288,24 @@ describe('invite redemption', () => {
     expect(statuses).toContain(200);
   });
 });
+
+describe('the invite random source', () => {
+  it('gives a new owner the id the injected random source returns', async () => {
+    const invite = await seedOpenInvite({ ownerId: null });
+    const newOwnerId = 'random-owner-id';
+    const response = await handleInvite({
+      request: new Request(inviteUrl({ token: invite.token, step: '/options' }), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': nextClientAddress() },
+        body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
+      }),
+      env,
+      random: { uuid: () => newOwnerId },
+    });
+    expect(response.status).toBe(STATUS_OK);
+    const row = await env.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')
+      .bind(invite.tokenHash)
+      .first<{ ownerId: string }>();
+    expect(row?.ownerId).toBe(newOwnerId);
+  });
+});
