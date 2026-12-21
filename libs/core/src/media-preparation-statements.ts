@@ -9,14 +9,31 @@ export type MediaPreparationRow = {
   uploadedBytes: number;
   renderedBy: MediaRenderer;
   lastError: string | null;
+  pageCursor: number;
+  pagesTotal: number;
+  pagesRendered: number;
 };
+
+export type PageBatchProgress = { pageCursor: number; pagesTotal: number; pagesRendered: number };
 
 export function mediaPreparationStatement({ sha256 }: { sha256: string }): SqlStatement {
   return {
     sql: `SELECT original_sha256 AS sha256, status AS status, attempts AS attempts, uploaded_bytes AS uploadedBytes,
-        rendered_by AS renderedBy, last_error AS lastError
+        rendered_by AS renderedBy, last_error AS lastError, page_cursor AS pageCursor, pages_total AS pagesTotal,
+        pages_rendered AS pagesRendered
       FROM media_preparations WHERE original_sha256 = ?`,
     params: [sha256],
+  };
+}
+
+export type InProgressPreparation = { sourceId: string; pagesRendered: number; pagesTotal: number };
+
+export function inProgressPreparationsStatement(): SqlStatement {
+  return {
+    sql: `SELECT sm.source_id AS sourceId, p.pages_rendered AS pagesRendered, p.pages_total AS pagesTotal
+      FROM media_preparations p JOIN source_media sm ON sm.sha256 = p.original_sha256
+      WHERE p.pages_total > 0 AND p.status IN (?, ?) ORDER BY sm.source_id`,
+    params: [MediaPreparationStatus.Pending, MediaPreparationStatus.Running],
   };
 }
 
@@ -35,6 +52,7 @@ export function progressMediaPreparationStatement({
   uploadedBytes,
   nextAttemptAt,
   reason,
+  batch,
   at,
 }: {
   sha256: string;
@@ -43,12 +61,13 @@ export function progressMediaPreparationStatement({
   uploadedBytes: number;
   nextAttemptAt: string;
   reason: string | null;
+  batch: PageBatchProgress;
   at: string;
 }): SqlStatement {
   return {
-    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = ?, next_attempt_at = ?, last_error = ?, updated_at = ?
-      WHERE original_sha256 = ?`,
-    params: [status, attempts, uploadedBytes, nextAttemptAt, reason, at, sha256],
+    sql: `UPDATE media_preparations SET status = ?, attempts = ?, uploaded_bytes = ?, next_attempt_at = ?, last_error = ?, page_cursor = ?,
+      pages_total = ?, pages_rendered = ?, updated_at = ? WHERE original_sha256 = ?`,
+    params: [status, attempts, uploadedBytes, nextAttemptAt, reason, batch.pageCursor, batch.pagesTotal, batch.pagesRendered, at, sha256],
   };
 }
 

@@ -22,6 +22,8 @@ const TEXT_LAYER_FIXTURE = 'text-layer.pdf';
 const MIXED_FIXTURE = 'mixed.pdf';
 const TEXT_LAYER_MIN_PARTS = 50;
 const MIXED_SCANNED_PAGE_COUNT = 4;
+const BATCHED_FIXTURE = 'batched.pdf';
+const BATCHED_SCANNED_PAGE_COUNT = 105;
 const PNG_MIME = 'image/png';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
@@ -82,6 +84,7 @@ const FIXTURE_FILES = [
   'audio-40min.wav',
   TEXT_LAYER_FIXTURE,
   MIXED_FIXTURE,
+  BATCHED_FIXTURE,
 ];
 
 function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
@@ -602,6 +605,10 @@ async function main(): Promise<void> {
     const isMixedScannedPagesKept =
       mixed !== undefined && mixed.renditionMimes[PNG_MIME] === MIXED_SCANNED_PAGE_COUNT && mixed.searchVerified;
     if (mixed !== undefined && !isMixedScannedPagesKept) throw new Error(`${MIXED_FIXTURE} lost its scanned pages from search`);
+    const batched = reports.find((report) => report.file === BATCHED_FIXTURE);
+    const isBatchedScannedPagesKept =
+      batched !== undefined && batched.renditionMimes[PNG_MIME] === BATCHED_SCANNED_PAGE_COUNT && batched.searchVerified;
+    if (batched !== undefined && !isBatchedScannedPagesKept) throw new Error(`${BATCHED_FIXTURE} lost its batched pages`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });
