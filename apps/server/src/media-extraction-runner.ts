@@ -3,6 +3,9 @@ import {
   backoffMillisecondsOf,
   dueMediaJobStatement,
   isEmailOf,
+  isGenericMimeOf,
+  MEDIA_SNIFF_HEAD_BYTES,
+  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   parseEmailOf,
   heldMediaJobsStatement,
   holdMediaJobStatement,
@@ -364,6 +367,47 @@ async function runSplitJob({
   }
 }
 
+async function sniffedJobOf({
+  database,
+  job,
+  readMedia,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  readMedia: ReadMedia;
+}): Promise<DueMediaJob | null> {
+  try {
+    const head = await readMedia({ sha256: job.sha256, range: { offset: 0, length: MEDIA_SNIFF_HEAD_BYTES } });
+    if (head === null) {
+      await finishJob({
+        database,
+        job,
+        status: MediaJobStatus.Failed,
+        attempts: job.attempts + 1,
+        reason: MEDIA_MISSING_OBJECT_REASON,
+        extractedCharacters: null,
+      });
+      return null;
+    }
+    const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(head) });
+    if (mediaKindOf({ mime }) === MediaKind.Unsupported) {
+      await finishJob({
+        database,
+        job,
+        status: MediaJobStatus.Unsupported,
+        attempts: job.attempts,
+        reason: MEDIA_UNRECOGNIZED_CONTENT_REASON,
+        extractedCharacters: null,
+      });
+      return null;
+    }
+    return { ...job, mime };
+  } catch (error) {
+    await failJob({ database, job, error });
+    return null;
+  }
+}
+
 async function runJob({
   database,
   job,
@@ -451,9 +495,10 @@ export async function runExtractionSlice({
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
     if (Date.now() >= deadline) return;
-    const [job] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
-    if (job === undefined) return;
-    await runJob({ database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
+    const [declaredJob] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
+    if (declaredJob === undefined) return;
+    const job = isGenericMimeOf({ mime: declaredJob.mime }) ? await sniffedJobOf({ database, job: declaredJob, readMedia }) : declaredJob;
+    if (job !== null) await runJob({ database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
     return drain();
   }
   await drain();
