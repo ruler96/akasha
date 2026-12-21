@@ -12,7 +12,7 @@ The unit and request-level tests run inside one Workers test runtime. Nothing pr
 
 ## Goals
 
-- One repeatable `pnpm e2e` over a throwaway server on port 8789: invite and passkey, OAuth with PKCE, the box question, selection and approval, restricted box reading, `akasha login` through the browser with a test Keychain service, and the plugin files and hook.
+- One repeatable `pnpm e2e` over a throwaway server on free ports picked per run: invite and passkey, OAuth with PKCE, the box question, selection and approval, restricted box reading, `akasha login` through the browser with a test Keychain service, and the plugin files and hook.
 
 ## Non-goals
 
@@ -20,7 +20,7 @@ The unit and request-level tests run inside one Workers test runtime. Nothing pr
 
 ## Design
 
-`tools/e2e` starts `wrangler dev --local` on 8789 with a persist directory, drives Chrome through Playwright with a CDP virtual authenticator, calls the MCP tools over HTTP and spawns the CLI with `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` so the owner's Keychain item and default browser are never used. The browser gets a fresh `cf-connecting-ip` per page so the per-address limiters of one run never trip.
+`tools/e2e` starts `wrangler dev --local` on a free server port and a free inspector port, both picked per run, with a persist directory, drives Chrome through Playwright with a CDP virtual authenticator, calls the MCP tools over HTTP and spawns the CLI with `AKASHA_KEYCHAIN_SERVICE` and `AKASHA_OPEN_PROGRAM` so the owner's Keychain item and default browser are never used. The browser gets a fresh `cf-connecting-ip` per page so the per-address limiters of one run never trip.
 
 ### Failure handling
 
