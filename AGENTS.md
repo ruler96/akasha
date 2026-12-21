@@ -24,6 +24,7 @@ libs/core           @akasha/core: contract enums, policy, rules classifier, sens
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
 tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local server with a virtual passkey, run by hand
+tools/free-port     @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
 tools/cli           @akasha/cli: the akasha command line (sign-in with a Keychain-held refresh token, setup of the Claude Code plugin, export of the whole brain to Markdown and raw records, import)
 tools/recall-eval    @akasha/recall-eval: retrieval telemetry, with gold mapping, model-free search recall, a tracing proxy and the failure classifier
 tools/docs-check     @akasha/docs-check: keeps the docs true to the code: generated sections, the decision record index, internal links and the facts the docs state
