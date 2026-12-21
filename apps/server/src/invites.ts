@@ -13,7 +13,7 @@ import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import { directoryOf, publicOriginOf } from './config';
+import { BindingName, directoryOf, optionalBindingOf, publicOriginOf } from './config';
 
 enum InviteStep {
   Options = 'options',
@@ -148,7 +148,9 @@ async function serveStep({
 }): Promise<Response> {
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   if (!isSameOrigin({ request, env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
-  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.INVITE_LIMITER }), request })) {
+  if (
+    await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.InviteLimiter }) }), request })
+  ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   const invite = await openInviteOf({ env, token, clock });
