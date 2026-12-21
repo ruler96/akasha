@@ -626,7 +626,7 @@ function mediaPlanOf({ directory, path, mime, reference }: { directory: string; 
 
 function corruptMediaScenario(): Scenario {
   return {
-    name: 'corrupt-media-with-nothing-indexed-exits-non-zero',
+    name: 'corrupt-media-is-reported-and-its-text-still-indexes',
     group: ScenarioGroup.MediaAbsent,
     run: async () => {
       const directory = workDirectory('corrupt');
@@ -635,8 +635,8 @@ function corruptMediaScenario(): Scenario {
       const planPath = mediaPlanOf({ directory, path: 'corrupt.mp4', mime: 'video/mp4', reference: 'corrupt' });
       const outcome = akasha({ args: ['import', '--plan', planPath] });
       return verdict({
-        condition: outcome.status !== 0 && outcome.stdout.includes('the bytes are not video/mp4'),
-        detail: 'corrupt media with no text, indexing nothing, exits non-zero with the reason',
+        condition: outcome.status === 0 && outcome.stdout.includes('the bytes are not video/mp4'),
+        detail: 'corrupt media whose text indexes exits zero and prints the rendition failure with its reason',
         outcome,
       });
     },
