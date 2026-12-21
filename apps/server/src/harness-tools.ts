@@ -7,6 +7,8 @@ import {
   unembeddedSourceCount,
   type SqlDatabase,
   handoffSummaryStatement,
+  visibleHandoffsStatement,
+  type HandoffRecord,
   type HandoffSummary,
   type BoxRecord,
   connectionBoxStateOf,
@@ -26,7 +28,7 @@ import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { withinBudget } from './budget';
-import { TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
+import { HANDOFF_NO_CURSOR, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
 import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
 import { enrichmentBriefLineOf } from './enrichment-hints';
@@ -39,7 +41,8 @@ import {
   BRIEF_SOURCES_PER_BOX,
   BRIEF_TEXT_MAX_CHARACTERS,
 } from './harness-constants';
-import { todayIsoDate } from './time';
+import { handoffBriefLineOf } from './handoffs';
+import { nowInstant, todayIsoDate } from './time';
 
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
@@ -86,7 +89,14 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
       const handoffSummary = await database.first<HandoffSummary>(handoffSummaryStatement({ scope }));
+      const newestRow = (await database.all<HandoffRecord>(visibleHandoffsStatement({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1 }))).at(
+        0,
+      );
       if (enrichment === null || proposed === null || handoffSummary === null) throw new Error('Count query returned no row');
+      const newestHandoff =
+        newestRow === undefined
+          ? null
+          : { title: shortened({ text: newestRow.title }), model: newestRow.model, createdAt: newestRow.createdAt };
       const commitments = withinBudget({
         items: commitmentRows.map((row) => ({ owner: row.owner, description: shortened({ text: row.description }), dueDate: row.dueDate })),
         budget: BRIEF_MAX_CHARACTERS,
@@ -137,7 +147,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           pending: { enrichment: enrichment.count, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
           handoffs: {
             open: handoffSummary.open,
-            newest: handoffSummary.newest === null ? null : shortened({ text: handoffSummary.newest }),
+            newest: newestHandoff,
+            line: handoffBriefLineOf({ newest: newestHandoff, now: nowInstant() }),
           },
           enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
           truncated: isTruncated,

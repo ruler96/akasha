@@ -1,5 +1,6 @@
 import {
   DATABASE_TRUE,
+  MILLISECONDS_PER_HOUR,
   readableSourceStatement,
   type GrantScope,
   type HandoffRecord,
@@ -7,6 +8,7 @@ import {
   type Sensitivity,
   type SqlDatabase,
 } from '@akasha/core';
+import { HANDOFF_AGE_UNIT } from './constants';
 
 export type HandoffListRecord = HandoffRecord & { pickupCount: number };
 
@@ -104,3 +106,11 @@ export async function readableSourcesOf({
   );
   return rows.filter((row): row is ReadableSourceRow => row !== null);
 }
+
+export function handoffBriefLineOf({ newest, now }: { newest: HandoffBriefItem | null; now: string }): string | null {
+  if (newest === null) return null;
+  const hoursAgo = Math.floor((Date.parse(now) - Date.parse(newest.createdAt)) / MILLISECONDS_PER_HOUR);
+  return `open handoff from ${newest.model} ${hoursAgo} ${HANDOFF_AGE_UNIT}: ${newest.title}`;
+}
+
+export type HandoffBriefItem = { title: string; model: string; createdAt: string };

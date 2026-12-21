@@ -10,6 +10,7 @@ import {
   insertHandoffStatement,
   recordPickupStatements,
   Sensitivity,
+  supersedeHandoffsStatement,
   Tool,
   visibleHandoffStatement,
   visibleHandoffsStatement,
@@ -100,6 +101,8 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
         return errorResult({ message: handoffFitMessage({ sensitivity: assessment.sensitivity, boxSlug: box.slug }) });
       }
       const readableSources = await readableSourcesOf({ database, scope, sourceIds });
+      const createdAt = nowInstant();
+      await database.run(supersedeHandoffsStatement({ boxId: box.id, title, at: createdAt }));
       const inserted = await database.first<{ id: number }>(
         insertHandoffStatement({
           title,
@@ -115,7 +118,7 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
           sensitivity: assessment.sensitivity,
           boxId: box.id,
           injectionSuspected: assessment.injectionSuspected ? DATABASE_TRUE : DATABASE_FALSE,
-          createdAt: nowInstant(),
+          createdAt,
         }),
       );
       if (inserted === null) throw new Error(HANDOFF_INSERT_MISSING_MESSAGE);
