@@ -65,6 +65,8 @@ export const CSV_VALUE_ONLY = 'csv=p=0';
 export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const SUCCESS_STATUS = 0;
 export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
+export const COMMAND_KILL_GRACE_MILLISECONDS = 1_000;
+export const COMMAND_OUTPUT_MAX_BYTES = 8 * 1024 * 1024;
 export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
 export const TRANSPORT_PACKET_BYTES = 188;
 export const TRANSPORT_PACKETS_CHECKED = 3;

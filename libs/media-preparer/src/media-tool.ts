@@ -1,4 +1,6 @@
 import { isMissingFile } from './file-errors';
+import { CommandOutcomeKind } from './command-runner';
+import { stoppedReasonOf } from './command-runner';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from './constants';
 
@@ -87,6 +89,9 @@ export async function invoke({
     if (isMissingFile({ error })) throw new MissingToolError({ tool });
     throw error;
   });
+  if (result.kind !== CommandOutcomeKind.Completed) {
+    throw new MediaToolFailedError({ tool, label, reason: stoppedReasonOf({ outcome: result }) });
+  }
   if (result.status !== SUCCESS_STATUS) {
     throw new MediaToolFailedError({ tool, label, reason: failureReasonOf({ status: result.status, errorOutput: result.errorOutput }) });
   }

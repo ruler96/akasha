@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CommandOutcome, CommandOutcomeKind, commandRunnerOf } from './command-runner';
+import { CommandOutcomeKind, commandRunnerOf } from './command-runner';
+import type { CommandOutcome } from './command-runner';
 import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_OUTPUT_MAX_BYTES } from './constants';
 
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -65,7 +66,9 @@ describe('the command runner', () => {
 
   it('keeps the whole standard output of a command under the cap', async () => {
     const run = commandRunnerOf({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
-    const outcome = completedOf({ outcome: await run({ program: process.execPath, args: ['-e', "process.stdout.write('ok')"], input: null }) });
+    const outcome = completedOf({
+      outcome: await run({ program: process.execPath, args: ['-e', "process.stdout.write('ok')"], input: null }),
+    });
     expect(outcome.output).toBe('ok');
   });
 });

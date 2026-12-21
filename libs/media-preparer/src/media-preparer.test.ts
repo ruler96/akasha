@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES } from '@akasha/core';
-import type { CommandResult, CommandRunner } from './command-runner';
-import { runCommand } from './command-runner';
+import { CommandOutcomeKind, runCommand } from './command-runner';
+import type { CommandOutcome, CommandRunner } from './command-runner';
 import {
   IMAGE_STEPS,
   KEYFRAME_INTERVAL_SECONDS,
@@ -87,7 +87,7 @@ function scriptedRunner({
   invocations: Invocation[];
   answer?: (invocation: Invocation) => Answer;
 }): CommandRunner {
-  return async ({ program, args }): Promise<CommandResult> => {
+  return async ({ program, args }): Promise<CommandOutcome> => {
     const invocation = { program, args };
     invocations.push(invocation);
     const { status = SUCCESS_STATUS, output = '', errorOutput = '', files = [], missing = false, bytes = null } = answer(invocation);
@@ -96,7 +96,7 @@ function scriptedRunner({
     if (target !== undefined && isAbsolute(target)) {
       await Promise.all(files.map((name) => writeFile(join(dirname(target), name), bytes === null ? name : Buffer.alloc(bytes))));
     }
-    return { status, output, errorOutput };
+    return { kind: CommandOutcomeKind.Completed, status, output, errorOutput };
   };
 }
 
