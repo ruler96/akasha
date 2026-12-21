@@ -233,8 +233,9 @@ export function createMediaService({
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
+    const isNextBatch = state.pageBatch !== null && state.pageBatch.nextPage === body.fromPage;
     const isStartable =
-      (state.status === PreparationStatus.Idle || state.status === PreparationStatus.Done) &&
+      (state.status === PreparationStatus.Idle || (state.status === PreparationStatus.Done && isNextBatch)) &&
       !state.isUploading &&
       body.size === state.receivedBytes;
     if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
