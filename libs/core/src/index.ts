@@ -21,6 +21,8 @@ export * from './import-statements';
 export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, type IntakeAssessment } from './intake-floor';
 export * from './jev';
 export * from './jev-enums';
+export * from './jev-verifier';
+export * from './provider-failure';
 export { JEV_TEXTS, type JevTexts } from './jev-texts';
 export * from './media-extraction';
 export * from './media-job-statements';

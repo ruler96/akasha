@@ -21,26 +21,30 @@ describe('ProviderFailureKind', () => {
 });
 
 describe('dispositionOf for verification', () => {
-  it('fails configuration permanently and stores the source unverified for every runtime failure', () => {
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.NotConfigured })).toBe(
-      FailureDisposition.Permanent,
-    );
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Unauthorized })).toBe(
-      FailureDisposition.Permanent,
-    );
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Rejected })).toBe(FailureDisposition.Degrade);
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Malformed })).toBe(
-      FailureDisposition.Degrade,
-    );
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.Oversized })).toBe(
-      FailureDisposition.Degrade,
-    );
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.RateLimited })).toBe(
-      FailureDisposition.Degrade,
-    );
-    expect(dispositionOf({ consumer: ProviderConsumer.Verification, kind: ProviderFailureKind.BudgetExhausted })).toBe(
-      FailureDisposition.Degrade,
-    );
+  const verification = (kind: ProviderFailureKind) => dispositionOf({ consumer: ProviderConsumer.Verification, kind });
+
+  it('fails configuration permanently', () => {
+    expect(verification(ProviderFailureKind.NotConfigured)).toBe(FailureDisposition.Permanent);
+    expect(verification(ProviderFailureKind.Unauthorized)).toBe(FailureDisposition.Permanent);
+  });
+
+  it('retries transient kinds and malformed output until the attempts run out', () => {
+    expect(verification(ProviderFailureKind.RateLimited)).toBe(FailureDisposition.Retry);
+    expect(verification(ProviderFailureKind.ProviderDown)).toBe(FailureDisposition.Retry);
+    expect(verification(ProviderFailureKind.Timeout)).toBe(FailureDisposition.Retry);
+    expect(verification(ProviderFailureKind.Network)).toBe(FailureDisposition.Retry);
+    expect(verification(ProviderFailureKind.Malformed)).toBe(FailureDisposition.Retry);
+  });
+
+  it('waits for the spend cap and the daily quota instead of skipping verification', () => {
+    expect(verification(ProviderFailureKind.BudgetExhausted)).toBe(FailureDisposition.Defer);
+    expect(verification(ProviderFailureKind.QuotaExhausted)).toBe(FailureDisposition.Defer);
+  });
+
+  it('stores the source unverified for a rejected, oversized or truncated answer', () => {
+    expect(verification(ProviderFailureKind.Rejected)).toBe(FailureDisposition.Degrade);
+    expect(verification(ProviderFailureKind.Oversized)).toBe(FailureDisposition.Degrade);
+    expect(verification(ProviderFailureKind.Truncated)).toBe(FailureDisposition.Degrade);
   });
 });
 

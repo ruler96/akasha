@@ -2,6 +2,7 @@ import {
   auditStatement,
   AuditedTable,
   boxSlugSchema,
+  decisionOf,
   Divergence,
   recentVerificationsStatement,
   Tool,
@@ -10,7 +11,6 @@ import {
   verifiedSourceStatements,
   verifierDivergences,
   verificationRateLimitMessage,
-  verifyWithJev,
   VERIFY_SOURCES_MAX_COUNT,
   VERIFY_SOURCES_RATE_LIMIT,
   VERIFY_SOURCES_RATE_WINDOW_MS,
@@ -49,7 +49,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
-    const decision = await verifyWithJev({ text: source.text, key: context.typesafeKey, language: context.jevLanguage });
+    const decision = decisionOf({ verdict: await context.jevVerifier.verify({ text: source.text, language: context.jevLanguage }) });
     if (decision === null) return { isVerified: false, isInjection: false };
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
     const flags = verifierDivergences({ decision, domain: source.domain, sensitivity: source.sensitivity });
