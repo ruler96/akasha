@@ -37,13 +37,13 @@ import {
   NO_PAGE_COUNT_REASON,
   NO_PAGES_RENDERED_REASON,
   PDF_FIRST_PAGE,
-  PDF_MAX_PAGES,
+  PDF_BATCH_PAGES,
+  PDF_RENDERED_PAGE_NUMBER_PATTERN,
   PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
   PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
   PDF_PAGE_BREAK,
-  PDF_SCANNED_BATCH_PAGES,
   PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_SINGLE_FILE_FLAG,
   PDF_TEXT_STDOUT,
@@ -273,7 +273,8 @@ async function pdfPageCountOf({ run, input }: { run: CommandRunner; input: Prepa
 
 async function pdfPages({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   const pageCount = await pdfPageCountOf({ run, input });
-  const lastPage = Math.min(pageCount, PDF_MAX_PAGES);
+  const firstPage = input.fromPage;
+  const lastPage = Math.min(pageCount, firstPage + PDF_BATCH_PAGES - 1);
   const renderFailure = await invoke({
     run,
     tool: MediaTool.Pdftoppm,
@@ -283,7 +284,7 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
       '-r',
       String(PDF_RENDER_DPI),
       '-f',
-      String(PDF_FIRST_PAGE),
+      String(firstPage),
       '-l',
       String(lastPage),
       input.inputPath,
@@ -294,11 +295,22 @@ async function pdfPages({ run, input }: { run: CommandRunner; input: Preparation
     (error: unknown) => error,
   );
   const renderedPages = await outputsOf({ directory: input.directory, prefix: PDF_PAGE_NAME_PREFIX, mime: MediaMime.Png });
-  const pages = renderFailure === null ? renderedPages : renderedPages.slice(0, -1);
+  const batchPages = renderedPages.filter(({ path }) => {
+    const pageNumber = renderedPageNumberOf({ path, label: input.label });
+    return pageNumber >= firstPage && pageNumber <= lastPage;
+  });
+  const pages = renderFailure === null ? batchPages : batchPages.slice(0, -1);
   if (pages.length === 0 && renderFailure !== null) throw renderFailure;
   if (pages.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  return { renditions: pages, note: renderNoteOfPages({ pageCount }), pageBatch: null };
+  const nextPage = firstPage + pages.length;
+  return { renditions: pages, note: null, pageBatch: { nextPage: nextPage > pageCount ? null : nextPage, pageTotal: pageCount } };
+}
+
+function renderedPageNumberOf({ path, label }: { path: string; label: string }): number {
+  const match = PDF_RENDERED_PAGE_NUMBER_PATTERN.exec(path);
+  if (match === null) throw new MediaToolFailedError({ tool: MediaTool.Pdftoppm, label, reason: NO_PAGES_RENDERED_REASON });
+  return Number(match[1]);
 }
 
 async function pdfPageTextsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string[]> {
@@ -362,7 +374,7 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
     input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionOf({ text: pageTexts.join(''), directory: input.directory }) : [];
   const scannedPageNumbers = scannedPageNumbersOf({ pageTexts });
   const batchPages = scannedPageNumbers.filter((pageNumber) => pageNumber >= input.fromPage);
-  const renderedPages = batchPages.slice(0, PDF_SCANNED_BATCH_PAGES);
+  const renderedPages = batchPages.slice(0, PDF_BATCH_PAGES);
   const scannedRenditions = await renderedPages.reduce<Promise<PreparedRendition[]>>(
     async (previous, pageNumber) => [...(await previous), await scannedPageRenditionOf({ run, input, pageNumber })],
     Promise.resolve([]),
@@ -370,7 +382,7 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
   const renditions = [...textRenditions, ...scannedRenditions];
   if (renditions.length === 0)
     throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: NO_PAGES_RENDERED_REASON });
-  const [pageAfterBatch] = batchPages.slice(PDF_SCANNED_BATCH_PAGES);
+  const [pageAfterBatch] = batchPages.slice(PDF_BATCH_PAGES);
   const nextPage = pageAfterBatch === undefined ? null : pageAfterBatch;
   return { renditions, note: null, pageBatch: { nextPage, pageTotal: scannedPageNumbers.length } };
 }
@@ -378,11 +390,6 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
 async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   if (!input.extractText) return pdfPages({ run, input });
   return pdfTextLayerRenditions({ run, input });
-}
-
-export function renderNoteOfPages({ pageCount }: { pageCount: number | null }): string | null {
-  if (pageCount === null || pageCount <= PDF_MAX_PAGES) return null;
-  return `rendered ${PDF_MAX_PAGES} of ${pageCount} pages`;
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
