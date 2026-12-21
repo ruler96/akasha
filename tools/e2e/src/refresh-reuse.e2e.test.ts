@@ -7,7 +7,7 @@ import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { connect, presentRefreshToken, refresh, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const INVALID_GRANT = 'invalid_grant';
 const STATUS_BAD_REQUEST = 400;
@@ -20,7 +20,7 @@ let owner: Connection;
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  server = await startServer({ directory });
+  server = await startServer({ directory, ai: AiMode.Local });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({
     page: browser.page,
