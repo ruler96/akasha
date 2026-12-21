@@ -348,6 +348,24 @@ describe('owner deletion stores', () => {
     expect(destroyed).toEqual([`owner-one:${SHA256}`, `owner-one:${SHA256_STAGED}`]);
   });
 
+  it('waits for every preparation to be destroyed before it reports one that failed, so no container outlives the deletion', async () => {
+    const settled: string[] = [];
+    const namespace = {
+      idFromName: (name: string) => name,
+      get: (name: string) => ({
+        destroyInstance: async () => {
+          if (name === `owner-one:${SHA256}`) throw new Error('container busy');
+          await new Promise((done) => setTimeout(done, 20));
+          settled.push(name);
+        },
+      }),
+    } as unknown as NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
+    await expect(destroyPreparationsOf({ namespace, ownerId: 'owner-one', sha256s: [SHA256, SHA256_STAGED] })).rejects.toThrow(
+      'container busy',
+    );
+    expect(settled).toEqual([`owner-one:${SHA256_STAGED}`]);
+  });
+
   it('does nothing when the deployment has no preparation container', async () => {
     await expect(destroyPreparationsOf({ namespace: undefined, ownerId: 'owner-one', sha256s: [SHA256] })).resolves.toBeUndefined();
   });
