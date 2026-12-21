@@ -30,7 +30,7 @@ beforeEach(async () => {
     const answer = await fake.fetcher(`http://127.0.0.1${request.url}`, {
       method: request.method,
       headers: request.headers as Record<string, string>,
-      body,
+      body: new Uint8Array(body),
     });
     response.writeHead(answer.status, Object.fromEntries(answer.headers));
     response.end(Buffer.from(await answer.arrayBuffer()));
