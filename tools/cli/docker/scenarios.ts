@@ -1088,8 +1088,6 @@ const REAL_MODEL = 'synthetic-importer';
 const REAL_MOVE_TARGET_BOX = 'home-personal';
 const REAL_LONG_TEXT_BYTES = 300 * 1024;
 const REAL_EXTRACTION_JOB_LINE = new RegExp(`^(${Object.values(MediaJobStatus).join('|')}) `);
-const REAL_EXTRACTION_WAIT_MILLISECONDS = 60_000;
-const REAL_POLL_MILLISECONDS = 1000;
 const REAL_RESTORED = /restored \d+ records/;
 const REAL_TOKEN_REJECTED = 'token was rejected';
 const REAL_UTF8_REFUSED = 'is not UTF-8 text';
@@ -1110,19 +1108,12 @@ function realLine({ reference, body }: { reference: string; body: Record<string,
   };
 }
 
-async function pollUntil({ isDone, deadline }: { isDone: () => boolean; deadline: number }): Promise<boolean> {
-  if (isDone()) return true;
-  if (Date.now() >= deadline) return false;
-  await new Promise((resolveDelay) => setTimeout(resolveDelay, REAL_POLL_MILLISECONDS));
-  return pollUntil({ isDone, deadline });
-}
-
 function extractionJobLinesOf({ stdout }: { stdout: string }): string[] {
   return stdout.split('\n').filter((line) => REAL_EXTRACTION_JOB_LINE.test(line));
 }
 
-function isJobSettled({ line }: { line: string }): boolean {
-  return !line.startsWith(`${MediaJobStatus.Pending} `) || !line.endsWith(`: ${NO_REASON_LABEL}`);
+function isReasonPrinted({ line }: { line: string }): boolean {
+  return !line.endsWith(`: ${NO_REASON_LABEL}`);
 }
 
 function realScenarios(): Scenario[] {
@@ -1302,19 +1293,12 @@ function realScenarios(): Scenario[] {
       name: 'real-extraction-reports-jobs-cleanly',
       group,
       run: async () => {
-        const deadline = Date.now() + REAL_EXTRACTION_WAIT_MILLISECONDS;
-        await pollUntil({
-          isDone: () =>
-            extractionJobLinesOf({ stdout: akasha({ args: ['extraction'], environment: owner() }).stdout }).every((line) =>
-              isJobSettled({ line }),
-            ),
-          deadline,
-        });
         const outcome = akasha({ args: ['extraction'], environment: owner() });
         const jobLines = extractionJobLinesOf({ stdout: outcome.stdout });
         return verdict({
-          condition: outcome.status === 0 && jobLines.length > 0 && jobLines.every((line) => isJobSettled({ line })),
-          detail: 'every extraction job ends terminal, or pending with a printed reason',
+          condition:
+            outcome.status === 0 && outcome.stdout.includes('extraction: pending') && jobLines.every((line) => isReasonPrinted({ line })),
+          detail: 'the counts line is printed and every listed extraction job prints its reason',
           outcome,
         });
       },
