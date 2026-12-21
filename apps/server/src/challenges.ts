@@ -1,5 +1,6 @@
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
+import { d1SqlDatabaseOf } from './d1-sql-database';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
 import { nowInstant } from './time';
@@ -25,11 +26,12 @@ export async function saveChallenge({
   details: ChallengeRecord;
 }): Promise<void> {
   const expiresAt = new Date(Date.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
-  await env.DIRECTORY.batch([
-    env.DIRECTORY.prepare('DELETE FROM challenges WHERE expires_at <= ?').bind(nowInstant()),
-    env.DIRECTORY.prepare(
-      'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).bind(challenge, details.kind, details.binding, details.ownerId, details.displayName, expiresAt),
+  await d1SqlDatabaseOf({ directory: env.DIRECTORY }).transaction([
+    { sql: 'DELETE FROM challenges WHERE expires_at <= ?', params: [nowInstant()] },
+    {
+      sql: 'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+      params: [challenge, details.kind, details.binding, details.ownerId, details.displayName, expiresAt],
+    },
   ]);
 }
 
@@ -45,11 +47,10 @@ export async function consumeChallenge({
   kind: ChallengeKind;
   binding: string;
 }): Promise<ChallengeRecord | null> {
-  const row = await env.DIRECTORY.prepare(
-    'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',
-  )
-    .bind(challenge, nowInstant())
-    .first();
+  const row = await d1SqlDatabaseOf({ directory: env.DIRECTORY }).first<unknown>({
+    sql: 'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',
+    params: [challenge, nowInstant()],
+  });
   if (row === null) return null;
   const parsed = challengeRowSchema.safeParse(row);
   if (!parsed.success) return null;

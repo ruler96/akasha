@@ -5,11 +5,13 @@ import {
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
+  MEDIA_PDF_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
 } from './constants';
 import {
   backoffMillisecondsOf,
   isPreparationNeeded,
+  isTextLayerPdfOf,
   MediaJobStatus,
   mediaJobStatusOf,
   MediaKind,
@@ -49,7 +51,12 @@ describe('mediaJobStatusOf', () => {
   it('marks text and documents over their limit as too large', () => {
     expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
     expect(mediaJobStatusOf({ mime: 'text/plain', size: 20 * 1024 * 1024 })).toBe(MediaJobStatus.Pending);
-    expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+    expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+  });
+
+  it('keeps a PDF over the document limit pending, for its text layer, up to the PDF ceiling', () => {
+    expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(MediaJobStatus.Pending);
+    expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES })).toBe(MediaJobStatus.Pending);
   });
 
   it('keeps media that the server can prepare pending', () => {
@@ -76,10 +83,18 @@ describe('isPreparationNeeded', () => {
     ['image/png', MEDIA_IMAGE_MAX_BYTES, false],
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES, false],
     ['text/plain', MEDIA_TEXT_CEILING_BYTES + 1, false],
-    ['application/pdf', MEDIA_DOCUMENT_MAX_BYTES + 1, false],
+    ['application/pdf', MEDIA_DOCUMENT_MAX_BYTES + 1, true],
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
     expect(isPreparationNeeded({ mime, size })).toBe(expected);
+  });
+});
+
+describe('isTextLayerPdfOf', () => {
+  it('is true for a PDF over the document limit only', () => {
+    expect(isTextLayerPdfOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(true);
+    expect(isTextLayerPdfOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES })).toBe(false);
+    expect(isTextLayerPdfOf({ mime: 'image/png', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(false);
   });
 });
 
@@ -109,5 +124,15 @@ describe('tooLargeReasonOf', () => {
 
   it('answers null when the media is within its limit', () => {
     expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES })).toBeNull();
+  });
+
+  it('answers null for a PDF within the ceiling, because the container reads it and its status is not size-bound', () => {
+    expect(tooLargeReasonOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBeNull();
+  });
+
+  it('names the PDF ceiling of its text layer when a PDF is over it', () => {
+    expect(tooLargeReasonOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES + 1 })).toBe(
+      `PDF of ${MEDIA_PDF_MAX_BYTES + 1} bytes is over the ${MEDIA_PDF_MAX_BYTES} bytes limit for its text layer`,
+    );
   });
 });

@@ -13,6 +13,7 @@ import {
   SecurityCommand,
   UNSUPPORTED_PLATFORM_MESSAGE,
 } from './auth-constants';
+import { completedOf } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
 
 const HEXADECIMAL_ENCODING = 'hex';
@@ -42,10 +43,13 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
   return {
     isAvailable: true,
     async read({ host }) {
-      const { status, output } = await runner({
+      const { status, output } = completedOf({
         program: SECURITY_PROGRAM,
-        args: [...itemArguments({ command: SecurityCommand.FindPassword, host, service }), SECURITY_PRINT_PASSWORD_FLAG],
-        input: null,
+        outcome: await runner({
+          program: SECURITY_PROGRAM,
+          args: [...itemArguments({ command: SecurityCommand.FindPassword, host, service }), SECURITY_PRINT_PASSWORD_FLAG],
+          input: null,
+        }),
       });
       if (status === SECURITY_ITEM_NOT_FOUND_STATUS) return null;
       assertSucceeded({ status, action: 'read' });
@@ -59,14 +63,20 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
         SECURITY_HEXADECIMAL_DATA_FLAG,
         secret,
       ].join(' ');
-      const { status } = await runner({ program: SECURITY_PROGRAM, args: [SECURITY_INTERACTIVE_FLAG], input: `${command}\n` });
+      const { status } = completedOf({
+        program: SECURITY_PROGRAM,
+        outcome: await runner({ program: SECURITY_PROGRAM, args: [SECURITY_INTERACTIVE_FLAG], input: `${command}\n` }),
+      });
       assertSucceeded({ status, action: 'write' });
     },
     async remove({ host }) {
-      const { status } = await runner({
+      const { status } = completedOf({
         program: SECURITY_PROGRAM,
-        args: itemArguments({ command: SecurityCommand.DeletePassword, host, service }),
-        input: null,
+        outcome: await runner({
+          program: SECURITY_PROGRAM,
+          args: itemArguments({ command: SecurityCommand.DeletePassword, host, service }),
+          input: null,
+        }),
       });
       if (status === SECURITY_ITEM_NOT_FOUND_STATUS) return;
       assertSucceeded({ status, action: 'delete' });

@@ -15,7 +15,7 @@ export class TransientPreparationError extends Error {}
 
 export interface MediaPreparationPort {
   upload(input: { instance: PreparationInstance; offset: number; mime: string; bytes: ArrayBuffer }): Promise<{ receivedBytes: number }>;
-  start(input: { instance: PreparationInstance; mime: string; size: number }): Promise<void>;
+  start(input: { instance: PreparationInstance; mime: string; size: number; extractText: boolean }): Promise<void>;
   status(input: { instance: PreparationInstance }): Promise<PreparationStatus | null>;
   tile(input: { instance: PreparationInstance; mime: string; size: number; bandCount: number }): Promise<PreparedRenditionInfo[]>;
   download(input: { instance: PreparationInstance; name: string }): Promise<ArrayBuffer>;

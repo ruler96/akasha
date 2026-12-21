@@ -1,11 +1,4 @@
-import {
-  AgentRole,
-  registerMediaStatement,
-  decideWithJev,
-  visibleBoxesStatement,
-  type BoxRecord,
-  type MediaTextExtractor,
-} from '@akasha/core';
+import { AgentRole, registerMediaStatement, visibleBoxesStatement, type BoxRecord, type MediaTextExtractor } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -18,18 +11,22 @@ import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS 
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
+  nextSourceRetryAt,
   invalidateChunkCache,
   createSourceVectorCache,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   type SourceVectorCache,
   type Embedder,
 } from '@akasha/core';
+import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
+import { mediaVerifierOf } from './media-jev-verifier';
+import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -41,20 +38,20 @@ const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 function nextAlarmWakeOf({
-  embeddedCount,
+  isBackfillFull,
+  retryAtMilliseconds,
   mediaWake,
   nowIso,
 }: {
-  embeddedCount: number | null;
+  isBackfillFull: boolean;
+  retryAtMilliseconds: number | null;
   mediaWake: string | null;
   nowIso: string;
 }): string | null {
-  const isBackfillFull = embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM;
   if (isBackfillFull) return nowIso;
-  const isBackfillFailed = embeddedCount === null;
-  if (!isBackfillFailed) return mediaWake;
-  const retryWake = new Date(Date.parse(nowIso) + SOURCE_BACKFILL_RETRY_MILLISECONDS).toISOString();
+  const retryWake = retryAtMilliseconds === null ? null : new Date(retryAtMilliseconds).toISOString();
   if (mediaWake === null) return retryWake;
+  if (retryWake === null) return mediaWake;
   return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
 }
 
@@ -99,7 +96,9 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
-    await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
+    await createDurableDatabase({ storage: this.ctx.storage }).run(
+      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: nowInstant() }),
+    );
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
@@ -118,10 +117,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
+    const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       extractor,
-      readMedia: readMediaOf({ bucket: this.env.MEDIA, ownerId }),
+      readMedia: readMediaOf({ blobs }),
       verify,
       preparation:
         port === null
@@ -129,8 +129,8 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           : {
               port,
               ownerId,
-              readRange: readMediaRangeOf({ bucket: this.env.MEDIA, ownerId }),
-              writeMedia: writeMediaOf({ bucket: this.env.MEDIA, ownerId }),
+              readRange: readMediaRangeOf({ blobs }),
+              writeMedia: writeMediaOf({ blobs }),
             },
     });
   }
@@ -144,10 +144,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   private jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return async ({ text }) => {
-      if (key === null) return null;
-      return decideWithJev({ text, key, language });
-    };
+    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key }), language });
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
@@ -172,12 +169,23 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     );
   }
 
+  private async retryAtMillisecondsOf({ embeddedCount }: { embeddedCount: number | null }): Promise<number | null> {
+    if (embeddedCount === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   async alarm(): Promise<void> {
     const embeddedCount = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
     const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
     invalidateChunkCache({ cache: this.sourceVectorCache });
-    const wake = nextAlarmWakeOf({ embeddedCount, mediaWake: nextWake, nowIso: new Date().toISOString() });
+    const retryAtMilliseconds = await this.retryAtMillisecondsOf({ embeddedCount });
+    const wake = nextAlarmWakeOf({
+      isBackfillFull: embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
+      retryAtMilliseconds,
+      mediaWake: nextWake,
+      nowIso: new Date().toISOString(),
+    });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
   }
@@ -202,7 +210,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            typesafeKey: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+            jevVerifier: typeSafeJevVerifier({ key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }) }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,

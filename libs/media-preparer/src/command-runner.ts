@@ -1,30 +1,98 @@
 import { spawn } from 'node:child_process';
-import { COMMAND_ERROR_OUTPUT_MAX_BYTES, COMMAND_TIMEOUT_MILLISECONDS } from './constants';
+import {
+  COMMAND_ERROR_OUTPUT_MAX_BYTES,
+  COMMAND_KILL_GRACE_MILLISECONDS,
+  COMMAND_OUTPUT_MAX_BYTES,
+  COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX,
+  COMMAND_TIMED_OUT_REASON,
+  COMMAND_TIMEOUT_MILLISECONDS,
+} from './constants';
 
-export type CommandResult = { status: number; output: string; errorOutput: string };
+export enum CommandSignal {
+  Terminate = 'SIGTERM',
+  Kill = 'SIGKILL',
+}
 
-export type CommandRunner = (invocation: { program: string; args: string[]; input: string | null }) => Promise<CommandResult>;
+export enum CommandOutcomeKind {
+  Completed = 'completed',
+  TimedOut = 'timed-out',
+  Killed = 'killed',
+  OutputTooLarge = 'output-too-large',
+}
+
+export type CommandResult = { kind: CommandOutcomeKind.Completed; status: number; output: string; errorOutput: string };
+
+export type CommandStop =
+  { kind: CommandOutcomeKind.TimedOut } | { kind: CommandOutcomeKind.Killed; signal: string } | { kind: CommandOutcomeKind.OutputTooLarge };
+
+export type CommandOutcome = CommandResult | CommandStop;
+
+export type CommandRunner = (invocation: { program: string; args: string[]; input: string | null }) => Promise<CommandOutcome>;
+
+export function stoppedReasonOf({ outcome }: { outcome: CommandStop }): string {
+  if (outcome.kind === CommandOutcomeKind.TimedOut) return COMMAND_TIMED_OUT_REASON;
+  if (outcome.kind === CommandOutcomeKind.Killed) return `${COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX} ${outcome.signal}`;
+  return `printed more than ${COMMAND_OUTPUT_MAX_BYTES} bytes`;
+}
+
+export function completedOf({ program, outcome }: { program: string; outcome: CommandOutcome }): CommandResult {
+  if (outcome.kind === CommandOutcomeKind.Completed) return outcome;
+  throw new Error(`${program} ${stoppedReasonOf({ outcome })}`);
+}
 
 export function commandRunnerOf({ timeoutMilliseconds }: { timeoutMilliseconds: number }): CommandRunner {
   return ({ program, args, input }) =>
     new Promise((resolve, reject) => {
-      const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'], timeout: timeoutMilliseconds });
+      const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'pipe'] });
       const chunks: Buffer[] = [];
+      let outputBytes = 0;
       let errorTail = Buffer.alloc(0);
-      child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+      let stoppedBy: CommandOutcome | null = null;
+      let killTimer: NodeJS.Timeout | null = null;
+      const stopWith = ({ outcome }: { outcome: CommandStop }) => {
+        if (stoppedBy !== null) return;
+        stoppedBy = outcome;
+        child.kill(CommandSignal.Terminate);
+        killTimer = setTimeout(() => {
+          child.kill(CommandSignal.Kill);
+          child.stdout.destroy();
+          child.stderr.destroy();
+          resolve(outcome);
+        }, COMMAND_KILL_GRACE_MILLISECONDS);
+      };
+      const timeoutTimer = setTimeout(() => stopWith({ outcome: { kind: CommandOutcomeKind.TimedOut } }), timeoutMilliseconds);
+      const clearTimers = () => {
+        clearTimeout(timeoutTimer);
+        if (killTimer !== null) clearTimeout(killTimer);
+      };
+      child.stdout.on('data', (chunk: Buffer) => {
+        outputBytes += chunk.length;
+        if (outputBytes > COMMAND_OUTPUT_MAX_BYTES) return stopWith({ outcome: { kind: CommandOutcomeKind.OutputTooLarge } });
+        chunks.push(chunk);
+      });
       child.stderr.on('data', (chunk: Buffer) => {
         errorTail = Buffer.concat([errorTail, chunk]).subarray(-COMMAND_ERROR_OUTPUT_MAX_BYTES);
       });
-      child.on('error', reject);
+      child.on('error', (error) => {
+        clearTimers();
+        reject(error);
+      });
       child.on('close', (status, signal) => {
-        if (signal !== null) return reject(new Error(`${program} was stopped by ${signal}`));
+        clearTimers();
+        if (stoppedBy !== null) return resolve(stoppedBy);
+        if (signal !== null) return resolve({ kind: CommandOutcomeKind.Killed, signal });
         resolve({
+          kind: CommandOutcomeKind.Completed,
           status: status === null ? 1 : status,
           output: Buffer.concat(chunks).toString('utf8'),
           errorOutput: errorTail.toString('utf8'),
         });
       });
-      child.stdin.on('error', reject);
+      child.stdin.on('error', (error) => {
+        if (stoppedBy !== null) return;
+        clearTimers();
+        reject(error);
+      });
       child.stdin.end(input === null ? undefined : input);
     });
 }

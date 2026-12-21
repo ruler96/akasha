@@ -1,3 +1,4 @@
+import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -103,6 +104,7 @@ async function executeImport({
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
   const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd });
   return runImport({
+    lock: PASS_THROUGH_LOCK,
     session: SESSION,
     fetcher: server.fetcher,
     preparation,
@@ -265,6 +267,7 @@ describe('akasha import --plan', () => {
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
     const report = await runImport({
+      lock: PASS_THROUGH_LOCK,
       session: SESSION,
       fetcher,
       preparation,
@@ -337,6 +340,7 @@ describe('akasha import --plan', () => {
     const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
     const run = async (): Promise<ImportReport> =>
       runImport({
+        lock: PASS_THROUGH_LOCK,
         session: SESSION,
         fetcher: server.fetcher,
         preparation,

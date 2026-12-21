@@ -8,7 +8,10 @@ import { INJECTION_PHRASE, INJECTION_SOURCE_ID } from './seed';
 
 const EXPECTED_TOOLS = [
   'brief',
+  'close_handoff',
   'connection_setup',
+  'handoff',
+  'handoffs',
   'identity_of',
   'list_boxes',
   'neighbors',
@@ -20,6 +23,7 @@ const EXPECTED_TOOLS = [
   'read_sources',
   'relationship_timeline',
   'remember',
+  'resume_handoff',
   'search',
   'set_connection_boxes',
   'status',

@@ -1,4 +1,4 @@
-import { runCommand } from '@akasha/media-preparer';
+import { completedOf, runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
@@ -23,7 +23,8 @@ function announce(line: string): void {
 }
 
 async function openBrowser({ address }: { address: string }): Promise<void> {
-  const { status } = await runCommand({ program: openProgramOfEnvironment({ environment: process.env }), args: [address], input: null });
+  const program = openProgramOfEnvironment({ environment: process.env });
+  const { status } = completedOf({ program, outcome: await runCommand({ program, args: [address], input: null }) });
   if (status !== OPEN_SUCCESS_STATUS) throw new Error('Could not open the browser');
 }
 
@@ -40,7 +41,7 @@ export function openProcessSession(): Promise<OpenedSession> {
 
 export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  return runLogin({ url, keychain, fetcher: fetch, openBrowser, announce });
+  return runLogin({ url, lock, keychain, fetcher: fetch, openBrowser, announce });
 }
 
 export function logoutCommand(): Promise<void> {

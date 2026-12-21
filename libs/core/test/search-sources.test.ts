@@ -17,6 +17,7 @@ import {
   VectorLegStatus,
   hasUnembeddedSources,
   invalidateChunkCache,
+  nextSourceRetryAt,
   staleChunksStatement,
   encodeVector,
   type GrantScope,
@@ -272,7 +273,7 @@ describe('source vectors', () => {
     expect(again).toBe(0);
   });
 
-  it('abandons a backfill whose embedder never answers once its budget is spent', async () => {
+  it('records a source whose embedder never answers once its budget is spent, instead of failing the backfill', async () => {
     vi.useFakeTimers();
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     const neverAnswers: Embedder = { model: 'hanging-test', dimension: 2, embed: () => new Promise<EmbedOutcome>(() => undefined) };
@@ -281,7 +282,7 @@ describe('source vectors', () => {
       () => 'abandoned',
     );
     await vi.advanceTimersByTimeAsync(EMBEDDING_BATCH_BUDGET_MILLISECONDS);
-    expect(await outcome).toBe('abandoned');
+    expect(await outcome).toBe('answered');
     vi.useRealTimers();
   });
 
@@ -343,10 +344,50 @@ describe('source vectors', () => {
           ? { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }
           : { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) },
     };
-    await expect(backfillSourceVectors({ database: database as SqlDatabase, embedder: failsOnBeta })).rejects.toThrow();
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: failsOnBeta });
     const retried: string[][] = [];
     await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls: retried }) });
     expect(retried.flat().some((text) => text.includes('alpha details'))).toBe(false);
+  });
+
+  it('skips a source that keeps failing, so the sources after it still get embedded', async () => {
+    const GOOD_SOURCE_COUNT = 20;
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    await Promise.all(
+      Array.from({ length: GOOD_SOURCE_COUNT }, (_, index) =>
+        seedSource({ sourceId: `source-good-${index}`, title: `good plan ${index}`, text: `good details ${index}` }),
+      ),
+    );
+    const rejectsPoison: Embedder = {
+      model: 'poison-test',
+      dimension: 2,
+      embed: async ({ texts }) =>
+        texts.some((text) => text.includes('poison'))
+          ? { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }
+          : { outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) },
+    };
+    await [1, 2, 3].reduce(async (previous) => {
+      await previous;
+      await backfillSourceVectors({ database: database as SqlDatabase, embedder: rejectsPoison });
+    }, Promise.resolve());
+    const embedded = await database.first<{ count: number }>({
+      sql: "SELECT COUNT(DISTINCT source_id) AS count FROM source_chunks WHERE source_id LIKE 'source-good-%'",
+      params: [],
+    });
+    expect(embedded).toEqual({ count: GOOD_SOURCE_COUNT });
+  });
+
+  it('does not count a source waiting out its backoff as work, and reports when it is due', async () => {
+    await seedSource({ sourceId: 'source-a-poison', title: 'poison plan', text: 'poison details' });
+    const rejectsEverything: Embedder = {
+      model: 'backoff-test',
+      dimension: 2,
+      embed: async () => ({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.ProviderDown }),
+    };
+    await backfillSourceVectors({ database: database as SqlDatabase, embedder: rejectsEverything });
+    expect(await hasUnembeddedSources({ database: database as SqlDatabase })).toBe(false);
+    const dueAt = await nextSourceRetryAt({ database: database as SqlDatabase });
+    expect(dueAt).toBeGreaterThan(Date.now());
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {

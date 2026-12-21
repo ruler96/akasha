@@ -1,0 +1,46 @@
+import { ZodError } from 'zod';
+import {
+  HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE,
+  HTTP_REQUEST_TIMEOUT_STATUS_CODE,
+  HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
+  JEV_KEY_REJECTED_STATUS_CODES,
+  SERVER_ERROR_STATUS_MINIMUM,
+} from './constants';
+import type { JevDecision } from './jev';
+import type { JevLanguage } from './jev-enums';
+import { ProviderFailureKind } from './provider-failure';
+import { TypeSafeStatusError } from './typesafe';
+
+export enum JevVerdictStatus {
+  Decided = 'Decided',
+  Failed = 'Failed',
+}
+
+export type JevVerdict =
+  | { status: JevVerdictStatus.Decided; decision: JevDecision }
+  | { status: JevVerdictStatus.Failed; failureKind: ProviderFailureKind; detail: string | null };
+
+export type JevVerifier = {
+  verify: ({ text, language }: { text: string; language: JevLanguage }) => Promise<JevVerdict>;
+};
+
+export function decisionOf({ verdict }: { verdict: JevVerdict }): JevDecision | null {
+  if (verdict.status === JevVerdictStatus.Decided) return verdict.decision;
+  return null;
+}
+
+export function failureKindOfStatus({ status }: { status: number }): ProviderFailureKind {
+  if (status === HTTP_REQUEST_TIMEOUT_STATUS_CODE) return ProviderFailureKind.Timeout;
+  if (status === HTTP_TOO_MANY_REQUESTS_STATUS_CODE) return ProviderFailureKind.RateLimited;
+  if (status === HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE) return ProviderFailureKind.Oversized;
+  if (JEV_KEY_REJECTED_STATUS_CODES.includes(status)) return ProviderFailureKind.Unauthorized;
+  if (status >= SERVER_ERROR_STATUS_MINIMUM) return ProviderFailureKind.ProviderDown;
+  return ProviderFailureKind.Rejected;
+}
+
+export function failureKindOfError({ error }: { error: unknown }): ProviderFailureKind {
+  if (error instanceof TypeSafeStatusError) return failureKindOfStatus({ status: error.status });
+  if (error instanceof ZodError || error instanceof SyntaxError) return ProviderFailureKind.Malformed;
+  if (error instanceof TypeError || error instanceof DOMException) return ProviderFailureKind.Network;
+  return ProviderFailureKind.Rejected;
+}

@@ -63,7 +63,29 @@ async function stopGroup({ child }: { child: ChildProcess }): Promise<void> {
     .catch(() => signalGroup({ child, signal: FORCE_SIGNAL }));
 }
 
-export async function startServer({ directory }: { directory: string }): Promise<RunningServer> {
+export function directoryRowsOf<Row>({ directory, sql }: { directory: string; sql: string }): Row[] {
+  const output = execFileSync(
+    PACKAGE_RUNNER,
+    ['exec', 'wrangler', 'd1', 'execute', DATABASE_BINDING, '--local', '--json', '--command', sql, '--persist-to', directory],
+    {
+      cwd: SERVER_DIRECTORY,
+      env: wranglerEnvironment({ directory }),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
+  const [statement] = JSON.parse(output) as { results: Row[] }[];
+  if (statement === undefined) throw new Error(`No result for: ${sql}`);
+  return statement.results;
+}
+
+export async function startServer({
+  directory,
+  variables = {},
+}: {
+  directory: string;
+  variables?: Record<string, string>;
+}): Promise<RunningServer> {
   if (await isAnswering()) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
   const logPath = join(directory, SERVER_LOG_FILE);
   const log = openSync(logPath, 'a');
@@ -82,6 +104,7 @@ export async function startServer({ directory }: { directory: string }): Promise
       directory,
       '--var',
       `PUBLIC_ORIGIN:${SERVER_ORIGIN}`,
+      ...Object.entries(variables).flatMap(([name, value]) => ['--var', `${name}:${value}`]),
     ],
     { cwd: SERVER_DIRECTORY, env: wranglerEnvironment({ directory }), detached: true, stdio: ['ignore', log, log] },
   );

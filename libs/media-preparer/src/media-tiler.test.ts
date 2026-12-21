@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CommandResult, CommandRunner } from './command-runner';
+import { CommandOutcomeKind } from './command-runner';
+import type { CommandOutcome, CommandRunner } from './command-runner';
 import { MediaMime } from './constants';
 import { createMediaTiler, tileBandsOf } from './media-preparer';
 
@@ -9,9 +10,9 @@ const BAND_COUNT = 3;
 
 function recordingRunner({ identifyOutput }: { identifyOutput: string }): { run: CommandRunner; invocations: string[][] } {
   const invocations: string[][] = [];
-  const run: CommandRunner = async ({ args }): Promise<CommandResult> => {
+  const run: CommandRunner = async ({ args }): Promise<CommandOutcome> => {
     invocations.push(args);
-    return { status: 0, output: identifyOutput, errorOutput: '' };
+    return { kind: CommandOutcomeKind.Completed, status: 0, output: identifyOutput, errorOutput: '' };
   };
   return { run, invocations };
 }

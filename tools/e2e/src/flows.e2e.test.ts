@@ -107,7 +107,9 @@ describe('the box question of a fresh connection', () => {
     const setup = await setupOf({ connection: owner });
     expect(setup.state).toBe(ConnectionBoxState.Unanswered);
     expect(setup.selection).toBeNull();
-    await selectBoxes({ connection: owner, mode: ConnectionBoxMode.All });
+    const requested = await selectBoxes({ connection: owner, mode: ConnectionBoxMode.All });
+    expect(requested.state).toBe('approval_required');
+    await approveInBrowser({ page: browser.page, approvalAddress: requested.approval_url });
     const answered = await callTool({ token: owner.accessToken, name: Tool.ListBoxes, args: {} });
     expect(answered.texts).toHaveLength(1);
     expect((await setupOf({ connection: owner })).state).toBe(ConnectionBoxState.All);
