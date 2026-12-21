@@ -20,7 +20,17 @@ const STOP_SIGNAL = 'SIGTERM';
 const FORCE_SIGNAL = 'SIGKILL';
 const SERVER_ENVIRONMENT = { WRANGLER_SEND_METRICS: 'false', CI: 'true', NO_COLOR: '1', WRANGLER_HIDE_BANNER: 'true' };
 
-export type RunningServer = { stop: () => Promise<void> };
+export enum AiMode {
+  Local = 'local',
+  Remote = 'remote',
+}
+
+export type RunningServer = { stop: () => Promise<void>; logPath: string };
+
+function localFlagOf({ ai }: { ai: AiMode }): string[] {
+  if (ai === AiMode.Remote) return [];
+  return ['--local'];
+}
 
 function wranglerEnvironment({ directory }: { directory: string }): NodeJS.ProcessEnv {
   return { ...process.env, ...SERVER_ENVIRONMENT, WRANGLER_LOG_PATH: join(directory, LOG_DIRECTORY) };
@@ -82,9 +92,11 @@ export function directoryRowsOf<Row>({ directory, sql }: { directory: string; sq
 export async function startServer({
   directory,
   variables = {},
+  ai,
 }: {
   directory: string;
   variables?: Record<string, string>;
+  ai: AiMode;
 }): Promise<RunningServer> {
   if (await isAnswering()) throw new Error(`Port ${SERVER_PORT} already has a server; stop it or free the port`);
   const logPath = join(directory, SERVER_LOG_FILE);
@@ -95,7 +107,7 @@ export async function startServer({
       'exec',
       'wrangler',
       'dev',
-      '--local',
+      ...localFlagOf({ ai }),
       '--port',
       String(SERVER_PORT),
       '--inspector-port',
@@ -108,7 +120,7 @@ export async function startServer({
     ],
     { cwd: SERVER_DIRECTORY, env: wranglerEnvironment({ directory }), detached: true, stdio: ['ignore', log, log] },
   );
-  const server: RunningServer = { stop: () => stopGroup({ child }) };
+  const server: RunningServer = { stop: () => stopGroup({ child }), logPath };
   try {
     await vi.waitFor(
       async () => {

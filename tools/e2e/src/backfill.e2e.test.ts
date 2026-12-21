@@ -1,15 +1,23 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, Domain, MediaType, SOURCE_BACKFILL_SOURCES_PER_ALARM, Sensitivity, Tool, VectorLegStatus } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  MediaType,
+  QUESTION_MAX_LENGTH,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  Sensitivity,
+  Tool,
+  VectorLegStatus,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, POLL_INTERVAL_MILLISECONDS } from './constants';
 import { createInvite } from './invite';
-import { QUESTION_MAX_LENGTH } from '../../../apps/server/src/constants';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
 const BACKFILL_SOURCE_COUNT = SOURCE_BACKFILL_SOURCES_PER_ALARM + 2;
 const BACKFILL_TIMEOUT_MILLISECONDS = 180 * 1000;
@@ -37,6 +45,8 @@ const POLL_QUESTION = 'Quais fontes estao guardadas?';
 type Remembered = { sourceId: string };
 type SearchResult = { vectorLeg: VectorLegStatus; sources: { sourceId: string }[] };
 
+const REMOTE_BINDING_ERROR = 'needs to be run remotely';
+
 let directory: string;
 let server: RunningServer;
 let browser: SignedInBrowser;
@@ -47,7 +57,7 @@ beforeAll(async () => {
   if (!CLOUDFLARE_CREDENTIALS_PRESENT) return;
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  server = await startServer({ directory });
+  server = await startServer({ directory, ai: AiMode.Remote });
   browser = await openBrowser();
   await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e backfill owner' }) });
   owner = await connect({ page: browser.page, role: AgentRole.Owner });
@@ -103,6 +113,7 @@ describe.skipIf(!CLOUDFLARE_CREDENTIALS_PRESENT)('embedding backfill over severa
         },
         { timeout: BACKFILL_TIMEOUT_MILLISECONDS, interval: BACKFILL_POLL_INTERVAL_MILLISECONDS },
       );
+      expect(await readFile(server.logPath, 'utf8')).not.toContain(REMOTE_BINDING_ERROR);
       const topHits = await TOPICS.reduce<Promise<string[]>>(async (previous, topic) => {
         const hits = await previous;
         const answer = await searchOf({ question: topic });
