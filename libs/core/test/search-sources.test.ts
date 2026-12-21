@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
+  EMBEDDING_BACKFILL_BUDGET_MS,
   intakeStatements,
   MediaType,
   SearchKind,
@@ -263,6 +264,19 @@ describe('source vectors', () => {
     expect(calls.flat().some((text) => text.includes('alpha details'))).toBe(true);
     const again = await backfillSourceVectors({ database: database as SqlDatabase, embedder: keywordEmbedder({ calls }) });
     expect(again).toBe(0);
+  });
+
+  it('abandons a backfill whose embedder never answers once its budget is spent', async () => {
+    vi.useFakeTimers();
+    await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
+    const neverAnswers: Embedder = { model: 'hanging-test', embed: () => new Promise<number[][]>(() => undefined) };
+    const outcome = backfillSourceVectors({ database: database as SqlDatabase, embedder: neverAnswers }).then(
+      () => 'answered',
+      () => 'abandoned',
+    );
+    await vi.advanceTimersByTimeAsync(EMBEDDING_BACKFILL_BUDGET_MS);
+    expect(await outcome).toBe('abandoned');
+    vi.useRealTimers();
   });
 
   it('ranks the sources the scope can see by similarity to the query', async () => {
