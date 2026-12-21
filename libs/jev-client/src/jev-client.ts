@@ -11,6 +11,8 @@ import {
   JevResponseOversizedError,
   NO_CONTENT_TYPE_LABEL,
   parseJevResponse,
+  RETRY_AFTER_HEADER,
+  retryAfterMillisecondsOf,
   type PaidCallBudget,
   readBoundedText,
   sanitizeTextOf,
@@ -56,7 +58,12 @@ export async function runJev({ body, key, transport }: { body: JevBody; key: str
   const bounded = await boundedTextOf({ response });
   const text = bounded.status === BoundedBodyStatus.Complete ? bounded.text : '';
   if (!response.ok) {
-    throw typeSafeStatusErrorOf({ status: response.status, json: text, contentType: contentTypeOf({ response }) });
+    throw typeSafeStatusErrorOf({
+      status: response.status,
+      json: text,
+      contentType: contentTypeOf({ response }),
+      retryAfterMilliseconds: retryAfterMillisecondsOf({ header: response.headers.get(RETRY_AFTER_HEADER) }),
+    });
   }
   if (bounded.status === BoundedBodyStatus.Oversized) throw new JevResponseOversizedError();
   return parseJevResponse({ json: bounded.text, durationMs: performance.now() - startedAt });

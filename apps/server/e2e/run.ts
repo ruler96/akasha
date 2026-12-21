@@ -5,9 +5,9 @@ import { mkdtemp, open, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { freePortsOf } from '@akasha/free-port';
 import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
-import { freePortsOf } from './free-port';
 
 const execute = promisify(execFile);
 
@@ -22,6 +22,8 @@ const TEXT_LAYER_FIXTURE = 'text-layer.pdf';
 const MIXED_FIXTURE = 'mixed.pdf';
 const TEXT_LAYER_MIN_PARTS = 50;
 const MIXED_SCANNED_PAGE_COUNT = 4;
+const BATCHED_FIXTURE = 'batched.pdf';
+const BATCHED_SCANNED_PAGE_COUNT = 105;
 const PNG_MIME = 'image/png';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
@@ -48,9 +50,16 @@ const EVENT_DATA_PREFIX = 'data:';
 
 type ManifestEntry = { file: string; mime: string; size: number };
 
-type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
+type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
-type Fixture = { sourceType: MediaType; file: string | null; mime: string; size: number; sha256: string | null };
+type Fixture = {
+  sourceType: MediaType;
+  file: string | null;
+  mime: string;
+  size: number;
+  sha256: string | null;
+  lastPartTerm?: string;
+};
 
 type MediaFixture = Fixture & { file: string; sha256: string };
 
@@ -67,6 +76,7 @@ type FileReport = {
   searchVerified: boolean;
   parts: number;
   partSearchVerified: boolean;
+  lastPartSearchVerified: boolean | null;
   renditionMimes: Record<string, number>;
   jobReasons: Record<string, string>;
   workerPeakMebibytes: number;
@@ -82,6 +92,7 @@ const FIXTURE_FILES = [
   'audio-40min.wav',
   TEXT_LAYER_FIXTURE,
   MIXED_FIXTURE,
+  BATCHED_FIXTURE,
 ];
 
 function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
@@ -406,6 +417,28 @@ async function searchFindsAny({ toolbox, sourceIds }: { toolbox: Toolbox; source
   return outcome.sources.some((source) => sourceIds.includes(source.sourceId));
 }
 
+async function lastPartSearchVerifiedOf({
+  toolbox,
+  ownerId,
+  sourceId,
+  term,
+}: {
+  toolbox: Toolbox;
+  ownerId: string;
+  sourceId: string;
+  term: string | undefined;
+}): Promise<boolean | null> {
+  if (term === undefined) return null;
+  const [lastPart] = await queryRows({
+    ownerId,
+    sql: 'SELECT id FROM sources WHERE part_of_source_id = ? ORDER BY part_index DESC LIMIT 1',
+    params: [sourceId],
+  });
+  if (lastPart === undefined) return false;
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [term], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => source.sourceId === String(lastPart.id));
+}
+
 async function jobReasonsOf({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, string>> {
   const rows = await queryRows({
     ownerId,
@@ -499,6 +532,7 @@ async function processFixture({
     searchVerified: await searchFinds({ toolbox, sourceId }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
+    lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
     renditionMimes: await renditionMimesOf({ ownerId: toolbox.ownerId, sha256: fixture.sha256 }),
     jobReasons: await jobReasonsOf({ ownerId: toolbox.ownerId, sourceId }),
     workerPeakMebibytes,
@@ -602,6 +636,10 @@ async function main(): Promise<void> {
     const isMixedScannedPagesKept =
       mixed !== undefined && mixed.renditionMimes[PNG_MIME] === MIXED_SCANNED_PAGE_COUNT && mixed.searchVerified;
     if (mixed !== undefined && !isMixedScannedPagesKept) throw new Error(`${MIXED_FIXTURE} lost its scanned pages from search`);
+    const batched = reports.find((report) => report.file === BATCHED_FIXTURE);
+    const isBatchedScannedPagesKept =
+      batched !== undefined && batched.renditionMimes[PNG_MIME] === BATCHED_SCANNED_PAGE_COUNT && batched.searchVerified;
+    if (batched !== undefined && !isBatchedScannedPagesKept) throw new Error(`${BATCHED_FIXTURE} lost its batched pages`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });

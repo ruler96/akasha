@@ -12,6 +12,7 @@ import {
 import {
   backoffMillisecondsOf,
   isPreparationNeeded,
+  isSplitJobOf,
   isTextLayerPdfOf,
   MediaJobStatus,
   mediaJobStatusOf,
@@ -99,6 +100,16 @@ describe('isTextLayerPdfOf', () => {
   });
 });
 
+describe('oversized CSV', () => {
+  it('keeps an oversized CSV pending and not too large, so its job splits it into parts', () => {
+    const oversizedCsv = { mime: 'text/csv', size: MEDIA_DOCUMENT_MAX_BYTES + 1 };
+    expect(mediaJobStatusOf(oversizedCsv)).toBe(MediaJobStatus.Pending);
+    expect(tooLargeReasonOf(oversizedCsv)).toBeNull();
+    expect(isSplitJobOf(oversizedCsv)).toBe(true);
+  });
+
+  it('keeps a CSV within the document limit on the whole-file path', () => {
+    expect(isSplitJobOf({ mime: 'text/csv', size: MEDIA_DOCUMENT_MAX_BYTES })).toBe(false);
 const TEXT_OVER_THIRTY_TWO_MIB_BYTES = 33 * 1024 * 1024;
 
 describe('large text', () => {

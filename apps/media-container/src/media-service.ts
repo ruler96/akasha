@@ -4,7 +4,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http
 import { basename, join } from 'node:path';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
+import { PDF_FIRST_PAGE, type MediaPreparation, type MediaTiler, type PageBatch, type PreparationInput } from '@akasha/media-preparer';
 import {
   BASE_URL,
   FILE_MODE,
@@ -38,7 +38,7 @@ function uploadLimitOf({ remainingBytes }: { remainingBytes: number }): Transfor
 
 type Rendition = { name: string; mime: string; size: number; path: string };
 
-type StartRequest = { mime: string; size: number; extractText: boolean };
+type StartRequest = { mime: string; size: number; extractText: boolean; fromPage: number };
 
 type TilesRequest = { mime: string; size: number; bandCount: number };
 
@@ -59,6 +59,7 @@ type ServiceState = {
   generation: number;
   renditions: Rendition[];
   note: string | null;
+  pageBatch: PageBatch | null;
   work: ActiveWork | null;
 };
 
@@ -93,8 +94,8 @@ function isSizedRequest(value: unknown): value is { mime: string; size: number }
 
 function isStartRequest(value: unknown): value is StartRequest {
   if (!isSizedRequest(value)) return false;
-  const { extractText } = value as Record<string, unknown>;
-  return typeof extractText === 'boolean';
+  const { extractText, fromPage } = value as Record<string, unknown>;
+  return typeof extractText === 'boolean' && typeof fromPage === 'number' && Number.isInteger(fromPage) && fromPage >= PDF_FIRST_PAGE;
 }
 
 function isTilesRequest(value: unknown): value is TilesRequest {
@@ -128,6 +129,7 @@ export function createMediaService({
     generation: 0,
     renditions: [],
     note: null,
+    pageBatch: null,
     work: null,
   };
 
@@ -159,17 +161,19 @@ export function createMediaService({
     mime,
     size,
     extractText,
+    fromPage,
     generation,
     signal,
   }: StartRequest & { generation: number; signal: AbortSignal }): Promise<void> {
     try {
       await mkdir(renditionsDirectory, { recursive: true });
-      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText, signal };
-      const { renditions: produced, note } = await preparer(input);
+      const input = { inputPath, mime, size, label: INPUT_LABEL, directory: renditionsDirectory, extractText, fromPage, signal };
+      const { renditions: produced, note, pageBatch } = await preparer(input);
       const renditions = await renditionsOf({ produced });
       if (generation !== state.generation) return;
       state.renditions = renditions;
       state.note = note;
+      state.pageBatch = pageBatch;
       state.status = PreparationStatus.Done;
     } catch (error) {
       if (generation !== state.generation) return;
@@ -229,7 +233,11 @@ export function createMediaService({
   async function start({ request, response }: { request: IncomingMessage; response: ServerResponse }) {
     const body = await readJson({ request, maxBytes: START_BODY_MAX_BYTES }).catch(() => null);
     if (!isStartRequest(body)) return sendStatus({ response, status: HttpStatus.BadRequest });
-    const isStartable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
+    const isNextBatch = state.pageBatch !== null && state.pageBatch.nextPage === body.fromPage;
+    const isStartable =
+      (state.status === PreparationStatus.Idle || (state.status === PreparationStatus.Done && isNextBatch)) &&
+      !state.isUploading &&
+      body.size === state.receivedBytes;
     if (!isStartable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
     const controller = new AbortController();
@@ -240,6 +248,7 @@ export function createMediaService({
           mime: body.mime,
           size: body.size,
           extractText: body.extractText,
+          fromPage: body.fromPage,
           generation: state.generation,
           signal: controller.signal,
         }),
@@ -250,7 +259,11 @@ export function createMediaService({
 
   function reportStatus(response: ServerResponse): void {
     const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
-    sendJson({ response, status: HttpStatus.Ok, body: { status: state.status, reason: state.reason, note: state.note, renditions } });
+    sendJson({
+      response,
+      status: HttpStatus.Ok,
+      body: { status: state.status, reason: state.reason, note: state.note, pageBatch: state.pageBatch, renditions },
+    });
   }
 
   function sendRendition({ response, name }: { response: ServerResponse; name: string }): void {
@@ -280,6 +293,7 @@ export function createMediaService({
     state.receivedBytes = 0;
     state.renditions = [];
     state.note = null;
+    state.pageBatch = null;
     sendStatus({ response, status: HttpStatus.Ok });
   }
 
