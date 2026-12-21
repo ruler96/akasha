@@ -1,4 +1,10 @@
 export const IMAGE_TAG = 'akasha-media-container:tool-limits';
+export const UPLOAD_CONTAINER_NAME = 'akasha-tool-limits-upload';
+export const UPLOAD_HOST_PORT = 18181;
+export const CONTAINER_PORT = 8080;
+export const STATUS_POLL_MILLISECONDS = 500;
+export const STATUS_POLL_ATTEMPTS = 120;
+export const UPLOAD_MIME = 'video/mp4';
 export const PROBE_BUNDLE_NAME = 'tool-limits-probe.mjs';
 export const FIXTURE_DIRECTORY_IN_CONTAINER = '/fixtures';
 export const PROBE_BUNDLE_PATH_IN_CONTAINER = '/app/probe.mjs';
@@ -29,6 +35,10 @@ export const OUTPUT_CAP_REASON = 'printed more than 16777216 bytes';
 export const CORRUPT_VIDEO_TIMES_FRACTION = 0.4;
 export const CORRUPT_VIDEO_BYTES = 64 * 1024;
 export const CORRUPT_FILL_BYTE = 0x7e;
+
+export enum UploadOutcome {
+  Refused = 413,
+}
 
 export enum FixtureName {
   Video = 'video.mp4',

@@ -1,7 +1,8 @@
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, truncate } from 'node:fs/promises';
 import type { IncomingMessage, RequestListener, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
+import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { MediaMime, type MediaPreparer, type MediaTiler, type PreparationInput } from '@akasha/media-preparer';
 import {
@@ -18,8 +19,22 @@ import {
   RENDITION_ROUTE_PREFIX,
   Route,
   START_BODY_MAX_BYTES,
+  UPLOAD_MAX_BYTES,
   TILES_MAX_BAND_COUNT,
 } from './constants';
+
+class UploadTooLargeError extends Error {}
+
+function uploadLimitOf({ remainingBytes }: { remainingBytes: number }): Transform {
+  let passedBytes = 0;
+  return new Transform({
+    transform(chunk: Buffer, _encoding: BufferEncoding, callback: TransformCallback) {
+      passedBytes += chunk.length;
+      if (passedBytes > remainingBytes) return callback(new UploadTooLargeError());
+      callback(null, chunk);
+    },
+  });
+}
 
 type Rendition = { name: string; mime: string; size: number; path: string };
 
@@ -87,11 +102,13 @@ export function createMediaService({
   renderNoteOf,
   tiler,
   workDirectory,
+  uploadMaxBytes = UPLOAD_MAX_BYTES,
 }: {
   preparer: MediaPreparer;
   renderNoteOf: (input: PreparationInput) => Promise<string | null>;
   tiler: MediaTiler;
   workDirectory: string;
+  uploadMaxBytes?: number;
 }): RequestListener {
   const inputPath = join(workDirectory, INPUT_FILE_NAME);
   const renditionsDirectory = join(workDirectory, RENDITIONS_DIRECTORY_NAME);
@@ -113,8 +130,16 @@ export function createMediaService({
     state.isUploading = true;
     try {
       await mkdir(workDirectory, { recursive: true });
-      await pipeline(request, createWriteStream(inputPath, { flags: 'a', mode: FILE_MODE }));
+      await pipeline(
+        request,
+        uploadLimitOf({ remainingBytes: uploadMaxBytes - state.receivedBytes }),
+        createWriteStream(inputPath, { flags: 'a', mode: FILE_MODE }),
+      );
       state.receivedBytes = (await stat(inputPath)).size;
+    } catch (error) {
+      if (!(error instanceof UploadTooLargeError)) throw error;
+      await truncate(inputPath, state.receivedBytes);
+      return sendStatus({ response, status: HttpStatus.PayloadTooLarge });
     } finally {
       state.isUploading = false;
     }

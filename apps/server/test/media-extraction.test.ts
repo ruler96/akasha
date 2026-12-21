@@ -20,6 +20,7 @@ import {
   Domain,
   ExportRecordKind,
   ExtractionOutcome,
+  ImportOutcome,
   restoreBatchesOf,
   restoreRecordSchema,
   intakeStatements,
@@ -35,6 +36,7 @@ import {
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   sourceVerificationRequestedStatement,
   nextUtcMidnightOf,
+  BudgetExhaustedError,
   QuotaExhaustedError,
   Sensitivity,
   Tool,
@@ -363,6 +365,28 @@ describe('media text extraction', () => {
     const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  });
+
+  it('reschedules a spend cap hit for the next UTC midnight without counting an attempt', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print teto') });
+    const sourceId = await importWithMedia({ token, externalReference: 'budget', media: [sha] });
+    const reason = 'daily spend cap reached';
+    await runSlice({ owner, extractor: failingExtractor({ error: new BudgetExhaustedError(reason) }) });
+    const waiting = await jobOf({ owner, sourceId });
+    expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
+    const wakeAt = Date.parse(String(waiting.nextAttemptAt));
+    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    expect(wakeAt).toBeGreaterThanOrEqual(midnight);
+    expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  });
+
+  it('fails a rejected extraction at once instead of retrying it', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print recusado') });
+    const sourceId = await importWithMedia({ token, externalReference: 'rejected-extraction', media: [sha] });
+    await runSlice({ owner, extractor: failingExtractor({ error: new Error('extractor refused the image') }) });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Failed, attempts: 1 });
   });
 
   it('gives up after the bounded attempts and records the job as failed', async () => {
@@ -1416,6 +1440,32 @@ describe('splitting oversized text into linked parts', () => {
     );
     expect(parts.every(({ boxId }) => boxId === parts[0]?.boxId)).toBe(true);
     expect(TEXT_MAX_LENGTH).toBeGreaterThan(0);
+  });
+
+  it('keeps the part links, their order and one copy of each part when the same text is imported again', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'split-again', media: [sha] });
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done });
+    const firstParts = await partsOfSourceOf({ owner, sourceId });
+
+    const replay = await callTool({
+      token,
+      name: Tool.ImportSources,
+      args: {
+        items: [
+          importItem({ externalReference: 'split-again', title: 'Note split-again', text: 'Nota com anexo split-again', media: [sha] }),
+        ],
+      },
+    });
+    expect((toolContent(replay) as { results: { outcome: string }[] }).results[0]?.outcome).toBe(ImportOutcome.Skipped);
+
+    const replayedParts = await partsOfSourceOf({ owner, sourceId });
+    expect(replayedParts.map(({ id, partIndex }) => ({ id, partIndex }))).toEqual(
+      firstParts.map(({ id, partIndex }) => ({ id, partIndex })),
+    );
+    expect(replayedParts.map(({ partIndex }) => partIndex)).toEqual(replayedParts.map((_, index) => index + 1));
   });
 
   it('flags the part whose text is an injection, and only that part', async () => {

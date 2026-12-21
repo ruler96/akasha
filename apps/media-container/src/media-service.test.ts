@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -113,6 +113,18 @@ describe('media service', () => {
     expect(response.status).toBe(HttpStatus.Conflict);
     expect(await response.json()).toEqual({ receivedBytes: FIRST_PART.length });
     expect(await readFile(join(workDirectory, 'input'), 'utf8')).toBe(FIRST_PART);
+  });
+
+  it('refuses an upload past its byte cap with 413 and keeps the file within the cap', async () => {
+    const capped = createServer(
+      createMediaService({ preparer, renderNoteOf: async () => renderNote, tiler, workDirectory, uploadMaxBytes: FIRST_PART.length }),
+    );
+    await new Promise<void>((resolve) => capped.listen(0, resolve));
+    const cappedUrl = `http://127.0.0.1:${(capped.address() as AddressInfo).port}`;
+    const response = await fetch(`${cappedUrl}/input?offset=0&mime=${ORIGINAL_MIME}`, { method: 'PUT', body: ORIGINAL });
+    capped.close();
+    expect(response.status).toBe(HttpStatus.PayloadTooLarge);
+    expect((await stat(join(workDirectory, 'input'))).size).toBeLessThanOrEqual(FIRST_PART.length);
   });
 
   it('hands the text-layer request to the preparer with the start', async () => {

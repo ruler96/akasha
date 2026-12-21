@@ -51,6 +51,8 @@ export type MediaTiler = (input: ExtractionInput) => Promise<TileBand[]>;
 
 export class QuotaExhaustedError extends Error {}
 
+export class BudgetExhaustedError extends Error {}
+
 export function nextUtcMidnightOf({ at }: { at: Date }): Date {
   return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + UTC_DAY_STEP));
 }

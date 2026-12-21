@@ -4,12 +4,15 @@ import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
 import { findSelection } from './connection-selection';
 import { issuedTokenPartsOf } from './issued-token';
-import { findOwner } from './directory';
+import { DirectoryUnavailableError, findOwner } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
+import { ConfigKey, requiredConfigOf } from './config';
 import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import type { MediaPreparationDurableContainer } from './media-preparation-container';
 import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
+
+const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 
 export type OpenBrain = {
   brain: DurableObjectStub<BrainStore>;
@@ -61,7 +64,9 @@ export async function openBrain({
   const [owner, selection] = await Promise.all([
     findOwner({ directory: env.DIRECTORY, ownerId }),
     findSelection({ directory: env.DIRECTORY, grantId: issued.grantId }),
-  ]);
+  ]).catch(() => {
+    throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
+  });
   if (owner === null) return null;
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
@@ -71,7 +76,7 @@ export async function openBrain({
     ownerId,
     grantId: issued.grantId,
     directory: env.DIRECTORY,
-    origin: new URL(env.PUBLIC_ORIGIN).origin,
+    origin: new URL(requiredConfigOf({ key: ConfigKey.PublicOrigin, value: env.PUBLIC_ORIGIN })).origin,
   });
   return {
     brain: brainStubOf({ env, ownerId }),
