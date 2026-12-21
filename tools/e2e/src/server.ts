@@ -7,6 +7,7 @@ import {
   POLL_INTERVAL_MILLISECONDS,
   SERVER_DIRECTORY,
   SERVER_ORIGIN,
+  INSPECTOR_PORT,
   SERVER_PORT,
   SERVER_READY_TIMEOUT_MILLISECONDS,
   STOP_TIMEOUT_MILLISECONDS,
@@ -15,7 +16,6 @@ import {
 const DATABASE_BINDING = 'DIRECTORY';
 const LOG_DIRECTORY = 'logs';
 const SERVER_LOG_FILE = 'server.log';
-const NO_INSPECTOR_PORT = '0';
 const STOP_SIGNAL = 'SIGTERM';
 const FORCE_SIGNAL = 'SIGKILL';
 const SERVER_ENVIRONMENT = { WRANGLER_SEND_METRICS: 'false', CI: 'true', NO_COLOR: '1', WRANGLER_HIDE_BANNER: 'true' };
@@ -111,7 +111,7 @@ export async function startServer({
       '--port',
       String(SERVER_PORT),
       '--inspector-port',
-      NO_INSPECTOR_PORT,
+      String(INSPECTOR_PORT),
       '--persist-to',
       directory,
       '--var',

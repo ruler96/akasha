@@ -1,11 +1,5 @@
 [
   {
-    "file": "apps/server/src/authorization.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
@@ -24,21 +18,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/connection-approval.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/connection-capability.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/invites.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
     "adr": "0030"
   },
   {
@@ -84,18 +66,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/operator-route.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/owner-deletion.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/owner-verification-tools.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
@@ -108,25 +78,7 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/redirect-confirmation.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/refresh-reuse.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/registration.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/search-rate-limit.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
     "adr": "0030"
@@ -135,12 +87,6 @@
     "file": "apps/server/src/source-intake.ts",
     "rule": "forbidden-api",
     "detail": "randomUUID",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/time.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
     "adr": "0030"
   },
   {

@@ -6,17 +6,52 @@ import {
   sanitizeTextOf,
   sliceTextOf,
   TypeSafeStatusError,
+  VERIFIER_MAX_PAID_CALLS,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  verifiedWithRetry,
   type JevLanguage,
   type JevVerdict,
+  type PaidCallRecorder,
   type JevVerifier,
+  type Pause,
+  type PaidCallBudget,
+  type VerificationAttempt,
 } from '@akasha/core';
 import { decisionWithRefusalRetry, type JevTransport } from '@akasha/jev-client';
 
-export function typeSafeJevVerifier({ key, transportOf }: { key: string | null; transportOf: () => JevTransport }): JevVerifier {
+export function typeSafeJevVerifier({
+  key,
+  transportOf,
+  pause,
+  recordPaidCall,
+}: {
+  key: string | null;
+  transportOf: () => JevTransport;
+  pause: Pause;
+  recordPaidCall: PaidCallRecorder;
+}): JevVerifier {
   return {
-    verify: ({ text, language }) => verdictOf({ text, language, key, transportOf }),
+    verify: ({ text, language }) =>
+      verifiedWithRetry({
+        attempt: attemptOf({ key, transportOf, recordPaidCall }),
+        text,
+        language,
+        pause,
+        maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+      }),
   };
+}
+
+function attemptOf({
+  key,
+  transportOf,
+  recordPaidCall,
+}: {
+  key: string | null;
+  transportOf: () => JevTransport;
+  recordPaidCall: PaidCallRecorder;
+}): VerificationAttempt {
+  return ({ text, language, budget }) => verdictOf({ text, language, key, transportOf, budget, recordPaidCall });
 }
 
 async function verdictOf({
@@ -24,27 +59,44 @@ async function verdictOf({
   language,
   key,
   transportOf,
+  budget,
+  recordPaidCall,
 }: {
   text: string;
   language: JevLanguage;
   key: string | null;
   transportOf: () => JevTransport;
+  budget: PaidCallBudget;
+  recordPaidCall: PaidCallRecorder;
 }): Promise<JevVerdict> {
-  if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null });
+  if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null, retryAfterMilliseconds: null });
   const transport = transportOf();
   try {
-    const decision = await decisionWithRefusalRetry({ text, key, language, transport });
+    const decision = await decisionWithRefusalRetry({ text, key, language, transport, budget, recordPaidCall });
     return { status: JevVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });
     const detail = detailOf({ error });
     console.error(VERIFIER_UNAVAILABLE_MESSAGE, failureKind, detail);
-    return failedVerdictOf({ failureKind, detail });
+    return failedVerdictOf({ failureKind, detail, retryAfterMilliseconds: retryAfterMillisecondsOf({ error }) });
   }
 }
 
-function failedVerdictOf({ failureKind, detail }: { failureKind: ProviderFailureKind; detail: string | null }): JevVerdict {
-  return { status: JevVerdictStatus.Failed, failureKind, detail };
+function failedVerdictOf({
+  failureKind,
+  detail,
+  retryAfterMilliseconds,
+}: {
+  failureKind: ProviderFailureKind;
+  detail: string | null;
+  retryAfterMilliseconds: number | null;
+}): JevVerdict {
+  return { status: JevVerdictStatus.Failed, failureKind, detail, retryAfterMilliseconds };
+}
+
+function retryAfterMillisecondsOf({ error }: { error: unknown }): number | null {
+  if (!(error instanceof TypeSafeStatusError)) return null;
+  return error.retryAfterMilliseconds;
 }
 
 function detailOf({ error }: { error: unknown }): string | null {

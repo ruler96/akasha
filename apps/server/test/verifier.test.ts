@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
+import { systemPause } from '../src/pause-adapter';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { verifierKeyOf } from '../src/verifier-key';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
@@ -24,8 +25,10 @@ type Registration = { sourceId: string; divergences: string[] };
 describe('Jev verifier through the worker', () => {
   it('reads the Jev decision through the outbound fetch', async () => {
     const verdict = await typeSafeJevVerifier({
+      recordPaidCall: async () => undefined,
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }),
+      pause: systemPause,
     }).verify({
       text: 'Ask for the painting quote.',
       language: JevLanguage.Portuguese,

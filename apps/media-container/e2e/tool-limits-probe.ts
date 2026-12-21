@@ -1,7 +1,15 @@
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { commandRunnerOf, createMediaPreparer, invoke, magickImageConverter, MediaTool, type CommandRunner } from '@akasha/media-preparer';
+import {
+  commandRunnerOf,
+  createMediaPreparer,
+  invoke,
+  magickImageConverter,
+  MediaTool,
+  PDF_FIRST_PAGE,
+  type CommandRunner,
+} from '@akasha/media-preparer';
 import {
   FIXTURE_DIRECTORY_IN_CONTAINER,
   FixtureName,
@@ -41,7 +49,7 @@ async function renditionMimesOf({ name, mime, extractText }: { name: FixtureName
   const directory = await mkdtemp(join(tmpdir(), 'probe-'));
   const preparer = createMediaPreparer({ run: preparationRunner, imageConverter: magickImageConverter({ run: preparationRunner }) });
   const size = (await stat(inputPath)).size;
-  const renditions = await preparer({ inputPath, mime, size, label: name, directory, extractText });
+  const renditions = await preparer({ inputPath, mime, size, label: name, directory, extractText, fromPage: PDF_FIRST_PAGE });
   return renditions.map((rendition) => rendition.mime);
 }
 

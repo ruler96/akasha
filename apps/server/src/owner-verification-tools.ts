@@ -49,7 +49,9 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
-    const decision = decisionOf({ verdict: await context.jevVerifier.verify({ text: source.text, language: context.jevLanguage }) });
+    const decision = decisionOf({
+      verdict: await context.jevVerifier.verify({ text: source.text, language: context.jevLanguage }),
+    });
     if (decision === null) return { isVerified: false, isInjection: false };
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
     const flags = verifierDivergences({ decision, domain: source.domain, sensitivity: source.sensitivity });

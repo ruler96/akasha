@@ -76,7 +76,7 @@ type Rendition = { name: string; mime: string; bytes: Uint8Array };
 type FakeContainer = {
   port: MediaPreparationPort;
   uploads: { offset: number; length: number }[];
-  starts: { mime: string; size: number; extractText: boolean }[];
+  starts: { mime: string; size: number; extractText: boolean; fromPage: number }[];
   downloads: string[];
   cleanups: number;
   instances: PreparationInstance[];
@@ -90,21 +90,30 @@ function shaOf({ bytes }: { bytes: Uint8Array }): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function doneStatus({ renditions, note = null }: { renditions: Rendition[]; note?: string | null }): PreparationStatus {
+function doneStatus({
+  renditions,
+  note = null,
+  pageBatch = null,
+}: {
+  renditions: Rendition[];
+  note?: string | null;
+  pageBatch?: { nextPage: number | null; pageTotal: number } | null;
+}): PreparationStatus {
   return {
     status: PreparationContainerStatus.Done,
     reason: null,
     note,
+    pageBatch,
     renditions: renditions.map(({ name, mime, bytes }) => ({ name, mime, size: bytes.byteLength })),
   };
 }
 
 function runningStatus(): PreparationStatus {
-  return { status: PreparationContainerStatus.Running, reason: null, note: null, renditions: [] };
+  return { status: PreparationContainerStatus.Running, reason: null, note: null, pageBatch: null, renditions: [] };
 }
 
 function failedStatus({ reason }: { reason: string }): PreparationStatus {
-  return { status: PreparationContainerStatus.Failed, reason, note: null, renditions: [] };
+  return { status: PreparationContainerStatus.Failed, reason, note: null, pageBatch: null, renditions: [] };
 }
 
 function fakeContainer({ renditions, script }: { renditions: Rendition[]; script: PreparationStatus[] }): FakeContainer {
@@ -132,11 +141,11 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
         state.received += bytes.byteLength;
         return { receivedBytes: state.received };
       },
-      async start({ instance, mime, size, extractText }) {
+      async start({ instance, mime, size, extractText, fromPage }) {
         container.instances.push(instance);
         if (size !== state.received) throw new Error('start before the whole input arrived');
         state.isStarted = true;
-        container.starts.push({ mime, size, extractText });
+        container.starts.push({ mime, size, extractText, fromPage });
       },
       async status({ instance }) {
         container.instances.push(instance);
@@ -349,7 +358,7 @@ describe('server media preparation', () => {
       { offset: 0, length: MEDIA_PREPARATION_PART_BYTES },
       { offset: MEDIA_PREPARATION_PART_BYTES, length: ONE_MEGABYTE },
     ]);
-    expect(container.starts).toEqual([{ mime: 'video/mp4', size: LARGE_VIDEO_BYTES, extractText: false }]);
+    expect(container.starts).toEqual([{ mime: 'video/mp4', size: LARGE_VIDEO_BYTES, extractText: false, fromPage: 1 }]);
     expect(await preparationOf({ owner, sha256: video })).toMatchObject({ status: MediaPreparationStatus.Running });
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port });
@@ -396,7 +405,7 @@ describe('server media preparation', () => {
 
   it.each([
     ['answers not found', null],
-    ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, note: null, renditions: [] }],
+    ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] }],
   ])('uploads again when the container restarted and %s', async (_name, lost) => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('short clip') });
@@ -581,7 +590,7 @@ describe('server media preparation', () => {
     const sourceId = await importLinked({ owner, token, externalReference: 'scan', media: [scan] });
     const container = fakeContainer({ renditions: [FRAME], script: [doneStatus({ renditions: [FRAME] })] });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
-    expect(container.starts).toEqual([{ mime: 'application/pdf', size: 11, extractText: false }]);
+    expect(container.starts).toEqual([{ mime: 'application/pdf', size: 11, extractText: false, fromPage: 1 }]);
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     expect(await jobOf({ owner, sourceId, sha256: scan })).toMatchObject({ status: MediaJobStatus.Rendered });
@@ -596,7 +605,7 @@ describe('server media preparation', () => {
     const layer = { name: TEXT_LAYER_NAME, mime: 'text/plain', bytes: new TextEncoder().encode('Extrato de dezembro com o total') };
     const container = fakeContainer({ renditions: [layer], script: [doneStatus({ renditions: [layer] })] });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
-    expect(container.starts).toEqual([{ mime: 'application/pdf', size: bytes.byteLength, extractText: true }]);
+    expect(container.starts).toEqual([{ mime: 'application/pdf', size: bytes.byteLength, extractText: true, fromPage: 1 }]);
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
     await makeDueNow({ owner });
@@ -614,6 +623,7 @@ describe('server media preparation', () => {
       status: PreparationContainerStatus.Done,
       reason: null,
       note: null,
+      pageBatch: null,
       renditions: [{ name: TEXT_LAYER_NAME, mime: 'text/plain', size: MEDIA_PDF_TEXT_CEILING_BYTES + 1 }],
     };
     const container = fakeContainer({ renditions: [], script: [oversized] });
@@ -652,28 +662,36 @@ describe('server media preparation', () => {
     );
   });
 
-  it('marks a PDF longer than the page limit rendered, with the note of the pages it read, and lists it', async () => {
+  it('reads a long scanned PDF in batches: a batch that leaves pages keeps the original in progress, and the next start begins at the next page', async () => {
     const { owner, token } = await setupOwner();
-    const longBytes = new TextEncoder().encode('long scanned pdf');
-    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: longBytes });
-    const sourceId = await importLinked({ owner, token, externalReference: 'long-scan', media: [scan] });
-    const note = 'rendered 100 of 150 pages';
-    const container = fakeContainer({ renditions: [PAGE_ONE], script: [doneStatus({ renditions: [PAGE_ONE], note })] });
-    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
-    await makeDueNow({ owner });
-    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
-    await makeDueNow({ owner });
-    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
-    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: longBytes }) })).toMatchObject({
-      status: MediaJobStatus.Rendered,
-      lastError: note,
+    const scanBytes = new TextEncoder().encode('scanned pdf in two batches');
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: scanBytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'batched-scan', media: [scan] });
+    const container = fakeContainer({
+      renditions: [PAGE_ONE, PAGE_TWO],
+      script: [
+        doneStatus({ renditions: [PAGE_ONE], pageBatch: { nextPage: 2, pageTotal: 2 } }),
+        doneStatus({ renditions: [PAGE_TWO], pageBatch: { nextPage: null, pageTotal: 2 } }),
+      ],
     });
-    const listed = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
-      items: Row[];
-      itemTotal: number;
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).not.toMatchObject({ status: MediaJobStatus.Rendered });
+    const listedBatch = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      inProgress: { sourceId: string; reason: string }[];
     };
-    expect(listed.items).toEqual([expect.objectContaining({ sourceId, status: MediaJobStatus.Rendered, reason: note })]);
-    expect(listed.itemTotal).toBe(1);
+    expect(listedBatch.inProgress).toEqual([expect.objectContaining({ sourceId, reason: 'in progress, 1 of 2 pages' })]);
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(container.starts.map(({ fromPage }) => fromPage)).toEqual([1, 2]);
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: scanBytes }) })).toMatchObject({
+      status: MediaJobStatus.Rendered,
+      lastError: null,
+    });
+    expect(await renditionsOf({ owner, sha256: shaOf({ bytes: scanBytes }) })).toHaveLength(2);
   });
 
   it('keeps video unsupported with a reason when the server cannot prepare, and oversized or convertible images by kind', async () => {
@@ -704,7 +722,7 @@ describe('server media preparation', () => {
     await runSlice({ owner, port: container.port });
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port });
-    expect(container.starts).toEqual([{ mime: 'image/heic', size: 10, extractText: false }]);
+    expect(container.starts).toEqual([{ mime: 'image/heic', size: 10, extractText: false, fromPage: 1 }]);
     expect(await jobOf({ owner, sourceId, sha256: heic })).toMatchObject({ status: MediaJobStatus.Rendered });
   });
 
@@ -744,7 +762,7 @@ describe('server media preparation', () => {
     const port = containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
     const instance = { ownerId: 'owner-one', sha256: 'b'.repeat(64) };
     expect(await port.upload({ instance, offset: 0, mime: 'video/mp4', bytes: new Uint8Array(3).buffer })).toEqual({ receivedBytes: 3 });
-    await port.start({ instance, mime: 'video/mp4', size: 3, extractText: false });
+    await port.start({ instance, mime: 'video/mp4', size: 3, extractText: false, fromPage: 1 });
     expect(await port.status({ instance })).toBeNull();
     expect(names).toEqual(Array.from({ length: 3 }, () => `owner-one:${'b'.repeat(64)}`));
     expect(requests).toEqual([
@@ -864,12 +882,15 @@ describe('attach_media with renditionOf', () => {
 
 describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
-    const handlers = new Map<string, (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>>();
+    const handlers = new Map<
+      string,
+      (args: { offset: number; awaitingOffset: number; pendingOffset: number }) => Promise<{ content: { text: string }[] }>
+    >();
     const server = {
       registerTool: (
         name: string,
         _config: unknown,
-        handler: (args: { offset: number; awaitingOffset: number }) => Promise<{ content: { text: string }[] }>,
+        handler: (args: { offset: number; awaitingOffset: number; pendingOffset: number }) => Promise<{ content: { text: string }[] }>,
       ) => handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
@@ -882,7 +903,8 @@ describe('extraction_status preparesMedia', () => {
     const owner = await createOwner();
     const text = await withBrain({
       owner,
-      work: async (database) => String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0 })).content[0]?.text),
+      work: async (database) =>
+        String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0, pendingOffset: 0 })).content[0]?.text),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });

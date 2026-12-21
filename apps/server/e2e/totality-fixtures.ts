@@ -1,0 +1,112 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { MediaType } from '@akasha/core';
+
+const MEBIBYTE = 1024 * 1024;
+const MARKER = 'EXTRATO DE TESTE';
+const MANIFEST_FILE_NAME = 'totality-manifest.json';
+const LARGE_CSV_BYTES = 21 * MEBIBYTE;
+const LARGE_IMAGE_WIDTH_PIXELS = 3000;
+const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
+const LARGE_CSV_HEADER = 'data,descricao,valor';
+const LARGE_CSV_MIN_ROW_BYTES = 40;
+
+export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
+
+function run({ directory, program, args }: { directory: string; program: string; args: string[] }): void {
+  execFileSync(program, args, { cwd: directory, stdio: 'ignore' });
+}
+
+function textPdfOf({ line }: { line: string }): string {
+  const stream = `BT /F1 18 Tf 40 760 Td (${line}) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  const body = objects.map((object, index) => `${index + 1} 0 obj\n${object}\nendobj\n`).join('');
+  return `%PDF-1.4\n${body}trailer\n<< /Root 1 0 R /Size ${objects.length + 1} >>\n%%EOF\n`;
+}
+
+function writeTotalityFixtures({ directory }: { directory: string }): TotalityEntry[] {
+  writeFileSync(join(directory, 'pdf-text.pdf'), textPdfOf({ line: MARKER }));
+  run({ directory, program: 'magick', args: ['-size', '800x600', 'xc:white', 'chat.png'] });
+  run({ directory, program: 'magick', args: ['chat.png', 'pdf-scanned.pdf'] });
+  run({
+    directory,
+    program: 'magick',
+    args: ['-size', `${LARGE_IMAGE_WIDTH_PIXELS}x${LARGE_IMAGE_HEIGHT_PIXELS}`, 'xc:', '+noise', 'Random', 'large-image.png'],
+  });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:a', 'pcm_s16le', 'audio.wav'],
+  });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=duration=3:size=320x240:rate=5',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc',
+      '-shortest',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      'video.mp4',
+    ],
+  });
+  writeFileSync(join(directory, 'meet.vtt'), `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n${MARKER} meet\n`);
+  writeFileSync(join(directory, 'conversa.txt'), `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n`);
+  run({ directory, program: 'zip', args: ['-q', 'whatsapp.zip', 'conversa.txt'] });
+  writeFileSync(
+    join(directory, 'mensagem.eml'),
+    `From: maria@example.com\nSubject: ${MARKER} email\nContent-Type: text/plain\n\nCorpo ${MARKER} email\n`,
+  );
+  writeFileSync(join(directory, 'pagina.html'), `<html><body><p>${MARKER} url</p></body></html>`);
+  writeFileSync(join(directory, 'conta.csv'), `data,descricao,valor\n2026-12-01,${MARKER} csv,10.00\n`);
+  writeFileSync(
+    join(directory, 'agenda.ics'),
+    `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:${MARKER} ics\nDTSTART:20261201T100000Z\nEND:VEVENT\nEND:VCALENDAR\n`,
+  );
+  const largeCsvRowCount = Math.ceil(LARGE_CSV_BYTES / LARGE_CSV_MIN_ROW_BYTES);
+  const largeCsvRows = Array.from({ length: largeCsvRowCount }, (_, index) => `2026-12-01,${MARKER} grande ${index},10.00`);
+  writeFileSync(join(directory, 'conta-grande.csv'), [LARGE_CSV_HEADER, ...largeCsvRows].join('\n'));
+  return [
+    { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
+    { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
+    { sourceType: MediaType.ChatScreenshot, file: 'chat.png', mime: 'image/png' },
+    { sourceType: MediaType.PdfText, file: 'pdf-text.pdf', mime: 'application/pdf' },
+    { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
+    { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.ZipWhatsapp, file: 'whatsapp.zip', mime: 'application/zip' },
+    { sourceType: MediaType.Email, file: 'mensagem.eml', mime: 'message/rfc822' },
+    { sourceType: MediaType.Url, file: 'pagina.html', mime: 'text/html' },
+    { sourceType: MediaType.BankCsv, file: 'conta.csv', mime: 'text/csv' },
+    { sourceType: MediaType.CalendarIcs, file: 'agenda.ics', mime: 'text/calendar' },
+    { sourceType: MediaType.Audio, file: 'video.mp4', mime: 'video/mp4' },
+    { sourceType: MediaType.BankCsv, file: 'conta-grande.csv', mime: 'text/csv' },
+    { sourceType: MediaType.ChatScreenshot, file: 'large-image.png', mime: 'image/png' },
+  ];
+}
+
+function main(): void {
+  const [directoryArgument] = process.argv.slice(2);
+  if (directoryArgument === undefined) throw new Error('usage: totality-fixtures.ts <fixture directory>');
+  const directory = resolve(directoryArgument);
+  writeFileSync(join(directory, MANIFEST_FILE_NAME), JSON.stringify(writeTotalityFixtures({ directory }), null, 2));
+}
+
+main();
