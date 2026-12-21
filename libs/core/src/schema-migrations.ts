@@ -1,5 +1,6 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
+import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
 import { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 import { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
@@ -40,4 +41,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   HANDOFFS_SCHEMA_SQL,
   MEDIA_PAGE_BATCH_SCHEMA_SQL,
   SPEND_LEDGER_SCHEMA_SQL,
+  SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL,
 ];

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { JevLanguage } from '../src/jev-enums';
 import { Sensitivity } from '../src/contract';
+import { EmbedOutcomeKind, type Embedder, type EmbedOutcome } from '../src/embedder';
 import { JevVerdictStatus, type JevVerdict, type JevVerifier } from '../src/jev-verifier';
 import { ProviderFailureKind } from '../src/provider-failure';
 import {
@@ -110,24 +111,26 @@ describe('withEmbeddingSpendCap', () => {
   const CLOCK = { now: () => Date.UTC(2026, 11, 21, 12) };
   const TEXTS = ['a'.repeat(35), 'b'.repeat(35)];
   const VECTORS = [[1], [2]];
+  const ANSWER: EmbedOutcome = { outcome: EmbedOutcomeKind.Vectors, vectors: VECTORS };
   const TODAY = '2026-12-21';
 
   it('embeds under the cap and records the estimated cost of the input texts', async () => {
     const ledger = memorySpendLedger();
-    const embedder = { model: 'm', embed: async () => VECTORS };
-    const vectors = await withEmbeddingSpendCap({
+    const embedder: Embedder = { model: 'm', dimension: 1, embed: async () => ANSWER };
+    const answer = await withEmbeddingSpendCap({
       embedder,
       spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK },
     }).embed({ texts: TEXTS });
-    expect(vectors).toEqual(VECTORS);
+    expect(answer).toEqual(ANSWER);
     expect(await ledger.spentOn({ provider: SpendProvider.Embedding, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
   });
 
   it('records the estimate of a call that fails, then rethrows the failure', async () => {
     const ledger = memorySpendLedger();
-    const embedder = {
+    const embedder: Embedder = {
       model: 'm',
-      embed: async (): Promise<number[][]> => {
+      dimension: 1,
+      embed: async (): Promise<EmbedOutcome> => {
         throw new Error('provider down');
       },
     };
@@ -142,8 +145,8 @@ describe('withEmbeddingSpendCap', () => {
   it('throws SpendCapReachedError without calling the embedder once the day is at the cap', async () => {
     const ledger = memorySpendLedger();
     await ledger.record({ provider: SpendProvider.Embedding, day: TODAY, costUsd: CAP_USD });
-    const embed = async (): Promise<number[][]> => VECTORS;
-    const embedder = { model: 'm', embed: vi.fn(embed) };
+    const embed = async (): Promise<EmbedOutcome> => ANSWER;
+    const embedder = { model: 'm', dimension: 1, embed: vi.fn(embed) };
     await expect(
       withEmbeddingSpendCap({ embedder, spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK } }).embed({
         texts: TEXTS,

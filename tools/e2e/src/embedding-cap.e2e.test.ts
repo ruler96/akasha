@@ -17,7 +17,7 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
 const ZERO_CAP = '0';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -37,7 +37,7 @@ let owner: Connection;
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: ZERO_CAP } });
+  server = await startServer({ directory, variables: { EMBEDDING_DAILY_SPEND_CAP_USD: ZERO_CAP }, ai: AiMode.Local });
   browser = await openBrowser();
   await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e embedding cap' }) });
   owner = await connect({ page: browser.page, role: AgentRole.Owner });

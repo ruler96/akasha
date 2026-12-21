@@ -19,6 +19,7 @@ import {
   MEDIA_SHA256_LENGTH,
   OVERSIZED_TEXT_POINTER_PREFIX,
   AgentRole,
+  EmbedOutcomeKind,
   Domain,
   ExportRecordKind,
   ExtractionOutcome,
@@ -895,10 +896,11 @@ describe('held extracted text in an open box', () => {
     });
     const [source] = await queryBrain({ owner, sql: 'SELECT title FROM sources WHERE id = ?', params: [sourceId] });
     const [queued] = await queryBrain({ owner, sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [sourceId] });
-    const vectors = await HASHING_EMBEDDER.embed({ texts: chunkText({ text: `${String(source?.title)}\n${String(queued?.text)}` }) });
+    const answer = await HASHING_EMBEDDER.embed({ texts: chunkText({ text: `${String(source?.title)}\n${String(queued?.text)}` }) });
+    if (answer.outcome !== EmbedOutcomeKind.Vectors) throw new Error('hashing embedder failed');
     return {
       stored: stored.map((row) => String(row.vector)),
-      expected: vectors.map((vector) => encodeVector({ vector })),
+      expected: answer.vectors.map((vector) => encodeVector({ vector })),
     };
   }
 

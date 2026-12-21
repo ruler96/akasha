@@ -7,6 +7,7 @@ import {
   encodeVector,
   VECTOR_LEG_TIME_BUDGET_MS,
   vectorSourceIds,
+  EmbedOutcomeKind,
   type Embedder,
   type SqlDatabase,
   type SqlStatement,
@@ -40,7 +41,11 @@ function syntheticVector({ seed }: { seed: number }): number[] {
 
 function syntheticEmbedder(): Embedder {
   const query = syntheticVector({ seed: 1 });
-  return { model: SYNTHETIC_MODEL, embed: async ({ texts }) => texts.map(() => query) };
+  return {
+    model: SYNTHETIC_MODEL,
+    dimension: query.length,
+    embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => query) }),
+  };
 }
 
 function sourceStatement({ sourceRow, boxId }: { sourceRow: number; boxId: number }): SqlStatement {

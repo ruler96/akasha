@@ -6,7 +6,7 @@ import {
   SPEND_CAP_REACHED_MESSAGE,
   TOKENS_PER_MILLION,
 } from './constants';
-import type { Embedder } from './source-vectors';
+import type { Embedder } from './embedder';
 import { ProviderFailureKind } from './provider-failure';
 import type { SqlDatabase } from './sql-database';
 import { JevVerdictStatus, type JevVerdict, type JevVerifier } from './jev-verifier';
@@ -116,6 +116,7 @@ export function embeddingCostUsd({ texts }: { texts: string[] }): number {
 export function withEmbeddingSpendCap({ embedder, spend }: { embedder: Embedder; spend: SpendCap }): Embedder {
   return {
     model: embedder.model,
+    dimension: embedder.dimension,
     embed: async ({ texts }) => {
       const day = dayOf({ milliseconds: spend.clock.now() });
       const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
