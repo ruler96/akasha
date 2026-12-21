@@ -1,3 +1,3 @@
-export function pauseFor({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
+import type { Pause } from '@akasha/core';
+
+export const systemPause: Pause = ({ milliseconds }) => new Promise((resolve) => setTimeout(resolve, milliseconds));
