@@ -1,5 +1,4 @@
 import {
-  decisionWithRefusalRetry,
   failureKindOfError,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
   JevVerdictStatus,
@@ -12,10 +11,17 @@ import {
   type JevVerdict,
   type JevVerifier,
 } from '@akasha/core';
+import { decisionWithRefusalRetry, typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
 
-export function typeSafeJevVerifier({ key, fetcher }: { key: string | null; fetcher?: typeof fetch }): JevVerifier {
+export function typeSafeJevVerifier({
+  key,
+  transport = typeSafeTransportOf({}),
+}: {
+  key: string | null;
+  transport?: JevTransport;
+}): JevVerifier {
   return {
-    verify: ({ text, language }) => verdictOf({ text, language, key, fetcher }),
+    verify: ({ text, language }) => verdictOf({ text, language, key, transport }),
   };
 }
 
@@ -23,16 +29,16 @@ async function verdictOf({
   text,
   language,
   key,
-  fetcher,
+  transport,
 }: {
   text: string;
   language: JevLanguage;
   key: string | null;
-  fetcher?: typeof fetch;
+  transport: JevTransport;
 }): Promise<JevVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null });
   try {
-    const decision = await decisionWithRefusalRetry({ text, key, language, fetcher });
+    const decision = await decisionWithRefusalRetry({ text, key, language, transport });
     return { status: JevVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });

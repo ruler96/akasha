@@ -9,7 +9,7 @@ import {
 import type { JevDecision } from './jev';
 import type { JevLanguage } from './jev-enums';
 import { ProviderFailureKind } from './provider-failure';
-import { TypeSafeStatusError } from './typesafe';
+import { JevResponseOversizedError, TypeSafeStatusError } from './typesafe';
 
 export enum JevVerdictStatus {
   Decided = 'Decided',
@@ -40,6 +40,7 @@ export function failureKindOfStatus({ status }: { status: number }): ProviderFai
 
 export function failureKindOfError({ error }: { error: unknown }): ProviderFailureKind {
   if (error instanceof TypeSafeStatusError) return failureKindOfStatus({ status: error.status });
+  if (error instanceof JevResponseOversizedError) return ProviderFailureKind.Oversized;
   if (error instanceof ZodError || error instanceof SyntaxError) return ProviderFailureKind.Malformed;
   if (error instanceof TypeError || error instanceof DOMException) return ProviderFailureKind.Network;
   return ProviderFailureKind.Rejected;

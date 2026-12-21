@@ -21,6 +21,7 @@ export const HIDDEN_OWNER_NAME = 'someone';
 export const ALL_DOMAINS_LABEL = 'all domains';
 export const VERIFIER_UNAVAILABLE_MESSAGE = 'Jev verifier unavailable';
 export const JEV_REQUEST_TIMEOUT_MILLISECONDS = 60_000;
+export const JEV_RESPONSE_MAX_BYTES = 262_144;
 export const JEV_TRANSIENT_STATUS_CODES: number[] = [408, 429];
 export const JEV_KEY_REJECTED_STATUS_CODES: number[] = [401, 403];
 export const JEV_REFUSED_STATUS_CODE = 400;
