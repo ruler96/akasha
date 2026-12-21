@@ -22,6 +22,7 @@ import {
   type ImportReport,
 } from './import-command';
 import { AuthenticationExpiredError } from './protocol-client';
+import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
 import type { BoxDefinition } from './import-boxes';
 import { withRateLimitRetry } from './retry-fetcher';
@@ -332,7 +333,7 @@ describe('akasha import --plan', () => {
   it('sends a file above the single upload cap in parts and resumes from the parts already stored', async () => {
     const bytes = Buffer.from('0123456789');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
-    const limits = { singleMaxBytes: 5, partBytes: 4 };
+    const limits = { ...DEFAULT_MEDIA_LIMITS, singleMaxBytes: 5, partBytes: 4 };
     await writeFile(join(workspace, 'video.mp4'), bytes);
     await writePlan({ lines: [lineOf({ reference: 'clip', extra: { mediaPaths: [{ path: 'video.mp4', mime: 'video/mp4' }] } })] });
     const server = createFakeImportServer({ failPartNumberOnce: 2 });

@@ -69,3 +69,5 @@ export * from './verifier';
 export * from './media-sniff';
 export * from './media-split-statements';
 export * from './text-parts';
+export * from './bounded-body';
+export * from './provider-failure';
