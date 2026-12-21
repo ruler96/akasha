@@ -18,8 +18,8 @@ describe('d1SqlDatabaseOf', () => {
       { sql: ONE_ROW_SQL, params: [1] },
       { sql: ONE_ROW_SQL, params: [1] },
     ]);
-    batch.mockRestore();
     expect(batch).toHaveBeenCalledOnce();
+    batch.mockRestore();
   });
 
   it('lets a directory failure reach the caller instead of an empty result', async () => {

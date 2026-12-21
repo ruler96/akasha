@@ -41,6 +41,8 @@ const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after';
 const DATABASE_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const SINGLE_CHANGE = 1;
 
+export class DirectoryUnavailableError extends Error {}
+
 export async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
   const row = await directory.prepare(`SELECT ${OWNER_COLUMNS} FROM owners WHERE id = ?`).bind(ownerId).first<OwnerRow>();
   if (row === null) return null;
