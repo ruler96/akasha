@@ -1,6 +1,5 @@
 import {
   AgentRole,
-  registeredMediaStatement,
   registerMediaStatement,
   verifyWithJev,
   visibleBoxesStatement,
@@ -84,13 +83,6 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
     await createDurableDatabase({ storage: this.ctx.storage }).run(registerMediaStatement({ sha256, mime, size, at: nowInstant() }));
-  }
-
-  async isMediaRegistered({ sha256 }: { sha256: string }): Promise<boolean> {
-    const rows = await createDurableDatabase({ storage: this.ctx.storage }).all<{ sha256: string }>(
-      registeredMediaStatement({ sha256s: [sha256] }),
-    );
-    return rows.length > 0;
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {

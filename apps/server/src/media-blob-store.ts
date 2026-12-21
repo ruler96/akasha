@@ -38,9 +38,6 @@ export function r2MediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; owne
       if (object === null) return null;
       return object.arrayBuffer();
     },
-    async exists({ sha256 }) {
-      return (await bucket.head(mediaKeyOf({ ownerId, sha256 }))) !== null;
-    },
     write({ sha256, mime, body }) {
       return bucket.put(mediaKeyOf({ ownerId, sha256 }), body, { sha256, httpMetadata: { contentType: mime } }).then(
         (object): MediaBlobWriteOutcome =>
@@ -48,9 +45,6 @@ export function r2MediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; owne
         (error: unknown): MediaBlobWriteOutcome =>
           isChecksumMismatch({ error }) ? { kind: MediaBlobOutcomeKind.Mismatch } : { kind: MediaBlobOutcomeKind.Failed },
       );
-    },
-    async delete({ sha256 }) {
-      await bucket.delete(mediaKeyOf({ ownerId, sha256 }));
     },
     async count() {
       const keys = await storedKeysOf({ bucket, ownerId });
@@ -102,24 +96,15 @@ export async function storeMediaBlob({
   mime,
   body,
   register,
-  isRegistered,
 }: {
-  blobs: Pick<MediaBlobStore, 'exists' | 'write' | 'delete'>;
+  blobs: Pick<MediaBlobStore, 'write'>;
   sha256: string;
   mime: string;
   body: MediaBlobBody;
   register: ({ size }: { size: number }) => Promise<void>;
-  isRegistered: () => Promise<boolean>;
 }): Promise<MediaBlobWriteOutcome> {
-  const existedBefore = await blobs.exists({ sha256 });
   const outcome = await blobs.write({ sha256, mime, body });
   if (outcome.kind !== MediaBlobOutcomeKind.Stored) return outcome;
-  try {
-    await register({ size: outcome.size });
-  } catch (error) {
-    const isOrphan = !existedBefore && !(await isRegistered());
-    if (isOrphan) await blobs.delete({ sha256 });
-    throw error;
-  }
+  await register({ size: outcome.size });
   return outcome;
 }

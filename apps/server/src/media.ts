@@ -63,7 +63,6 @@ async function putMedia({
     mime,
     body,
     register: ({ size }) => brain.registerMedia({ sha256, mime, size }),
-    isRegistered: () => brain.isMediaRegistered({ sha256 }),
   });
   if (outcome.kind === MediaBlobOutcomeKind.Mismatch) return textResponse({ text: MISMATCH_TEXT, status: HttpStatus.UnprocessableEntity });
   if (outcome.kind === MediaBlobOutcomeKind.Failed)

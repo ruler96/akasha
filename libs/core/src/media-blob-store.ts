@@ -17,9 +17,7 @@ export interface MediaBlobStore {
   open(input: { sha256: string }): Promise<MediaBlobObject | null>;
   read(input: { sha256: string }): Promise<ArrayBuffer | null>;
   readRange(input: { sha256: string; offset: number; length: number }): Promise<ArrayBuffer | null>;
-  exists(input: { sha256: string }): Promise<boolean>;
   write(input: { sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobWriteOutcome>;
-  delete(input: { sha256: string }): Promise<void>;
   count(): Promise<number>;
   deleteAll(): Promise<number>;
   startUpload(input: { sha256: string; mime: string }): Promise<string>;
