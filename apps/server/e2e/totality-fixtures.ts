@@ -90,7 +90,10 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
   writeFileSync(
     join(directory, 'texto-grande.txt'),
     [
-      ...Array.from({ length: LARGE_TEXT_LINE_COUNT - 1 }, (_, index) => `${MARKER} linha ${index}, texto de teste para encher o arquivo\n`),
+      ...Array.from(
+        { length: LARGE_TEXT_LINE_COUNT - 1 },
+        (_, index) => `${MARKER} linha ${index}, texto de teste para encher o arquivo\n`,
+      ),
       `${MARKER} ${LARGE_TEXT_LAST_TERM}\n`,
     ].join(''),
   );
