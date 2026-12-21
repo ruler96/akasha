@@ -22,7 +22,7 @@ import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
 import { startJevStub, type JevStub } from './jev-stub';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const STUB_KEY = 'e2e-stub-key';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -47,7 +47,7 @@ beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   stub = await startJevStub();
   migrateDatabase({ directory });
-  server = await startServer({ directory, variables: { TYPESAFE_API_KEY: STUB_KEY, JEV_SYSTEM_ONE_URL: stub.url } });
+  server = await startServer({ directory, variables: { TYPESAFE_API_KEY: STUB_KEY, JEV_SYSTEM_ONE_URL: stub.url }, ai: AiMode.Local });
   browser = await openBrowser();
   await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e jev transport' }) });
   owner = await connect({ page: browser.page, role: AgentRole.Owner });
