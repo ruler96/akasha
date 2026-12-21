@@ -1,4 +1,4 @@
-import { AgentRole, allowedBoxesOf } from '@akasha/core';
+import { AgentRole, allowedBoxesOf, systemClock } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -78,6 +78,7 @@ export async function openBrain({
     grantId: issued.grantId,
     directory: directoryOf({ env }),
     origin: new URL(publicOriginOf({ env })).origin,
+    clock: systemClock,
   });
   return {
     brain: brainStubOf({ env, ownerId }),

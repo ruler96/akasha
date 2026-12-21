@@ -10,7 +10,7 @@ import { buildExtension, extensionIdentityOf, openExtensionBrowser, popupAddress
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const SELECTED_TEXT = 'Synthetic roadmap review moved to Friday';
@@ -45,6 +45,7 @@ beforeAll(async () => {
       [TRUSTED_REDIRECT_URIS]: [...CLAUDE_REDIRECT_ADDRESSES, redirectAddressOf({ identifier: identity.identifier })].join(','),
       [TRUSTED_EXTENSION_IDS]: identity.identifier,
     },
+    ai: AiMode.Local,
   });
   context = await openExtensionBrowser({ extensionDirectory, profileDirectory: join(directory, EXTENSION_PROFILE_DIRECTORY) });
   const enrollmentPage = await context.newPage();

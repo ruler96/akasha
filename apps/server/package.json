@@ -6,6 +6,7 @@
     "dev": "wrangler dev --local",
     "migrate": "wrangler d1 migrations apply DIRECTORY --local",
     "typecheck": "tsc --noEmit",
+    "test:live": "vitest run --config vitest.live.config.ts",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
     "invite": "tsx scripts/invite.ts",
     "delete:owner": "tsx scripts/delete-owner.ts",

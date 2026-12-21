@@ -1,4 +1,4 @@
-import type { Embedder } from '@akasha/core';
+import { EmbedOutcomeKind, type Embedder } from '@akasha/core';
 
 const HASHING_DIMENSIONS = 64;
 const HASHING_MODEL = 'hashing-test';
@@ -28,5 +28,6 @@ function vectorOf({ text }: { text: string }): number[] {
 
 export const HASHING_EMBEDDER: Embedder = {
   model: HASHING_MODEL,
-  embed: async ({ texts }) => texts.map((text) => vectorOf({ text })),
+  dimension: HASHING_DIMENSIONS,
+  embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map((text) => vectorOf({ text })) }),
 };
