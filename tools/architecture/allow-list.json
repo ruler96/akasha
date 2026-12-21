@@ -1,11 +1,5 @@
 [
   {
-    "file": "apps/server/src/authorization.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
@@ -21,18 +15,6 @@
     "file": "apps/server/src/brain-store.ts",
     "rule": "forbidden-api",
     "detail": "new Date()",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/connection-approval.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/invites.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
     "adr": "0030"
   },
   {
@@ -78,18 +60,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/operator-route.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/owner-deletion.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/owner-verification-tools.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
@@ -99,18 +69,6 @@
     "file": "apps/server/src/page-script.ts",
     "rule": "forbidden-api",
     "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/redirect-confirmation.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/registration.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
     "adr": "0030"
   },
   {
