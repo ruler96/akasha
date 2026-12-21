@@ -9,6 +9,10 @@ const MANIFEST_FILE_NAME = 'totality-manifest.json';
 const LARGE_CSV_BYTES = 21 * MEBIBYTE;
 const LARGE_IMAGE_WIDTH_PIXELS = 3000;
 const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
+const WHATSAPP_ZIP_FILE = 'whatsapp-grande.zip';
+const WHATSAPP_TYPES_ZIP_FILE = 'whatsapp-tipos.zip';
+const WHATSAPP_PHOTO_NAMES = ['IMG-0001.jpg', 'IMG-0002.jpg', 'IMG-0003.jpg'];
+const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_HEADER = 'data,descricao,valor';
 const LARGE_CSV_MIN_ROW_BYTES = 40;
 
@@ -69,8 +73,26 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     ],
   });
   writeFileSync(join(directory, 'meet.vtt'), `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n${MARKER} meet\n`);
-  writeFileSync(join(directory, 'conversa.txt'), `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n`);
-  run({ directory, program: 'zip', args: ['-q', 'whatsapp.zip', 'conversa.txt'] });
+  writeFileSync(
+    join(directory, 'Conversa do WhatsApp com Maria.txt'),
+    `01/12/2026, 10:00 - Maria: ${MARKER} whatsapp\n01/12/2026, 10:01 - Joao: Certo,\nvamos amanha\n`,
+  );
+  WHATSAPP_PHOTO_NAMES.forEach((name) =>
+    run({ directory, program: 'magick', args: ['-size', WHATSAPP_PHOTO_SIZE, 'plasma:fractal', '-quality', '100', name] }),
+  );
+  run({
+    directory,
+    program: 'zip',
+    args: ['-q', WHATSAPP_ZIP_FILE, 'Conversa do WhatsApp com Maria.txt', ...WHATSAPP_PHOTO_NAMES],
+  });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'libopus', 'PTT-0001.opus'],
+  });
+  run({ directory, program: 'magick', args: ['-size', '200x200', 'xc:white', 'IMG-0004.png'] });
+  run({ directory, program: 'sips', args: ['-s', 'format', 'heic', 'IMG-0004.png', '--out', 'IMG-0004.heic'] });
+  run({ directory, program: 'zip', args: ['-q', WHATSAPP_TYPES_ZIP_FILE, 'PTT-0001.opus', 'IMG-0004.heic', 'pdf-text.pdf', 'video.mp4'] });
   writeFileSync(
     join(directory, 'mensagem.eml'),
     `From: maria@example.com\nSubject: ${MARKER} email\nContent-Type: text/plain\n\nCorpo ${MARKER} email\n`,
@@ -91,7 +113,8 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfText, file: 'pdf-text.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
-    { sourceType: MediaType.ZipWhatsapp, file: 'whatsapp.zip', mime: 'application/zip' },
+    { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
+    { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_TYPES_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.Email, file: 'mensagem.eml', mime: 'message/rfc822' },
     { sourceType: MediaType.Url, file: 'pagina.html', mime: 'text/html' },
     { sourceType: MediaType.BankCsv, file: 'conta.csv', mime: 'text/csv' },
