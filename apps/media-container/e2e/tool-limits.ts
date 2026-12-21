@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
 import { MEDIA_MAX_BYTES } from '@akasha/core';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,6 +7,10 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import {
   CONTAINER_PORT,
+  HttpStatus,
+  STOPPED_FIRST_PART_BYTES,
+  STOPPED_PART_WRITE_BYTES,
+  STOPPED_RESUME_BYTES,
   CORRUPT_FILL_BYTE,
   CORRUPT_VIDEO_BYTES,
   CORRUPT_VIDEO_TIMES_FRACTION,
@@ -180,6 +185,41 @@ async function uploadPastCapStatusOf({ directory }: { directory: string }): Prom
   }
 }
 
+async function withUploadContainer<Result>(action: (url: string) => Promise<Result>): Promise<Result> {
+  await execute('docker', ['run', '-d', '--name', UPLOAD_CONTAINER_NAME, '-p', `${UPLOAD_HOST_PORT}:${CONTAINER_PORT}`, IMAGE_TAG]);
+  try {
+    const url = `http://127.0.0.1:${UPLOAD_HOST_PORT}`;
+    await waitForStatus({ url });
+    return await action(url);
+  } finally {
+    await execute('docker', ['rm', '-f', UPLOAD_CONTAINER_NAME]);
+  }
+}
+
+async function stoppedPartResumeStatusOf(): Promise<number> {
+  return withUploadContainer(async (url) => {
+    const first = await fetch(`${url}/input?offset=0&mime=${UPLOAD_MIME}`, {
+      method: 'PUT',
+      body: Buffer.alloc(STOPPED_FIRST_PART_BYTES, CORRUPT_FILL_BYTE),
+    });
+    if (!first.ok) throw new Error(`first part answered ${first.status}`);
+    await new Promise<void>((resolve) => {
+      const stopped = httpRequest(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, { method: 'PUT' });
+      stopped.on('error', () => resolve());
+      stopped.write(Buffer.alloc(STOPPED_PART_WRITE_BYTES, CORRUPT_FILL_BYTE), () => {
+        stopped.destroy();
+        resolve();
+      });
+    });
+    await new Promise((resolve) => setTimeout(resolve, STATUS_POLL_MILLISECONDS));
+    const resumed = await fetch(`${url}/input?offset=${STOPPED_FIRST_PART_BYTES}&mime=${UPLOAD_MIME}`, {
+      method: 'PUT',
+      body: Buffer.alloc(STOPPED_RESUME_BYTES, CORRUPT_FILL_BYTE),
+    });
+    return resumed.status;
+  });
+}
+
 async function main(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'akasha-tool-limits-'));
   await generateFixtures(directory);
@@ -190,6 +230,12 @@ async function main(): Promise<void> {
     name: 'upload past the byte cap is refused',
     passed: uploadStatus === UploadOutcome.Refused,
     detail: String(uploadStatus),
+  });
+  const resumeStatus = await stoppedPartResumeStatusOf();
+  checks.push({
+    name: 'a part stopped mid-way is cut back, so the retry at the received offset is accepted',
+    passed: resumeStatus === HttpStatus.Ok,
+    detail: String(resumeStatus),
   });
   checks.forEach(({ name, passed, detail }) => console.log(`${passed ? 'pass' : 'FAIL'}\t${name}\t${detail}`));
   process.exitCode = checks.every(({ passed }) => passed) ? 0 : 1;

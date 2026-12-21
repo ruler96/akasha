@@ -137,9 +137,9 @@ export function createMediaService({
       );
       state.receivedBytes = (await stat(inputPath)).size;
     } catch (error) {
-      if (!(error instanceof UploadTooLargeError)) throw error;
       await truncate(inputPath, state.receivedBytes);
-      return sendStatus({ response, status: HttpStatus.PayloadTooLarge });
+      if (error instanceof UploadTooLargeError) return sendStatus({ response, status: HttpStatus.PayloadTooLarge });
+      return sendStatus({ response, status: HttpStatus.InternalServerError });
     } finally {
       state.isUploading = false;
     }
@@ -182,6 +182,8 @@ export function createMediaService({
     const isTilable = state.status === PreparationStatus.Idle && !state.isUploading && body.size === state.receivedBytes;
     if (!isTilable) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
     state.status = PreparationStatus.Running;
+    const { generation } = state;
+    const isStale = () => generation !== state.generation;
     try {
       await mkdir(renditionsDirectory, { recursive: true });
       const produced = await tiler({
@@ -192,11 +194,13 @@ export function createMediaService({
         directory: renditionsDirectory,
         bandCount: body.bandCount,
       });
+      if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
       state.renditions = await renditionsOf({ produced });
       state.status = PreparationStatus.Done;
       const renditions = state.renditions.map(({ name, mime, size }) => ({ name, mime, size }));
       return sendJson({ response, status: HttpStatus.Ok, body: { renditions } });
     } catch (error) {
+      if (isStale()) return sendJson({ response, status: HttpStatus.Conflict, body: { receivedBytes: state.receivedBytes } });
       state.reason = describeFailure(error);
       state.status = PreparationStatus.Failed;
       return sendJson({ response, status: HttpStatus.UnprocessableEntity, body: { reason: state.reason } });
