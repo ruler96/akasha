@@ -7,6 +7,7 @@ import { checkRepository, forbiddenApiViolationsOf, importViolationsOf, type Vio
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
+const MAXIMUM_ALLOW_LIST_ENTRIES = 50;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -39,7 +40,10 @@ describe('import direction rule', () => {
   });
 
   it('flags an app importing a tool', () => {
-    const violations = importViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { t } from '../../../tools/cli/src/constants';" });
+    const violations = importViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { t } from '../../../tools/cli/src/constants';",
+    });
     expect(violations.length).toBe(1);
   });
 
@@ -49,19 +53,25 @@ describe('import direction rule', () => {
   });
 
   it('flags any package importing an app', () => {
-    const violations = importViolationsOf({ file: 'tools/e2e/src/planted.ts', text: "import { s } from '../../../apps/server/src/brain';" });
+    const violations = importViolationsOf({
+      file: 'tools/e2e/src/planted.ts',
+      text: "import { s } from '../../../apps/server/src/brain';",
+    });
     expect(violations.length).toBe(1);
   });
 
   it('flags a deep import into another workspace package', () => {
-    const violations = importViolationsOf({ file: 'tools/recall-eval/src/planted.ts', text: "import { k } from '@akasha/cli/src/constants';" });
+    const violations = importViolationsOf({
+      file: 'tools/recall-eval/src/planted.ts',
+      text: "import { k } from '@akasha/cli/src/constants';",
+    });
     expect(violations.length).toBe(1);
   });
 });
 
 describe('forbidden API rule', () => {
   it.each([
-    ['Date.now()', "const at = Date.now();"],
+    ['Date.now()', 'const at = Date.now();'],
     ['new Date()', 'const at = new Date();'],
     ['Math.random', 'const jitter = Math.random();'],
     ['randomUUID', 'const id = crypto.randomUUID();'],
@@ -104,6 +114,11 @@ describe('the repository', () => {
 
   it('keeps every allow-list entry tied to a violation that still exists', () => {
     expect(violations.staleEntries).toEqual([]);
+  });
+
+  it('never grows the allow-list past its ratchet', () => {
+    const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as unknown[];
+    expect(allowList.length).toBeLessThanOrEqual(MAXIMUM_ALLOW_LIST_ENTRIES);
   });
 
   it('gives every allow-list entry an ADR that exists', () => {
