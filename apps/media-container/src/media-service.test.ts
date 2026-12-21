@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
 import { createMediaService } from './media-service';
 
+const LOOPBACK_HOST = '127.0.0.1';
 const ORIGINAL = 'original-bytes';
 const FIRST_PART = 'original-';
 const SECOND_PART = 'bytes';
@@ -247,6 +248,10 @@ describe('media service', () => {
     const response = await fetch(`${baseUrl}/renditions/${RENDITION_NAME}`).catch(() => null);
     expect(response === null || !response.ok || (await response.text().catch(() => '')) !== RENDITION_CONTENT).toBe(true);
     expect((await status()).status).toBe(PreparationStatus.Done);
+  });
+
+  it('serves on the loopback address the base URL names, so no other listener can answer for it', async () => {
+    expect((server.address() as AddressInfo).address).toBe(LOOPBACK_HOST);
   });
 
   it('tiles the original into bands on demand and serves each band as a rendition', async () => {
