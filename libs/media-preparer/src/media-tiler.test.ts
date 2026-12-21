@@ -48,8 +48,8 @@ describe('createMediaTiler', () => {
       '/work/renditions/band-02.png',
       '/work/renditions/band-03.png',
     ]);
-    expect(invocations[0]).toEqual(['identify', '-format', '%w %h', '/work/input[0]']);
-    expect(invocations[1]).toEqual(['/work/input[0]', '-crop', `${WIDTH}x350+0+0`, '+repage', '/work/renditions/band-01.png']);
+    expect(invocations[1]).toEqual(['identify', '-format', '%w %h', '/work/input[0]']);
+    expect(invocations[2]).toEqual(['/work/input[0]', '-crop', `${WIDTH}x350+0+0`, '+repage', '/work/renditions/band-01.png']);
   });
 
   it('keeps the bands already cropped when a later crop fails, so the image is not lost to its last band', async () => {

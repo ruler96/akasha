@@ -1,7 +1,13 @@
 import { isMissingFile } from './file-errors';
 import { CommandOutcomeKind, stoppedReasonOf } from './command-runner';
 import type { CommandResult, CommandRunner } from './command-runner';
-import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from './constants';
+import {
+  IMAGEMAGICK_IDENTIFY_SUBCOMMAND,
+  IMAGEMAGICK_VERSION_FLAG,
+  MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT,
+  MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS,
+  SUCCESS_STATUS,
+} from './constants';
 
 export enum MediaTool {
   Ffmpeg = 'ffmpeg',
@@ -11,6 +17,8 @@ export enum MediaTool {
   Pdftotext = 'pdftotext',
   Sips = 'sips',
   Magick = 'magick',
+  Convert = 'convert',
+  Identify = 'identify',
 }
 
 const FFMPEG_HINT =
@@ -28,6 +36,8 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Pdftotext]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
+  [MediaTool.Convert]: IMAGEMAGICK_HINT,
+  [MediaTool.Identify]: IMAGEMAGICK_HINT,
 };
 
 export class MissingToolError extends Error {
@@ -106,4 +116,49 @@ export async function invoke({
     });
   }
   return result;
+}
+
+const imageMagickProgramByRunner = new WeakMap<CommandRunner, Promise<MediaTool>>();
+
+async function isInstalledOf({ run, tool }: { run: CommandRunner; tool: MediaTool }): Promise<boolean> {
+  return run({ program: tool, args: [IMAGEMAGICK_VERSION_FLAG], input: null }).then(
+    () => true,
+    (error: unknown) => {
+      if (isMissingFile({ error })) return false;
+      throw error;
+    },
+  );
+}
+
+async function detectImageMagickOf({ run }: { run: CommandRunner }): Promise<MediaTool> {
+  if (await isInstalledOf({ run, tool: MediaTool.Magick })) return MediaTool.Magick;
+  if (await isInstalledOf({ run, tool: MediaTool.Convert })) return MediaTool.Convert;
+  return MediaTool.Magick;
+}
+
+function imageMagickProgramOf({ run }: { run: CommandRunner }): Promise<MediaTool> {
+  const detected = imageMagickProgramByRunner.get(run);
+  if (detected !== undefined) return detected;
+  const detecting = detectImageMagickOf({ run });
+  imageMagickProgramByRunner.set(run, detecting);
+  return detecting;
+}
+
+export async function invokeImageMagick({
+  run,
+  label,
+  args,
+  overflowReason,
+}: {
+  run: CommandRunner;
+  label: string;
+  args: string[];
+  overflowReason?: string;
+}): Promise<CommandResult> {
+  const program = await imageMagickProgramOf({ run });
+  if (program === MediaTool.Magick) return invoke({ run, tool: MediaTool.Magick, args, label, overflowReason });
+  if (args[0] === IMAGEMAGICK_IDENTIFY_SUBCOMMAND) {
+    return invoke({ run, tool: MediaTool.Identify, args: args.slice(1), label, overflowReason });
+  }
+  return invoke({ run, tool: MediaTool.Convert, args, label, overflowReason });
 }

@@ -17,6 +17,6 @@ describe('magickImageConverter', () => {
       quality: 1,
       signal: controller.signal,
     });
-    expect(signals).toEqual([controller.signal]);
+    expect(signals.every((signal) => signal === controller.signal)).toBe(true);
   });
 });

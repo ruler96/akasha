@@ -41,6 +41,7 @@ import {
   PDF_PAGE_COUNT_PATTERN,
   PDF_RENDER_DPI,
   PDF_TEXT_ENCODING,
+  IMAGEMAGICK_IDENTIFY_SUBCOMMAND,
   PDF_TEXT_FILE_NAME,
   PDF_TEXT_NO_PAGE_BREAKS_FLAG,
   PDF_TEXT_STDOUT,
@@ -56,7 +57,7 @@ import {
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+import { invoke, invokeImageMagick, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
   inputPath: string;
@@ -374,11 +375,10 @@ export function tileBandsOf({ height, bandCount }: { height: number; bandCount: 
 }
 
 async function imageSizeOf({ run, input }: { run: CommandRunner; input: TilingInput }): Promise<{ width: number; height: number }> {
-  const probe = await invoke({
+  const probe = await invokeImageMagick({
     run,
-    tool: MediaTool.Magick,
     label: input.label,
-    args: ['identify', '-format', BAND_IDENTIFY_FORMAT, `${input.inputPath}[0]`],
+    args: [IMAGEMAGICK_IDENTIFY_SUBCOMMAND, '-format', BAND_IDENTIFY_FORMAT, `${input.inputPath}[0]`],
   });
   const match = IMAGE_SIZE_PATTERN.exec(probe.output.trim());
   if (match?.[1] === undefined || match[2] === undefined) {
@@ -400,9 +400,8 @@ export function createMediaTiler({ run }: { run: CommandRunner }): MediaTiler {
         if (soFar.failure !== null) return soFar;
         input.signal?.throwIfAborted();
         const outputPath = join(input.directory, `${BAND_NAME_PREFIX}${String(index + 1).padStart(BAND_NAME_DIGITS, '0')}.png`);
-        const failure = await invoke({
+        const failure = await invokeImageMagick({
           run: scoped,
-          tool: MediaTool.Magick,
           label: input.label,
           args: [`${input.inputPath}[0]`, '-crop', `${width}x${band.bottom - band.top}+0+${band.top}`, '+repage', outputPath],
         }).then(

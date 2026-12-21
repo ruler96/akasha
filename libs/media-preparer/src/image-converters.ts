@@ -1,6 +1,6 @@
 import { type CommandRunner, scopedRunOf } from './command-runner';
 import { PIXEL_WIDTH_PATTERN } from './constants';
-import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
+import { invoke, invokeImageMagick, MediaTool, MediaToolFailedError } from './media-tool';
 
 export interface ImageConverter {
   toJpeg(input: { inputPath: string; outputPath: string; maxWidth: number; quality: number; signal?: AbortSignal }): Promise<void>;
@@ -32,9 +32,8 @@ export function sipsImageConverter({ run }: { run: CommandRunner }): ImageConver
 export function magickImageConverter({ run }: { run: CommandRunner }): ImageConverter {
   return {
     async toJpeg({ inputPath, outputPath, maxWidth, quality, signal }) {
-      await invoke({
+      await invokeImageMagick({
         run: scopedRunOf({ run, signal }),
-        tool: MediaTool.Magick,
         label: inputPath,
         args: [
           `${inputPath}[0]`,

@@ -8,6 +8,7 @@ import { CommandOutcomeKind, runCommand } from './command-runner';
 import type { CommandOutcome, CommandRunner } from './command-runner';
 import {
   IMAGE_STEPS,
+  IMAGEMAGICK_VERSION_FLAG,
   KEYFRAME_INTERVAL_SECONDS,
   KEYFRAME_MAX_COUNT,
   LOCAL_PROTOCOL_FLAGS,
@@ -642,7 +643,8 @@ describe('the shell media preparer', () => {
     let attempts = 0;
     const run = scriptedRunner({
       invocations,
-      answer: () => {
+      answer: ({ args }) => {
+        if (args[0] === IMAGEMAGICK_VERSION_FLAG) return {};
         attempts += 1;
         return { files: ['converted.jpg'], bytes: attempts < 3 ? OVERSIZED_BYTES : FITTING_BYTES };
       },
@@ -652,7 +654,7 @@ describe('the shell media preparer', () => {
     const renditions = await preparer({ ...file, directory });
     expect(renditions).toEqual([{ path: join(directory, 'converted.jpg'), mime: MediaMime.Jpeg }]);
     expect((await stat(join(directory, 'converted.jpg'))).size).toBeLessThanOrEqual(MEDIA_IMAGE_MAX_BYTES);
-    const widths = invocations.map(({ args }) => args[args.indexOf('-resize') + 1]);
+    const widths = invocations.filter(({ args }) => args.includes('-resize')).map(({ args }) => args[args.indexOf('-resize') + 1]);
     expect(widths).toEqual(IMAGE_STEPS.slice(0, 3).map(({ maxWidth }) => `${maxWidth}x>`));
   });
 
@@ -707,7 +709,7 @@ describe('the shell media preparer', () => {
       maxWidth: 4096,
       quality: 85,
     });
-    expect(invocations).toEqual([
+    expect(invocations.filter(({ args }) => args.includes('-resize'))).toEqual([
       {
         program: MediaTool.Magick,
         args: [
