@@ -36,7 +36,6 @@ import {
   MEDIA_PREPARATION_PART_BYTES,
   MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE,
   MEDIA_PREPARATION_AWAITING_SLOT_REASON,
-  MEDIA_PREPARATION_RUNNING_REASON,
   MEDIA_PREPARATION_POLL_MILLISECONDS,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
 } from './constants';
@@ -230,7 +229,7 @@ async function upload({
     attempts: row.attempts,
     uploadedBytes,
     nextAttemptAt: instantAfter({ milliseconds: MEDIA_PREPARATION_POLL_MILLISECONDS }),
-    reason: MEDIA_PREPARATION_RUNNING_REASON,
+    reason: null,
   });
 }
 
@@ -311,7 +310,7 @@ async function poll({
       attempts: row.attempts,
       uploadedBytes: row.uploadedBytes,
       nextAttemptAt: instantAfter({ milliseconds: MEDIA_PREPARATION_POLL_MILLISECONDS }),
-      reason: MEDIA_PREPARATION_RUNNING_REASON,
+      reason: null,
     });
     return;
   }
