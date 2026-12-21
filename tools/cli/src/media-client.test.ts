@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportRecordKind } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { HTTP_TOO_MANY_REQUESTS, MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
-import { downloadExportMedia } from './media-client';
-import type { Fetcher } from './protocol-client';
+import { describeMemoryFile, downloadExportMedia, uploadMedia } from './media-client';
+import type { Fetcher, TimedRequestInit } from './protocol-client';
 import { withRateLimitRetry } from './retry-fetcher';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
@@ -80,5 +81,23 @@ describe('export media download', () => {
     const { state, fetcher } = limitedServer({ media });
     await downloadExportMedia({ session: SESSION, fetcher, directory: workspace, records, progress: SILENT_PROGRESS });
     expect(state.sentWhilePaused).toBe(0);
+  });
+});
+
+describe('uploadMedia', () => {
+  it('bounds a single upload with its own timeout', async () => {
+    const sentInits: (TimedRequestInit | undefined)[] = [];
+    const fetcher: Fetcher = async (_input, init) => {
+      sentInits.push(init);
+      return new Response(null, { status: HTTP_OK });
+    };
+    await uploadMedia({
+      session: SESSION,
+      fetcher,
+      file: describeMemoryFile({ bytes: Buffer.from('media'), mime: 'text/plain' }),
+      resume: null,
+      checkpoint: async () => undefined,
+    });
+    expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS })]);
   });
 });
