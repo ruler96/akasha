@@ -21,6 +21,19 @@ describe('requiredConfigOf', () => {
   it('throws a typed configuration error for an empty value', () => {
     expect(() => requiredConfigOf({ key: ConfigKey.PublicOrigin, value: '' })).toThrow(ConfigurationError);
   });
+
+  it('names the Jev System One URL when it is missing, so a deploy without it fails loudly', () => {
+    expect(() => requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: undefined })).toThrow(
+      `Missing configuration: ${ConfigKey.JevSystemOneUrl}`,
+    );
+    expect(ConfigKey.JevSystemOneUrl).toBe('JEV_SYSTEM_ONE_URL');
+  });
+
+  it('refuses an empty Jev System One URL, which would otherwise fail later inside fetch', () => {
+    expect(() => requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: '' })).toThrow(
+      `Empty configuration: ${ConfigKey.JevSystemOneUrl}`,
+    );
+  });
 });
 
 describe('presentConfigOf', () => {
