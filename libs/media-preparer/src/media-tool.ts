@@ -1,4 +1,5 @@
 import { isMissingFile } from './file-errors';
+import { CommandOutcomeKind, stoppedReasonOf } from './command-runner';
 import type { CommandResult, CommandRunner } from './command-runner';
 import { MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS, SUCCESS_STATUS } from './constants';
 
@@ -7,6 +8,7 @@ export enum MediaTool {
   Ffprobe = 'ffprobe',
   Pdfinfo = 'pdfinfo',
   Pdftoppm = 'pdftoppm',
+  Pdftotext = 'pdftotext',
   Sips = 'sips',
   Magick = 'magick',
 }
@@ -23,6 +25,7 @@ const INSTALL_HINTS: Record<MediaTool, string> = {
   [MediaTool.Ffprobe]: `it ships with ffmpeg; ${FFMPEG_HINT}`,
   [MediaTool.Pdfinfo]: POPPLER_HINT,
   [MediaTool.Pdftoppm]: POPPLER_HINT,
+  [MediaTool.Pdftotext]: POPPLER_HINT,
   [MediaTool.Sips]: 'it ships with macOS; run the import on a Mac',
   [MediaTool.Magick]: IMAGEMAGICK_HINT,
 };
@@ -57,17 +60,17 @@ function sanitizedLineOf({ line }: { line: string }): string {
     .trim();
 }
 
-function diagnosticOf({ errorOutput }: { errorOutput: string }): string {
+function diagnosticOf({ errorOutput, paths }: { errorOutput: string; paths: string[] }): string {
   const lines = errorOutput
     .split('\n')
-    .map((line) => sanitizedLineOf({ line }))
+    .map((line) => sanitizedLineOf({ line: paths.reduce((text, path) => text.split(`${path}:`).join('').split(path).join(''), line) }))
     .filter((line) => line !== '');
   return lines.slice(-MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT).join('; ').slice(0, MEDIA_TOOL_DIAGNOSTIC_MAX_CHARACTERS);
 }
 
-function failureReasonOf({ status, errorOutput }: { status: number; errorOutput: string }): string {
+function failureReasonOf({ status, errorOutput, paths }: { status: number; errorOutput: string; paths: string[] }): string {
   const exitReason = `exited with status ${status}`;
-  const diagnostic = diagnosticOf({ errorOutput });
+  const diagnostic = diagnosticOf({ errorOutput, paths });
   if (diagnostic === '') return exitReason;
   return `${exitReason}: ${diagnostic}`;
 }
@@ -77,18 +80,30 @@ export async function invoke({
   tool,
   args,
   label,
+  overflowReason,
 }: {
   run: CommandRunner;
   tool: MediaTool;
   args: string[];
   label: string;
+  overflowReason?: string;
 }): Promise<CommandResult> {
   const result = await run({ program: tool, args, input: null }).catch((error: unknown) => {
     if (isMissingFile({ error })) throw new MissingToolError({ tool });
     throw error;
   });
+  if (result.kind === CommandOutcomeKind.OutputTooLarge && overflowReason !== undefined) {
+    throw new MediaToolFailedError({ tool, label, reason: overflowReason });
+  }
+  if (result.kind !== CommandOutcomeKind.Completed) {
+    throw new MediaToolFailedError({ tool, label, reason: stoppedReasonOf({ outcome: result }) });
+  }
   if (result.status !== SUCCESS_STATUS) {
-    throw new MediaToolFailedError({ tool, label, reason: failureReasonOf({ status: result.status, errorOutput: result.errorOutput }) });
+    throw new MediaToolFailedError({
+      tool,
+      label,
+      reason: failureReasonOf({ status: result.status, errorOutput: result.errorOutput, paths: args.filter((arg) => arg.includes('/')) }),
+    });
   }
   return result;
 }

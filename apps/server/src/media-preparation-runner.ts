@@ -1,10 +1,16 @@
 import {
+  type MediaBlobStore,
+  MediaBlobOutcomeKind,
   activeMediaPreparationCountStatement,
   backoffMillisecondsOf,
   doneMediaPreparationStatement,
   failPendingMediaJobsStatement,
   finishMediaJobStatement,
+  isTextLayerPdfOf,
   MEDIA_JOB_MAX_ATTEMPTS,
+  MEDIA_PDF_TEXT_CEILING_BYTES,
+  MEDIA_PDF_TEXT_OVER_CEILING_REASON,
+  TEXT_LAYER_MIME,
   mediaPreparationStatement,
   mediaRenditionsOfStatement,
   mediaRenditionStatement,
@@ -32,10 +38,10 @@ import {
   MEDIA_PREPARATION_POLL_MILLISECONDS,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
 } from './constants';
+import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
 import { PreparationContainerStatus } from './enums';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
-import { mediaKeyOf } from './media-key';
 import { renditionPlanOf } from './media-renditions';
 import { bytesSha256Hex } from './sha256-hex';
 import { nowInstant } from './time';
@@ -59,17 +65,15 @@ export type PreparationEnvironment = {
   writeMedia: WriteMedia;
 };
 
-export function readMediaRangeOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): ReadMediaRange {
-  return async ({ sha256, offset, length }) => {
-    const object = await bucket.get(mediaKeyOf({ ownerId, sha256 }), { range: { offset, length } });
-    if (object === null) return null;
-    return object.arrayBuffer();
-  };
+export function readMediaRangeOf({ blobs }: { blobs: MediaBlobStore }): ReadMediaRange {
+  return ({ sha256, offset, length }) => blobs.readRange({ sha256, offset, length });
 }
 
-export function writeMediaOf({ bucket, ownerId }: { bucket: R2Bucket; ownerId: string }): WriteMedia {
+export function writeMediaOf({ blobs }: { blobs: MediaBlobStore }): WriteMedia {
   return async ({ sha256, mime, bytes }) => {
-    await bucket.put(mediaKeyOf({ ownerId, sha256 }), bytes, { sha256, httpMetadata: { contentType: mime } });
+    const outcome = await blobs.write({ sha256, mime, body: bytes });
+    if (outcome.kind === MediaBlobOutcomeKind.Stored) return;
+    throw new Error(MEDIA_WRITE_FAILED_MESSAGE);
   };
 }
 
@@ -211,7 +215,12 @@ async function upload({
     });
     return;
   }
-  await environment.port.start({ instance, mime: original.mime, size: original.size });
+  await environment.port.start({
+    instance,
+    mime: original.mime,
+    size: original.size,
+    extractText: isTextLayerPdfOf({ mime: original.mime, size: original.size }),
+  });
   await saveProgress({
     database,
     row,
@@ -313,6 +322,12 @@ async function poll({
   if (status.renditions.length === 0) {
     await environment.port.cleanup({ instance }).catch(() => undefined);
     await failPermanently({ database, row, attempts: row.attempts + 1, reason: MEDIA_PREPARATION_EMPTY_REASON });
+    return;
+  }
+  const isOversizedTextLayer = status.renditions.some(({ mime, size }) => mime === TEXT_LAYER_MIME && size > MEDIA_PDF_TEXT_CEILING_BYTES);
+  if (isOversizedTextLayer) {
+    await environment.port.cleanup({ instance }).catch(() => undefined);
+    await failPermanently({ database, row, attempts: row.attempts + 1, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
     return;
   }
   await storeRenditions({ database, environment, original, names: status.renditions });

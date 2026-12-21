@@ -7,7 +7,10 @@ import {
   holdMediaJobStatement,
   holdReasonOf,
   intakeStatements,
+  KeyRejectedVerificationError,
   MediaJobStatus,
+  RejectedVerificationError,
+  VERIFIER_UNAVAILABLE_MESSAGE,
   partLinkStatement,
   progressMediaJobStatement,
   saveSplitProgressStatement,
@@ -16,7 +19,9 @@ import {
   type SplitParent,
   SplitPhase,
   type SplitProgress,
+  sanitizeTextOf,
   sourceByHashStatement,
+  sourceByParentHashStatement,
   sourceVerifiedStatement,
   splitParentStatement,
   splitProgressStatement,
@@ -24,6 +29,7 @@ import {
   textPartTitleOf,
   verifierDivergences,
   type DueMediaJob,
+  type JevDecision,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
@@ -65,6 +71,19 @@ function isHeldReason(reason: string | null): reason is string {
 
 function charactersOf({ parts }: { parts: string[] }): number {
   return parts.reduce((total, part) => total + part.length, 0);
+}
+
+async function partVerificationOf({ verify, text }: { verify: MediaVerifier; text: string }): Promise<{ decision: JevDecision | null }> {
+  try {
+    const decision = await verify({ text });
+    if (decision === null) throw new Error(MEDIA_VERIFIER_NOT_CONFIGURED_REASON);
+    return { decision };
+  } catch (error) {
+    const isStoredUnverified = error instanceof RejectedVerificationError && !(error instanceof KeyRejectedVerificationError);
+    if (!isStoredUnverified) throw error;
+    console.error(VERIFIER_UNAVAILABLE_MESSAGE, error.message);
+    return { decision: null };
+  }
 }
 
 function nextAttemptAtOf(): string {
@@ -123,19 +142,18 @@ export async function runTextSplitStep({
 
   if (progress.partCount === null) throw new Error(MEDIA_SPLIT_COUNT_MISSING_REASON);
   const partCount = progress.partCount;
-  const written = await take.parts.reduce<
-    Promise<{ hashes: string[]; duplicates: number; statements: ReturnType<typeof intakeStatements> }>
-  >(
-    async (previousPromise, part, index) => {
+  const written = await take.parts.reduce<Promise<{ duplicates: number }>>(
+    async (previousPromise, rawPart, index) => {
       const previous = await previousPromise;
+      const part = sanitizeTextOf({ text: rawPart });
       const contentHash = await sha256Hex({ text: part });
-      const isBatchDuplicate = previous.hashes.includes(contentHash);
-      const isStoredDuplicate = isBatchDuplicate
-        ? false
-        : (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
-      if (isBatchDuplicate || isStoredDuplicate) return { ...previous, duplicates: previous.duplicates + 1 };
-      const decision = await verify({ text: part });
-      if (decision === null) throw new Error(MEDIA_VERIFIER_NOT_CONFIGURED_REASON);
+      const isWrittenHere =
+        (await database.first<{ id: string }>(sourceByParentHashStatement({ parentId: job.sourceId, contentHash }))) !== null;
+      if (isWrittenHere) return previous;
+      const isStoredDuplicate =
+        (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
+      if (isStoredDuplicate) return { duplicates: previous.duplicates + 1 };
+      const { decision } = await partVerificationOf({ verify, text: part });
       const partIndex = progress.partsDone + index + 1;
       const partId = crypto.randomUUID();
       const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
@@ -144,43 +162,38 @@ export async function runTextSplitStep({
       const divergences = [
         ...new Set([
           ...(isRaised ? [Divergence.HigherSensitivity] : []),
-          ...verifierDivergences({ decision, domain: original.domain, sensitivity: original.sensitivity }),
+          ...(decision === null ? [] : verifierDivergences({ decision, domain: original.domain, sensitivity: original.sensitivity })),
         ]),
       ];
-      return {
-        hashes: [...previous.hashes, contentHash],
-        duplicates: previous.duplicates,
-        statements: [
-          ...previous.statements,
-          ...intakeStatements({
-            sourceId: partId,
-            mediaType: parent.mediaType,
-            contentHash,
-            domain: original.domain,
-            sensitivity: original.sensitivity,
-            boxId: original.boxId,
-            at,
-            excerpts: segmentsOf({ text: part }),
-            title,
-            occurredAt: parent.occurredAt,
-            url: parent.url,
-            intakeModel: parent.intakeModel,
-            injectionSuspected: assessment.injectionSuspected || decision.injection,
-            divergences,
-            originalDate: parent.originalDate,
-            externalReference: null,
-          }),
-          partLinkStatement({ partId, parentId: job.sourceId, partIndex }),
-          sourceVerifiedStatement({ sourceId: partId, at }),
-        ],
-      };
+      await database.transaction([
+        ...intakeStatements({
+          sourceId: partId,
+          mediaType: parent.mediaType,
+          contentHash,
+          domain: original.domain,
+          sensitivity: original.sensitivity,
+          boxId: original.boxId,
+          at,
+          excerpts: segmentsOf({ text: part }),
+          title,
+          occurredAt: parent.occurredAt,
+          url: parent.url,
+          intakeModel: parent.intakeModel,
+          injectionSuspected: assessment.injectionSuspected || (decision !== null && decision.injection),
+          divergences,
+          originalDate: parent.originalDate,
+          externalReference: null,
+        }),
+        partLinkStatement({ partId, parentId: job.sourceId, partIndex }),
+        ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId: partId, at })]),
+      ]);
+      return previous;
     },
-    Promise.resolve({ hashes: [], duplicates: 0, statements: [] }),
+    Promise.resolve({ duplicates: 0 }),
   );
   const duplicateCount = progress.duplicateCount + written.duplicates;
   if (isPassEnd) {
     await database.transaction([
-      ...written.statements,
       deleteSplitProgressStatement(sourceKey),
       finishMediaJobStatement({
         ...sourceKey,
@@ -199,6 +212,6 @@ export async function runTextSplitStep({
     partsDone: progress.partsDone + take.parts.length,
     duplicateCount,
   };
-  await database.transaction([...written.statements, saveSplitProgressStatement({ ...sourceKey, progress: next }), resumeStatement]);
+  await database.transaction([saveSplitProgressStatement({ ...sourceKey, progress: next }), resumeStatement]);
   return SplitOutcome.Continued;
 }

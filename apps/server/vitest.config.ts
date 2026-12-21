@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 import { answerFakeTypeSafe } from './test/typesafe-fake';
 
 const MIGRATIONS_PATH = fileURLToPath(new URL('./migrations', import.meta.url));
+const TEST_MAX_WORKERS = 2;
 
 export default defineConfig(async () => ({
   plugins: [
@@ -24,5 +25,6 @@ export default defineConfig(async () => ({
   test: {
     setupFiles: ['test/prepare.ts'],
     include: ['test/**/*.test.ts'],
+    maxWorkers: TEST_MAX_WORKERS,
   },
 }));

@@ -40,4 +40,8 @@ export enum Tool {
   ExtractionStatus = 'extraction_status',
   ExtractionRetryFailed = 'extraction_retry_failed',
   MoveSources = 'move_sources',
+  Handoff = 'handoff',
+  Handoffs = 'handoffs',
+  ResumeHandoff = 'resume_handoff',
+  CloseHandoff = 'close_handoff',
 }

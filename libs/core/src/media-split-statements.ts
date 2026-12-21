@@ -80,6 +80,10 @@ export function partLinkStatement({ partId, parentId, partIndex }: { partId: str
 
 export type SplitSibling = { sourceId: string; partIndex: number };
 
+export function sourceByParentHashStatement({ parentId, contentHash }: { parentId: string; contentHash: string }): SqlStatement {
+  return { sql: 'SELECT id FROM sources WHERE part_of_source_id = ? AND content_hash = ?', params: [parentId, contentHash] };
+}
+
 export function splitSiblingsStatement({ parentId }: { parentId: string }): SqlStatement {
   return {
     sql: 'SELECT id AS sourceId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',

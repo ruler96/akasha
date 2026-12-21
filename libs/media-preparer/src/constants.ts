@@ -1,3 +1,5 @@
+import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
+
 export enum MediaMime {
   Mp3 = 'audio/mpeg',
   Png = 'image/png',
@@ -37,6 +39,10 @@ export const SPEECH_CHUNK_NAME_PATTERN = 'speech-%03d.mp3';
 export const VIDEO_MIME_PREFIX = 'video/';
 export const AUDIO_MIME_PREFIX = 'audio/';
 export const PDF_RENDER_DPI = 150;
+export const PDF_TEXT_FILE_NAME = 'text.txt';
+export const PDF_TEXT_ENCODING = 'UTF-8';
+export const PDF_TEXT_NO_PAGE_BREAKS_FLAG = '-nopgbrk';
+export const PDF_TEXT_STDOUT = '-';
 export const PDF_MAX_PAGES = 100;
 export const PDF_FIRST_PAGE = 1;
 export const MEDIA_TOOL_DIAGNOSTIC_LINE_COUNT = 3;
@@ -65,6 +71,10 @@ export const CSV_VALUE_ONLY = 'csv=p=0';
 export const FFMPEG_FLAGS = ['-hide_banner', '-loglevel', 'error', '-y'];
 export const SUCCESS_STATUS = 0;
 export const COMMAND_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
+export const COMMAND_KILL_GRACE_MILLISECONDS = 1_000;
+export const COMMAND_OUTPUT_MAX_BYTES = MEDIA_PDF_TEXT_CEILING_BYTES;
+export const COMMAND_TIMED_OUT_REASON = 'timed out';
+export const COMMAND_STOPPED_BY_SIGNAL_REASON_PREFIX = 'was stopped by';
 export const LOCAL_PROTOCOL_FLAGS = ['-protocol_whitelist', 'file'];
 export const TRANSPORT_PACKET_BYTES = 188;
 export const TRANSPORT_PACKETS_CHECKED = 3;

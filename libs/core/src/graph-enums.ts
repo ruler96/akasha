@@ -58,6 +58,7 @@ export enum AuditedTable {
   Boxes = 'boxes',
   Edges = 'edges',
   IdentityLinks = 'identity_links',
+  Handoffs = 'handoffs',
 }
 
 export enum Divergence {

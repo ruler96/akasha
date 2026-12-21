@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, ExportRecordKind, MEDIA_MAX_BYTES, MediaType, Tool } from '@akasha/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
 import { mediaKeyOf } from '../src/media-key';
 import { queryBrain } from './brain';
@@ -21,6 +21,7 @@ const STATUS = {
   lengthRequired: 411,
   tooLarge: 413,
   mismatch: 422,
+  unavailable: 503,
 };
 
 function shaOf({ bytes }: { bytes: Uint8Array }): string {
@@ -87,6 +88,16 @@ describe('media in R2', () => {
     expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256: wrong }))).toBeNull();
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT COUNT(*) AS total FROM media', params: [] })).toEqual([{ total: 0 }]);
     expect((await get({ token, sha256: wrong })).status).toBe(STATUS.notFound);
+  });
+
+  it('answers 503 when the object store fails on write, not a digest mismatch', async () => {
+    const token = await tokenOf({ owner: primaryOwner() });
+    const sha256 = shaOf({ bytes: BYTES });
+    const failingPut = vi.spyOn(env.MEDIA, 'put').mockRejectedValueOnce(new Error('put: connection reset'));
+    const failed = await put({ token, sha256, bytes: BYTES });
+    failingPut.mockRestore();
+    expect(failed.status).toBe(STATUS.unavailable);
+    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).toBeNull();
   });
 
   it('refuses a body that is not as long as it declares', async () => {

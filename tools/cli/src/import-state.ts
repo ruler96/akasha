@@ -4,6 +4,7 @@ import { FILE_MODE, STATE_INDENT, STATE_SEPARATOR } from './constants';
 import { isMissingFile } from './file-errors';
 import { boxMoveSchema } from './import-floor';
 import { multipartProgressSchema, type MultipartProgress } from './media-client';
+import type { SessionLock } from './session-lock';
 
 export type ImportState = z.infer<typeof stateSchema>;
 
@@ -85,9 +86,11 @@ export async function loadState({ path }: { path: string }): Promise<ImportState
   }
 }
 
-export async function saveState({ path, state }: { path: string; state: ImportState }): Promise<void> {
-  const temporary = `${path}${TEMPORARY_SUFFIX}`;
-  await writeFile(temporary, JSON.stringify(state, null, STATE_INDENT), { mode: FILE_MODE });
-  await chmod(temporary, FILE_MODE);
-  await rename(temporary, path);
+export async function saveState({ lock, path, state }: { lock: SessionLock; path: string; state: ImportState }): Promise<void> {
+  await lock.run(async () => {
+    const temporary = `${path}${TEMPORARY_SUFFIX}`;
+    await writeFile(temporary, JSON.stringify(state, null, STATE_INDENT), { mode: FILE_MODE });
+    await chmod(temporary, FILE_MODE);
+    await rename(temporary, path);
+  });
 }

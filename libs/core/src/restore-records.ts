@@ -178,6 +178,32 @@ const restoreMediaJobSchema = z.strictObject({
   updatedAt: z.string(),
 });
 
+const restoreHandoffSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.Handoff),
+  id: identifier,
+  title: z.string(),
+  goal: z.string(),
+  currentState: z.string(),
+  decisions: z.string(),
+  nextSteps: z.string(),
+  openQuestions: z.string(),
+  sourceIds: z.string(),
+  model: z.string(),
+  targetHint: nullableText,
+  injectionSuspected: databaseFlag,
+  createdAt: z.string(),
+  closedAt: nullableText,
+  ...scope,
+});
+
+const restoreHandoffPickupSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.HandoffPickup),
+  id: identifier,
+  handoffId: identifier,
+  model: z.string(),
+  pickedUpAt: z.string(),
+});
+
 export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreBoxSchema,
   restoreSourceSchema,
@@ -192,6 +218,8 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreMediaJobSchema,
   restoreMediaPreparationSchema,
   restoreMediaRenditionSchema,
+  restoreHandoffSchema,
+  restoreHandoffPickupSchema,
 ]);
 
 export type RestoreRecord = z.infer<typeof restoreRecordSchema>;

@@ -1,4 +1,4 @@
-# 0029. Dependency rule: libs/core holds no I/O, adapters sit at the edge, and each runtime composes its own dependencies
+# 0030. Dependency rule: libs/core holds no I/O, adapters sit at the edge, and each runtime composes its own dependencies
 
 - Status: Accepted
 - Date: 2026-12-21

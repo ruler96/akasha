@@ -28,6 +28,7 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Scopes and relationships](scopes-and-relationships/spec.md) | Boxes and relationships inside one owner: `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, relationship review and grants with a box set | Shipped 2026-12-17 |
 | [Recall eval](recall-eval/spec.md) | `recall-eval`: gold mapping, model-free search recall, a tracing proxy and the failure classifier | Building |
 | [CLI in bare containers](cli-docker-matrix/spec.md) | `pnpm --filter @akasha/cli test:docker`: the CLI in bare Linux, Alpine and Ubuntu containers against a fake server, and the fixes it found | In review |
+| [Session handoff](session-handoff/spec.md) | `handoff`, `handoffs`, `resume_handoff`, `close_handoff`: a session's working state moves between AIs inside the box visibility | Building |
 | [Search memory bounded](search-memory-bounded/spec.md) | The vector leg scans chunks in pages and degrades to the lexical sources, never a 500 | Building |
 | [Search latency](search-latency/spec.md) | Int8 chunk cache under a byte budget, timings in the search result, and a per-owner search rate limit | Building |
 | [CLI for a returning user](cli-returning-user/spec.md) | the CLI after a long gap: session refresh under concurrency, verify backoff, `--help`, basename-only report lines, awaiting-attachment count | Building |
