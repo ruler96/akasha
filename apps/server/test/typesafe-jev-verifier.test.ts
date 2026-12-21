@@ -6,6 +6,8 @@ import {
   JevVerdictStatus,
   ProviderFailureKind,
   VERIFIER_UNAVAILABLE_MESSAGE,
+  paidCallBudgetOf,
+  VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it, vi } from 'vitest';
@@ -35,6 +37,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.NotConfigured, detail: null });
     expect(fetcher).not.toHaveBeenCalled();
@@ -48,6 +51,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toEqual({
       status: JevVerdictStatus.Decided,
@@ -66,6 +70,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toMatchObject({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.RateLimited });
   });
@@ -78,6 +83,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: REFUSAL_DETAIL });
   });
@@ -90,6 +96,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     const detail = verdict.status === JevVerdictStatus.Failed ? verdict.detail : null;
     expect(detail).not.toContain('\u0007');
@@ -106,6 +113,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Network, detail: null });
   });
@@ -122,6 +130,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(consoleError).toHaveBeenCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, ProviderFailureKind.RateLimited, expect.anything());
     consoleError.mockRestore();
@@ -134,6 +143,7 @@ describe('typeSafeJevVerifier', () => {
     const verdict = await typeSafeJevVerifier({ key: null, transportOf: resolveTransport }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.NotConfigured, detail: null });
     expect(resolveTransport).not.toHaveBeenCalled();
@@ -144,6 +154,7 @@ describe('typeSafeJevVerifier', () => {
     await typeSafeJevVerifier({ key: null, transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }) }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
@@ -160,6 +171,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: LONG_TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict.status).toBe(JevVerdictStatus.Decided);
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -173,6 +185,7 @@ describe('typeSafeJevVerifier', () => {
     }).verify({
       text: LONG_TEXT,
       language: JevLanguage.Portuguese,
+      budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
     });
     expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Rejected, detail: REFUSAL_DETAIL });
     expect(fetcher).toHaveBeenCalledTimes(2);

@@ -11,6 +11,7 @@ import {
   JevResponseOversizedError,
   NO_CONTENT_TYPE_LABEL,
   parseJevResponse,
+  type PaidCallBudget,
   readBoundedText,
   sanitizeTextOf,
   sliceTextOf,
@@ -91,19 +92,23 @@ export async function decisionWithRefusalRetry({
   key,
   language,
   transport,
+  budget,
 }: {
   text: string;
   key: string;
   language: JevLanguage;
   transport: JevTransport;
+  budget: PaidCallBudget;
 }): Promise<JevDecision> {
   const request = { text, key, language, transport };
   try {
     return await decisionWithinLimit({ ...request, characterLimit: VERIFIER_CHARACTER_LIMIT });
   } catch (error) {
     const isRefused = error instanceof TypeSafeStatusError && error.status === JEV_REFUSED_STATUS_CODE;
-    if (!isRefused) throw error;
+    const isRetryableRefusal = isRefused && budget.hasCallsLeft();
+    if (!isRetryableRefusal) throw error;
     console.error(VERIFIER_REFUSED_RETRY_MESSAGE, error.message);
+    budget.spendCall();
   }
   return decisionWithinLimit({ ...request, characterLimit: refusedRetryCharacterLimit() });
 }

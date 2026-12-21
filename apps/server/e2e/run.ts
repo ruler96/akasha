@@ -7,10 +7,11 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
+import { freePortsOf } from './free-port';
 
 const execute = promisify(execFile);
 
-const PORT = 8799;
+const [PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
 const ORIGIN = `http://localhost:${PORT}`;
 const SERVER_DIRECTORY = resolve(import.meta.dirname, '..');
 const E2E_DIRECTORY = import.meta.dirname;
@@ -197,6 +198,8 @@ function startServer({ stateDirectory }: { stateDirectory: string }): ChildProce
       join(E2E_DIRECTORY, 'wrangler.toml'),
       '--port',
       String(PORT),
+      '--inspector-port',
+      String(INSPECTOR_PORT),
       '--persist-to',
       stateDirectory,
       '--var',
