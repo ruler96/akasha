@@ -86,7 +86,9 @@ function decodedEncodedWordsOf({ text }: { text: string }): string {
 }
 
 function parametersOf({ value }: { value: string }): Parameters {
-  return Object.fromEntries(Array.from(value.matchAll(PARAMETER_PATTERN), ([, name, parameterValue]) => [String(name).toLowerCase(), parameterValue]));
+  return Object.fromEntries(
+    Array.from(value.matchAll(PARAMETER_PATTERN), ([, name, parameterValue]) => [String(name).toLowerCase(), parameterValue]),
+  );
 }
 
 function headersOf({ block }: { block: string }): Record<string, string> {
@@ -160,7 +162,15 @@ function partsOf({ raw }: { raw: string }): EmailPart[] {
     return sectionsOf({ body, boundary }).flatMap((section) => partsOf({ raw: section }));
   }
   if (mime === MESSAGE_MIME) {
-    return [{ mime, charset: DEFAULT_CHARSET, filename: null, isAttachment: true, bytes: arrayBufferOf({ bytes: bytesOfLatin1({ text: body }) }) }];
+    return [
+      {
+        mime,
+        charset: DEFAULT_CHARSET,
+        filename: null,
+        isAttachment: true,
+        bytes: arrayBufferOf({ bytes: bytesOfLatin1({ text: body }) }),
+      },
+    ];
   }
   const encoding = headerValueOf({ headers, name: CONTENT_TRANSFER_ENCODING_HEADER }).trim().toLowerCase();
   const disposition = headerValueOf({ headers, name: CONTENT_DISPOSITION_HEADER }).toLowerCase();

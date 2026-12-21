@@ -14,12 +14,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
-import {
-  MEDIA_EMAIL_BLOCK_SEPARATOR,
-  MEDIA_EMAIL_HEADER_LABELS,
-  MEDIA_EMAIL_TEXT_MIME,
-  MEDIA_HTML_MIMES,
-} from './constants';
+import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
 import { htmlTextOf } from './html-text';
 import type { WriteMedia } from './media-preparation-runner';
 import { bytesSha256Hex } from './sha256-hex';
