@@ -19,7 +19,7 @@ import { deleteKeychainItems, hasKeychainItem, loginWithCli, newKeychainService,
 import { createInvite } from './invite';
 import { callTool, contentOfCall } from './mcp-client';
 import { connect, refresh, type Connection } from './oauth';
-import { migrateDatabase, startServer, type RunningServer } from './server';
+import { migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const HINT_KEY = 'connection_setup_needed';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -78,7 +78,7 @@ beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   keychainService = newKeychainService();
   migrateDatabase({ directory });
-  server = await startServer({ directory });
+  server = await startServer({ directory, ai: AiMode.Local });
   browser = await openBrowser();
 });
 

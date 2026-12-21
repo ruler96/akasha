@@ -11,7 +11,7 @@ import {
   type MediaTextExtractor,
   type Pause,
   DeadlineExceededError,
-  withDeadline,
+  withProviderBudget,
 } from '@akasha/core';
 import {
   PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
@@ -88,7 +88,7 @@ export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?
 
   async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
     if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlTextOf({ bytes: input.bytes }) });
-    const converted = await withDeadline({
+    const converted = await withProviderBudget({
       work: ai.toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
       pause,
@@ -105,7 +105,7 @@ export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?
     const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
     if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
-    const response = (await withDeadline({
+    const response = (await withProviderBudget({
       work: ai.run(MEDIA_VISION_MODEL, {
         messages: [
           {
@@ -134,7 +134,7 @@ export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?
   }
 
   async function audioText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    const transcript = (await withDeadline({
+    const transcript = (await withProviderBudget({
       work: ai.run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
       pause,
