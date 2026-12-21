@@ -35,7 +35,9 @@ describe('bindingLimiterOf', () => {
 
   it('gives RateLimiterUnavailableError when the binding fails, for an address and for an owner', async () => {
     const limiter = bindingLimiterOf({ binding: failingBinding() });
-    await expect(isRateLimited({ limiter, request: requestFrom({ address: ADDRESS }) })).rejects.toBeInstanceOf(RateLimiterUnavailableError);
+    await expect(isRateLimited({ limiter, request: requestFrom({ address: ADDRESS }) })).rejects.toBeInstanceOf(
+      RateLimiterUnavailableError,
+    );
     await expect(isOwnerRateLimited({ limiter, ownerId: 'owner-1' })).rejects.toBeInstanceOf(RateLimiterUnavailableError);
   });
 });

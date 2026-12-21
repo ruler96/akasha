@@ -12,6 +12,7 @@ import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
 import { authenticationResponseSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { readJsonBody } from './request-body';
+import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { nowInstant } from './time';
@@ -194,7 +195,7 @@ export async function handleConnectionApproval({
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   const [, id, step] = match;
   if (id === undefined) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  if (await isRateLimited({ limiter: env.AUTHORIZE_LIMITER, request })) {
+  if (await isRateLimited({ limiter: bindingLimiterOf({ binding: env.AUTHORIZE_LIMITER }), request })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   const approval = await findOpenApproval({ directory: env.DIRECTORY, id, at: nowInstant() });
