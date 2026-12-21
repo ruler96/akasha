@@ -18,6 +18,7 @@ import {
 } from './constants';
 import { withProviderBudget } from './deadline';
 import { EmbedOutcomeKind, type Embedder } from './embedder';
+import type { Pause } from './pause';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
@@ -373,19 +374,39 @@ export async function nextSourceRetryAt({ database }: { database: SqlDatabase })
   return row.dueAt;
 }
 
-async function embedBatch({ batch, embedder }: { batch: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
+async function embedBatch({
+  batch,
+  embedder,
+  pause,
+}: {
+  batch: ChunkToStore[];
+  embedder: Embedder;
+  pause: Pause;
+}): Promise<EmbeddedChunk[]> {
   const answer = await withProviderBudget({
     work: embedder.embed({ texts: batch.map(({ text }) => text) }),
     budgetMilliseconds: EMBEDDING_BATCH_BUDGET_MILLISECONDS,
+    pause,
   });
   if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
   return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors: answer.vectors, index }) }));
 }
 
-async function embedSourceChunks({ chunks, embedder }: { chunks: ChunkToStore[]; embedder: Embedder }): Promise<EmbeddedChunk[]> {
+async function embedSourceChunks({
+  chunks,
+  embedder,
+  pause,
+}: {
+  chunks: ChunkToStore[];
+  embedder: Embedder;
+  pause: Pause;
+}): Promise<EmbeddedChunk[]> {
   const groups = groupsOf({ items: groupsOf({ items: chunks, size: EMBEDDING_BATCH_SIZE }), size: EMBEDDING_MAX_CONCURRENT_BATCHES });
   return groups.reduce<Promise<EmbeddedChunk[]>>(
-    async (previous, group) => [...(await previous), ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder })))).flat()],
+    async (previous, group) => [
+      ...(await previous),
+      ...(await Promise.all(group.map((batch) => embedBatch({ batch, embedder, pause })))).flat(),
+    ],
     Promise.resolve([]),
   );
 }
@@ -405,13 +426,15 @@ async function embedSourceOrRecordFailure({
   database,
   source,
   embedder,
+  pause,
 }: {
   database: SqlDatabase;
   source: UnembeddedSource;
   embedder: Embedder;
+  pause: Pause;
 }): Promise<void> {
-  const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder }).catch((error: unknown) =>
-    recordFailureOf({ database, sourceId: source.sourceId, error }),
+  const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder, pause }).catch(
+    (error: unknown) => recordFailureOf({ database, sourceId: source.sourceId, error }),
   );
   if (embeddedChunks === null) return;
   await database.transaction([
@@ -420,11 +443,19 @@ async function embedSourceOrRecordFailure({
   ]);
 }
 
-export async function backfillSourceVectors({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<number> {
+export async function backfillSourceVectors({
+  database,
+  embedder,
+  pause,
+}: {
+  database: SqlDatabase;
+  embedder: Embedder;
+  pause: Pause;
+}): Promise<number> {
   const sources = await database.all<UnembeddedSource>(unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM }));
   await sources.reduce<Promise<void>>(async (previous, source) => {
     await previous;
-    await embedSourceOrRecordFailure({ database, source, embedder });
+    await embedSourceOrRecordFailure({ database, source, embedder, pause });
   }, Promise.resolve());
   return sources.length;
 }

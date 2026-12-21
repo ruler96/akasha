@@ -8,6 +8,7 @@ import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
 import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import { systemPause } from './pause-adapter';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   backfillSourceVectors,
@@ -170,6 +171,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return backfillSourceVectors({
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
+      pause: systemPause,
     }).then(
       (embeddedCount) => embeddedCount,
       () => null,
@@ -228,6 +230,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
             vectorCache: this.sourceVectorCache,
+            pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
           },
           account,

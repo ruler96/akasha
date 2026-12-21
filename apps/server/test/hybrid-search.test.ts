@@ -19,6 +19,7 @@ import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
+import { systemPause } from '../src/pause-adapter';
 import { defaultBoxIdOf } from './default-boxes';
 import { embedEverySource } from './seed';
 import { HASHING_EMBEDDER } from './hashing-embedder';
@@ -66,9 +67,10 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
         const backfillRuns = Array.from({ length: SOURCE_COUNT / SOURCES_PER_BACKFILL }, () => undefined);
         await backfillRuns.reduce(async (previous) => {
           await previous;
-          await backfillSourceVectors({ database, embedder: CONSTANT_EMBEDDER });
+          await backfillSourceVectors({ database, embedder: CONSTANT_EMBEDDER, pause: systemPause });
         }, Promise.resolve());
         return hybridSearchSources({
+          pause: systemPause,
           database,
           terms: ['absent'],
           vectorQuery: 'roadmap',

@@ -72,6 +72,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         limit,
         embedder: context.embedder,
         cache: context.vectorCache,
+        pause: context.pause,
       });
       if (await hasUnembeddedSources({ database })) await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
