@@ -20,7 +20,7 @@
 
 ## Ports
 
-A port is an interface exported from `libs/core` with its system implementation exported beside it as `system<Name>`, in the same file. `tools/docs-check/src/ports.test.ts` fails when this table and `libs/core/src` disagree, so a new port must land in the table.
+A port is a type exported from a file in `libs/core/src` whose system implementation is exported as `system<Name>` from `libs/core` or from an adapter (`apps/server/src/*-adapter.ts`). `tools/docs-check/src/ports.test.ts` fails when this table and `libs/core/src` disagree, so a new port must land in the table.
 
 | Port | System implementation | File |
 | ---- | ---- | ---- |
@@ -29,7 +29,7 @@ A port is an interface exported from `libs/core` with its system implementation 
 
 ## How to add a port
 
-1. Declare `export type <Name>` in a file of `libs/core/src` and export `system<Name>` beside it. The system implementation is the one place the runtime API is called; that call is recorded as an allow-list entry (see Decision).
+1. Declare `export type <Name>` in a file of `libs/core/src`. Export `system<Name>` from `libs/core` when it needs no runtime API, or from an adapter when it does; the runtime call is then recorded as an allow-list entry (see Decision).
 2. Add the row to the Ports table above.
 3. Take the port as a named parameter that defaults to `system<Name>` in the function signature, and fill it at the composition root (`apps/server/src/index.ts`, `apps/server/src/brain-store.ts` for `RoleContext`).
 4. Write the red test with a fake port first.

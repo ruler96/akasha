@@ -1,6 +1,7 @@
 export type PortSource = { file: string; text: string };
 export type Port = { name: string; systemName: string; file: string };
 
+const CORE_SOURCE_PREFIX = 'libs/core/src/';
 const TYPE_EXPORT_PREFIX = 'export type ';
 const PORT_SECTION_HEADING = '## Ports';
 const SECTION_PREFIX = '## ';
@@ -17,12 +18,19 @@ function typeNamesOf({ text }: { text: string }): string[] {
     .map((line) => line.slice(TYPE_EXPORT_PREFIX.length).replace(/[\s=<{;].*$/, ''));
 }
 
+function isImplementedIn({ name, sources }: { name: string; sources: PortSource[] }): boolean {
+  const pattern = new RegExp(`^export const ${systemNameOf({ name })}\\b`, 'm');
+  return sources.some(({ text }) => pattern.test(text));
+}
+
 export function portsOf({ sources }: { sources: PortSource[] }): Port[] {
-  return sources.flatMap(({ file, text }) =>
-    typeNamesOf({ text })
-      .filter((name) => new RegExp(`^export const ${systemNameOf({ name })}\\b`, 'm').test(text))
-      .map((name) => ({ name, systemName: systemNameOf({ name }), file })),
-  );
+  return sources
+    .filter(({ file }) => file.startsWith(CORE_SOURCE_PREFIX))
+    .flatMap(({ file, text }) =>
+      typeNamesOf({ text })
+        .filter((name) => isImplementedIn({ name, sources }))
+        .map((name) => ({ name, systemName: systemNameOf({ name }), file })),
+    );
 }
 
 export function portRowsOf({ text }: { text: string }): Port[] {
