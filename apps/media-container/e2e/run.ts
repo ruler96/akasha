@@ -1,4 +1,5 @@
 import { systemClock } from '@akasha/core';
+import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { httpFetch, pauseFor, processEnvironment } from './node-adapters';
 import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
@@ -144,7 +145,7 @@ async function prepareFixture({
     const startedAt = systemClock.now();
     const started = await httpFetch(`${url}/start`, {
       method: 'POST',
-      body: JSON.stringify({ mime: entry.mime, size: entry.size, extractText: false }),
+      body: JSON.stringify({ mime: entry.mime, size: entry.size, extractText: false, fromPage: PDF_FIRST_PAGE }),
     });
     if (started.status !== 202) throw new Error(`start answered ${started.status}`);
     let peakMemoryMebibytes = 0;
