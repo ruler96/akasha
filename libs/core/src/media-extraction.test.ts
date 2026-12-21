@@ -6,6 +6,7 @@ import {
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
+  MEDIA_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
 } from './constants';
 import {
@@ -49,7 +50,7 @@ describe('mediaJobStatusOf', () => {
   });
 
   it('marks text and documents over their limit as too large', () => {
-    expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+    expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
     expect(mediaJobStatusOf({ mime: 'text/plain', size: 20 * 1024 * 1024 })).toBe(MediaJobStatus.Pending);
     expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
   });
@@ -82,7 +83,7 @@ describe('isPreparationNeeded', () => {
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES + 1, true],
     ['image/png', MEDIA_IMAGE_MAX_BYTES, false],
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES, false],
-    ['text/plain', MEDIA_TEXT_CEILING_BYTES + 1, false],
+    ['text/plain', MEDIA_MAX_BYTES + 1, false],
     ['application/pdf', MEDIA_DOCUMENT_MAX_BYTES + 1, true],
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
@@ -95,6 +96,14 @@ describe('isTextLayerPdfOf', () => {
     expect(isTextLayerPdfOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(true);
     expect(isTextLayerPdfOf({ mime: 'application/pdf', size: MEDIA_DOCUMENT_MAX_BYTES })).toBe(false);
     expect(isTextLayerPdfOf({ mime: 'image/png', size: MEDIA_DOCUMENT_MAX_BYTES + 1 })).toBe(false);
+  });
+});
+
+const TEXT_OVER_THIRTY_TWO_MIB_BYTES = 33 * 1024 * 1024;
+
+describe('large text', () => {
+  it('keeps a text over 32 MiB pending, so its job splits it into parts', () => {
+    expect(mediaJobStatusOf({ mime: 'text/plain', size: TEXT_OVER_THIRTY_TWO_MIB_BYTES })).toBe(MediaJobStatus.Pending);
   });
 });
 
@@ -117,8 +126,8 @@ describe('backoffMillisecondsOf', () => {
 
 describe('tooLargeReasonOf', () => {
   it('names the kind, its size and the limit when the media is over its limit', () => {
-    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(
-      `text of ${MEDIA_TEXT_CEILING_BYTES + 1} bytes is over the ${MEDIA_TEXT_CEILING_BYTES} bytes limit`,
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_MAX_BYTES + 1 })).toBe(
+      `text of ${MEDIA_MAX_BYTES + 1} bytes is over the ${MEDIA_MAX_BYTES} bytes limit`,
     );
   });
 

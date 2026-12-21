@@ -7,6 +7,8 @@ const MEBIBYTE = 1024 * 1024;
 const MARKER = 'EXTRATO DE TESTE';
 const MANIFEST_FILE_NAME = 'totality-manifest.json';
 const LARGE_CSV_BYTES = 21 * MEBIBYTE;
+const LARGE_TEXT_LINE_COUNT = 600_000;
+const LARGE_AUDIO_SECONDS = 14 * 60;
 const LARGE_IMAGE_WIDTH_PIXELS = 3000;
 const LARGE_IMAGE_HEIGHT_PIXELS = 2000;
 const LARGE_CSV_ROW = `2026-12-01,${MARKER} grande,10.00\n`;
@@ -81,6 +83,32 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     `BEGIN:VCALENDAR\nBEGIN:VEVENT\nSUMMARY:${MARKER} ics\nDTSTART:20261201T100000Z\nEND:VEVENT\nEND:VCALENDAR\n`,
   );
   writeFileSync(join(directory, 'conta-grande.csv'), LARGE_CSV_ROW.repeat(Math.ceil(LARGE_CSV_BYTES / LARGE_CSV_ROW.length)));
+  writeFileSync(
+    join(directory, 'texto-grande.txt'),
+    Array.from({ length: LARGE_TEXT_LINE_COUNT }, (_, index) => `${MARKER} linha ${index}, texto de teste para encher o arquivo\n`).join(
+      '',
+    ),
+  );
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=440:duration=${LARGE_AUDIO_SECONDS}`,
+      '-ac',
+      '1',
+      '-ar',
+      '16000',
+      '-c:a',
+      'pcm_s16le',
+      'audio-grande.wav',
+    ],
+  });
   return [
     { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
@@ -88,6 +116,8 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfText, file: 'pdf-text.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.Audio, file: 'audio-grande.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.Note, file: 'texto-grande.txt', mime: 'text/plain' },
     { sourceType: MediaType.ZipWhatsapp, file: 'whatsapp.zip', mime: 'application/zip' },
     { sourceType: MediaType.Email, file: 'mensagem.eml', mime: 'message/rfc822' },
     { sourceType: MediaType.Url, file: 'pagina.html', mime: 'text/html' },
