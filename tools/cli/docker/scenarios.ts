@@ -1,5 +1,16 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaType, Sensitivity } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
@@ -621,17 +632,7 @@ function corruptMediaScenario(): Scenario {
       const directory = workDirectory('corrupt');
       writeFixtureFiles({ directory });
       writeFileSync(join(directory, 'corrupt.mp4'), Buffer.from('not really a video'));
-      const planPath = writePlan({
-        directory,
-        lines: [
-          {
-            externalReference: referenceOf('corrupt'),
-            box: BOX_SLUG,
-            title: 'corrupt',
-            mediaPaths: [{ path: 'corrupt.mp4', mime: 'video/mp4' }],
-          },
-        ],
-      });
+      const planPath = mediaPlanOf({ directory, path: 'corrupt.mp4', mime: 'video/mp4', reference: 'corrupt' });
       const outcome = akasha({ args: ['import', '--plan', planPath] });
       return verdict({
         condition: outcome.status !== 0 && outcome.stdout.includes('the bytes are not video/mp4'),
@@ -897,6 +898,7 @@ function interruptedScenarios(): Scenario[] {
 }
 
 const ALTERED_MEDIA_REASON = 'arrived altered';
+const SCRATCH_ROOT = '/scratch';
 
 function downloadScenarios(): Scenario[] {
   return [
@@ -904,11 +906,13 @@ function downloadScenarios(): Scenario[] {
       name: 'large-media-download-streams-under-memory-limit',
       group: ScenarioGroup.Download,
       run: async () => {
-        const directory = join(workDirectory('download'), 'brain');
+        const scratch = mkdtempSync(join(SCRATCH_ROOT, 'download-'));
+        const directory = join(scratch, 'brain');
         const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
         const mediaDirectory = join(directory, MEDIA_DIRECTORY);
         const mediaFiles = existsSync(mediaDirectory) ? readdirSync(mediaDirectory) : [];
         const mediaSizes = mediaFiles.map((name) => statSync(join(mediaDirectory, name)).size);
+        rmSync(scratch, { recursive: true, force: true });
         return verdict({
           condition: outcome.status === 0 && mediaSizes.length === 1 && mediaSizes[0] === LARGE_MEDIA_BYTES,
           detail: `a ${LARGE_MEDIA_BYTES} byte download is written under the client memory limit`,
@@ -925,10 +929,12 @@ function corruptDownloadScenarios(): Scenario[] {
       name: 'corrupt-download-is-refused-and-leaves-no-partial',
       group: ScenarioGroup.CorruptDownload,
       run: async () => {
-        const directory = join(workDirectory('corrupt-download'), 'brain');
+        const scratch = mkdtempSync(join(SCRATCH_ROOT, 'corrupt-download-'));
+        const directory = join(scratch, 'brain');
         const outcome = akasha({ args: ['export', '--out', directory, '--with-media'] });
         const mediaDirectory = join(directory, MEDIA_DIRECTORY);
         const mediaFiles = existsSync(mediaDirectory) ? readdirSync(mediaDirectory) : [];
+        rmSync(scratch, { recursive: true, force: true });
         return verdict({
           condition: outcome.status !== 0 && outcome.stderr.includes(ALTERED_MEDIA_REASON) && mediaFiles.length === 0,
           detail: 'a download that does not match its hash is refused and leaves no file behind',

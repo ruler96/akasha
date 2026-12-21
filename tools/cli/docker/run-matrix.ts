@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -35,6 +35,7 @@ const DOCKER_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const CLI_DIRECTORY = resolve(DOCKER_DIRECTORY, '..');
 const BUILD_DIRECTORY = join(DOCKER_DIRECTORY, '.build');
 const CONTEXT_DIRECTORY = join(BUILD_DIRECTORY, 'context');
+const SCRATCH_DIRECTORY = join(BUILD_DIRECTORY, 'scratch');
 const SIDECAR_DIRECTORY = join(BUILD_DIRECTORY, 'sidecar');
 const CERTIFICATE_DIRECTORY = join(BUILD_DIRECTORY, 'certs');
 const RESULTS_PATH = join(BUILD_DIRECTORY, 'matrix-results.json');
@@ -62,6 +63,8 @@ const SERVER_URL = `https://${SERVER_ALIAS}:${SIDECAR_PORT}`;
 const CLIENT_USER = '10001:10001';
 const CLIENT_TMP_SIZE = '64m';
 const CLIENT_WORK_SIZE = '1200m';
+const CLIENT_SCRATCH_DIRECTORY = '/scratch';
+const WORLD_WRITABLE_MODE = 0o777;
 const CLIENT_CERTIFICATE = '/certs/ca.pem';
 const READY_LINE = 'fake akasha listening';
 const READY_TIMEOUT_MILLISECONDS = 30_000;
@@ -209,6 +212,8 @@ async function bundleInputs(): Promise<void> {
   mkdirSync(join(CONTEXT_DIRECTORY, 'matrix'), { recursive: true });
   mkdirSync(SIDECAR_DIRECTORY, { recursive: true });
   mkdirSync(CERTIFICATE_DIRECTORY, { recursive: true });
+  mkdirSync(SCRATCH_DIRECTORY, { recursive: true });
+  chmodSync(SCRATCH_DIRECTORY, WORLD_WRITABLE_MODE);
   run({ program: 'pnpm', args: ['run', 'build'] });
   cpSync(join(CLI_DIRECTORY, 'dist', 'akasha.js'), join(CONTEXT_DIRECTORY, 'akasha', 'dist', 'akasha.js'));
   cpSync(join(CLI_DIRECTORY, 'package.json'), join(CONTEXT_DIRECTORY, 'akasha', 'package.json'));
@@ -423,7 +428,7 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
     networkArguments: ['--network', NETWORK_NAME],
     environmentArguments: ['-e', `AKASHA_MATRIX_SERVER=${SERVER_URL}`, '-e', `NODE_EXTRA_CA_CERTS=${CLIENT_CERTIFICATE}`],
     memoryArguments: groupRun.clientMemory === undefined ? [] : ['--memory', groupRun.clientMemory, '--memory-swap', groupRun.clientMemory],
-    mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`],
+    mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`, '-v', `${SCRATCH_DIRECTORY}:${CLIENT_SCRATCH_DIRECTORY}`],
   });
 }
 
