@@ -30,6 +30,7 @@ import { kvGrantStore } from './grant-store';
 import { serveWithRefreshGuard } from './refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from './registration';
 import { boundedRequestOf } from './request-body';
+import { bindingLimiterOf, RateLimiterUnavailableError } from './rate-limiter';
 import { isOwnerRateLimited } from './request-guards';
 import { textResponse, withHardenedHeaders } from './responses';
 
@@ -62,7 +63,7 @@ async function admittedOwner({
     refusal.headers.set(HttpHeader.WwwAuthenticate, BEARER_CHALLENGE);
     return refusal;
   }
-  if (await isOwnerRateLimited({ limiter: env.MCP_LIMITER, ownerId: opened.ownerId })) {
+  if (await isOwnerRateLimited({ limiter: bindingLimiterOf({ binding: env.MCP_LIMITER }), ownerId: opened.ownerId })) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
   return opened;
@@ -181,23 +182,37 @@ export function createApplication({ resource, origin }: { resource: string; orig
 
 export { BrainStore, MediaPreparationDurableContainer };
 
+async function serveRequest({
+  request,
+  env,
+  executionContext,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  executionContext: ExecutionContext;
+}): Promise<Response> {
+  const rejection = await admitRegistration({ request, env });
+  if (rejection !== null) return rejection;
+  const bounded = await publicRequestOf({ request });
+  if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
+  const origin = new URL(requiredConfigOf({ key: ConfigKey.PublicOrigin, value: env.PUBLIC_ORIGIN })).origin;
+  const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
+  const application = new OAuthProvider(options);
+  return serveWithRefreshGuard({
+    request: bounded,
+    env,
+    helpers: getOAuthApi(options, env),
+    grants: kvGrantStore({ namespace: env.OAUTH_KV }),
+    serve: (guarded) => application.fetch(guarded, env, executionContext),
+  });
+}
+
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    const rejection = await admitRegistration({ request, env });
-    if (rejection !== null) return rejection;
-    const bounded = await publicRequestOf({ request });
-    if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
-    const origin = new URL(requiredConfigOf({ key: ConfigKey.PublicOrigin, value: env.PUBLIC_ORIGIN })).origin;
-    const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
-    const application = new OAuthProvider(options);
-    const response = await serveWithRefreshGuard({
-      request: bounded,
-      env,
-      helpers: getOAuthApi(options, env),
-      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
-      serve: (guarded) => application.fetch(guarded, env, executionContext),
-    }).catch((error: unknown) => {
+    const response = await serveRequest({ request, env, executionContext }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
+        return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
+      if (error instanceof RateLimiterUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
       throw error;
     });
