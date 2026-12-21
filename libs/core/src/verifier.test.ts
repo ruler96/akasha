@@ -9,7 +9,14 @@ import { Domain, Sensitivity } from './contract';
 import { Divergence } from './graph-enums';
 import { domainQuestionId } from './jev';
 import { JevLanguage, JevQuestion } from './jev-enums';
-import { decideWithJev, RejectedVerificationError, TransientVerificationError, verifierDivergences, verifyWithJev } from './verifier';
+import {
+  decideWithJev,
+  KeyRejectedVerificationError,
+  RejectedVerificationError,
+  TransientVerificationError,
+  verifierDivergences,
+  verifyWithJev,
+} from './verifier';
 
 const KEY = 'test-key';
 const CONFIRMED_DOMAIN = Domain.Home;
@@ -116,6 +123,14 @@ describe('decideWithJev', () => {
 
   it.each([400, 401, 403, 413])('throws a rejected error when TypeSafe answers %i', async (status) => {
     await expect(decideWithJev({ ...request, fetcher: statusFetchOf(status) })).rejects.toBeInstanceOf(RejectedVerificationError);
+  });
+
+  it.each([401, 403])('throws a key rejected error when TypeSafe answers %i', async (status) => {
+    await expect(decideWithJev({ ...request, fetcher: statusFetchOf(status) })).rejects.toBeInstanceOf(KeyRejectedVerificationError);
+  });
+
+  it.each([400, 413])('throws a plain rejected error, not a key error, when TypeSafe answers %i', async (status) => {
+    await expect(decideWithJev({ ...request, fetcher: statusFetchOf(status) })).rejects.not.toBeInstanceOf(KeyRejectedVerificationError);
   });
 
   it('names the status and never the response body', async () => {
