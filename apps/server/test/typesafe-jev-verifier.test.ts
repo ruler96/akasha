@@ -9,6 +9,7 @@ import {
 } from '@akasha/core';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it, vi } from 'vitest';
+import { ConfigurationError } from '../src/config';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
@@ -30,7 +31,7 @@ describe('typeSafeJevVerifier', () => {
     const fetcher = vi.fn();
     const verdict = await typeSafeJevVerifier({
       key: null,
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -42,7 +43,8 @@ describe('typeSafeJevVerifier', () => {
   it('decides from the answers of a successful call', async () => {
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }),
+      transportOf: () =>
+        typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -56,10 +58,11 @@ describe('typeSafeJevVerifier', () => {
   it('maps a rate limit to RateLimited', async () => {
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({
-        url: TYPESAFE_SYSTEM_ONE_URL,
-        fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
-      }),
+      transportOf: () =>
+        typeSafeTransportOf({
+          url: TYPESAFE_SYSTEM_ONE_URL,
+          fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
+        }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -71,7 +74,7 @@ describe('typeSafeJevVerifier', () => {
     const body = { error: REFUSAL_DETAIL };
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -83,7 +86,7 @@ describe('typeSafeJevVerifier', () => {
     const body = { error: `bell\u0007${'x'.repeat(JEV_ERROR_EXCERPT_MAX_LENGTH * 2)}` };
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -99,7 +102,7 @@ describe('typeSafeJevVerifier', () => {
     }) as unknown as typeof fetch;
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -111,10 +114,11 @@ describe('typeSafeJevVerifier', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({
-        url: TYPESAFE_SYSTEM_ONE_URL,
-        fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
-      }),
+      transportOf: () =>
+        typeSafeTransportOf({
+          url: TYPESAFE_SYSTEM_ONE_URL,
+          fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
+        }),
     }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
@@ -123,9 +127,21 @@ describe('typeSafeJevVerifier', () => {
     consoleError.mockRestore();
   });
 
+  it('reports not configured without resolving the transport when no key is set, so a missing URL does not break other tools', async () => {
+    const resolveTransport = vi.fn(() => {
+      throw new ConfigurationError('Missing configuration: JEV_SYSTEM_ONE_URL');
+    });
+    const verdict = await typeSafeJevVerifier({ key: null, transportOf: resolveTransport }).verify({
+      text: TEXT,
+      language: JevLanguage.Portuguese,
+    });
+    expect(verdict).toEqual({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.NotConfigured, detail: null });
+    expect(resolveTransport).not.toHaveBeenCalled();
+  });
+
   it('does not log when no key is configured', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await typeSafeJevVerifier({ key: null, transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }) }).verify({
+    await typeSafeJevVerifier({ key: null, transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }) }).verify({
       text: TEXT,
       language: JevLanguage.Portuguese,
     });
@@ -140,7 +156,7 @@ describe('typeSafeJevVerifier', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(ANSWERED), { status: STATUS_OK }));
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
       language: JevLanguage.Portuguese,
@@ -153,7 +169,7 @@ describe('typeSafeJevVerifier', () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: REFUSAL_DETAIL }), { status: STATUS_REFUSED }));
     const verdict = await typeSafeJevVerifier({
       key: 'key',
-      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
       language: JevLanguage.Portuguese,

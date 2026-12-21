@@ -4,6 +4,8 @@ import {
   HTTP_REQUEST_TIMEOUT_STATUS_CODE,
   HTTP_TOO_MANY_REQUESTS_STATUS_CODE,
   JEV_KEY_REJECTED_STATUS_CODES,
+  CLIENT_ERROR_STATUS_MINIMUM,
+  REDIRECT_STATUS_MINIMUM,
   SERVER_ERROR_STATUS_MINIMUM,
 } from './constants';
 import type { JevDecision } from './jev';
@@ -35,6 +37,7 @@ export function failureKindOfStatus({ status }: { status: number }): ProviderFai
   if (status === HTTP_PAYLOAD_TOO_LARGE_STATUS_CODE) return ProviderFailureKind.Oversized;
   if (JEV_KEY_REJECTED_STATUS_CODES.includes(status)) return ProviderFailureKind.Unauthorized;
   if (status >= SERVER_ERROR_STATUS_MINIMUM) return ProviderFailureKind.ProviderDown;
+  if (status >= REDIRECT_STATUS_MINIMUM && status < CLIENT_ERROR_STATUS_MINIMUM) return ProviderFailureKind.ProviderDown;
   return ProviderFailureKind.Rejected;
 }
 

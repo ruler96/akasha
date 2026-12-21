@@ -26,6 +26,7 @@ export const JEV_TRANSIENT_STATUS_CODES: number[] = [408, 429];
 export const JEV_KEY_REJECTED_STATUS_CODES: number[] = [401, 403];
 export const JEV_REFUSED_STATUS_CODE = 400;
 export const JEV_ERROR_EXCERPT_MAX_LENGTH = 200;
+export const REDIRECT_STATUS_MINIMUM = 300;
 export const CLIENT_ERROR_STATUS_MINIMUM = 400;
 export const CONTENT_TYPE_HEADER = 'Content-Type';
 export const NO_CONTENT_TYPE_LABEL = 'no content type';

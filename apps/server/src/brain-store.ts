@@ -127,7 +127,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   private jevVerifier(): MediaVerifier {
     const key = verifierKeyOf({ value: this.env.TYPESAFE_API_KEY });
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key, transport: this.jevTransport() }), language });
+    return mediaVerifierOf({ verifier: typeSafeJevVerifier({ key, transportOf: () => this.jevTransport() }), language });
   }
 
   private jevTransport(): JevTransport {
@@ -179,7 +179,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            jevVerifier: typeSafeJevVerifier({ key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }), transport: this.jevTransport() }),
+            jevVerifier: typeSafeJevVerifier({
+              key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+              transportOf: () => this.jevTransport(),
+            }),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,

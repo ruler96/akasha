@@ -50,6 +50,16 @@ describe('runJev with an injected transport', () => {
     expect(receivers).toEqual([undefined]);
   });
 
+  it('does not follow a redirect, so the bearer key goes only to the configured url', async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const fetcher: typeof fetch = async (_input, init) => {
+      inits.push(init);
+      return new Response(JEV_RESPONSE, { status: 200 });
+    };
+    await runJev({ body, key: 'k', transport: { url: TEST_URL, fetcher } });
+    expect(inits[0]?.redirect).toBe('manual');
+  });
+
   it('bounds the request with a timeout signal', async () => {
     const signals: (AbortSignal | undefined | null)[] = [];
     const fetcher: typeof fetch = async (_input, init) => {

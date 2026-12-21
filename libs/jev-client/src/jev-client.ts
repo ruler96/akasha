@@ -49,6 +49,7 @@ export async function runJev({ body, key, transport }: { body: JevBody; key: str
     method: 'POST',
     headers: { [AUTHORIZATION_HEADER]: `${BEARER_PREFIX} ${key}`, [CONTENT_TYPE_HEADER]: 'application/json' },
     body: JSON.stringify(body),
+    redirect: 'manual',
     signal: AbortSignal.timeout(JEV_REQUEST_TIMEOUT_MILLISECONDS),
   });
   const bounded = await boundedTextOf({ response });

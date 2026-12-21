@@ -13,9 +13,9 @@ import {
 } from '@akasha/core';
 import { decisionWithRefusalRetry, type JevTransport } from '@akasha/jev-client';
 
-export function typeSafeJevVerifier({ key, transport }: { key: string | null; transport: JevTransport }): JevVerifier {
+export function typeSafeJevVerifier({ key, transportOf }: { key: string | null; transportOf: () => JevTransport }): JevVerifier {
   return {
-    verify: ({ text, language }) => verdictOf({ text, language, key, transport }),
+    verify: ({ text, language }) => verdictOf({ text, language, key, transportOf }),
   };
 }
 
@@ -23,14 +23,15 @@ async function verdictOf({
   text,
   language,
   key,
-  transport,
+  transportOf,
 }: {
   text: string;
   language: JevLanguage;
   key: string | null;
-  transport: JevTransport;
+  transportOf: () => JevTransport;
 }): Promise<JevVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null });
+  const transport = transportOf();
   try {
     const decision = await decisionWithRefusalRetry({ text, key, language, transport });
     return { status: JevVerdictStatus.Decided, decision };
