@@ -101,3 +101,28 @@ describe('uploadMedia', () => {
     expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: MEDIA_REQUEST_TIMEOUT_MILLISECONDS })]);
   });
 });
+
+describe('downloadExportMedia streaming', () => {
+  it('writes each download as it arrives instead of buffering it whole', async () => {
+    const content = 'media-streamed';
+    const sha256 = createHash('sha256').update(content).digest('hex');
+    const workspaceDirectory = await mkdtemp(join(tmpdir(), 'akasha-stream-'));
+    const response = new Response(content);
+    Object.defineProperty(response, 'arrayBuffer', {
+      value: async () => {
+        throw new Error('buffered whole');
+      },
+    });
+    const fetcher: Fetcher = async () => response;
+    await downloadExportMedia({
+      session: SESSION,
+      fetcher,
+      directory: workspaceDirectory,
+      records: [
+        { record: ExportRecordKind.SourceMedia, sourceId: 'source-roadmap-0001', sha256, mime: 'text/plain', size: content.length },
+      ],
+      progress: SILENT_PROGRESS,
+    });
+    expect(await readdir(join(workspaceDirectory, MEDIA_DIRECTORY))).toEqual([sha256]);
+  });
+});
