@@ -28,6 +28,8 @@ describe('mediaKindOf', () => {
     ['text/csv', MediaKind.Document],
     ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', MediaKind.Document],
     ['application/zip', MediaKind.Archive],
+    ['audio/ogg', MediaKind.Audio],
+    ['audio/opus', MediaKind.Audio],
     ['text/plain', MediaKind.Text],
     ['application/json', MediaKind.Text],
     ['image/svg+xml', MediaKind.Text],
@@ -89,6 +91,13 @@ describe('isPreparationNeeded', () => {
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
     expect(isPreparationNeeded({ mime, size })).toBe(expected);
+  });
+});
+
+describe('ogg voice notes', () => {
+  it('keeps an ogg or opus voice note pending for the container, which turns it into speech chunks', () => {
+    expect(isPreparationNeeded({ mime: 'audio/ogg', size: 1 })).toBe(true);
+    expect(isPreparationNeeded({ mime: 'audio/opus', size: 1 })).toBe(true);
   });
 });
 
