@@ -38,4 +38,8 @@ if [[ "$command" =~ --no-verify ]] || skips_hooks; then
   echo "Blocked: --no-verify skips the gates this repo depends on." >&2
   exit 2
 fi
+if [[ "$command" == *core.hooksPath* ]]; then
+  echo "Blocked: core.hooksPath would skip the pre-commit gates." >&2
+  exit 2
+fi
 exit 0
