@@ -1,0 +1,24 @@
+{
+  "packages": [
+    {
+      "name": "agents",
+      "acceptedBy": "Cloudflare Agents runtime for the MCP endpoint; runs inside the Worker, no outbound call of its own"
+    },
+    {
+      "name": "zod",
+      "acceptedBy": "schema validation; runs in-process, no network"
+    },
+    {
+      "name": "@modelcontextprotocol/server",
+      "acceptedBy": "MCP server framework for the MCP endpoint; runs inside the Worker"
+    },
+    {
+      "name": "@simplewebauthn/server",
+      "acceptedBy": "passkey verification for owner sign-in; runs inside the Worker, verifies locally, no outbound call"
+    },
+    {
+      "name": "@cloudflare/workers-oauth-provider",
+      "acceptedBy": "OAuth provider for the MCP connection; runs inside the Worker, uses the Worker's own storage"
+    }
+  ]
+}

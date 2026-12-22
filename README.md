@@ -93,6 +93,10 @@ Every request carries an OAuth token that lasts 15 minutes and names one person 
 - **Cloudflare Containers** (your Cloudflare account, through the media container binding): receives the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions; only for media that needs preparation.
 <!-- /generated:processors -->
 
+<!-- generated:sign-in-redirects -->
+Sign-in redirects allowed to: `claude.ai`, `claude.com`.
+<!-- /generated:sign-in-redirects -->
+
 - 🔕 **Opt out of TypeSafe by leaving the key unset.** Verification is switched off, nothing is sent to TypeSafe, and every memory carries `verifier_unavailable`. The rules floor still applies.
 - 🧾 **No content in logs or audit.** The verifier answer only flags; it never rewrites a memory.
 - 💻 **The [CLI](docs/cli.md) talks only to your akasha server.**

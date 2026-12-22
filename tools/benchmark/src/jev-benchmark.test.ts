@@ -1,17 +1,23 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, JevLanguage, JevQuestion, domainQuestionId } from '@akasha/core';
+import { Domain, JevLanguage, JevQuestion, TYPESAFE_SYSTEM_ONE_URL, domainQuestionId } from '@akasha/core';
+import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from './budget';
 import { ModelOrigin, OpenRouterModel } from './constants';
 import { loadGold } from './input';
-import { formatJevComparison, jevRowName, loadOpenRouterRows, runJevBenchmark } from './jev-benchmark';
+import { formatJevComparison, jevRowName, loadOpenRouterRows, runJevBenchmark, type CallJev } from './jev-benchmark';
 import type { BenchmarkRow } from './openrouter-benchmark';
 import { required } from './required';
 
 const TOKENS_PER_RESPONSE = 1000;
 const COST_PER_RESPONSE_USD = (TOKENS_PER_RESPONSE * 0.042) / 1_000_000;
+
+function callJevWith({ fetcher }: { fetcher: typeof fetch }): CallJev {
+  return ({ body, key }) =>
+    runJev({ body, key, transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }), recordPaidCall: async () => undefined });
+}
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
   return loadBudget({ path: join(mkdtempSync(join(tmpdir(), 'jev-')), 'spend.json'), capUsd: limitUsd, marginUsd: 0 });
@@ -69,7 +75,7 @@ describe('runJevBenchmark', () => {
   it('makes one request per item and sums the actual cost of the responses', async () => {
     const { fetcher, bodies } = simulatedFetch({});
     const budget = temporaryBudget({ limitUsd: 1 });
-    const run = await runJevBenchmark({ golds, language: JevLanguage.Portuguese, key: 'k', budget, fetcher });
+    const run = await runJevBenchmark({ golds, language: JevLanguage.Portuguese, key: 'k', budget, callJev: callJevWith({ fetcher }) });
     expect(bodies).toHaveLength(golds.length);
     expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
       required({ value: golds[0], name: 'first gold' }).groundTruthText,
@@ -90,7 +96,7 @@ describe('runJevBenchmark', () => {
       language: JevLanguage.English,
       key: 'k',
       budget: temporaryBudget({ limitUsd: 1 }),
-      fetcher,
+      callJev: callJevWith({ fetcher }),
     });
     expect(run.row.invalidJson).toBe(golds.length);
     expect(run.items.every((item) => item.invalid)).toBe(true);
@@ -99,7 +105,13 @@ describe('runJevBenchmark', () => {
   it('refuses the call that would cross the cap without making the request', async () => {
     const { fetcher, bodies } = simulatedFetch({});
     await expect(
-      runJevBenchmark({ golds, language: JevLanguage.Portuguese, key: 'k', budget: temporaryBudget({ limitUsd: 1e-9 }), fetcher }),
+      runJevBenchmark({
+        golds,
+        language: JevLanguage.Portuguese,
+        key: 'k',
+        budget: temporaryBudget({ limitUsd: 1e-9 }),
+        callJev: callJevWith({ fetcher }),
+      }),
     ).rejects.toThrow(BudgetExhaustedError);
     expect(bodies).toHaveLength(0);
   });
