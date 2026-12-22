@@ -12,7 +12,10 @@ describe('entity resolution', () => {
 
   it('attaches the alias to its entity', () => {
     const candidates = [{ entityId: 2, names: ['Brisa Tecnologia', 'Brisa'], similarity: 1 }];
-    expect(resolveEntityDecisionOf({ name: 'Brisa', ownerEntityId: 9, candidates })).toEqual({ kind: EntityDecisionKind.Attach, entityId: 2 });
+    expect(resolveEntityDecisionOf({ name: 'Brisa', ownerEntityId: 9, candidates })).toEqual({
+      kind: EntityDecisionKind.Attach,
+      entityId: 2,
+    });
   });
 
   it('proposes a merge when two entities match the name exactly', () => {
@@ -40,7 +43,10 @@ describe('entity resolution', () => {
   });
 
   it('maps the owner alias to the owner entity', () => {
-    expect(resolveEntityDecisionOf({ name: 'Dono', ownerEntityId: 9, candidates: [] })).toEqual({ kind: EntityDecisionKind.Attach, entityId: 9 });
+    expect(resolveEntityDecisionOf({ name: 'Dono', ownerEntityId: 9, candidates: [] })).toEqual({
+      kind: EntityDecisionKind.Attach,
+      entityId: 9,
+    });
   });
 
   it('creates an entity for the owner alias when the owner has no entity yet', () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind, Sensitivity } from './contract';
 import { isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
-import { RelationKind } from './contract';
 import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
 
 const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica em Curitiba.';
@@ -16,15 +15,33 @@ describe('edge eligibility', () => {
   });
 
   it('refuses code', () => {
-    expect(isEligibleForEdges({ text: 'export const x = 1;\nimport { y } from "./z";', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+    expect(
+      isEligibleForEdges({
+        text: 'export const x = 1;\nimport { y } from "./z";',
+        sensitivity: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
   });
 
   it('refuses a template with unfilled placeholders', () => {
-    expect(isEligibleForEdges({ text: 'Olá {{nome}}, segue o contrato da {{empresa}}.', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+    expect(
+      isEligibleForEdges({
+        text: 'Olá {{nome}}, segue o contrato da {{empresa}}.',
+        sensitivity: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
   });
 
   it('refuses a technical spec document', () => {
-    expect(isEligibleForEdges({ text: '{"$schema": "https://json-schema.org/draft-07/schema", "type": "object"}', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+    expect(
+      isEligibleForEdges({
+        text: '{"$schema": "https://json-schema.org/draft-07/schema", "type": "object"}',
+        sensitivity: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
   });
 
   it('refuses intimate and secret boxes', () => {
@@ -61,8 +78,9 @@ describe('windows of a long text', () => {
     const text = 'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS + 1);
     const windows = textWindowsOf({ text });
     expect(windows).toHaveLength(2);
-    expect(windows[1]).toHaveLength(EDGE_WINDOW_OVERLAP_CHARACTERS + 1);
-    expect(windows[0].slice(-EDGE_WINDOW_OVERLAP_CHARACTERS)).toBe(windows[1].slice(0, EDGE_WINDOW_OVERLAP_CHARACTERS));
+    const [firstWindow, secondWindow] = windows;
+    expect(secondWindow).toHaveLength(EDGE_WINDOW_OVERLAP_CHARACTERS + 1);
+    expect(firstWindow?.slice(-EDGE_WINDOW_OVERLAP_CHARACTERS)).toBe(secondWindow?.slice(0, EDGE_WINDOW_OVERLAP_CHARACTERS));
   });
 
   it('gives no window for an empty text', () => {
