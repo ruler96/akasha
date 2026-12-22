@@ -2,7 +2,7 @@ import type { ClientRegistrationCallbackOptions, ClientRegistrationCallbackResul
 import { z } from 'zod';
 import { CLIENT_NAME_MAX_LENGTH, REDIRECT_URIS_MAX_COUNT, REGISTER_ROUTE, TOKEN_ROUTE } from './constants';
 import { HttpMethod, HttpStatus } from './enums';
-import { BindingName, optionalBindingOf } from './config';
+import { BindingName, optionalBindingOf } from './configuration';
 import { bindingLimiterOf, type RateLimiter } from './rate-limiter';
 import { isRateLimited } from './request-guards';
 import { textResponse } from './responses';

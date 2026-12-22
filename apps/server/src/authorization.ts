@@ -22,7 +22,8 @@ import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
-import { BindingName, directoryOf, optionalBindingOf } from './config';
+import { directoryOf } from './config';
+import { BindingName, optionalBindingOf } from './configuration';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({

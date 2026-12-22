@@ -13,7 +13,8 @@ import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import { BindingName, directoryOf, optionalBindingOf, publicOriginOf } from './config';
+import { directoryOf, publicOriginOf } from './config';
+import { BindingName, optionalBindingOf } from './configuration';
 
 enum InviteStep {
   Options = 'options',

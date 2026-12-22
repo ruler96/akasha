@@ -47,7 +47,7 @@ import { cappedResponseOf } from './brain-response';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
-import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
+import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './configuration';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
 
