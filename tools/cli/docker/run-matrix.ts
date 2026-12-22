@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
 import { pauseFor, postJson } from '../src/node-adapters';
+import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 
 type Faults = {
@@ -19,7 +20,7 @@ type Faults = {
   corruptMedia: string;
 };
 
-type GroupRun = { group: ScenarioGroup; faults: Faults; clientMemory?: string };
+type GroupRun = { group: ScenarioGroup; faults: Faults; isMemoryConstrained?: boolean };
 
 type MatrixImage = {
   label: string;
@@ -104,7 +105,10 @@ const UBUNTU_NODE =
   'apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y -qq --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*';
 
 const INTERRUPT_DELAY_MILLISECONDS = 2000;
-const CLIENT_MEMORY_LIMIT = '128m';
+const CLIENT_MEMORY_LIMIT = '256m';
+const EMULATED_CLIENT_MEMORY_LIMIT = '512m';
+const HOST_PLATFORM_BY_ARCHITECTURE: Record<string, string> = { arm64: 'linux/arm64', x64: AMD64_PLATFORM };
+const EMULATED_LABEL_SUFFIX = ' (emulated)';
 
 const BARE_GROUPS: GroupRun[] = [
   { group: ScenarioGroup.Cli, faults: NO_FAULTS },
@@ -120,12 +124,12 @@ const BARE_GROUPS: GroupRun[] = [
   {
     group: ScenarioGroup.Download,
     faults: { ...NO_FAULTS, largeMediaBytes: String(LARGE_MEDIA_BYTES) },
-    clientMemory: CLIENT_MEMORY_LIMIT,
+    isMemoryConstrained: true,
   },
   {
     group: ScenarioGroup.CorruptDownload,
     faults: { ...NO_FAULTS, largeMediaBytes: String(LARGE_MEDIA_BYTES), corruptMedia: 'true' },
-    clientMemory: CLIENT_MEMORY_LIMIT,
+    isMemoryConstrained: true,
   },
   { group: ScenarioGroup.Real, faults: NO_FAULTS },
 ];
@@ -206,6 +210,19 @@ function dockerStatus({ args }: { args: string[] }): { status: number; output: s
 
 function platformArgumentsOf({ image }: { image: MatrixImage }): string[] {
   return image.platform === null ? [] : ['--platform', image.platform];
+}
+
+function isEmulatedOf({ image }: { image: MatrixImage }): boolean {
+  return image.platform !== null && image.platform !== HOST_PLATFORM_BY_ARCHITECTURE[process.arch];
+}
+
+function memoryArgumentsOf({ image }: { image: MatrixImage }): string[] {
+  const limit = isEmulatedOf({ image }) ? EMULATED_CLIENT_MEMORY_LIMIT : CLIENT_MEMORY_LIMIT;
+  return ['--memory', limit, '--memory-swap', limit];
+}
+
+function reportLabelOf({ image }: { image: MatrixImage }): string {
+  return isEmulatedOf({ image }) ? `${image.label}${EMULATED_LABEL_SUFFIX}` : image.label;
 }
 
 function slugOf({ label }: { label: string }): string {
@@ -424,14 +441,9 @@ function runClient({
   const checks = parseChecks({ output: client.stdout });
   const problem =
     checks.length === 0
-      ? `no results; ${exitTextOf({ status: client.status, signal: client.signal })}; ${client.stderr.slice(-500)}`
+      ? `no results; ${spawnEndTextOf({ end: spawnEndOf({ result: client }) })}; ${client.stderr.slice(-500)}`
       : null;
-  return { image: image.label, group, checks, problem };
-}
-
-function exitTextOf({ status, signal }: { status: number | null; signal: NodeJS.Signals | null }): string {
-  if (signal !== null) return `killed by ${signal}`;
-  return `exit ${status}`;
+  return { image: reportLabelOf({ image }), group, checks, problem };
 }
 
 function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; groupRun: GroupRun }): GroupResult {
@@ -441,7 +453,7 @@ function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; g
     group: groupRun.group,
     networkArguments: ['--network', NETWORK_NAME],
     environmentArguments: ['-e', `AKASHA_MATRIX_SERVER=${SERVER_URL}`, '-e', `NODE_EXTRA_CA_CERTS=${CLIENT_CERTIFICATE}`],
-    memoryArguments: groupRun.clientMemory === undefined ? [] : ['--memory', groupRun.clientMemory, '--memory-swap', groupRun.clientMemory],
+    memoryArguments: groupRun.isMemoryConstrained ? memoryArgumentsOf({ image }) : [],
     mountArguments: ['-v', `${CERTIFICATE_DIRECTORY}:/certs:ro`, '-v', `${SCRATCH_DIRECTORY}:${CLIENT_SCRATCH_DIRECTORY}`],
   });
 }
@@ -548,11 +560,11 @@ async function runRealGroup({ tag, image, realServer }: { tag: string; image: Ma
         FORWARDER_PATH,
       ],
     });
-    if (started.status !== SUCCESS_STATUS) return { image: image.label, group: ScenarioGroup.Real, checks: [], problem: started.output };
+    if (started.status !== SUCCESS_STATUS) return { image: reportLabelOf({ image }), group: ScenarioGroup.Real, checks: [], problem: started.output };
     const isProxyReady = await waitUntil({
       condition: () => dockerStatus({ args: ['logs', proxyName] }).output.includes(REAL_PROXY_READY_LINE),
     });
-    if (!isProxyReady) return { image: image.label, group: ScenarioGroup.Real, checks: [], problem: 'forwarder did not start' };
+    if (!isProxyReady) return { image: reportLabelOf({ image }), group: ScenarioGroup.Real, checks: [], problem: 'forwarder did not start' };
     const ownerToken = issueOwnerAccessToken({ persistDirectory: realServer.persistDirectory });
     const restoreToken = issueOwnerAccessToken({ persistDirectory: realServer.persistDirectory });
     return runClient({
@@ -579,7 +591,7 @@ async function runRealGroup({ tag, image, realServer }: { tag: string; image: Ma
 async function runImage({ image, realServer }: { image: MatrixImage; realServer: RealServer }): Promise<GroupResult[]> {
   const built = buildImage({ image });
   if ('error' in built) {
-    return [{ image: image.label, group: ScenarioGroup.Cli, checks: [], problem: `image build failed: ${built.error}` }];
+    return [{ image: reportLabelOf({ image }), group: ScenarioGroup.Cli, checks: [], problem: `image build failed: ${built.error}` }];
   }
   const results: GroupResult[] = [];
   for (const groupRun of image.groups) {
@@ -589,7 +601,7 @@ async function runImage({ image, realServer }: { image: MatrixImage; realServer:
     }
     const startProblem = await startSidecar({ faults: groupRun.faults });
     if (startProblem !== null) {
-      results.push({ image: image.label, group: groupRun.group, checks: [], problem: startProblem });
+      results.push({ image: reportLabelOf({ image }), group: groupRun.group, checks: [], problem: startProblem });
       continue;
     }
     results.push(runGroup({ tag: built.tag, image, groupRun }));
