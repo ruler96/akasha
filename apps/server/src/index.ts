@@ -25,6 +25,7 @@ import { jevLanguageOf } from './jev-language';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveRequest } from './oauth-adapter';
 import { systemRandom } from './random-adapter';
+import { systemTimingSafeComparer } from './timing-safe-comparer-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { workersAiEmbedder } from './source-embedder';
@@ -87,7 +88,13 @@ export { MediaPreparationDurableContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    const response = await serveRequest({ request, env, executionContext, random: systemRandom() }).catch((error: unknown) => {
+    const response = await serveRequest({
+      request,
+      env,
+      executionContext,
+      random: systemRandom(),
+      timingSafeComparer: systemTimingSafeComparer(),
+    }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
       if (error instanceof RateLimiterUnavailableError)

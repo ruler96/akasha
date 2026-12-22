@@ -17,6 +17,7 @@ import { createAuthorizationOptions } from '../src/oauth-adapter';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
 import { testRandom } from './system-random';
+import { testTimingSafeComparer } from './timing-safe-comparer';
 
 export const ORIGIN_ADDRESS = 'http://localhost:8787';
 export const RESOURCE_ADDRESS = `${ORIGIN_ADDRESS}${RESOURCE_ROUTE}`;
@@ -52,7 +53,15 @@ export async function generateVerifierPair(): Promise<VerifierPair> {
 }
 
 export function oauthHelpers(): OAuthHelpers {
-  return getOAuthApi(createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS, random: testRandom }), env);
+  return getOAuthApi(
+    createAuthorizationOptions({
+      resource: RESOURCE_ADDRESS,
+      origin: ORIGIN_ADDRESS,
+      random: testRandom,
+      timingSafeComparer: testTimingSafeComparer,
+    }),
+    env,
+  );
 }
 
 function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {

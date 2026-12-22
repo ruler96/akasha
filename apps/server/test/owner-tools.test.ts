@@ -22,6 +22,7 @@ import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';
 import { testRandom } from './system-random';
+import { testTimingSafeComparer } from './timing-safe-comparer';
 
 type Connection = {
   grantId: string;
@@ -289,7 +290,15 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { owner: added } = await enroll({ token, flaws: {} });
     await obtainToken({ owner: existing, role: AgentRole.Mentor });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random: testRandom }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const failingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)),
     });
@@ -308,7 +317,15 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random: testRandom }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const lateSessions: IssuedToken[] = [];
     const racingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       listUserGrants: async (...listing: Parameters<OAuthHelpers['listUserGrants']>) => {
@@ -333,7 +350,15 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { owner: added } = await enroll({ token, flaws: {} });
     const before = await obtainToken({ owner: added, role: AgentRole.Owner });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random: testRandom }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const laggingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       listUserGrants: async () => ({ items: [], cursor: undefined }),
     });
@@ -365,7 +390,15 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Owner });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random: testRandom }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);

@@ -1,4 +1,4 @@
-import { systemClock, type Clock, type Random } from '@akasha/core';
+import { systemClock, type Clock, type Random, type TimingSafeComparer } from '@akasha/core';
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
@@ -130,10 +130,12 @@ export function createAuthorizationOptions({
   resource,
   origin,
   random,
+  timingSafeComparer,
 }: {
   resource: string;
   origin: string;
   random: Random;
+  timingSafeComparer: TimingSafeComparer;
 }): OAuthProviderOptions<Cloudflare.Env> {
   const options: OAuthProviderOptions<Cloudflare.Env> = {
     apiHandlers: {
@@ -155,7 +157,8 @@ export function createAuthorizationOptions({
           serve(servedRequest) {
             const { pathname } = new URL(servedRequest.url);
             if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env, clock: systemClock, random });
-            if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request: servedRequest, env, clock: systemClock });
+            if (pathname === OPERATOR_ROUTE)
+              return handleOwnerDeletionOperator({ request: servedRequest, env, clock: systemClock, timingSafeComparer });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
               return handleConnectionApproval({
                 request: servedRequest,
@@ -190,12 +193,14 @@ export function createApplication({
   resource,
   origin,
   random,
+  timingSafeComparer,
 }: {
   resource: string;
   origin: string;
   random: Random;
+  timingSafeComparer: TimingSafeComparer;
 }): OAuthProvider<Cloudflare.Env> {
-  return new OAuthProvider(createAuthorizationOptions({ resource, origin, random }));
+  return new OAuthProvider(createAuthorizationOptions({ resource, origin, random, timingSafeComparer }));
 }
 
 function isStreamedRoute({ pathname }: { pathname: string }): boolean {
@@ -212,18 +217,20 @@ export async function serveRequest({
   env,
   executionContext,
   random,
+  timingSafeComparer,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext;
   random: Random;
+  timingSafeComparer: TimingSafeComparer;
 }): Promise<Response> {
   const rejection = await admitRegistration({ request, env });
   if (rejection !== null) return rejection;
   const bounded = await publicRequestOf({ request });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   const origin = new URL(publicOriginOf({ env })).origin;
-  const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random });
+  const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random, timingSafeComparer });
   const application = new OAuthProvider(options);
   return serveWithRefreshGuard({
     request: bounded,

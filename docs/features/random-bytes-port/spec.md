@@ -19,7 +19,7 @@ Random bytes were drawn from the global Web Crypto API in several server modules
 
 ## Non-goals
 
-- Replacing the `timingSafeEqual` comparison in `operator-route.ts` with a Workers-only adapter (see the plan).
+- Changing the operator token format or the digest comparison rules.
 
 ## Design
 
@@ -28,6 +28,7 @@ Random bytes were drawn from the global Web Crypto API in several server modules
 - `index.ts` puts `systemRandom()` in `brainDependenciesOf`, so `BrainStore`, `e2e/worker.ts` and `test/worker-entry.ts` get it from the bundle.
 - `serveRequest` takes `random` from `index.ts` and passes it to the OAuth handlers, invites, connection approval, connection capability, brain routing and the page nonce.
 - Invite tokens and approval ids draw from `random.bytes`.
+- `TimingSafeComparer` port in `libs/core`; its adapter `systemTimingSafeComparer` is in `apps/server`, threaded like random. The operator route compares digests through it.
 - Test files and scripts use `test/system-random.ts`.
 
 ## Failure handling

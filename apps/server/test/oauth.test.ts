@@ -29,6 +29,7 @@ import {
 } from './client';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
+import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const MINUTE_MS = 60 * 1000;
 const STATUS_BAD_REQUEST = 400;
@@ -98,7 +99,12 @@ describe('owner authorization', () => {
 
   it('a token issued for another audience is refused by this server resource', async () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
-    const otherApplication = createApplication({ resource: 'https://other.example/mcp', origin: ORIGIN_ADDRESS, random: testRandom });
+    const otherApplication = createApplication({
+      resource: 'https://other.example/mcp',
+      origin: ORIGIN_ADDRESS,
+      random: testRandom,
+      timingSafeComparer: testTimingSafeComparer,
+    });
     const executionContext = createExecutionContext();
     const response = await otherApplication.fetch(
       new Request(RESOURCE_ADDRESS, {
