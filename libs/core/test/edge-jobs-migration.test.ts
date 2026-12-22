@@ -34,7 +34,9 @@ describe('edge jobs migration', () => {
 
   it('accepts every job state and rejects a state outside the enum', () => {
     const database = databaseWithEdgeJobs();
-    Object.values(EdgeJobState).forEach((state, index) => insertJob({ database, state, contentSha256: index.toString().padStart(64, 'd') }));
+    Object.values(EdgeJobState).forEach((state, index) =>
+      insertJob({ database, state, contentSha256: index.toString().padStart(64, 'd') }),
+    );
     expect(database.prepare('SELECT COUNT(*) AS total FROM edge_jobs').get()).toEqual({ total: Object.values(EdgeJobState).length });
     expect(() => insertJob({ database, state: 'Stranger', contentSha256: CONTENT_HASH })).toThrow();
   });
