@@ -35,6 +35,8 @@ const FAILED_STATUS = 1;
 const SPEECH_FILES = ['speech-001.mp3', 'speech-002.mp3'];
 const PAGE_FILES = ['page-1.png', 'page-2.png', 'page-10.png'];
 const PAGE_TEXT_BYTES = Math.floor(MEDIA_PDF_TEXT_CEILING_BYTES * 0.6);
+const SMALL_TEXT_CEILING_BYTES = 100;
+const SMALL_PAGE_TEXT_BYTES = 60;
 const HAS_AUDIO = '0\n';
 const NO_AUDIO = '';
 const NO_VIDEO = '';
@@ -557,19 +559,16 @@ describe('the shell media preparer', () => {
 
   it('splits a text layer over the text ceiling into text renditions that each fit under it, keeping every page', async () => {
     const file = await fileOf({ name: 'novel.pdf', mime: MediaMime.Pdf });
-    const pageTexts = Array.from(
-      { length: 3 },
-      (_, index) => `${String(index).repeat(PAGE_TEXT_BYTES)}
-`,
-    );
+    const pageTexts = Array.from({ length: 3 }, (_, index) => `${String(index).repeat(SMALL_PAGE_TEXT_BYTES)}\n`);
     const { renditions } = await createMediaPreparation({
       run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+      textCeilingBytes: SMALL_TEXT_CEILING_BYTES,
     })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() });
     const textRenditions = renditions.filter(({ mime }) => mime === MediaMime.Text);
     const textParts = await Promise.all(textRenditions.map(({ path }) => readFile(path, 'utf8')));
     expect(textRenditions).toHaveLength(3);
-    expect(textParts.every((part) => Buffer.byteLength(part) <= MEDIA_PDF_TEXT_CEILING_BYTES)).toBe(true);
+    expect(textParts.every((part) => Buffer.byteLength(part) <= SMALL_TEXT_CEILING_BYTES)).toBe(true);
     expect(textParts.join('')).toBe(pageTexts.join(''));
   });
 
