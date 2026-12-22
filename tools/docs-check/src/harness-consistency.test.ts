@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { EXTERNAL_PROCESSOR_DISCLOSURES } from '@akasha/core';
+import { EXTERNAL_PROCESSOR_DISCLOSURES } from '@akasha/processors';
 import { Rule } from '../../architecture/src/rules';
 import { AGENTS_DOCUMENT, GeneratedBlock, REPOSITORY_ROOT } from './constants';
 import { generatedBlocksIn } from './markers';
