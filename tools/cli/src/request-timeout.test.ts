@@ -5,7 +5,9 @@ import {
   refreshTokens,
   registerClient,
   callToolText,
+  withTimeoutSignal,
   type Fetcher,
+  type TimeoutSignal,
 } from '@akasha/client';
 import { Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -37,7 +39,10 @@ describe('request timeouts', () => {
 
   it('bound the registration, the token refresh and the tool call', async () => {
     const signals: (AbortSignal | null | undefined)[] = [];
-    const fetcher = capturingFetcher({ signals });
+    const fetcher = withTimeoutSignal({
+      fetcher: capturingFetcher({ signals }),
+      timeoutSignal: ({ milliseconds }) => AbortSignal.timeout(milliseconds),
+    });
     await registerClient({ origin: ORIGIN, redirectUri: 'http://127.0.0.1/callback', clientName: CLI_CLIENT_NAME, fetcher });
     await refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
     await callToolText({ session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' }, fetcher, name: 'status', toolArguments: {} });
@@ -60,13 +65,13 @@ describe('request timeouts', () => {
     { name: Tool.Status, expected: REQUEST_TIMEOUT_MILLISECONDS },
     { name: Tool.Search, expected: REQUEST_TIMEOUT_MILLISECONDS },
   ])('gives $name a timeout of $expected milliseconds', async ({ name, expected }) => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const timeoutSignal = vi.fn<TimeoutSignal>(() => new AbortController().signal);
     await callToolText({
       session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' },
-      fetcher: capturingFetcher({ signals: [] }),
+      fetcher: withTimeoutSignal({ fetcher: capturingFetcher({ signals: [] }), timeoutSignal }),
       name,
       toolArguments: {},
     });
-    expect(timeout).toHaveBeenCalledWith(expected);
+    expect(timeoutSignal).toHaveBeenCalledWith({ milliseconds: expected });
   });
 });

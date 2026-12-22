@@ -1,13 +1,18 @@
 import type {
+  AuditLog,
   Clock,
   EdgeExtractor,
   Embedder,
+  HandoffRepository,
+  HarnessReadModel,
   IntakeDuplicates,
   MediaTextExtractor,
   Pause,
   Random,
+  RoleReadModel,
   SpendCap,
   SpendLedger,
+  UnitOfWork,
   Verifier,
   VerificationLanguage,
 } from '@akasha/core';
@@ -24,6 +29,11 @@ export type BrainDependencies = {
   sourceEmbedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  handoffRepository: HandoffRepository;
+  harnessReadModel: HarnessReadModel;
+  auditLog: AuditLog;
+  unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
   edgeExtractor: EdgeExtractor | null;

@@ -2,7 +2,7 @@ import { AgentRole, allowedBoxesOf, type Clock, type Random } from '@akasha/core
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
-import { findSelection } from './connection-selection';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError, findOwner } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
@@ -69,7 +69,7 @@ export async function openBrain({
   if (issued === null || issued.ownerId !== ownerId) return null;
   const [owner, selection] = await Promise.all([
     findOwner({ directory: directoryOf({ env }), ownerId }),
-    findSelection({ directory: directoryOf({ env }), grantId: issued.grantId }),
+    d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findSelection({ grantId: issued.grantId }),
   ]).catch(() => {
     throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
   });
