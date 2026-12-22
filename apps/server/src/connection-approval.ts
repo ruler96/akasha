@@ -3,6 +3,7 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
+import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
 import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
 import { findPasskey, recordPasskeyUse } from './directory';
@@ -107,7 +108,7 @@ async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
   const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge: options.challenge,
     details: { kind: ChallengeKind.Approval, binding: approval.id, ownerId: approval.ownerId, displayName: null },
     clock,
@@ -153,7 +154,13 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   if (body === null) return invalidApprovalJson();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidApprovalJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id, clock });
+  const record = await consumeChallenge({
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    challenge,
+    kind: ChallengeKind.Approval,
+    binding: approval.id,
+    clock,
+  });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
   const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
