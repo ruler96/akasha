@@ -34,7 +34,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 123;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 119;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -780,6 +780,18 @@ describe('adapter role', () => {
   it('flags libs/core declaring the adapter role, and allows other packages to declare it', () => {
     expect(packageRoleViolationsOf({ file: 'libs/core/package.json', text: '{ "akasha": { "role": "adapter" } }' }).length).toBe(1);
     expect(packageRoleViolationsOf({ file: 'libs/store-sqlite/package.json', text: '{ "akasha": { "role": "adapter" } }' })).toEqual([]);
+  });
+});
+
+describe('cli composition root', () => {
+  it('may reference the system clock, since main.ts wires the ports for the whole CLI', () => {
+    const text = 'const clock = systemClock.now;';
+    expect(systemDefaultViolationsOf({ file: 'tools/cli/src/main.ts', text, systemNames: ['systemClock'] })).toEqual([]);
+  });
+
+  it('still flags the system clock in a non-root CLI module', () => {
+    const text = 'const clock = systemClock.now;';
+    expect(systemDefaultViolationsOf({ file: 'tools/cli/src/progress.ts', text, systemNames: ['systemClock'] })).toHaveLength(1);
   });
 });
 

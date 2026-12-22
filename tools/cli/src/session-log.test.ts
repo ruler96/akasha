@@ -85,7 +85,7 @@ describe('session log', () => {
     vi.mocked(homedir).mockImplementationOnce(() => {
       throw new Error('uv_os_homedir ENOENT');
     });
-    const log = createProcessSessionLog();
+    const log = createProcessSessionLog({ clock: systemClock.now });
     expect(log).toBeDefined();
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });
