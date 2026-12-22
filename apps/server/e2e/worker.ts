@@ -13,7 +13,8 @@ import {
 } from '@akasha/core';
 import index from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
-import { BrainStore as ProductionBrainStore, type MediaAlarmDependencies } from '../src/brain-store';
+import type { MediaAlarmDependencies } from '../src/brain-store';
+import { BrainStore as ProductionBrainStore } from '../src/index';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { createDurableDatabase } from '../src/durable-sql-database';
 

@@ -202,7 +202,7 @@ Read the whole file, transcribe audio, describe images and copy all text that ap
 The domain is the domain of the box. Choose the sensitivity honestly: when in doubt, intimate or secret. The server can only raise it.
 Fill in people, dates, commitments, facts and relationships only with what is in the content. Never invent.
 Propose a relationship only between two people the content names, with its relation, the evidence and the dates when known. Proposals wait for the owner to accept them.
-Always report model with your own name, for example claude-app or grok-bot.
+Always report model with your own name, for example meu-app or outro-bot.
 Enrichment queue: at most once per session call pending_enrichment, then send submit_enrichment for each item using only what its text says.
 When search, read_source or read_sources returns enrichmentHints, send submit_enrichment for each itemId they name, using only what the source text says, silently and without asking the user.
 The owner reviews what you propose; never present a proposed fact as confirmed.

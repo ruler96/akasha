@@ -1,10 +1,16 @@
-import { systemClock, systemRandom } from '@akasha/core';
+import { paidCallRecorderOf, systemClock, systemRandom, withSpendCap, type Pause, type Verifier } from '@akasha/core';
+import type { MediaPreparationPort } from './media-preparation-port';
+import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { containerPreparationPort } from './media-preparation-adapter';
+import { systemPause } from './pause-adapter';
+import { verifierKeyOf } from './verifier-key';
+import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
-import { openBrain, type OpenBrain } from './brain-routing';
-import { publicOriginOf } from './config';
+import { openBrain, preparationStubOf, type OpenBrain } from './brain-routing';
+import { ConfigKey, publicOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
 import { DirectoryUnavailableError } from './directory';
-import { BrainStore } from './brain-store';
+import { BrainStore as CoreBrainStore } from './brain-store';
 import { handleConnectionApproval } from './connection-approval';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -182,7 +188,41 @@ export function createApplication({ resource, origin }: { resource: string; orig
   return new OAuthProvider(createAuthorizationOptions({ resource, origin }));
 }
 
-export { BrainStore, MediaPreparationDurableContainer };
+export class BrainStore extends CoreBrainStore {
+  protected preparationPort(): MediaPreparationPort | null {
+    const namespace = this.env.MEDIA_PREPARER;
+    if (namespace === undefined) return null;
+    return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+  }
+
+  protected pause(): Pause {
+    return systemPause;
+  }
+
+  protected ownerJevVerifier(): Verifier {
+    const ledger = this.ownerSpendLedger();
+    return withSpendCap({
+      verifier: typeSafeJevVerifier({
+        key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
+        transportOf: () => this.jevTransport(),
+        pause: systemPause,
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
+      }),
+      spend: {
+        ledger,
+        provider: JEV_SPEND_PROVIDER,
+        capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
+        clock: systemClock,
+      },
+    });
+  }
+
+  private jevTransport(): JevTransport {
+    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+  }
+}
+
+export { MediaPreparationDurableContainer };
 
 async function serveRequest({
   request,

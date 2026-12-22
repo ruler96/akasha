@@ -24,7 +24,7 @@ const REMEMBER_PROTOCOL = [
   'The domain is the domain of the box. Choose the sensitivity honestly: when in doubt, intimate or secret. The server can only raise it.',
   'Fill in people, dates, commitments, facts and relationships only with what is in the content. Never invent.',
   'Propose a relationship only between two people the content names, with its relation, the evidence and the dates when known. Proposals wait for the owner to accept them.',
-  'Always report model with your own name, for example claude-app or grok-bot.',
+  'Always report model with your own name, for example meu-app or outro-bot.',
 ].join('\n');
 
 const ENRICHMENT_PROTOCOL = [

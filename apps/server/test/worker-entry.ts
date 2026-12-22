@@ -1,5 +1,6 @@
 import type { Embedder } from '@akasha/core';
-import { BrainStore as ProductionBrainStore, type MediaAlarmDependencies } from '../src/brain-store';
+import type { MediaAlarmDependencies } from '../src/brain-store';
+import { BrainStore as ProductionBrainStore } from '../src/index';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 
 export * from '../src/index';

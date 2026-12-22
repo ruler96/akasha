@@ -18,6 +18,8 @@ import {
   Tool,
   type MediaTextExtractor,
   type RestoreRecord,
+  systemClock,
+  systemRandom,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -541,7 +543,7 @@ describe('restore_records', () => {
       },
     };
     await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
-      instance.runMediaExtractionSlice({ extractor: refusingExtractor, port: refusingPort }),
+      instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor: refusingExtractor, port: refusingPort }),
     );
     expect(calls).toEqual([]);
 

@@ -54,7 +54,7 @@ import {
   MEDIA_SOURCE_MISSING_REASON,
 } from './constants';
 import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
-import { PreparationContainerStatus } from './enums';
+import { PreparationInstanceStatus } from './enums';
 import { linkAttachmentStatementsOf } from './media-attachments';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
@@ -473,7 +473,7 @@ async function poll({
 }): Promise<void> {
   const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
   const status = await environment.port.status({ instance });
-  const isLost = status === null || status.status === PreparationContainerStatus.Idle;
+  const isLost = status === null || status.status === PreparationInstanceStatus.Idle;
   if (isLost) {
     await saveProgress({
       clock,
@@ -487,7 +487,7 @@ async function poll({
     });
     return;
   }
-  if (status.status === PreparationContainerStatus.Running) {
+  if (status.status === PreparationInstanceStatus.Running) {
     await saveProgress({
       clock,
       database,
@@ -500,7 +500,7 @@ async function poll({
     });
     return;
   }
-  if (status.status === PreparationContainerStatus.Failed) {
+  if (status.status === PreparationInstanceStatus.Failed) {
     if (status.reason === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
     await environment.port.cleanup({ instance }).catch(() => undefined);
     await failPermanently({ clock, database, row, attempts: row.attempts + 1, reason: status.reason });

@@ -1,6 +1,6 @@
 import type { ProviderFailureKind } from './provider-failure';
 
-export enum PreparationContainerStatus {
+export enum PreparationInstanceStatus {
   Idle = 'idle',
   Running = 'running',
   Done = 'done',
@@ -17,7 +17,7 @@ export type PreparationInstance = { ownerId: string; sha256: string };
 export type PreparedRenditionInfo = { name: string; mime: string; size: number };
 
 export type PreparationStatus = {
-  status: PreparationContainerStatus;
+  status: PreparationInstanceStatus;
   reason: string | null;
   note: string | null;
   renditions: PreparedRenditionInfo[];
