@@ -123,7 +123,6 @@ export const MEDIA_PREPARATION_INPUT_PATH = '/input';
 export const MEDIA_PREPARATION_START_PATH = '/start';
 export const MEDIA_PREPARATION_STATUS_PATH = '/status';
 export const MEDIA_PREPARATION_TILES_PATH = '/tiles';
-export const MEDIA_RETRY_COUNT_FAILED_MESSAGE = 'Could not count the failed media jobs to retry';
 export const MEDIA_UNRECOGNIZED_CONTENT_PREFIX = 'unrecognized content: ';
 export const NOT_IMPORTED_TEXT_MAX_LENGTH = 200;
 export const NOT_IMPORTED_RECORD_MAX_ITEMS = 100;

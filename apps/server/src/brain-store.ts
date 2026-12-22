@@ -21,6 +21,8 @@ import {
   type ImportRepository,
   type NotImportedRepository,
   type MediaJobRepository,
+  type MediaPreparationRepository,
+  type SplitRepository,
   type SourceMoveRepository,
   type ExportRepository,
   type RestoreRepository,
@@ -173,11 +175,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runExtractionSlice({
       clock,
       random,
-      database: createDurableDatabase({ storage: this.ctx.storage }),
       repositories: {
         auditLog: this.auditLog(),
         intakeRepository: this.intakeRepository(),
         mediaJobRepository: this.mediaJobRepository(),
+        mediaPreparationRepository: this.mediaPreparationRepository(),
+        splitRepository: this.splitRepository(),
         unitOfWork: this.unitOfWork(),
         verificationRepository: this.verificationRepository(),
       },
@@ -273,6 +276,10 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract sourceMoveRepository(): SourceMoveRepository;
   protected abstract mediaJobRepository(): MediaJobRepository;
 
+  protected abstract mediaPreparationRepository(): MediaPreparationRepository;
+
+  protected abstract splitRepository(): SplitRepository;
+
   protected abstract exportRepository(): ExportRepository;
 
   protected abstract restoreRepository(): RestoreRepository;
@@ -366,6 +373,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             intakeRepository: this.intakeRepository(),
             sourceMoveRepository: this.sourceMoveRepository(),
             mediaJobRepository: this.mediaJobRepository(),
+            mediaPreparationRepository: this.mediaPreparationRepository(),
+            splitRepository: this.splitRepository(),
             exportRepository: this.exportRepository(),
             restoreRepository: this.restoreRepository(),
             handoffRepository: this.handoffRepository(),

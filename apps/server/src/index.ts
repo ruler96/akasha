@@ -13,6 +13,8 @@ import {
   type ImportRepository,
   type NotImportedRepository,
   type MediaJobRepository,
+  type MediaPreparationRepository,
+  type SplitRepository,
   type SourceMoveRepository,
   type ExportRepository,
   type RestoreRepository,
@@ -30,6 +32,8 @@ import {
   sqlExportRepository,
   sqlRestoreRepository,
   sqlMediaJobRepository,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
   sqlSourceMoveRepository,
   sqlSpendLedger,
   sqlIntakeRepository,
@@ -93,6 +97,14 @@ export class BrainStore extends CoreBrainStore {
 
   protected mediaJobRepository(): MediaJobRepository {
     return sqlMediaJobRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected mediaPreparationRepository(): MediaPreparationRepository {
+    return sqlMediaPreparationRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected splitRepository(): SplitRepository {
+    return sqlSplitRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected exportRepository(): ExportRepository {
