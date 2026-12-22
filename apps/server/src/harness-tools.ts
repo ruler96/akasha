@@ -21,6 +21,7 @@ import {
   roleRecentSourcesStatement,
   visibleBoxesStatement,
   subtractDays,
+  DEFAULT_LOCALE,
   notImportedCountStatement,
   notImportedPageStatement,
   type NotImportedRow,
@@ -132,7 +133,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           ),
         )
       ).flat();
-      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt));
+      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt, DEFAULT_LOCALE));
       const sources = withinBudget({
         items: newestSourceRows
           .slice(0, BRIEF_RECENT_SOURCES_LIMIT)
