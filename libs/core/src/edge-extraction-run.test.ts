@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind } from './contract';
-import { EDGE_WINDOW_MAX_CHARACTERS } from './constants';
+import { EDGE_REDACTED_MARK, EDGE_WINDOW_MAX_CHARACTERS } from './constants';
 import { EdgeExtractionFailureReason } from './edge-extractor-port';
 import type { EdgeExtraction, EdgeExtractionFailure, EdgeExtractor } from './edge-extractor-port';
 import { EdgeRunStatus, extractEdgesOf } from './edge-extraction-run';
@@ -30,6 +30,20 @@ function fakeExtractor({ responses }: { responses: (EdgeExtraction | EdgeExtract
 }
 
 describe('extracting the edges of one source', () => {
+  it('grounds an edge against the redacted window the model saw, so evidence quoting the raw CPF is dropped', async () => {
+    const quotingRawCpf = { ...EDGE, evidence: 'CPF 123.456.789-09 aparece aqui' };
+    const extractor = fakeExtractor({ responses: [{ edges: [quotingRawCpf], costUsd: COST_PER_CALL }] });
+    const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [], costUsd: COST_PER_CALL });
+  });
+
+  it('keeps an edge whose evidence quotes the redaction mark the model saw', async () => {
+    const quotingMark = { ...EDGE, evidence: `CPF ${EDGE_REDACTED_MARK} aparece aqui` };
+    const extractor = fakeExtractor({ responses: [{ edges: [quotingMark], costUsd: COST_PER_CALL }] });
+    const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(outcome).toEqual({ status: EdgeRunStatus.Extracted, edges: [quotingMark], costUsd: COST_PER_CALL });
+  });
+
   it('returns the grounded edges with the cost of the call', async () => {
     const extractor = fakeExtractor({ responses: [{ edges: [EDGE], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: TEXT, language: VerificationLanguage.Portuguese });
