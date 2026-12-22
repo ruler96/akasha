@@ -1,7 +1,9 @@
 import {
   paidCallRecorderOf,
   systemClock,
+  systemRandom,
   withSpendCap,
+  type BoxRepository,
   type EmbeddingBackfill,
   type AuditLog,
   type HandoffRepository,
@@ -19,6 +21,7 @@ import {
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlGraphReadModel,
@@ -53,6 +56,10 @@ const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 export class BrainStore extends CoreBrainStore {
   protected ownerSpendLedger(): SpendLedger {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected boxRepository(): BoxRepository {
+    return sqlBoxRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected intakeDuplicates(): IntakeDuplicates {
