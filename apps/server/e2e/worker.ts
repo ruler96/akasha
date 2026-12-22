@@ -1,7 +1,6 @@
 import {
   ExtractionOutcome,
   Sensitivity,
-  type JevDecision,
   MediaKind,
   PDF_MIME,
   TEXT_LAYER_MIME,
@@ -10,6 +9,7 @@ import {
   type Embedder,
   type MediaTextExtractor,
   type SqlParameter,
+  type VerificationDecision,
 } from '@akasha/core';
 import index from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
@@ -21,7 +21,7 @@ export * from '../src/index';
 
 const ROWS_ROUTE = '/e2e/rows';
 const MARKER_PREFIX = 'EXTRATO DE TESTE';
-const CLEAN_DECISION: JevDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
+const CLEAN_DECISION: VerificationDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
 
 type RowsRequest = { ownerId: string; sql: string; params: SqlParameter[] };
 

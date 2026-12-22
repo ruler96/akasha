@@ -1,4 +1,4 @@
-import { verificationCostUsd } from '@akasha/core';
+import { verificationCostUsd } from '@akasha/jev-client';
 import type { PreparedItem } from './import-plan';
 
 export function estimateVerifyUsd({ items }: { items: PreparedItem[] }): number {

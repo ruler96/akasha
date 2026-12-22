@@ -2,7 +2,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
-import { REGISTERED_ADAPTER_FILES, REGISTERED_PROCESSOR_HOSTS, SIGN_IN_REDIRECT_HOSTS } from '../../../libs/core/src/external-processors';
+import {
+  REGISTERED_ADAPTER_FILES,
+  REGISTERED_PROCESSOR_HOSTS,
+  SIGN_IN_REDIRECT_HOSTS,
+} from '../../../libs/processors/src/external-processors';
 
 export enum Rule {
   Import = 'import',
@@ -68,6 +72,12 @@ const HOST_SCOPE_PREFIXES = ['apps/server/src/', 'libs/'];
 const WRANGLER_CONFIG_PATTERN = /^wrangler(\.[\w-]+)?\.toml$/;
 const PROCESSOR_MODULE = '@akasha/jev-client';
 const PROCESSOR_ADAPTER_FILES = ['apps/server/src/typesafe-jev-verifier.ts', 'tools/benchmark/src/run-jev-benchmark.ts'];
+const PROCESSOR_PRICING_FILES = [
+  'apps/server/src/owner-verification-tools.ts',
+  'tools/benchmark/src/jev-benchmark.ts',
+  'tools/cli/src/import-cost.ts',
+  'tools/e2e/src/fake-jev-answers.ts',
+];
 const PROCESSOR_ADAPTER_DIRECTORIES = ['libs/jev-client/'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
@@ -363,7 +373,7 @@ function moduleSpecifiersOf({ file, text }: { file: string; text: string }): str
 export function processorImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   const isProductionScope =
     !TEST_PATTERN.test(file) && [APP_PREFIX, PRODUCT_LIB_PREFIX, TOOL_PREFIX].some((prefix) => file.startsWith(prefix));
-  const isAllowedFile = [...SYSTEM_DEFAULT_ROOTS, ...PROCESSOR_ADAPTER_FILES].includes(file);
+  const isAllowedFile = [...SYSTEM_DEFAULT_ROOTS, ...PROCESSOR_ADAPTER_FILES, ...PROCESSOR_PRICING_FILES].includes(file);
   const isAdapter = PROCESSOR_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
   if (!isProductionScope || isAllowedFile || isAdapter) return [];
   return moduleSpecifiersOf({ file, text })
@@ -375,6 +385,7 @@ const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   core: 'libs/core',
   client: 'libs/client',
   'jev-client': 'libs/jev-client',
+  processors: 'libs/processors',
   'media-preparer': 'libs/media-preparer',
   cli: 'tools/cli',
   server: 'apps/server',

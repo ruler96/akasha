@@ -1,20 +1,17 @@
+import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd, JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf } from '@akasha/jev-client';
 import {
-  JEV_CALL_ESTIMATED_COST_USD,
-  jevCostUsd,
   memorySpendLedger,
   SpendProvider,
   withSpendCap,
-  type JevVerifier,
+  type Verifier,
   type SpendLedger,
-  JEV_ERROR_EXCERPT_MAX_LENGTH,
-  TYPESAFE_SYSTEM_ONE_URL,
   VERIFIER_CHARACTER_LIMIT,
   JevLanguage,
-  JevVerdictStatus,
+  VerificationVerdictStatus,
   ProviderFailureKind,
   VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
-import { typeSafeTransportOf } from '@akasha/jev-client';
+import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/config';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
@@ -37,7 +34,7 @@ function fetcherAnswering({ status, body }: { status: number; body: unknown }): 
 
 const ANSWERED = { answers: FAKE_JEV_ANSWERS, usage: { input_tokens: 1, output_tokens: 1 } };
 
-function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): JevVerifier {
+function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: typeof fetch }): Verifier {
   return withSpendCap({
     verifier: typeSafeJevVerifier({
       recordPaidCall: async () => undefined,
@@ -62,7 +59,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.NotConfigured,
       detail: null,
       retryAfterMilliseconds: null,
@@ -84,7 +81,7 @@ describe('typeSafeJevVerifier', () => {
         waits.push(milliseconds);
       },
     }).verify({ text: TEXT, language: JevLanguage.Portuguese });
-    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(waits).toEqual([2_000]);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
@@ -98,7 +95,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.BudgetExhausted,
       detail: null,
       retryAfterMilliseconds: null,
@@ -121,7 +118,7 @@ describe('typeSafeJevVerifier', () => {
         recordedCosts.push(costUsd);
       },
     }).verify({ text: TEXT, language: JevLanguage.Portuguese });
-    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 1 })]);
   });
 
@@ -137,7 +134,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Decided,
+      status: VerificationVerdictStatus.Decided,
       decision: { domains: [VERIFIER_CONFIRMED_DOMAIN], sensitivity: VERIFIER_SENSITIVITY, injection: false, commitment: false },
     });
   });
@@ -156,7 +153,7 @@ describe('typeSafeJevVerifier', () => {
       text: TEXT,
       language: JevLanguage.Portuguese,
     });
-    expect(verdict).toMatchObject({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.RateLimited });
+    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.RateLimited });
   });
 
   it('keeps the refusal excerpt of a 400 as a Rejected detail', async () => {
@@ -171,7 +168,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.Rejected,
       detail: REFUSAL_DETAIL,
       retryAfterMilliseconds: null,
@@ -189,7 +186,7 @@ describe('typeSafeJevVerifier', () => {
       text: TEXT,
       language: JevLanguage.Portuguese,
     });
-    const detail = verdict.status === JevVerdictStatus.Failed ? verdict.detail : null;
+    const detail = verdict.status === VerificationVerdictStatus.Failed ? verdict.detail : null;
     expect(detail).not.toContain('\u0007');
     expect(detail?.length).toBeLessThanOrEqual(JEV_ERROR_EXCERPT_MAX_LENGTH);
   });
@@ -208,7 +205,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.Network,
       detail: null,
       retryAfterMilliseconds: null,
@@ -248,7 +245,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.NotConfigured,
       detail: null,
       retryAfterMilliseconds: null,
@@ -285,7 +282,7 @@ describe('typeSafeJevVerifier', () => {
       text: LONG_TEXT,
       language: JevLanguage.Portuguese,
     });
-    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -301,7 +298,7 @@ describe('typeSafeJevVerifier', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.Rejected,
       detail: REFUSAL_DETAIL,
       retryAfterMilliseconds: null,

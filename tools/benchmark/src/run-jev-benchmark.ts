@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
-import { JevLanguage, TYPESAFE_SYSTEM_ONE_URL } from '@akasha/core';
+import { JevLanguage } from '@akasha/core';
+import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
 import { loadBudget } from './budget';
 import {

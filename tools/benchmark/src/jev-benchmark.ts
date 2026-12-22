@@ -1,14 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import {
-  buildJevBody,
-  decideByJev,
-  estimateJevCostUsd,
-  type GoldItem,
-  type JevBody,
-  type JevLanguage,
-  type JevResponse,
-} from '@akasha/core';
+import { buildJevBody, decideByJev, estimateJevCostUsd, type JevBody, type JevResponse } from '@akasha/jev-client';
+import { type GoldItem, type JevLanguage } from '@akasha/core';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
 import { COST_DECIMALS, ITEMS_PER_THOUSAND, JEV_COMPARISON_MODELS, JEV_STRATEGY_NAME, ModelOrigin, REPORT_DECIMALS } from './constants';

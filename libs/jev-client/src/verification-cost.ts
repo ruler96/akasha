@@ -1,0 +1,28 @@
+import { CHARACTERS_PER_TOKEN, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type JevLanguage } from '@akasha/core';
+import { buildJevBody, type JevBody } from './jev';
+import { estimateJevCostUsd, jevCostUsd } from './typesafe';
+
+export function verifierBodyOf({
+  text,
+  language,
+  characterLimit,
+}: {
+  text: string;
+  language: JevLanguage;
+  characterLimit: number;
+}): JevBody {
+  return buildJevBody({ text: sanitizeTextOf({ text: sliceTextOf({ text, length: characterLimit }) }), language });
+}
+
+export function verificationCostUsd({ textLengths }: { textLengths: number[] }): number {
+  const inputTokens = textLengths
+    .map((length) => Math.ceil(Math.min(length, VERIFIER_CHARACTER_LIMIT) / CHARACTERS_PER_TOKEN))
+    .reduce((sum, tokens) => sum + tokens, 0);
+  return jevCostUsd({ inputTokens });
+}
+
+export function verificationRequestCostUsd({ texts, language }: { texts: string[]; language: JevLanguage }): number {
+  return texts
+    .map((text) => estimateJevCostUsd({ body: verifierBodyOf({ text, language, characterLimit: VERIFIER_CHARACTER_LIMIT }) }))
+    .reduce((sum, cost) => sum + cost, 0);
+}

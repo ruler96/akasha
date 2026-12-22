@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildJevBody } from './jev';
-import { JevLanguage, JevQuestion } from './jev-enums';
+import { JevLanguage } from '@akasha/core';
+import { JevQuestion } from './jev-enums';
 import { estimateJevCostUsd, jevCostUsd, parseJevResponse } from './typesafe';
 
 const JEV_RESPONSE = JSON.stringify({

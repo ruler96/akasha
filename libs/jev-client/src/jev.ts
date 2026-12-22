@@ -7,18 +7,22 @@ import {
   JEV_MODEL,
   JEV_SENSITIVITY_FLOOR_THRESHOLD,
 } from './constants';
-import { Domain, Sensitivity } from './contract';
-import { JevLanguage, JevQuestion, JevQuestionType } from './jev-enums';
+import {
+  Domain,
+  Sensitivity,
+  type VerificationDecision,
+  JevLanguage,
+  SENSITIVITY_RANK,
+  SENSITIVITY_DANGEROUS_MINIMUM_RANK,
+} from '@akasha/core';
+import { JevQuestion, JevQuestionType } from './jev-enums';
 import { JEV_TEXTS } from './jev-texts';
-import { SENSITIVITY_RANK, SENSITIVITY_DANGEROUS_MINIMUM_RANK } from './sensitivity-rank';
 
 export type NoulQuestion = { type: JevQuestionType.Noul; instructions: string };
 
 export type ChoiceQuestion = { type: JevQuestionType.Choice; instructions: string; criteria: Record<Sensitivity, string> };
 
 export type JevBody = { model: string; state: string; questions: Record<string, NoulQuestion | ChoiceQuestion> };
-
-export type JevDecision = { domains: Domain[]; sensitivity: Sensitivity; injection: boolean; commitment: boolean };
 
 const noulSchema = z.object({ type: z.literal(JevQuestionType.Noul), noul: z.number().min(0).max(1) });
 
@@ -66,7 +70,7 @@ export function raiseToFloor({ chosen, probabilities }: { chosen: Sensitivity; p
   return chosen;
 }
 
-export function decideByJev({ answers }: { answers: Record<string, unknown> }): JevDecision {
+export function decideByJev({ answers }: { answers: Record<string, unknown> }): VerificationDecision {
   const sensitivity = choiceSchema.parse(answers[JevQuestion.Sensitivity]);
   return {
     domains: Object.values(Domain).filter(

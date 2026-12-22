@@ -51,13 +51,13 @@ import {
   extractWithTilesOf,
   type DueMediaJob,
   type ExtractedText,
-  type JevDecision,
   type MediaPreparationRow,
   type MediaTextExtractor,
   type SourceTextRow,
   type SqlDatabase,
   type Clock,
   type Random,
+  type VerificationDecision,
 } from '@akasha/core';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
@@ -72,7 +72,7 @@ type MediaRange = { offset: number; length: number };
 
 export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange | null }) => Promise<ArrayBuffer | null>;
 
-export type MediaVerifier = ({ text }: { text: string }) => Promise<JevDecision | null>;
+export type MediaVerifier = ({ text }: { text: string }) => Promise<VerificationDecision | null>;
 
 type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
@@ -121,7 +121,7 @@ function noTextReasonOf({ kind }: { kind: MediaKind }): string {
   return MEDIA_MISSING_TEXT_REASON;
 }
 
-async function decisionOrUnavailable({ verify, text }: { verify: MediaVerifier; text: string }): Promise<JevDecision | null> {
+async function decisionOrUnavailable({ verify, text }: { verify: MediaVerifier; text: string }): Promise<VerificationDecision | null> {
   try {
     return await verify({ text });
   } catch (error) {
@@ -258,7 +258,7 @@ async function reapplyHeldJob({ database, job, clock }: { database: SqlDatabase;
     );
     return;
   }
-  const decision = job.heldDecision === null ? null : (JSON.parse(job.heldDecision) as JevDecision);
+  const decision = job.heldDecision === null ? null : (JSON.parse(job.heldDecision) as VerificationDecision);
   await database.transaction([
     ...indexExtractedTextStatements({ current, sha256: job.sha256, extracted: job.heldText, decision, at }),
     finishMediaJobStatement({
