@@ -718,7 +718,10 @@ describe('server media preparation', () => {
     const { owner, token } = await setupOwner();
     const statement = await storeMedia({ owner, mime: 'application/pdf', bytes: new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1) });
     const sourceId = await importLinked({ owner, token, externalReference: 'chunked-statement', media: [statement] });
-    const chunks = [textPartOf({ name: 'text-part-1.txt', text: 'Extrato parte um girassol' }), textPartOf({ name: 'text-part-2.txt', text: 'Extrato parte dois xilofone' })];
+    const chunks = [
+      textPartOf({ name: 'text-part-1.txt', text: 'Extrato parte um girassol' }),
+      textPartOf({ name: 'text-part-2.txt', text: 'Extrato parte dois xilofone' }),
+    ];
     const container = fakeContainer({ renditions: chunks, script: [doneStatus({ renditions: chunks })] });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     await makeDueNow({ owner });
@@ -737,14 +740,24 @@ describe('server media preparation', () => {
     const { owner, token } = await setupOwner();
     expect(toolError(await callTool({ token, name: Tool.CreateBox, args: CLIENT }))).toBeNull();
     const statement = await storeMedia({ owner, mime: 'application/pdf', bytes: new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1) });
-    const sourceId = await importLinked({ owner, token, externalReference: 'restricted-statement', media: [statement], boxSlug: CLIENT.slug });
-    const chunks = [textPartOf({ name: 'text-part-1.txt', text: 'Contrato parte um' }), textPartOf({ name: 'text-part-2.txt', text: 'Contrato parte dois' })];
+    const sourceId = await importLinked({
+      owner,
+      token,
+      externalReference: 'restricted-statement',
+      media: [statement],
+      boxSlug: CLIENT.slug,
+    });
+    const chunks = [
+      textPartOf({ name: 'text-part-1.txt', text: 'Contrato parte um' }),
+      textPartOf({ name: 'text-part-2.txt', text: 'Contrato parte dois' }),
+    ];
     const container = fakeContainer({ renditions: chunks, script: [doneStatus({ renditions: chunks })] });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     await makeDueNow({ owner });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     const children = await childrenOf({ owner, sourceId });
-    const [box] = await queryBrain({ owner, sql: 'SELECT slug, restricted FROM boxes WHERE id = ?', params: [children[0]?.boxId] });
+    const [firstChild] = children;
+    const [box] = await queryBrain({ owner, sql: 'SELECT slug, restricted FROM boxes WHERE id = ?', params: [Number(firstChild?.boxId)] });
     expect(children).toHaveLength(2);
     expect(box).toMatchObject({ slug: CLIENT.slug, restricted: 1 });
     expect(children.every(({ boxId }) => boxId === children[0]?.boxId)).toBe(true);
@@ -754,7 +767,10 @@ describe('server media preparation', () => {
     const { owner, token } = await setupOwner();
     const statement = await storeMedia({ owner, mime: 'application/pdf', bytes: new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1) });
     const sourceId = await importLinked({ owner, token, externalReference: 'forgotten-statement', media: [statement] });
-    const chunks = [textPartOf({ name: 'text-part-1.txt', text: 'Extrato parte um' }), textPartOf({ name: 'text-part-2.txt', text: 'Extrato parte dois' })];
+    const chunks = [
+      textPartOf({ name: 'text-part-1.txt', text: 'Extrato parte um' }),
+      textPartOf({ name: 'text-part-2.txt', text: 'Extrato parte dois' }),
+    ];
     const container = fakeContainer({ renditions: chunks, script: [doneStatus({ renditions: chunks })] });
     await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
     await makeDueNow({ owner });

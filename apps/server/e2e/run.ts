@@ -56,6 +56,10 @@ const JPEG_MIME = 'image/jpeg';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
 const TOTALITY_FLAG = '--totality';
+const DESCENDANT_SOURCES_SQL = `WITH RECURSIVE descendants(id) AS (
+  SELECT id FROM sources WHERE part_of_source_id = ?
+  UNION SELECT s.id FROM sources s JOIN descendants d ON s.part_of_source_id = d.id
+) SELECT id FROM descendants`;
 const TOTALITY_MANIFEST_FILE_NAME = 'totality-manifest.json';
 const INLINE_LABEL_SUFFIX = ' (inline text)';
 const INTAKE_UNSUPPORTED_MIME = 'font/woff2';
@@ -491,10 +495,12 @@ async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; ac
 async function isSettled({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<boolean> {
   const [row] = await queryRows({
     ownerId,
-    sql: `SELECT (SELECT COUNT(*) FROM media_jobs WHERE source_id = ?) AS jobs,
-      (SELECT COUNT(*) FROM media_jobs WHERE source_id = ? AND status = 'pending') AS pending,
-      (SELECT COUNT(*) FROM media_preparations WHERE original_sha256 = ? AND status IN ('pending', 'running')) AS open`,
-    params: [sourceId, sourceId, sha256],
+    sql: `WITH RECURSIVE family(id) AS (
+        SELECT ? UNION SELECT s.id FROM sources s JOIN family f ON s.part_of_source_id = f.id
+      ) SELECT (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family) AS jobs,
+        (SELECT COUNT(*) FROM media_jobs WHERE source_id IN family AND status = 'pending') AS pending,
+        (SELECT COUNT(*) FROM media_preparations WHERE original_sha256 = ? AND status IN ('pending', 'running')) AS open`,
+    params: [sourceId, sha256],
   });
   if (row === undefined) return false;
   return Number(row.jobs) > 0 && Number(row.pending) === 0 && Number(row.open) === 0;
@@ -540,24 +546,17 @@ async function searchFindsAny({ toolbox, sourceIds }: { toolbox: Toolbox; source
 
 async function lastPartSearchVerifiedOf({
   toolbox,
-  ownerId,
-  sourceId,
+  partIds,
   term,
 }: {
   toolbox: Toolbox;
-  ownerId: string;
-  sourceId: string;
+  partIds: string[];
   term: string | undefined;
 }): Promise<boolean | null> {
   if (term === undefined) return null;
-  const [lastPart] = await queryRows({
-    ownerId,
-    sql: 'SELECT id FROM sources WHERE part_of_source_id = ? ORDER BY part_index DESC LIMIT 1',
-    params: [sourceId],
-  });
-  if (lastPart === undefined) return false;
+  if (partIds.length === 0) return false;
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [term], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
-  return outcome.sources.some((source) => source.sourceId === String(lastPart.id));
+  return outcome.sources.some((source) => partIds.includes(source.sourceId));
 }
 
 async function jobReasonsOf({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, string>> {
@@ -669,9 +668,9 @@ async function processFixture({
   const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
   const containerPeakMebibytes = await containerSampler.stop();
   const outcome = await describeOutcome({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
-  const partIds = (
-    await queryRows({ ownerId: toolbox.ownerId, sql: 'SELECT id FROM sources WHERE part_of_source_id = ?', params: [sourceId] })
-  ).map((row) => String(row.id));
+  const partIds = (await queryRows({ ownerId: toolbox.ownerId, sql: DESCENDANT_SOURCES_SQL, params: [sourceId] })).map((row) =>
+    String(row.id),
+  );
   return {
     file: fixture.file,
     sourceType: fixture.sourceType,
@@ -681,7 +680,7 @@ async function processFixture({
     searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId, ...partIds] }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
-    lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
+    lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, partIds, term: fixture.lastPartTerm }),
     renditionMimes: await renditionMimesOf({ ownerId: toolbox.ownerId, sha256: fixture.sha256 }),
     jobReasons: await jobReasonsOf({ ownerId: toolbox.ownerId, sourceId }),
     workerPeakMebibytes,

@@ -5,6 +5,7 @@ import {
   entityNameStatement,
   factIndexText,
   FactStatus,
+  descendantSourcesStatement,
   forgetSourceStatements,
   invalidateChunkCache,
   reviewFactStatement,
@@ -43,8 +44,11 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
     async ({ sourceId }) => {
       const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
       if (source === null) throw new Error('Source not found in this scope');
+      const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
       await database.transaction([
-        ...forgetSourceStatements({ sourceId }),
+        ...[...descendants.map(({ id }) => id).reverse(), sourceId].flatMap((forgottenId) =>
+          forgetSourceStatements({ sourceId: forgottenId }),
+        ),
         auditStatement({
           role,
           action: Tool.Forget,

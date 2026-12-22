@@ -503,7 +503,7 @@ async function runJob({
 }): Promise<void> {
   const prepared = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: job.sha256 }));
   if (prepared !== null || isPreparationNeeded({ mime: job.mime, size: job.size })) {
-    await runPreparation({ clock, database, environment: preparation, original: job, deadline });
+    await runPreparation({ clock, database, environment: preparation, original: job, deadline, random });
     return;
   }
   const status = mediaJobStatusOf({ mime: job.mime, size: job.size });

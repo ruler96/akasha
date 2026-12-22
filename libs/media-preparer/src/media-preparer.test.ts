@@ -557,8 +557,11 @@ describe('the shell media preparer', () => {
 
   it('splits a text layer over the text ceiling into text renditions that each fit under it, keeping every page', async () => {
     const file = await fileOf({ name: 'novel.pdf', mime: MediaMime.Pdf });
-    const pageTexts = Array.from({ length: 3 }, (_, index) => `${String(index).repeat(PAGE_TEXT_BYTES)}
-`);
+    const pageTexts = Array.from(
+      { length: 3 },
+      (_, index) => `${String(index).repeat(PAGE_TEXT_BYTES)}
+`,
+    );
     const { renditions } = await createMediaPreparation({
       run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
