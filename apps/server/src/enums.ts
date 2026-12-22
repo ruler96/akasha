@@ -75,3 +75,8 @@ export enum OwnerDeletionRefusal {
   NotSuspended = 'owner_not_suspended',
   ConfirmationMismatch = 'confirmation_mismatch',
 }
+
+export enum EdgeExtractorState {
+  Configured = 'configured',
+  NotConfigured = 'not_configured',
+}
