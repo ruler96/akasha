@@ -17,6 +17,7 @@ import { chooseBox, ingestSource } from '../src/source-intake';
 import {
   sqlAuditLog,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlRoleReadModel,
@@ -44,6 +45,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     roleReadModel: sqlRoleReadModel({ database }),
