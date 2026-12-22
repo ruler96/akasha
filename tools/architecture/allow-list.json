@@ -574,6 +574,20 @@
     "adr": "0030"
   },
   {
+    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts",
+    "rule": "forbidden-api",
+    "detail": "AbortSignal.timeout",
+    "area": "edge-extractor-openrouter",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts",
+    "rule": "forbidden-api",
+    "detail": "fetch",
+    "area": "edge-extractor-openrouter",
+    "adr": "0030"
+  },
+  {
     "file": "libs/jev-client/src/jev-client.ts",
     "rule": "forbidden-api",
     "detail": "AbortSignal.timeout",

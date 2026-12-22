@@ -36,6 +36,7 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
   [ExternalProcessor.OpenRouter]: {
     where: 'openrouter.ai',
     hosts: ['openrouter.ai'],
+    bindings: [],
     adapterFiles: ['libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts'],
     receives:
       'the text of each eligible source, with CPF, CNPJ, phone numbers and long digit runs replaced, one window of it per call, with the edge extraction prompt',
