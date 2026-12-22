@@ -17,7 +17,7 @@ import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
 import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
-import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
+import { sqlAuditLog, sqlHandoffRepository, sqlHarnessReadModel, sqlIntakeDuplicates } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { primaryOwner } from './owners';
 
@@ -46,6 +46,9 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     pause: systemPause,
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),

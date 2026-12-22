@@ -1,2 +1,5 @@
+export { sqlAuditLog } from './audit-log';
+export { sqlHandoffRepository } from './handoff-repository';
+export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlIntakeDuplicates } from './intake-duplicates';
 export { sqlSpendLedger } from './spend-ledger';
