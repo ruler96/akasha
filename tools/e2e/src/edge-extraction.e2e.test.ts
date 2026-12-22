@@ -1,0 +1,133 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AgentRole, ConnectionBoxMode, Domain, EdgeJobState, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { DIRECTORY_PREFIX } from './constants';
+import { createInvite } from './invite';
+import { contentOfCall } from './mcp-client';
+import { connect, type Connection } from './oauth';
+import { startOpenRouterStub, type OpenRouterStub } from './openrouter-stub';
+import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+
+const FAKE_OPENROUTER_KEY = 'e2e-openrouter-key';
+const EXTRACTION_TIMEOUT_MILLISECONDS = 120 * 1000;
+const EXTRACTION_POLL_INTERVAL_MILLISECONDS = 2 * 1000;
+const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+const COLLEAGUES_TEXT = 'Marta trabalha com João na empresa Atlas desde 2024, e os dois coordenam a equipe de produto da casa.';
+const OTHER_TEXT = 'Rafael é cliente da padaria do bairro há anos e compra pão todas as manhãs na mesma esquina.';
+const COLLEAGUES_EDGE = {
+  from: 'Marta',
+  relation: RelationKind.WorksWith,
+  label: RelationKind.WorksWith,
+  to: 'João',
+  evidence: 'Marta trabalha com João',
+};
+const OTHER_EDGE = {
+  from: 'Rafael',
+  relation: RelationKind.ClientOf,
+  label: RelationKind.ClientOf,
+  to: 'padaria do bairro',
+  evidence: 'Rafael é cliente da padaria do bairro',
+};
+
+type Remembered = { sourceId: string; alreadyRegistered: boolean };
+type BriefOutcome = { pending: { proposedRelationships: number } };
+type ExtractionOutcome = { edgeExtraction: { countByState: Record<EdgeJobState, number>; spendTodayUsd: number } };
+type BacklogOutcome = { enqueued: number; alreadyQueued: number; ineligible: number };
+
+let directory: string;
+let server: RunningServer;
+let stub: OpenRouterStub;
+let browser: SignedInBrowser;
+let owner: Connection;
+
+async function rememberOf({ text }: { text: string }): Promise<Remembered> {
+  return contentOfCall<Remembered>({
+    token: owner.accessToken,
+    name: Tool.Remember,
+    args: {
+      sourceType: MediaType.Note,
+      title: 'Nota de carreira',
+      model: 'e2e',
+      text,
+      box: CAREER.slug,
+      domain: CAREER.domain,
+      sensitivity: CAREER.sensitivity,
+    },
+  });
+}
+
+async function proposedRelationshipsOf(): Promise<number> {
+  const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {} });
+  return brief.pending.proposedRelationships;
+}
+
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  migrateDatabase({ directory });
+  stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE] });
+  server = await startServer({
+    directory,
+    variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_EDGE_URL: stub.url },
+    ai: AiMode.Local,
+  });
+  browser = await openBrowser();
+  await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e edge owner' }) });
+  owner = await connect({ page: browser.page, role: AgentRole.Owner });
+  await contentOfCall({ token: owner.accessToken, name: Tool.SetConnectionBoxes, args: { mode: ConnectionBoxMode.All } });
+  await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: CAREER });
+}, 300_000);
+
+afterAll(async () => {
+  await browser?.browser.close();
+  await server?.stop();
+  await stub?.stop();
+  await rm(directory, { recursive: true, force: true });
+});
+
+describe('edge extraction with a stubbed OpenRouter', () => {
+  it('extracts a remembered text once in the background and proposes the grounded relationship', async () => {
+    const remembered = await rememberOf({ text: COLLEAGUES_TEXT });
+    expect(remembered.alreadyRegistered).toBe(false);
+    await vi.waitFor(
+      async () => {
+        expect(await proposedRelationshipsOf()).toBe(1);
+      },
+      { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+    );
+    expect(stub.requests).toHaveLength(1);
+    expect(stub.requests[0]?.authorization).toBe(`Bearer ${FAKE_OPENROUTER_KEY}`);
+    expect(stub.requests[0]?.body).toContain('Marta trabalha com João');
+    const extraction = await contentOfCall<ExtractionOutcome>({
+      token: owner.accessToken,
+      name: Tool.ExtractionStatus,
+      args: { offset: 0 },
+    });
+    expect(extraction.edgeExtraction.countByState[EdgeJobState.Done]).toBe(1);
+    expect(extraction.edgeExtraction.spendTodayUsd).toBeGreaterThan(0);
+  });
+
+  it('never extracts the same text twice: a second remember and the backlog queue nothing', async () => {
+    const again = await rememberOf({ text: COLLEAGUES_TEXT });
+    expect(again.alreadyRegistered).toBe(true);
+    const backlog = await contentOfCall<BacklogOutcome>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: {} });
+    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0 });
+    expect(await proposedRelationshipsOf()).toBe(1);
+    expect(stub.requests).toHaveLength(1);
+  });
+
+  it('extracts a different text once more', async () => {
+    stub.answer({ edges: [OTHER_EDGE] });
+    const remembered = await rememberOf({ text: OTHER_TEXT });
+    expect(remembered.alreadyRegistered).toBe(false);
+    await vi.waitFor(
+      async () => {
+        expect(await proposedRelationshipsOf()).toBe(2);
+      },
+      { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+    );
+    expect(stub.requests).toHaveLength(2);
+  });
+});
