@@ -3,6 +3,7 @@ import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
 import {
+  ExternalProcessor,
   REGISTERED_ADAPTER_FILES,
   REGISTERED_PROCESSOR_HOSTS,
   SIGN_IN_REDIRECT_HOSTS,
@@ -17,6 +18,7 @@ export enum Rule {
   Host = 'host',
   Processor = 'processor',
   Dependency = 'dependency',
+  VendorName = 'vendor-name',
 }
 
 enum UrlProtocol {
@@ -386,6 +388,40 @@ const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   server: 'apps/server',
 };
 
+function normalizedNameOf({ text }: { text: string }): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const VENDOR_NAMES: string[] = Object.values(ExternalProcessor).map((processorName) => normalizedNameOf({ text: processorName }));
+
+const VENDOR_HOSTS: string[] = REGISTERED_PROCESSOR_HOSTS.map((host) => host.toLowerCase());
+
+function namesVendorOf({ text }: { text: string }): boolean {
+  const normalized = normalizedNameOf({ text });
+  return VENDOR_NAMES.some((name) => normalized.includes(name));
+}
+
+function hostsVendorOf({ text }: { text: string }): boolean {
+  const lowered = text.toLowerCase();
+  return VENDOR_HOSTS.some((host) => (host.includes('.') ? lowered.includes(host) : lowered === host));
+}
+
+function vendorTokenOf({ node }: { node: ts.Node }): string | null {
+  if (ts.isIdentifier(node)) return namesVendorOf({ text: node.text }) ? node.text : null;
+  if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node)) return null;
+  return namesVendorOf({ text: node.text }) || hostsVendorOf({ text: node.text }) ? node.text : null;
+}
+
+export function vendorNameViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!file.startsWith(`${CORE_DIRECTORY}/src/`) || TEST_PATTERN.test(file)) return [];
+  return descendantsOf({ node: sourceOf({ file, text }) })
+    .flatMap((node) => {
+      const token = vendorTokenOf({ node });
+      return token === null ? [] : [token];
+    })
+    .map((detail) => ({ file, rule: Rule.VendorName, detail }));
+}
+
 function wranglerConfigsOf({ root }: { root: string }): string[] {
   const directory = join(root, 'apps');
   return readdirSync(directory, { recursive: true, encoding: 'utf8' })
@@ -443,6 +479,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...networkViolationsOf({ file, text }),
       ...hostViolationsOf({ file, text }),
       ...processorImportViolationsOf({ file, text }),
+      ...vendorNameViolationsOf({ file, text }),
       ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ];
