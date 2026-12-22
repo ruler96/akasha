@@ -14,7 +14,6 @@ import {
   VERIFY_SOURCES_MAX_COUNT,
   VERIFY_SOURCES_RATE_LIMIT,
   VERIFY_SOURCES_RATE_WINDOW_MS,
-  systemClock,
   type Clock,
   type SqlDatabase,
   type UnverifiedSource,
@@ -49,11 +48,11 @@ type SourceVerdict = { isVerified: boolean; isInjection: boolean };
 const SOURCE_VERIFIED_DETAIL = 'verified by Jev after storage';
 
 export async function verificationRetryAfterSeconds({
-  clock = systemClock,
+  clock,
   database,
   batchSize,
 }: {
-  clock?: Clock;
+  clock: Clock;
   database: SqlDatabase;
   batchSize: number;
 }): Promise<number | null> {
@@ -104,7 +103,8 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
     if (boxSlug !== undefined && (await findVisibleBox({ context, slug: boxSlug })) === null) {
       return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
     }
-    const retryAfterSeconds = dryRun === true ? null : await verificationRetryAfterSeconds({ database, batchSize: maxSources });
+    const retryAfterSeconds =
+      dryRun === true ? null : await verificationRetryAfterSeconds({ clock: context.clock, database, batchSize: maxSources });
     if (retryAfterSeconds !== null) return errorResult({ message: verificationRateLimitMessage({ retryAfterSeconds }) });
     const sources = await database.all<UnverifiedSource>(
       unverifiedSourcesStatement({

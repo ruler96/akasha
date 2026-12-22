@@ -1,3 +1,4 @@
+import { AuthenticationExpiredError } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -19,7 +20,6 @@ import { EXPORT_STATE_FILE } from './constants';
 import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
 import { SERVER_URL, TOKEN } from './fake-server';
 import { ImportSourceKind, statePathOf } from './import-command';
-import { AuthenticationExpiredError } from './protocol-client';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
 import { SILENT_PROGRESS } from './progress';
 

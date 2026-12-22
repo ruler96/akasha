@@ -36,8 +36,13 @@ describe('invite command arguments', () => {
       label: 'Mom',
       ownerId: OWNER_ID,
       isRemote: true,
+      persistTo: null,
     });
-    expect(parseInviteArguments({ args: ['--label', 'Dad'] })).toEqual({ label: 'Dad', ownerId: null, isRemote: false });
+    expect(parseInviteArguments({ args: ['--label', 'Dad'] })).toEqual({ label: 'Dad', ownerId: null, isRemote: false, persistTo: null });
+  });
+
+  it('reads the persistence directory of the local database when given', () => {
+    expect(parseInviteArguments({ args: ['--label', 'Dad', '--persist-to', '/scratch/state'] }).persistTo).toBe('/scratch/state');
   });
 
   it('refuses a missing or empty label, an unknown flag, a bad owner id and a long or control-character label', () => {

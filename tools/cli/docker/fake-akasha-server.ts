@@ -7,8 +7,7 @@ import { createFakeImportServer } from '../src/fake-import-server';
 import { createFakeMoveServer } from '../src/fake-move-server';
 import { createFakeServer, FAKE_RECORDS } from '../src/fake-server';
 import { createFakeVerifyServer } from '../src/fake-verify-server';
-import type { ExportedRecord } from '../src/records';
-import type { Fetcher } from '../src/protocol-client';
+import type { ExportedRecord, Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { processEnvironment } from '../src/node-adapters';
 

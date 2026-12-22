@@ -1,8 +1,8 @@
+import { callTool, type Fetcher } from '@akasha/client';
 import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, Tool } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, MOVE_PHASE, MOVE_USAGE } from './constants';
-import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import type { Session } from './session';

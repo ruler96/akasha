@@ -1,4 +1,12 @@
 import {
+  TAG_LINE_END,
+  UNTRUSTED_CLOSING_TAG,
+  UNTRUSTED_NOTICE,
+  UNTRUSTED_OPENING_TAG,
+  type Fetcher,
+  type ExportedRecord,
+} from '@akasha/client';
+import {
   CommitmentStatus,
   Domain,
   EntityKind,
@@ -9,9 +17,6 @@ import {
   Sensitivity,
   Tool,
 } from '@akasha/core';
-import { TAG_LINE_END, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from './auth-constants';
-import type { Fetcher } from './protocol-client';
-import type { ExportedRecord } from './records';
 
 export const TOKEN = 'test-token';
 export const SERVER_URL = 'https://akasha.example/mcp';

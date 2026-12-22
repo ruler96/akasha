@@ -1,6 +1,5 @@
-import { systemClock } from '@akasha/core';
-import { MILLISECONDS_PER_SECOND } from './auth-constants';
 import {
+  MILLISECONDS_PER_SECOND,
   HTTP_SERVER_ERROR,
   HTTP_TOO_MANY_REQUESTS,
   HttpMethod,
@@ -10,8 +9,8 @@ import {
   RETRY_AFTER_HEADER,
   SERVER_ERROR_MAX_RETRIES,
 } from './constants';
-import type { Fetcher, TimedRequestInit } from './protocol-client';
-import { pauseFor } from './node-adapters';
+import { type Fetcher, type TimedRequestInit } from './protocol-client';
+import { defaultPause } from './timer-adapter';
 import { requestSignal } from './request-signal';
 
 export type Pause = (wait: { milliseconds: number }) => Promise<void>;
@@ -56,7 +55,7 @@ function isRetriable({ response, init, retries }: { response: Response; init: Ti
   return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR && retries < SERVER_ERROR_MAX_RETRIES;
 }
 
-export function withRateLimitRetry({ fetcher, pause = pauseFor, jitter = Math.random, clock = systemClock.now }: RetryOptions): Fetcher {
+export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Math.random, clock = Date.now }: RetryOptions): Fetcher {
   let sharedPause: Promise<unknown> = Promise.resolve();
   async function attempt({
     input,

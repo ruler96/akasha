@@ -67,6 +67,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@akasha/client':
+        specifier: workspace:*
+        version: link:../../libs/client
       '@akasha/free-port':
         specifier: workspace:*
         version: link:../../libs/free-port
@@ -94,6 +97,22 @@ importers:
       wrangler:
         specifier: 4.175.0
         version: 4.175.0(@types/node@24.19.2)(vitest@5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+
+  libs/client:
+    dependencies:
+      '@akasha/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   libs/core:
     dependencies:
@@ -173,6 +192,9 @@ importers:
 
   tools/cli:
     dependencies:
+      '@akasha/client':
+        specifier: workspace:*
+        version: link:../../libs/client
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
@@ -198,9 +220,6 @@ importers:
 
   tools/docs-check:
     dependencies:
-      '@akasha/cli':
-        specifier: workspace:*
-        version: link:../cli
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
@@ -242,9 +261,9 @@ importers:
 
   tools/recall-eval:
     dependencies:
-      '@akasha/cli':
+      '@akasha/client':
         specifier: workspace:*
-        version: link:../cli
+        version: link:../../libs/client
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core

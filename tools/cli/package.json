@@ -11,6 +11,7 @@
     "test:docker": "tsx docker/run-matrix.ts"
   },
   "dependencies": {
+    "@akasha/client": "workspace:*",
     "@akasha/core": "workspace:*",
     "@akasha/media-preparer": "workspace:*",
     "zod": "4.6.7"

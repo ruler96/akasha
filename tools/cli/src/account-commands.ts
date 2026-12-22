@@ -1,10 +1,10 @@
+import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import { processEnvironment } from './node-adapters';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
-import { providerFetcherOf } from './provider-fetch';
 import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';

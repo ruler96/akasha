@@ -32,7 +32,7 @@ function localFlagOf({ ai }: { ai: AiMode }): string[] {
   return ['--local'];
 }
 
-function wranglerEnvironment({ directory }: { directory: string }): NodeJS.ProcessEnv {
+export function wranglerEnvironment({ directory }: { directory: string }): NodeJS.ProcessEnv {
   return { ...process.env, ...SERVER_ENVIRONMENT, WRANGLER_LOG_PATH: join(directory, LOG_DIRECTORY) };
 }
 

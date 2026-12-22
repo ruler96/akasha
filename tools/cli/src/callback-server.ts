@@ -1,6 +1,7 @@
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { CALLBACK_DONE_PAGE, CALLBACK_PATH, HTTP_BAD_REQUEST, HTTP_NOT_FOUND, LOOPBACK_HOST, OAuthParameter } from './auth-constants';
+import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
+import { CALLBACK_DONE_PAGE, CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
 import { startTimer } from './node-adapters';
 
 const HTTP_OK = 200;

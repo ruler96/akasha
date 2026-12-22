@@ -1,6 +1,5 @@
+import { SERVER_DETAIL_MAX_CHARACTERS, assertAnswered, callToolText, type Fetcher } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { SERVER_DETAIL_MAX_CHARACTERS } from './constants';
-import { assertAnswered, callToolText, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
 const SERVER_ERROR = 500;

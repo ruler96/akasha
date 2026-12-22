@@ -1,8 +1,8 @@
+import { callToolText, untrustedContentOf, type Fetcher } from '@akasha/client';
 import { Tool } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { WHOAMI_USAGE } from './constants';
-import { callToolText, untrustedContentOf, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
 const statusSchema = z.object({

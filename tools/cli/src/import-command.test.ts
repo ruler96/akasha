@@ -1,3 +1,4 @@
+import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -22,12 +23,9 @@ import {
   type ImportReport,
   importReportLines,
 } from './import-command';
-import { AuthenticationExpiredError } from './protocol-client';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
 import type { BoxDefinition } from './import-boxes';
-import { withRateLimitRetry } from './retry-fetcher';
-import type { ExportedRecord } from './records';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
 

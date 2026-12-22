@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MEDIA_AUDIO_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { CommandOutcomeKind, runCommand } from './command-runner';
+import { GIF_MAX_FRAMES } from './constants';
 import type { CommandOutcome, CommandRunner } from './command-runner';
 import {
   IMAGE_STEPS,
@@ -25,6 +26,7 @@ import {
   VIDEO_STREAM_SELECTOR,
 } from './constants';
 import { magickImageConverter, sipsImageConverter } from './image-converters';
+const MIDDLE_CHANNEL_MIN = 150;
 import { createMediaPreparation, createMediaPreparer, keyframeTimesOf, type MediaPreparer } from './media-preparer';
 import { MediaTool, MediaToolFailedError, MissingToolError } from './media-tool';
 
@@ -66,6 +68,8 @@ const SAMPLE_HEADERS: Record<string, Buffer> = {
   [MediaMime.Heic]: Buffer.from('000000186674797068656963', 'hex'),
   [MediaMime.Tiff]: Buffer.from('49492a00', 'hex'),
   'audio/wav': Buffer.from('RIFF\0\0\0\0WAVE'),
+  'audio/aac': Buffer.from('fff1508000fc', 'hex'),
+  'image/gif': Buffer.from('GIF89a'),
   'video/mp4': Buffer.from('00000018667479706d703432', 'hex'),
   'video/quicktime': Buffer.from('000000146674797071742020', 'hex'),
 };
@@ -331,6 +335,18 @@ describe('the shell media preparer', () => {
     expect(renditions.slice(0, 2).map(({ path }) => basename(path))).toEqual(SPEECH_FILES);
     const speech = invocations.find(({ args }) => args.includes('-vn'));
     expect(speech?.args).toEqual(expect.arrayContaining(['-ac', '1', '-ar', '16000', '-segment_time', String(SPEECH_CHUNK_SECONDS)]));
+  });
+
+  it('cuts an aac recording into speech chunks and cuts no keyframes', async () => {
+    const file = await fileOf({ name: 'note.aac', mime: 'audio/aac' });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Mp3]);
+    expect(renditions.map(({ path }) => basename(path))).toEqual(SPEECH_FILES);
+    expect(invocations.some(({ args }) => args.includes('-frames:v'))).toBe(false);
   });
 
   it('skips the speech chunks of a screen recording without sound, and still takes its keyframes without error', async () => {
@@ -903,6 +919,37 @@ describe('the shell media preparer', () => {
   });
 });
 
+function gifOfColorsIn({ path }: { path: string }): void {
+  execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=red:s=64x64:r=1:d=1',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=lime:s=64x64:r=1:d=1',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=blue:s=64x64:r=1:d=1',
+    '-filter_complex',
+    '[0:v][1:v][2:v]concat=n=3:v=1:a=0',
+    '-r',
+    '1',
+    '-y',
+    path,
+  ]);
+}
+
+async function rgbOf({ path }: { path: string }): Promise<number[]> {
+  const pixel = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', path, '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  return [...pixel];
+}
+
 const hasFfmpeg = ((): boolean => {
   try {
     execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
@@ -913,6 +960,77 @@ const hasFfmpeg = ((): boolean => {
 })();
 
 describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg', () => {
+  it('reads the middle frame of an animated gif, not only its first frame', async () => {
+    const path = join(workspace, 'colors.gif');
+    gifOfColorsIn({ path });
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'image/gif',
+      size: (await stat(path)).size,
+      label: 'colors',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
+    const prepared = await createMediaPreparation({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) })({
+      ...file,
+      directory: await directoryOf(),
+    });
+    expect(prepared.renditions.map(({ mime }) => mime)).toEqual([MediaMime.Jpeg, MediaMime.Jpeg, MediaMime.Jpeg]);
+    expect(prepared.note).toBeNull();
+    const [first, middle, last] = await Promise.all(prepared.renditions.map(({ path: framePath }) => rgbOf({ path: framePath })));
+    expect(first?.[0]).toBeGreaterThan(MIDDLE_CHANNEL_MIN);
+    expect(middle?.[1]).toBeGreaterThan(MIDDLE_CHANNEL_MIN);
+    expect(last?.[2]).toBeGreaterThan(MIDDLE_CHANNEL_MIN);
+  });
+
+  it('reads at most GIF_MAX_FRAMES frames of a long gif and says how many of how many it read', async () => {
+    const path = join(workspace, 'long.gif');
+    execFileSync('ffmpeg', [
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc=duration=3:size=64x64:rate=10',
+      '-y',
+      path,
+    ]);
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'image/gif',
+      size: (await stat(path)).size,
+      label: 'long',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
+    const prepared = await createMediaPreparation({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) })({
+      ...file,
+      directory: await directoryOf(),
+    });
+    expect(prepared.renditions).toHaveLength(GIF_MAX_FRAMES);
+    expect(prepared.note).toBe(`${GIF_MAX_FRAMES} of 30 frames read`);
+  });
+
+  it('keeps one frame when the animated gif repeats the same frame', async () => {
+    const path = join(workspace, 'still.gif');
+    execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=64x64:r=1:d=2', '-y', path]);
+    const file: StoredFile = {
+      inputPath: path,
+      mime: 'image/gif',
+      size: (await stat(path)).size,
+      label: 'still',
+      extractText: false,
+      fromPage: PDF_FIRST_PAGE,
+    };
+    const prepared = await createMediaPreparation({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) })({
+      ...file,
+      directory: await directoryOf(),
+    });
+    expect(prepared.renditions).toHaveLength(1);
+    expect(prepared.note).toBeNull();
+  });
+
   it('cuts a generated video with a sound track into a speech mp3 and keyframes', async () => {
     const path = join(workspace, 'generated.mp4');
     execFileSync('ffmpeg', [

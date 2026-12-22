@@ -3,6 +3,7 @@ import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_FAILURE_LOG, VECTOR_LEG_TIM
 import { withProviderBudget } from './deadline';
 import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
+import type { Clock } from './clock';
 import type { Pause } from './pause';
 import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
 import type { SqlDatabase, SqlStatement } from './sql-database';
@@ -44,6 +45,7 @@ async function vectorLegOf({
   limit,
   cache,
   budgetMilliseconds,
+  clock,
   pause,
 }: {
   database: SqlDatabase;
@@ -53,11 +55,12 @@ async function vectorLegOf({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds: number;
+  clock: Clock;
   pause: Pause;
 }): Promise<VectorLegOutcome> {
   try {
     const sourceIds = await withProviderBudget({
-      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds }),
+      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
       budgetMilliseconds,
       pause,
     });
@@ -87,6 +90,7 @@ export async function hybridSearchSources({
   embedder,
   cache,
   vectorBudgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
+  clock,
   pause,
 }: {
   database: SqlDatabase;
@@ -98,6 +102,7 @@ export async function hybridSearchSources({
   embedder: Embedder;
   cache: SourceVectorCache;
   vectorBudgetMilliseconds?: number;
+  clock: Clock;
   pause: Pause;
 }): Promise<HybridSearchOutcome> {
   const lexicalStarted = performance.now();
@@ -114,6 +119,7 @@ export async function hybridSearchSources({
     limit,
     cache,
     budgetMilliseconds: vectorBudgetMilliseconds,
+    clock,
     pause,
   });
   const fusedIds = reciprocalRankFusion({ rankings: [lexicalIds, vectorOutcome.sourceIds], constant: RECIPROCAL_RANK_FUSION_CONSTANT })

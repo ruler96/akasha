@@ -1,10 +1,9 @@
 import { SELF } from 'cloudflare:test';
+import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
 import { createFakeKeychain } from '../../../tools/cli/src/fake-keychain';
-import { authorizationAddress, exchangeAuthorizationCode, registerClient } from '../../../tools/cli/src/oauth-client';
-import { callToolText, type Fetcher } from '../../../tools/cli/src/protocol-client';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '../../../tools/cli/src/session-lock';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';

@@ -1,8 +1,7 @@
+import { MILLISECONDS_PER_SECOND, withRateLimitRetry } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { MILLISECONDS_PER_SECOND } from './auth-constants';
 import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from './fake-verify-server';
-import { withRateLimitRetry } from './retry-fetcher';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 

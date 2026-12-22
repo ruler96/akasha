@@ -1,3 +1,4 @@
+import { callTool, type Fetcher } from '@akasha/client';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,6 @@ import { MediaLocationKind, describeMediaFile, filePathOf, type MediaFile, type 
 import { renditionsOf, saveState, withAttached, withRenditions, type ImportState, type RenditionRecord } from './import-state';
 import { ATTACH_PHASE, RENDITION_PHASE } from './constants';
 import { uploadFiles } from './media-upload';
-import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 import type { SessionLock } from './session-lock';

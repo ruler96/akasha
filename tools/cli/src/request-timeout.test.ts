@@ -1,8 +1,14 @@
+import {
+  BATCH_REQUEST_TIMEOUT_MILLISECONDS,
+  REQUEST_TIMEOUT_MILLISECONDS,
+  refreshTokens,
+  registerClient,
+  callToolText,
+  type Fetcher,
+} from '@akasha/client';
 import { Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BATCH_REQUEST_TIMEOUT_MILLISECONDS, REQUEST_TIMEOUT_MILLISECONDS, SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
-import { refreshTokens, registerClient } from './oauth-client';
-import { callToolText, type Fetcher } from './protocol-client';
+import { SESSION_LOCK_STALE_MILLISECONDS } from './auth-constants';
 
 const ORIGIN = 'https://akasha.example';
 

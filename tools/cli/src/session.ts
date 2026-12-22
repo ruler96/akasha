@@ -1,20 +1,27 @@
 import {
+  MCP_ROUTE,
+  MILLISECONDS_PER_SECOND,
+  REFRESH_MARGIN_MILLISECONDS,
+  TIMEOUT_ERROR_NAME,
+  EnvironmentVariable,
+  HTTP_UNAUTHORIZED,
+  type IssuedTokens,
+  originOfAddress,
+  refreshTokens,
+  resourceOf,
+  TokenRequestRefusedError,
+  type Fetcher,
+} from '@akasha/client';
+import {
   DEFAULT_URL,
   HTTP_OK,
   KEYCHAIN_SERVICE,
   LOST_RESPONSE_MESSAGE,
-  MCP_ROUTE,
-  MILLISECONDS_PER_SECOND,
   NOT_SIGNED_IN_MESSAGE,
   OPEN_PROGRAM,
-  REFRESH_MARGIN_MILLISECONDS,
   SESSION_ENDED_MESSAGE,
-  TIMEOUT_ERROR_NAME,
 } from './auth-constants';
-import { EnvironmentVariable, HTTP_UNAUTHORIZED } from './constants';
 import type { Keychain, StoredCredentials } from './keychain';
-import { type IssuedTokens, originOfAddress, refreshTokens, resourceOf, TokenRequestRefusedError } from './oauth-client';
-import type { Fetcher } from './protocol-client';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
 import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
 
