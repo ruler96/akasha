@@ -2,77 +2,82 @@
 
 **Spec:** spec.md
 **Tier:** 🔴
-**Seam:** the directory record and passkey registration (where the values are captured), the request context (where they are read), `libs/core` day math and the spend ledger (where time is computed), and the prompt and Jev call sites (where language is used).
-**Assumptions (decided, owner can override):**
+**Seam:** the directory record and passkey registration (where values are captured), the request context (where they are read), `libs/core` day math and the spend ledger (where time is computed), and the prompt, Jev and page call sites (where language is used).
+**Assumptions (decided, owner approved 2026-12-22):**
 
-- The browser is the source of truth; the fallback is `en-US` and `UTC`, recorded as `source: fallback`.
+- The browser is the source of truth; fallback is `en-US` and `UTC`, stored as `source: fallback`; the owner's values are `source: owner_set`.
 - Stored instants stay UTC; day math and display take the user's `timeZone`.
-- The spend cap stays on the UTC day (ADR 0032); only the displayed reset moves.
-- The owner's values are set explicitly by the owner before the reading code is deployed.
-- Protocol text stays English (open question 1 in the spec).
+- Caps are per owner on the owner's local day; the operator ceiling stays on the UTC day (amends ADR 0032 for the owner's cap).
+- Protocol text stays English.
 
-## Sequencing: the owner's values come first
+## PR split (L1 to L7, in dependency order)
 
-The owner has no captured value today. The reading code switches the verification language from the deployment variable to the user's value, so the owner's values must already be stored when that code deploys. The order is:
+| PR | Scope | Depends on |
+| -- | ----- | ---------- |
+| L1 | Docs: spec, plan, test plan, ADR 0038 (this PR) | none |
+| L2 | `libs/core/src/locale.ts` (constants, `LocaleSource`, parsers, `UserLocale`), the `locale` gate rule with red fixtures, AGENTS.md | L1 |
+| L3 | Directory columns and backfill to fallback; capture on the invite acceptance page and passkey sign-in; `set_user_locale` owner tool | L2 |
+| L4 | Day math takes `timeZone`: `dayOf`, `todayIsoDate`, `addDays`, `subtractDays`, overdue window, brief, `open_commitments`; tests that assume UTC get explicit zones | L2 |
+| L5 | Caps per owner on the owner's local day; UTC ledger rows stay readable; operator ceiling unchanged | L4 |
+| L6 | Verification language, prompts (`*.prompt.ts`) and transcription language follow the user; `JEV_LANGUAGE` retired for verdicts | L3, owner values set |
+| L7 | Output text: consent and invite pages, errors and refusals, CLI output, dates in tool results | L3, L4 |
 
-1. Docs (this PR).
-2. The locale module and the gate rule, with red fixtures.
-3. The directory columns and the migration (values start `unset`).
-4. Capture on the invite acceptance page, on the passkey sign-in page for `unset` users, and the `set_user_locale` owner tool.
-5. The owner sets `pt-BR` and `America/Sao_Paulo` with `set_user_locale` on production, explicitly, after step 4 is deployed and before step 6 is deployed. Team-lead does this step; no code does it.
-6. Day math, then caps and display, then language (prompts and Jev), then output strings.
+## Sequencing: the owner's values come before L6
 
-Steps 2 to 4 change no behavior for an existing user, because nothing reads the new values yet.
+The owner has no value stored as `owner_set` until the owner sets one. L6 switches the verification language from `JEV_LANGUAGE` to the user's value, so the owner's values must be set first:
+
+1. L1 (this docs PR) merges after owner review.
+2. L2, then L3 deploy. Existing rows are backfilled with fallback values. Nothing reads the new values yet, so nothing changes for anyone.
+3. The owner runs `set_user_locale` for `pt-BR` and `America/Sao_Paulo` on production, explicitly. Team-lead does this step; no code does it.
+4. L4, L5 and L7 deploy. L6 merges only after step 3.
+
+Until L6, `JEV_LANGUAGE` stays as it is.
 
 ## File map
 
 | Group | Paths owned | Developer sub-agent |
 | ----- | ----------- | ------------------- |
-| G1 | `libs/core/src/locale.ts`, `libs/core/src/locale.test.ts`, `tools/architecture/src/rules.ts`, `tools/architecture/test/architecture.test.ts`, `AGENTS.md` | `developer-1` |
-| G2 | `apps/server/migrations/*locale*`, `apps/server/src/directory.ts`, `apps/server/src/authorization.ts`, `apps/server/src/token-props.ts` | `developer-2` |
-| G3 | the acceptance page and passkey registration under `apps/server/src`, `apps/server/src/owner-tools*.ts` (`set_user_locale`) | `developer-3` |
-| G4 | `libs/core/src/graph-queries.ts`, `libs/core/src/text.ts` (day functions), `apps/server/src/time.ts`, `apps/server/src/harness-tools.ts`, `apps/server/src/read-tools.ts` | `developer-4` |
-| G5 | `libs/core/src/spend-ledger.ts`, `apps/server/src/media-extraction-runner.ts` (display only) | `developer-5` |
-| G6 | `libs/jev-client/src/jev-texts.ts`, `apps/server/src/constants.ts` (prompts moved to `*.prompt.ts`), `libs/edge-extractor-openrouter/src/edge-prompt.ts` | `developer-6` |
-| G7 | output strings: `apps/server/src/authorization.ts` consent page, `apps/server/src/responses.ts`, refusal and error messages | `developer-7` |
+| L2 | `libs/core/src/locale.ts`, `libs/core/src/locale.test.ts`, `tools/architecture/src/rules.ts`, `tools/architecture/test/architecture.test.ts`, `AGENTS.md` | `developer-1` |
+| L3 | `apps/server/migrations/*locale*`, `apps/server/src/directory.ts`, `apps/server/src/authorization.ts`, `apps/server/src/token-props.ts`, the acceptance and sign-in pages, `set_user_locale` in `apps/server/src/owner-tools*.ts` | `developer-2` |
+| L4 | `libs/core/src/text.ts` (day functions), `libs/core/src/graph-queries.ts`, `apps/server/src/time.ts`, `apps/server/src/harness-tools.ts`, `apps/server/src/read-tools.ts` | `developer-3` |
+| L5 | `libs/core/src/spend-ledger.ts`, `libs/core/src/media-extraction.ts`, `apps/server/src/media-extraction-runner.ts` | `developer-4` |
+| L6 | `libs/jev-client/src/jev-texts.ts`, `apps/server/src/constants.ts` (prompts moved to `*.prompt.ts`), `libs/edge-extractor-openrouter/src/edge-prompt.ts`, `apps/server/src/jev-language.ts` | `developer-5` |
+| L7 | consent page `apps/server/src/authorization.ts`, `apps/server/src/responses.ts`, refusal and error messages, CLI output under `tools/cli` | `developer-6` |
 
 ## Steps
 
 Author this list with every box empty. A sub-agent ticks its own line. A wrong step is struck through with the reason, not deleted.
 
-### G1 (locale module and gate)
+### L2 (locale module and gate)
 
-- [ ] **Step 1:** red fixtures: the parser returns `source: fallback` for an empty and an invalid tag; the gate flags `'UTC'` and `toLocaleString()` outside the locale module. Then the module and the rule.
+- [ ] **Step 1:** red fixtures: `parseBrowserLocale('')` returns `{ locale: 'en-US', source: 'fallback' }`; the gate flags `'UTC'` and `toLocaleString()` outside the locale module. Then the module and the rule.
 
-### G2 (storage)
+### L3 (storage and capture)
 
-- [ ] **Step 2:** red test: a new owner has `unset` sources and no values; migration adds the four columns without a default value. Then the migration and the directory mapping.
+- [ ] **Step 2:** red test: the migration backfills every existing row with fallback values and `source: fallback`, and writes no other default. Then the migration and the directory mapping.
+- [ ] **Step 3:** red request test: the acceptance candidates are stored with `source: browser`; invalid candidates are stored as `fallback`; a value with `source: owner_set` is not overwritten at sign-in. Then the registration and sign-in changes.
+- [ ] **Step 4:** red test: `set_user_locale` changes only the caller's values and stores `owner_set`. Then the tool.
 
-### G3 (capture)
-
-- [ ] **Step 3:** red request test: the acceptance page's candidates are stored with `source: browser`; an invalid candidate is stored as `fallback`. Then the registration change.
-- [ ] **Step 4:** red test: the sign-in page asks an `unset` user and stores the confirmed values; `set_user_locale` changes only the caller's values. Then the page and the tool.
-
-### G4 (day math)
+### L4 (day math)
 
 - [ ] **Step 5:** red unit tests: `dayOf(instant, timeZone)` for 23:30 UTC on the 31st is the 31st in `America/Sao_Paulo` and the 1st in `Asia/Tokyo`. Then the signature change for every caller.
 
-### G5 (caps)
+### L5 (caps)
 
-- [ ] **Step 6:** red test: the cap still counts the UTC day; the reset shown to a `Europe/Lisbon` user is the next local midnight. Then the display change.
+- [ ] **Step 6:** red test: an owner's spend at 23:30 UTC on the 31st with `Europe/Lisbon` counts on the owner's local day; the operator ceiling still counts the UTC day; an old UTC-keyed row is still read. Then the change.
 
-### G6 (language)
+### L6 (language)
 
-- [ ] **Step 7:** red test: a user with `en-US` gets the English Jev texts; a language with no text gets `en-US` and `reason: no-text-for-locale`. Then the selection and the `*.prompt.ts` moves.
+- [ ] **Step 7:** red test: an owner with `en-US` gets the English Jev texts; a language with no text gets `en-US` and `reason: no-text-for-locale`. Then the selection and the `*.prompt.ts` moves.
 
-### G7 (output)
+### L7 (output)
 
-- [ ] **Step 8:** red test: the consent page and the refusal messages render in the user's language where a translation exists, and in English with a recorded reason where it does not. Then the change.
+- [ ] **Step 8:** red test: the consent page and a refusal render in the user's language where a translation exists, and in English with a recorded reason where it does not; a protocol string is unchanged. Then the change.
 
 ## Failure modes
 
-- Reading code deployed before the owner's values are set: the owner's verification language flips. Prevented by the sequencing above.
-- A migration that writes a default value instead of `unset`: a silent default. Prevented by the red test in step 2.
+- L6 merged before the owner's values are set: the owner's verification language flips. Prevented by the sequencing above.
+- A migration that writes a default value other than fallback: a silent default. Prevented by the red test in step 2.
 - A day function that still defaults to UTC: a silent UTC. Prevented by the gate and the required parameter.
-- Caps reset in the wrong zone: a user can spend twice in one UTC day. Prevented by keeping the cap on the UTC day (ADR 0038).
+- Caps reset in the wrong zone: an owner can spend twice in one day, or the operator ceiling drifts. Prevented by keeping the operator ceiling on UTC and the owner cap on the owner's day, with the red test in step 6.
 - Tests that assume UTC pass for the wrong reason. Prevented by running the day tests in `America/Sao_Paulo` and `Asia/Tokyo` explicitly.
