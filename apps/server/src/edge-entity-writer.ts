@@ -14,25 +14,22 @@ import {
   EntityDecisionKind,
   resolveEntityDecisionOf,
   type Clock,
-  type Domain,
   type Embedder,
   type EntityCandidate,
   type EntityReference,
   type GrantScope,
   type ProposedEdge,
-  type Sensitivity,
   type SqlDatabase,
   type SqlStatement,
+  type EdgeSourcePlacement,
 } from '@akasha/core';
+import { sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
 import type { EdgeWriter } from './edge-extraction-runner';
-import { edgeSourcePlacementStatement } from './edge-job-statements';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
 const EMBEDDING_FAILED_MESSAGE = 'the embedder failed while comparing entity names';
 const SOURCE_PLACEMENT_MISSING_MESSAGE = 'the source of the edges is not in the brain';
-
-type SourcePlacement = { domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 type EndpointResolution = {
   reference: EntityReference;
@@ -102,7 +99,7 @@ async function resolveEndpoint({
   database: SqlDatabase;
   embedder: Embedder;
   name: string;
-  placement: SourcePlacement;
+  placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
   at: string;
@@ -166,7 +163,7 @@ async function writeEdge({
   database: SqlDatabase;
   embedder: Embedder;
   edge: ProposedEdge;
-  placement: SourcePlacement;
+  placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
   at: string;
@@ -221,7 +218,7 @@ export function edgeWriterOf({
 }): EdgeWriter {
   return {
     write: async ({ sourceId, edges }) => {
-      const placement = await database.first<SourcePlacement>(edgeSourcePlacementStatement({ sourceId }));
+      const placement = await sqlEdgeSourceCatalog({ database }).placementOf({ sourceId });
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
       const at = new Date(clock.now()).toISOString();
       await edges.reduce(
