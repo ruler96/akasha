@@ -2,7 +2,7 @@ import {
   MediaJobStatus,
   MediaPreparationStatus,
   MediaRenderer,
-  retryFailedMediaPreparationsStatement,
+  MEDIA_RETRY_FAILED_MAX_JOBS,
   type InProgressPreparation,
   type LinkableMedia,
   type MediaPreparationRepository,
@@ -12,6 +12,8 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
+
+const FAILED_JOB_KEYS_CAPPED = `SELECT source_id, sha256 FROM media_jobs WHERE status = ? ORDER BY updated_at, source_id, sha256 LIMIT ?`;
 
 const MISSING_COUNT_MESSAGE = 'Media preparation count missing';
 
@@ -114,6 +116,14 @@ function activeMediaPreparationCountStatement(): SqlStatement {
       WHERE EXISTS (SELECT 1 FROM media_jobs j WHERE j.sha256 = p.original_sha256 AND j.status = ?)
         AND (p.status = ? OR (p.status = ? AND p.uploaded_bytes > 0))`,
     params: [MediaJobStatus.Pending, MediaPreparationStatus.Running, MediaPreparationStatus.Pending],
+  };
+}
+
+function retryFailedMediaPreparationsStatement({ at }: { at: string }): SqlStatement {
+  return {
+    sql: `UPDATE media_preparations SET status = ?, attempts = 0, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
+      WHERE status = ? AND original_sha256 IN (SELECT sha256 FROM (${FAILED_JOB_KEYS_CAPPED}))`,
+    params: [MediaPreparationStatus.Pending, at, at, MediaPreparationStatus.Failed, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }
 
