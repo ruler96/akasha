@@ -1,9 +1,9 @@
-import type { GrantScope } from './boxes';
+import type { BoxRecord, GrantScope } from './boxes';
 import { HIDDEN_OWNER_NAME } from './constants';
-import { AgentRole, type Domain, type Sensitivity } from './contract';
-import type { BoxCount, HarnessReadModel, ProposedCounts, RecentFact } from './harness-read-model';
+import type { Domain, Sensitivity } from './contract';
 import { EnrichmentStatus, FactStatus } from './graph-enums';
-import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
+import type { BoxCount, HarnessReadModel, ProposedCounts, RecentFact } from './harness-read-model';
+import { isRowInScope } from './memory-box-visibility';
 
 type MemoryBox = {
   id: number;
@@ -59,7 +59,7 @@ type MemoryEdge = {
 };
 
 export type MemoryHarnessState = {
-  boxes: MemoryBox[];
+  boxes: BoxRecord[];
   sources: MemorySource[];
   queue: MemoryQueueItem[];
   entities: MemoryEntity[];
@@ -67,32 +67,8 @@ export type MemoryHarnessState = {
   edges: MemoryEdge[];
 };
 
-type ScopedRow = { boxId: number; domain: Domain; sensitivity: Sensitivity };
-
 export function emptyMemoryHarnessState(): MemoryHarnessState {
   return { boxes: [], sources: [], queue: [], entities: [], facts: [], edges: [] };
-}
-
-function isBoxVisible({ scope, box }: { scope: GrantScope; box: MemoryBox }): boolean {
-  const isOwner = scope.role === AgentRole.Owner;
-  const hidesRestricted = !isOwner && scope.allowedBoxes === null;
-  const isGranted = scope.allowedBoxes === null || scope.allowedBoxes.includes(box.slug);
-  return (
-    domainsAllowedFor({ role: scope.role }).includes(box.domain) &&
-    sensitivitiesAllowedFor({ role: scope.role }).includes(box.sensitivity) &&
-    isGranted &&
-    !(hidesRestricted && box.restricted) &&
-    !(!isOwner && box.archived)
-  );
-}
-
-function isRowVisible({ scope, state, row }: { scope: GrantScope; state: MemoryHarnessState; row: ScopedRow }): boolean {
-  const isVisibleBox = state.boxes.some((box) => box.id === row.boxId && isBoxVisible({ scope, box }));
-  return (
-    domainsAllowedFor({ role: scope.role }).includes(row.domain) &&
-    sensitivitiesAllowedFor({ role: scope.role }).includes(row.sensitivity) &&
-    isVisibleBox
-  );
 }
 
 function entityOf({ state, entityId }: { state: MemoryHarnessState; entityId: number }): MemoryEntity {
@@ -115,12 +91,14 @@ export function memoryHarnessReadModel({ state }: { state: MemoryHarnessState })
   return {
     recentFacts: async ({ scope, limit }) =>
       state.facts
-        .filter((fact) => fact.status === FactStatus.Accepted && fact.validTo === null && isRowVisible({ scope, state, row: fact }))
+        .filter(
+          (fact) => fact.status === FactStatus.Accepted && fact.validTo === null && isRowInScope({ scope, boxes: state.boxes, row: fact }),
+        )
         .sort((left, right) => right.id - left.id)
         .slice(0, limit)
         .map((fact): RecentFact => {
           const subject = entityOf({ state, entityId: fact.subjectEntityId });
-          const isSubjectVisible = isRowVisible({ scope, state, row: subject });
+          const isSubjectVisible = isRowInScope({ scope, boxes: state.boxes, row: subject });
           return {
             subject: isSubjectVisible ? subject.canonicalName : HIDDEN_OWNER_NAME,
             predicate: fact.predicate,
@@ -130,7 +108,9 @@ export function memoryHarnessReadModel({ state }: { state: MemoryHarnessState })
         }),
     boxCounts: async ({ scope }): Promise<BoxCount[]> =>
       state.boxes
-        .filter((box) => isBoxVisible({ scope, box }))
+        .filter((box) =>
+          isRowInScope({ scope, boxes: state.boxes, row: { boxId: box.id, domain: box.domain, sensitivity: box.sensitivity } }),
+        )
         .map((box) => ({
           slug: box.slug,
           domain: box.domain,
@@ -141,13 +121,16 @@ export function memoryHarnessReadModel({ state }: { state: MemoryHarnessState })
         })),
     pendingEnrichmentCount: async ({ scope }) =>
       state.queue.filter((item) => {
-        if (item.status !== EnrichmentStatus.Pending || !isRowVisible({ scope, state, row: item })) return false;
+        if (item.status !== EnrichmentStatus.Pending || !isRowInScope({ scope, boxes: state.boxes, row: item })) return false;
         const source = sourceOf({ state, sourceId: item.sourceId });
         return source.supersededBy === null && !source.injectionSuspected;
       }).length,
     proposedCounts: async ({ scope }): Promise<ProposedCounts> => ({
-      facts: state.facts.filter((fact) => fact.status === FactStatus.Proposed && isRowVisible({ scope, state, row: fact })).length,
-      relationships: state.edges.filter((edge) => edge.status === FactStatus.Proposed && isRowVisible({ scope, state, row: edge })).length,
+      facts: state.facts.filter((fact) => fact.status === FactStatus.Proposed && isRowInScope({ scope, boxes: state.boxes, row: fact }))
+        .length,
+      relationships: state.edges.filter(
+        (edge) => edge.status === FactStatus.Proposed && isRowInScope({ scope, boxes: state.boxes, row: edge }),
+      ).length,
     }),
   };
 }

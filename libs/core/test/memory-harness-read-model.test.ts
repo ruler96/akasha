@@ -1,13 +1,25 @@
 import { describe } from 'vitest';
+import { DATABASE_FALSE, DATABASE_TRUE } from '../src/constants';
 import { runHarnessReadModelContract, type HarnessSeed } from './contract/harness-read-model-contract';
 import { EnrichmentStatus } from '../src/graph-enums';
 import { emptyMemoryHarnessState, memoryHarnessReadModel, type MemoryHarnessState } from '../src/memory-harness-read-model';
+
+const ARCHIVED_AT = '2026-12-20T09:00:00.000Z';
 
 function memorySeedOf({ state }: { state: MemoryHarnessState }): HarnessSeed {
   return {
     box: async (request) => {
       const id = state.boxes.length + 1;
-      state.boxes.push({ id, ...request });
+      state.boxes.push({
+        id,
+        slug: request.slug,
+        name: request.slug,
+        description: null,
+        domain: request.domain,
+        sensitivity: request.sensitivity,
+        restricted: request.restricted ? DATABASE_TRUE : DATABASE_FALSE,
+        archivedAt: request.archived ? ARCHIVED_AT : null,
+      });
       return id;
     },
     source: async (request) => {
