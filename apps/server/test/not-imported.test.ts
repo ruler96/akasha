@@ -169,6 +169,16 @@ describe('files the automatic folder could not import', () => {
     expect(mentorBrief.notImported).toBe(0);
   });
 
+  it('a reason outside the fixed set is refused', async () => {
+    const token = await ownerTokenOf({ owner: primaryOwner() });
+    const response = await recordNotImported({
+      token,
+      items: [{ ...recordItem({ sha256: 'd'.repeat(MEDIA_SHA256_LENGTH) }), reason: 'banana' }],
+    });
+    expect(JSON.stringify(response)).toContain('reason');
+    expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
+  });
+
   it('only the owner is offered the recording tool', async () => {
     const mentor = (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
     const offered = (await listTools({ token: mentor })).map((tool) => tool.name);

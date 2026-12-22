@@ -10,6 +10,7 @@ import {
   AgentRole,
   Domain,
   ImportOutcome,
+  NotImportedReason,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
   MediaJobStatus,
@@ -62,7 +63,7 @@ const INTAKE_BLANK_REFERENCE = 'e2e-intake-blank';
 const NOT_IMPORTED_FILE_NAME = 'foto-e2e.heic';
 const NOT_IMPORTED_MIME = 'image/heic';
 const NOT_IMPORTED_SIZE = 2048;
-const NOT_IMPORTED_REASON = `not supported yet: ${NOT_IMPORTED_MIME}`;
+const NOT_IMPORTED_REASON = NotImportedReason.NotSupportedYet;
 const NOT_IMPORTED_SHA256 = createHash('sha256').update(NOT_IMPORTED_FILE_NAME).digest('hex');
 const MANIFEST_FILE_NAME = 'manifest.json';
 const STATE_PREFIX = 'akasha-e2e-';
@@ -798,6 +799,7 @@ async function main(): Promise<void> {
             size: NOT_IMPORTED_SIZE,
             sha256: NOT_IMPORTED_SHA256,
             reason: NOT_IMPORTED_REASON,
+            detail: NOT_IMPORTED_MIME,
           },
         ],
       },

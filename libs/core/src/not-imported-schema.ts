@@ -1,8 +1,10 @@
 import { sqlList } from './boxes-schema';
 import { Domain, Sensitivity } from './contract';
+import { NotImportedReason } from './not-imported-reason';
 
 const DOMAIN_VALUES = sqlList({ values: Object.values(Domain) });
 const SENSITIVITY_VALUES = sqlList({ values: Object.values(Sensitivity) });
+const REASON_VALUES = sqlList({ values: Object.values(NotImportedReason) });
 
 export const NOT_IMPORTED_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS not_imported (
   id INTEGER PRIMARY KEY,
@@ -13,7 +15,8 @@ export const NOT_IMPORTED_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS not_imported 
   name TEXT NOT NULL,
   mime TEXT NOT NULL,
   size INTEGER NOT NULL,
-  reason TEXT NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN (${REASON_VALUES})),
+  detail TEXT,
   recorded_at TEXT NOT NULL,
   UNIQUE (box_id, sha256),
   FOREIGN KEY (box_id, domain, sensitivity) REFERENCES boxes (id, domain, sensitivity)

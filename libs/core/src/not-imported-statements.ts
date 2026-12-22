@@ -9,6 +9,7 @@ export type NotImportedRow = {
   mime: string;
   size: number;
   reason: string;
+  detail: string | null;
   sha256: string;
   recordedAt: string;
 };
@@ -22,6 +23,7 @@ export function recordNotImportedStatement({
   mime,
   size,
   reason,
+  detail,
   at,
 }: {
   boxId: number;
@@ -32,14 +34,15 @@ export function recordNotImportedStatement({
   mime: string;
   size: number;
   reason: string;
+  detail: string | null;
   at: string;
 }): SqlStatement {
   return {
-    sql: `INSERT INTO not_imported (box_id, domain, sensitivity, sha256, name, mime, size, reason, recorded_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    sql: `INSERT INTO not_imported (box_id, domain, sensitivity, sha256, name, mime, size, reason, detail, recorded_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (box_id, sha256) DO UPDATE SET name = excluded.name, mime = excluded.mime, size = excluded.size,
-        reason = excluded.reason, recorded_at = excluded.recorded_at`,
-    params: [boxId, domain, sensitivity, sha256, name, mime, size, reason, at],
+        reason = excluded.reason, detail = excluded.detail, recorded_at = excluded.recorded_at`,
+    params: [boxId, domain, sensitivity, sha256, name, mime, size, reason, detail, at],
   };
 }
 
@@ -64,7 +67,7 @@ export function notImportedPageStatement({
 }): SqlStatement {
   const where = liveVisibleWhere({ scope, since });
   return {
-    sql: `SELECT b.slug AS box, n.name AS name, n.mime AS mime, n.size AS size, n.reason AS reason, n.sha256 AS sha256, n.recorded_at AS recordedAt
+    sql: `SELECT b.slug AS box, n.name AS name, n.mime AS mime, n.size AS size, n.reason AS reason, n.detail AS detail, n.sha256 AS sha256, n.recorded_at AS recordedAt
       FROM not_imported n JOIN boxes b ON b.id = n.box_id
       WHERE ${where.sql} ORDER BY n.id DESC LIMIT ? OFFSET ?`,
     params: [...where.params, limit, offset],

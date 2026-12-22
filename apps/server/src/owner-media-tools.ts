@@ -51,6 +51,7 @@ import {
   boxSlugSchema,
   notImportedCountStatement,
   notImportedPageStatement,
+  NotImportedReason,
   type NotImportedRow,
   purgeExpiredNotImportedStatement,
   NOT_IMPORTED_LIST_LIMIT,
@@ -99,7 +100,8 @@ const notImportedItemSchema = z.object({
   mime: z.string().min(1).max(NOT_IMPORTED_TEXT_MAX_LENGTH),
   size: z.number().int().min(0),
   sha256: mediaSha256Schema,
-  reason: z.string().min(1).max(NOT_IMPORTED_TEXT_MAX_LENGTH),
+  reason: z.enum(NotImportedReason),
+  detail: z.string().min(1).max(NOT_IMPORTED_TEXT_MAX_LENGTH).nullable(),
 });
 
 const attachmentSchema = z.object({
@@ -271,6 +273,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
             mime: item.mime,
             size: item.size,
             reason: item.reason,
+            detail: item.detail,
             at,
           }),
           auditStatement({
