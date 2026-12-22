@@ -635,3 +635,55 @@ describe('prompt file rule', () => {
     expect(violations).toEqual([]);
   });
 });
+
+describe('prompt file rule, bypass forms', () => {
+  it('flags a system message whose role is written with as const', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ role: 'system' as const, content: instruction }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a system message whose role key is quoted', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ 'role': 'system', content: instruction }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt file that re-exports from a module that is not constants or types', () => {
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export * from './persona';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt file with a default export', () => {
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export default 'text';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt file that loads a module dynamically', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "export function load() { return import('./persona'); }",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported prompt whose template calls a function', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: 'export const stamp = `${Date.now()}`;',
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file importing a module whose name ends in constants', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.prompt.ts',
+      text: "import { LIMIT } from './harness-constants';\nexport const text = `${LIMIT}`;",
+    });
+    expect(violations).toEqual([]);
+  });
+});
