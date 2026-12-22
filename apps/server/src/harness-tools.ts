@@ -78,7 +78,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const today = todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone })
+      const today = todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone });
       const commitmentRows = await database.all<Commitment>(
         roleOpenCommitmentsStatement({
           scope,
