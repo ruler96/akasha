@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY } from './auth-constants';
@@ -140,8 +141,9 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
   if (parsed.action === WatchAction.Install) {
-    const scriptPath = process.argv[1];
-    if (scriptPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
+    const invokedPath = process.argv[1];
+    if (invokedPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
+    const scriptPath = realpathSync(invokedPath);
     const userId = process.getuid?.();
     if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
     const outcome = await installLaunchAgentOf({
