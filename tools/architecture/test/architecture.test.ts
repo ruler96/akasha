@@ -137,12 +137,14 @@ describe('forbidden API rule', () => {
     expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const at = Date.now();' }).length).toBe(1);
   });
 
-  it.each(['tools/cli/src/planted.ts', 'apps/media-container/src/planted.ts', 'apps/future-app/src/planted.ts'])(
-    'flags a forbidden call in a plain file under %s',
-    (file) => {
-      expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
-    },
-  );
+  it.each([
+    'tools/cli/src/planted.ts',
+    'tools/docs-check/src/planted.ts',
+    'apps/media-container/src/planted.ts',
+    'apps/future-app/src/planted.ts',
+  ])('flags a forbidden call in a plain file under %s', (file) => {
+    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+  });
 
   it('allows the same calls in a node adapters file', () => {
     expect(
