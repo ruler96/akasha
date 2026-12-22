@@ -20,6 +20,7 @@ export enum Rule {
   AdapterFile = 'adapter-file',
   Dependency = 'dependency',
   VendorName = 'vendor-name',
+  RootContent = 'root-content',
 }
 
 enum UrlProtocol {
@@ -511,6 +512,39 @@ function runtimeManifestsOf({ root }: { root: string }): string[] {
   return RUNTIME_PACKAGE_DIRECTORIES.map((directory) => `${directory}/package.json`).filter((file) => existsSync(join(root, file)));
 }
 
+const ROOT_CONTENT_DETAIL = 'exports domain logic from a composition root; roots hold only wiring';
+const ROOT_WIRING_BASE_PATTERN = /BrainStore|DurableObject/;
+const ENVIRONMENT_PARAMETER_PATTERN = /\benv\b/;
+
+function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDeclaration; sourceFile: ts.SourceFile }): boolean {
+  const heritage = declaration.heritageClauses;
+  if (heritage === undefined) return false;
+  return heritage.some((clause) => ROOT_WIRING_BASE_PATTERN.test(clause.getText(sourceFile)));
+}
+
+function isWiringFunction({ declaration, sourceFile }: { declaration: ts.FunctionDeclaration; sourceFile: ts.SourceFile }): boolean {
+  return declaration.parameters.some((parameter) => ENVIRONMENT_PARAMETER_PATTERN.test(parameter.getText(sourceFile)));
+}
+
+function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Statement; sourceFile: ts.SourceFile }): boolean {
+  if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return false;
+  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  if (modifiers === undefined) return false;
+  const isExported = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+  if (!isExported) return false;
+  if (ts.isClassDeclaration(statement)) return !isWiringClass({ declaration: statement, sourceFile });
+  if (ts.isFunctionDeclaration(statement)) return !isWiringFunction({ declaration: statement, sourceFile });
+  return ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement);
+}
+
+export function rootContentViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!COMPOSITION_ROOTS.includes(file)) return [];
+  const sourceFile = sourceOf({ file, text });
+  return sourceFile.statements
+    .filter((statement) => isDomainExportStatement({ statement, sourceFile }))
+    .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_CONTENT_DETAIL }));
+}
+
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
@@ -526,6 +560,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...processorImportViolationsOf({ file, text }),
       ...adapterFileViolationsOf({ file, text }),
       ...vendorNameViolationsOf({ file, text }),
+      ...rootContentViolationsOf({ file, text }),
       ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ];

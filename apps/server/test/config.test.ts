@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { publicOriginOf, trustedRedirectUrisOf } from '../src/config';
 import {
   BindingName,
   ConfigKey,
@@ -6,11 +7,9 @@ import {
   isExtensionOriginOf,
   optionalBindingOf,
   presentConfigOf,
-  publicOriginOf,
   requiredBindingOf,
   requiredConfigOf,
-  trustedRedirectUrisOf,
-} from '../src/config';
+} from '../src/configuration';
 
 describe('requiredConfigOf', () => {
   it('returns a configured value', () => {

@@ -13,7 +13,7 @@ import {
 } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
-import { ConfigurationError } from '../src/config';
+import { ConfigurationError } from '../src/configuration';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier-adapter';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
