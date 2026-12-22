@@ -91,6 +91,7 @@ Every request carries an OAuth token that lasts 15 minutes and names one person 
 - **TypeSafe** (api.typesafe.ai): receives the first 90,000 characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection; only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, on `verify_sources`, and on the text extracted from media when verification was asked for that source.
 - **Cloudflare Workers AI** (your Cloudflare account, through its AI binding): receives document, image and audio bytes to read, and the text of every source chunk and every search query to embed; when a document, image or audio file is read, when a source chunk is embedded, and on every search.
 - **Cloudflare Containers** (your Cloudflare account, through the media container binding): receives the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions; only for media that needs preparation.
+- **Claude (sign-in redirect)** (the browser, redirected to the Claude apps (claude.ai and claude.com)): receives the sign-in code of an MCP connection, in the browser redirect; when a Claude app connects to akasha over MCP.
 <!-- /generated:processors -->
 
 - 🔕 **Opt out of TypeSafe by leaving the key unset.** Verification is switched off, nothing is sent to TypeSafe, and every memory carries `verifier_unavailable`. The rules floor still applies.

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
-import { REGISTERED_PROCESSOR_HOSTS } from '../../../libs/core/src/external-processors';
+import { REGISTERED_ADAPTER_FILES, REGISTERED_PROCESSOR_HOSTS } from '../../../libs/core/src/external-processors';
 
 export enum Rule {
   Import = 'import',
@@ -12,6 +12,7 @@ export enum Rule {
   Network = 'network',
   Host = 'host',
   Processor = 'processor',
+  Dependency = 'dependency',
 }
 
 export enum UrlProtocol {
@@ -53,12 +54,20 @@ const RUNTIME_FORBIDDEN_MODULE_PREFIXES = ['node:', 'cloudflare:'];
 const NETWORK_GLOBALS = ['fetch', 'WebSocket', 'XMLHttpRequest', 'EventSource'];
 const NETWORK_METHODS = ['sendBeacon'];
 const NETWORK_MODULES = ['node:http', 'node:https', 'node:net', 'node:tls', 'node:dgram', 'node:http2'];
-const NETWORK_ADAPTER_DIRECTORIES = ['libs/jev-client', 'libs/free-port'];
+const NETWORK_SCOPE_PREFIXES = ['libs/', 'apps/server/src/', 'apps/media-container/src/'];
+const LOOPBACK_ADAPTER_DIRECTORIES = ['libs/free-port/'];
+const DYNAMIC_HOST_DETAIL = 'dynamic host';
+const URL_AUTHORITY_BOUNDARIES = ['/', '?', '#'];
+const RUNTIME_PACKAGE_DIRECTORIES = ['apps/server', 'libs/core', 'libs/client', 'libs/media-preparer', 'apps/media-container'];
+const RUNTIME_BUILTIN_PREFIXES = ['node:', 'cloudflare:'];
+const WORKSPACE_PROTOCOL = 'workspace:';
+const RUNTIME_DEPENDENCIES_PATH = 'tools/architecture/runtime-dependencies.json';
+const PORT_SEPARATOR = ':';
+const PATH_SEPARATOR = '/';
 const HOST_SCOPE_PREFIXES = ['apps/server/src/', 'libs/'];
 const WRANGLER_CONFIG_PATTERN = /^wrangler(\.[\w-]+)?\.toml$/;
 const PROCESSOR_MODULE = '@akasha/jev-client';
 const PROCESSOR_ADAPTER_FILES = ['apps/server/src/typesafe-jev-verifier.ts', 'tools/benchmark/src/run-jev-benchmark.ts'];
-const URL_VARIABLE_SUFFIX = '_URL';
 const PROCESSOR_ADAPTER_DIRECTORIES = ['libs/jev-client/'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
@@ -209,65 +218,138 @@ function networkUseOf({ node }: { node: ts.Node }): string[] {
 }
 
 export function networkViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  const isLibraryScope = file.startsWith(PRODUCT_LIB_PREFIX) && !TEST_PATTERN.test(file);
-  const isAdapter = NETWORK_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(`${directory}/`));
-  if (!isLibraryScope || isAdapter) return [];
+  const isNetworkScope = NETWORK_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
+  if (!isNetworkScope || REGISTERED_ADAPTER_FILES.includes(file)) return [];
+  const isLibrary = file.startsWith(PRODUCT_LIB_PREFIX);
+  const isLoopbackAdapter = LOOPBACK_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => networkUseOf({ node }))
+    .filter((use) => !(NETWORK_MODULES.includes(use) && (!isLibrary || isLoopbackAdapter)))
     .map((detail) => ({ file, rule: Rule.Network, detail }));
 }
 
-function urlOf({ text }: { text: string }): URL | null {
-  if (!URL.canParse(text)) return null;
-  return new URL(text);
+function isRegisteredHost({ host }: { host: string }): boolean {
+  return REGISTERED_PROCESSOR_HOSTS.includes(host);
 }
 
-function isWebUrl({ url }: { url: URL }): boolean {
-  return Object.values<string>(UrlProtocol).includes(url.protocol);
+function isLoopbackHost({ hostname }: { hostname: string }): boolean {
+  return Object.values<string>(LoopbackHost).includes(hostname);
 }
 
-function isLoopbackUrl({ url }: { url: URL }): boolean {
-  return Object.values<string>(LoopbackHost).includes(url.hostname);
+function unregisteredHostOfUrlText({ text }: { text: string }): string[] {
+  if (!URL.canParse(text)) return [];
+  const url = new URL(text);
+  if (!Object.values<string>(UrlProtocol).includes(url.protocol) || isLoopbackHost({ hostname: url.hostname })) return [];
+  return isRegisteredHost({ host: url.host }) ? [] : [url.host];
 }
 
-function unregisteredHostOf({ text }: { text: string }): string[] {
-  const url = urlOf({ text });
-  if (url === null) return [];
-  if (!isWebUrl({ url }) || isLoopbackUrl({ url })) return [];
-  return REGISTERED_PROCESSOR_HOSTS.includes(url.host) ? [] : [url.host];
+function unregisteredHostsOfPrefix({ prefix }: { prefix: string }): string[] {
+  const scheme = Object.values<string>(UrlProtocol)
+    .map((protocol) => `${protocol}//`)
+    .find((candidate) => prefix.startsWith(candidate));
+  if (scheme === undefined) return [];
+  const authority = prefix.slice(scheme.length);
+  const boundaries = URL_AUTHORITY_BOUNDARIES.map((boundary) => authority.indexOf(boundary)).filter((index) => index >= 0);
+  if (boundaries.length === 0) return [DYNAMIC_HOST_DETAIL];
+  const host = authority.slice(0, Math.min(...boundaries));
+  if (host === '') return [DYNAMIC_HOST_DETAIL];
+  if (isLoopbackHost({ hostname: beforeFirst({ text: host, separator: PORT_SEPARATOR }) })) return [];
+  return isRegisteredHost({ host }) ? [] : [host];
 }
 
-function literalTextsOf({ file, text }: { file: string; text: string }): string[] {
-  return descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => {
-    if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node)) return [];
-    return [node.text];
-  });
+function isConcatenation(node: ts.Node): node is ts.BinaryExpression {
+  return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken;
 }
 
-function urlVariablesOf({ value }: { value: unknown }): string[] {
-  if (Array.isArray(value)) return value.flatMap((item: unknown) => urlVariablesOf({ value: item }));
+function isLeftOfConcatenation({ node }: { node: ts.Node }): boolean {
+  return isConcatenation(node.parent) && node.parent.left === node;
+}
+
+function leftmostOf({ node }: { node: ts.Expression }): ts.Expression {
+  return isConcatenation(node) ? leftmostOf({ node: node.left }) : node;
+}
+
+function isStaticString(node: ts.Node): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral {
+  return ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+}
+
+function sourceHostsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isTemplateExpression(node)) return unregisteredHostsOfPrefix({ prefix: node.head.text });
+  if (isConcatenation(node) && !isLeftOfConcatenation({ node })) {
+    const head = leftmostOf({ node });
+    return isStaticString(head) ? unregisteredHostsOfPrefix({ prefix: head.text }) : [];
+  }
+  if (isStaticString(node) && !isLeftOfConcatenation({ node })) return unregisteredHostOfUrlText({ text: node.text });
+  return [];
+}
+
+export function hostViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (isWranglerConfig({ file })) {
+    const parsed = parseToml(text);
+    const ownHosts = ownRouteHostsOf({ value: parsed });
+    return allStringsOf({ value: parsed })
+      .flatMap((value) => value.split(',').map((candidate) => candidate.trim()))
+      .flatMap((candidate) => unregisteredHostOfUrlText({ text: candidate }))
+      .filter((host) => !ownHosts.includes(host))
+      .map((detail) => ({ file, rule: Rule.Host, detail }));
+  }
+  const isHostScope = HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
+  if (!isHostScope) return [];
+  return descendantsOf({ node: sourceOf({ file, text }) })
+    .flatMap((node) => sourceHostsOf({ node }))
+    .map((detail) => ({ file, rule: Rule.Host, detail }));
+}
+
+function allStringsOf({ value }: { value: unknown }): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap((item: unknown) => allStringsOf({ value: item }));
+  if (value !== null && typeof value === 'object') return Object.values(value).flatMap((item: unknown) => allStringsOf({ value: item }));
+  return [];
+}
+
+function ownRouteHostsOf({ value }: { value: unknown }): string[] {
+  if (Array.isArray(value)) return value.flatMap((item: unknown) => ownRouteHostsOf({ value: item }));
   if (value === null || typeof value !== 'object') return [];
-  return Object.entries(value).flatMap(([key, entry]: [string, unknown]) => {
-    if (typeof entry === 'string' && key.endsWith(URL_VARIABLE_SUFFIX)) return [entry];
-    return urlVariablesOf({ value: entry });
-  });
+  const pattern = 'pattern' in value && typeof value.pattern === 'string' ? value.pattern : null;
+  const own = pattern === null ? [] : [beforeFirst({ text: pattern, separator: PATH_SEPARATOR })];
+  return [...own, ...Object.values(value).flatMap((item: unknown) => ownRouteHostsOf({ value: item }))];
 }
 
 function isWranglerConfig({ file }: { file: string }): boolean {
   return WRANGLER_CONFIG_PATTERN.test(basename(file));
 }
 
-export function hostViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (isWranglerConfig({ file })) {
-    return urlVariablesOf({ value: parseToml(text) })
-      .flatMap((value) => unregisteredHostOf({ text: value }))
-      .map((detail) => ({ file, rule: Rule.Host, detail }));
-  }
-  const isHostScope = HOST_SCOPE_PREFIXES.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file);
-  if (!isHostScope) return [];
-  return literalTextsOf({ file, text })
-    .flatMap((value) => unregisteredHostOf({ text: value }))
-    .map((detail) => ({ file, rule: Rule.Host, detail }));
+export function runtimeDependencyViolationsOf({ file, text, allowed }: { file: string; text: string; allowed: string[] }): Violation[] {
+  const isRuntimeSource = RUNTIME_PACKAGE_DIRECTORIES.some((directory) => file.startsWith(`${directory}/src/`)) && !TEST_PATTERN.test(file);
+  if (!isRuntimeSource) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => !specifier.startsWith('.') && !RUNTIME_BUILTIN_PREFIXES.some((prefix) => specifier.startsWith(prefix)))
+    .map((specifier) => packageNameOf({ specifier }))
+    .filter((name) => !isAllowedPackage({ name, allowed }))
+    .map((detail) => ({ file, rule: Rule.Dependency, detail }));
+}
+
+export function manifestViolationsOf({ file, text, allowed }: { file: string; text: string; allowed: string[] }): Violation[] {
+  if (!RUNTIME_PACKAGE_DIRECTORIES.some((directory) => file === `${directory}/package.json`)) return [];
+  const manifest = JSON.parse(text) as { dependencies?: Record<string, string> };
+  if (manifest.dependencies === undefined) return [];
+  return Object.entries(manifest.dependencies)
+    .filter(([name, version]) => !version.startsWith(WORKSPACE_PROTOCOL) && !isAllowedPackage({ name, allowed }))
+    .map(([detail]) => ({ file, rule: Rule.Dependency, detail }));
+}
+
+function beforeFirst({ text, separator }: { text: string; separator: string }): string {
+  const index = text.indexOf(separator);
+  return index === -1 ? text : text.slice(0, index);
+}
+
+function packageNameOf({ specifier }: { specifier: string }): string {
+  const segmentCount = specifier.startsWith('@') ? 2 : 1;
+  return specifier.split('/').slice(0, segmentCount).join('/');
+}
+
+function isAllowedPackage({ name, allowed }: { name: string; allowed: string[] }): boolean {
+  return name.startsWith(WORKSPACE_SCOPE) || allowed.includes(name);
 }
 
 function moduleSpecifiersOf({ file, text }: { file: string; text: string }): string[] {
@@ -333,9 +415,19 @@ function allowKeyOf({ file, rule, detail }: { file: string; rule: Rule; detail: 
   return `${file}|${rule}|${detail}`;
 }
 
+function runtimeAllowListOf({ root }: { root: string }): string[] {
+  const { packages } = JSON.parse(readFileSync(join(root, RUNTIME_DEPENDENCIES_PATH), 'utf8')) as { packages: { name: string }[] };
+  return packages.map(({ name }) => name);
+}
+
+function runtimeManifestsOf({ root }: { root: string }): string[] {
+  return RUNTIME_PACKAGE_DIRECTORIES.map((directory) => `${directory}/package.json`).filter((file) => existsSync(join(root, file)));
+}
+
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
-  const violations = [...sourceFilesOf({ root }), ...wranglerConfigsOf({ root })].flatMap((file) => {
+  const runtimeAllowed = runtimeAllowListOf({ root });
+  const violations = [...sourceFilesOf({ root }), ...wranglerConfigsOf({ root }), ...runtimeManifestsOf({ root })].flatMap((file) => {
     const text = readFileSync(join(root, file), 'utf8');
     return [
       ...importViolationsOf({ file, text, packageDirs }),
@@ -345,6 +437,8 @@ export function checkRepository({ root }: { root: string }): Report {
       ...networkViolationsOf({ file, text }),
       ...hostViolationsOf({ file, text }),
       ...processorImportViolationsOf({ file, text }),
+      ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
+      ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ];
   });
   const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];

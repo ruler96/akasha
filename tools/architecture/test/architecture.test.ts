@@ -207,6 +207,12 @@ describe('network I/O rule', () => {
     expect(networkViolationsOf({ file: 'apps/server/src/openai-adapter.ts', text: 'await fetch(url);' }).length).toBe(1);
   });
 
+  it('allows the media container server to listen, since it sends nothing outbound', () => {
+    expect(networkViolationsOf({ file: 'apps/media-container/src/main.ts', text: "import { createServer } from 'node:http';" })).toEqual(
+      [],
+    );
+  });
+
   it('flags fetch in a server source file that no registered processor declares', () => {
     expect(networkViolationsOf({ file: 'apps/server/src/planted.ts', text: 'await fetch(url);' }).length).toBe(1);
   });
@@ -245,7 +251,9 @@ describe('outbound host rule', () => {
   });
 
   it('flags an unregistered host in a wrangler variable whatever its name', () => {
-    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text: 'JEV_ENDPOINT = "https://api.unregistered.example/v1"\n' }).length).toBe(1);
+    expect(
+      hostViolationsOf({ file: 'apps/server/wrangler.toml', text: 'JEV_ENDPOINT = "https://api.unregistered.example/v1"\n' }).length,
+    ).toBe(1);
     expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text: 'API_BASE = "https://api.unregistered.example"\n' }).length).toBe(1);
   });
 
@@ -268,7 +276,9 @@ describe('outbound host rule', () => {
 describe('dynamic and concatenated URL rule', () => {
   it('flags a URL whose host is a template substitution', () => {
     const text = 'const url = `https://${base}/v1`;';
-    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([{ file: 'apps/server/src/planted.ts', rule: Rule.Host, detail: 'dynamic host' }]);
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.Host, detail: 'dynamic host' },
+    ]);
   });
 
   it('allows a template whose host is static and registered', () => {
@@ -280,7 +290,9 @@ describe('dynamic and concatenated URL rule', () => {
   });
 
   it('flags a concatenation whose static host is unregistered', () => {
-    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/' + path;" }).length).toBe(1);
+    expect(
+      hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/' + path;" }).length,
+    ).toBe(1);
   });
 });
 
@@ -290,7 +302,10 @@ describe('runtime dependency rule', () => {
   it('flags a third-party SDK imported by a core package', () => {
     const text = "import OpenAI from 'openai';";
     expect(runtimeDependencyViolationsOf({ file: 'apps/server/src/planted.ts', text, allowed }).length).toBe(1);
-    expect(runtimeDependencyViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { GoogleGenAI } from '@google/genai';", allowed }).length).toBe(1);
+    expect(
+      runtimeDependencyViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { GoogleGenAI } from '@google/genai';", allowed })
+        .length,
+    ).toBe(1);
   });
 
   it('allows listed packages, workspace packages, Node and Cloudflare modules, and relative imports', () => {
@@ -306,8 +321,12 @@ describe('runtime dependency rule', () => {
   });
 
   it('ignores test files and packages outside the core packages', () => {
-    expect(runtimeDependencyViolationsOf({ file: 'apps/server/test/planted.ts', text: "import OpenAI from 'openai';", allowed })).toEqual([]);
-    expect(runtimeDependencyViolationsOf({ file: 'tools/benchmark/src/planted.ts', text: "import OpenAI from 'openai';", allowed })).toEqual([]);
+    expect(runtimeDependencyViolationsOf({ file: 'apps/server/test/planted.ts', text: "import OpenAI from 'openai';", allowed })).toEqual(
+      [],
+    );
+    expect(
+      runtimeDependencyViolationsOf({ file: 'tools/benchmark/src/planted.ts', text: "import OpenAI from 'openai';", allowed }),
+    ).toEqual([]);
   });
 
   it('flags a runtime dependency in a core package manifest that is not listed', () => {
