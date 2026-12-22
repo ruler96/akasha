@@ -1,5 +1,13 @@
-import { paidCallRecorderOf, systemClock, withSpendCap, type Pause, type SpendLedger, type Verifier } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
+import {
+  paidCallRecorderOf,
+  systemClock,
+  withSpendCap,
+  type IntakeDuplicates,
+  type Pause,
+  type SpendLedger,
+  type Verifier,
+} from '@akasha/core';
+import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -22,6 +30,10 @@ const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 export class BrainStore extends CoreBrainStore {
   protected ownerSpendLedger(): SpendLedger {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected intakeDuplicates(): IntakeDuplicates {
+    return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {
