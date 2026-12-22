@@ -13,6 +13,7 @@ import {
   INPUT_FILE_NAME,
   INPUT_LABEL,
   JSON_CONTENT_TYPE,
+  MISSING_REQUEST_URL_MESSAGE,
   OFFSET_PARAMETER,
   PreparationStatus,
   RENDITIONS_DIRECTORY_NAME,
@@ -298,7 +299,8 @@ export function createMediaService({
   }
 
   async function route({ request, response }: { request: IncomingMessage; response: ServerResponse }): Promise<void> {
-    const url = new URL(request.url ?? Route.Root, BASE_URL);
+    if (request.url === undefined) throw new Error(MISSING_REQUEST_URL_MESSAGE);
+    const url = new URL(request.url, BASE_URL);
     const method = request.method;
     if (method === 'PUT' && url.pathname === Route.Input) {
       const offset = Number(url.searchParams.get(OFFSET_PARAMETER));
