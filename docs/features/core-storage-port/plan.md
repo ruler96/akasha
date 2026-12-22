@@ -1,0 +1,158 @@
+# Plan: core storage port
+
+**Spec:** [spec.md](spec.md)
+**Tier:** 🔴
+**Seam:** `libs/core/src` (42 SQL-bearing modules), `apps/server/src/brain-schema.ts`, `apps/server/src/brain-store.ts`, `apps/server/src/durable-sql-database.ts`, `apps/server/src/d1-sql-database.ts`, `tools/architecture`.
+**Phase:** 1 of 2. This document is the plan only; no code is changed by it.
+
+## Inventory
+
+Counts come from `main` at `3abfcce`, excluding test files. "Callers" are the non-test files outside `libs/core` that import the module's exports (directly or through the `@akasha/core` barrel). The schema modules have no direct callers: they are reached only through `schema-migrations.ts`.
+
+### Schema and migration (20 files)
+
+| File | Kind | Exports | Callers |
+| ---- | ---- | ------- | ------- |
+| `schema-migrations.ts` | migration list | `SCHEMA_MIGRATIONS` (19 ordered entries; defines the spend-ledger table inline) | 1 (`apps/server/src/brain-schema.ts`) |
+| `boxes-schema.ts` | schema | `BOXES_SCHEMA_SQL`, `sqlList` | 0 direct |
+| `embedding-failure-schema.ts` | schema | `SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL` | 0 direct |
+| `enrichment-backfill-schema.ts` | schema | `ENRICHMENT_BACKFILL_SCHEMA_SQL` | 0 direct |
+| `graph-schema.ts` | schema | `GRAPH_SCHEMA_SQL` (declares a `search_index` fts5 table) | 0 direct |
+| `handoff-schema.ts` | schema | `HANDOFFS_SCHEMA_SQL` | 0 direct |
+| `media-held-schema.ts` | schema | `MEDIA_HELD_SCHEMA_SQL` | 0 direct |
+| `media-jobs-schema.ts` | schema | `MEDIA_JOBS_SCHEMA_SQL`, `mediaJobsTableSql` | 0 direct |
+| `media-preparation-schema.ts` | schema | `MEDIA_PREPARATION_SCHEMA_SQL`, `MEDIA_PAGE_BATCH_SCHEMA_SQL` | 0 direct |
+| `media-split-schema.ts` | schema | `MEDIA_SPLIT_SCHEMA_SQL` | 0 direct |
+| `not-imported-schema.ts` | schema | `NOT_IMPORTED_SCHEMA_SQL` | 0 direct |
+| `provenance-schema.ts` | schema | `PROVENANCE_SCHEMA_SQL` | 0 direct |
+| `restore-schema.ts` | schema | `RESTORE_SCHEMA_SQL` | 0 direct |
+| `server-schema.ts` | schema | `SERVER_SCHEMA_SQL` | 0 direct; `SERVER_SCHEMA_SQL` is referenced 7 times in `apps/server` |
+| `source-chunk-schema.ts` | schema | `SOURCE_CHUNK_SCHEMA_SQL` | 0 direct |
+| `sources-index-schema.ts` | schema | `SOURCES_INDEX_SCHEMA_SQL` | 0 direct |
+| `title-index-schema.ts` | schema | `TITLE_INDEX_SCHEMA_SQL` (fts5) | 0 direct |
+| `verification-schema.ts` | schema | `VERIFICATION_SCHEMA_SQL` | 0 direct |
+
+### Driver and barrel (2 files)
+
+| File | Kind | Exports | Callers |
+| ---- | ---- | ------- | ------- |
+| `sql-database.ts` | driver port | `SqlDatabase`, `SqlStatement`, `SqlParameter` | 18 (both runtime adapters, `context.ts`, `intake.ts`, the handoff, media and entity modules, `apps/server/e2e/worker.ts`) |
+| `index.ts` | barrel | re-exports all of the above | every app through `@akasha/core` |
+
+### Statement and query modules (22 files)
+
+| File | Kind | Exports (summary) | Callers |
+| ---- | ---- | ----------------- | ------- |
+| `boxes.ts` | query + write | `boxVisibility`, `visibleBoxesStatement`, `visibleBoxBySlugStatement`, `create/rename/setRestriction/archiveBox` statements | 16 |
+| `import-statements.ts` | write | `currentSourceByReferenceStatement`, `supersedeSourceStatements`, `registerMediaStatement`, `acceptProposedStatements`, `sourceMediaStatements` | 5 |
+| `not-imported-statements.ts` | write + query | `recordNotImportedStatement`, `notImportedPageStatement`, `purgeExpiredNotImportedStatement` | 2 |
+| `source-page.ts` | query | `readSourcePage`, `readSourcePassages`, `readSourcesPassages` | 2 |
+| `verification-statements.ts` | query + write | `unverifiedSourcesStatement`, `sourceVerifiedStatement`, `recentVerificationsStatement` | 3 |
+| `move-statements.ts` | write | `sourceChainStatement`, `moveCollisionStatement`, `moveSourcesStatements` | 3 |
+| `restore-statements.ts` | write | `restoreBatchStatements`, `openRestoreSessionStatement`, `closeRestoreStatements`, `restoreExternalReferences` | 1 (`owner-restore-tools.ts`) |
+| `export-records.ts` | query (paged) | `exportRowsStatement`, `exportCountStatement`, `exportMarkStatement`, `exportPage`, cursor encode/decode | 16 (including `libs/client`, `tools/cli`) |
+| `graph-queries.ts` | query | `timelineStatement`, `truthAtStatement`, `pathsStatement`, `neighborEdgesStatement`, `searchStatement`, `passagePositionsStatement` and 20 more | 5 |
+| `graph-writes.ts` | write | `insertFactStatements`, `correctFactStatements`, `reviewFactStatement`, `mergeEntitiesStatements`, `forgetSourceStatements`, `insertEdgeStatement`, `linkIdentityStatement` and 15 more | 10 |
+| `handoff-statements.ts` | write + query | `insertHandoffStatement`, `visibleHandoffsStatement`, `closeHandoffStatement`, `recordPickupStatements` | 3 |
+| `role-queries.ts` | query | `roleTimelineStatement`, `roleCurrentFactsStatement`, `roleOpenCommitmentsStatement`, `readableSourceStatement`, `readAuditStatement`, `auditStatement`, `recentReadsStatement` and 15 more | 19 |
+| `harness-queries.ts` | query | `roleRecentFactsStatement`, `boxCountsStatement` | 1 |
+| `hybrid-sources.ts` | query | `hybridSearchSources`, `vectorQueryOf` (uses `json_each`) | 1 |
+| `search-sources.ts` | query | `searchSources` | 1 |
+| `search-passages.ts` | query (via `graph-queries`) | `passageSourceIds` | 0 |
+| `source-vectors.ts` | write + query | `backfillSourceVectors`, `vectorSourceIds`, `unembeddedSourceCount`, `nextSourceRetryAt`, `createSourceVectorCache` (uses `rowid`, `json_group_array`) | 5 |
+| `media-job-statements.ts` | write + query | 33 statement factories: due, pending, attention, held, unsupported, finish, reschedule, retry, requeue, progress | 10 |
+| `media-preparation-statements.ts` | write + query | `queueMediaPreparationStatement`, `doneMediaPreparationStatement`, `mediaRenditionStatement`, `failPendingMediaJobsStatement` and 11 more | 6 |
+| `media-split-statements.ts` | write + query | `splitProgressStatement`, `saveSplitProgressStatement`, `splitSiblingsStatement`, `descendantSourcesStatement` | 3 |
+| `media-text-statements.ts` | write + query | `sourceTextStatement`, `indexExtractedTextStatements`, `extractedFlagStatements`, `holdReasonOf` | 3 |
+| `spend-ledger.ts` | port + SQL impl | `SpendLedger` (port), `memorySpendLedger` (core), `sqlSpendLedger` (SQL) | 5 (`brain-store.ts`, `context.ts`, `harness-tools.ts`, `typesafe-jev-verifier.ts`, `libs/jev-client`) |
+
+Totals: 20 + 2 + 22 = 42 files. Outside core, 139 distinct statement-builder names are called. The core test suite has 19 test files that contain raw SQL keywords, and `libs/core/src/media-sniff.test.ts` uses `node:sqlite` directly; `libs/core/test/node-sqlite-database.ts` is the shared test driver.
+
+Two facts the plan depends on:
+
+- `search_index` (fts5) is declared in both `boxes-schema.ts` and `graph-schema.ts` (`IF NOT EXISTS`). The move keeps both byte-identical; de-duplicating is a separate change after the move.
+- SQLite-only features in core: `fts5` `MATCH`, `json_each`, `json_group_array`, `rowid` (16 uses), `ON CONFLICT` (5), `INSERT OR` (12), `WITH RECURSIVE` (3), `strftime` (2), `RETURNING` (1), `GLOB` (1). None may leak through a port.
+
+## Hard constraints
+
+### 1. Migrations stay append-only and in order
+
+- The list is `SCHEMA_MIGRATIONS` (19 entries). `applyBrainSchema` tracks progress as an integer and runs `migrations.slice(applied)`. The index is the identity, so the moved list must be the same entries in the same order, byte for byte.
+- The list moves to `libs/store-sqlite/src/migrations/` in PR 1. A test pins the count (19), the order (by entry name) and a SHA-256 of each entry's text, taken from `main` before the move. Any change to the list fails that test.
+- No migration is added, edited or reordered by this work. The next real schema change is a new entry at the end, as today.
+- `applyBrainSchema` and the `schema_version` table stay as they are; they move with the list because they are storage behaviour, not domain behaviour.
+- The spend-ledger table defined inline in `schema-migrations.ts` moves with the list.
+
+### 2. Transactions
+
+Today `SqlDatabase.transaction(statements[])` is an atomic batch of statements that were built before the call. The Durable Object runs it inside `storage.transactionSync`, synchronously (`durable-sql-database.ts:26`); D1 runs it as a batch. There is no interactive transaction. 47 call sites use `.transaction(` (`apps/server` only; `handoff-tools.ts:192` and `:232` and `challenges.ts:32` are examples).
+
+- The unit of work is a batch of **operations**, not SQL: `UnitOfWork.commit({ operations })`, where each operation is a value produced by a repository (`GraphRepository.insertFacts` returns an operation without running it). The store-sqlite adapter turns the operations into statements and runs them in one batch, exactly as today.
+- Read-then-write sequences keep their current order: reads happen before the commit and the commit is unchanged. Any sequence that reads inside today's batch is listed in PR 3's audit and gets the same treatment as today, not a new interactive transaction.
+- No new transaction shape is introduced. The race windows that exist today are listed in the audit and left as they are; this change does not claim to fix them.
+- Each PR that touches a transaction keeps the same statements in the same order. The golden-SQL test (test plan, section "Golden SQL") checks this.
+
+### 3. Test helpers and fakes
+
+- `libs/core/test/node-sqlite-database.ts` moves to `libs/store-sqlite/test/`. Core's tests stop importing it.
+- Core's domain tests use **in-memory port implementations** (`libs/core/test/memory/`), one per port. Each memory implementation is checked against the same contract suite as the SQLite one, so a fake cannot drift silently.
+- The 19 core test files that use raw SQL are split: the ones that test storage move to store-sqlite; the ones that test domain rules switch to the memory ports.
+- `apps/server/test/brain.ts` and `seed.ts` call statement factories to seed data. They switch to repository calls in the PR that moves that aggregate.
+- Fixtures `libs/core/test/box-fixture.ts` and `graph-fixture.ts` build rows today; they become builders of domain values, and the store-sqlite test helper inserts them.
+
+### 4. Performance does not regress
+
+- Every port method maps to the same statement(s) the caller runs today. No query is split, merged or re-ordered; a method that today runs one `SELECT` runs one `SELECT`.
+- No N+1: a list method that today uses `json_each` for a set of ids keeps that shape. Row-to-domain mapping is linear and happens once per row.
+- Paged reads (`exportPage`, `notImportedPage`, `sourcePage`) keep their page size and cursor.
+- Baselines are taken on `main` before PR 3: statement count and SQL text per scripted scenario (the golden test), `EXPLAIN QUERY PLAN` for the hot queries (visible boxes, role queues, hybrid search, vector backfill), and the search-latency measurement in `docs/features/search-latency`. Each PR that touches search or vectors (PR 8) reruns the latency measurement. The acceptance threshold is set by the owner before PR 8 (open question).
+
+## PR split
+
+Each PR is green on its own, leaves production behaviour identical, and keeps the migration test passing. Dependencies run top to bottom.
+
+| PR | Scope | Depends on | Notes |
+| -- | ----- | ---------- | ----- |
+| 0 | Tests only: golden-SQL capture for scripted scenarios, statement-count baseline, `EXPLAIN QUERY PLAN` snapshot, migration pin (count, order, hashes), empty contract-suite skeleton | none | No `src` change. Red if a baseline cannot be captured. |
+| 1 | Create `libs/store-sqlite`; move the 17 schema modules and `schema-migrations.ts` there, byte-identical; `brain-schema.ts` imports `BRAIN_MIGRATIONS` from store-sqlite | 0 | Migration pin must stay green. Core keeps the old files only as re-exports until PR 10 (listed in the allow-list, which shrinks). |
+| 2 | Move the `SqlDatabase`/`SqlStatement`/`SqlParameter` driver types to store-sqlite; move `sqlSpendLedger` there; `memorySpendLedger` and the `SpendLedger` port stay in core | 1 | `libs/jev-client` keeps importing the `SpendLedger` port from core. |
+| 3 | Introduce `UnitOfWork` (batch of operations) and the boxes aggregate: `BoxRepository` with `boxVisibility` as a domain predicate; store-sqlite implements it; apps switch to the port | 2 | Largest surface: `visibleBoxesStatement` is referenced 21 times outside core. Transaction audit lives here. |
+| 4 | Sources and verification: `SourceRepository`, `ImportRepository`, `VerificationRepository`; `not-imported` and `source-page` | 3 | |
+| 5 | Graph: `GraphRepository` (facts, entities, edges, identity links, merges, forget); `graph-queries.ts` and `graph-writes.ts` | 4 | Uses the source reads from PR 4. |
+| 6 | Move, restore and export: `SourceMoveRepository`, `RestoreRepository`, `ExportRepository` | 5 | `restore-statements.ts` writes across sources and graph; the unit of work carries it. |
+| 7 | Media: `MediaJobRepository`, `MediaPreparationRepository`, `MediaSplitRepository`, `MediaTextRepository`; held and attention views | 6 | Largest module (`media-job-statements.ts`, 33 factories). Split into sub-PRs if it exceeds review size. |
+| 8 | Search and vectors: `LexicalIndex`, `VectorIndex`; `search-sources`, `search-passages`, `hybrid-sources`, `source-vectors` | 7 | Rowid stays inside the adapter; the port identifies chunks by domain ids. Latency measurement required. |
+| 9 | Read models and audit: `RoleReadModel`, `HarnessReadModel`, `AuditLog`; `role-queries.ts`, `harness-queries.ts`, `handoff-statements.ts` (with `HandoffRepository`) | 8 | Last because they join every aggregate. |
+| 10 | Remove the transitional re-exports; delete the driver types from core; `libs/core/src` has no SQL module and no `SqlDatabase` import | 9 | The allow-list entries from PR 1 and later are deleted here. |
+| 11 | Gate `no-sql-in-core`: failing fixtures first (red commit), then the rule passing on `main` | 10 | Lands last so it can fail the build when SQL returns. |
+
+Each PR (except 0 and 11) follows the same pattern: the port and its memory implementation in core, the store-sqlite implementation with byte-identical statements, the callers switched to the port, the contract suite extended for the aggregate, and the golden test unchanged.
+
+## Gate: `no-sql-in-core`
+
+Lives in `tools/architecture`, runs in the `architecture` gate, and is AST-based (TypeScript compiler API), so comments and identifiers are ignored.
+
+Rules:
+
+1. **Literal rule.** A string literal, no-substitution template, or template span in `libs/core/src` (non-test files) that contains an uppercase SQL statement keyword (`SELECT`, `INSERT`, `UPDATE`, `DELETE FROM`, `CREATE TABLE|VIRTUAL|INDEX`, `ALTER TABLE`, `WITH RECURSIVE`, `PRAGMA`) fails. Matching is case-sensitive on the keyword, so user-facing prose such as "delete the source" or "select a box" does not match.
+2. **Shape rule.** A literal that starts with a statement keyword in any case (`select`, `insert`, `update`, `delete`, `with`, `pragma`) followed by whitespace, or that contains `FROM <word> WHERE` in any case, fails. This catches lowercase SQL. It is checked against the fixtures for prose false positives.
+3. **Import rule.** An import of `SqlDatabase`, `SqlStatement` or `SqlParameter` from any file under `libs/core/src` fails. An import of `libs/store-sqlite` from `libs/core` fails (the existing dependency rule already limits `libs/*` to core; this makes the direction explicit).
+4. **Allow-list.** Zero entries. The gate may not gain an entry; the rule is removed only by an ADR.
+
+Fixtures (failing, under `tools/architecture/fixtures/no-sql-in-core/`, excluded from compilation): one file per rule with a SELECT, an INSERT, a lowercase `select ... from ... where`, a `PRAGMA`, an import of `SqlStatement`, and an import of `libs/store-sqlite`; plus a passing fixture with prose ("delete the source", "select a box", "update the fact") and a `TODO` comment that mentions SELECT. The gate test asserts each failing fixture is reported and the passing one is not.
+
+## Risks
+
+1. **Behaviour drift in composed statements.** `move-statements.ts`, `restore-statements.ts` and `graph-writes.ts` build batches that span aggregates. Mitigation: golden SQL per scenario, and the unit of work carries the same order.
+2. **Transaction semantics.** The batch model matches today's code only where today's code already builds its batch before committing. Mitigation: the audit in PR 3 lists every `transaction(` call site with its reads; any site that reads inside the batch is flagged and handled before its aggregate moves.
+3. **Fakes diverge from SQL.** Core tests could pass on a memory port that behaves differently from SQLite. Mitigation: the shared contract suite runs against both implementations for every port.
+4. **Churn in `apps/server`.** 18 non-test files outside core name the SQL types and 38 name statement builders (139 distinct builder names in total, counting tests excluded). Other tracks change the same files. Mitigation: short-lived PRs, rebase before each push, and the strangler order above (one aggregate per PR).
+5. **Row mapping cost.** Mapping rows to domain objects can add allocation on large reads (vector backfill, export pages). Mitigation: keep paging and streaming shapes; measure in PR 8 and in the export tests.
+6. **Migration list changed by accident.** A stray edit reorders entries and existing brains apply the wrong schema. Mitigation: the migration pin in PR 0, which must stay green in every PR.
+7. **Rowid and fts5 leakage.** `rowid` is the chunk identity in the vector cache. If it reaches a port, the port becomes SQLite-shaped. Mitigation: adapter-only identity, named mapping in store-sqlite.
+8. **Scope creep into the directory and `apps/server` SQL.** `directory.ts`, `challenges.ts`, `connection-selection.ts`, `owner-deletion-stores.ts` and `brain-schema.ts` also build SQL. They are out of scope (spec, non-goals) and tracked as a follow-up.
+9. **Sequencing with track-t.** Track-t is removing the Jev and TypeSafe names from core in three PRs. PR 1 and later touch the same files. Mitigation: start PR 1 only after track-t's last PR merges, or agree the file list with team-lead first.
+
+## Open questions
+
+See the table in `spec.md`. Blocking before PR 3: the unit of work shape (batch of operations, as proposed) and the store-sqlite location.
