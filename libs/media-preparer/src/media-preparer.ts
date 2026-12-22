@@ -326,14 +326,17 @@ async function gifFrameAt({
 }
 
 async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<PreparedRendition[]> {
-  const digests = await Promise.all(
-    paths.map(async (path) =>
-      createHash('sha256')
+  const frames = await Promise.all(
+    paths.map(async (path) => ({
+      path,
+      digest: createHash('sha256')
         .update(await readFile(path))
         .digest('hex'),
-    ),
+    })),
   );
-  const repeated = paths.filter((_, index) => digests.indexOf(digests[index] ?? '') !== index);
+  const repeated = frames
+    .filter((frame, index) => frames.findIndex((other) => other.digest === frame.digest) !== index)
+    .map(({ path }) => path);
   await Promise.all(repeated.map((path) => unlink(path)));
   return paths.filter((path) => !repeated.includes(path)).map((path) => ({ path, mime: MediaMime.Jpeg }));
 }
@@ -341,13 +344,16 @@ async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<Pr
 async function gifPreparation({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
   const frameCount = await gifFrameCountOf({ run, input });
   const indices = gifFrameIndicesOf({ frameCount, maxFrames: GIF_MAX_FRAMES });
-  const names = indices.map((_, position) => `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`);
-  await indices.reduce<Promise<void>>(async (previous, index, position) => {
+  const frames = indices.map((index, position) => ({
+    index,
+    name: `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`,
+  }));
+  await frames.reduce<Promise<void>>(async (previous, frame) => {
     await previous;
     input.signal?.throwIfAborted();
-    await gifFrameAt({ run, input, index, name: names[position] ?? '' });
+    await gifFrameAt({ run, input, index: frame.index, name: frame.name });
   }, Promise.resolve());
-  const renditions = await withoutRepeatedFrames({ paths: names.map((name) => join(input.directory, name)) });
+  const renditions = await withoutRepeatedFrames({ paths: frames.map(({ name }) => join(input.directory, name)) });
   const note = indices.length < frameCount ? `${indices.length} of ${frameCount} ${GIF_FRAMES_READ_NOTE_SUFFIX}` : null;
   return { renditions, note, pageBatch: null };
 }

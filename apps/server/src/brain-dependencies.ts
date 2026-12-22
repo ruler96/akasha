@@ -1,11 +1,13 @@
 import type {
   Clock,
+  EdgeExtractor,
   Embedder,
   IntakeDuplicates,
   MediaTextExtractor,
   Pause,
   Random,
   SpendCap,
+  SpendLedger,
   Verifier,
   VerificationLanguage,
 } from '@akasha/core';
@@ -24,4 +26,6 @@ export type BrainDependencies = {
   intakeDuplicates: IntakeDuplicates;
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
+  edgeExtractor: EdgeExtractor | null;
+  spendLedger: SpendLedger;
 };
