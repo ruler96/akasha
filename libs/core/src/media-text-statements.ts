@@ -65,7 +65,7 @@ export type ExtractedTextPlan = {
 };
 
 // NB ADR 0015: extracted text joins its source as one labelled block, indexed in the source's own box and never moving it.
-export function extractedTextPlan({
+export function indexExtractedTextPlan({
   current,
   sha256,
   extracted,

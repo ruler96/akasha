@@ -5,7 +5,6 @@ import {
   staleChunksStatement,
   supersedeSourceStatements,
   type IntakeRepository,
-  sourceByHashStatement,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
@@ -14,6 +13,13 @@ import { sqlWriteOperation } from './unit-of-work';
 export function sqlIntakeRepository({ database }: { database: SqlDatabase }): IntakeRepository {
   return {
     insertOperation: (insert) => sqlWriteOperation({ statements: intakeStatements(insert) }),
+    sourceIdByHash: async ({ contentHash, boxId }) => {
+      const source = await database.first<{ id: string }>({
+        sql: 'SELECT id FROM sources WHERE content_hash = ? AND box_id = ?',
+        params: [contentHash, boxId],
+      });
+      return source === null ? null : source.id;
+    },
     supersedeOperation: ({ previousSourceId, sourceId }) =>
       sqlWriteOperation({ statements: supersedeSourceStatements({ previousSourceId, sourceId }) }),
     registerMediaOperation: ({ sha256, mime, size, at }) =>
@@ -34,11 +40,6 @@ export function sqlIntakeRepository({ database }: { database: SqlDatabase }): In
       WHERE q.source_id = ?`,
         params: [sourceId],
       }),
-    sourceIdByHash: async ({ contentHash, boxId }) => {
-      const row = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
-      if (row === null) return null;
-      return row.id;
-    },
     sourceIdByParentHash: async ({ parentId, contentHash }) => {
       const row = await database.first<{ id: string }>({
         sql: 'SELECT id FROM sources WHERE part_of_source_id = ? AND content_hash = ?',

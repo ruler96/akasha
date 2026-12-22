@@ -144,3 +144,18 @@ describe('intake repository operations', () => {
     expect(await repository.sourceIdByParentHash({ parentId: 'other-parent', contentHash: hash.hash })).toBeNull();
   });
 });
+
+describe('sqlIntakeRepository sourceIdByHash', () => {
+  it('finds a source by content hash only in the exact box', async () => {
+    const database = await seeded();
+    const row = await database.first<{ contentHash: string }>({
+      sql: 'SELECT content_hash AS contentHash FROM sources WHERE id = ?',
+      params: [WORK_SOURCE.id],
+    });
+    if (row === null) throw new Error('Source not seeded');
+    const repository = sqlIntakeRepository({ database });
+    const otherBoxId = boxIdOf({ source: { domain: Domain.Work, sensitivity: Sensitivity.Secret } });
+    expect(await repository.sourceIdByHash({ contentHash: row.contentHash, boxId: boxIdOf({ source: WORK_SOURCE }) })).toBe(WORK_SOURCE.id);
+    expect(await repository.sourceIdByHash({ contentHash: row.contentHash, boxId: otherBoxId })).toBeNull();
+  });
+});
