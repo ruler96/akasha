@@ -126,3 +126,22 @@ describe('identifiedMimeOf real files of a common binary type', () => {
     );
   });
 });
+
+describe('a compiled program is named from its header bytes', () => {
+  const MACH_O_UNIVERSAL_BYTES = new Uint8Array([0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00]);
+  const JAVA_CLASS_BYTES = new Uint8Array([0xca, 0xfe, 0xba, 0xbe, 0x00, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x00]);
+
+  it('identifies a universal Mach-O binary by its architecture count', () => {
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: MACH_O_UNIVERSAL_BYTES })).toBe('application/x-mach-binary');
+  });
+
+  it('identifies a Java class by its major version', () => {
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: JAVA_CLASS_BYTES })).toBe('application/java-vm');
+  });
+
+  it('says a program has no text to index, and names the detected type', () => {
+    expect(unrecognizedMediaReasonOf({ mime: 'application/x-mach-binary', bytes: MACH_O_UNIVERSAL_BYTES })).toBe(
+      'not supported: application/x-mach-binary, a program has no text to index (detected)',
+    );
+  });
+});
