@@ -357,13 +357,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/client/src/request-signal.ts",
-    "rule": "forbidden-api",
-    "detail": "AbortSignal.timeout",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "libs/client/src/retry-fetcher.ts",
     "rule": "port-shadow",
     "detail": "Pause",
@@ -521,13 +514,6 @@
     "file": "libs/core/test/node-sqlite-database.ts",
     "rule": "import",
     "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/read-source.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
     "area": "core",
     "adr": "0030"
   },
@@ -700,13 +686,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/account-commands.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/src/import-command.test.ts",
     "rule": "processor",
     "detail": "./import-cost-adapter",
@@ -823,13 +802,6 @@
     "rule": "processor",
     "detail": "@akasha/jev-client",
     "area": "e2e",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/commands.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "recall-eval",
     "adr": "0030"
   },
   {
