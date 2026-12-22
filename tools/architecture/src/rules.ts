@@ -17,6 +17,7 @@ export enum Rule {
   Network = 'network',
   Host = 'host',
   Processor = 'processor',
+  AdapterFile = 'adapter-file',
   Dependency = 'dependency',
   VendorName = 'vendor-name',
 }
@@ -43,13 +44,7 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
-const COMPOSITION_ROOTS = [
-  'apps/server/src/index.ts',
-  'apps/server/src/config.ts',
-  'apps/server/src/brain-store.ts',
-  'apps/server/e2e/worker.ts',
-  'tools/cli/src/main.ts',
-];
+const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts', 'tools/cli/src/main.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
 const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
 const SQL_NOW_LITERAL = "'now'";
@@ -79,6 +74,10 @@ const HOST_SCOPE_PREFIXES = ['apps/server/src/', 'libs/'];
 const WRANGLER_CONFIG_PATTERN = /^wrangler(\.[\w-]+)?\.toml$/;
 const PROCESSOR_MODULE = '@akasha/jev-client';
 const PROCESSOR_ADAPTER_DIRECTORIES = ['libs/jev-client/'];
+const ADAPTER_FILE_SUFFIX_PATTERN = /-adapter\.ts$/;
+const ADAPTER_FILE_PREFIXES = ['apps/', 'tools/', ...PROCESSOR_ADAPTER_DIRECTORIES];
+const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
+const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
   fetch: /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(/,
@@ -373,7 +372,27 @@ function moduleSpecifiersOf({ file, text }: { file: string; text: string }): str
 const PROCESSOR_ADAPTER_SPECIFIER_PATTERN = /-adapter$/;
 
 function isProcessorAdapterFile({ file }: { file: string }): boolean {
-  return ADAPTER_FILE_PATTERN.test(file) || PROCESSOR_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
+  return ADAPTER_FILE_SUFFIX_PATTERN.test(file) || PROCESSOR_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
+}
+
+function isExportedValueStatement({ statement }: { statement: ts.Statement }): boolean {
+  if (ts.isExportDeclaration(statement)) return true;
+  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  if (modifiers === undefined) return false;
+  const isExported = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+  return isExported && (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement));
+}
+
+export function adapterFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!ADAPTER_FILE_SUFFIX_PATTERN.test(file)) return [];
+  const isPlacedInAllowedPackage = ADAPTER_FILE_PREFIXES.some((prefix) => file.startsWith(prefix));
+  const placementViolations: Violation[] = isPlacedInAllowedPackage
+    ? []
+    : [{ file, rule: Rule.AdapterFile, detail: ADAPTER_PLACEMENT_DETAIL }];
+  const exportViolations = sourceOf({ file, text })
+    .statements.filter((statement) => isExportedValueStatement({ statement }))
+    .map(() => ({ file, rule: Rule.AdapterFile, detail: ADAPTER_EXPORT_DETAIL }));
+  return [...placementViolations, ...exportViolations];
 }
 
 export function processorImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -505,6 +524,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...networkViolationsOf({ file, text }),
       ...hostViolationsOf({ file, text }),
       ...processorImportViolationsOf({ file, text }),
+      ...adapterFileViolationsOf({ file, text }),
       ...vendorNameViolationsOf({ file, text }),
       ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),

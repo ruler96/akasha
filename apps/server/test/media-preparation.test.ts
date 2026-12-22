@@ -19,6 +19,7 @@ import {
   textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
+  systemRandom,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
@@ -246,7 +247,9 @@ function runSlice({
   port: MediaPreparationPort | null;
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port }));
+  return runInDurableObject(brainOf({ owner }), (instance) =>
+    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, port }),
+  );
 }
 
 async function makeDueNow({ owner }: { owner: TestOwner }): Promise<void> {

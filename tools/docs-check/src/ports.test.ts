@@ -55,6 +55,14 @@ describe('ports', () => {
     expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/planted.ts' }]);
   });
 
+  it('counts a libs/core type whose system implementation is an exported function in an adapter', () => {
+    const sources = [
+      { file: 'libs/core/src/pause.ts', text: 'export type Pause = { wait: () => Promise<void> };' },
+      { file: 'apps/server/src/pause-adapter.ts', text: 'export function systemPause({ wait }: { wait: number }): Promise<void> {}' },
+    ];
+    expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/pause.ts' }]);
+  });
+
   it('lists every libs/core port in the ADR 0030 port table, and no other row', () => {
     const ports = portsOf({ sources: portSourcesOf() }).sort(byNameOf);
     const rows = portRowsOf({ text: readFileSync(DECISION_RECORD_PATH, 'utf8') }).sort(byNameOf);

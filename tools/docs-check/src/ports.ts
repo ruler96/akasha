@@ -19,7 +19,7 @@ function typeNamesOf({ text }: { text: string }): string[] {
 }
 
 function isImplementedIn({ name, sources }: { name: string; sources: PortSource[] }): boolean {
-  const pattern = new RegExp(`^export const ${systemNameOf({ name })}\\b`, 'm');
+  const pattern = new RegExp(`^export (?:const|function) ${systemNameOf({ name })}\\b`, 'm');
   return sources.some(({ text }) => pattern.test(text));
 }
 

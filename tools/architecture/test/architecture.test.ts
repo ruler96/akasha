@@ -22,7 +22,7 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 8;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 9;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -160,7 +160,7 @@ describe('system default rule', () => {
   it('allows the default in the composition roots', () => {
     const text = 'export function build({ clock = systemClock }: { clock?: Clock }) {}';
     expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
   });
 
   it('allows a system implementation assigned to a constant, and the export that defines it', () => {
@@ -361,7 +361,8 @@ describe('processor import rule', () => {
 
   it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
     expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
   });
 
@@ -397,7 +398,9 @@ describe('adapter files', () => {
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export class Planted {}' }).length).toBe(1);
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export const planted = 1;' }).length).toBe(1);
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
-    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: "export { runJev } from '@akasha/jev-client';" }).length).toBe(1);
+    expect(
+      adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: "export { runJev } from '@akasha/jev-client';" }).length,
+    ).toBe(1);
   });
 
   it('allows an adapter file that exports only factory functions and types', () => {
@@ -405,7 +408,6 @@ describe('adapter files', () => {
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
   });
 });
-
 
 describe('the repository', () => {
   const violations = checkRepository({ root: REPOSITORY_ROOT });

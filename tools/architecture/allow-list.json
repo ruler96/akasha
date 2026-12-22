@@ -46,5 +46,11 @@
     "rule": "sql-now",
     "detail": "'now'",
     "adr": "0030"
+  },
+  {
+    "file": "apps/server/src/brain-store.ts",
+    "rule": "forbidden-api",
+    "detail": "env binding",
+    "adr": "0030"
   }
 ]
