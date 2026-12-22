@@ -27,7 +27,6 @@ import {
   roleTimelineStatement,
   scopeClause,
   SearchKind,
-  searchStatement,
   sourceByHashStatement,
   sourceDatesStatement,
   sourcesWithDateStatement,
@@ -96,40 +95,6 @@ describe('scopeClause', () => {
     expect(clause.sql).toContain(' AND f.domain IN (?) AND f.sensitivity IN (?)');
     expect(clause.sql).toContain('f.box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE');
     expect(clause.params.slice(0, 2)).toEqual(['ideas', 'public']);
-  });
-});
-
-describe('search', () => {
-  it('matches all terms with AND and any term with OR', async () => {
-    const all = await database.all<Row>(searchStatement({ terms: ['rafael', 'acme'], match: TermMatch.All, limit: LIMIT }));
-    const any = await database.all<Row>(searchStatement({ terms: ['acme', 'lease'], match: TermMatch.Any, limit: LIMIT }));
-    expect(all.length).toBeGreaterThan(0);
-    expect(new Set(any.map((row) => row.sourceId))).toEqual(new Set([WORK_SOURCE.id, LEGAL_SOURCE.id]));
-  });
-
-  it('filters by kind', async () => {
-    const facts = await database.all<Row>(searchStatement({ terms: ['acme'], match: TermMatch.All, kind: SearchKind.Fact, limit: LIMIT }));
-    expect(facts.map((row) => row.kind)).toEqual([SearchKind.Fact]);
-  });
-
-  it('never leaks a domain or sensitivity the role cannot see', async () => {
-    const terms = ['lease'];
-    const asMentor = await database.all<Row>(
-      searchStatement({ terms, match: TermMatch.All, scope: scopeOf({ role: AgentRole.Mentor }), limit: LIMIT }),
-    );
-    const asLegal = await database.all<Row>(
-      searchStatement({ terms, match: TermMatch.All, scope: scopeOf({ role: AgentRole.Legal }), limit: LIMIT }),
-    );
-    const asOwner = await database.all<Row>(
-      searchStatement({ terms, match: TermMatch.All, scope: scopeOf({ role: AgentRole.Owner }), limit: LIMIT }),
-    );
-    expect(asMentor).toEqual([]);
-    expect(asLegal.length).toBeGreaterThan(0);
-    expect(asOwner.length).toBe(asLegal.length);
-  });
-
-  it('refuses a search without terms', () => {
-    expect(() => searchStatement({ terms: [], match: TermMatch.All, limit: LIMIT })).toThrow('Search without terms');
   });
 });
 

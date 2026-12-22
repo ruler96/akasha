@@ -65,7 +65,9 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       const retryAfterSeconds = await searchRetryAfterSeconds({ clock: context.clock, database });
       if (retryAfterSeconds !== null) return errorResult({ message: searchRateLimitMessage({ retryAfterSeconds }) });
       const outcome = await hybridSearchSources({
-        database,
+        lexicalIndex: context.lexicalIndex,
+        vectorIndex: context.vectorIndex,
+        stopwatch: context.stopwatch,
         terms: words,
         vectorQuery: vectorQueryOf({ question, terms }),
         kind,
@@ -76,7 +78,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         clock: context.clock,
         pause: context.pause,
       });
-      if (await hasUnembeddedSources({ clock: context.clock, database })) await context.scheduleSourceVectors();
+      if (await hasUnembeddedSources({ clock: context.clock, embeddings: context.embeddingBackfill }))
+        await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
       const { timings, ...outcomeWithoutTimings } = outcome;

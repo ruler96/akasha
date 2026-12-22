@@ -12,6 +12,10 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  EmbeddingBackfill,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -30,6 +34,10 @@ export type RoleContext = {
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
   vectorCache: SourceVectorCache;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;

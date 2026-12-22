@@ -434,13 +434,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/hybrid-sources.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/media-jobs-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
@@ -493,13 +486,6 @@
     "file": "libs/core/test/box-fixture.ts",
     "rule": "import",
     "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/boxes-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
     "area": "core",
     "adr": "0030"
   },
@@ -570,27 +556,6 @@
     "file": "libs/core/test/read-source.test.ts",
     "rule": "import",
     "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/search-sources.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/source-vectors-scale.test.ts",
-    "rule": "import",
-    "detail": "node:v8",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/source-vectors-scale.test.ts",
-    "rule": "import",
-    "detail": "node:vm",
     "area": "core",
     "adr": "0030"
   },
