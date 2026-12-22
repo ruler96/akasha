@@ -5,16 +5,17 @@ import {
   exportPage,
   ExportRecordKind,
   insertEdgeStatement,
-  linkIdentityStatement,
   mediaRenditionStatement,
   registerMediaStatement,
   RelationKind,
   sourceMediaStatements,
   type ExportRecord,
-} from '../src';
-import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
-import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { linkIdentityStatement } from '../src/graph-statements';
+
+import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
+import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const LARGE_BUDGET = 10_000_000;
