@@ -20,6 +20,7 @@ import {
   sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlRoleReadModel,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
 
@@ -47,6 +48,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },

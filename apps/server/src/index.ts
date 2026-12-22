@@ -8,6 +8,7 @@ import {
   type HarnessReadModel,
   type IntakeDuplicates,
   type Pause,
+  type RoleReadModel,
   type UnitOfWork,
   type SpendLedger,
   type Verifier,
@@ -18,6 +19,7 @@ import {
   sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlRoleReadModel,
   sqlSpendLedger,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
@@ -51,6 +53,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected roleReadModel(): RoleReadModel {
+    return sqlRoleReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected unitOfWork(): UnitOfWork {

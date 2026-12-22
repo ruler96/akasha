@@ -5,6 +5,7 @@ import type {
   Embedder,
   GrantScope,
   AuditLog,
+  RoleReadModel,
   HandoffRepository,
   GraphReadModel,
   HarnessReadModel,
@@ -39,6 +40,7 @@ export type RoleContext = {
   graphReadModel: GraphReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
