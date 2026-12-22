@@ -1,59 +1,5 @@
 [
   {
-    "file": "apps/media-container/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "process.env",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits-constants.ts",
-    "rule": "forbidden-api",
-    "detail": "setInterval",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits-probe.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/media-container/e2e/tool-limits.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/e2e/run.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",

@@ -1,3 +1,6 @@
+import { systemClock } from '@akasha/core';
+import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import { httpFetch, pauseFor, processEnvironment } from './node-adapters';
 import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -64,17 +67,17 @@ function nativePlatform(): Platform {
 }
 
 async function waitUntil<T>({ read, isReady }: { read: () => Promise<T>; isReady: (value: T) => boolean }): Promise<T> {
-  const deadline = Date.now() + STATUS_TIMEOUT_MILLISECONDS;
-  while (Date.now() < deadline) {
+  const deadline = systemClock.now() + STATUS_TIMEOUT_MILLISECONDS;
+  while (systemClock.now() < deadline) {
     const value = await read().catch(() => null);
     if (value !== null && isReady(value)) return value;
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MILLISECONDS));
+    await pauseFor({ milliseconds: POLL_INTERVAL_MILLISECONDS });
   }
   throw new Error('timed out waiting for the container');
 }
 
 async function buildImage(): Promise<void> {
-  const requestedPlatform = process.env.E2E_PLATFORM;
+  const requestedPlatform = processEnvironment().E2E_PLATFORM;
   const platform = requestedPlatform === undefined ? nativePlatform() : requestedPlatform;
   await execute('docker', ['build', '--build-arg', `PLATFORM=${platform}`, '-t', IMAGE_TAG, '-f', 'Dockerfile', '.'], {
     maxBuffer: 64 * MEBIBYTE,
@@ -84,7 +87,10 @@ async function buildImage(): Promise<void> {
 async function startContainer({ name, port }: { name: string; port: number }): Promise<string> {
   await execute('docker', ['run', '-d', '--name', name, '-p', `${port}:${CONTAINER_PORT}`, IMAGE_TAG]);
   const url = `http://127.0.0.1:${port}`;
-  await waitUntil({ read: () => fetch(`${url}/status`).then((response) => response.json() as Promise<StatusBody>), isReady: () => true });
+  await waitUntil({
+    read: () => httpFetch(`${url}/status`).then((response) => response.json() as Promise<StatusBody>),
+    isReady: () => true,
+  });
   return url;
 }
 
@@ -114,7 +120,7 @@ async function upload({ url, path, mime, size }: { url: string; path: string; mi
     for (const offset of offsets) {
       const buffer = Buffer.alloc(Math.min(PART_BYTES, size - offset));
       await handle.read(buffer, 0, buffer.length, offset);
-      const response = await fetch(`${url}/input?offset=${offset}&mime=${encodeURIComponent(mime)}`, { method: 'PUT', body: buffer });
+      const response = await httpFetch(`${url}/input?offset=${offset}&mime=${encodeURIComponent(mime)}`, { method: 'PUT', body: buffer });
       if (!response.ok) throw new Error(`upload failed at ${offset}: ${response.status}`);
     }
   } finally {
@@ -136,10 +142,10 @@ async function prepareFixture({
   const url = await startContainer({ name, port });
   try {
     await upload({ url, path: join(directory, entry.file), mime: entry.mime, size: entry.size });
-    const startedAt = Date.now();
-    const started = await fetch(`${url}/start`, {
+    const startedAt = systemClock.now();
+    const started = await httpFetch(`${url}/start`, {
       method: 'POST',
-      body: JSON.stringify({ mime: entry.mime, size: entry.size, extractText: false }),
+      body: JSON.stringify({ mime: entry.mime, size: entry.size, extractText: false, fromPage: PDF_FIRST_PAGE }),
     });
     if (started.status !== 202) throw new Error(`start answered ${started.status}`);
     let peakMemoryMebibytes = 0;
@@ -148,15 +154,15 @@ async function prepareFixture({
       while (!finished) peakMemoryMebibytes = Math.max(peakMemoryMebibytes, await readMemoryMebibytes(name).catch(() => 0));
     })();
     const final = await waitUntil({
-      read: () => fetch(`${url}/status`).then((response) => response.json() as Promise<StatusBody>),
+      read: () => httpFetch(`${url}/status`).then((response) => response.json() as Promise<StatusBody>),
       isReady: ({ status }) => status === PreparationStatus.Done || status === PreparationStatus.Failed,
     });
-    const wallSeconds = (Date.now() - startedAt) / 1000;
+    const wallSeconds = (systemClock.now() - startedAt) / 1000;
     finished = true;
     await sampler;
     const downloaded = await Promise.all(
       final.renditions.map(async ({ name: renditionName }) =>
-        (await fetch(`${url}/renditions/${renditionName}`)).arrayBuffer().then((bytes) => bytes.byteLength),
+        (await httpFetch(`${url}/renditions/${renditionName}`)).arrayBuffer().then((bytes) => bytes.byteLength),
       ),
     );
     const sizeFailures = final.renditions.flatMap(({ name: renditionName, size }, index) =>
@@ -193,7 +199,7 @@ async function main(): Promise<void> {
   if (flags.includes(STRESS_FLAG)) {
     const entry = manifest.find(({ file }) => file === (only ?? STRESS_FIXTURE));
     if (entry === undefined) throw new Error('stress fixture not in manifest');
-    const startedAt = Date.now();
+    const startedAt = systemClock.now();
     const settled = await Promise.allSettled(
       Array.from({ length: STRESS_CONTAINER_COUNT }, (_, index) =>
         prepareFixture({ entry, directory, name: `${CONTAINER_NAME_PREFIX}-stress-${index}`, port: FIRST_HOST_PORT + index }),
@@ -202,7 +208,7 @@ async function main(): Promise<void> {
     settled.forEach((result) =>
       console.log(result.status === 'fulfilled' ? describeMeasurement(result.value) : `FAIL ${String(result.reason)}`),
     );
-    console.log(`stress total ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+    console.log(`stress total ${((systemClock.now() - startedAt) / 1000).toFixed(1)}s`);
     process.exitCode = settled.every((result) => result.status === 'fulfilled' && result.value.failures.length === 0) ? 0 : 1;
     return;
   }
