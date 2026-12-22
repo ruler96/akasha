@@ -7,5 +7,8 @@ export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlRoleReadModel } from './role-read-model';
 export { sqlSpendLedger } from './spend-ledger';
 export { sqlVerificationRepository } from './verification-repository';
+export { sqlLexicalIndex } from './sql-lexical-index';
+export { sqlVectorIndex } from './sql-vector-index';
+export { sqlEmbeddingBackfill } from './sql-embedding-backfill';
 export { sqlUnitOfWork, sqlWriteOperation } from './unit-of-work';
 export { sqlGraphReadModel } from './sql-graph-read-model';
