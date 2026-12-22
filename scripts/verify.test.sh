@@ -261,7 +261,7 @@ commit_change README.md
 rm "$stub_bin/gitleaks"
 run_verify
 expect_equal "a missing gitleaks exits 1" "$status" 1
-expect_match "a missing gitleaks names the fix" "$output" 'verify: secrets failed: gitleaks is not installed\. fix: install gitleaks'
+expect_match "a missing gitleaks names the fix" "$output" 'verify: secrets failed: exited 1; gitleaks is not installed\. fix: install gitleaks'
 
 new_repository
 commit_change README.md
@@ -390,7 +390,7 @@ cp "$stub_bin/gitleaks" "$repository/node_modules/.bin/gitleaks"
 rm "$stub_bin/gitleaks"
 run_verify
 expect_equal "only a planted gitleaks exits 1" "$status" 1
-expect_match "only a planted gitleaks counts as missing" "$output" 'verify: secrets failed: gitleaks is not installed'
+expect_match "only a planted gitleaks counts as missing" "$output" 'verify: secrets failed: exited 1; gitleaks is not installed'
 
 new_repository
 commit_change apps/server/vitest.config.ts
