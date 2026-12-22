@@ -30,6 +30,6 @@ export function sqlGraphRepository(): GraphRepository {
     insertEdgeOperation: (request) => sqlWriteOperation({ statements: [insertEdgeStatement(request)] }),
     informedDateOperation: (request) => sqlWriteOperation({ statements: [informedDateStatement(request)] }),
     informedCommitmentOperation: (request) => sqlWriteOperation({ statements: [informedCommitmentStatement(request)] }),
-    completeQueueOperation: ({ sourceId }) => sqlWriteOperation({ statements: [completeQueueStatement({ sourceId })] }),
+    completeQueueOperation: (request) => sqlWriteOperation({ statements: [completeQueueStatement(request)] }),
   };
 }
