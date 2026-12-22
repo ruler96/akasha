@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { EXTERNAL_PROCESSOR_DISCLOSURES } from '@akasha/core';
+import { Rule } from '../../architecture/src/rules';
+import { AGENTS_DOCUMENT, GeneratedBlock, REPOSITORY_ROOT } from './constants';
+import { generatedBlocksIn } from './markers';
+
+const HARNESS_DOCUMENT = '.claude/HARNESS.md';
+const PULL_REQUEST_TEMPLATE = '.github/pull_request_template.md';
+const RULE_LINE_PATTERN = /\brules?\b/;
+const NAMED_RULE_PATTERN = /`([a-z-]+)`(?=,| and | or | rules?\b)/g;
+const PULL_REQUEST_CHECKS = [
+  '- [ ] No vendor or infrastructure name in `libs/core`',
+  '- [ ] No SQL in `libs/core`',
+  '- [ ] Every new outbound host is registered as a processor',
+];
+
+const textOf = ({ path }: { path: string }): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8');
+
+const ruleNamesIn = ({ text }: { text: string }): string[] =>
+  text
+    .split('\n')
+    .filter((line) => RULE_LINE_PATTERN.test(line))
+    .flatMap((line) => [...line.matchAll(NAMED_RULE_PATTERN)].map((match) => match[1]));
+
+describe('harness consistency', () => {
+  it.each(Object.values(Rule))('AGENTS.md names the %s architecture rule', (rule) => {
+    expect(textOf({ path: AGENTS_DOCUMENT })).toContain(`\`${rule}\``);
+  });
+
+  it.each([AGENTS_DOCUMENT, HARNESS_DOCUMENT])('%s names only architecture rules that exist', (path) => {
+    const knownRules: string[] = Object.values(Rule);
+    const unknownRules = ruleNamesIn({ text: textOf({ path }) }).filter((name) => !knownRules.includes(name));
+    expect(unknownRules).toEqual([]);
+  });
+
+  it('AGENTS.md carries the vendor list generated from the processor registry', () => {
+    expect(generatedBlocksIn({ text: textOf({ path: AGENTS_DOCUMENT }) })).toContain(GeneratedBlock.Processors);
+  });
+
+  it.each(Object.keys(EXTERNAL_PROCESSOR_DISCLOSURES))('the AGENTS.md vendor list names %s', (processor) => {
+    expect(textOf({ path: AGENTS_DOCUMENT })).toContain(`**${processor}**`);
+  });
+
+  it.each(PULL_REQUEST_CHECKS)('the pull request template has the check: %s', (check) => {
+    expect(textOf({ path: PULL_REQUEST_TEMPLATE })).toContain(check);
+  });
+});

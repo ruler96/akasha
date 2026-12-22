@@ -303,6 +303,41 @@ output=$(printf '%s' "$(bash_call 'git add README.md')" | guard_without_jq guard
 expect_match "guard-git-add-all without jq names the fix" "$output" '^Blocked: the hooks need jq\. fix: '
 rm -rf "$doctor_bin" "$doctor_home" "$guard_path"
 
+stub_directory() {
+  local directory name status
+  directory=$(mktemp -d)
+  for stub in "$@"; do
+    name=${stub%%:*}
+    status=${stub##*:}
+    printf '#!/usr/bin/env bash\nexit %s\n' "$status" > "$directory/$name"
+    chmod +x "$directory/$name"
+  done
+  echo "$directory"
+}
+
+expect_exit_with_path() {
+  local name=$1 expected=$2 path_prefix=$3 script=$4 input=$5
+  printf '%s' "$input" | PATH="$path_prefix:$PATH" "$here/$script" >/dev/null 2>&1
+  local actual=$?
+  [[ "$actual" == "$expected" ]] && return
+  echo "FAIL $name: expected exit $expected, got $actual"
+  failures=$((failures + 1))
+}
+
+red_architecture=$(stub_directory pnpm:1)
+green_architecture=$(stub_directory pnpm:0)
+red_commit=$(stub_directory pnpm:1 gitleaks:0)
+green_commit=$(stub_directory pnpm:0 gitleaks:0)
+leaking_commit=$(stub_directory pnpm:0 gitleaks:1)
+expect_exit_with_path "architecture edit: a red gate blocks an edit under libs" 2 "$red_architecture" check-architecture-edit.sh "$(claude_edit /repo/libs/core/src/graph.ts)"
+expect_exit_with_path "architecture edit: a red gate blocks an edit under apps" 2 "$red_architecture" check-architecture-edit.sh "$(claude_edit /repo/apps/server/src/tools.ts)"
+expect_exit_with_path "architecture edit: a red gate blocks an edit under tools/architecture" 2 "$red_architecture" check-architecture-edit.sh "$(claude_edit /repo/tools/architecture/src/rules.ts)"
+expect_exit_with_path "architecture edit: a green gate passes an edit under libs" 0 "$green_architecture" check-architecture-edit.sh "$(claude_edit /repo/libs/core/src/graph.ts)"
+expect_exit_with_path "architecture edit: a docs edit never runs the gate" 0 "$red_architecture" check-architecture-edit.sh "$(claude_edit /repo/docs/architecture.md)"
+expect_exit_with_path "pre-commit: a red architecture gate blocks the commit" 1 "$red_commit" ../../.githooks/pre-commit ""
+expect_exit_with_path "pre-commit: a leaking staged file blocks the commit" 1 "$leaking_commit" ../../.githooks/pre-commit ""
+expect_exit_with_path "pre-commit: green gates let the commit through" 0 "$green_commit" ../../.githooks/pre-commit ""
+
 [[ "$failures" == 0 ]] && echo "hooks: all checks passed" && exit 0
 echo "hooks: $failures check(s) failed"
 exit 1
