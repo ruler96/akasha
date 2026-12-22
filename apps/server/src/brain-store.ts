@@ -219,6 +219,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       writer: edgeWriterOf({
         database,
         sources: this.edgeSourceCatalog(),
+        entities: this.entityRepository(),
         embedder: this.sourceEmbedder(),
         clock: systemClock,
         originModel: OPENROUTER_EDGE_MODEL,

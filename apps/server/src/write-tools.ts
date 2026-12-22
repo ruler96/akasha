@@ -30,7 +30,7 @@ const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
+  const { database, scope, auditLog, graphRepository, unitOfWork, entityRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -109,7 +109,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const item = await database.first<QueueRow>(roleQueueItemStatement({ scope, sourceId: itemId }));
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
-        classification.facts.map((fact) => resolveEntity({ database, grant: scope, name: fact.subject, scope: item })),
+        classification.facts.map((fact) => resolveEntity({ entities: entityRepository, grant: scope, name: fact.subject, scope: item })),
       );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
       if (withoutEntity.length > 0) throw new Error(`Subject without entity in this scope: ${withoutEntity.join(', ')}`);
@@ -117,8 +117,8 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const endpoints = await Promise.all(
         relationships.map(async (relationship) => ({
           relationship,
-          from: await resolveEntity({ database, grant: scope, name: relationship.from, scope: item }),
-          to: await resolveEntity({ database, grant: scope, name: relationship.to, scope: item }),
+          from: await resolveEntity({ entities: entityRepository, grant: scope, name: relationship.from, scope: item }),
+          to: await resolveEntity({ entities: entityRepository, grant: scope, name: relationship.to, scope: item }),
         })),
       );
       const unresolved = endpoints.filter(({ from, to }) => from === null || to === null || from.entityId === to.entityId);

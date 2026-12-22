@@ -1,4 +1,4 @@
-import { sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
+import { sqlEdgeSourceCatalog, sqlEntityRepository } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import {
   EDGE_ENTITY_SIMILARITY_THRESHOLD,
@@ -92,7 +92,14 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         const embedder = fakeEmbedderOf({ vectorsByText: {} });
-        await edgeWriterOf({ database, sources: sqlEdgeSourceCatalog({ database }), embedder, clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
+          embedder,
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [HELENA_EDGE],
         });
@@ -121,6 +128,7 @@ describe('edge entity writer', () => {
         const writer = edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
           clock,
           originModel: MODEL,
@@ -141,6 +149,7 @@ describe('edge entity writer', () => {
         await edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
           clock,
           originModel: MODEL,
@@ -153,6 +162,7 @@ describe('edge entity writer', () => {
         await edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText }),
           clock,
           originModel: MODEL,
@@ -183,6 +193,7 @@ describe('edge entity writer', () => {
         await edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
           clock,
           originModel: MODEL,
@@ -195,6 +206,7 @@ describe('edge entity writer', () => {
         await edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText }),
           clock,
           originModel: MODEL,
@@ -216,6 +228,7 @@ describe('edge entity writer', () => {
         await edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
           clock,
           originModel: MODEL,
@@ -238,6 +251,7 @@ describe('edge entity writer', () => {
         await edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
           clock,
           originModel: MODEL,
@@ -248,6 +262,7 @@ describe('edge entity writer', () => {
         const failing = edgeWriterOf({
           database,
           sources: sqlEdgeSourceCatalog({ database }),
+          entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }),
           clock,
           originModel: MODEL,

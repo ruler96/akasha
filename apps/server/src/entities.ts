@@ -2,40 +2,37 @@ import {
   auditStatement,
   AuditedTable,
   createEntityStatements,
-  entitiesInScopeStatement,
-  entityByAliasStatement,
   normalizeText,
   pickEntity,
   targetOfEntity,
   Tool,
   type Domain,
   type GrantScope,
-  type EntityCandidate,
+  type EntityRepository,
   type EntityRequest,
   type EntityScope,
   type EntityTarget,
   type ResolvedEntity,
   type Sensitivity,
-  type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
 
 export async function resolveEntity({
-  database,
+  entities,
   grant,
   name,
   scope,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   name: string;
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
   const normalizedName = normalizeText({ text: name });
-  const aliased = await database.all<EntityCandidate>(entityByAliasStatement({ scope: grant, normalizedAlias: normalizedName }));
+  const aliased = await entities.aliasCandidates({ grant, normalizedAlias: normalizedName });
   const aliasMatch = pickEntity({ candidates: aliased, scope });
   if (aliasMatch !== null) return aliasMatch;
-  const visible = await database.all<EntityCandidate>(entitiesInScopeStatement({ scope: grant }));
+  const visible = await entities.visibleEntities({ grant });
   return pickEntity({ candidates: visible.filter((candidate) => normalizeText({ text: candidate.name }) === normalizedName), scope });
 }
 
@@ -58,17 +55,17 @@ function uniqueRequests({ requests }: { requests: EntityRequest[] }): EntityRequ
 }
 
 async function resolveRequest({
-  database,
+  entities,
   grant,
   request,
   scope,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   request: EntityRequest;
   scope: EntityScope;
 }): Promise<ResolvedEntity | null> {
-  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ database, grant, name, scope })));
+  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ entities, grant, name, scope })));
   const entity = found.find((candidate) => candidate !== null);
   return entity === undefined ? null : entity;
 }
@@ -76,7 +73,7 @@ async function resolveRequest({
 export type EnsuredEntities = { statements: SqlStatement[]; targets: Map<string, EntityTarget> };
 
 export async function ensureEntities({
-  database,
+  entities,
   grant,
   requests,
   domain,
@@ -86,7 +83,7 @@ export async function ensureEntities({
   sourceId,
   at,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   requests: EntityRequest[];
   domain: Domain;
@@ -97,7 +94,7 @@ export async function ensureEntities({
   at: string;
 }): Promise<EnsuredEntities> {
   const unique = uniqueRequests({ requests });
-  const found = await Promise.all(unique.map((request) => resolveRequest({ database, grant, request, scope: { boxId } })));
+  const found = await Promise.all(unique.map((request) => resolveRequest({ entities, grant, request, scope: { boxId } })));
   const statements = unique.flatMap((request, index): SqlStatement[] => {
     if (found[index] !== null) return [];
     return [
