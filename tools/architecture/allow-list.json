@@ -568,13 +568,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/read-source.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/search-sources.test.ts",
     "rule": "import",
     "detail": "node:crypto",
