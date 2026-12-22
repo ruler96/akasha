@@ -1,12 +1,15 @@
 import { SELF } from 'cloudflare:test';
 import { AgentRole } from '@akasha/core';
-import { describe, expect, it } from 'vitest';
+import { createMcpHandler } from 'agents/mcp/server';
+import { describe, expect, it, vi } from 'vitest';
+import { allowedOriginHostnamesOf, ExtensionOrigin } from '../src/config';
+import { RESOURCE_ROUTE } from '../src/constants';
 import { HttpHeader, HttpStatus } from '../src/enums';
-import { ExtensionOrigin } from '../src/config';
-import { obtainToken, PROTOCOL_HEADERS, RESOURCE_ADDRESS } from './client';
+import { obtainToken, ORIGIN_ADDRESS, PROTOCOL_HEADERS, RESOURCE_ADDRESS } from './client';
 import { primaryOwner } from './owners';
 
 const UNLISTED_IDENTIFIER = 'abcdefghijklmnopabcdefghijklmnop';
+const LISTED_IDENTIFIER = 'ponmlkjihgfedcbaponmlkjihgfedcba';
 
 function mcpListToolsRequest({ token, origin }: { token: string; origin: string }): Promise<Response> {
   return SELF.fetch(RESOURCE_ADDRESS, {
@@ -30,5 +33,24 @@ describe('extension origins on the MCP route', () => {
     const token = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
     const response = await mcpListToolsRequest({ token: token.access_token, origin: 'http://localhost:8787' });
     expect(response.status).not.toBe(HttpStatus.Forbidden);
+  });
+
+  it('refuses an unlisted extension origin in the handler itself, before any tool is built', async () => {
+    const buildTools = vi.fn((): never => {
+      throw new Error('tools built before the origin check');
+    });
+    const handler = createMcpHandler(buildTools, {
+      route: RESOURCE_ROUTE,
+      allowedOriginHostnames: allowedOriginHostnamesOf({ trustedExtensionIds: [LISTED_IDENTIFIER] }),
+    });
+    const response = await handler.fetch(
+      new Request(`${ORIGIN_ADDRESS}${RESOURCE_ROUTE}`, {
+        method: 'POST',
+        headers: { ...PROTOCOL_HEADERS, [HttpHeader.Origin]: `${ExtensionOrigin.Prefix}${UNLISTED_IDENTIFIER}` },
+        body: '{}',
+      }),
+    );
+    expect(response.status).toBe(HttpStatus.Forbidden);
+    expect(buildTools).not.toHaveBeenCalled();
   });
 });

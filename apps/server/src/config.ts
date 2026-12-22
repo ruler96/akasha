@@ -1,3 +1,5 @@
+import { localhostAllowedOrigins } from '@modelcontextprotocol/server';
+
 const EXTENSION_ID_SEPARATOR = ',';
 
 export enum ConfigKey {
@@ -20,7 +22,10 @@ export function trustedExtensionIdsOf({ env }: { env: Cloudflare.Env }): string[
 
 export enum ExtensionOrigin {
   Prefix = 'chrome-extension://',
-  AnyIdentifier = 'chrome-extension://*',
+}
+
+export function allowedOriginHostnamesOf({ trustedExtensionIds }: { trustedExtensionIds: string[] }): string[] {
+  return [...localhostAllowedOrigins(), ...trustedExtensionIds];
 }
 
 export function isUntrustedExtensionOriginOf({

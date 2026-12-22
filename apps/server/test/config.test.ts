@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BindingName,
   ConfigKey,
+  allowedOriginHostnamesOf,
   ConfigurationError,
   isUntrustedExtensionOriginOf,
   optionalBindingOf,
@@ -125,5 +126,17 @@ describe('isUntrustedExtensionOriginOf', () => {
 
   it('ignores a request without an origin', () => {
     expect(isUntrustedExtensionOriginOf({ origin: null, trustedExtensionIds: [] })).toBe(false);
+  });
+});
+
+describe('allowedOriginHostnamesOf', () => {
+  it('allows only localhost and the listed extension IDs, never a wildcard', () => {
+    const origins = allowedOriginHostnamesOf({ trustedExtensionIds: ['abcdefghijklmnopabcdefghijklmnop'] });
+    expect(origins).toEqual(['localhost', '127.0.0.1', '[::1]', 'abcdefghijklmnopabcdefghijklmnop']);
+    expect(origins.some((origin) => origin.includes('*'))).toBe(false);
+  });
+
+  it('allows only localhost when no extension is listed', () => {
+    expect(allowedOriginHostnamesOf({ trustedExtensionIds: [] })).toEqual(['localhost', '127.0.0.1', '[::1]']);
   });
 });
