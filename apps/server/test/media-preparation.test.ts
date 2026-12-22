@@ -16,6 +16,7 @@ import {
   Tool,
   type ExtractedText,
   registeredMediaRowsStatement,
+  textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
 } from '@akasha/core';
@@ -62,6 +63,7 @@ const LARGE_VIDEO_BYTES = MEDIA_PREPARATION_PART_BYTES + ONE_MEGABYTE;
 const SIXTEEN_MEGABYTES = 16 * ONE_MEGABYTE;
 const SCAN_FAILURE = 'ffmpeg exited with code 1';
 const TEXT_LAYER_NAME = 'text.txt';
+const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const FRAME = { name: 'frame-0.jpg', mime: 'image/jpeg', bytes: new TextEncoder().encode('frame zero') };
 const SPEECH = { name: 'speech-0.mp3', mime: 'audio/mpeg', bytes: new TextEncoder().encode('speech zero') };
 
@@ -82,6 +84,7 @@ type FakeContainer = {
   uploads: { offset: number; length: number }[];
   starts: { mime: string; size: number; extractText: boolean; fromPage: number }[];
   downloads: string[];
+  maxConcurrentDownloads: number;
   cleanups: number;
   instances: PreparationInstance[];
   restart: () => void;
@@ -121,11 +124,12 @@ function failedStatus({ reason }: { reason: string }): PreparationStatus {
 }
 
 function fakeContainer({ renditions, script }: { renditions: Rendition[]; script: PreparationStatus[] }): FakeContainer {
-  const state = { received: 0, isStarted: false };
+  const state = { received: 0, isStarted: false, inFlightDownloads: 0 };
   const container: FakeContainer = {
     uploads: [],
     starts: [],
     downloads: [],
+    maxConcurrentDownloads: 0,
     cleanups: 0,
     instances: [],
     script,
@@ -161,6 +165,10 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
       async download({ instance, name }) {
         container.instances.push(instance);
         container.downloads.push(name);
+        state.inFlightDownloads += 1;
+        container.maxConcurrentDownloads = Math.max(container.maxConcurrentDownloads, state.inFlightDownloads);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        state.inFlightDownloads -= 1;
         const rendition = renditions.find((candidate) => candidate.name === name);
         if (rendition === undefined) throw new Error('unknown rendition');
         return rendition.bytes.slice().buffer;
@@ -263,7 +271,15 @@ async function storeMedia({ owner, mime, bytes }: { owner: TestOwner; mime: stri
   return sha256;
 }
 
-async function importSource({ token, externalReference }: { token: string; externalReference: string }): Promise<string> {
+async function importSource({
+  token,
+  externalReference,
+  boxSlug = CAREER.slug,
+}: {
+  token: string;
+  externalReference: string;
+  boxSlug?: string;
+}): Promise<string> {
   const response = await callTool({
     token,
     name: Tool.ImportSources,
@@ -272,7 +288,7 @@ async function importSource({ token, externalReference }: { token: string; exter
         {
           externalReference,
           originalDate: '2026-03-04',
-          box: CAREER.slug,
+          box: boxSlug,
           sourceType: MediaType.Note,
           title: `Note ${externalReference}`,
           text: `Nota com anexo ${externalReference}`,
@@ -293,13 +309,15 @@ async function importLinked({
   token,
   externalReference,
   media,
+  boxSlug = CAREER.slug,
 }: {
   owner: TestOwner;
   token: string;
   externalReference: string;
   media: string[];
+  boxSlug?: string;
 }): Promise<string> {
-  const sourceId = await importSource({ token, externalReference });
+  const sourceId = await importSource({ token, externalReference, boxSlug });
   const at = nowInstant();
   await withBrain({
     owner,
@@ -333,6 +351,18 @@ async function preparationOf({ owner, sha256 }: { owner: TestOwner; sha256: stri
     params: [sha256],
   });
   return row;
+}
+
+async function childrenOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row[]> {
+  return queryBrain({
+    owner,
+    sql: 'SELECT id, title, box_id AS boxId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',
+    params: [sourceId],
+  });
+}
+
+function textPartOf({ name, text }: { name: string; text: string }): Rendition {
+  return { name, mime: 'text/plain', bytes: new TextEncoder().encode(text) };
 }
 
 async function renditionsOf({ owner, sha256 }: { owner: TestOwner; sha256: string }): Promise<string[]> {
@@ -688,6 +718,87 @@ describe('server media preparation', () => {
       lastError: `text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
     });
     expect(container.downloads).toEqual([]);
+  });
+
+  it('splits a text layer of several chunks into child sources of the PDF, titled by their place, in the box of the PDF', async () => {
+    const { owner, token } = await setupOwner();
+    const statement = await storeMedia({ owner, mime: 'application/pdf', bytes: new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1) });
+    const sourceId = await importLinked({ owner, token, externalReference: 'chunked-statement', media: [statement] });
+    const chunks = [
+      textPartOf({ name: 'text-part-1.txt', text: 'Extrato parte um girassol' }),
+      textPartOf({ name: 'text-part-2.txt', text: 'Extrato parte dois xilofone' }),
+    ];
+    const container = fakeContainer({ renditions: chunks, script: [doneStatus({ renditions: chunks })] });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    const children = await childrenOf({ owner, sourceId });
+    const [parent] = await queryBrain({ owner, sql: 'SELECT title, box_id AS boxId FROM sources WHERE id = ?', params: [sourceId] });
+    expect(children.map(({ title, partIndex }) => ({ title, partIndex }))).toEqual([
+      { title: textPartTitleOf({ title: String(parent?.title), index: 1, count: 2 }), partIndex: 1 },
+      { title: textPartTitleOf({ title: String(parent?.title), index: 2, count: 2 }), partIndex: 2 },
+    ]);
+    expect(children.every(({ boxId }) => boxId === parent?.boxId)).toBe(true);
+    expect(await renditionsOf({ owner, sha256: statement })).toEqual([]);
+  });
+
+  it('gives the children of a PDF in a restricted box the same restricted box', async () => {
+    const { owner, token } = await setupOwner();
+    expect(toolError(await callTool({ token, name: Tool.CreateBox, args: CLIENT }))).toBeNull();
+    const statement = await storeMedia({ owner, mime: 'application/pdf', bytes: new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1) });
+    const sourceId = await importLinked({
+      owner,
+      token,
+      externalReference: 'restricted-statement',
+      media: [statement],
+      boxSlug: CLIENT.slug,
+    });
+    const chunks = [
+      textPartOf({ name: 'text-part-1.txt', text: 'Contrato parte um' }),
+      textPartOf({ name: 'text-part-2.txt', text: 'Contrato parte dois' }),
+    ];
+    const container = fakeContainer({ renditions: chunks, script: [doneStatus({ renditions: chunks })] });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    const children = await childrenOf({ owner, sourceId });
+    const [firstChild] = children;
+    const [box] = await queryBrain({ owner, sql: 'SELECT slug, restricted FROM boxes WHERE id = ?', params: [Number(firstChild?.boxId)] });
+    expect(children).toHaveLength(2);
+    expect(box).toMatchObject({ slug: CLIENT.slug, restricted: 1 });
+    expect(children.every(({ boxId }) => boxId === children[0]?.boxId)).toBe(true);
+  });
+
+  it('forgets the children of a PDF with the PDF', async () => {
+    const { owner, token } = await setupOwner();
+    const statement = await storeMedia({ owner, mime: 'application/pdf', bytes: new Uint8Array(MEDIA_DOCUMENT_MAX_BYTES + 1) });
+    const sourceId = await importLinked({ owner, token, externalReference: 'forgotten-statement', media: [statement] });
+    const chunks = [
+      textPartOf({ name: 'text-part-1.txt', text: 'Extrato parte um' }),
+      textPartOf({ name: 'text-part-2.txt', text: 'Extrato parte dois' }),
+    ];
+    const container = fakeContainer({ renditions: chunks, script: [doneStatus({ renditions: chunks })] });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: noTextExtractor() });
+    const childIds = (await childrenOf({ owner, sourceId })).map(({ id }) => String(id));
+    expect(childIds).toHaveLength(2);
+    expect(toolError(await callTool({ token, name: Tool.Forget, args: { sourceId } }))).toBeNull();
+    const remaining = await queryBrain({ owner, sql: 'SELECT id FROM sources WHERE id IN (?, ?, ?)', params: [sourceId, ...childIds] });
+    expect(remaining).toEqual([]);
+  });
+
+  it('downloads the renditions of a finished preparation one at a time, so they never sit in memory together', async () => {
+    const { owner, token } = await setupOwner();
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned pdf') });
+    await importLinked({ owner, token, externalReference: 'scan-sequential', media: [scan] });
+    const pages = [PAGE_ONE, PAGE_TWO, PAGE_THREE];
+    const container = fakeContainer({ renditions: pages, script: [doneStatus({ renditions: pages })] });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(container.downloads).toHaveLength(pages.length);
+    expect(container.maxConcurrentDownloads).toBe(1);
   });
 
   it('extracts every page of a three-page scanned PDF into its source, each page once', async () => {

@@ -17,6 +17,13 @@ import {
   mediaRenditionsOfStatement,
   mediaRenditionStatement,
   MediaJobStatus,
+  intakeStatements,
+  linkMediaStatements,
+  partLinkStatement,
+  splitParentStatement,
+  sourceByParentHashStatement,
+  textPartTitleOf,
+  type SplitParent,
   MediaPreparationStatus,
   progressMediaPreparationStatement,
   type PageBatchProgress,
@@ -44,6 +51,7 @@ import {
   MEDIA_PREPARATION_RUNNING_REASON,
   MEDIA_PREPARATION_POLL_MILLISECONDS,
   MEDIA_PREPARATION_UNAVAILABLE_REASON,
+  MEDIA_SOURCE_MISSING_REASON,
 } from './constants';
 import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
 import { PreparationContainerStatus } from './enums';
@@ -268,10 +276,11 @@ async function downloadMediaOf({
 }): Promise<LinkableMedia[]> {
   const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
   return names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime, size }) => {
+    const downloaded = await previous;
     const bytes = await environment.port.download({ instance, name, size });
     const sha256 = await bytesSha256Hex({ bytes });
     await environment.writeMedia({ sha256, mime, bytes });
-    return [...(await previous), { sha256, mime, size: bytes.byteLength }];
+    return [...downloaded, { sha256, mime, size: bytes.byteLength }];
   }, Promise.resolve([]));
 }
 
@@ -292,6 +301,80 @@ async function linkEntriesOf({
   const at = instantOf({ clock });
   const links = await linkAttachmentStatementsOf({ database, original, attachments: entries, at });
   await database.transaction([...entries.map(({ sha256, mime, size }) => registerMediaStatement({ sha256, mime, size, at })), ...links]);
+}
+
+async function textPartStatementsOf({
+  database,
+  parentId,
+  parts,
+  at,
+  random,
+}: {
+  database: SqlDatabase;
+  parentId: string;
+  parts: LinkableMedia[];
+  at: string;
+  random: Random;
+}): Promise<SqlStatement[]> {
+  const parent = await database.first<SplitParent>(splitParentStatement({ sourceId: parentId }));
+  if (parent === null) throw new Error(MEDIA_SOURCE_MISSING_REASON);
+  const plans = await Promise.all(
+    parts.map(async (part, index): Promise<SqlStatement[]> => {
+      const isWritten =
+        (await database.first<{ id: string }>(sourceByParentHashStatement({ parentId, contentHash: part.sha256 }))) !== null;
+      if (isWritten) return [];
+      const partIndex = index + 1;
+      const partId = random.uuid();
+      return [
+        ...intakeStatements({
+          sourceId: partId,
+          mediaType: parent.mediaType,
+          contentHash: part.sha256,
+          domain: parent.domain,
+          sensitivity: parent.sensitivity,
+          boxId: parent.boxId,
+          at,
+          excerpts: [],
+          title: textPartTitleOf({ title: parent.title, index: partIndex, count: parts.length }),
+          occurredAt: parent.occurredAt,
+          url: parent.url,
+          intakeModel: parent.intakeModel,
+          injectionSuspected: false,
+          divergences: [],
+          originalDate: parent.originalDate,
+          externalReference: null,
+        }),
+        partLinkStatement({ partId, parentId, partIndex }),
+        ...linkMediaStatements({ sourceId: partId, media: [part], at }),
+      ];
+    }),
+  );
+  return plans.flat();
+}
+
+async function linkTextPartsOf({
+  database,
+  environment,
+  original,
+  names,
+  clock,
+  random,
+}: {
+  database: SqlDatabase;
+  environment: PreparationEnvironment;
+  original: DueMediaJob;
+  names: { name: string; mime: string; size: number }[];
+  clock: Clock;
+  random: Random;
+}): Promise<void> {
+  const parts = await downloadMediaOf({ environment, original, names });
+  const at = instantOf({ clock });
+  const sources = await database.all<{ sourceId: string }>(sourcesLinkingMediaStatement({ sha256: original.sha256 }));
+  const plans = await Promise.all(sources.map(({ sourceId }) => textPartStatementsOf({ database, parentId: sourceId, parts, at, random })));
+  await database.transaction([
+    ...parts.map(({ sha256, mime, size }) => registerMediaStatement({ sha256, mime, size, at })),
+    ...plans.flat(),
+  ]);
 }
 
 async function storeRenditions({
@@ -379,12 +462,14 @@ async function poll({
   original,
   row,
   clock,
+  random,
 }: {
   database: SqlDatabase;
   environment: PreparationEnvironment;
   original: DueMediaJob;
   row: MediaPreparationRow;
   clock: Clock;
+  random: Random;
 }): Promise<void> {
   const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
   const status = await environment.port.status({ instance });
@@ -438,7 +523,11 @@ async function poll({
     await failPermanently({ clock, database, row, attempts: row.attempts + 1, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
     return;
   }
-  const stored = await storeRenditions({ clock, database, environment, original, names: status.renditions });
+  const textParts = status.renditions.filter(({ mime }) => mime === TEXT_LAYER_MIME);
+  const isSplitTextLayer = textParts.length > 1;
+  if (isSplitTextLayer) await linkTextPartsOf({ clock, database, environment, original, names: textParts, random });
+  const pageNames = isSplitTextLayer ? status.renditions.filter(({ mime }) => mime !== TEXT_LAYER_MIME) : status.renditions;
+  const stored = await storeRenditions({ clock, database, environment, original, names: pageNames });
   const pageBatch = status.pageBatch;
   if (pageBatch !== null && pageBatch.nextPage !== null)
     return linkBatch({
@@ -460,6 +549,7 @@ async function advance({
   row,
   deadline,
   clock,
+  random,
 }: {
   database: SqlDatabase;
   environment: PreparationEnvironment;
@@ -467,8 +557,9 @@ async function advance({
   row: MediaPreparationRow;
   deadline: number;
   clock: Clock;
+  random: Random;
 }): Promise<void> {
-  if (row.status === MediaPreparationStatus.Running) return poll({ clock, database, environment, original, row });
+  if (row.status === MediaPreparationStatus.Running) return poll({ clock, database, environment, original, row, random });
   return upload({ clock, database, environment, original, row, deadline });
 }
 
@@ -479,12 +570,14 @@ export async function runPreparation({
   original,
   deadline,
   clock,
+  random,
 }: {
   database: SqlDatabase;
   environment: PreparationEnvironment | null;
   original: DueMediaJob;
   deadline: number;
   clock: Clock;
+  random: Random;
 }): Promise<void> {
   const existing = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: original.sha256 }));
   if (existing !== null && existing.status === MediaPreparationStatus.Done) return renderSources({ clock, database, original, note: null });
@@ -528,7 +621,7 @@ export async function runPreparation({
   await database.run(queueMediaPreparationStatement({ sha256: original.sha256, at: instantOf({ clock }) }));
   const row = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: original.sha256 }));
   if (row === null) throw new Error(MEDIA_PREPARATION_FAILED_REASON);
-  await advance({ clock, database, environment, original, row, deadline }).catch((error: unknown) =>
+  await advance({ clock, database, environment, original, row, deadline, random }).catch((error: unknown) =>
     failPreparation({ clock, database, row, error }),
   );
 }

@@ -1,4 +1,4 @@
-import type { MediaType } from './contract';
+import type { Domain, MediaType, Sensitivity } from './contract';
 import { type SqlStatement } from './sql-database';
 
 export enum SplitPhase {
@@ -23,6 +23,9 @@ export type SplitParent = {
   url: string | null;
   intakeModel: string;
   originalDate: string | null;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
 };
 
 export function splitProgressStatement({ sourceId, sha256 }: { sourceId: string; sha256: string }): SqlStatement {
@@ -65,7 +68,8 @@ export function deleteSplitProgressStatement({ sourceId, sha256 }: { sourceId: s
 
 export function splitParentStatement({ sourceId }: { sourceId: string }): SqlStatement {
   return {
-    sql: `SELECT title, media_type AS mediaType, occurred_at AS occurredAt, url, intake_model AS intakeModel, original_date AS originalDate
+    sql: `SELECT title, media_type AS mediaType, occurred_at AS occurredAt, url, intake_model AS intakeModel, original_date AS originalDate,
+        domain, sensitivity, box_id AS boxId
       FROM sources WHERE id = ?`,
     params: [sourceId],
   };
@@ -88,5 +92,15 @@ export function splitSiblingsStatement({ parentId }: { parentId: string }): SqlS
   return {
     sql: 'SELECT id AS sourceId, part_index AS partIndex FROM sources WHERE part_of_source_id = ? ORDER BY part_index',
     params: [parentId],
+  };
+}
+
+export function descendantSourcesStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return {
+    sql: `WITH RECURSIVE descendants(id) AS (
+        SELECT id FROM sources WHERE part_of_source_id = ?
+        UNION SELECT s.id FROM sources s JOIN descendants d ON s.part_of_source_id = d.id
+      ) SELECT id FROM descendants`,
+    params: [sourceId],
   };
 }

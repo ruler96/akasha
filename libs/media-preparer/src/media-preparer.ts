@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
   SPEECH_CONVERTED_MIMES,
   MEDIA_IMAGE_MAX_BYTES,
+  MEDIA_PDF_TEXT_CEILING_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
 } from '@akasha/core';
@@ -48,10 +50,11 @@ import {
   PDF_RENDER_DPI,
   PDF_TEXT_ENCODING,
   PDF_TEXT_FILE_NAME,
+  PDF_TEXT_READ_ENCODING,
+  PDF_TEXT_PART_NAME_PREFIX,
   PDF_PAGE_BREAK,
   PDF_SCANNED_PAGE_NAME_PREFIX,
   PDF_SINGLE_FILE_FLAG,
-  PDF_TEXT_STDOUT,
   VIDEO_STREAM_SELECTOR,
   SPEECH_BITRATE,
   SPEECH_CHANNELS,
@@ -414,29 +417,55 @@ function renderedPageNumberOf({ path, label }: { path: string; label: string }):
   return Number(match[1]);
 }
 
-async function pdfPageTextsOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string[]> {
-  const result = await invoke({
-    run,
-    tool: MediaTool.Pdftotext,
-    label: input.label,
-    args: ['-enc', PDF_TEXT_ENCODING, input.inputPath, PDF_TEXT_STDOUT],
-    overflowReason: MEDIA_PDF_TEXT_OVER_CEILING_REASON,
-  });
-  return result.output.split(PDF_PAGE_BREAK).slice(0, -1);
+async function pdfTextFileOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<string> {
+  const textPath = join(input.directory, PDF_TEXT_FILE_NAME);
+  await invoke({ run, tool: MediaTool.Pdftotext, label: input.label, args: ['-enc', PDF_TEXT_ENCODING, input.inputPath, textPath] });
+  return textPath;
 }
 
-function scannedPageNumbersOf({ pageTexts }: { pageTexts: string[] }): number[] {
-  return pageTexts
-    .map((pageText, index) => ({ pageNumber: index + PDF_FIRST_PAGE, pageText }))
-    .filter(({ pageText }) => pageText.trim().length === 0)
-    .map(({ pageNumber }) => pageNumber);
+async function* pdfPageTextsOf({ path }: { path: string }): AsyncGenerator<string> {
+  let pending = '';
+  for await (const chunk of createReadStream(path, { encoding: PDF_TEXT_READ_ENCODING })) {
+    const pieces = (pending + chunk).split(PDF_PAGE_BREAK);
+    pending = pieces.slice(-1).join('');
+    yield* pieces.slice(0, -1);
+  }
 }
 
-async function pdfTextRenditionOf({ text, directory }: { text: string; directory: string }): Promise<PreparedRendition[]> {
+async function scannedPageNumbersOf({ path }: { path: string }): Promise<number[]> {
+  const pageNumbers: number[] = [];
+  let pageNumber = PDF_FIRST_PAGE;
+  for await (const pageText of pdfPageTextsOf({ path })) {
+    if (pageText.trim().length === 0) pageNumbers.push(pageNumber);
+    pageNumber += 1;
+  }
+  return pageNumbers;
+}
+
+async function pdfTextPartOf({ directory, index, text }: { directory: string; index: number; text: string }): Promise<PreparedRendition[]> {
   if (text.trim().length === 0) return [];
-  const outputPath = join(directory, PDF_TEXT_FILE_NAME);
+  const outputPath = join(directory, `${PDF_TEXT_PART_NAME_PREFIX}-${index}.txt`);
   await writeFile(outputPath, text, 'utf8');
   return [{ path: outputPath, mime: MediaMime.Text }];
+}
+
+async function pdfTextRenditionsOf({ input, path }: { input: PreparationInput; path: string }): Promise<PreparedRendition[]> {
+  const renditions: PreparedRendition[] = [];
+  let part = '';
+  let partBytes = 0;
+  for await (const pageText of pdfPageTextsOf({ path })) {
+    const pageBytes = Buffer.byteLength(pageText);
+    if (pageBytes > MEDIA_PDF_TEXT_CEILING_BYTES)
+      throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
+    if (partBytes + pageBytes > MEDIA_PDF_TEXT_CEILING_BYTES) {
+      renditions.push(...(await pdfTextPartOf({ directory: input.directory, index: renditions.length + 1, text: part })));
+      part = '';
+      partBytes = 0;
+    }
+    part += pageText;
+    partBytes += pageBytes;
+  }
+  return [...renditions, ...(await pdfTextPartOf({ directory: input.directory, index: renditions.length + 1, text: part }))];
 }
 
 async function scannedPageRenditionOf({
@@ -470,10 +499,9 @@ async function scannedPageRenditionOf({
 }
 
 async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
-  const pageTexts = await pdfPageTextsOf({ run, input });
-  const textRenditions =
-    input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionOf({ text: pageTexts.join(''), directory: input.directory }) : [];
-  const scannedPageNumbers = scannedPageNumbersOf({ pageTexts });
+  const textPath = await pdfTextFileOf({ run, input });
+  const scannedPageNumbers = await scannedPageNumbersOf({ path: textPath });
+  const textRenditions = input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionsOf({ input, path: textPath }) : [];
   const batchPages = scannedPageNumbers.filter((pageNumber) => pageNumber >= input.fromPage);
   const renderedPages = batchPages.slice(0, PDF_BATCH_PAGES);
   const scannedRenditions = await renderedPages.reduce<Promise<PreparedRendition[]>>(
