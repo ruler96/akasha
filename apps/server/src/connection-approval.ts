@@ -16,7 +16,8 @@ import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { nowInstant } from './time';
-import { BindingName, directoryOf, optionalBindingOf } from './config';
+import { directoryOf } from './config';
+import { BindingName, optionalBindingOf } from './configuration';
 
 enum ApprovalStep {
   Options = 'options',

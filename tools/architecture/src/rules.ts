@@ -26,6 +26,7 @@ export enum Rule {
   Patch = 'patch',
   Environment = 'environment',
   PortShadow = 'port-shadow',
+  RootContent = 'root-content',
 }
 
 enum PackageRole {
@@ -54,7 +55,8 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts', 'tools/cli/src/main.ts'];
+const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
+const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'tools/cli/src/main.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
 const SYSTEM_PREFIX = 'system';
@@ -112,6 +114,7 @@ const PACKAGE_MANIFEST_NAME = 'package.json';
 const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
+const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
 
 function packageDirOf({ file }: { file: string }): string {
   const [root, name] = file.split('/');
@@ -488,6 +491,9 @@ export function adapterFileViolationsOf({
   text: string;
   adapterDirectories?: string[];
 }): Violation[] {
+  if (file.startsWith(`${CORE_DIRECTORY}/`)) {
+    return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
+  }
   if (!ADAPTER_FILE_PATTERN.test(file)) return [];
   const isPlacedInAllowedPackage = isInAdapterDirectory({ file, adapterDirectories });
   const placementViolations: Violation[] = isPlacedInAllowedPackage
@@ -509,7 +515,7 @@ export function processorImportViolationsOf({
   adapterDirectories?: string[];
 }): Violation[] {
   if (!isWorkspaceSource({ file })) return [];
-  const isRoot = COMPOSITION_ROOTS.includes(file);
+  const isRoot = ADAPTER_IMPORT_ROOTS.includes(file);
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => {
       if (isRoot) return false;
@@ -748,6 +754,39 @@ function runtimeManifestsOf({ root }: { root: string }): string[] {
   return RUNTIME_PACKAGE_DIRECTORIES.map((directory) => `${directory}/package.json`).filter((file) => existsSync(join(root, file)));
 }
 
+const ROOT_CONTENT_DETAIL = 'exports domain logic from a composition root; roots hold only wiring';
+const ROOT_WIRING_BASE_PATTERN = /BrainStore|DurableObject/;
+const ENVIRONMENT_PARAMETER_PATTERN = /\benv\b/;
+
+function isWiringClass({ declaration, sourceFile }: { declaration: ts.ClassDeclaration; sourceFile: ts.SourceFile }): boolean {
+  const heritage = declaration.heritageClauses;
+  if (heritage === undefined) return false;
+  return heritage.some((clause) => ROOT_WIRING_BASE_PATTERN.test(clause.getText(sourceFile)));
+}
+
+function isWiringFunction({ declaration, sourceFile }: { declaration: ts.FunctionDeclaration; sourceFile: ts.SourceFile }): boolean {
+  return declaration.parameters.some((parameter) => ENVIRONMENT_PARAMETER_PATTERN.test(parameter.getText(sourceFile)));
+}
+
+function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Statement; sourceFile: ts.SourceFile }): boolean {
+  if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) return false;
+  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
+  if (modifiers === undefined) return false;
+  const isExported = modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+  if (!isExported) return false;
+  if (ts.isClassDeclaration(statement)) return !isWiringClass({ declaration: statement, sourceFile });
+  if (ts.isFunctionDeclaration(statement)) return !isWiringFunction({ declaration: statement, sourceFile });
+  return ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement);
+}
+
+export function rootContentViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!COMPOSITION_ROOTS.includes(file)) return [];
+  const sourceFile = sourceOf({ file, text });
+  return sourceFile.statements
+    .filter((statement) => isDomainExportStatement({ statement, sourceFile }))
+    .map(() => ({ file, rule: Rule.RootContent, detail: ROOT_CONTENT_DETAIL }));
+}
+
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
@@ -813,5 +852,6 @@ function typeScriptViolationsOf({
     ...patchViolationsOf({ file, text }),
     ...environmentViolationsOf({ file, text, adapterDirectories }),
     ...portShadowViolationsOf({ file, text, portNames }),
+    ...rootContentViolationsOf({ file, text }),
   ];
 }

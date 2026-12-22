@@ -16,10 +16,11 @@ import {
   manifestViolationsOf,
   networkViolationsOf,
   patchViolationsOf,
-  portNamesOf,
   packageRoleViolationsOf,
+  portNamesOf,
   portShadowViolationsOf,
   processorImportViolationsOf,
+  rootContentViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -33,7 +34,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 121;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 125;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -499,6 +500,65 @@ describe('processor import rule', () => {
   it('flags a processor import from a file that is only named like an adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+  });
+});
+
+describe('composition root content', () => {
+  it('flags a function, an enum, a value or a plain class exported from a root', () => {
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export function build() {}' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/config.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export const planted = 1;' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export class Planted extends Error {}' }).length).toBe(1);
+  });
+
+  it('allows the Durable Object and worker classes, re-exports, default exports and types', () => {
+    const durable = 'export class BrainStore extends DurableObject<Cloudflare.Env> {}';
+    const subclass = 'export class BrainStore extends CoreBrainStore {}';
+    expect(rootContentViolationsOf({ file: 'apps/server/e2e/worker.ts', text: durable })).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: subclass })).toEqual([]);
+    expect(
+      rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: "export { createApplication } from './application';" }),
+    ).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export default { fetch() {} };' })).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export type Grant = { role: string };' })).toEqual([]);
+  });
+
+  it('allows a function that takes the binding environment, and only that', () => {
+    const reader = 'export function operatorTokenOf({ env }: { env: Cloudflare.Env }): string | undefined { return env.OPERATOR_TOKEN; }';
+    expect(rootContentViolationsOf({ file: 'apps/server/src/config.ts', text: reader })).toEqual([]);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export function createApplication({ origin }: { origin: string }) {}',
+      }).length,
+    ).toBe(1);
+  });
+
+  it('checks no file outside the composition roots', () => {
+    expect(rootContentViolationsOf({ file: 'apps/server/src/planted.ts', text: 'export function build() {}' })).toEqual([]);
+  });
+});
+
+describe('exemptions per rule', () => {
+  it('never exempts a libs/core file from forbidden APIs by its filename', () => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/clock-adapter.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-client.ts', text: "await fetch('https://example.com');" }).length).toBe(
+      1,
+    );
+  });
+
+  it('keeps brain-store and the CLI entry point out of the forbidden-API exemption', () => {
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/brain-store.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/brain-store.ts', text: "await fetch('https://example.com');" }).length).toBe(
+      1,
+    );
+    expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/main.ts', text: 'const at = Date.now();' }).length).toBe(1);
+  });
+
+  it('lets only the CLI entry point import an adapter outside the composition roots', () => {
+    const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
   });
 });
 

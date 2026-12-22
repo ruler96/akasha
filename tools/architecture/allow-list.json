@@ -273,6 +273,13 @@
     "adr": "0030"
   },
   {
+    "file": "apps/server/test/client.ts",
+    "rule": "processor",
+    "detail": "../src/oauth-adapter",
+    "area": "server",
+    "adr": "0030"
+  },
+  {
     "file": "apps/server/test/hybrid-search.test.ts",
     "rule": "processor",
     "detail": "../src/pause-adapter",
@@ -315,9 +322,30 @@
     "adr": "0030"
   },
   {
+    "file": "apps/server/test/oauth.test.ts",
+    "rule": "processor",
+    "detail": "../src/oauth-adapter",
+    "area": "server",
+    "adr": "0030"
+  },
+  {
+    "file": "apps/server/test/owner-tools.test.ts",
+    "rule": "processor",
+    "detail": "../src/oauth-adapter",
+    "area": "server",
+    "adr": "0030"
+  },
+  {
     "file": "apps/server/test/pause-adapter.test.ts",
     "rule": "processor",
     "detail": "../src/pause-adapter",
+    "area": "server",
+    "adr": "0030"
+  },
+  {
+    "file": "apps/server/test/refresh-reuse.test.ts",
+    "rule": "processor",
+    "detail": "../src/oauth-adapter",
     "area": "server",
     "adr": "0030"
   },
