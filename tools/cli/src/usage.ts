@@ -10,6 +10,7 @@ import {
   SETUP_USAGE,
   USAGE,
   VERIFY_USAGE,
+  WATCH_USAGE,
   WHOAMI_USAGE,
 } from './constants';
 
@@ -23,6 +24,7 @@ const USAGE_BY_COMMAND: Record<Command, string> = {
   [Command.Verify]: VERIFY_USAGE,
   [Command.Extraction]: EXTRACTION_USAGE,
   [Command.Move]: MOVE_USAGE,
+  [Command.Watch]: WATCH_USAGE,
 };
 
 function isCommand(value: string | undefined): value is Command {

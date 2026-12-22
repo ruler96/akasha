@@ -8,6 +8,7 @@ export enum Command {
   Verify = 'verify',
   Extraction = 'extraction',
   Move = 'move',
+  Watch = 'watch',
 }
 
 export enum ExportFileName {
@@ -40,6 +41,18 @@ export const IMPORT_USAGE =
 export const RETRY_FAILED_FLAG = '--retry-failed';
 export const EXTRACTION_USAGE = `usage: akasha extraction [${RETRY_FAILED_FLAG}]`;
 export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...';
+export const WATCH_USAGE = 'usage: akasha watch add <folder> --box <slug> | akasha watch run [--once] | akasha watch status';
+export const WATCH_STORE_FILE = 'watch.json';
+export const WATCH_PLAN_DIRECTORY = 'watch-plans';
+export const WATCH_INTERVAL_MILLISECONDS = 60_000;
+export const WATCH_INTAKE_MODEL = 'akasha-watch-folder';
+export const WATCH_SNIFF_BYTES = 8192;
+export const WATCH_SYSTEM_FILE_NAMES = ['.DS_Store', 'Icon\r'];
+export const WATCH_APPLE_DOUBLE_PREFIX = '._';
+export const WATCH_UNIDENTIFIED_BINARY_MIME = 'application/octet-stream';
+export const WATCH_UNKNOWN_BINARY_DETAIL = 'unknown binary content';
+export const NOT_IMPORTED_DETAIL_MAX_LENGTH = 200;
+export const NOT_IMPORTED_RECORD_BATCH_SIZE = 100;
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const LOGOUT_USAGE = 'usage: akasha logout';

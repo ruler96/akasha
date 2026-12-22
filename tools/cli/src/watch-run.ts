@@ -1,0 +1,164 @@
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { SESSION_LOCK_DIRECTORY } from './auth-constants';
+import { WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
+import { homeDirectoryOf } from './session-lock';
+import { loadWatchStore } from './watch-store';
+import { parseWatchCommandLine, WatchAction } from './watch-command';
+import { openProcessSession } from './account-commands';
+import { pauseFor } from './node-adapters';
+import { importReportLines } from './import-command';
+import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
+import { importWatchedFilesOf } from './watch-import';
+import { runWatchCycleOf } from './watch-cycle';
+import { saveWatchStore, type WatchStore } from './watch-store';
+import { isIdentifiedFile, type WatchedFile } from './watch-changes';
+
+export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
+  const existing = store.folders.find((watched) => watched.folder === folder);
+  if (existing !== undefined && existing.box !== box) throw new Error(`${folder} is already watched into box ${existing.box}`);
+  if (existing !== undefined) return store;
+  return { ...store, folders: [...store.folders, { folder, box }] };
+}
+
+export function watchStatusLinesOf({ store }: { store: WatchStore }): string[] {
+  const folderLines = store.folders.map(({ folder, box }) => {
+    const seen = store.seen[folder];
+    const seenCount = seen === undefined ? 0 : Object.keys(seen).length;
+    return `${folder} -> box ${box}: ${seenCount} files seen`;
+  });
+  if (store.pending.length === 0) return folderLines;
+  return [...folderLines, `${store.pending.length} not-imported pending report`];
+}
+
+type ImportFiles = (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
+type RecordItems = (args: { items: NotImportedItem[] }) => Promise<void>;
+export type WatchCycleOutcome = { store: WatchStore; recordFailure: string | null };
+
+export async function watchCycleOfAll({
+  store,
+  storePath,
+  importFiles,
+  recordItems,
+}: {
+  store: WatchStore;
+  storePath: string;
+  importFiles: ImportFiles;
+  recordItems: RecordItems;
+}): Promise<WatchCycleOutcome> {
+  let next = store;
+  for (const watch of store.folders) {
+    const seenOfFolder = next.seen[watch.folder];
+    const seen = seenOfFolder === undefined ? {} : seenOfFolder;
+    const result = await runWatchCycleOf({ watch, seen, importFiles });
+    next = {
+      ...next,
+      seen: { ...next.seen, [watch.folder]: result.seen },
+      pending: [...next.pending, ...result.notImported],
+    };
+    await saveWatchStore({ path: storePath, store: next });
+  }
+  return recordPendingOf({ store: next, storePath, recordItems });
+}
+
+async function recordPendingOf({
+  store,
+  storePath,
+  recordItems,
+}: {
+  store: WatchStore;
+  storePath: string;
+  recordItems: RecordItems;
+}): Promise<WatchCycleOutcome> {
+  if (store.pending.length === 0) return { store, recordFailure: null };
+  try {
+    await recordItems({ items: store.pending });
+  } catch (error) {
+    return {
+      store,
+      recordFailure: `${store.pending.length} not-imported pending report could not be sent to akasha: ${messageOf({ error })}. It is kept in watch state and retried on the next cycle.`,
+    };
+  }
+  const next = { ...store, pending: [] };
+  await saveWatchStore({ path: storePath, store: next });
+  return { store: next, recordFailure: null };
+}
+
+function messageOf({ error }: { error: unknown }): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export async function watchCycleLoopOf({
+  runCycle,
+  reportFailure,
+}: {
+  runCycle: () => Promise<WatchCycleOutcome>;
+  reportFailure: (message: string) => void;
+}): Promise<void> {
+  try {
+    const outcome = await runCycle();
+    if (outcome.recordFailure !== null) reportFailure(outcome.recordFailure);
+  } catch (error) {
+    reportFailure(messageOf({ error }));
+  }
+}
+
+function importFilesOf({ planDirectory }: { planDirectory: string }): ImportFiles {
+  return async ({ box, files }) => {
+    const identifiedFiles = files.filter(isIdentifiedFile);
+    const unknownItems = unknownBinaryItemsOf({ box, files: files.filter((file) => !isIdentifiedFile(file)) });
+    if (identifiedFiles.length === 0) return unknownItems;
+    const report = await importWatchedFilesOf({ box, files: identifiedFiles, planPath: join(planDirectory, `${box}.jsonl`) });
+    process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
+    return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
+  };
+}
+
+function recordItemsOf(): RecordItems {
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession()), items });
+}
+
+async function watchCycleCommandOf({ storePath, planDirectory }: { storePath: string; planDirectory: string }): Promise<WatchCycleOutcome> {
+  const outcome = await watchCycleOfAll({
+    store: await loadWatchStore({ path: storePath }),
+    storePath,
+    importFiles: importFilesOf({ planDirectory }),
+    recordItems: recordItemsOf(),
+  });
+  process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
+  return outcome;
+}
+
+function watchPathsOf(): { storePath: string; planDirectory: string } {
+  const directory = join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY);
+  return { storePath: join(directory, WATCH_STORE_FILE), planDirectory: join(directory, WATCH_PLAN_DIRECTORY) };
+}
+
+export async function watchCommand({ argv }: { argv: string[] }): Promise<void> {
+  const parsed = parseWatchCommandLine({ argv });
+  const { storePath, planDirectory } = watchPathsOf();
+  await mkdir(planDirectory, { recursive: true });
+  if (parsed.action === WatchAction.Status) {
+    const store = await loadWatchStore({ path: storePath });
+    process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
+    return;
+  }
+  if (parsed.action === WatchAction.Add) {
+    const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
+    await saveWatchStore({ path: storePath, store });
+    process.stdout.write(`watching ${parsed.folder} into box ${parsed.box}\n`);
+    return;
+  }
+  if (parsed.action === WatchAction.Run && parsed.once) {
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory });
+    if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
+    return;
+  }
+  while (true) {
+    await watchCycleLoopOf({
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory }),
+      reportFailure: (message) => process.stderr.write(`${message}\n`),
+    });
+    await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
+  }
+}

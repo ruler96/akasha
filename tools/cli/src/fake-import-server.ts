@@ -8,6 +8,7 @@ import {
   MEDIA_PENDING_LIST_LIMIT,
   MediaJobStatus,
   Tool,
+  refusedMediaOf,
 } from '@akasha/core';
 import { pauseFor } from './node-adapters';
 
@@ -54,7 +55,7 @@ export const REJECTED_MARKER = 'REJECT-ME';
 export const FLOOR_MARKER = 'FLOOR-ME';
 export const SUGGESTED_BOX = 'work-confidential';
 
-type FakeItem = { externalReference: string; text: string; box: string };
+type FakeItem = { externalReference: string; text: string; box: string; media: string[] };
 
 function answer({ payload, isError = false }: { payload: unknown; isError?: boolean }): Response {
   const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
@@ -116,7 +117,17 @@ export function createFakeImportServer({
 
   function importItems({ items }: { items: FakeItem[] }): Response {
     const results = items.map((item, index) => {
-      const base = { index, externalReference: item.externalReference, sourceId: null, suggestedBox: null, refusedMedia: [] };
+      const registeredMedia = item.media.flatMap((sha256) => {
+        const registered = media.get(sha256);
+        return registered === undefined ? [] : [{ sha256, mime: registered.mime, size: registered.size }];
+      });
+      const base = {
+        index,
+        externalReference: item.externalReference,
+        sourceId: null,
+        suggestedBox: null,
+        refusedMedia: refusedMediaOf({ media: registeredMedia }),
+      };
       const isFloorRaised = item.text.includes(FLOOR_MARKER) && item.box !== SUGGESTED_BOX;
       if (isFloorRaised) {
         return {
