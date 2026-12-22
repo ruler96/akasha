@@ -1,47 +1,4 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import { scopeCondition } from './graph-queries';
-import type { SqlStatement } from './sql-database';
-
-export type HandoffRecord = {
-  id: number;
-  title: string;
-  goal: string;
-  currentState: string;
-  decisions: string;
-  nextSteps: string;
-  openQuestions: string;
-  sourceIds: string;
-  model: string;
-  targetHint: string | null;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  injectionSuspected: number;
-  createdAt: string;
-  boxSlug: string;
-};
-
-export type HandoffPickupRecord = { model: string; pickedUpAt: string };
-
-export type NewHandoff = {
-  title: string;
-  goal: string;
-  currentState: string;
-  decisions: string;
-  nextSteps: string;
-  openQuestions: string;
-  sourceIds: string;
-  model: string;
-  targetHint: string | null;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  injectionSuspected: number;
-  createdAt: string;
-};
-
-export type HandoffSummary = { open: number };
+import { scopeCondition, type GrantScope, type NewHandoff, type SqlStatement } from '@akasha/core';
 
 const HANDOFF_COLUMNS = `h.id AS id, h.title AS title, h.goal AS goal, h.current_state AS currentState, h.decisions AS decisions,
   h.next_steps AS nextSteps, h.open_questions AS openQuestions, h.source_ids AS sourceIds, h.model AS model, h.target_hint AS targetHint,

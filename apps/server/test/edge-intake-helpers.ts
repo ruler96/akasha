@@ -14,7 +14,18 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlImportRepository, sqlIntakeDuplicates, sqlNotImportedRepository, sqlVerificationRepository } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlGraphReadModel,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlNotImportedRepository,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
+  sqlVerificationRepository,
+} from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -38,6 +49,12 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
