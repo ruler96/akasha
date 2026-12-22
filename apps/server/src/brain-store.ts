@@ -2,7 +2,6 @@ import {
   AgentRole,
   paidCallRecorderOf,
   registerMediaStatement,
-  sqlSpendLedger,
   systemClock,
   type Clock,
   type Random,
@@ -194,9 +193,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     };
   }
 
-  protected ownerSpendLedger(): SpendLedger {
-    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
-  }
+  protected abstract ownerSpendLedger(): SpendLedger;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
