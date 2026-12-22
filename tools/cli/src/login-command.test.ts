@@ -1,3 +1,4 @@
+import { systemClock } from '@akasha/core';
 import { originOfAddress } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
@@ -27,7 +28,7 @@ describe('login', () => {
     const { opened, openBrowser } = browserThat({ server });
     const lines: string[] = [];
     await runLogin({
-      lock: await createTemporaryLock(),
+      lock: await createTemporaryLock({ clock: systemClock.now }),
       url: ORIGIN,
       keychain,
       fetcher: server.fetcher,
@@ -54,7 +55,7 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     const { opened, openBrowser } = browserThat({ server });
     await runLogin({
-      lock: await createTemporaryLock(),
+      lock: await createTemporaryLock({ clock: systemClock.now }),
       url: `${ORIGIN}/mcp`,
       keychain,
       fetcher: server.fetcher,
@@ -69,7 +70,7 @@ describe('login', () => {
     const server = createFakeAuthServer();
     const keychain = createFakeKeychain();
     await runLogin({
-      lock: await createTemporaryLock(),
+      lock: await createTemporaryLock({ clock: systemClock.now }),
       url: ORIGIN,
       keychain,
       fetcher: server.fetcher,
@@ -85,7 +86,7 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     await expect(
       runLogin({
-        lock: await createTemporaryLock(),
+        lock: await createTemporaryLock({ clock: systemClock.now }),
         url: ORIGIN,
         keychain,
         fetcher: server.fetcher,
@@ -103,7 +104,7 @@ describe('login', () => {
     const keychain = { ...createFakeKeychain(), isAvailable: false };
     await expect(
       runLogin({
-        lock: await createTemporaryLock(),
+        lock: await createTemporaryLock({ clock: systemClock.now }),
         url: ORIGIN,
         keychain,
         fetcher: server.fetcher,
@@ -168,7 +169,7 @@ describe('login under the session lock', () => {
     };
     await expect(
       runLogin({
-        lock: await createTemporaryLock(),
+        lock: await createTemporaryLock({ clock: systemClock.now }),
         url: ORIGIN,
         keychain: createFakeKeychain(),
         fetcher: server.fetcher,
