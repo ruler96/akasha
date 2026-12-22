@@ -28,6 +28,7 @@ export enum Rule {
   PortShadow = 'port-shadow',
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
+  Locale = 'locale',
 }
 
 enum PackageRole {
@@ -37,6 +38,13 @@ enum PackageRole {
 enum UrlProtocol {
   Http = 'http:',
   Https = 'https:',
+}
+
+enum LocaleMethod {
+  ToLocaleString = 'toLocaleString',
+  ToLocaleDateString = 'toLocaleDateString',
+  ToLocaleTimeString = 'toLocaleTimeString',
+  LocaleCompare = 'localeCompare',
 }
 
 enum LoopbackHost {
@@ -1017,6 +1025,54 @@ function isPromptFile({ file }: { file: string }): boolean {
   return file.endsWith(PROMPT_FILE_SUFFIX);
 }
 
+const LOCALE_MODULE = 'libs/core/src/locale.ts';
+const UTC_LITERAL = 'UTC';
+const BROWSER_LOCALE_PATTERN = /^[a-z]{2,3}-[A-Z]{2}$/;
+const IANA_ZONE_PATTERN = /^[A-Z][a-z]+\/[A-Z][A-Za-z_]+$/;
+const LOCALE_METHOD_NAMES: string[] = Object.values(LocaleMethod);
+
+function isLocaleScope({ file }: { file: string }): boolean {
+  return file !== LOCALE_MODULE && !TEST_PATTERN.test(file);
+}
+
+function isLocaleLiteral({ value }: { value: string }): boolean {
+  return value === UTC_LITERAL || BROWSER_LOCALE_PATTERN.test(value) || IANA_ZONE_PATTERN.test(value);
+}
+
+function localeArgumentIndexOf({ methodName }: { methodName: string }): number {
+  return methodName === LocaleMethod.LocaleCompare ? 1 : 0;
+}
+
+function localeCallDetailsOf({ node, sourceFile }: { node: ts.CallExpression | ts.NewExpression; sourceFile: ts.SourceFile }): string[] {
+  const args = node.arguments === undefined ? [] : node.arguments;
+  const callee = node.expression;
+  if (ts.isPropertyAccessExpression(callee) && LOCALE_METHOD_NAMES.includes(callee.name.text)) {
+    const argument = args[localeArgumentIndexOf({ methodName: callee.name.text })];
+    if (argument === undefined) return [callee.name.text];
+    return ts.isStringLiteral(argument) ? [argument.text] : [];
+  }
+  const isIntlCall = ts.isPropertyAccessExpression(callee) && callee.expression.getText(sourceFile) === 'Intl';
+  return isIntlCall && args.length === 0 ? [callee.getText(sourceFile)] : [];
+}
+
+function localeDetailsOf({ node, sourceFile }: { node: ts.Node; sourceFile: ts.SourceFile }): string[] {
+  if (ts.isStringLiteral(node)) return isLocaleLiteral({ value: node.text }) ? [node.text] : [];
+  if (ts.isCallExpression(node) || ts.isNewExpression(node)) return localeCallDetailsOf({ node, sourceFile });
+  return [];
+}
+
+export function localeViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isLocaleScope({ file })) return [];
+  const sourceFile = sourceOf({ file, text });
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...localeDetailsOf({ node, sourceFile }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return details.map((detail) => ({ file, rule: Rule.Locale, detail }));
+}
+
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
@@ -1084,5 +1140,6 @@ function typeScriptViolationsOf({
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text }),
     ...promptFileViolationsOf({ file, text }),
+    ...localeViolationsOf({ file, text }),
   ];
 }
