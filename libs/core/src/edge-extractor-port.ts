@@ -7,6 +7,7 @@ export enum EdgeExtractionFailureReason {
   Unavailable = 'Unavailable',
   InvalidResponse = 'InvalidResponse',
   BudgetExhausted = 'BudgetExhausted',
+  Unauthorized = 'Unauthorized',
 }
 
 export type EdgeExtraction = { edges: ProposedEdge[]; costUsd: number };

@@ -11,6 +11,7 @@ export enum EdgeJobEvent {
   Exhaust = 'Exhaust',
   CapReached = 'CapReached',
   Stale = 'Stale',
+  Defer = 'Defer',
 }
 
 const EDGE_JOB_TRANSITIONS: Record<EdgeJobState, Partial<Record<EdgeJobEvent, EdgeJobState>>> = {
@@ -19,6 +20,7 @@ const EDGE_JOB_TRANSITIONS: Record<EdgeJobState, Partial<Record<EdgeJobEvent, Ed
     [EdgeJobEvent.Succeed]: EdgeJobState.Done,
     [EdgeJobEvent.Exhaust]: EdgeJobState.Failed,
     [EdgeJobEvent.CapReached]: EdgeJobState.Pending,
+    [EdgeJobEvent.Defer]: EdgeJobState.Pending,
     [EdgeJobEvent.Stale]: EdgeJobState.Pending,
   },
   [EdgeJobState.Done]: {},
