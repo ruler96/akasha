@@ -1,5 +1,6 @@
 import { RelationKind } from './contract';
 import { EDGE_OWNER_ALIAS, EDGE_ENTITY_SIMILARITY_THRESHOLD } from './constants';
+import { isSymmetricRelation } from './relations';
 import { normalizeText } from './text';
 
 export type EntityCandidateName = { entityId: number; names: string[]; similarity: number };
@@ -31,10 +32,9 @@ export function resolveEntityDecisionOf({
   candidates: EntityCandidateName[];
 }): EntityDecision {
   const normalizedName = normalizeText({ text: name });
-  if (normalizedName === EDGE_OWNER_ALIAS) {
-    if (ownerEntityId === null) return { kind: EntityDecisionKind.Create };
-    return { kind: EntityDecisionKind.Attach, entityId: ownerEntityId };
-  }
+  const isOwnerAlias = normalizedName === EDGE_OWNER_ALIAS;
+  if (isOwnerAlias && ownerEntityId === null) return { kind: EntityDecisionKind.Create };
+  if (isOwnerAlias && ownerEntityId !== null) return { kind: EntityDecisionKind.Attach, entityId: ownerEntityId };
   const exactIds = candidates.filter((candidate) => isNamedAs({ candidate, normalizedName })).map((candidate) => candidate.entityId);
   if (exactIds.length > 1) return { kind: EntityDecisionKind.Propose, entityIds: exactIds };
   const [exactId] = exactIds;
@@ -46,6 +46,18 @@ export function resolveEntityDecisionOf({
   return { kind: EntityDecisionKind.Create };
 }
 
+function isSameEndpoints({
+  edge,
+  proposed,
+}: {
+  edge: ExistingEdge;
+  proposed: Pick<ExistingEdge, 'fromEntityId' | 'toEntityId' | 'relation'>;
+}): boolean {
+  const isSameDirection = edge.fromEntityId === proposed.fromEntityId && edge.toEntityId === proposed.toEntityId;
+  const isReverseDirection = edge.fromEntityId === proposed.toEntityId && edge.toEntityId === proposed.fromEntityId;
+  return isSameDirection || (isReverseDirection && isSymmetricRelation({ relation: proposed.relation }));
+}
+
 export function existingEdgeOf({
   edges,
   proposed,
@@ -53,9 +65,7 @@ export function existingEdgeOf({
   edges: ExistingEdge[];
   proposed: Pick<ExistingEdge, 'fromEntityId' | 'toEntityId' | 'relation'>;
 }): number | null {
-  const match = edges.find(
-    (edge) => edge.fromEntityId === proposed.fromEntityId && edge.toEntityId === proposed.toEntityId && edge.relation === proposed.relation,
-  );
+  const match = edges.find((edge) => edge.relation === proposed.relation && isSameEndpoints({ edge, proposed }));
   if (match === undefined) return null;
   return match.id;
 }

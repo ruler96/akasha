@@ -2,6 +2,7 @@ import { RelationKind, Sensitivity } from './contract';
 import {
   EDGE_CNPJ_PATTERN,
   EDGE_CODE_LINE_PATTERN,
+  EDGE_CODE_LINE_RATIO,
   EDGE_CPF_PATTERN,
   EDGE_LONG_DIGIT_RUN_PATTERN,
   EDGE_PHONE_PATTERN,
@@ -20,6 +21,12 @@ const EDGE_BLOCKED_SENSITIVITIES: Sensitivity[] = [Sensitivity.Intimate, Sensiti
 
 const REDACTION_PATTERNS: RegExp[] = [EDGE_CNPJ_PATTERN, EDGE_CPF_PATTERN, EDGE_PHONE_PATTERN, EDGE_LONG_DIGIT_RUN_PATTERN];
 
+function isCodeShaped({ text }: { text: string }): boolean {
+  const lines = text.split('\n').filter((line) => line.trim() !== '');
+  const codeLines = lines.filter((line) => EDGE_CODE_LINE_PATTERN.test(line));
+  return codeLines.length >= lines.length * EDGE_CODE_LINE_RATIO;
+}
+
 export function isEligibleForEdges({
   text,
   sensitivity,
@@ -32,7 +39,7 @@ export function isEligibleForEdges({
   if (text.trim() === '') return false;
   if (EDGE_BLOCKED_SENSITIVITIES.includes(sensitivity)) return false;
   if (injectionSuspected) return false;
-  if (EDGE_CODE_LINE_PATTERN.test(text)) return false;
+  if (isCodeShaped({ text })) return false;
   if (EDGE_TEMPLATE_PLACEHOLDER_PATTERN.test(text)) return false;
   return !EDGE_TECHNICAL_SPEC_PATTERN.test(text);
 }
