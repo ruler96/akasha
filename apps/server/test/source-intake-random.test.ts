@@ -19,7 +19,7 @@ import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
-import { primaryOwner } from './owners';
+import { primaryOwner, TEST_USER_LOCALE } from './owners';
 
 const WORK_BOX = 'work-personal';
 const INTAKE_MODEL = 'test-model';
@@ -51,6 +51,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
   };
 }
 

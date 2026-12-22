@@ -27,6 +27,7 @@ import {
   type EdgeExtractor,
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
+  type UserLocale,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -274,12 +275,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     account,
     connection,
     ownerId,
+    userLocale,
   }: {
     request: Request;
     grant: BrainGrant;
     account: AccountCapability | null;
     connection: ConnectionCapability;
     ownerId: string;
+    userLocale: UserLocale;
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
@@ -307,6 +310,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             spendLedger: this.ownerSpendLedger(),
             random: systemRandom,
             clock: systemClock,
+            userLocale,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

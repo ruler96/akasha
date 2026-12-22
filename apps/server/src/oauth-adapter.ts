@@ -87,6 +87,7 @@ async function handleResource({
     account: opened.account,
     connection: opened.connection,
     ownerId: opened.ownerId,
+    userLocale: opened.userLocale,
   });
 }
 

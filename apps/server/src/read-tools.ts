@@ -171,13 +171,13 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         roleOpenCommitmentsStatement({
           scope,
           entityId: found.entityId,
-          from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
+          from: subtractDays({ iso: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }), days: OVERDUE_WINDOW_DAYS }),
           until: UNBOUNDED_DATE,
           limit,
         }),
       );
       const edges = await database.all<EdgeRow>(
-        neighborEdgesStatement({ entityId: found.entityId, boxId: found.boxId, asOf: todayIsoDate(), limit, scope }),
+        neighborEdgesStatement({ entityId: found.entityId, boxId: found.boxId, asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }), limit, scope }),
       );
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({ context, tool: Tool.Person, count: currentFacts.length + openCommitments.length + relationships.length });
@@ -205,7 +205,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
             roleOpenCommitmentsStatement({
               scope,
               entityId: found?.entityId,
-              from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
+              from: subtractDays({ iso: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }), days: OVERDUE_WINDOW_DAYS }),
               until: until === undefined ? UNBOUNDED_DATE : until,
               limit,
             }),

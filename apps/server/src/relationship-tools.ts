@@ -78,7 +78,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
               neighborEdgesStatement({
                 entityId: found.entityId,
                 boxId,
-                asOf: asOf === undefined ? todayIsoDate() : asOf,
+                asOf: asOf === undefined ? todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }) : asOf,
                 relation,
                 limit,
                 scope,
@@ -118,7 +118,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
           depth: maxDepth,
           limit: PATH_RESULT_LIMIT,
           boxId: origin.boxId,
-          asOf: todayIsoDate(),
+          asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
           targetEntityId: target.entity.entityId,
           scope,
         }),

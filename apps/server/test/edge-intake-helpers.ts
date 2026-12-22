@@ -15,6 +15,7 @@ import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
+import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -43,6 +44,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     spendLedger: memorySpendLedger(),
     random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
   };
 }
 
