@@ -1,15 +1,4 @@
-import {
-  auditStatement,
-  AuditedTable,
-  edgeByIdStatement,
-  entityScopeStatement,
-  FactStatus,
-  linkIdentityStatement,
-  reviewEdgeStatement,
-  Tool,
-  type Domain,
-  type Sensitivity,
-} from '@akasha/core';
+import { AuditedTable, edgeByIdStatement, entityScopeStatement, FactStatus, Tool, type Domain, type Sensitivity } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
@@ -28,7 +17,7 @@ type EdgeStatusRow = { id: number; status: FactStatus; domain: Domain; sensitivi
 type EntityBoxRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -45,20 +34,24 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       const edge = await database.first<EdgeStatusRow>(edgeByIdStatement({ edgeId, scope }));
       if (edge === null) return errorResult({ message: RELATIONSHIP_NOT_FOUND_MESSAGE });
       if (edge.status !== FactStatus.Proposed) return errorResult({ message: ONLY_PROPOSED_MESSAGE });
-      await database.transaction([
-        reviewEdgeStatement({ edgeId, status: verdict }),
-        auditStatement({
-          role,
-          action: Tool.ReviewRelationship,
-          table: AuditedTable.Edges,
-          target: String(edgeId),
-          detail: verdict,
-          domain: edge.domain,
-          sensitivity: edge.sensitivity,
-          boxId: edge.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.reviewEdgeOperation({ edgeId, status: verdict }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.ReviewRelationship,
+              table: AuditedTable.Edges,
+              target: String(edgeId),
+              detail: verdict,
+              domain: edge.domain,
+              sensitivity: edge.sensitivity,
+              boxId: edge.boxId,
+              at: nowInstant(),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { edgeId, status: verdict } });
     },
   );
@@ -78,20 +71,24 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       if (first === null || second === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       if (first.boxId === second.boxId) return errorResult({ message: SAME_BOX_MESSAGE });
       const at = nowInstant();
-      await database.transaction([
-        linkIdentityStatement({ entityAId, entityBId, at }),
-        auditStatement({
-          role,
-          action: Tool.LinkIdentity,
-          table: AuditedTable.IdentityLinks,
-          target: `${entityAId}~${entityBId}`,
-          detail: IDENTITY_LINKED_DETAIL,
-          domain: first.domain,
-          sensitivity: first.sensitivity,
-          boxId: first.boxId,
-          at,
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.linkIdentityOperation({ entityAId, entityBId, at }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.LinkIdentity,
+              table: AuditedTable.IdentityLinks,
+              target: `${entityAId}~${entityBId}`,
+              detail: IDENTITY_LINKED_DETAIL,
+              domain: first.domain,
+              sensitivity: first.sensitivity,
+              boxId: first.boxId,
+              at,
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { entityAId, entityBId, linked: true } });
     },
   );

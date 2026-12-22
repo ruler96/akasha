@@ -1,12 +1,4 @@
-import {
-  auditStatement,
-  AuditedTable,
-  entityScopeStatement,
-  mergeEntitiesStatements,
-  Tool,
-  type Domain,
-  type Sensitivity,
-} from '@akasha/core';
+import { AuditedTable, entityScopeStatement, Tool, type Domain, type Sensitivity } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
@@ -40,7 +32,7 @@ export function registerOwnerTools({
   context: RoleContext;
   account: AccountCapability;
 }): void {
-  const { database, scope } = context;
+  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -58,20 +50,24 @@ export function registerOwnerTools({
       if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const isSameBox = from.boxId === into.boxId;
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });
-      await database.transaction([
-        ...mergeEntitiesStatements({ fromEntityId, intoEntityId }),
-        auditStatement({
-          role,
-          action: Tool.MergeEntities,
-          table: AuditedTable.Entities,
-          target: `${fromEntityId}->${intoEntityId}`,
-          detail: ENTITIES_MERGED_DETAIL,
-          domain: into.domain,
-          sensitivity: into.sensitivity,
-          boxId: into.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.MergeEntities,
+              table: AuditedTable.Entities,
+              target: `${fromEntityId}->${intoEntityId}`,
+              detail: ENTITIES_MERGED_DETAIL,
+              domain: into.domain,
+              sensitivity: into.sensitivity,
+              boxId: into.boxId,
+              at: nowInstant(),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { fromEntityId, intoEntityId, merged: true } });
     },
   );

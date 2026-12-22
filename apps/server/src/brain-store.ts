@@ -11,6 +11,7 @@ import {
   type Verifier,
   type MediaTextExtractor,
   type AuditLog,
+  type GraphRepository,
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
@@ -238,6 +239,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract handoffRepository(): HandoffRepository;
 
+  protected abstract graphRepository(): GraphRepository;
+
   protected abstract harnessReadModel(): HarnessReadModel;
 
   protected abstract auditLog(): AuditLog;
@@ -314,6 +317,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             embeddingSpend: this.embeddingSpend(),
             intakeDuplicates: this.intakeDuplicates(),
             handoffRepository: this.handoffRepository(),
+            graphRepository: this.graphRepository(),
             harnessReadModel: this.harnessReadModel(),
             auditLog: this.auditLog(),
             unitOfWork: this.unitOfWork(),

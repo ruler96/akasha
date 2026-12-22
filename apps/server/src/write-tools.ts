@@ -1,14 +1,10 @@
 import {
-  auditStatement,
   AuditedTable,
   boxSlugSchema,
-  completeQueueStatement,
   DEFAULT_LIMIT,
   Domain,
   EnrichmentStatus,
-  insertEdgeStatement,
   MediaType,
-  proposedFactsStatements,
   rolePendingStatement,
   roleQueueItemStatement,
   Sensitivity,
@@ -34,7 +30,7 @@ const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -131,10 +127,10 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
           `Relationship endpoint without entity in this scope: ${unresolved.map(({ relationship }) => relationship.from).join(', ')}`,
         );
       }
-      const relationshipStatements = endpoints.flatMap(({ relationship, from, to }) => {
+      const edges = endpoints.flatMap(({ relationship, from, to }) => {
         if (from === null || to === null) return [];
         return [
-          insertEdgeStatement({
+          {
             from: { entityId: from.entityId },
             to: { entityId: to.entityId },
             relationship: proposedRelationshipOf({ relationship }),
@@ -143,34 +139,36 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
             domain: item.domain,
             sensitivity: item.sensitivity,
             boxId: item.boxId,
-          }),
+          },
         ];
       });
-      const factStatements = proposedFactsStatements({
-        facts: classification.facts,
-        entities: entities.filter((entity) => entity !== null).map((entity) => targetOfEntity({ entity })),
-        model,
-        sourceId: itemId,
-        domain: item.domain,
-        sensitivity: item.sensitivity,
-        boxId: item.boxId,
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.submitClassificationOperation({
+            sourceId: itemId,
+            facts: classification.facts,
+            entities: entities.filter((entity) => entity !== null).map((entity) => targetOfEntity({ entity })),
+            model,
+            domain: item.domain,
+            sensitivity: item.sensitivity,
+            boxId: item.boxId,
+            edges,
+          }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.SubmitEnrichment,
+              table: AuditedTable.EnrichmentQueue,
+              target: itemId,
+              detail: `${classification.facts.length} facts and ${relationships.length} relationships proposed by ${model}`,
+              domain: item.domain,
+              sensitivity: item.sensitivity,
+              boxId: item.boxId,
+              at: nowInstant(),
+            },
+          }),
+        ],
       });
-      await database.transaction([
-        ...factStatements,
-        ...relationshipStatements,
-        completeQueueStatement({ sourceId: itemId }),
-        auditStatement({
-          role,
-          action: Tool.SubmitEnrichment,
-          table: AuditedTable.EnrichmentQueue,
-          target: itemId,
-          detail: `${classification.facts.length} facts and ${relationships.length} relationships proposed by ${model}`,
-          domain: item.domain,
-          sensitivity: item.sensitivity,
-          boxId: item.boxId,
-          at: nowInstant(),
-        }),
-      ]);
       return simpleResult({ content: { itemId, proposedFacts: classification.facts.length } });
     },
   );
