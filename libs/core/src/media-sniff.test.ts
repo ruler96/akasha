@@ -102,7 +102,9 @@ describe('identifiedMimeOf real files of a common binary type', () => {
 
   it('names the detected type of an unsupported file in its reason', () => {
     const bytes = new Uint8Array(readFileSync(new URL('sample.woff2', FIXTURE_DIRECTORY)));
-    expect(unrecognizedMediaReasonOf({ mime: 'font/woff2', bytes })).toBe('not supported: font/woff2, the font has no text to index (detected)');
+    expect(unrecognizedMediaReasonOf({ mime: 'font/woff2', bytes })).toBe(
+      'not supported: font/woff2, the font has no text to index (detected)',
+    );
   });
 
   it('says the first bytes of content it cannot name', () => {
