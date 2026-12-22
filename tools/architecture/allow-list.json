@@ -161,6 +161,13 @@
     "adr": "0030"
   },
   {
+    "file": "apps/server/src/harness-tools.ts",
+    "rule": "locale",
+    "detail": "localeCompare",
+    "area": "server",
+    "adr": "0038"
+  },
+  {
     "file": "apps/server/src/invite-token.ts",
     "rule": "forbidden-api",
     "detail": "getRandomValues",
@@ -476,6 +483,13 @@
     "adr": "0030"
   },
   {
+    "file": "libs/core/src/verification-language.ts",
+    "rule": "locale",
+    "detail": "pt-BR",
+    "area": "core",
+    "adr": "0038"
+  },
+  {
     "file": "libs/core/test/box-fixture.ts",
     "rule": "import",
     "detail": "node:crypto",
@@ -549,13 +563,6 @@
     "file": "libs/core/test/node-sqlite-database.ts",
     "rule": "import",
     "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/read-source.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
     "area": "core",
     "adr": "0030"
   },
@@ -649,6 +656,27 @@
     "detail": "setTimeout",
     "area": "media-preparer",
     "adr": "0030"
+  },
+  {
+    "file": "libs/media-preparer/src/media-preparer.ts",
+    "rule": "locale",
+    "detail": "en",
+    "area": "media-preparer",
+    "adr": "0038"
+  },
+  {
+    "file": "libs/processors/src/external-processors.ts",
+    "rule": "locale",
+    "detail": "en-US",
+    "area": "processors",
+    "adr": "0038"
+  },
+  {
+    "file": "tools/architecture/src/rules.ts",
+    "rule": "locale",
+    "detail": "UTC",
+    "area": "architecture",
+    "adr": "0038"
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
@@ -756,6 +784,20 @@
     "adr": "0030"
   },
   {
+    "file": "tools/cli/src/watch-scan.ts",
+    "rule": "locale",
+    "detail": "localeCompare",
+    "area": "cli",
+    "adr": "0038"
+  },
+  {
+    "file": "tools/docs-check/src/constants.ts",
+    "rule": "locale",
+    "detail": "en-US",
+    "area": "docs-check",
+    "adr": "0038"
+  },
+  {
     "file": "tools/docs-check/src/harness-consistency.test.ts",
     "rule": "import",
     "detail": "../../architecture/src/rules",
@@ -817,6 +859,13 @@
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
+  },
+  {
+    "file": "tools/recall-eval/src/metrics.ts",
+    "rule": "locale",
+    "detail": "localeCompare",
+    "area": "recall-eval",
+    "adr": "0038"
   },
   {
     "file": "tools/recall-eval/src/node-adapters.ts",

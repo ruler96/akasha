@@ -25,7 +25,7 @@ libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifi
 libs/processors  @akasha/processors: the registry of external processors (name, hosts, adapter files, what each receives), read by the architecture and docs gates; core must not import it
 libs/client         @akasha/client: the shared HTTP and MCP client for the akasha command line and the recall evaluation: protocol calls, OAuth token refresh, rate-limit retry, request timeouts and the shared constants; uses an injected fetch and timers only in its adapter
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, the verifier port; no I/O
-libs/store-sqlite   @akasha/store-sqlite: the SQLite implementation of core's storage ports (spend ledger first; the rest of the SQL moves here by aggregate); only the server composes it
+libs/store-sqlite   @akasha/store-sqlite: the SQLite implementation of core's storage ports (spend ledger, intake duplicates, handoffs, the harness counts and the read audit so far; the rest of the SQL moves here by aggregate); only the server composes it
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
 tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local server with a virtual passkey, run by hand
@@ -75,7 +75,13 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 ## Tests are mandatory
 
-A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
+A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove. A red commit that the pre-commit hook refuses (the architecture suite is red by design) is never forced with `--no-verify`; its evidence is the failing test names and counts, written into the PR body's Test plan.
+
+## Prompts
+
+- Every model-facing text lives in a `*.prompt.ts` file next to its consumer: system and user prompts, instructions served to clients, and vision, extraction or classification prompts. Values inside a prompt come from constants with `${CONSTANT}` interpolation, never hard-coded.
+- A prompt file exports only text (strings, templates, objects or arrays of text, and functions that return text). It imports only constants, enums and types, and never the network.
+- The `prompt-file` rule of the `architecture` gate fails a prompt XML tag (`<role>`, `<task>`, `<rules>`, `<examples>`, `<output>`) outside a prompt file, a `system` message whose content is not from a prompt file, and a prompt file that breaks the limits above.
 
 ## Ports and adapters
 
@@ -92,6 +98,7 @@ A change without tests is not done. Vitest for unit and request-level tests, red
 - `pnpm verify` is the local gate; `scripts/verify-gates.tsv` maps paths to gates.
 - The `architecture` gate (`pnpm --filter @akasha/architecture test`) runs on every change and in CI (`ci-ok` requires it). To add a port, follow [ADR 0030](docs/adr/0030-dependency-rule-and-composition-root.md#how-to-add-a-port): declare it in `libs/core` with its `system<Name>` implementation, list it in the ports table, write adapters in a `*-adapter.ts` file in a package that declares `"akasha": { "role": "adapter" }`, exporting only factory functions, and build it at the composition root. A direct call to `fetch`, a timer, `Date.now`, `Math.random`, `randomUUID` or an `env.X` binding anywhere else fails the gate. A new exception needs an entry in `tools/architecture/allow-list.json` with the ADR that accepts it; the list may only shrink. Its rules are `import`, `forbidden-api`, `system-default`, `sql-now`, `network`, `host`, `processor` and `dependency`.
 - No third party in `libs/core`; outbound I/O only in the registered processor adapters, and every outbound host is a registered processor. Enforced by the `architecture` gate's `network`, `host`, `processor`, `adapter-file`, `vendor-name` and `dependency` rules ([ADR 0035](docs/adr/0035-no-third-party-in-the-core.md)). Composition roots (`apps/server/src/index.ts`, `apps/server/src/config.ts`, `apps/server/e2e/worker.ts`) hold only wiring: the `root-content` rule flags any other exported domain logic in them.
+- Locale and timezone: the `locale` rule flags literal zones, tags and `UTC`, and locale calls without a locale argument, outside `libs/core/src/locale.ts`; calendar day math takes a `timeZone` (ADR 0038).
 Vendors that receive product data, generated from the processor registry:
 
 <!-- generated:processors -->

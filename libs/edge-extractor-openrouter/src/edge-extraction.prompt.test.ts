@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind } from '@akasha/core';
-import { edgePromptOf } from './edge-prompt';
+import { edgePromptOf } from './edge-extraction.prompt';
 
 describe('edge prompt', () => {
   it('lists every relation the schema accepts and keeps the pt-BR rules and examples', () => {
