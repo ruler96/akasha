@@ -75,7 +75,7 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 ## Tests are mandatory
 
-A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
+A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove. A red commit that the pre-commit hook refuses (the architecture suite is red by design) is never forced with `--no-verify`; its evidence is the failing test names and counts, written into the PR body's Test plan.
 
 ## Prompts
 

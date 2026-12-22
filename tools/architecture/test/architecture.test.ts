@@ -923,7 +923,7 @@ describe('prompt file rule', () => {
   it('flags a prompt file importing a module that is not constants or types', () => {
     const violations = promptFileViolationsOf({
       file: 'tools/benchmark/src/planted.prompt.ts',
-      text: "import { PERSONA } from './persona';\nexport const text = `${PERSONA}`;",
+      text: "import { PERSONA } from './persona';\nexport const text = 'x';",
     });
     expect(violations.length).toBe(1);
   });
@@ -999,5 +999,39 @@ describe('prompt file rule, bypass forms', () => {
       text: "import { LIMIT } from './harness-constants';\nexport const text = `${LIMIT}`;",
     });
     expect(violations).toEqual([]);
+  });
+});
+
+describe('prompt file rule, folded text and scoped identifiers', () => {
+  it('flags a prompt XML tag built by string concatenation outside a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "export const text = '<rol' + 'e>You help.</role>';",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported prompt that takes its text from an identifier bound to process.env', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: 'const environment = process.env;\nexport const text = environment;',
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows an exported prompt that takes its text from a local text identifier', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "const greeting = 'hi';\nexport const text = greeting;",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags an exported template that interpolates an identifier bound to process.env', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: 'const environment = process.env;\nexport const text = `${environment}`;',
+    });
+    expect(violations.length).toBe(1);
   });
 });

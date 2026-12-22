@@ -812,32 +812,84 @@ function isExportedNode({ node }: { node: ts.Node }): boolean {
   return modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-function isJoinedTextOf({ node }: { node: ts.CallExpression }): boolean {
+type PromptScope = { declarations: Map<string, ts.Expression>; imported: Set<string> };
+
+function promptScopeOf({ source }: { source: ts.SourceFile }): PromptScope {
+  const declarations = new Map<string, ts.Expression>();
+  source.statements.filter(ts.isVariableStatement).forEach((statement) =>
+    statement.declarationList.declarations.forEach((declaration) => {
+      if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined)
+        declarations.set(declaration.name.text, declaration.initializer);
+    }),
+  );
+  return { declarations, imported: importedValueNamesOf({ source }) };
+}
+
+function importedValueNamesOf({ source }: { source: ts.SourceFile }): Set<string> {
+  return new Set(
+    source.statements.filter(ts.isImportDeclaration).flatMap((declaration) => {
+      const clause = declaration.importClause;
+      if (!ts.isStringLiteral(declaration.moduleSpecifier) || clause === undefined || clause.isTypeOnly) return [];
+      if (!isPromptImportModule({ specifier: declaration.moduleSpecifier.text })) return [];
+      const named =
+        clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings)
+          ? clause.namedBindings.elements.filter((element) => !element.isTypeOnly).map((element) => element.name.text)
+          : [];
+      return [...(clause.name === undefined ? [] : [clause.name.text]), ...named];
+    }),
+  );
+}
+
+function isJoinedTextOf({ node, scope, visited }: { node: ts.CallExpression; scope: PromptScope; visited: Set<string> }): boolean {
   const callee = node.expression;
   if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== PROMPT_JOIN_METHOD) return false;
-  return ts.isArrayLiteralExpression(callee.expression) && isPromptTextValue({ node: callee.expression });
+  return ts.isArrayLiteralExpression(callee.expression) && isPromptTextValue({ node: callee.expression, scope, visited });
 }
 
-function isReferenceOf({ node }: { node: ts.Expression }): boolean {
-  return ts.isIdentifier(node) || ts.isPropertyAccessExpression(node);
+function isTextIdentifier({ name, scope, visited }: { name: string; scope: PromptScope; visited: Set<string> }): boolean {
+  if (scope.imported.has(name)) return true;
+  const declaration = scope.declarations.get(name);
+  if (declaration === undefined || visited.has(name)) return false;
+  return isPromptTextValue({ node: declaration, scope, visited: new Set([...visited, name]) });
 }
 
-function isPromptTextValue({ node }: { node: ts.Expression }): boolean {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isIdentifier(node)) return true;
-  if (ts.isTemplateExpression(node)) return node.templateSpans.every((span) => isReferenceOf({ node: span.expression }));
-  if (ts.isCallExpression(node)) return isJoinedTextOf({ node });
+function isPromptTextValue({ node, scope, visited }: { node: ts.Expression; scope: PromptScope; visited: Set<string> }): boolean {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return true;
+  if (ts.isIdentifier(node)) return isTextIdentifier({ name: node.text, scope, visited });
+  if (ts.isTemplateExpression(node))
+    return node.templateSpans.every((span) => isPromptTextValue({ node: span.expression, scope, visited }));
+  if (ts.isPropertyAccessExpression(node)) return isPromptTextValue({ node: node.expression, scope, visited });
+  if (ts.isCallExpression(node)) return isJoinedTextOf({ node, scope, visited });
   if (ts.isObjectLiteralExpression(node)) {
-    return node.properties.every((property) => ts.isPropertyAssignment(property) && isPromptTextValue({ node: property.initializer }));
+    return node.properties.every(
+      (property) => ts.isPropertyAssignment(property) && isPromptTextValue({ node: property.initializer, scope, visited }),
+    );
   }
-  if (ts.isArrayLiteralExpression(node)) return node.elements.every((element) => isPromptTextValue({ node: element }));
+  if (ts.isArrayLiteralExpression(node)) return node.elements.every((element) => isPromptTextValue({ node: element, scope, visited }));
   return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
 }
 
-function isPromptExportValid({ statement }: { statement: ts.Statement }): boolean {
+function concatenatedTextOf({ node }: { node: ts.Expression }): string | null {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return null;
+  const left = concatenatedTextOf({ node: node.left });
+  const right = concatenatedTextOf({ node: node.right });
+  return left === null || right === null ? null : left + right;
+}
+
+function isConcatenatedXmlTag({ node }: { node: ts.Node }): boolean {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return false;
+  if (ts.isBinaryExpression(node.parent) && node.parent.operatorToken.kind === ts.SyntaxKind.PlusToken) return false;
+  const folded = concatenatedTextOf({ node });
+  return folded !== null && PROMPT_XML_TAG_PATTERN.test(folded);
+}
+
+function isPromptExportValid({ statement, scope }: { statement: ts.Statement; scope: PromptScope }): boolean {
   if (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) return !isExportedNode({ node: statement });
   if (!ts.isVariableStatement(statement) || !isExportedNode({ node: statement })) return true;
   return statement.declarationList.declarations.every(
-    (declaration) => declaration.initializer !== undefined && isPromptTextValue({ node: declaration.initializer }),
+    (declaration) =>
+      declaration.initializer !== undefined && isPromptTextValue({ node: declaration.initializer, scope, visited: new Set<string>() }),
   );
 }
 
@@ -911,7 +963,7 @@ function isDynamicLoad({ node }: { node: ts.Node }): boolean {
   );
 }
 
-function isPromptStatementValid({ statement }: { statement: ts.Statement }): boolean {
+function isPromptStatementValid({ statement, scope }: { statement: ts.Statement; scope: PromptScope }): boolean {
   if (ts.isExportDeclaration(statement)) {
     const specifier = statement.moduleSpecifier;
     return (
@@ -921,7 +973,7 @@ function isPromptStatementValid({ statement }: { statement: ts.Statement }): boo
     );
   }
   if (ts.isExpressionStatement(statement) || ts.isExportAssignment(statement) || ts.isImportEqualsDeclaration(statement)) return false;
-  return isPromptExportValid({ statement });
+  return isPromptExportValid({ statement, scope });
 }
 
 export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -929,13 +981,15 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
   const source = sourceOf({ file, text });
   const nodes = descendantsOf({ node: source });
   const promptNames = promptNamesOf({ source });
+  const scope = promptScopeOf({ source });
   const xmlViolations = isPromptFile({ file })
     ? []
     : nodes
         .filter(
           (node) =>
-            (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) &&
-            PROMPT_XML_TAG_PATTERN.test(node.getText()),
+            ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) &&
+              PROMPT_XML_TAG_PATTERN.test(node.getText())) ||
+            isConcatenatedXmlTag({ node }),
         )
         .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_XML_DETAIL }));
   const systemViolations = nodes
@@ -951,7 +1005,7 @@ export function promptFileViolationsOf({ file, text }: { file: string; text: str
     .filter((declaration) => !isPromptImportValid({ declaration }))
     .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_IMPORT_DETAIL }));
   const statementViolations = source.statements
-    .filter((statement) => !isPromptStatementValid({ statement }))
+    .filter((statement) => !isPromptStatementValid({ statement, scope }))
     .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_EXPORT_DETAIL }));
   const loadViolations = nodes
     .filter((node) => isDynamicLoad({ node }))
