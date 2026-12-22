@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
-import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
+import { APPROVAL_ROUTE_PREFIX } from './constants';
 import { findOwner, findPasskey, recordPasskeyUse } from './directory';
 import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
@@ -33,10 +33,6 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
-const UNNAMED_APP_TEXT = 'Unnamed app';
-const ALL_BOXES_TEXT = 'Every non-restricted box this role allows';
-const OWNER_ALL_BOXES_TEXT =
-  'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 
 type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord; clock: Clock };
@@ -56,44 +52,45 @@ function invalidApprovalPage({ locale }: { locale: string }): Response {
   });
 }
 
-export function allBoxesTextOf({ role }: { role: AgentRole }): string {
-  if (role === AgentRole.Owner) return OWNER_ALL_BOXES_TEXT;
-  return ALL_BOXES_TEXT;
+export function allBoxesTextOf({ role, locale }: { role: AgentRole; locale: string }): string {
+  if (role === AgentRole.Owner) return outputTextOf({ key: OutputTextKey.OwnerAllBoxesText, locale }).text;
+  return outputTextOf({ key: OutputTextKey.AllNonRestrictedBoxesText, locale }).text;
 }
 
-function boxesListOf({ approval, role }: { approval: ApprovalRecord; role: AgentRole }): string {
-  if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${allBoxesTextOf({ role })}</p>`;
+function boxesListOf({ approval, role, locale }: { approval: ApprovalRecord; role: AgentRole; locale: string }): string {
+  if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${allBoxesTextOf({ role, locale })}</p>`;
   const items = approval.selection.boxes.map((slug) => `<li><code>${escapeHtml({ text: slug })}</code></li>`);
   return `<ul>${items.join('')}</ul>`;
 }
 
-function clientNameTextOf({ identity }: { identity: GrantIdentity }): string {
-  if (identity.clientName === null) return UNNAMED_APP_TEXT;
+function clientNameTextOf({ identity, locale }: { identity: GrantIdentity; locale: string }): string {
+  if (identity.clientName === null) return outputTextOf({ key: OutputTextKey.UnnamedAppLabel, locale }).text;
   return identity.clientName;
 }
 
 function approvalPage({ approval, identity, locale }: { approval: ApprovalRecord; identity: GrantIdentity; locale: string }): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
-  const clientName = clientNameTextOf({ identity });
+  const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
+  const clientName = clientNameTextOf({ identity, locale });
   const title = outputTextOf({ key: OutputTextKey.ApproveTitle, locale });
   return pageResponse({
     title,
     body: `<section id="approval">
 <h1>${title.text}</h1>
-<p class="warning" role="note">Only continue if you just asked your AI app to change the boxes it can reach.</p>
+<p class="warning" role="note">${textOf(OutputTextKey.ApprovalWarning)}</p>
 <dl>
-<dt>App name</dt><dd>${escapeHtml({ text: clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
-<dt>Role</dt><dd>${identity.role}</dd>
-<dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval, role: identity.role })}</dd>
+<dt>${textOf(OutputTextKey.AppNameLabel)}</dt><dd>${escapeHtml({ text: clientName })}${textOf(OutputTextKey.DeclaredAppNameSuffix)}</dd>
+<dt>${textOf(OutputTextKey.RoleLabel)}</dt><dd>${identity.role}</dd>
+<dt>${textOf(OutputTextKey.BoxesLabel)}</dt><dd>${boxesListOf({ approval, role: identity.role, locale })}</dd>
 </dl>
 <form id="passkey-form" data-options-url="${base}/${ApprovalStep.Options}" data-verify-url="${base}/${ApprovalStep.Verify}">
-<button type="submit">Approve with your passkey</button>
+<button type="submit">${textOf(OutputTextKey.ApproveButton)}</button>
 </form>
 <p id="status" role="alert"></p>
 </section>
 <section id="done" hidden>
-<h1>Access updated</h1>
-<p>You can return to your AI app.</p>
+<h1>${textOf(OutputTextKey.AccessUpdatedTitle)}</h1>
+<p>${textOf(OutputTextKey.AccessUpdatedBody)}</p>
 </section>`,
     script: APPROVAL_PAGE_SCRIPT,
     status: HttpStatus.Ok,

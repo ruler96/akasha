@@ -9,7 +9,7 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
+import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 import { findPasskey, recordPasskeyUse, refreshUserLocale } from './directory';
 import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
@@ -126,7 +126,7 @@ async function signInPage({
     body: `<h1>${textOf(OutputTextKey.SignInHeading)}</h1>
 <p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
 <dl>
-<dt>${textOf(OutputTextKey.AppNameLabel)}</dt><dd>${escapeHtml({ text: consent.clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
+<dt>${textOf(OutputTextKey.AppNameLabel)}</dt><dd>${escapeHtml({ text: consent.clientName })}${textOf(OutputTextKey.DeclaredAppNameSuffix)}</dd>
 <dt>${textOf(OutputTextKey.ClientIdLabel)}</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
 <dt>${textOf(OutputTextKey.ResourceLabel)}</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
 </dl>

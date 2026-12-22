@@ -13,6 +13,16 @@ export enum OutputTextKey {
   InvalidApprovalTitle = 'invalidApprovalTitle',
   InvalidInviteBody = 'invalidInviteBody',
   InvalidApprovalBody = 'invalidApprovalBody',
+  ApprovalWarning = 'approvalWarning',
+  RoleLabel = 'roleLabel',
+  BoxesLabel = 'boxesLabel',
+  UnnamedAppLabel = 'unnamedAppLabel',
+  DeclaredAppNameSuffix = 'declaredAppNameSuffix',
+  AllNonRestrictedBoxesText = 'allNonRestrictedBoxesText',
+  OwnerAllBoxesText = 'ownerAllBoxesText',
+  ApproveButton = 'approveButton',
+  AccessUpdatedTitle = 'accessUpdatedTitle',
+  AccessUpdatedBody = 'accessUpdatedBody',
 }
 
 export enum OutputFallbackReason {
@@ -36,6 +46,17 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.InvalidApprovalTitle]: 'Approval not valid',
   [OutputTextKey.InvalidInviteBody]: 'This invite link is not valid. Ask the person who invited you for a new one.',
   [OutputTextKey.InvalidApprovalBody]: 'This approval link is not valid. Ask your AI app for a new one.',
+  [OutputTextKey.ApprovalWarning]: 'Only continue if you just asked your AI app to change the boxes it can reach.',
+  [OutputTextKey.RoleLabel]: 'Role',
+  [OutputTextKey.BoxesLabel]: 'Boxes this connection will reach',
+  [OutputTextKey.UnnamedAppLabel]: 'Unnamed app',
+  [OutputTextKey.DeclaredAppNameSuffix]: ' (name declared by the app)',
+  [OutputTextKey.AllNonRestrictedBoxesText]: 'Every non-restricted box this role allows',
+  [OutputTextKey.OwnerAllBoxesText]:
+    'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)',
+  [OutputTextKey.ApproveButton]: 'Approve with your passkey',
+  [OutputTextKey.AccessUpdatedTitle]: 'Access updated',
+  [OutputTextKey.AccessUpdatedBody]: 'You can return to your AI app.',
 };
 
 const PORTUGUESE_TEXTS: OutputTexts = {
@@ -51,6 +72,17 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.InvalidApprovalTitle]: 'Aprovação inválida',
   [OutputTextKey.InvalidInviteBody]: 'Este link de convite não é válido. Peça para quem te convidou um novo.',
   [OutputTextKey.InvalidApprovalBody]: 'Este link de aprovação não é válido. Peça um novo ao seu app de IA.',
+  [OutputTextKey.ApprovalWarning]: 'Continue só se você acabou de pedir ao seu app de IA para mudar as caixas que ele pode acessar.',
+  [OutputTextKey.RoleLabel]: 'Papel',
+  [OutputTextKey.BoxesLabel]: 'Caixas que esta conexão vai acessar',
+  [OutputTextKey.UnnamedAppLabel]: 'App sem nome',
+  [OutputTextKey.DeclaredAppNameSuffix]: ' (nome declarado pelo app)',
+  [OutputTextKey.AllNonRestrictedBoxesText]: 'Todas as caixas não restritas que este papel permite',
+  [OutputTextKey.OwnerAllBoxesText]:
+    'Todas as caixas, incluindo as restritas, e as ferramentas da conta do dono (exportar, importar, conexões, chaves de acesso)',
+  [OutputTextKey.ApproveButton]: 'Aprovar com sua chave de acesso',
+  [OutputTextKey.AccessUpdatedTitle]: 'Acesso atualizado',
+  [OutputTextKey.AccessUpdatedBody]: 'Você pode voltar ao seu app de IA.',
 };
 
 const TEXTS_BY_LOCALE: Record<string, OutputTexts | undefined> = { [DEFAULT_LOCALE]: ENGLISH_TEXTS, [PORTUGUESE_LOCALE]: PORTUGUESE_TEXTS };

@@ -273,7 +273,7 @@ describe('widening to a restricted box needs the passkey of the owner', () => {
     expect(page).toContain(`<code>${CLIENT.slug}</code>`);
     expect(page).toContain(`<code>${CAREER.slug}</code>`);
     expect(page).not.toMatch(/Client Alpha|Restricted|secret|Career</);
-    expect(page).toContain('Approve with your passkey');
+    expect(page).toContain('Aprovar com sua chave de acesso');
   });
 
   it('the right owner approves once and the selection then applies to reads and writes', async () => {

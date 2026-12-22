@@ -63,6 +63,8 @@ describe('the approval page language', () => {
     const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
     expect(page).toContain('<html lang="pt-BR">');
     expect(page).toContain('<title>Aprovar acesso à caixa</title>');
+    expect(page).toContain('Aprovar com sua chave de acesso');
+    expect(page).toContain('<h1>Acesso atualizado</h1>');
   });
 
   it('uses the owner stored locale: a French owner gets the no-text fallback', async () => {
