@@ -193,3 +193,31 @@ export const OOXML_SHEET_PREFIX = 'xl/';
 export const OOXML_SLIDE_PREFIX = 'ppt/';
 export const WEBP_SIGNATURE: string = 'WEBP';
 export const WEBP_FORM_OFFSET = 8;
+export const EDGE_WINDOW_MAX_CHARACTERS = 30_000;
+export const EDGE_WINDOW_OVERLAP_CHARACTERS = 200;
+export const EDGE_ENTITY_SIMILARITY_THRESHOLD = 0.8;
+export const EDGE_OWNER_ALIAS = 'dono';
+export const EDGE_PLACEHOLDER_NAMES: string[] = [
+  'ele',
+  'ela',
+  'eles',
+  'elas',
+  'voce',
+  'voces',
+  'nos',
+  'a gente',
+  'socio',
+  'socia',
+  'cliente',
+  'usuario',
+  'pessoa',
+];
+export const EDGE_REDACTED_MARK = '[redigido]';
+export const EDGE_CNPJ_PATTERN = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
+export const EDGE_CPF_PATTERN = /\d{3}\.\d{3}\.\d{3}-\d{2}/g;
+export const EDGE_PHONE_PATTERN = /(\+\d{2}\s)?\(?\d{2}\)?\s\d{4,5}-\d{4}/g;
+export const EDGE_LONG_DIGIT_RUN_PATTERN = /\d{8,}/g;
+export const EDGE_CODE_LINE_PATTERN = /^\s*(import |export |const |let |function |class )/m;
+export const EDGE_CODE_LINE_RATIO = 0.3;
+export const EDGE_TEMPLATE_PLACEHOLDER_PATTERN = /\{\{[^}]*\}\}/;
+export const EDGE_TECHNICAL_SPEC_PATTERN = /"\$schema"|^\s*openapi:/m;

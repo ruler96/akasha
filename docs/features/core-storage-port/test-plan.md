@@ -52,7 +52,7 @@ The memory implementation is a fake only for core's domain tests; the contract s
 
 ## Performance
 
-- The search-latency measurement in `docs/features/search-latency` is rerun before PR 3 (baseline) and in PR 8 (search and vectors). The owner sets the tolerance before PR 8; until then the rule is "no regression beyond run-to-run noise measured on `main` the same day".
+- The search-latency measurement in `docs/features/search-latency` is rerun before PR 2 (baseline) and in PR 7 (search and vectors). The owner sets the tolerance before PR 7; until then the rule is "no regression beyond run-to-run noise measured on `main` the same day".
 - The export and vector backfill tests keep their existing scale cases (`source-vectors-scale.test.ts`) and must not slow down beyond the same tolerance.
 
 ## The gate
@@ -68,18 +68,19 @@ The memory implementation is a fake only for core's domain tests; the contract s
 
 | PR | New tests | Must stay green |
 | -- | --------- | --------------- |
-| 0 | golden snapshots, statement counts, query plans, migration pin, contract skeleton | everything on `main` |
-| 1 | migration pin against store-sqlite; schema equivalence over every intermediate version | golden, pin, `apps/server` |
-| 2 | driver adapter tests; spend ledger SQL contract | golden, spend ledger tests |
-| 3 | boxes contract; visibility predicate domain tests; transaction rollback tests; transaction audit checked by a test that lists `transaction(` call sites | all above |
-| 4 | sources, import, verification contracts | all above |
-| 5 | graph contract (facts, edges, merges); timeline and paths with the memory port | all above |
-| 6 | move, restore and export contracts; restore order domain tests | all above |
-| 7 | media job state-transition domain tests; media contracts | all above |
-| 8 | lexical and vector contracts; hybrid search golden; latency rerun | all above |
-| 9 | role read model, audit and handoff contracts | all above |
-| 10 | assertion that core has no `node:sqlite` or SQL types imported | all above |
+| 0 | done (#168): golden snapshots, statement counts, query plans, migration pin | everything on `main` |
+| 1 | spend ledger SQL contract on the SQLite implementation (moved test) | golden, pin, `apps/server` |
+| 2 | boxes contract; visibility predicate domain tests; transaction rollback tests; transaction audit checked by a test that lists `transaction(` call sites | all above |
+| 3 | sources, import, verification contracts | all above |
+| 4 | graph contract (facts, edges, merges); timeline and paths with the memory port; edge job contract | all above |
+| 5 | move, restore and export contracts; restore order domain tests | all above |
+| 6 | media job state-transition domain tests; media contracts | all above |
+| 7 | lexical and vector contracts; hybrid search golden; latency rerun | all above |
+| 8 | role read model, audit and handoff contracts | all above |
+| 9 | schema-equivalence test over every intermediate version; migration pin in `libs/store-sqlite` | all above |
+| 10 | assertion that core has no `node:sqlite` or driver types imported | all above |
 | 11 | gate fixture tests (red first, then green) | all above |
+| 12 | apps SQL contracts for the directory and the owner-deletion stores | all above |
 
 ## Acceptance
 

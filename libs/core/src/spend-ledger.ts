@@ -8,7 +8,6 @@ import {
 } from './constants';
 import type { Embedder } from './embedder';
 import { ProviderFailureKind } from './provider-failure';
-import type { SqlDatabase } from './sql-database';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
 import type { Clock } from './clock';
 
@@ -23,7 +22,7 @@ export type SpendLedger = {
 
 export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: number; clock: Clock };
 
-const SPEND_LEDGER_ROW_MISSING = 0;
+export const SPEND_LEDGER_ROW_MISSING = 0;
 
 export function nextUtcMidnightMilliseconds({ milliseconds }: { milliseconds: number }): number {
   return (Math.floor(milliseconds / MILLISECONDS_PER_DAY) + 1) * MILLISECONDS_PER_DAY;
@@ -50,25 +49,6 @@ export function memorySpendLedger(): SpendLedger {
       }
       totals.set(key, total + costUsd);
     },
-  };
-}
-
-export function sqlSpendLedger({ database }: { database: SqlDatabase }): SpendLedger {
-  return {
-    spentOn: async ({ provider, day }) => {
-      const row = await database.first<{ total: number }>({
-        sql: 'SELECT cost_usd AS total FROM spend_ledger WHERE provider = ? AND day = ?',
-        params: [provider, day],
-      });
-      if (row === null) return SPEND_LEDGER_ROW_MISSING;
-      return row.total;
-    },
-    record: ({ provider, day, costUsd }) =>
-      database.run({
-        sql: `INSERT INTO spend_ledger (provider, day, cost_usd) VALUES (?, ?, ?)
-ON CONFLICT (provider, day) DO UPDATE SET cost_usd = cost_usd + excluded.cost_usd`,
-        params: [provider, day, costUsd],
-      }),
   };
 }
 

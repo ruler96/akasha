@@ -68,6 +68,8 @@ export { segmentsOf, type Excerpt } from './segments';
 export * from './sensitivity-rank';
 export * from './sensitivity-rules';
 export { SCHEMA_MIGRATIONS } from './schema-migrations';
+export { EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
+export * from './edge-job';
 export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
