@@ -20,6 +20,7 @@ import {
   runImport,
   statePathOf,
   type ImportReport,
+  importReportLines,
 } from './import-command';
 import { AuthenticationExpiredError } from './protocol-client';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
@@ -623,5 +624,38 @@ describe('akasha import with the server preparing media', () => {
     await executeImport({ server, preparer });
     expect(local.calls).toEqual([VIDEO_SHA]);
     expect(server.attachments).toEqual([{ externalReference: VIDEO_REFERENCE, sha256s: [SPEECH_SHA], renditionOf: VIDEO_SHA }]);
+  });
+});
+
+describe('akasha import report lines', () => {
+  it('counts an item created with exceptions apart and names each refused media', () => {
+    const lines = importReportLines({
+      report: {
+        dryRun: false,
+        planned: 1,
+        alreadyDone: 0,
+        batches: 1,
+        mediaToUpload: 1,
+        estimatedVerifyUsd: 0,
+        created: 0,
+        skipped: 0,
+        superseded: 0,
+        withExceptions: 1,
+        failures: [],
+        refusedMedia: [
+          { externalReference: 'chat-0001', sha256: 'a'.repeat(64), reason: 'not supported: font/woff2, the font has no text to index' },
+        ],
+        moved: [],
+        boxesCreated: [],
+        boxesDiffering: [],
+        attachable: 0,
+        duplicatesNotAttached: [],
+        attached: 0,
+        renditionFailures: [],
+        attachFailures: [],
+      },
+    });
+    expect(lines).toContain('created 0, created with exceptions 1, skipped 0, superseded 0, moved 0, failed 0');
+    expect(lines).toContain(`refused media for chat-0001: not supported: font/woff2, the font has no text to index`);
   });
 });

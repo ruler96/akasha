@@ -5,6 +5,7 @@ export enum Rule {
   Import = 'import',
   ForbiddenApi = 'forbidden-api',
   SystemDefault = 'system-default',
+  SqlNow = 'sql-now',
 }
 
 export type Violation = { file: string; rule: Rule; detail: string };
@@ -19,10 +20,11 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts'];
+const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
 const SYSTEM_DEFAULT_ROOTS = [...COMPOSITION_ROOTS, 'apps/server/src/brain-store.ts'];
 const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
+const SQL_NOW_LITERAL = "'now'";
 const CORE_DIRECTORY = 'libs/core';
 const ADAPTER_PACKAGE_PREFIXES = ['libs/', 'apps/'];
 const PRODUCT_LIB_PREFIX = 'libs/';
@@ -32,7 +34,7 @@ const WORKSPACE_SCOPE = '@akasha/';
 const CORE_FORBIDDEN_MODULE_PREFIXES = ['node:', 'cloudflare:'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
-  fetch: /(?<![\w.])fetch\(/,
+  fetch: /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(/,
   setTimeout: /(?<![\w.])setTimeout\(/,
   setInterval: /(?<![\w.])setInterval\(/,
   'Date.now': /\bDate\.now\(/,
@@ -59,6 +61,10 @@ function isForbiddenApiScope({ file }: { file: string }): boolean {
 
 function isSystemDefaultScope({ file }: { file: string }): boolean {
   return !TEST_PATTERN.test(file) && !SYSTEM_DEFAULT_ROOTS.includes(file);
+}
+
+function isSqlNowScope({ file }: { file: string }): boolean {
+  return (file.startsWith('libs/') || file.startsWith('apps/')) && !TEST_PATTERN.test(file);
 }
 
 function specifiersOf({ text }: { text: string }): string[] {
@@ -131,6 +137,15 @@ export function systemDefaultViolationsOf({ file, text }: { file: string; text: 
   return [...codeText.matchAll(SYSTEM_DEFAULT_PATTERN)].map(([detail]) => ({ file, rule: Rule.SystemDefault, detail }));
 }
 
+export function sqlNowViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isSqlNowScope({ file })) return [];
+  const codeText = text
+    .split('\n')
+    .filter((line) => !COMMENT_PATTERN.test(line))
+    .join('\n');
+  return codeText.includes(SQL_NOW_LITERAL) ? [{ file, rule: Rule.SqlNow, detail: SQL_NOW_LITERAL }] : [];
+}
+
 export const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   core: 'libs/core',
   'jev-client': 'libs/jev-client',
@@ -175,6 +190,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...importViolationsOf({ file, text, packageDirs }),
       ...forbiddenApiViolationsOf({ file, text }),
       ...systemDefaultViolationsOf({ file, text }),
+      ...sqlNowViolationsOf({ file, text }),
     ];
   });
   const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];

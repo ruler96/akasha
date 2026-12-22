@@ -7,6 +7,9 @@ import {
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
+  MEDIA_FONT_MIME_PREFIX,
+  MEDIA_FONT_NO_TEXT_REASON,
+  MEDIA_NOT_SUPPORTED_YET_REASON,
   TEXT_MAX_LENGTH,
   UTC_DAY_STEP,
 } from './constants';
@@ -63,9 +66,11 @@ export function nextUtcMidnightOf({ at }: { at: Date }): Date {
 }
 
 export const PDF_MIME = 'application/pdf';
+export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 export const CSV_MIME = 'text/csv';
 export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
+export const GIF_MIME = 'image/gif';
 const VIDEO_MIME_PREFIX = 'video/';
 export const ZIP_MIME = 'application/zip';
 export const GENERIC_MIME = 'application/octet-stream';
@@ -77,6 +82,7 @@ const DOCUMENT_MIMES: string[] = [
   CSV_MIME,
   EMAIL_MIME,
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  PPTX_MIME,
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
   'application/vnd.oasis.opendocument.spreadsheet',
@@ -85,7 +91,7 @@ const DOCUMENT_MIMES: string[] = [
 ];
 const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
 const TEXT_MIME_PREFIX = 'text/';
-const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', ...CONVERTIBLE_IMAGE_MIMES];
+const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', GIF_MIME, ...CONVERTIBLE_IMAGE_MIMES];
 export const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...OGG_MIMES];
 
@@ -142,6 +148,7 @@ function isPdfOverCeilingOf({ mime, size }: { mime: string; size: number }): boo
 export function isPreparationNeeded({ mime, size }: { mime: string; size: number }): boolean {
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Video) return true;
+  if (mime.toLowerCase() === GIF_MIME) return true;
   if (kind === MediaKind.Archive) return size <= MEDIA_ARCHIVE_MAX_BYTES;
   if (OGG_MIMES.includes(mime.toLowerCase())) return true;
   if (isTextLayerPdfOf({ mime, size })) return true;
@@ -174,6 +181,19 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
   const maxBytes = maxBytesOf({ mime });
   if (maxBytes !== null && size > maxBytes) return MediaJobStatus.TooLarge;
   return MediaJobStatus.Pending;
+}
+
+export type RefusedMedia = { sha256: string; reason: string };
+
+function unsupportedReasonOf({ mime }: { mime: string }): string {
+  if (mime.toLowerCase().startsWith(MEDIA_FONT_MIME_PREFIX)) return `not supported: ${mime}, ${MEDIA_FONT_NO_TEXT_REASON}`;
+  return `${MEDIA_NOT_SUPPORTED_YET_REASON}: ${mime}`;
+}
+
+export function refusedMediaOf({ media }: { media: { sha256: string; mime: string; size: number }[] }): RefusedMedia[] {
+  return media
+    .filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Unsupported)
+    .map(({ sha256, mime }) => ({ sha256, reason: unsupportedReasonOf({ mime }) }));
 }
 
 export function tooLargeReasonOf({ mime, size }: { mime: string; size: number }): string | null {

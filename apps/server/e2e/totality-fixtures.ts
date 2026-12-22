@@ -18,6 +18,10 @@ const WHATSAPP_PHOTO_NAMES = ['IMG-0001.jpg', 'IMG-0002.jpg', 'IMG-0003.jpg'];
 const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_HEADER = 'data,descricao,valor';
 const LARGE_CSV_MIN_ROW_BYTES = 40;
+const ANIMATED_GIF_SECONDS = 45;
+const ANIMATED_GIF_SIZE = '320x240';
+const ANIMATED_GIF_RATE = 1;
+const COLORS_GIF_SECONDS = 1;
 
 export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
@@ -140,6 +144,46 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
       'audio-grande.wav',
     ],
   });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `testsrc=duration=${ANIMATED_GIF_SECONDS}:size=${ANIMATED_GIF_SIZE}:rate=${ANIMATED_GIF_RATE}`,
+      'animated.gif',
+    ],
+  });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `color=c=red:s=320x240:r=1:d=${COLORS_GIF_SECONDS}`,
+      '-f',
+      'lavfi',
+      '-i',
+      `color=c=lime:s=320x240:r=1:d=${COLORS_GIF_SECONDS}`,
+      '-f',
+      'lavfi',
+      '-i',
+      `color=c=blue:s=320x240:r=1:d=${COLORS_GIF_SECONDS}`,
+      '-filter_complex',
+      '[0:v][1:v][2:v]concat=n=3:v=1:a=0',
+      '-r',
+      '1',
+      'colors.gif',
+    ],
+  });
   return [
     { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
@@ -159,6 +203,8 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.Audio, file: 'video.mp4', mime: 'video/mp4' },
     { sourceType: MediaType.BankCsv, file: 'conta-grande.csv', mime: 'text/csv' },
     { sourceType: MediaType.ChatScreenshot, file: 'large-image.png', mime: 'image/png' },
+    { sourceType: MediaType.Note, file: 'animated.gif', mime: 'image/gif' },
+    { sourceType: MediaType.Note, file: 'colors.gif', mime: 'image/gif' },
   ];
 }
 

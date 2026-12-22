@@ -7,6 +7,7 @@ import {
   forbiddenApiViolationsOf,
   importViolationsOf,
   Rule,
+  sqlNowViolationsOf,
   systemDefaultViolationsOf,
   type Violation,
 } from '../src/rules';
@@ -14,7 +15,7 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 56;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 31;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -83,6 +84,8 @@ describe('forbidden API rule', () => {
     ['Math.random', 'const jitter = Math.random();'],
     ['randomUUID', 'const id = crypto.randomUUID();'],
     ['fetch', 'await fetch(url);'],
+    ['window.fetch', 'const response = await window.fetch(url);'],
+    ['globalThis.fetch', 'const response = await globalThis.fetch(url);'],
     ['setTimeout', 'setTimeout(run, 10);'],
     ['performance.now', 'const started = performance.now();'],
     ['env.X', 'const db = env.DIRECTORY;'],
@@ -146,6 +149,20 @@ describe('system default rule', () => {
   });
 });
 
+describe('sql now rule', () => {
+  it('flags a SQL clock read in a library or app source file', () => {
+    const text = "const sql = \"SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\";";
+    expect(sqlNowViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.SqlNow, detail: "'now'" },
+    ]);
+  });
+
+  it('does not flag a test file or a JavaScript clock read', () => {
+    expect(sqlNowViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "strftime('now')" })).toEqual([]);
+    expect(sqlNowViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const now = clock.now();' })).toEqual([]);
+  });
+});
+
 describe('the repository', () => {
   const violations = checkRepository({ root: REPOSITORY_ROOT });
 
@@ -155,6 +172,10 @@ describe('the repository', () => {
 
   it('has no system default outside the composition root', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SystemDefault) })).toEqual([]);
+  });
+
+  it('has no SQL clock read outside the allow-list', () => {
+    expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SqlNow) })).toEqual([]);
   });
 
   it('keeps every allow-list entry tied to a violation that still exists', () => {
