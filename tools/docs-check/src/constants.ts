@@ -37,6 +37,7 @@ export const OLD_REPOSITORY_SLUG_DEFINITION_FILE = 'tools/docs-check/src/constan
 
 export enum GeneratedBlock {
   Processors = 'processors',
+  SignInRedirects = 'sign-in-redirects',
   Tools = 'tools',
   Limits = 'limits',
   ExportRecordKind = 'export-record-kinds',
@@ -60,6 +61,7 @@ export const UNIT_DIVISORS: Record<LimitUnit, number> = {
 
 export const REQUIRED_GENERATED_BLOCKS: { file: string; block: GeneratedBlock }[] = [
   { file: 'README.md', block: GeneratedBlock.Processors },
+  { file: 'README.md', block: GeneratedBlock.SignInRedirects },
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.Tools },
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.ExportRecordKind },
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.MediaJobStatus },

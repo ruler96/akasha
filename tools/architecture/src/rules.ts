@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ts from 'typescript-ast';
 import { parse as parseToml } from 'smol-toml';
-import { REGISTERED_ADAPTER_FILES, REGISTERED_PROCESSOR_HOSTS } from '../../../libs/core/src/external-processors';
+import { REGISTERED_ADAPTER_FILES, REGISTERED_PROCESSOR_HOSTS, SIGN_IN_REDIRECT_HOSTS } from '../../../libs/core/src/external-processors';
 
 export enum Rule {
   Import = 'import',
@@ -229,7 +229,7 @@ export function networkViolationsOf({ file, text }: { file: string; text: string
 }
 
 function isRegisteredHost({ host }: { host: string }): boolean {
-  return REGISTERED_PROCESSOR_HOSTS.includes(host);
+  return REGISTERED_PROCESSOR_HOSTS.includes(host) || SIGN_IN_REDIRECT_HOSTS.includes(host);
 }
 
 function isLoopbackHost({ hostname }: { hostname: string }): boolean {

@@ -4,6 +4,7 @@ import {
   EXTERNAL_PROCESSOR_DISCLOSURES,
   ExportRecordKind,
   ExternalProcessor,
+  SIGN_IN_REDIRECT_HOSTS,
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
   IMPORT_MEDIA_MAX_COUNT,
@@ -73,6 +74,7 @@ export function renderGeneratedBlock({ block }: { block: GeneratedBlock }): stri
       Object.values(ExternalProcessor)
         .map((processor) => processorLineOf({ processor }))
         .join('\n'),
+    [GeneratedBlock.SignInRedirects]: () => `Sign-in redirects allowed to: ${codeListOf({ values: SIGN_IN_REDIRECT_HOSTS })}.`,
     [GeneratedBlock.Tools]: () => `All ${Object.values(Tool).length} tools: ${codeListOf({ values: Object.values(Tool) })}.`,
     [GeneratedBlock.Limits]: () => twoColumnTableOf({ header: ['Limit', 'Value'], rows: LIMIT_ROWS.map((row) => limitRowOf({ row })) }),
     [GeneratedBlock.ExportRecordKind]: () => codeListOf({ values: Object.values(ExportRecordKind) }),

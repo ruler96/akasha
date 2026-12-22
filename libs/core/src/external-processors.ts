@@ -4,7 +4,6 @@ export enum ExternalProcessor {
   TypeSafe = 'TypeSafe',
   CloudflareWorkersAi = 'Cloudflare Workers AI',
   CloudflareContainers = 'Cloudflare Containers',
-  ClaudeSignInRedirect = 'Claude (sign-in redirect)',
 }
 
 export type ExternalProcessorDisclosure = { where: string; hosts: string[]; adapterFiles: string[]; receives: string; when: string };
@@ -31,15 +30,10 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
     receives: 'the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions',
     when: 'only for media that needs preparation',
   },
-  [ExternalProcessor.ClaudeSignInRedirect]: {
-    where: 'the browser, redirected to the Claude apps (claude.ai and claude.com)',
-    hosts: ['claude.ai', 'claude.com'],
-    adapterFiles: [],
-    receives: 'the sign-in code of an MCP connection, in the browser redirect',
-    when: 'when a Claude app connects to akasha over MCP',
-  },
 };
 
 export const REGISTERED_PROCESSOR_HOSTS: string[] = Object.values(EXTERNAL_PROCESSOR_DISCLOSURES).flatMap(({ hosts }) => hosts);
 
 export const REGISTERED_ADAPTER_FILES: string[] = Object.values(EXTERNAL_PROCESSOR_DISCLOSURES).flatMap(({ adapterFiles }) => adapterFiles);
+
+export const SIGN_IN_REDIRECT_HOSTS: string[] = ['claude.ai', 'claude.com'];
