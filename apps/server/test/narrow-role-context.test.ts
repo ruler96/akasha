@@ -1,4 +1,4 @@
-import { AgentRole, Sensitivity, Tool, type SqlDatabase } from '@akasha/core';
+import { AgentRole, Sensitivity, Tool, type BoxRepository, type SqlDatabase } from '@akasha/core';
 import { sqlAuditLog } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { recordRead } from '../src/audit';
@@ -17,8 +17,9 @@ function databaseRecording({ statements }: { statements: unknown[] }): SqlDataba
 }
 
 describe('helpers take only the fields they read', () => {
-  it('finds a visible box from a context that holds only the database and the scope', async () => {
-    const context = { database: databaseRecording({ statements: [] }), scope: { role: AgentRole.Mentor, allowedBoxes: null } };
+  it('finds a visible box from a context that holds only the box repository and the scope', async () => {
+    const boxRepository = { visibleBoxBySlug: async () => BOX } as unknown as BoxRepository;
+    const context = { boxRepository, scope: { role: AgentRole.Mentor, allowedBoxes: null } };
     expect(await findVisibleBox({ context, slug: BOX.slug })).toEqual(BOX);
   });
 

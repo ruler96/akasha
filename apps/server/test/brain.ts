@@ -1,5 +1,6 @@
 import { env, runInDurableObject } from 'cloudflare:test';
-import type { SqlDatabase, SqlParameter } from '@akasha/core';
+import type { BoxRepository, SqlDatabase, SqlParameter } from '@akasha/core';
+import { sqlBoxRepository } from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import type { TestOwner } from './owners';
 
@@ -14,11 +15,12 @@ export function withBrain<Result>({
   work,
 }: {
   owner: TestOwner;
-  work: (database: SqlDatabase, storage: DurableObjectStorage) => Promise<Result>;
+  work: (database: SqlDatabase, storage: DurableObjectStorage, boxRepository: BoxRepository) => Promise<Result>;
 }): Promise<Result> {
-  return runInDurableObject(brainOf({ owner }), (_instance, state) =>
-    work(createDurableDatabase({ storage: state.storage }), state.storage),
-  );
+  return runInDurableObject(brainOf({ owner }), (_instance, state) => {
+    const database = createDurableDatabase({ storage: state.storage });
+    return work(database, state.storage, sqlBoxRepository({ database }));
+  });
 }
 
 export function queryBrain({ owner, sql, params }: { owner: TestOwner; sql: string; params: SqlParameter[] }): Promise<Row[]> {
