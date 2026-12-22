@@ -21,6 +21,7 @@ import {
   type Pause,
   type ProposedEdge,
   type Random,
+  type SpendLedger,
   type SqlDatabase,
 } from '@akasha/core';
 import {
@@ -31,7 +32,6 @@ import {
   staleRunningJobsStatement,
   type DueEdgeJob,
 } from './edge-job-statements';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
 
 export type EdgeSource = { text: string; sensitivity: Sensitivity; injectionSuspected: boolean };
 
@@ -48,6 +48,7 @@ enum JobStep {
 
 type EdgeRunEnvironment = {
   database: SqlDatabase;
+  spendLedger: SpendLedger;
   extractor: EdgeExtractor;
   sources: EdgeSourceReader;
   writer: EdgeWriter;
@@ -61,7 +62,7 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
 }
 
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
-  const { database, extractor, sources, writer, clock, random, pause } = environment;
+  const { database, spendLedger, extractor, sources, writer, clock, random, pause } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
   await database.run(claimEdgeJobStatement({ id: job.id, at }));
@@ -94,7 +95,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   }
   const outcome = await extractEdgesOf({ extractor, text: source.text, language: VerificationLanguage.Portuguese });
   if (outcome.status === EdgeRunStatus.Extracted) {
-    await sqlSpendLedger({ database }).record({
+    await spendLedger.record({
       provider: EDGE_SPEND_PROVIDER,
       day: dayOf({ milliseconds: clock.now() }),
       costUsd: outcome.costUsd,
@@ -136,9 +137,9 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
 }
 
 async function drainWaves({ environment }: { environment: EdgeRunEnvironment }): Promise<string | null> {
-  const { database, clock } = environment;
+  const { database, spendLedger, clock } = environment;
   const day = dayOf({ milliseconds: clock.now() });
-  const spentUsd = await sqlSpendLedger({ database }).spentOn({ provider: EDGE_SPEND_PROVIDER, day });
+  const spentUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
   if (spentUsd >= EDGE_DAILY_SPEND_LIMIT_USD) return isoOf({ milliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) });
   const dueJobs = await database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit: EDGE_CONCURRENCY }));
   if (dueJobs.length === 0) return null;
@@ -149,6 +150,7 @@ async function drainWaves({ environment }: { environment: EdgeRunEnvironment }):
 
 export async function runEdgeSlice({
   database,
+  spendLedger,
   extractor,
   sources,
   writer,
@@ -159,5 +161,5 @@ export async function runEdgeSlice({
   const at = isoOf({ milliseconds: clock.now() });
   const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
   await database.run(staleRunningJobsStatement({ staleBefore, at }));
-  return drainWaves({ environment: { database, extractor, sources, writer, clock, random, pause } });
+  return drainWaves({ environment: { database, spendLedger, extractor, sources, writer, clock, random, pause } });
 }

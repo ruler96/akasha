@@ -17,6 +17,7 @@ import {
   type EdgeExtractor,
   type SqlDatabase,
 } from '@akasha/core';
+import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { enqueueEdgeJobStatement } from '../src/edge-job-statements';
@@ -123,7 +124,16 @@ async function runWith({
   writer?: EdgeWriter;
   pauses?: ReturnType<typeof recordingPause>;
 }): Promise<string | null> {
-  return runEdgeSlice({ database, extractor, sources: readerOf({ source }), writer, clock, random, pause: pauses.pause });
+  return runEdgeSlice({
+    database,
+    spendLedger: sqlSpendLedger({ database }),
+    extractor,
+    sources: readerOf({ source }),
+    writer,
+    clock,
+    random,
+    pause: pauses.pause,
+  });
 }
 
 async function jobRows({
