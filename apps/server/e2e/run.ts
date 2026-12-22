@@ -37,6 +37,9 @@ const BATCHED_FIXTURE = 'batched.pdf';
 const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
 const SCANNED_LONG_PAGE_COUNT = 105;
+const VOICE_NOTE_FIXTURE = 'voice-note.aac';
+const VOICE_NOTE_SPEECH_CHUNK_COUNT = 1;
+const MPEG_AUDIO_MIME = 'audio/mpeg';
 const PNG_MIME = 'image/png';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
@@ -764,6 +767,10 @@ async function main(): Promise<void> {
     const isScannedLongKept =
       scannedLong !== undefined && scannedLong.renditionMimes[PNG_MIME] === SCANNED_LONG_PAGE_COUNT && scannedLong.searchVerified;
     if (scannedLong !== undefined && !isScannedLongKept) throw new Error(`${SCANNED_LONG_FIXTURE} lost its scanned pages`);
+    const voiceNote = reports.find((report) => report.file === VOICE_NOTE_FIXTURE);
+    const isVoiceNoteSpoken =
+      voiceNote !== undefined && voiceNote.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && voiceNote.searchVerified;
+    if (voiceNote !== undefined && !isVoiceNoteSpoken) throw new Error(`${VOICE_NOTE_FIXTURE} did not become searchable speech`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });

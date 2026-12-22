@@ -18,6 +18,7 @@ const WHATSAPP_PHOTO_NAMES = ['IMG-0001.jpg', 'IMG-0002.jpg', 'IMG-0003.jpg'];
 const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_HEADER = 'data,descricao,valor';
 const LARGE_CSV_MIN_ROW_BYTES = 40;
+const AAC_SECONDS = 20;
 
 export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
@@ -140,6 +141,26 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
       'audio-grande.wav',
     ],
   });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=440:duration=${AAC_SECONDS}`,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      '-f',
+      'adts',
+      'voice-note.aac',
+    ],
+  });
   return [
     { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
@@ -149,6 +170,7 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
     { sourceType: MediaType.Audio, file: 'audio-grande.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.Audio, file: 'voice-note.aac', mime: 'audio/aac' },
     { sourceType: MediaType.Note, file: 'texto-grande.txt', mime: 'text/plain', lastPartTerm: LARGE_TEXT_LAST_TERM },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_TYPES_ZIP_FILE, mime: 'application/zip' },

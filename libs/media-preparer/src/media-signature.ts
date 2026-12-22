@@ -64,6 +64,7 @@ const FAMILIES_BY_MIME: Partial<Record<string, MediaFamily[]>> = {
   [MediaMime.Pdf]: [MediaFamily.Pdf],
   [MediaMime.Zip]: [MediaFamily.Zip],
   [MediaMime.Ogg]: [MediaFamily.Ogg],
+  [MediaMime.Aac]: [MediaFamily.Mpeg],
   [MediaMime.Opus]: [MediaFamily.Ogg],
   [MediaMime.Mp3]: [MediaFamily.Mpeg],
   [MediaMime.Wav]: [MediaFamily.Wave],
