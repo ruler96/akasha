@@ -1,38 +1,9 @@
-import {
-  AUTHORIZATION_HEADER,
-  BEARER_PREFIX,
-  BoundedBodyStatus,
-  CONTENT_TYPE_HEADER,
-  NO_CONTENT_TYPE_LABEL,
-  RETRY_AFTER_HEADER,
-  type PaidCallBudget,
-  type VerificationDecision,
-  readBoundedText,
-  sanitizeTextOf,
-  sliceTextOf,
-  VERIFIER_CHARACTER_LIMIT,
-  type BoundedBody,
-  type VerificationLanguage,
-  type PaidCallRecorder,
-} from '@akasha/core';
+import { AUTHORIZATION_HEADER, BEARER_PREFIX, BoundedBodyStatus, CONTENT_TYPE_HEADER, NO_CONTENT_TYPE_LABEL, RETRY_AFTER_HEADER, type PaidCallBudget, type VerificationDecision, readBoundedText, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type BoundedBody, type VerificationLanguage, type PaidCallRecorder } from '@akasha/core';
 import { decideByJev, type JevBody } from './jev';
 import { verifierBodyOf } from './verification-cost';
-import {
-  JEV_REFUSED_STATUS_CODE,
-  JEV_REQUEST_TIMEOUT_MILLISECONDS,
-  JEV_RESPONSE_MAX_BYTES,
-  JEV_CALL_ESTIMATED_COST_USD,
-  VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
-  VERIFIER_REFUSED_RETRY_MESSAGE,
-} from './constants';
-import {
-  JevResponseOversizedError,
-  parseJevResponse,
-  retryAfterMillisecondsOf,
-  typeSafeStatusErrorOf,
-  type JevResponse,
-  TypeSafeStatusError,
-} from './typesafe';
+import { JEV_REFUSED_STATUS_CODE, JEV_REQUEST_TIMEOUT_MILLISECONDS, JEV_RESPONSE_MAX_BYTES, VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR, VERIFIER_REFUSED_RETRY_MESSAGE } from './constants';
+import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
+import { JevResponseOversizedError, parseJevResponse, retryAfterMillisecondsOf, typeSafeStatusErrorOf, type JevResponse, TypeSafeStatusError } from './typesafe';
 
 export type JevTransport = { url: string; fetcher: typeof fetch };
 

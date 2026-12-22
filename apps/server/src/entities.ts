@@ -1,24 +1,4 @@
-import {
-  auditStatement,
-  AuditedTable,
-  createEntityStatements,
-  entitiesInScopeStatement,
-  entityByAliasStatement,
-  normalizeText,
-  pickEntity,
-  targetOfEntity,
-  Tool,
-  type Domain,
-  type GrantScope,
-  type EntityCandidate,
-  type EntityRequest,
-  type EntityScope,
-  type EntityTarget,
-  type ResolvedEntity,
-  type Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { auditStatement, AuditedTable, createEntityStatements, entitiesInScopeStatement, entityByAliasStatement, normalizeText, pickEntity, targetOfEntity, Tool, type Domain, type GrantScope, type EntityCandidate, type EntityRequest, type EntityScope, type EntityTarget, type ResolvedEntity, type Sensitivity, type SqlDatabase, type SqlStatement } from '@akasha/core';
 
 export async function resolveEntity({
   database,

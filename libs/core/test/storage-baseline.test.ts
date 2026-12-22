@@ -10,7 +10,6 @@ import {
   roleTimelineStatement,
   SCHEMA_MIGRATIONS,
   Sensitivity,
-  SpendProvider,
   sqlSpendLedger,
   visibleBoxBySlugStatement,
   visibleBoxesStatement,
@@ -43,6 +42,7 @@ const MIGRATION_SHA256 = [
 ];
 const MIGRATION_COUNT = 19;
 const SCENARIO_AT = '2026-01-01T00:00:00.000Z';
+const SCENARIO_PROVIDER = 'Jev';
 const SCENARIO_DAY = '2026-01-01';
 const SCENARIO_LIMIT = 50;
 const SCENARIO_THROUGH_POSITION = 1000;
@@ -110,8 +110,8 @@ async function runScenarios(): Promise<{ recorder: RecordingDatabase; inner: Nod
   );
   await recorder.all(dueMediaJobStatement({ at: SCENARIO_AT, limit: SCENARIO_LIMIT }));
   const ledger = sqlSpendLedger({ database: recorder });
-  await ledger.record({ provider: SpendProvider.Jev, day: SCENARIO_DAY, costUsd: SCENARIO_SPEND_USD });
-  await ledger.spentOn({ provider: SpendProvider.Jev, day: SCENARIO_DAY });
+  await ledger.record({ provider: SCENARIO_PROVIDER, day: SCENARIO_DAY, costUsd: SCENARIO_SPEND_USD });
+  await ledger.spentOn({ provider: SCENARIO_PROVIDER, day: SCENARIO_DAY });
   return { recorder, inner };
 }
 

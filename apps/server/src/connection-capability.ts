@@ -1,12 +1,4 @@
-import {
-  AgentRole,
-  ConnectionBoxMode,
-  DATABASE_TRUE,
-  type BoxRecord,
-  type ConnectionBoxSelection,
-  type Clock,
-  systemClock,
-} from '@akasha/core';
+import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, type BoxRecord, type ConnectionBoxSelection, type Clock, systemClock } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
 import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { createApproval, findSelection, saveSelection } from './connection-selection';

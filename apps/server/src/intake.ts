@@ -1,22 +1,4 @@
-import {
-  completeQueueStatement,
-  Divergence,
-  informedCommitmentStatement,
-  informedDateStatement,
-  insertEdgeStatement,
-  normalizeText,
-  proposedFactsStatements,
-  targetOfEntity,
-  type CommitmentStatus,
-  type Domain,
-  type EntityTarget,
-  type FactStatus,
-  type GrantScope,
-  type ProposedRelationship,
-  type Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { completeQueueStatement, Divergence, informedCommitmentStatement, informedDateStatement, insertEdgeStatement, normalizeText, proposedFactsStatements, targetOfEntity, type CommitmentStatus, type Domain, type EntityTarget, type FactStatus, type GrantScope, type ProposedRelationship, type Sensitivity, type SqlDatabase, type SqlStatement } from '@akasha/core';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 import type { IntakeClassification } from './schemas';
 

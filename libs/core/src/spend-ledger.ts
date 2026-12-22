@@ -1,11 +1,4 @@
-import {
-  CHARACTERS_PER_TOKEN,
-  EMBEDDING_PRICE_PER_MILLION_USD,
-  ISO_DAY_LENGTH,
-  MILLISECONDS_PER_DAY,
-  SPEND_CAP_REACHED_MESSAGE,
-  TOKENS_PER_MILLION,
-} from './constants';
+import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, ISO_DAY_LENGTH, MILLISECONDS_PER_DAY, SPEND_CAP_REACHED_MESSAGE, TOKENS_PER_MILLION } from './constants';
 import type { Embedder } from './embedder';
 import { ProviderFailureKind } from './provider-failure';
 import type { SqlDatabase } from './sql-database';
@@ -101,6 +94,7 @@ export function withSpendCap({ verifier, spend }: { verifier: Verifier; spend: S
       if (spentUsd >= spend.capUsd) return BUDGET_EXHAUSTED_VERDICT;
       return verifier.verify({ text, language });
     },
+    estimateCostUsd: verifier.estimateCostUsd,
   };
 }
 

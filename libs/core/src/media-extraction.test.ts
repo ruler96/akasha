@@ -1,26 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  MEDIA_ARCHIVE_MAX_BYTES,
-  MEDIA_AUDIO_MAX_BYTES,
-  MEDIA_DOCUMENT_MAX_BYTES,
-  MEDIA_IMAGE_MAX_BYTES,
-  MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
-  MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
-  MEDIA_PDF_MAX_BYTES,
-  MEDIA_MAX_BYTES,
-} from './constants';
-import {
-  backoffMillisecondsOf,
-  isPreparationNeeded,
-  isSplitJobOf,
-  isTextLayerPdfOf,
-  MediaJobStatus,
-  mediaJobStatusOf,
-  MediaKind,
-  mediaKindOf,
-  unpreparedJobStatusOf,
-  tooLargeReasonOf,
-} from './media-extraction';
+import { MEDIA_ARCHIVE_MAX_BYTES, MEDIA_AUDIO_MAX_BYTES, MEDIA_DOCUMENT_MAX_BYTES, MEDIA_IMAGE_MAX_BYTES, MEDIA_JOB_BACKOFF_BASE_MILLISECONDS, MEDIA_JOB_BACKOFF_MAX_MILLISECONDS, MEDIA_PDF_MAX_BYTES, MEDIA_MAX_BYTES } from './constants';
+import { backoffMillisecondsOf, isPreparationNeeded, isSplitJobOf, isTextLayerPdfOf, MediaJobStatus, mediaJobStatusOf, MediaKind, mediaKindOf, unpreparedJobStatusOf, tooLargeReasonOf } from './media-extraction';
 
 describe('mediaKindOf', () => {
   it.each([

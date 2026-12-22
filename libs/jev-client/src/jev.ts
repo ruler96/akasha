@@ -1,20 +1,6 @@
 import { z } from 'zod';
-import {
-  JEV_COMMITMENT_THRESHOLD,
-  JEV_DOMAIN_QUESTION_PREFIX,
-  JEV_DOMAIN_THRESHOLD,
-  JEV_INJECTION_THRESHOLD,
-  JEV_MODEL,
-  JEV_SENSITIVITY_FLOOR_THRESHOLD,
-} from './constants';
-import {
-  Domain,
-  Sensitivity,
-  type VerificationDecision,
-  VerificationLanguage,
-  SENSITIVITY_RANK,
-  SENSITIVITY_DANGEROUS_MINIMUM_RANK,
-} from '@akasha/core';
+import { JEV_COMMITMENT_THRESHOLD, JEV_DOMAIN_QUESTION_PREFIX, JEV_DOMAIN_THRESHOLD, JEV_INJECTION_THRESHOLD, JEV_MODEL, JEV_SENSITIVITY_FLOOR_THRESHOLD } from './constants';
+import { Domain, Sensitivity, type VerificationDecision, VerificationLanguage, SENSITIVITY_RANK, SENSITIVITY_DANGEROUS_MINIMUM_RANK } from '@akasha/core';
 import { JevQuestion, JevQuestionType } from './jev-enums';
 import { JEV_TEXTS } from './jev-texts';
 

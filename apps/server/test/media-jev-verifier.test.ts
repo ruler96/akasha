@@ -1,14 +1,4 @@
-import {
-  BudgetExhaustedError,
-  VerificationLanguage,
-  VerificationVerdictStatus,
-  KeyRejectedVerificationError,
-  ProviderFailureKind,
-  RejectedVerificationError,
-  TransientVerificationError,
-  type VerificationVerdict,
-  type Verifier,
-} from '@akasha/core';
+import { BudgetExhaustedError, VerificationLanguage, VerificationVerdictStatus, KeyRejectedVerificationError, ProviderFailureKind, RejectedVerificationError, TransientVerificationError, type VerificationVerdict, type Verifier } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { mediaVerifierOf } from '../src/media-jev-verifier';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
@@ -17,7 +7,7 @@ const TEXT = 'Pedir o orcamento da pintura.';
 const DETAIL = 'text part is too long';
 
 function verifierReturning({ verdict }: { verdict: VerificationVerdict }): Verifier {
-  return { verify: async () => verdict };
+  return { verify: async () => verdict, estimateCostUsd: () => 0 };
 }
 
 function verifyWith({ verdict }: { verdict: VerificationVerdict }): Promise<unknown> {
@@ -87,6 +77,6 @@ describe('mediaVerifierOf', () => {
       },
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(RejectedVerificationError);
-    expect((failure as Error).message).toBe(`Jev verification failed ${ProviderFailureKind.Rejected}: ${DETAIL}`);
+    expect((failure as Error).message).toBe(`Verification failed ${ProviderFailureKind.Rejected}: ${DETAIL}`);
   });
 });

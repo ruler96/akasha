@@ -1,12 +1,4 @@
-import {
-  normalizeText,
-  PREDICATE_SEPARATOR,
-  SENSITIVITY_DANGEROUS_MINIMUM_RANK,
-  SENSITIVITY_RANK,
-  type Commitment,
-  type Fact,
-  type GoldItem,
-} from '@akasha/core';
+import { normalizeText, PREDICATE_SEPARATOR, SENSITIVITY_DANGEROUS_MINIMUM_RANK, SENSITIVITY_RANK, type Commitment, type Fact, type GoldItem } from '@akasha/core';
 import type { ClassificationResult } from './classification';
 import {
   DECIMAL_COMMA_PATTERN,

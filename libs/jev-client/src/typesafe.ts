@@ -1,14 +1,7 @@
 import { z } from 'zod';
-import {
-  CHARACTERS_PER_TOKEN,
-  CLIENT_ERROR_STATUS_MINIMUM,
-  MILLISECONDS_PER_SECOND,
-  SERVER_ERROR_STATUS_MINIMUM,
-  TOKENS_PER_MILLION,
-  sanitizeTextOf,
-  sliceTextOf,
-} from '@akasha/core';
-import { JEV_ERROR_EXCERPT_MAX_LENGTH, JEV_INPUT_PRICE_PER_MILLION_USD } from './constants';
+import { CHARACTERS_PER_TOKEN, CLIENT_ERROR_STATUS_MINIMUM, MILLISECONDS_PER_SECOND, SERVER_ERROR_STATUS_MINIMUM, TOKENS_PER_MILLION, sanitizeTextOf, sliceTextOf } from '@akasha/core';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH } from './constants';
+import { JEV_INPUT_PRICE_PER_MILLION_USD } from './constants';
 import type { JevBody } from './jev';
 
 export function typeSafeStatusErrorOf({

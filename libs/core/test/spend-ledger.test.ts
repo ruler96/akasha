@@ -63,6 +63,7 @@ describe('withSpendCap', () => {
           calls.push(1);
           return verdict;
         },
+        estimateCostUsd: () => 0,
       },
     };
   }

@@ -1,14 +1,4 @@
-import {
-  boxSlugSchema,
-  ConnectionBoxMode,
-  allBoxesOptionOf,
-  connectionBoxStateOf,
-  Tool,
-  visibleBoxBySlugStatement,
-  visibleBoxesStatement,
-  type BoxRecord,
-  type ConnectionBoxSelection,
-} from '@akasha/core';
+import { boxSlugSchema, ConnectionBoxMode, allBoxesOptionOf, connectionBoxStateOf, Tool, visibleBoxBySlugStatement, visibleBoxesStatement, type BoxRecord, type ConnectionBoxSelection } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';

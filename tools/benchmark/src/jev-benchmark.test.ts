@@ -2,22 +2,31 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Domain, VerificationLanguage } from '@akasha/core';
-import { JevQuestion, domainQuestionId, runJev, typeSafeTransportOf } from '@akasha/jev-client';
+import { buildJevBody, decideByJev, JevQuestion, domainQuestionId, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from './budget';
 import { ModelOrigin, OpenRouterModel } from './constants';
 import { loadGold } from './input';
-import { formatJevComparison, jevRowName, loadOpenRouterRows, runJevBenchmark, type CallJev } from './jev-benchmark';
+import { formatJevComparison, jevRowName, loadOpenRouterRows, runJevBenchmark, type JevPort } from './jev-benchmark';
 import type { BenchmarkRow } from './openrouter-benchmark';
 import { required } from './required';
 
 const TOKENS_PER_RESPONSE = 1000;
 const COST_PER_RESPONSE_USD = (TOKENS_PER_RESPONSE * 0.042) / 1_000_000;
 
-function callJevWith({ fetcher }: { fetcher: typeof fetch }): CallJev {
-  return ({ body, key }) =>
-    runJev({ body, key, transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }), recordPaidCall: async () => undefined });
+function jevPortWith({ fetcher }: { fetcher: typeof fetch }): JevPort {
+  return {
+    callJev: ({ text, language, key }) =>
+      runJev({
+        body: buildJevBody({ text, language }),
+        key,
+        transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+        recordPaidCall: async () => undefined,
+      }),
+    estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
+    decide: decideByJev,
+  };
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
@@ -81,7 +90,7 @@ describe('runJevBenchmark', () => {
       language: VerificationLanguage.Portuguese,
       key: 'k',
       budget,
-      callJev: callJevWith({ fetcher }),
+      jev: jevPortWith({ fetcher }),
     });
     expect(bodies).toHaveLength(golds.length);
     expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
@@ -103,7 +112,7 @@ describe('runJevBenchmark', () => {
       language: VerificationLanguage.English,
       key: 'k',
       budget: temporaryBudget({ limitUsd: 1 }),
-      callJev: callJevWith({ fetcher }),
+      jev: jevPortWith({ fetcher }),
     });
     expect(run.row.invalidJson).toBe(golds.length);
     expect(run.items.every((item) => item.invalid)).toBe(true);
@@ -117,7 +126,7 @@ describe('runJevBenchmark', () => {
         language: VerificationLanguage.Portuguese,
         key: 'k',
         budget: temporaryBudget({ limitUsd: 1e-9 }),
-        callJev: callJevWith({ fetcher }),
+        jev: jevPortWith({ fetcher }),
       }),
     ).rejects.toThrow(BudgetExhaustedError);
     expect(bodies).toHaveLength(0);

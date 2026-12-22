@@ -1,13 +1,4 @@
-import {
-  AgentRole,
-  Domain,
-  HANDOFF_LIFETIME_DAYS,
-  MILLISECONDS_PER_DAY,
-  MILLISECONDS_PER_HOUR,
-  Sensitivity,
-  TITLE_MAX_LENGTH,
-  Tool,
-} from '@akasha/core';
+import { AgentRole, Domain, HANDOFF_LIFETIME_DAYS, MILLISECONDS_PER_DAY, MILLISECONDS_PER_HOUR, Sensitivity, TITLE_MAX_LENGTH, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError, toolText, type ProtocolResponse } from './client';

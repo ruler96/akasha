@@ -1,21 +1,4 @@
-import {
-  auditStatement,
-  AuditedTable,
-  boxSlugSchema,
-  DATABASE_FALSE,
-  EXTERNAL_REFERENCE_MAX_LENGTH,
-  moveCollisionStatement,
-  MOVE_SOURCES_MAX_COUNT,
-  movableSourceStatement,
-  MoveOutcome,
-  moveSourcesStatements,
-  SENSITIVITY_ORDER,
-  sourceChainStatement,
-  Tool,
-  visibleBoxesStatement,
-  type BoxRecord,
-  type ChainSource,
-} from '@akasha/core';
+import { auditStatement, AuditedTable, boxSlugSchema, DATABASE_FALSE, EXTERNAL_REFERENCE_MAX_LENGTH, moveCollisionStatement, MOVE_SOURCES_MAX_COUNT, movableSourceStatement, MoveOutcome, moveSourcesStatements, SENSITIVITY_ORDER, sourceChainStatement, Tool, visibleBoxesStatement, type BoxRecord, type ChainSource } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';

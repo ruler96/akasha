@@ -12,14 +12,7 @@ import {
   runJev,
   typeSafeTransportOf,
 } from '../src/index';
-import {
-  Domain,
-  paidCallBudgetOf,
-  Sensitivity,
-  VerificationLanguage,
-  VERIFIER_CHARACTER_LIMIT,
-  VERIFIER_MAX_PAID_CALLS,
-} from '@akasha/core';
+import { Domain, paidCallBudgetOf, Sensitivity, VerificationLanguage, VERIFIER_CHARACTER_LIMIT, VERIFIER_MAX_PAID_CALLS } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 

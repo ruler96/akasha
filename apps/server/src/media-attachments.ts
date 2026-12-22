@@ -1,12 +1,4 @@
-import {
-  linkedMediaOfSourceStatement,
-  linkMediaStatements,
-  sourcesLinkingMediaStatement,
-  type DueMediaJob,
-  type LinkableMedia,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { linkedMediaOfSourceStatement, linkMediaStatements, sourcesLinkingMediaStatement, type DueMediaJob, type LinkableMedia, type SqlDatabase, type SqlStatement } from '@akasha/core';
 
 export async function linkAttachmentStatementsOf({
   database,

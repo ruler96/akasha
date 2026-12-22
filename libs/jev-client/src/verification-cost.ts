@@ -1,6 +1,7 @@
 import { CHARACTERS_PER_TOKEN, sanitizeTextOf, sliceTextOf, VERIFIER_CHARACTER_LIMIT, type VerificationLanguage } from '@akasha/core';
 import { buildJevBody, type JevBody } from './jev';
-import { estimateJevCostUsd, jevCostUsd } from './typesafe';
+import { estimateJevCostUsd } from './typesafe';
+import { jevCostUsd } from './typesafe';
 
 export function verifierBodyOf({
   text,

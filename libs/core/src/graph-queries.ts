@@ -1,11 +1,5 @@
 import { boxVisibility, type GrantScope } from './boxes';
-import {
-  SEARCH_LINES_PER_SOURCE,
-  SEARCH_SNIPPET_CLOSING,
-  SEARCH_SNIPPET_ELLIPSIS,
-  SEARCH_SNIPPET_OPENING,
-  SEARCH_SNIPPET_TOKENS,
-} from './constants';
+import { SEARCH_LINES_PER_SOURCE, SEARCH_SNIPPET_CLOSING, SEARCH_SNIPPET_ELLIPSIS, SEARCH_SNIPPET_OPENING, SEARCH_SNIPPET_TOKENS } from './constants';
 import type { RelationKind } from './contract';
 import { CommitmentStatus, EvidenceKind, FactStatus, SearchKind, TermMatch } from './graph-enums';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';

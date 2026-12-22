@@ -1,16 +1,4 @@
-import {
-  AgentRole,
-  Domain,
-  EmbedOutcomeKind,
-  type Embedder,
-  ExtractionOutcome,
-  MediaType,
-  ProviderFailureKind,
-  Sensitivity,
-  Tool,
-  type ExtractionInput,
-  type MediaTextExtractor,
-} from '@akasha/core';
+import { AgentRole, Domain, EmbedOutcomeKind, type Embedder, ExtractionOutcome, MediaType, ProviderFailureKind, Sensitivity, Tool, type ExtractionInput, type MediaTextExtractor } from '@akasha/core';
 import { env } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';

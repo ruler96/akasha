@@ -1,15 +1,4 @@
-import {
-  BudgetExhaustedError,
-  VerificationVerdictStatus,
-  KeyRejectedVerificationError,
-  ProviderFailureKind,
-  RejectedVerificationError,
-  TransientVerificationError,
-  type VerificationLanguage,
-  type VerificationVerdict,
-  type Verifier,
-  type VerificationDecision,
-} from '@akasha/core';
+import { BudgetExhaustedError, VerificationVerdictStatus, KeyRejectedVerificationError, ProviderFailureKind, RejectedVerificationError, TransientVerificationError, type VerificationLanguage, type VerificationVerdict, type Verifier, type VerificationDecision } from '@akasha/core';
 import { VERIFIER_FAILED_MESSAGE } from '@akasha/processors';
 import type { MediaVerifier } from './media-extraction-runner';
 

@@ -34,6 +34,7 @@ export function paidCallBudgetOf({ maxCalls }: { maxCalls: number }): PaidCallBu
 
 export type Verifier = {
   verify: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<VerificationVerdict>;
+  estimateCostUsd: ({ texts, language }: { texts: string[]; language: VerificationLanguage }) => number;
 };
 
 export type VerificationAttempt = ({

@@ -1,16 +1,4 @@
-import {
-  archiveBoxStatement,
-  boxSlugSchema,
-  auditStatement,
-  AuditedTable,
-  BOX_EXISTS_MESSAGE,
-  createBoxStatement,
-  Domain,
-  renameBoxStatement,
-  Sensitivity,
-  setBoxRestrictionStatement,
-  Tool,
-} from '@akasha/core';
+import { archiveBoxStatement, boxSlugSchema, auditStatement, AuditedTable, BOX_EXISTS_MESSAGE, createBoxStatement, Domain, renameBoxStatement, Sensitivity, setBoxRestrictionStatement, Tool } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';

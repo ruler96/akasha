@@ -1,17 +1,4 @@
-import {
-  ExtractionOutcome,
-  decodeTextOf,
-  mediaRenditionStatement,
-  parseEmailOf,
-  registerMediaStatement,
-  TEXT_LINE_BREAK,
-  type DueMediaJob,
-  type EmailPart,
-  type ExtractedText,
-  type ParsedEmail,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { ExtractionOutcome, decodeTextOf, mediaRenditionStatement, parseEmailOf, registerMediaStatement, TEXT_LINE_BREAK, type DueMediaJob, type EmailPart, type ExtractedText, type ParsedEmail, type SqlDatabase, type SqlStatement } from '@akasha/core';
 import { linkAttachmentStatementsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
 import { htmlTextOf } from './html-text';

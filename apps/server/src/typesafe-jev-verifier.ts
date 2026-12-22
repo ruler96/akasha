@@ -1,26 +1,6 @@
-import {
-  failureKindOfError,
-  JEV_ERROR_EXCERPT_MAX_LENGTH,
-  TypeSafeStatusError,
-  decisionWithRefusalRetry,
-  type JevTransport,
-} from '@akasha/jev-client';
+import { failureKindOfError, JEV_ERROR_EXCERPT_MAX_LENGTH, TypeSafeStatusError, decisionWithRefusalRetry, type JevTransport, verificationRequestCostUsd } from '@akasha/jev-client';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
-import {
-  VerificationVerdictStatus,
-  ProviderFailureKind,
-  sanitizeTextOf,
-  sliceTextOf,
-  VERIFIER_MAX_PAID_CALLS,
-  verifiedWithRetry,
-  type VerificationLanguage,
-  type VerificationVerdict,
-  type PaidCallRecorder,
-  type Verifier,
-  type Pause,
-  type PaidCallBudget,
-  type VerificationAttempt,
-} from '@akasha/core';
+import { VerificationVerdictStatus, ProviderFailureKind, sanitizeTextOf, sliceTextOf, VERIFIER_MAX_PAID_CALLS, verifiedWithRetry, type VerificationLanguage, type VerificationVerdict, type PaidCallRecorder, type Verifier, type Pause, type PaidCallBudget, type VerificationAttempt } from '@akasha/core';
 
 export function typeSafeJevVerifier({
   key,
@@ -42,6 +22,7 @@ export function typeSafeJevVerifier({
         pause,
         maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       }),
+    estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, language }),
   };
 }
 

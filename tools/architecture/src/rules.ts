@@ -72,12 +72,7 @@ const HOST_SCOPE_PREFIXES = ['apps/server/src/', 'libs/'];
 const WRANGLER_CONFIG_PATTERN = /^wrangler(\.[\w-]+)?\.toml$/;
 const PROCESSOR_MODULE = '@akasha/jev-client';
 const PROCESSOR_ADAPTER_FILES = ['apps/server/src/typesafe-jev-verifier.ts', 'tools/benchmark/src/run-jev-benchmark.ts'];
-const PROCESSOR_PRICING_FILES = [
-  'apps/server/src/owner-verification-tools.ts',
-  'tools/benchmark/src/jev-benchmark.ts',
-  'tools/cli/src/import-cost.ts',
-  'tools/e2e/src/fake-jev-answers.ts',
-];
+const PROCESSOR_PRICING_FILES = ['tools/cli/src/import-cost.ts'];
 const PROCESSOR_ADAPTER_DIRECTORIES = ['libs/jev-client/'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {

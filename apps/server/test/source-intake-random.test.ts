@@ -1,17 +1,4 @@
-import {
-  AgentRole,
-  createSourceVectorCache,
-  EmbedOutcomeKind,
-  VerificationLanguage,
-  MediaType,
-  memorySpendLedger,
-  Sensitivity,
-  systemClock,
-  type Random,
-  type SqlDatabase,
-  Tool,
-  EMBEDDING_SPEND_PROVIDER,
-} from '@akasha/core';
+import { AgentRole, createSourceVectorCache, EmbedOutcomeKind, VerificationLanguage, MediaType, memorySpendLedger, Sensitivity, systemClock, type Random, type SqlDatabase, Tool, EMBEDDING_SPEND_PROVIDER } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
@@ -30,7 +17,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
-    jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')) },
+    jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },

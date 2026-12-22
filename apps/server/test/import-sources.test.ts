@@ -1,15 +1,4 @@
-import {
-  AgentRole,
-  Divergence,
-  Domain,
-  EXTERNAL_REFERENCE_MAX_LENGTH,
-  IMPORT_BATCH_MAX_BYTES,
-  IMPORT_BATCH_MAX_ITEMS,
-  ImportOutcome,
-  MediaType,
-  Sensitivity,
-  Tool,
-} from '@akasha/core';
+import { AgentRole, Divergence, Domain, EXTERNAL_REFERENCE_MAX_LENGTH, IMPORT_BATCH_MAX_BYTES, IMPORT_BATCH_MAX_ITEMS, ImportOutcome, MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callProtocol, callTool, listTools, obtainToken, toolContent, toolError } from './client';
