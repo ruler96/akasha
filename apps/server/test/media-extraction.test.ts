@@ -1404,18 +1404,18 @@ describe('intake answers for media with no text to index', () => {
 
   it('attach_media answers an unsupported yet type with the not supported yet reason and links nothing', async () => {
     const { owner, token } = await setupOwner();
-    const gifSha = await storeMedia({ owner, mime: 'image/gif', bytes: new TextEncoder().encode(EMAIL_MARKER) });
-    await importWithMedia({ token, externalReference: 'attach-gif', media: [] });
+    const legacyPptSha = await storeMedia({ owner, mime: 'application/vnd.ms-powerpoint', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    await importWithMedia({ token, externalReference: 'attach-legacy-ppt', media: [] });
     const response = await callTool({
       token,
       name: Tool.AttachMedia,
-      args: { attachments: [{ externalReference: 'attach-gif', sha256s: [gifSha] }] },
+      args: { attachments: [{ externalReference: 'attach-legacy-ppt', sha256s: [legacyPptSha] }] },
     });
     const [result] = (toolContent(response) as { results: unknown[] }).results;
     expect(result).toMatchObject({
       outcome: AttachmentOutcome.Error,
       reason: MEDIA_NOTHING_SUPPORTED_REASON,
-      refusedMedia: [{ sha256: gifSha, reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: image/gif` }],
+      refusedMedia: [{ sha256: legacyPptSha, reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint` }],
     });
   });
 
@@ -1441,20 +1441,20 @@ describe('intake answers for media with no text to index', () => {
 
   it('import_sources refuses an item with no text whose only media is not supported yet, and creates no source', async () => {
     const { owner, token } = await setupOwner();
-    const gifSha = await storeMedia({ owner, mime: 'image/gif', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const legacyPptSha = await storeMedia({ owner, mime: 'application/vnd.ms-powerpoint', bytes: new TextEncoder().encode(EMAIL_MARKER) });
     const response = await callTool({
       token,
       name: Tool.ImportSources,
-      args: { items: [importItem({ externalReference: 'import-gif-only', title: 'Gif', text: ' ', media: [gifSha] })] },
+      args: { items: [importItem({ externalReference: 'import-legacy-ppt', title: 'Gif', text: ' ', media: [legacyPptSha] })] },
     });
     const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; reason: string | null }[] }).results;
     expect(result).toMatchObject({
       outcome: ImportOutcome.Error,
       sourceId: null,
-      reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: image/gif`,
+      reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint`,
     });
     expect(
-      await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?', params: ['import-gif-only'] }),
+      await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?', params: ['import-legacy-ppt'] }),
     ).toEqual([{ count: 0 }]);
   });
 
