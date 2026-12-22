@@ -8,6 +8,8 @@ import { generatedBlocksIn } from './markers';
 
 const HARNESS_DOCUMENT = '.claude/HARNESS.md';
 const PULL_REQUEST_TEMPLATE = '.github/pull_request_template.md';
+const CI_WORKFLOW = '.github/workflows/verify.yml';
+const HARNESS_PATHS = ['.agents/**', '.githooks/**', '.claude/**', '.codex/**', 'AGENTS.md', '*.md'];
 const RULE_PHRASE_PATTERN = /((?:`[a-z-]+`(?:, | and | or )?)+) rules?\b/g;
 const BACKTICKED_NAME_PATTERN = /`([a-z-]+)`/g;
 const PULL_REQUEST_CHECKS = [
@@ -49,5 +51,19 @@ describe('harness consistency', () => {
 
   it.each(PULL_REQUEST_CHECKS)('the pull request template has the check: %s', (check) => {
     expect(textOf({ path: PULL_REQUEST_TEMPLATE })).toContain(check);
+  });
+
+  it('runs the architecture job on every pull request', () => {
+    const workflow = textOf({ path: CI_WORKFLOW });
+    const architectureJob = workflow.slice(workflow.indexOf('\n  architecture:\n'), workflow.indexOf('\n  ci-ok:'));
+    expect(architectureJob).toContain('pnpm --filter @akasha/architecture test');
+    expect(architectureJob).not.toContain('if:');
+    expect(architectureJob).not.toContain('needs:');
+  });
+
+  it.each(HARNESS_PATHS)('the CI shared filter runs for harness change %s', (harnessPath) => {
+    const workflow = textOf({ path: CI_WORKFLOW });
+    const sharedFilter = workflow.slice(workflow.indexOf('shared:'), workflow.indexOf('product:'));
+    expect(sharedFilter).toContain(`- ${harnessPath}`);
   });
 });
