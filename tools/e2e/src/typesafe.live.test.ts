@@ -2,7 +2,7 @@ import { buildJevBody, estimateJevCostUsd, typeSafeTransportOf } from '@akasha/j
 import { VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
-import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
+import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier-adapter';
 import { systemPause } from '../../../apps/server/src/pause-adapter';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 

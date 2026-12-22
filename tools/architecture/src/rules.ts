@@ -73,8 +73,6 @@ const PATH_SEPARATOR = '/';
 const HOST_SCOPE_PREFIXES = ['apps/server/src/', 'libs/'];
 const WRANGLER_CONFIG_PATTERN = /^wrangler(\.[\w-]+)?\.toml$/;
 const PROCESSOR_MODULE = '@akasha/jev-client';
-const PROCESSOR_ADAPTER_FILES = ['apps/server/src/typesafe-jev-verifier.ts', 'tools/benchmark/src/run-jev-benchmark.ts'];
-const PROCESSOR_PRICING_FILES = ['tools/cli/src/import-cost.ts'];
 const PROCESSOR_ADAPTER_DIRECTORIES = ['libs/jev-client/'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
@@ -370,7 +368,7 @@ function moduleSpecifiersOf({ file, text }: { file: string; text: string }): str
 export function processorImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   const isProductionScope =
     !TEST_PATTERN.test(file) && [APP_PREFIX, PRODUCT_LIB_PREFIX, TOOL_PREFIX].some((prefix) => file.startsWith(prefix));
-  const isAllowedFile = [...SYSTEM_DEFAULT_ROOTS, ...PROCESSOR_ADAPTER_FILES, ...PROCESSOR_PRICING_FILES].includes(file);
+  const isAllowedFile = SYSTEM_DEFAULT_ROOTS.includes(file) || isCompositionOrAdapter({ file });
   const isAdapter = PROCESSOR_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
   if (!isProductionScope || isAllowedFile || isAdapter) return [];
   return moduleSpecifiersOf({ file, text })

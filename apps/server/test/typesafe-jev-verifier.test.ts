@@ -14,7 +14,7 @@ import {
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/config';
-import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
+import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier-adapter';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
 const STATUS_OK = 200;

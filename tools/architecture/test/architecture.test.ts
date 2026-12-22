@@ -361,7 +361,7 @@ describe('processor import rule', () => {
   it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
   });
 
   it('ignores the test files', () => {

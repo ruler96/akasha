@@ -1,3 +1,4 @@
+import { estimateVerifyUsd } from './import-cost-adapter';
 import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
@@ -72,7 +73,7 @@ async function runPlan({
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-  const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
+  const plan = await planImport({ estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
   return runImport({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,

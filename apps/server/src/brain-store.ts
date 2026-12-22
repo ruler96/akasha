@@ -48,7 +48,7 @@ import { cappedResponseOf } from './brain-response';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier';
+import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
 import { verifierKeyOf } from './verifier-key';

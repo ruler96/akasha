@@ -1,3 +1,4 @@
+import { estimateVerifyUsd } from './import-cost-adapter';
 import { writeFile } from 'node:fs/promises';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind } from './import-command';
@@ -13,7 +14,7 @@ export async function importWatchedFilesOf({ box, files, planPath }: { box: stri
   await writeFile(planPath, `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`);
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-  const plan = await planImport({ preparation, statePath, dryRun: false, maxVerifyUsd: null });
+  const plan = await planImport({ estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
   return runPlannedImport({
     preparation,
     plan,

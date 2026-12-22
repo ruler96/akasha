@@ -1,3 +1,4 @@
+import { estimateVerifyUsd } from './import-cost-adapter';
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { processEnvironment } from './node-adapters';
@@ -78,7 +79,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     run: async (progress) => {
       const preparation = await prepareImport({ path });
       const statePath = statePathOf({ kind, path });
-      const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
+      const plan = await planImport({ estimateVerifyUsd, preparation, statePath, dryRun, maxVerifyUsd });
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
       return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress });
     },

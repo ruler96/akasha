@@ -6,7 +6,6 @@ import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
 import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, SEND_BATCHES_PHASE, STATE_FILE_SUFFIX } from './constants';
 import { ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition } from './import-boxes';
-import { estimateVerifyUsd } from './import-cost';
 import { runExtractionStatus } from './extraction-command';
 import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswer } from './import-floor';
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
@@ -303,16 +302,20 @@ function addTotals({ first, second }: { first: Totals; second: Totals }): Totals
 
 export type ImportPlan = { state: ImportState; batches: PreparedItem[][]; files: MediaFile[]; report: ImportReport };
 
+export type VerifyCostEstimator = ({ items }: { items: PreparedItem[] }) => number;
+
 export async function planImport({
   preparation,
   statePath,
   dryRun,
   maxVerifyUsd,
+  estimateVerifyUsd,
 }: {
   preparation: Preparation;
   statePath: string;
   dryRun: boolean;
   maxVerifyUsd: number | null;
+  estimateVerifyUsd: VerifyCostEstimator;
 }): Promise<ImportPlan> {
   const state = await loadState({ path: statePath });
   const pending = preparation.items.filter((prepared) => isPending({ prepared, state }));
