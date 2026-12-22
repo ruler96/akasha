@@ -39,6 +39,12 @@ const BATCHED_FIXTURE = 'batched.pdf';
 const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
 const SCANNED_LONG_PAGE_COUNT = 105;
+const VOICE_NOTE_FIXTURE = 'voice-note.aac';
+const SPEECH_AAC_FIXTURE = 'fala.aac';
+const VOICE_NOTE_SPEECH_CHUNK_COUNT = 1;
+const MPEG_AUDIO_MIME = 'audio/mpeg';
+const SCANNED_IN_ZIP_FIXTURE = 'scanned-in-zip.zip';
+const SCANNED_LONG_PDF_FILE = 'scanned-long.pdf';
 const ANIMATED_GIF_FIXTURE = 'animated.gif';
 const ANIMATED_GIF_FRAME_COUNT = 12;
 const ANIMATED_GIF_TOTAL_FRAMES = 45;
@@ -566,6 +572,33 @@ async function renditionMimesOf({ ownerId, sha256 }: { ownerId: string; sha256: 
   return Object.fromEntries(rows.map((row) => [String(row.mime), Number(row.count)]));
 }
 
+async function renditionShasOf({ ownerId, sha256, mime }: { ownerId: string; sha256: string; mime: string }): Promise<string[]> {
+  const rows = await queryRows({
+    ownerId,
+    sql: 'SELECT r.rendition_sha256 AS sha256 FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? AND m.mime = ?',
+    params: [sha256, mime],
+  });
+  return rows.map((row) => String(row.sha256));
+}
+
+async function lastPageFoundOf({ toolbox, sourceId, sha256 }: { toolbox: Toolbox; sourceId: string; sha256: string }): Promise<boolean> {
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [sha256], limit: SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.includes(sha256)));
+}
+
+async function sourceTextOf({ toolbox, sourceId, offset }: { toolbox: Toolbox; sourceId: string; offset: number }): Promise<string> {
+  const page = (await toolbox.call({ name: Tool.ReadSource, args: { sourceId, offset } })) as { text: string; nextOffset: number | null };
+  if (page.nextOffset === null) return page.text;
+  return `${page.text}${await sourceTextOf({ toolbox, sourceId, offset: page.nextOffset })}`;
+}
+
+async function sourceIdOf({ ownerId, sha256 }: { ownerId: string; sha256: string }): Promise<string> {
+  const rows = await queryRows({ ownerId, sql: 'SELECT source_id AS sourceId FROM media_jobs WHERE sha256 = ? LIMIT 1', params: [sha256] });
+  const [row] = rows;
+  if (row === undefined) throw new Error(`no source for ${sha256}`);
+  return String(row.sourceId);
+}
+
 async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
   return outcome.sources.some(
@@ -768,6 +801,27 @@ async function main(): Promise<void> {
     const isScannedLongKept =
       scannedLong !== undefined && scannedLong.renditionMimes[PNG_MIME] === SCANNED_LONG_PAGE_COUNT && scannedLong.searchVerified;
     if (scannedLong !== undefined && !isScannedLongKept) throw new Error(`${SCANNED_LONG_FIXTURE} lost its scanned pages`);
+    const voiceNote = reports.find((report) => report.file === VOICE_NOTE_FIXTURE);
+    const isVoiceNoteSpoken =
+      voiceNote !== undefined && voiceNote.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && voiceNote.searchVerified;
+    if (voiceNote !== undefined && !isVoiceNoteSpoken) throw new Error(`${VOICE_NOTE_FIXTURE} did not become searchable speech`);
+    const speechAac = reports.find((report) => report.file === SPEECH_AAC_FIXTURE);
+    const isSpeechAacSpoken =
+      speechAac !== undefined && speechAac.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && speechAac.searchVerified;
+    if (speechAac !== undefined && !isSpeechAacSpoken) throw new Error(`${SPEECH_AAC_FIXTURE} did not become searchable speech`);
+    const zipped = reports.find((report) => report.file === SCANNED_IN_ZIP_FIXTURE);
+    if (zipped !== undefined) {
+      const zipSha = await sha256Of({ path: join(directory, SCANNED_IN_ZIP_FIXTURE) });
+      const entrySha = await sha256Of({ path: join(directory, SCANNED_LONG_PDF_FILE) });
+      const pageShas = await renditionShasOf({ ownerId: toolbox.ownerId, sha256: entrySha, mime: PNG_MIME });
+      const zipSourceId = await sourceIdOf({ ownerId: toolbox.ownerId, sha256: zipSha });
+      const zipText = await sourceTextOf({ toolbox, sourceId: zipSourceId, offset: 0 });
+      const isEveryPageKept = pageShas.length === SCANNED_LONG_PAGE_COUNT && pageShas.every((sha256) => zipText.includes(sha256));
+      if (!isEveryPageKept) throw new Error(`${SCANNED_IN_ZIP_FIXTURE} lost its scanned pages`);
+      const lastPageSha = pageShas.reduce((last, sha256) => (zipText.lastIndexOf(sha256) > zipText.lastIndexOf(last) ? sha256 : last));
+      if (!(await lastPageFoundOf({ toolbox, sourceId: zipSourceId, sha256: lastPageSha })))
+        throw new Error(`${SCANNED_IN_ZIP_FIXTURE} last page is not found by search`);
+    }
     const animatedGif = reports.find((report) => report.file === ANIMATED_GIF_FIXTURE);
     const isAnimatedGifFramed =
       animatedGif !== undefined && animatedGif.renditionMimes[JPEG_MIME] === ANIMATED_GIF_FRAME_COUNT && animatedGif.searchVerified;

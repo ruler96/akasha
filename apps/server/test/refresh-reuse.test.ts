@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
@@ -154,6 +154,7 @@ describe('what the guard records', () => {
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       });
     const failing = serveWithRefreshGuard({
+      clock: systemClock,
       request: tokenRequest(),
       env,
       helpers,
@@ -163,6 +164,7 @@ describe('what the guard records', () => {
     await expect(failing).rejects.toThrow(PROVIDER_FAILURE);
     expect(await spentCount()).toBe(before);
     const retried = await serveWithRefreshGuard({
+      clock: systemClock,
       request: tokenRequest(),
       env,
       helpers,
@@ -229,6 +231,7 @@ describe('a grant the guard cannot read', () => {
         refreshTokenIdsOf: () => Promise.reject(new GrantStoreError({ failure })),
       };
       const replay = await serveWithRefreshGuard({
+        clock: systemClock,
         request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
           method: 'POST',
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),

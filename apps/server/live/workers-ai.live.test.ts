@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   LIVE_CALL_LIMIT,
@@ -5,6 +9,10 @@ import {
   LIVE_PDF_BYTES_TEXT,
   LIVE_PPTX_BASE64,
   LIVE_PNG_BASE64,
+  LIVE_SPEECH_SAMPLE_RATE,
+  LIVE_SPEECH_TEXT,
+  LIVE_SPEECH_VOICE,
+  LIVE_SPEECH_WORD,
   LIVE_WAV_SECONDS,
   LIVE_WAV_SAMPLE_RATE,
 } from './constants';
@@ -67,6 +75,27 @@ async function convertToMarkdown({
   const payload = await response.text();
   if (!response.ok) throw new Error(`Workers AI toMarkdown answered ${response.status}: ${bodyExcerptOf({ payload })}`);
   return (JSON.parse(payload) as { success: boolean; result: { format: string; data: string }[] }).result;
+}
+
+function spokenMp3Base64(): string {
+  const directory = mkdtempSync(join(tmpdir(), 'live-speech-'));
+  const aiffPath = join(directory, 'speech.aiff');
+  const mp3Path = join(directory, 'speech.mp3');
+  execFileSync('say', ['-v', LIVE_SPEECH_VOICE, '-o', aiffPath, LIVE_SPEECH_TEXT]);
+  execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-i',
+    aiffPath,
+    '-ac',
+    '1',
+    '-ar',
+    String(LIVE_SPEECH_SAMPLE_RATE),
+    mp3Path,
+  ]);
+  return readFileSync(mp3Path).toString('base64');
 }
 
 function silentWavBase64(): string {
@@ -134,6 +163,14 @@ describe('live Workers AI contract', () => {
       },
     });
     expect(Array.isArray(result.choices)).toBe(true);
+  });
+
+  it('transcribes a spoken speech chunk with whisper and finds the spoken word', async () => {
+    const result = await runModel<{ text?: string }>({
+      model: MEDIA_TRANSCRIPTION_MODEL,
+      body: { audio: spokenMp3Base64(), language: 'pt' },
+    });
+    expect(result.text).toMatch(new RegExp(LIVE_SPEECH_WORD, 'i'));
   });
 
   it('transcribes two seconds of synthetic silence with whisper', async () => {

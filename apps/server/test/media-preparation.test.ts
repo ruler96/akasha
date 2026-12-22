@@ -53,6 +53,7 @@ import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { nowInstant } from '../src/time';
+import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
@@ -415,6 +416,25 @@ describe('server media preparation', () => {
     expect(await jobOf({ owner, sourceId: first, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
     expect(await jobOf({ owner, sourceId: second, sha256: video })).toMatchObject({ status: MediaJobStatus.Rendered });
     expect(await jobOf({ owner, sourceId: second, sha256: frame })).toMatchObject({ status: MediaJobStatus.Done });
+  });
+
+  it('links each entry of a zip as media of its own, with a job for its source, and leaves the zip without renditions', async () => {
+    const { owner, token } = await setupOwner();
+    const archive = await storeMedia({ owner, mime: 'application/zip', bytes: new TextEncoder().encode('whatsapp export') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'zip-entries', media: [archive] });
+    const voice = { name: 'PTT-0001.opus', mime: 'audio/opus', bytes: new TextEncoder().encode('voice note') };
+    const chat = { name: 'conversa.txt', mime: 'text/plain', bytes: new TextEncoder().encode('01/12/2026, 10:00 - Maria: Oi') };
+    const container = fakeContainer({
+      renditions: [voice, chat],
+      script: [doneStatus({ renditions: [voice, chat], note: 'archive entries not indexed: notes.xyz (unsupported_type)' })],
+    });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    expect(await renditionsOf({ owner, sha256: archive })).toEqual([]);
+    expect(await jobOf({ owner, sourceId, sha256: archive })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: voice.bytes }) })).toBeDefined();
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: chat.bytes }) })).toBeDefined();
   });
 
   it.each([
@@ -972,7 +992,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = workersAiExtractor({ ai });
+    const extractor = workersAiExtractor({ ai, pause: systemPause });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1022,13 +1042,13 @@ describe('pdf markdown extraction', () => {
   }
 
   it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
-    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data: SCANNED_MARKDOWN }) });
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data: SCANNED_MARKDOWN }), pause: systemPause });
     expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }) });
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }), pause: systemPause });
     const extracted = await extractor.extract(pdfInput());
     expect(extracted.outcome).toBe(ExtractionOutcome.Text);
     expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');

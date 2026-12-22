@@ -1,12 +1,9 @@
 import {
   ExtractionOutcome,
-  linkedMediaOfSourceStatement,
-  linkMediaStatements,
   decodeTextOf,
   mediaRenditionStatement,
   parseEmailOf,
   registerMediaStatement,
-  sourcesLinkingMediaStatement,
   TEXT_LINE_BREAK,
   type DueMediaJob,
   type EmailPart,
@@ -15,6 +12,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { linkAttachmentStatementsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
 import { htmlTextOf } from './html-text';
 import type { WriteMedia } from './media-preparation-runner';
@@ -68,16 +66,10 @@ export async function linkEmailAttachmentsOf({
         return { sha256, mime: part.mime, size: part.bytes.byteLength };
       }),
   );
-  const sources = await database.all<{ sourceId: string }>(sourcesLinkingMediaStatement({ sha256: job.sha256 }));
-  const linkPlans = await Promise.all(
-    sources.map(async ({ sourceId }) => {
-      const linked = (await database.all<{ sha256: string }>(linkedMediaOfSourceStatement({ sourceId }))).map((row) => row.sha256);
-      return linkMediaStatements({ sourceId, media: attachments.filter((media) => !linked.includes(media.sha256)), at });
-    }),
-  );
   const registrations: SqlStatement[] = attachments.flatMap(({ sha256, mime, size }) => [
     registerMediaStatement({ sha256, mime, size, at }),
     mediaRenditionStatement({ originalSha256: job.sha256, renditionSha256: sha256 }),
   ]);
-  await database.transaction([...registrations, ...linkPlans.flat()]);
+  const links = await linkAttachmentStatementsOf({ database, original: job, attachments, at });
+  await database.transaction([...registrations, ...links]);
 }

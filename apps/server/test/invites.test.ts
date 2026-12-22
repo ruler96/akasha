@@ -1,5 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
-import { AgentRole, Tool } from '@akasha/core';
+import { AgentRole, systemClock, systemRandom, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, RE_ENROLL_USER_NAME } from '../src/constants';
 import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, sourcesOf, toolContent } from './client';
@@ -60,7 +60,7 @@ describe('the invite clock', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const pastExpiry = Date.now() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS;
     const page = (clock: { now: () => number }): Promise<Response> =>
-      handleInvite({ request: new Request(inviteUrl({ token: invite.token, step: '' })), env, clock });
+      handleInvite({ request: new Request(inviteUrl({ token: invite.token, step: '' })), env, clock, random: systemRandom });
     expect((await page({ now: () => Date.now() })).status).toBe(STATUS_OK);
     expect((await page({ now: () => pastExpiry })).status).toBe(STATUS_NOT_FOUND);
   });
@@ -294,6 +294,7 @@ describe('the invite random source', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const newOwnerId = 'random-owner-id';
     const response = await handleInvite({
+      clock: systemClock,
       request: new Request(inviteUrl({ token: invite.token, step: '/options' }), {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: ORIGIN_ADDRESS, 'cf-connecting-ip': nextClientAddress() },
