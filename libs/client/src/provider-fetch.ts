@@ -9,7 +9,6 @@ import {
   TIMEOUT_ERROR_NAME,
 } from './constants';
 import { type Fetcher, type TimedRequestInit } from './protocol-client';
-import { requestSignal } from './request-signal';
 import { withRateLimitRetry, type RetryAdapters } from './retry-fetcher';
 import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
 
@@ -56,7 +55,7 @@ export function providerFetcherOf({ fetcher, ...adapters }: { fetcher: Fetcher }
 }
 
 export function timedInit({ init, timeoutMilliseconds }: { init: RequestInit; timeoutMilliseconds: number }): TimedRequestInit {
-  return { ...init, signal: requestSignal({ timeoutMilliseconds }), timeoutMilliseconds };
+  return { ...init, timeoutMilliseconds };
 }
 
 export function parseJson({ text }: { text: string }): unknown {
