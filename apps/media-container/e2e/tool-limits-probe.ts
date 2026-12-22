@@ -1,6 +1,8 @@
+import { systemClock } from '@akasha/core';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { IGNORES_TERMINATION } from './node-adapters';
 import {
   commandRunnerOf,
   createMediaPreparer,
@@ -14,7 +16,6 @@ import {
   FIXTURE_DIRECTORY_IN_CONTAINER,
   FixtureName,
   HOLDS_OUTPUT_AFTER_PARENT_STOPS,
-  IGNORES_TERMINATION,
   PREPARATION_TIMEOUT_MILLISECONDS,
   PROBE_TIMEOUT_MILLISECONDS,
   ProbeScenario,
@@ -31,9 +32,9 @@ async function stoppedOutcomeOf({
   program: string;
   args: string[];
 }): Promise<{ kind: string; elapsedMilliseconds: number }> {
-  const startedAt = Date.now();
+  const startedAt = systemClock.now();
   const outcome = await probeRunner({ program, args, input: null });
-  return { kind: outcome.kind, elapsedMilliseconds: Date.now() - startedAt };
+  return { kind: outcome.kind, elapsedMilliseconds: systemClock.now() - startedAt };
 }
 
 async function oversizedFailureOf(): Promise<string> {

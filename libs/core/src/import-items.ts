@@ -78,6 +78,7 @@ const sourceMediaRecordSchema = z.looseObject({ sourceId: z.string(), sha256: z.
 
 export enum ImportOutcome {
   Created = 'created',
+  CreatedWithExceptions = 'created_with_exceptions',
   Skipped = 'skipped',
   Superseded = 'superseded',
   Error = 'error',

@@ -813,7 +813,7 @@ describe('attach_media with renditionOf', () => {
     const frame = await storeMedia({ owner, mime: FRAME.mime, bytes: FRAME.bytes });
     const attachment = { externalReference: 'rendered-by-cli', sha256s: [frame], renditionOf: original };
     expect(toolContent(await attach({ token, attachment }))).toEqual({
-      results: [{ externalReference: 'rendered-by-cli', outcome: 'attached', sourceId, reason: null }],
+      results: [{ externalReference: 'rendered-by-cli', outcome: 'attached', sourceId, reason: null, refusedMedia: [] }],
     });
     expect(await jobOf({ owner, sourceId, sha256: original })).toMatchObject({ status: MediaJobStatus.Rendered });
     expect(await jobOf({ owner, sourceId, sha256: frame })).toMatchObject({ status: MediaJobStatus.Pending });
@@ -823,7 +823,7 @@ describe('attach_media with renditionOf', () => {
       renderedBy: MediaRenderer.Client,
     });
     expect(toolContent(await attach({ token, attachment }))).toEqual({
-      results: [{ externalReference: 'rendered-by-cli', outcome: 'unchanged', sourceId, reason: null }],
+      results: [{ externalReference: 'rendered-by-cli', outcome: 'unchanged', sourceId, reason: null, refusedMedia: [] }],
     });
     expect(await jobsOf({ owner, sourceId })).toHaveLength(2);
     expect(await renditionsOf({ owner, sha256: original })).toEqual([frame]);
