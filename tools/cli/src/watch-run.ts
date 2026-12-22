@@ -7,7 +7,7 @@ import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession } from './account-commands';
 import { pauseFor } from './node-adapters';
-import { installLaunchAgentOf } from './watch-install';
+import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
 import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
@@ -142,11 +142,15 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
   if (parsed.action === WatchAction.Install) {
     const scriptPath = process.argv[1];
     if (scriptPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
-    const path = await installLaunchAgentOf({
+    const userId = process.getuid?.();
+    if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
+    const outcome = await installLaunchAgentOf({
       home: homeDirectoryOf(),
+      userId,
       programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
+      runLaunchctl,
     });
-    process.stdout.write(`wrote ${path}; load it with: launchctl bootstrap gui/$(id -u) ${path}\n`);
+    process.stdout.write(`${outcome.steps.join('\n')}\n`);
     return;
   }
   if (parsed.action === WatchAction.Status) {
