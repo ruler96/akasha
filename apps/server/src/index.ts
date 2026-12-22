@@ -2,25 +2,37 @@ import {
   paidCallRecorderOf,
   systemClock,
   withSpendCap,
+  type EmbeddingBackfill,
   type AuditLog,
   type HandoffRepository,
+  type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
+  type LexicalIndex,
   type Pause,
+  type RoleReadModel,
   type UnitOfWork,
   type SpendLedger,
+  type Stopwatch,
   type Verifier,
+  type VectorIndex,
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlEmbeddingBackfill,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
   sqlSpendLedger,
   sqlUnitOfWork,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -47,8 +59,28 @@ export class BrainStore extends CoreBrainStore {
     return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
+  protected lexicalIndex(): LexicalIndex {
+    return sqlLexicalIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected vectorIndex(): VectorIndex {
+    return sqlVectorIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected embeddingBackfill(): EmbeddingBackfill {
+    return sqlEmbeddingBackfill({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected stopwatch(): Stopwatch {
+    return systemStopwatch();
+  }
+
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected roleReadModel(): RoleReadModel {
+    return sqlRoleReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected unitOfWork(): UnitOfWork {
@@ -61,6 +93,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected harnessReadModel(): HarnessReadModel {
     return sqlHarnessReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected graphReadModel(): GraphReadModel {
+    return sqlGraphReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {
@@ -92,7 +128,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+    return typeSafeTransportOf({
+      fetcher: systemFetchOf(),
+      url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
+    });
   }
 }
 

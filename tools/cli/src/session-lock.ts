@@ -1,5 +1,4 @@
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
-import { systemClock } from '@akasha/core';
 import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -159,7 +158,7 @@ export function createFileLock({
   timeoutMilliseconds = SESSION_LOCK_TIMEOUT_MILLISECONDS,
   beforeTakeOver = async () => undefined,
   touchFile = touch,
-  clock = systemClock.now,
+  clock,
 }: {
   path: string;
   staleMilliseconds?: number;
@@ -167,7 +166,7 @@ export function createFileLock({
   timeoutMilliseconds?: number;
   beforeTakeOver?: () => Promise<void>;
   touchFile?: (target: { path: string; at: Date }) => Promise<void>;
-  clock?: () => number;
+  clock: () => number;
 }): SessionLock {
   const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock };
   return {
@@ -210,10 +209,10 @@ export function homeDirectoryOf(): string {
   }
 }
 
-export function createProcessLock(): SessionLock {
+export function createProcessLock({ clock }: { clock: () => number }): SessionLock {
   return {
     async run(work) {
-      return createFileLock({ path: processLockPathOf() }).run(work);
+      return createFileLock({ path: processLockPathOf(), clock }).run(work);
     },
   };
 }
