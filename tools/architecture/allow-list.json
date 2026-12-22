@@ -161,13 +161,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/harness-tools.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "server",
-    "adr": "0038"
-  },
-  {
     "file": "apps/server/src/invite-token.ts",
     "rule": "forbidden-api",
     "detail": "getRandomValues",
@@ -501,7 +494,8 @@
     "rule": "locale",
     "detail": "pt-BR",
     "area": "core",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/core/test/box-fixture.ts",
@@ -683,21 +677,24 @@
     "rule": "locale",
     "detail": "en",
     "area": "media-preparer",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "processors",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "tools/architecture/src/rules.ts",
     "rule": "locale",
     "detail": "UTC",
     "area": "architecture",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "none: the rule constant"
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
@@ -812,18 +809,12 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/watch-scan.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "cli",
-    "adr": "0038"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "docs-check",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L7"
   },
   {
     "file": "tools/docs-check/src/harness-consistency.test.ts",
@@ -894,13 +885,6 @@
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "recall-eval",
-    "adr": "0038"
   },
   {
     "file": "tools/recall-eval/src/node-adapters.ts",
