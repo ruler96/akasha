@@ -1,4 +1,4 @@
-import type { Clock, Random } from '@akasha/core';
+import { userLocaleOf, type Clock, type Random } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
@@ -6,7 +6,7 @@ import { findOpenInvite, redeemInvite, type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
-import { registrationResponseSchema } from './passkey-schemas';
+import { browserLocaleSchema, registrationResponseSchema } from './passkey-schemas';
 import { createRegistrationOptions, verifyRegistration } from './passkeys';
 import { readJsonBody } from './request-body';
 import { bindingLimiterOf } from './rate-limiter';
@@ -31,7 +31,7 @@ const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const INVALID_INVITE_TITLE = 'Invite not valid';
 const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who invited you for a new one.';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
-const VERIFY_BODY_SCHEMA = z.object({ response: registrationResponseSchema });
+const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
 type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord; clock: Clock; random: Random };
 
@@ -126,6 +126,7 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
     ownerId: record.ownerId,
     displayName: record.displayName,
     passkey,
+    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
     at: instantOf({ clock }),
   }).catch(() => false);
   if (!isRedeemed) return invalidInviteJson();

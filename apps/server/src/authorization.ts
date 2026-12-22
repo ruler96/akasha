@@ -1,4 +1,4 @@
-import { AgentRole, roleDescription, type Clock } from '@akasha/core';
+import { AgentRole, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -10,10 +10,10 @@ import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+import { findPasskey, recordPasskeyUse, refreshUserLocale } from './directory';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
-import { authenticationResponseSchema } from './passkey-schemas';
+import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
@@ -29,6 +29,7 @@ const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
   role: z.enum(AgentRole),
   confirmedHost: confirmedHostSchema,
+  browser: browserLocaleSchema,
   response: authenticationResponseSchema,
 });
 const OPTIONS_BODY_SCHEMA = z.object({ role: z.enum(AgentRole), confirmedHost: confirmedHostSchema });
@@ -190,6 +191,11 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     counter,
   });
   if (signedInAt === null) return refusal();
+  await refreshUserLocale({
+    directory: directoryOf({ env }),
+    ownerId: passkey.ownerId,
+    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+  });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await helpers.completeAuthorization({
     request: authRequest,

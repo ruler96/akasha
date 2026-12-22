@@ -16,6 +16,7 @@ export enum Tool {
   RevokeConnection = 'revoke_connection',
   ListPasskeys = 'list_passkeys',
   RevokePasskey = 'revoke_passkey',
+  SetUserLocale = 'set_user_locale',
   ListBoxes = 'list_boxes',
   Neighbors = 'neighbors',
   Path = 'path',

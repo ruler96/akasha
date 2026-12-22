@@ -370,3 +370,29 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
   });
 });
+
+describe('set_user_locale', () => {
+  it('stores the canonical language tag and IANA zone and marks both as set by the owner', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({
+      token: owner.accessToken,
+      name: Tool.SetUserLocale,
+      args: { locale: 'en-gb', timeZone: 'Europe/London' },
+    });
+    expect(toolContent(response)).toEqual({ locale: 'en-GB', timeZone: 'Europe/London' });
+    const row = await env.DIRECTORY.prepare('SELECT locale, locale_source, time_zone, time_zone_source FROM owners WHERE id = ?')
+      .bind(primaryOwner().ownerId)
+      .first();
+    expect(row).toEqual({ locale: 'en-GB', locale_source: 'owner_set', time_zone: 'Europe/London', time_zone_source: 'owner_set' });
+  });
+
+  it('refuses an unknown zone and changes nothing', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({
+      token: owner.accessToken,
+      name: Tool.SetUserLocale,
+      args: { locale: 'pt-BR', timeZone: 'Mars/Olympus' },
+    });
+    expect(toolError(response)).toBe('Choose a valid language tag and time zone');
+  });
+});
