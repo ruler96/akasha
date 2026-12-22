@@ -97,6 +97,17 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
         sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, source_id AS sourceId FROM edges ORDER BY id',
         params: [],
       }),
+    evidence: () =>
+      database.all({
+        sql: 'SELECT id, source_id AS sourceId, kind, quote, iso_date AS isoDate, box_id AS boxId FROM evidence ORDER BY id',
+        params: [],
+      }),
+    commitments: () =>
+      database.all({
+        sql: `SELECT id, owner_entity_id AS ownerEntityId, description, due_date AS dueDate, status, source_id AS sourceId,
+          box_id AS boxId FROM commitments ORDER BY id`,
+        params: [],
+      }),
     identityLinks: () =>
       database.all({
         sql: 'SELECT entity_a_id AS entityAId, entity_b_id AS entityBId FROM identity_links ORDER BY entity_a_id, entity_b_id',

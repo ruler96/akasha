@@ -71,6 +71,8 @@ function memoryInspectorOf({ state }: { state: MemoryGraphState }): GraphInspect
     facts: async () => state.facts.map((fact) => ({ ...fact })),
     edges: async () => state.edges.map((edge) => ({ ...edge })),
     identityLinks: async () => state.identityLinks.map(({ entityAId, entityBId }) => ({ entityAId, entityBId })),
+    evidence: async () => state.evidence.map((evidence) => ({ ...evidence })),
+    commitments: async () => state.commitments.map((commitment) => ({ ...commitment })),
   };
 }
 

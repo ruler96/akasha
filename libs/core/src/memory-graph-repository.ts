@@ -1,11 +1,15 @@
 import type { Domain, RelationKind, Sensitivity } from './contract';
-import { EnrichmentStatus, FactStatus } from './graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus } from './graph-enums';
 import type {
+  CompleteQueueRequest,
   CorrectFactRequest,
   ForgetSourceRequest,
   GraphRepository,
+  InformedCommitmentRequest,
+  InformedDateRequest,
   LinkIdentityRequest,
   NewEdgeRequest,
+  ProposedFactsRequest,
   ReviewEdgeRequest,
   ReviewFactRequest,
   SubmitClassificationRequest,
@@ -58,6 +62,29 @@ type MemoryGraphEdge = {
 
 type MemoryIdentityLink = { entityAId: number; entityBId: number; confirmedAt: string };
 
+type MemoryGraphEvidence = {
+  id: number;
+  sourceId: string;
+  kind: EvidenceKind;
+  quote: string;
+  isoDate: string | null;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+};
+
+type MemoryGraphCommitment = {
+  id: number;
+  ownerEntityId: number;
+  description: string;
+  dueDate: string;
+  status: CommitmentStatus;
+  sourceId: string;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+};
+
 export type MemoryGraphState = {
   sources: MemoryGraphSource[];
   queue: MemoryGraphQueueItem[];
@@ -66,12 +93,14 @@ export type MemoryGraphState = {
   facts: MemoryGraphFact[];
   edges: MemoryGraphEdge[];
   identityLinks: MemoryIdentityLink[];
+  evidence: MemoryGraphEvidence[];
+  commitments: MemoryGraphCommitment[];
 };
 
 type NewMemoryGraphFact = Omit<MemoryGraphFact, 'id' | 'supersededBy'>;
 
 export function emptyMemoryGraphState(): MemoryGraphState {
-  return { sources: [], queue: [], entities: [], aliases: [], facts: [], edges: [], identityLinks: [] };
+  return { sources: [], queue: [], entities: [], aliases: [], facts: [], edges: [], identityLinks: [], evidence: [], commitments: [] };
 }
 
 function nextIdOf({ rows }: { rows: { id: number }[] }): number {
@@ -91,7 +120,8 @@ function isEntityReferenced({ state, entityId }: { state: MemoryGraphState; enti
   return (
     state.facts.some((fact) => fact.subjectEntityId === entityId) ||
     state.edges.some((edge) => edge.fromEntityId === entityId || edge.toEntityId === entityId) ||
-    state.identityLinks.some((link) => link.entityAId === entityId || link.entityBId === entityId)
+    state.identityLinks.some((link) => link.entityAId === entityId || link.entityBId === entityId) ||
+    state.commitments.some((commitment) => commitment.ownerEntityId === entityId)
   );
 }
 
@@ -154,7 +184,7 @@ function insertEdge({ state, edge }: { state: MemoryGraphState; edge: NewEdgeReq
   });
 }
 
-function submitClassification({ state, request }: { state: MemoryGraphState; request: SubmitClassificationRequest }): void {
+function proposedFacts({ state, request }: { state: MemoryGraphState; request: ProposedFactsRequest }): void {
   request.facts.forEach(({ predicate, object, validFrom, validTo = null, status = FactStatus.Proposed }: ProposedFact, index) => {
     const target = request.entities[index];
     if (target === undefined) throw new Error(`Fact without resolved entity at position ${index}`);
@@ -175,12 +205,49 @@ function submitClassification({ state, request }: { state: MemoryGraphState; req
       },
     });
   });
-  request.edges.forEach((edge) => insertEdge({ state, edge }));
+}
+
+function completeQueue({ state, sourceId }: { state: MemoryGraphState; sourceId: string }): void {
   state.queue
-    .filter((item) => item.sourceId === request.sourceId)
+    .filter((item) => item.sourceId === sourceId)
     .forEach((item) => {
       item.status = EnrichmentStatus.Done;
     });
+}
+
+function informedDate({ state, request }: { state: MemoryGraphState; request: InformedDateRequest }): void {
+  state.evidence.push({
+    id: nextIdOf({ rows: state.evidence }),
+    sourceId: request.sourceId,
+    kind: EvidenceKind.Date,
+    quote: request.date.what,
+    isoDate: request.date.iso,
+    boxId: request.boxId,
+    domain: request.domain,
+    sensitivity: request.sensitivity,
+  });
+}
+
+function informedCommitment({ state, request }: { state: MemoryGraphState; request: InformedCommitmentRequest }): void {
+  const { status = CommitmentStatus.Open } = request;
+  const owner = entityOf({ state, reference: request.owner });
+  state.commitments.push({
+    id: nextIdOf({ rows: state.commitments }),
+    ownerEntityId: owner.id,
+    description: request.commitment.what,
+    dueDate: request.commitment.due,
+    status,
+    sourceId: request.sourceId,
+    boxId: request.boxId,
+    domain: request.domain,
+    sensitivity: request.sensitivity,
+  });
+}
+
+function submitClassification({ state, request }: { state: MemoryGraphState; request: SubmitClassificationRequest }): void {
+  proposedFacts({ state, request });
+  request.edges.forEach((edge) => insertEdge({ state, edge }));
+  completeQueue({ state, sourceId: request.sourceId });
 }
 
 function linkIdentity({ state, request }: { state: MemoryGraphState; request: LinkIdentityRequest }): void {
@@ -198,6 +265,8 @@ function forgetSource({ state, request }: { state: MemoryGraphState; request: Fo
   state.facts = state.facts.filter((fact) => fact.sourceId !== sourceId);
   state.edges = state.edges.filter((edge) => edge.sourceId !== sourceId);
   state.queue = state.queue.filter((item) => item.sourceId !== sourceId);
+  state.evidence = state.evidence.filter((evidence) => evidence.sourceId !== sourceId);
+  state.commitments = state.commitments.filter((commitment) => commitment.sourceId !== sourceId);
   state.sources = state.sources.filter((source) => source.id !== sourceId);
   state.entities
     .filter((entity) => entity.originSourceId === sourceId && isEntityReferenced({ state, entityId: entity.id }))
@@ -253,5 +322,10 @@ export function memoryGraphRepository({ state }: { state: MemoryGraphState }): G
     linkIdentityOperation: (request) => operationOf({ change: () => linkIdentity({ state, request }) }),
     forgetSourceOperation: (request) => operationOf({ change: () => forgetSource({ state, request }) }),
     submitClassificationOperation: (request) => operationOf({ change: () => submitClassification({ state, request }) }),
+    proposedFactsOperation: (request) => operationOf({ change: () => proposedFacts({ state, request }) }),
+    insertEdgeOperation: (edge) => operationOf({ change: () => insertEdge({ state, edge }) }),
+    informedDateOperation: (request) => operationOf({ change: () => informedDate({ state, request }) }),
+    informedCommitmentOperation: (request) => operationOf({ change: () => informedCommitment({ state, request }) }),
+    completeQueueOperation: ({ sourceId }: CompleteQueueRequest) => operationOf({ change: () => completeQueue({ state, sourceId }) }),
   };
 }

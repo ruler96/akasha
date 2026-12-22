@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
-import { EnrichmentStatus, FactStatus } from '../../src/graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus } from '../../src/graph-enums';
 import type { GraphRepository } from '../../src/graph-repository';
 import type { UnitOfWork } from '../../src/unit-of-work';
 
@@ -53,6 +53,10 @@ export type GraphInspector = {
     { id: number; fromEntityId: number; toEntityId: number; relation: RelationKind; status: FactStatus; sourceId: string }[]
   >;
   identityLinks(): Promise<{ entityAId: number; entityBId: number }[]>;
+  evidence(): Promise<{ id: number; sourceId: string; kind: EvidenceKind; quote: string; isoDate: string | null; boxId: number }[]>;
+  commitments(): Promise<
+    { id: number; ownerEntityId: number; description: string; dueDate: string; status: CommitmentStatus; sourceId: string; boxId: number }[]
+  >;
 };
 
 type GraphRepositoryFixture = {
@@ -388,5 +392,172 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
 
     expect(await inspect.entities()).toMatchObject([{ id: entityId, canonicalName: 'Rafa', originSourceId: 'source-origin' }]);
     expect(await inspect.aliases()).toMatchObject([{ alias: 'Rafa', originSourceId: 'source-later' }]);
+  });
+
+  it('stores proposed facts inside the restricted box the request names, resolving the entity there', async () => {
+    const { repository, unitOfWork, seed, inspect, restrictedBoxId } = await createFixture();
+    await seed.source({ id: 'source-proposed', boxId: restrictedBoxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const entityId = await seed.entity({
+      name: 'Ana Lopes',
+      boxId: restrictedBoxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-proposed',
+    });
+
+    await unitOfWork.commit({
+      operations: [
+        repository.proposedFactsOperation({
+          facts: [{ predicate: 'mentors', object: 'Carla', validFrom: VALID_FROM, confidence: 0.6 }],
+          entities: [{ name: 'Ana Lopes', reference: { name: 'Ana Lopes', boxId: restrictedBoxId } }],
+          model: 'test',
+          sourceId: 'source-proposed',
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxId: restrictedBoxId,
+        }),
+      ],
+    });
+
+    expect(await inspect.facts()).toMatchObject([
+      { subjectEntityId: entityId, objectText: 'Carla', status: FactStatus.Proposed, boxId: restrictedBoxId, sourceId: 'source-proposed' },
+    ]);
+  });
+
+  it('stores a proposed relationship once when the same request is repeated', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-relation', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const fromEntityId = await seed.entity({
+      name: 'Bruno Melo',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-relation',
+    });
+    const toEntityId = await seed.entity({
+      name: 'Lia Costa',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-relation',
+    });
+    const edgeRequest = {
+      from: { entityId: fromEntityId },
+      to: { entityId: toEntityId },
+      relationship: {
+        relation: RelationKind.Friend,
+        label: null,
+        validFrom: VALID_FROM,
+        validTo: null,
+        confidence: 0.8,
+        evidence: 'contract',
+      },
+      originModel: 'test',
+      sourceId: 'source-relation',
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      boxId,
+    };
+
+    await unitOfWork.commit({ operations: [repository.insertEdgeOperation(edgeRequest), repository.insertEdgeOperation(edgeRequest)] });
+
+    expect(await inspect.edges()).toMatchObject([{ fromEntityId, toEntityId, relation: RelationKind.Friend, status: FactStatus.Proposed }]);
+  });
+
+  it('records an informed date as date evidence for its source', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-date', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+
+    await unitOfWork.commit({
+      operations: [
+        repository.informedDateOperation({
+          sourceId: 'source-date',
+          date: { iso: '2026-03-01', what: 'Kick-off meeting' },
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxId,
+        }),
+      ],
+    });
+
+    expect((await inspect.evidence()).filter((evidence) => evidence.kind === EvidenceKind.Date)).toMatchObject([
+      { sourceId: 'source-date', quote: 'Kick-off meeting', isoDate: '2026-03-01', boxId },
+    ]);
+  });
+
+  it('records an informed commitment as open for its owner inside the restricted box', async () => {
+    const { repository, unitOfWork, seed, inspect, restrictedBoxId } = await createFixture();
+    await seed.source({ id: 'source-commitment', boxId: restrictedBoxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const ownerEntityId = await seed.entity({
+      name: 'Diego Ramos',
+      boxId: restrictedBoxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-commitment',
+    });
+
+    await unitOfWork.commit({
+      operations: [
+        repository.informedCommitmentOperation({
+          sourceId: 'source-commitment',
+          owner: { name: 'Diego Ramos', boxId: restrictedBoxId },
+          commitment: { what: 'Send the contract', due: '2027-01-15' },
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxId: restrictedBoxId,
+        }),
+      ],
+    });
+
+    expect(await inspect.commitments()).toMatchObject([
+      { ownerEntityId, description: 'Send the contract', dueDate: '2027-01-15', status: CommitmentStatus.Open, boxId: restrictedBoxId },
+    ]);
+  });
+
+  it('marks the queue item of a source done', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-queue', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+
+    await unitOfWork.commit({ operations: [repository.completeQueueOperation({ sourceId: 'source-queue' })] });
+
+    expect(await inspect.queue()).toEqual([{ sourceId: 'source-queue', status: EnrichmentStatus.Done }]);
+  });
+
+  it('forgetting a source removes the date evidence and commitments it informed', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-informed', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    await seed.source({ id: 'source-kept-informed', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const ownerEntityId = await seed.entity({
+      name: 'Elisa Prado',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-kept-informed',
+    });
+
+    await unitOfWork.commit({
+      operations: [
+        repository.informedDateOperation({
+          sourceId: 'source-informed',
+          date: { iso: '2026-04-01', what: 'Deadline' },
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxId,
+        }),
+        repository.informedCommitmentOperation({
+          sourceId: 'source-informed',
+          owner: { entityId: ownerEntityId },
+          commitment: { what: 'Review the draft', due: '2027-02-01' },
+          domain: Domain.Work,
+          sensitivity: Sensitivity.Personal,
+          boxId,
+        }),
+      ],
+    });
+
+    await unitOfWork.commit({ operations: [repository.forgetSourceOperation({ sourceId: 'source-informed' })] });
+
+    expect((await inspect.evidence()).filter((evidence) => evidence.kind === EvidenceKind.Date)).toEqual([]);
+    expect(await inspect.commitments()).toEqual([]);
   });
 }
