@@ -2,7 +2,13 @@ import { isGenericMimeOf, PDF_MIME, TEXT_LAYER_MIME, unsupportedReasonOf, ZIP_MI
 import { completeUtf8LengthOf } from './text-parts';
 import {
   BMP_SIGNATURE,
+  CAFEBABE_HEADER_BYTES,
+  CAFEBABE_SIGNATURE,
+  CAFEBABE_WORD_OFFSET,
   GIF_SIGNATURE,
+  JAVA_CLASS_MIN_MAJOR_VERSION,
+  MACH_O_MAX_ARCHITECTURES,
+  MEDIA_PROGRAM_NO_TEXT_REASON,
   HTML_SNIFF_BYTES,
   HTML_SNIFF_STARTS,
   ICON_SIGNATURE,
@@ -108,7 +114,11 @@ export enum IdentifiedMime {
   Docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   Xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   Pptx = 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  MachO = 'application/x-mach-binary',
+  JavaClass = 'application/java-vm',
 }
+
+const PROGRAM_MIMES: string[] = [IdentifiedMime.MachO, IdentifiedMime.JavaClass];
 
 const ISO_BRAND_MIMES = new Map<string, IdentifiedMime>([
   ['qt  ', IdentifiedMime.Quicktime],
@@ -136,6 +146,14 @@ function ooxmlMimeOf({ bytes }: { bytes: Uint8Array }): IdentifiedMime | null {
   return null;
 }
 
+function cafebabeMimeOf({ bytes }: { bytes: Uint8Array }): IdentifiedMime | null {
+  if (bytes.length < CAFEBABE_HEADER_BYTES) return null;
+  const word = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint16(CAFEBABE_WORD_OFFSET);
+  if (word <= MACH_O_MAX_ARCHITECTURES) return IdentifiedMime.MachO;
+  if (word >= JAVA_CLASS_MIN_MAJOR_VERSION) return IdentifiedMime.JavaClass;
+  return null;
+}
+
 function isoMimeOf({ bytes }: { bytes: Uint8Array }): IdentifiedMime | null {
   if (textAt({ bytes, offset: ISO_TYPE_OFFSET, length: ISO_TYPE_TEXT.length }) !== ISO_TYPE_TEXT) return null;
   const brandMime = ISO_BRAND_MIMES.get(textAt({ bytes, offset: ISO_BRAND_OFFSET, length: ISO_BRAND_LENGTH }));
@@ -150,6 +168,7 @@ export function identifiedMimeOf({ bytes }: { bytes: Uint8Array }): IdentifiedMi
   if (startsWithText({ bytes, text: OPEN_TYPE_SIGNATURE })) return IdentifiedMime.OpenType;
   if (startsWithText({ bytes, text: SQLITE_SIGNATURE })) return IdentifiedMime.Sqlite;
   if (startsWithBytes({ bytes, signature: ZIP_SIGNATURE })) return ooxmlMimeOf({ bytes });
+  if (startsWithBytes({ bytes, signature: CAFEBABE_SIGNATURE })) return cafebabeMimeOf({ bytes });
   return isoMimeOf({ bytes });
 }
 
@@ -158,6 +177,7 @@ export function unrecognizedMediaReasonOf({ mime, bytes }: { mime: string; bytes
     const headHex = [...bytes.subarray(0, MEDIA_UNKNOWN_BINARY_HEAD_BYTES)].map((byte) => byte.toString(16).padStart(2, '0')).join(' ');
     return `${MEDIA_UNKNOWN_BINARY_REASON} (first bytes: ${headHex} …)`;
   }
+  if (PROGRAM_MIMES.includes(mime)) return `not supported: ${mime}, ${MEDIA_PROGRAM_NO_TEXT_REASON}${MEDIA_DETECTED_SUFFIX}`;
   return `${unsupportedReasonOf({ mime })}${MEDIA_DETECTED_SUFFIX}`;
 }
 
