@@ -4,6 +4,7 @@ export enum ExternalProcessor {
   TypeSafe = 'TypeSafe',
   CloudflareWorkersAi = 'Cloudflare Workers AI',
   CloudflareContainers = 'Cloudflare Containers',
+  OpenRouter = 'OpenRouter',
 }
 
 export type ExternalProcessorDisclosure = { where: string; hosts: string[]; adapterFiles: string[]; receives: string; when: string };
@@ -22,6 +23,13 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
     adapterFiles: [],
     receives: 'document, image and audio bytes to read, and the text of every source chunk and every search query to embed',
     when: 'when a document, image or audio file is read, when a source chunk is embedded, and on every search',
+  },
+  [ExternalProcessor.OpenRouter]: {
+    where: 'openrouter.ai',
+    hosts: ['openrouter.ai'],
+    adapterFiles: ['libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts'],
+    receives: 'the text of each eligible source, with CPF, CNPJ, phone numbers and long digit runs replaced, one window of it per call, with the edge extraction prompt',
+    when: 'only when `OPENROUTER_API_KEY` is set: on eligible sources of boxes that are neither intimate nor secret, after they are imported or remembered',
   },
   [ExternalProcessor.CloudflareContainers]: {
     where: 'your Cloudflare account, through the media container binding',
