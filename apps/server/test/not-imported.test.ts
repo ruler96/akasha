@@ -6,6 +6,7 @@ import {
   MILLISECONDS_PER_DAY,
   NOT_IMPORTED_LIFETIME_DAYS,
   NOT_IMPORTED_LIST_LIMIT,
+  NotImportedReason,
   Sensitivity,
   Tool,
 } from '@akasha/core';
@@ -26,11 +27,12 @@ const SECRET_BOX = {
   restricted: true,
 };
 const SHA256 = 'a'.repeat(64);
-const UNSUPPORTED_REASON = 'not supported yet: image/heic';
-const BRIEF_LINE = 'pasta: 1 arquivo não importado em home-personal: not supported yet: image/heic';
+const UNSUPPORTED_REASON = NotImportedReason.NotSupportedYet;
+const UNSUPPORTED_DETAIL = 'image/heic';
+const BRIEF_LINE = `pasta: 1 arquivo não importado em home-personal: ${UNSUPPORTED_REASON}`;
 
 function recordItem({ box = HOME_BOX, sha256 = SHA256 }: { box?: string; sha256?: string } = {}) {
-  return { box, name: 'foto.heic', mime: 'image/heic', size: 2048, sha256, reason: UNSUPPORTED_REASON };
+  return { box, name: 'foto.heic', mime: 'image/heic', size: 2048, sha256, reason: UNSUPPORTED_REASON, detail: UNSUPPORTED_DETAIL };
 }
 
 async function ownerTokenOf({ owner }: { owner: TestOwner }): Promise<string> {
@@ -77,12 +79,12 @@ describe('files the automatic folder could not import', () => {
     const recorded = await recordNotImported({ token, items: [recordItem()] });
     expect(toolContent(recorded)).toEqual({ recorded: 1 });
     const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
-      notImported: { box: string; name: string; reason: string; sha256: string }[];
+      notImported: { box: string; name: string; reason: string; detail: string | null; sha256: string }[];
       notImportedTotal: number;
     };
     expect(status.notImportedTotal).toBe(1);
     expect(status.notImported).toEqual([
-      expect.objectContaining({ box: HOME_BOX, name: 'foto.heic', reason: UNSUPPORTED_REASON, sha256: SHA256 }),
+      expect.objectContaining({ box: HOME_BOX, name: 'foto.heic', reason: UNSUPPORTED_REASON, detail: UNSUPPORTED_DETAIL, sha256: SHA256 }),
     ]);
     expect(await briefOf({ token })).toEqual({ notImported: 1, notImportedLine: BRIEF_LINE });
   });
