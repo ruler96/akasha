@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { TermMatch } from './graph-enums';
-import { containsTerm, contentTerms, extractIsoDates, extractMonthYearEnd, normalizeText, quoteFtsTerms, removeBrazilianDates, subtractDays, tokenize, wholeWordRegex } from './text';
+import {
+  containsTerm,
+  contentTerms,
+  extractIsoDates,
+  extractMonthYearEnd,
+  normalizeText,
+  quoteFtsTerms,
+  removeBrazilianDates,
+  subtractDays,
+  tokenize,
+  wholeWordRegex,
+} from './text';
 
 describe('text', () => {
   it('normalizes accents, case and whitespace', () => {

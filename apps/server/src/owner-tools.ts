@@ -1,4 +1,12 @@
-import { auditStatement, AuditedTable, entityScopeStatement, mergeEntitiesStatements, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import {
+  auditStatement,
+  AuditedTable,
+  entityScopeStatement,
+  mergeEntitiesStatements,
+  Tool,
+  type Domain,
+  type Sensitivity,
+} from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';

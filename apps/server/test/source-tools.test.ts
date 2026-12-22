@@ -1,4 +1,15 @@
-import { AgentRole, Domain, READ_SOURCES_MAX_COUNT, SearchStrategy, Sensitivity, Tool, type SearchOutcome, type SourcePage, type SourcePassages, type SourceReading } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  READ_SOURCES_MAX_COUNT,
+  SearchStrategy,
+  Sensitivity,
+  Tool,
+  type SearchOutcome,
+  type SourcePage,
+  type SourcePassages,
+  type SourceReading,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_NOT_FOUND_MESSAGE } from '../src/constants';
 import { queryBrain, withBrain } from './brain';

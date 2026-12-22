@@ -1,7 +1,17 @@
 import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ConnectionBoxMode, ConnectionBoxState, Domain, MediaType, Sensitivity, Tool, type SearchOutcome, type SourcePage } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  ConnectionBoxState,
+  Domain,
+  MediaType,
+  Sensitivity,
+  Tool,
+  type SearchOutcome,
+  type SourcePage,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approveInBrowser, enrollPasskey, openBrowser, pageTextOf, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';

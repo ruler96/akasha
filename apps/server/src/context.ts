@@ -1,5 +1,16 @@
 import type { ConnectionCapability } from './connection-capability';
-import type { Clock, SourceVectorCache, Embedder, GrantScope, VerificationLanguage, Verifier, Pause, Random, SpendCap, SqlDatabase } from '@akasha/core';
+import type {
+  Clock,
+  SourceVectorCache,
+  Embedder,
+  GrantScope,
+  VerificationLanguage,
+  Verifier,
+  Pause,
+  Random,
+  SpendCap,
+  SqlDatabase,
+} from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
 

@@ -1,7 +1,16 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, Domain, MediaType, QUESTION_MAX_LENGTH, SOURCE_BACKFILL_SOURCES_PER_ALARM, Sensitivity, Tool, VectorLegStatus } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  MediaType,
+  QUESTION_MAX_LENGTH,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  Sensitivity,
+  Tool,
+  VectorLegStatus,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, POLL_INTERVAL_MILLISECONDS } from './constants';

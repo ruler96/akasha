@@ -1,4 +1,10 @@
-import { MediaBlobOutcomeKind, MEDIA_MULTIPART_MAX_BYTES, MEDIA_MULTIPART_MAX_PARTS, MEDIA_PART_MAX_BYTES, MEDIA_SHA256_PATTERN } from '@akasha/core';
+import {
+  MediaBlobOutcomeKind,
+  MEDIA_MULTIPART_MAX_BYTES,
+  MEDIA_MULTIPART_MAX_PARTS,
+  MEDIA_PART_MAX_BYTES,
+  MEDIA_SHA256_PATTERN,
+} from '@akasha/core';
 import { z } from 'zod';
 import type { OpenBrain } from './brain-routing';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_UPLOAD_ID_MAX_LENGTH, MEDIA_UPLOADS_SEGMENT } from './constants';

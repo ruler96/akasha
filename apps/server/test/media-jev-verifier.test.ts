@@ -1,4 +1,14 @@
-import { BudgetExhaustedError, VerificationLanguage, VerificationVerdictStatus, KeyRejectedVerificationError, ProviderFailureKind, RejectedVerificationError, TransientVerificationError, type VerificationVerdict, type Verifier } from '@akasha/core';
+import {
+  BudgetExhaustedError,
+  VerificationLanguage,
+  VerificationVerdictStatus,
+  KeyRejectedVerificationError,
+  ProviderFailureKind,
+  RejectedVerificationError,
+  TransientVerificationError,
+  type VerificationVerdict,
+  type Verifier,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { mediaVerifierOf } from '../src/media-jev-verifier';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';

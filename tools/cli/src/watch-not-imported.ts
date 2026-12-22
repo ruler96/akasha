@@ -1,6 +1,12 @@
 import { basename } from 'node:path';
 import { callTool, type Fetcher } from '@akasha/client';
-import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON, MEDIA_NO_READABLE_TEXT_REASON, NotImportedReason, Tool } from '@akasha/core';
+import {
+  MEDIA_NOTHING_SUPPORTED_REASON,
+  MEDIA_NOT_SUPPORTED_YET_REASON,
+  MEDIA_NO_READABLE_TEXT_REASON,
+  NotImportedReason,
+  Tool,
+} from '@akasha/core';
 import { z } from 'zod';
 import {
   NOT_IMPORTED_DETAIL_MAX_LENGTH,

@@ -1,4 +1,15 @@
-import { boxSlugSchema, DEFAULT_LIMIT, edgesBetweenStatement, edgesByIdsStatement, identityLinksOfStatement, neighborEdgesStatement, pathsStatement, RelationKind, Tool, type ResolvedEntity } from '@akasha/core';
+import {
+  boxSlugSchema,
+  DEFAULT_LIMIT,
+  edgesBetweenStatement,
+  edgesByIdsStatement,
+  identityLinksOfStatement,
+  neighborEdgesStatement,
+  pathsStatement,
+  RelationKind,
+  Tool,
+  type ResolvedEntity,
+} from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';

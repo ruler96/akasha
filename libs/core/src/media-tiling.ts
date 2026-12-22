@@ -1,5 +1,12 @@
 import { MEDIA_VISION_TILE_MIN_SHARED_LINES, MEDIA_VISION_TILE_SEAM_SEARCH_LINES } from './constants';
-import { ExtractionOutcome, VisionTruncatedError, type ExtractedText, type ExtractionInput, type MediaTextExtractor, type MediaTiler } from './media-extraction';
+import {
+  ExtractionOutcome,
+  VisionTruncatedError,
+  type ExtractedText,
+  type ExtractionInput,
+  type MediaTextExtractor,
+  type MediaTiler,
+} from './media-extraction';
 
 function significantIndexesOf({ lines }: { lines: string[] }): number[] {
   return lines.flatMap((line, index) => (line.trim().length === 0 ? [] : [index]));

@@ -6,7 +6,17 @@ import {
   type Fetcher,
   type ExportedRecord,
 } from '@akasha/client';
-import { CommitmentStatus, Domain, EntityKind, ExportRecordKind, FactStatus, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import {
+  CommitmentStatus,
+  Domain,
+  EntityKind,
+  ExportRecordKind,
+  FactStatus,
+  MediaType,
+  RelationKind,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 
 export const TOKEN = 'test-token';
 export const SERVER_URL = 'https://akasha.example/mcp';

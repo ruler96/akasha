@@ -1,7 +1,16 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ConnectionBoxMode, Domain, EMBEDDING_SPEND_CAP_REASON, MediaType, Sensitivity, Tool, VectorLegStatus } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  Domain,
+  EMBEDDING_SPEND_CAP_REASON,
+  MediaType,
+  Sensitivity,
+  Tool,
+  VectorLegStatus,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';

@@ -1,4 +1,14 @@
-import { DOMAIN_KEYWORDS, Domain, detectDomains, detectInjection, detectSensitivity, containsTerm, normalizeText, type Commitment, type DateMention } from '@akasha/core';
+import {
+  DOMAIN_KEYWORDS,
+  Domain,
+  detectDomains,
+  detectInjection,
+  detectSensitivity,
+  containsTerm,
+  normalizeText,
+  type Commitment,
+  type DateMention,
+} from '@akasha/core';
 import type { ClassificationResult } from './classification';
 import {
   COMMITMENT_WORDS,

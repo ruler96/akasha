@@ -1,4 +1,11 @@
-import { MediaBlobOutcomeKind, type MediaBlobBody, type MediaBlobObject, type MediaBlobStore, type MediaBlobWriteOutcome, type MediaUploadedPart } from '@akasha/core';
+import {
+  MediaBlobOutcomeKind,
+  type MediaBlobBody,
+  type MediaBlobObject,
+  type MediaBlobStore,
+  type MediaBlobWriteOutcome,
+  type MediaUploadedPart,
+} from '@akasha/core';
 import { mediaKeyOf, stagingKeyOf } from './media-key';
 import { deleteStoredObjects, storedKeysOf } from './owner-deletion-stores';
 

@@ -1,6 +1,15 @@
 import { randomBytes } from 'node:crypto';
 import { env, SELF } from 'cloudflare:test';
-import { defaultBoxSlug, MediaType, Tool, type AgentRole, type Domain, type SearchOutcome, type SearchSource, type Sensitivity } from '@akasha/core';
+import {
+  defaultBoxSlug,
+  MediaType,
+  Tool,
+  type AgentRole,
+  type Domain,
+  type SearchOutcome,
+  type SearchSource,
+  type Sensitivity,
+} from '@akasha/core';
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';

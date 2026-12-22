@@ -1,6 +1,15 @@
 import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
-import { AttachmentOutcome, IMPORT_DUPLICATE_REASON, ImportOutcome, MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MediaJobStatus, Tool, refusedMediaOf } from '@akasha/core';
+import {
+  AttachmentOutcome,
+  IMPORT_DUPLICATE_REASON,
+  ImportOutcome,
+  MEDIA_ATTENTION_LIST_LIMIT,
+  MEDIA_PENDING_LIST_LIMIT,
+  MediaJobStatus,
+  Tool,
+  refusedMediaOf,
+} from '@akasha/core';
 import { pauseFor } from './node-adapters';
 
 type FakeImportCall = { name: string; itemCount: number };

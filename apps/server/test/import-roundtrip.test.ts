@@ -1,6 +1,19 @@
 import { createHash } from 'node:crypto';
 import { SELF } from 'cloudflare:test';
-import { AgentRole, defaultBoxSlug, Domain, ExportRecordKind, importBatchesOf, isSymmetricRelation, MediaType, RelationKind, replayOf, Sensitivity, Tool, type ReplayBox } from '@akasha/core';
+import {
+  AgentRole,
+  defaultBoxSlug,
+  Domain,
+  ExportRecordKind,
+  importBatchesOf,
+  isSymmetricRelation,
+  MediaType,
+  RelationKind,
+  replayOf,
+  Sensitivity,
+  Tool,
+  type ReplayBox,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MEDIA_ROUTE } from '../src/constants';
 import { callTool, obtainToken, ORIGIN_ADDRESS, toolContent, toolError } from './client';

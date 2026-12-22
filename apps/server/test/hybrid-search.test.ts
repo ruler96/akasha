@@ -1,4 +1,21 @@
-import { AgentRole, Tool, type SearchOutcome, type SqlDatabase, backfillSourceVectors, createSourceVectorCache, Domain, EmbedOutcomeKind, type Embedder, hybridSearchSources, intakeStatements, MediaType, segmentsOf, Sensitivity, type SqlStatement, systemClock } from '@akasha/core';
+import {
+  AgentRole,
+  Tool,
+  type SearchOutcome,
+  type SqlDatabase,
+  backfillSourceVectors,
+  createSourceVectorCache,
+  Domain,
+  EmbedOutcomeKind,
+  type Embedder,
+  hybridSearchSources,
+  intakeStatements,
+  MediaType,
+  segmentsOf,
+  Sensitivity,
+  type SqlStatement,
+  systemClock,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';

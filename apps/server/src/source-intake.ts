@@ -1,5 +1,29 @@
 import { createHash } from 'node:crypto';
-import { assessIntake, auditStatement, decisionOf, AuditedTable, DATABASE_FALSE, intakeStatements, restrictedBoxFloorDivergence, linkMediaStatements, registeredMediaRowsStatement, segmentsOf, SENSITIVITY_ORDER, sourceByHashStatement, sourceVerificationRequestedStatement, sourceVerifiedStatement, supersedeSourceStatements, verifierDivergences, visibleBoxesStatement, type BoxRecord, type Domain, type LinkableMedia, type MediaType, type Sensitivity, type Tool } from '@akasha/core';
+import {
+  assessIntake,
+  auditStatement,
+  decisionOf,
+  AuditedTable,
+  DATABASE_FALSE,
+  intakeStatements,
+  restrictedBoxFloorDivergence,
+  linkMediaStatements,
+  registeredMediaRowsStatement,
+  segmentsOf,
+  SENSITIVITY_ORDER,
+  sourceByHashStatement,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
+  supersedeSourceStatements,
+  verifierDivergences,
+  visibleBoxesStatement,
+  type BoxRecord,
+  type Domain,
+  type LinkableMedia,
+  type MediaType,
+  type Sensitivity,
+  type Tool,
+} from '@akasha/core';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import type { RoleContext } from './context';
 import { classificationStatements, type ClassificationOutcome, type ReviewedClassification } from './intake';

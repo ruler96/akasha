@@ -1,4 +1,16 @@
-import { ExtractionOutcome, Sensitivity, MediaKind, PDF_MIME, TEXT_LAYER_MIME, type ExtractedText, type ExtractionInput, type Embedder, type MediaTextExtractor, type SqlParameter, type VerificationDecision } from '@akasha/core';
+import {
+  ExtractionOutcome,
+  Sensitivity,
+  MediaKind,
+  PDF_MIME,
+  TEXT_LAYER_MIME,
+  type ExtractedText,
+  type ExtractionInput,
+  type Embedder,
+  type MediaTextExtractor,
+  type SqlParameter,
+  type VerificationDecision,
+} from '@akasha/core';
 import index from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { BrainStore as ProductionBrainStore, type MediaAlarmDependencies } from '../src/brain-store';

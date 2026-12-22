@@ -1,4 +1,13 @@
-import { connectionBoxStateOf, domainsAllowedFor, MEMORY_PROTOCOL, MEMORY_PROTOCOL_URI, POLICY_BY_ROLE, SCOPES_CURRENT_URI, visibleBoxesStatement, type BoxRecord } from '@akasha/core';
+import {
+  connectionBoxStateOf,
+  domainsAllowedFor,
+  MEMORY_PROTOCOL,
+  MEMORY_PROTOCOL_URI,
+  POLICY_BY_ROLE,
+  SCOPES_CURRENT_URI,
+  visibleBoxesStatement,
+  type BoxRecord,
+} from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { RoleContext } from './context';
 import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';

@@ -2,7 +2,15 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Domain, VerificationLanguage } from '@akasha/core';
-import { buildJevBody, decideByJev, JevQuestion, domainQuestionId, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
+import {
+  buildJevBody,
+  decideByJev,
+  JevQuestion,
+  domainQuestionId,
+  runJev,
+  typeSafeTransportOf,
+  verificationRequestCostUsd,
+} from '@akasha/jev-client';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from './budget';
