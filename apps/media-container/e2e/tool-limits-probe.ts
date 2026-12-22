@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,7 +48,11 @@ async function oversizedFailureOf(): Promise<string> {
 async function renditionMimesOf({ name, mime, extractText }: { name: FixtureName; mime: string; extractText: boolean }): Promise<string[]> {
   const inputPath = join(FIXTURE_DIRECTORY_IN_CONTAINER, name);
   const directory = await mkdtemp(join(tmpdir(), 'probe-'));
-  const preparer = createMediaPreparer({ run: preparationRunner, imageConverter: magickImageConverter({ run: preparationRunner }) });
+  const preparer = createMediaPreparer({
+    run: preparationRunner,
+    imageConverter: magickImageConverter({ run: preparationRunner }),
+    textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+  });
   const size = (await stat(inputPath)).size;
   const renditions = await preparer({ inputPath, mime, size, label: name, directory, extractText, fromPage: PDF_FIRST_PAGE });
   return renditions.map((rendition) => rendition.mime);
