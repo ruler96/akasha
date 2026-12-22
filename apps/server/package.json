@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
+    "@akasha/edge-extractor-openrouter": "workspace:*",
     "@akasha/jev-client": "workspace:*",
     "@akasha/processors": "workspace:*",
     "@akasha/store-sqlite": "workspace:*",

@@ -24,6 +24,7 @@ import {
   systemRandom,
   type SourceVectorCache,
   type Embedder,
+  type EdgeExtractor,
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
 } from '@akasha/core';
@@ -35,6 +36,10 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
+import { OPENROUTER_EDGE_MODEL, openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
+import { edgeWriterOf } from './edge-entity-writer';
+import { runEdgeSlice } from './edge-extraction-runner';
+import { edgeSourceReaderOf } from './edge-source-reader';
 import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
@@ -57,22 +62,28 @@ const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
+function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
+  return wakes.reduce<string | null>((earliest, wake) => {
+    if (wake === null) return earliest;
+    if (earliest === null) return wake;
+    return Date.parse(wake) < Date.parse(earliest) ? wake : earliest;
+  }, null);
+}
+
 function nextAlarmWakeOf({
   isBackfillFull,
   retryAtMilliseconds,
-  mediaWake,
+  extractionWake,
   nowIso,
 }: {
   isBackfillFull: boolean;
   retryAtMilliseconds: number | null;
-  mediaWake: string | null;
+  extractionWake: string | null;
   nowIso: string;
 }): string | null {
   if (isBackfillFull) return nowIso;
   const retryWake = retryAtMilliseconds === null ? null : new Date(retryAtMilliseconds).toISOString();
-  if (mediaWake === null) return retryWake;
-  if (retryWake === null) return mediaWake;
-  return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
+  return earliestWakeOf({ wakes: [extractionWake, retryWake] });
 }
 
 export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
@@ -173,6 +184,28 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract pause(): Pause;
 
+  protected edgeExtractor(): EdgeExtractor | null {
+    const apiKey = this.env.OPENROUTER_API_KEY;
+    if (apiKey === undefined) return null;
+    return openRouterEdgeExtractorOf({ apiKey });
+  }
+
+  async runEdgeExtractionSlice(): Promise<string | null> {
+    const extractor = this.edgeExtractor();
+    if (extractor === null) return null;
+    const database = createDurableDatabase({ storage: this.ctx.storage });
+    return runEdgeSlice({
+      database,
+      extractor,
+      sources: edgeSourceReaderOf({ database }),
+      writer: edgeWriterOf({ database, embedder: this.sourceEmbedder(), clock: systemClock, originModel: OPENROUTER_EDGE_MODEL }),
+      spendLedger: this.ownerSpendLedger(),
+      clock: systemClock,
+      random: systemRandom,
+      pause: this.pause(),
+    });
+  }
+
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
     return { extractor: workersAiExtractor({ ai: this.env.AI, pause: this.pause() }), port: this.preparationPort() };
   }
@@ -221,13 +254,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     const dependencies = this.mediaAlarmDependencies();
     const nextWake =
       dependencies === null ? null : await this.runMediaExtractionSlice({ ...dependencies, random: systemRandom, clock: systemClock });
+    const edgeWake = await this.runEdgeExtractionSlice();
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
     const wake = nextAlarmWakeOf({
       isBackfillFull:
         outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
-      mediaWake: nextWake,
+      extractionWake: earliestWakeOf({ wakes: [nextWake, edgeWake] }),
       nowIso: new Date(systemClock.now()).toISOString(),
     });
     if (wake === null) return;
@@ -269,6 +303,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
+            isEdgeExtractorConfigured: this.env.OPENROUTER_API_KEY !== undefined,
             random: systemRandom,
             clock: systemClock,
           },

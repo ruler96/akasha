@@ -87,3 +87,22 @@ export function edgeSourcePlacementStatement({ sourceId }: { sourceId: string })
     params: [sourceId],
   };
 }
+
+export function edgeJobCountsStatement(): SqlStatement {
+  return { sql: 'SELECT state, COUNT(*) AS count FROM edge_jobs GROUP BY state', params: [] };
+}
+
+export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatement {
+  return {
+    sql: 'SELECT source_id AS sourceId, last_error AS lastError FROM edge_jobs WHERE state = ? ORDER BY updated_at DESC LIMIT ?',
+    params: [EdgeJobState.Failed, limit],
+  };
+}
+
+export function edgeBacklogSourcesStatement(): SqlStatement {
+  return {
+    sql: `SELECT s.id AS sourceId, s.content_hash AS contentHash, s.sensitivity AS sensitivity, s.injection_suspected AS injectionSuspected, q.text AS text
+      FROM sources s JOIN enrichment_queue q ON q.source_id = s.id`,
+    params: [],
+  };
+}

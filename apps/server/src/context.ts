@@ -31,6 +31,7 @@ export type RoleContext = {
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
+  isEdgeExtractorConfigured: boolean;
   random: Random;
   clock: Clock;
 };

@@ -82,6 +82,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { notImportedLiveSinceOf } from './not-imported';
 import { chooseBox } from './source-intake';
+import { edgeExtractionStatusOf } from './edge-status';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf, nowInstant } from './time';
@@ -324,7 +325,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. unsupported lists one page of the media whose type has no text to index yet, each with its mime and the reason it is not processed, and unsupportedTotal is how many there are, so the caller pages with unsupportedOffset until it has them all. notImported lists one page of the files the automatic folders could not import, each with its box, name, mime and the reason, and notImportedTotal is how many there are, so the caller pages with notImportedOffset until it has them all. Owner only.',
+        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. unsupported lists one page of the media whose type has no text to index yet, each with its mime and the reason it is not processed, and unsupportedTotal is how many there are, so the caller pages with unsupportedOffset until it has them all. notImported lists one page of the files the automatic folders could not import, each with its box, name, mime and the reason, and notImportedTotal is how many there are, so the caller pages with notImportedOffset until it has them all. edgeExtraction tells whether the edge extractor is configured (not_configured leaves the edge jobs pending, not failed), counts the edge jobs by state, the spend of today and the last failed jobs with their error. Owner only.',
       inputSchema: z.object({
         offset: z.number().int().min(0).default(0),
         awaitingOffset: z.number().int().min(0).default(0),
@@ -374,6 +375,11 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       );
       const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
       if (notImportedCounted === null) throw new Error(MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE);
+      const edgeExtraction = await edgeExtractionStatusOf({
+        database,
+        isConfigured: context.isEdgeExtractorConfigured,
+        clock: context.clock,
+      });
       return simpleResult({
         content: {
           counts: countByStatus,
@@ -392,6 +398,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           notImported,
           notImportedTotal: notImportedCounted.count,
           preparesMedia: context.preparesMedia,
+          edgeExtraction,
         },
       });
     },
