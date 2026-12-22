@@ -130,3 +130,5 @@ export const TRANSPORT_PACKETS_CHECKED = 3;
 export const SIGNATURE_READ_BYTES = TRANSPORT_PACKET_BYTES * (TRANSPORT_PACKETS_CHECKED - 1) + 1;
 export const MEDIA_TYPE_CHECK_TOOL = 'media type check';
 export const MEDIA_TYPE_CHECK_REASON_PREFIX = 'the bytes are not';
+
+export const GIF_MAX_FRAMES = 12;
