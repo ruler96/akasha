@@ -5,7 +5,7 @@ import {
   isGenericMimeOf,
   MEDIA_SNIFF_HEAD_BYTES,
   parseEmailOf,
-  extractedTextPlan,
+  indexExtractedTextPlan,
   holdReasonOf,
   type ExtractedTextPlan,
   ExtractionOutcome,
@@ -246,7 +246,7 @@ async function completeJob({
     });
     return;
   }
-  const plan = extractedTextPlan({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
+  const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
   await repositories.unitOfWork.commit({
     operations: [
       ...extractedTextOperationsOf({ repositories, current, plan, at }),
@@ -307,7 +307,7 @@ async function reapplyHeldJob({
     return;
   }
   const decision = job.heldDecision === null ? null : (JSON.parse(job.heldDecision) as VerificationDecision);
-  const plan = extractedTextPlan({ current, sha256: job.sha256, extracted: job.heldText, decision, at });
+  const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: job.heldText, decision, at });
   await unitOfWork.commit({
     operations: [
       ...extractedTextOperationsOf({ repositories, current, plan, at }),
