@@ -8,16 +8,17 @@ import {
   EDGE_SPEND_PROVIDER,
   EdgeExtractionFailureReason,
   EdgeJobState,
+  Domain,
   RelationKind,
   Sensitivity,
-  VerificationLanguage,
+  defaultBoxSlug,
   type EdgeExtraction,
   type EdgeExtractionFailure,
   type EdgeExtractor,
   type SqlDatabase,
 } from '@akasha/core';
 import { withBrain } from './brain';
-import { primaryOwner } from './owners';
+import { createOwner } from './owners';
 import { enqueueEdgeJobStatement } from '../src/edge-job-statements';
 import { runEdgeSlice, type EdgeSource, type EdgeSourceReader, type EdgeWriter } from '../src/edge-extraction-runner';
 
@@ -41,17 +42,12 @@ const SOURCE_ID = 'source-work';
 const clock = { now: () => NOW_MILLISECONDS };
 const random = { uuid: () => 'unused', fraction: () => 1 };
 
-function sourceInsertSql(): { sql: string; params: (string | number | null)[] } {
-  return {
-    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences)
-      VALUES (?, 'note', ?, ?, ?, 'work', ?, 0, 'Nota', NULL, NULL, 'test', '[]')`,
-    params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, Sensitivity.Personal],
-  };
-}
-
 async function seedSource({ database, sensitivity }: { database: SqlDatabase; sensitivity: Sensitivity }): Promise<void> {
-  const statement = sourceInsertSql();
-  await database.run({ sql: statement.sql, params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, sensitivity] });
+  await database.run({
+    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
+      VALUES (?, 'note', ?, ?, ?, 'work', ?, 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
+    params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, sensitivity, defaultBoxSlug({ domain: Domain.Work, sensitivity })],
+  });
 }
 
 async function seedJob({ database, state, updatedAt }: { database: SqlDatabase; state: EdgeJobState; updatedAt: string }): Promise<void> {
@@ -149,8 +145,9 @@ async function spendToday({ database }: { database: SqlDatabase }): Promise<numb
 
 describe('edge extraction runner', () => {
   it('extracts a pending job, writes its edges and records the spend', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
@@ -166,8 +163,9 @@ describe('edge extraction runner', () => {
   });
 
   it('skips a source that is not eligible, without calling the extractor', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Intimate });
         await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
@@ -187,8 +185,9 @@ describe('edge extraction runner', () => {
   });
 
   it('retries a transient failure after a backoff pause and then completes', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
@@ -206,8 +205,9 @@ describe('edge extraction runner', () => {
   });
 
   it('fails the job once its attempts are used up', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
@@ -224,8 +224,9 @@ describe('edge extraction runner', () => {
   });
 
   it('stops the run on a rejected key without a retry and without failing the job', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
@@ -242,8 +243,9 @@ describe('edge extraction runner', () => {
   });
 
   it('stops before calling the extractor at the daily cap and returns the next UTC midnight', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
@@ -261,8 +263,9 @@ describe('edge extraction runner', () => {
   });
 
   it('reclaims a running job left stale by a crash and completes it', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await seedJob({
@@ -278,8 +281,9 @@ describe('edge extraction runner', () => {
   });
 
   it('keeps at most the concurrency of jobs in flight at once', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await Promise.all(
@@ -304,8 +308,9 @@ describe('edge extraction runner', () => {
   });
 
   it('enqueues one job per content, prompt version and model, however often it is asked', async () => {
+    const owner = await createOwner();
     await withBrain({
-      owner: primaryOwner(),
+      owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         const statement = enqueueEdgeJobStatement({
