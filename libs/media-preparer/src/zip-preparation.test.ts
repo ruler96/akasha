@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,7 +39,11 @@ describe('archive preparation', () => {
         ],
       }),
     });
-    const preparation = createMediaPreparation({ run: unusedRunner, imageConverter: sipsImageConverter({ run: unusedRunner }) });
+    const preparation = createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: unusedRunner,
+      imageConverter: sipsImageConverter({ run: unusedRunner }),
+    });
     const { renditions, note } = await preparation(input);
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Text, MediaMime.Jpeg]);
     const chat = renditions.find(({ mime }) => mime === MediaMime.Text);
@@ -59,7 +64,11 @@ describe('archive preparation', () => {
         ],
       }),
     });
-    const preparation = createMediaPreparation({ run: unusedRunner, imageConverter: sipsImageConverter({ run: unusedRunner }) });
+    const preparation = createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: unusedRunner,
+      imageConverter: sipsImageConverter({ run: unusedRunner }),
+    });
     const { renditions, note } = await preparation(input);
     expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Opus, MediaMime.Pdf]);
     expect(note).toBeNull();
@@ -67,7 +76,11 @@ describe('archive preparation', () => {
 
   it('fails a zip that is not an archive, naming the reason', async () => {
     const input = await zipInputOf({ bytes: Buffer.concat([ZIP_HEADER, Buffer.from('not a zip at all')]) });
-    const preparation = createMediaPreparation({ run: unusedRunner, imageConverter: sipsImageConverter({ run: unusedRunner }) });
+    const preparation = createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: unusedRunner,
+      imageConverter: sipsImageConverter({ run: unusedRunner }),
+    });
     await expect(preparation(input)).rejects.toThrow('the archive was rejected');
   });
 });
