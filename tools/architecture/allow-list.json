@@ -427,13 +427,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/hybrid-sources.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/media-jobs-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
@@ -487,20 +480,12 @@
     "rule": "locale",
     "detail": "pt-BR",
     "area": "core",
-    "adr": "0038",
-    "removedBy": "L6"
+    "adr": "0038"
   },
   {
     "file": "libs/core/test/box-fixture.ts",
     "rule": "import",
     "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/boxes-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
     "area": "core",
     "adr": "0030"
   },
@@ -568,27 +553,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/search-sources.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/source-vectors-scale.test.ts",
-    "rule": "import",
-    "detail": "node:v8",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/source-vectors-scale.test.ts",
-    "rule": "import",
-    "detail": "node:vm",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/title-index-migration.test.ts",
     "rule": "import",
     "detail": "node:sqlite",
@@ -626,13 +590,6 @@
   {
     "file": "libs/jev-client/src/jev-client.ts",
     "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
     "detail": "performance.now",
     "area": "adapters",
     "adr": "0030"
@@ -663,24 +620,21 @@
     "rule": "locale",
     "detail": "en",
     "area": "media-preparer",
-    "adr": "0038",
-    "removedBy": "L6"
+    "adr": "0038"
   },
   {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "processors",
-    "adr": "0038",
-    "removedBy": "L6"
+    "adr": "0038"
   },
   {
     "file": "tools/architecture/src/rules.ts",
     "rule": "locale",
     "detail": "UTC",
     "area": "architecture",
-    "adr": "0038",
-    "removedBy": "none: the rule constant"
+    "adr": "0038"
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
@@ -760,40 +714,11 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/progress.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session-lock.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session-log.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "docs-check",
-    "adr": "0038",
-    "removedBy": "L7"
+    "adr": "0038"
   },
   {
     "file": "tools/docs-check/src/harness-consistency.test.ts",
