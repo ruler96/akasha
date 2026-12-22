@@ -16,7 +16,7 @@ export * from './handoff-statements';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 export { NotImportedReason } from './not-imported-reason';
 export * from './not-imported-statements';
-export * from './intake-duplicate-statements';
+export * from './intake-duplicates';
 export * from './graph-writes';
 export * from './harness-queries';
 export * from './import-item-schema';
