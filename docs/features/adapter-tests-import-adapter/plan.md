@@ -2,7 +2,7 @@
 
 - [x] Add the two exceptions in `tools/architecture/src/rules.ts`.
 - [x] Add red fixtures for the allowed and still-flagged cases.
-- [x] Delete the three ratchet entries that became stale and lower the constant from 124 to 121.
+- [x] Delete the ratchet entries that became stale and lower the constant from 124 to 120.
 
 | Step | What breaks | Signal | Back out |
 | --- | --- | --- | --- |

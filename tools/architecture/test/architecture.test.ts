@@ -34,7 +34,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 121;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 120;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -505,6 +505,18 @@ describe('processor import rule', () => {
   it('lets an adapter be imported by its own unit test of the same basename', () => {
     const text = "import { pauseOf } from '../src/pause-adapter';";
     expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text })).toEqual([]);
+  });
+
+  it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
+    const text = "import { openrouterEdgeExtractor } from '../src/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({ file: 'libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts', text }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter imported by a live test of another adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text }).length).toBe(1);
   });
 
   it('lets an adapter be imported by any contract test', () => {

@@ -473,12 +473,12 @@ function dynamicImportOf({ call }: { call: ts.CallExpression }): string[] {
 }
 
 const PROCESSOR_ADAPTER_SPECIFIER_PATTERN = /-adapter$/;
-const ADAPTER_UNIT_TEST_SUFFIX = '-adapter.test.ts';
+const ADAPTER_UNIT_TEST_PATTERN = /-adapter(\.[\w-]+)?\.test\.ts$/;
+const TEST_KIND_SUFFIX_PATTERN = /(\.[\w-]+)?\.test\.ts$/;
 const CONTRACT_TEST_PATTERN = /\.contract\.test\.ts$/;
-const TEST_FILE_SUFFIX = '.test.ts';
 
 function isAdapterUnitTestImport({ file, specifier }: { file: string; specifier: string }): boolean {
-  return file.endsWith(ADAPTER_UNIT_TEST_SUFFIX) && basename(specifier) === basename(file, TEST_FILE_SUFFIX);
+  return ADAPTER_UNIT_TEST_PATTERN.test(file) && basename(specifier) === basename(file).replace(TEST_KIND_SUFFIX_PATTERN, '');
 }
 
 function isContractTestFile({ file }: { file: string }): boolean {

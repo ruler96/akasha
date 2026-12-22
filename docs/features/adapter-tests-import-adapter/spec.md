@@ -8,17 +8,17 @@
 
 ## Problem
 
-The processor import rule flags any import of a `-adapter` module outside a composition root, including the adapter's own unit test and contract suites. That blocks the contract tests that prove an adapter honours its port, and it kept three ratchet entries that were only there for the adapter's own test.
+The processor import rule flags any import of a `-adapter` module outside a composition root, including the adapter's own unit test and contract suites. That blocks the contract tests that prove an adapter honours its port, and it kept ratchet entries that were only there for the adapter's own test.
 
 ## Goals
 
-- `<name>-adapter.test.ts` may import `<name>-adapter`.
+- `<name>-adapter.test.ts` and `<name>-adapter.<kind>.test.ts` (such as `.live.test.ts`) may import `<name>-adapter`.
 - Any `*.contract.test.ts` may import an adapter.
 - Every other import stays flagged.
 
 ## Design
 
-`processorImportViolationsOf` excludes an adapter specifier when the file is a contract test, or when the file ends in `-adapter.test.ts` and the specifier's basename matches the file's basename.
+`processorImportViolationsOf` excludes an adapter specifier when the file is a contract test, or when the file is `<name>-adapter.test.ts` or `<name>-adapter.<kind>.test.ts` and the specifier's basename is `<name>-adapter`.
 
 ## Failure handling
 
