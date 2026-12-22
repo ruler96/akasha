@@ -1,3 +1,4 @@
+import { originOfAddress, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import { CLAUDE_PROGRAM, ClaudeCommand, DEFAULT_URL, MARKETPLACE_NAME, MARKETPLACE_SOURCE, PLUGIN_NAME } from './auth-constants';
 import { CommandOutcomeKind, completedOf } from '@akasha/media-preparer';
@@ -5,8 +6,6 @@ import type { CommandRunner } from '@akasha/media-preparer';
 import { Command, SETUP_USAGE } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';
-import { originOfAddress } from './oauth-client';
-import type { Fetcher } from './protocol-client';
 import { hasEnvironmentToken, openSession } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';

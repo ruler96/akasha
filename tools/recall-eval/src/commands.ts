@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { withRateLimitRetry } from '@akasha/cli/src/retry-fetcher';
+import { withRateLimitRetry } from '@akasha/client';
 import { z } from 'zod';
 import { classifyFailures, scoreSchema, summarizeClassification } from './classify';
 import { ANSWERED_ARM, Command, PASSING_SCORE, SHOWN_RANK_CUTOFF } from './constants';

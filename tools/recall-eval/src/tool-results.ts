@@ -1,7 +1,7 @@
 import { Tool } from '@akasha/core';
 import { z } from 'zod';
-import { UNTRUSTED_OPENING_TAG } from '@akasha/cli/src/auth-constants';
-import { untrustedContentOf } from '@akasha/cli/src/protocol-client';
+import { UNTRUSTED_OPENING_TAG } from '@akasha/client';
+import { untrustedContentOf } from '@akasha/client';
 import { COMPACT_FOOTER_PREFIX, COMPACT_HEADER_SEPARATOR, LINE_SEPARATOR } from './constants';
 
 const structuredSearchSchema = z.object({ sources: z.array(z.object({ sourceId: z.string() })) });

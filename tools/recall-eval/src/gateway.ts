@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { MCP_ACCEPT_HEADER } from '@akasha/cli/src/constants';
-import { assertAnswered, protocolBodyOf, type Fetcher } from '@akasha/cli/src/protocol-client';
-import { HTTP_UNAUTHORIZED } from '@akasha/cli/src/constants';
-import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/cli/src/auth-constants';
-import { requestSignal } from '@akasha/cli/src/request-signal';
+import { MCP_ACCEPT_HEADER } from '@akasha/client';
+import { assertAnswered, protocolBodyOf, type Fetcher } from '@akasha/client';
+import { HTTP_UNAUTHORIZED } from '@akasha/client';
+import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
+import { requestSignal } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
 import type { TokenSource } from './token-source';
 

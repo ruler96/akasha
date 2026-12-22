@@ -1,8 +1,7 @@
+import { callTool, type Fetcher, exportPageSchema, type ExportedPage, type ExportedRecord } from '@akasha/client';
 import { ExportRecordKind, Tool } from '@akasha/core';
 import { EXPORT_PAGE_LIMIT } from './constants';
 import { ProgressUnit, type ProgressState } from './progress';
-import { callTool, type Fetcher } from './protocol-client';
-import { exportPageSchema, type ExportedPage, type ExportedRecord } from './records';
 import type { Session } from './session';
 
 export type ExportedBrain = { records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };

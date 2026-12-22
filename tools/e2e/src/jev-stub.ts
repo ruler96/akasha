@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
-import { FAKE_JEV_ANSWERS } from '../../../apps/server/test/typesafe-fake';
+import { FAKE_JEV_ANSWERS } from './fake-jev-answers';
 
 const LOOPBACK_HOST = '127.0.0.1';
 const JEV_PATH = '/v1/systemone';

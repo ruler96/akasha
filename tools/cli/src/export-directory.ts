@@ -1,8 +1,9 @@
+import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { ExportRecordKind } from '@akasha/core';
-import { DIRECTORY_MODE, ExportFileName, FILE_MODE, TEMPORARY_DIRECTORY_PREFIX } from './constants';
+import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 import type { ExportFile } from './export-files';
 import { isMissingFile } from './file-errors';
 

@@ -1,6 +1,6 @@
+import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { Tool } from '@akasha/core';
-import type { Fetcher } from './protocol-client';
 
 export const ORIGIN = 'https://akasha.example';
 export const CLIENT_IDENTIFIER = 'client-1';

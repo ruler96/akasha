@@ -1,7 +1,7 @@
+import { callTool, type Fetcher } from '@akasha/client';
 import { MediaJobStatus, Tool } from '@akasha/core';
 import { z } from 'zod';
 import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE, NO_FITTING_BOX_LABEL, NO_REASON_LABEL } from './constants';
-import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 

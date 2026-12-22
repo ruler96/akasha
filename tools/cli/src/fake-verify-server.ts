@@ -1,4 +1,4 @@
-import type { Fetcher } from './protocol-client';
+import { type Fetcher } from '@akasha/client';
 
 export type FakeVerifyRequest = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean; cursor: string | null; maxSources: number };
 

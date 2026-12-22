@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { MILLISECONDS_PER_SECOND, REFRESH_MARGIN_MILLISECONDS } from '@akasha/cli/src/auth-constants';
-import { refreshTokens } from '@akasha/cli/src/oauth-client';
-import { AuthenticationExpiredError, type Fetcher } from '@akasha/cli/src/protocol-client';
+import { MILLISECONDS_PER_SECOND, REFRESH_MARGIN_MILLISECONDS } from '@akasha/client';
+import { refreshTokens } from '@akasha/client';
+import { AuthenticationExpiredError, type Fetcher } from '@akasha/client';
 import { readJsonFile, prettyJsonOf, writePrivateFile } from './json-files';
 
 export type TokenSource = { token: () => Promise<string>; renew: () => Promise<string> };

@@ -1,16 +1,17 @@
-import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
-import { PROVIDER_FAILURE_LIMIT, PROVIDER_RESPONSE_MAX_BYTES } from './constants';
 import {
+  PROVIDER_FAILURE_LIMIT,
+  PROVIDER_RESPONSE_MAX_BYTES,
   NOT_JSON_MESSAGE,
   PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,
   PROVIDER_UNAVAILABLE_MESSAGE,
   PROVIDER_UNREACHABLE_MESSAGE,
   TIMEOUT_ERROR_NAME,
-} from './auth-constants';
-import type { Fetcher, TimedRequestInit } from './protocol-client';
+} from './constants';
+import { type Fetcher, type TimedRequestInit } from './protocol-client';
 import { requestSignal } from './request-signal';
 import { withRateLimitRetry, type Pause } from './retry-fetcher';
+import { BoundedBodyStatus, readBoundedText } from '@akasha/core';
 
 class ProviderTimeoutError extends Error {
   constructor({ cause }: { cause: unknown }) {

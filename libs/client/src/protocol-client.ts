@@ -1,5 +1,3 @@
-import { Tool } from '@akasha/core';
-import { z } from 'zod';
 import {
   BATCH_REQUEST_TIMEOUT_MILLISECONDS,
   REQUEST_TIMEOUT_MILLISECONDS,
@@ -7,8 +5,6 @@ import {
   UNTRUSTED_CLOSING_TAG,
   UNTRUSTED_NOTICE,
   UNTRUSTED_OPENING_TAG,
-} from './auth-constants';
-import {
   ACCESS_TOKEN_PATTERN,
   BEARER_TOKEN_PATTERN,
   EVENT_DATA_PREFIX,
@@ -21,7 +17,10 @@ import {
 } from './constants';
 import { bodyTextOf, parseJson } from './provider-fetch';
 import { requestSignal } from './request-signal';
-import type { Session } from './session';
+import { Tool } from '@akasha/core';
+import { z } from 'zod';
+
+export type McpSession = { serverUrl: string; token: string };
 
 export type TimedRequestInit = RequestInit & { timeoutMilliseconds?: number };
 
@@ -80,7 +79,7 @@ export async function callToolText({
   name,
   toolArguments,
 }: {
-  session: Session;
+  session: McpSession;
   fetcher: Fetcher;
   name: string;
   toolArguments: Record<string, unknown>;
@@ -108,7 +107,7 @@ export async function callTool<Schema extends z.ZodType>({
   toolArguments,
   answer,
 }: {
-  session: Session;
+  session: McpSession;
   fetcher: Fetcher;
   name: string;
   toolArguments: Record<string, unknown>;

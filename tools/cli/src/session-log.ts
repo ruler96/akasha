@@ -1,8 +1,8 @@
 import { appendFile, chmod, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
 import { systemClock } from '@akasha/core';
-import { DIRECTORY_MODE, FILE_MODE } from './constants';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOf } from './session-lock';
 
