@@ -24,10 +24,18 @@ const SIGN_IN_BUTTON = 'Sign in';
 const BOX_SELECT = '#box';
 const EXTENSION_PROFILE_DIRECTORY = 'profile';
 const REMEMBER_MESSAGE_KIND = 'remember';
+const CONTEXT_NOT_STARTED_MESSAGE = 'the browser context was not started: beforeAll failed';
+
+function startedContextOf(browserContext: BrowserContext | undefined): BrowserContext {
+  if (!browserContext) {
+    throw new Error(CONTEXT_NOT_STARTED_MESSAGE);
+  }
+  return browserContext;
+}
 
 let directory: string;
-let server: RunningServer;
-let context: BrowserContext;
+let server: RunningServer | undefined;
+let context: BrowserContext | undefined;
 let popup: Page;
 let owner: Connection;
 let extensionIdentifier: string;
@@ -65,7 +73,8 @@ afterAll(async () => {
 
 describe('the Chrome extension', () => {
   it('remembers the selected text in the box the owner picked, and the text is searchable', async () => {
-    const authorizationPage = context.waitForEvent('page', {
+    const browser = startedContextOf(context);
+    const authorizationPage = browser.waitForEvent('page', {
       predicate: (candidate) => candidate.url().startsWith(`${SERVER_ORIGIN}${AUTHORIZE_PATH}`),
     });
     await popup.getByRole('button', { name: SIGN_IN_BUTTON }).click();
@@ -75,7 +84,7 @@ describe('the Chrome extension', () => {
     await popup.locator(`${BOX_SELECT} option[value="${CAREER.slug}"]`).waitFor({ state: 'attached' });
     await popup.locator(BOX_SELECT).selectOption(CAREER.slug);
 
-    const source = await context.newPage();
+    const source = await browser.newPage();
     await source.setContent(`<p>${SELECTED_TEXT}</p>`);
     await source.locator('p').selectText();
     const selection = await source.evaluate(() => window.getSelection()?.toString());
