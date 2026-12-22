@@ -43,6 +43,13 @@ describe('OpenRouter edge extractor', () => {
     expect(JSON.parse(String(requests[0]?.init.body))).toMatchObject({ max_tokens: 8192 });
   });
 
+  it('posts to the url it is given instead of OpenRouter', async () => {
+    const { fetcher, requests } = fakeFetchOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
+    const url = 'http://127.0.0.1:9999/api/v1/chat/completions';
+    await openRouterEdgeExtractorOf({ apiKey: API_KEY, fetcher, url }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(requests.map((request) => request.url)).toEqual([url]);
+  });
+
   it('returns the validated edges and the cost of the call', async () => {
     const outcome = await extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     expect(outcome).toEqual({

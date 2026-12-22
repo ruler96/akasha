@@ -68,6 +68,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | `JEV_SYSTEM_ONE_URL` | var | required: the TypeSafe System One URL the Jev verifier posts to; the e2e harness overrides it with a local Jev stub, and a missing value fails with a configuration error |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
+| `OPENROUTER_EDGE_URL` | var | optional: the OpenRouter chat completions URL the edge extractor posts to; the e2e harness overrides it with a local stub, the default is OpenRouter |
 | `OPENROUTER_API_KEY` | secret | the OpenRouter key of the edge extractor; without it edge jobs stay pending (`not_configured`), never failed; never in `wrangler.toml` |
 | `OPERATOR_TOKEN` | secret | the bearer token of the owner deletion route; without it the route answers 404 |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |

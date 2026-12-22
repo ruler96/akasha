@@ -187,7 +187,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected edgeExtractor(): EdgeExtractor | null {
     const apiKey = this.env.OPENROUTER_API_KEY;
     if (apiKey === undefined) return null;
-    return openRouterEdgeExtractorOf({ apiKey });
+    return openRouterEdgeExtractorOf({ apiKey, url: this.env.OPENROUTER_EDGE_URL });
   }
 
   async runEdgeExtractionSlice(): Promise<string | null> {

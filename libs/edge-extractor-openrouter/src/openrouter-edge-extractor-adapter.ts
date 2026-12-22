@@ -48,12 +48,20 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   }
 }
 
-export function openRouterEdgeExtractorOf({ apiKey, fetcher = fetch }: { apiKey: string; fetcher?: typeof fetch }): EdgeExtractor {
+export function openRouterEdgeExtractorOf({
+  apiKey,
+  fetcher = fetch,
+  url = OPENROUTER_EDGE_URL,
+}: {
+  apiKey: string;
+  fetcher?: typeof fetch;
+  url?: string;
+}): EdgeExtractor {
   return {
     extract: async ({ text }): Promise<EdgeExtraction | EdgeExtractionFailure> => {
       let response: Response;
       try {
-        response = await fetcher(OPENROUTER_EDGE_URL, {
+        response = await fetcher(url, {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: requestBodyOf({ text }),
