@@ -134,7 +134,7 @@ The architecture gate gets a `locale` rule (new `Rule` value, named in AGENTS.md
 | Spend cap | Per owner, keyed on the owner's local day, reset at the owner's local midnight. The deployment-wide operator ceiling stays on the UTC day. Existing UTC-keyed rows stay readable. ADR 0038 supersedes the owner part of ADR 0032 explicitly. | 2026-12-22 |
 | Existing date-only fields | Not rewritten; new ones are computed from the instant in the user's zone. Recorded in ADR 0038. | 2026-12-22 |
 | ADR number | 0038 (0036 is the storage port, 0037 is entity linking). | 2026-12-22 |
-| Members | Yes. Locale and timezone belong to every user record, owner and member alike. Member rows live in the `owners` table, and migration 0004 adds the four columns there (see Members). | 2026-12-22 |
+| Members | Decided: locale and timezone belong to every user record, owner and member alike. Members have no user row today, so the four columns go on the `owners` table (migration 0004) and a member row inherits them when the member feature lands (ADR 0038, decision 10). | 2026-12-22 |
 | Existing users | Captured at the next passkey sign-in and with `set_user_locale`. Team-lead sets the owner's values after the L3 deploy, before L6. | 2026-12-22 |
 
 ## Test strategy summary
