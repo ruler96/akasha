@@ -2,7 +2,6 @@ import {
   AgentRole,
   paidCallRecorderOf,
   registerMediaStatement,
-  sqlSpendLedger,
   systemClock,
   type Clock,
   type Random,
@@ -27,6 +26,7 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
 } from '@akasha/core';
+import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
