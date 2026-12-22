@@ -9,6 +9,7 @@ export const FILE_MODE = 0o600;
 export const RENDITION_ROUTE_PREFIX = '/renditions/';
 export const OFFSET_PARAMETER = 'offset';
 export const BASE_URL = 'http://container';
+export const MISSING_REQUEST_URL_MESSAGE = 'The request has no url';
 export const START_BODY_MAX_BYTES = 1024;
 export const UPLOAD_MAX_BYTES = MEDIA_MAX_BYTES;
 export const TILES_MAX_BAND_COUNT = 8;
