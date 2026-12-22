@@ -309,17 +309,17 @@ export async function planImport({
   statePath,
   dryRun,
   maxVerifyUsd,
-  estimateVerifyUsd,
+  estimateCostUsd,
 }: {
   preparation: Preparation;
   statePath: string;
   dryRun: boolean;
   maxVerifyUsd: number | null;
-  estimateVerifyUsd: VerifyCostEstimator;
+  estimateCostUsd: VerifyCostEstimator;
 }): Promise<ImportPlan> {
   const state = await loadState({ path: statePath });
   const pending = preparation.items.filter((prepared) => isPending({ prepared, state }));
-  const estimatedVerifyUsd = estimateVerifyUsd({ items: pending });
+  const estimatedVerifyUsd = estimateCostUsd({ items: pending });
   if (maxVerifyUsd !== null && estimatedVerifyUsd > maxVerifyUsd) {
     throw new Error(
       `Estimated verification cost US$${estimatedVerifyUsd.toFixed(4)} is above --max-verify-usd ${maxVerifyUsd}; nothing was sent`,

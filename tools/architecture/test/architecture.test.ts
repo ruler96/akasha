@@ -21,7 +21,7 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 9;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 8;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -362,6 +362,12 @@ describe('processor import rule', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
     expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
+  });
+
+  it('flags an adapter imported from anything but a composition root', () => {
+    const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
   });
 
   it('ignores the test files', () => {

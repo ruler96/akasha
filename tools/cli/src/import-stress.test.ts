@@ -73,7 +73,7 @@ async function runPlan({
 }): Promise<ImportReport> {
   const preparation = await prepareImport({ path: planPath });
   const statePath = statePathOf({ kind: ImportSourceKind.Plan, path: planPath });
-  const plan = await planImport({ estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
+  const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun: false, maxVerifyUsd: null });
   return runImport({
     lock: PASS_THROUGH_LOCK,
     session: SESSION,

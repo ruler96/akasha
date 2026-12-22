@@ -43,9 +43,14 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
+const COMPOSITION_ROOTS = [
+  'apps/server/src/index.ts',
+  'apps/server/src/config.ts',
+  'apps/server/src/brain-store.ts',
+  'apps/server/e2e/worker.ts',
+  'tools/cli/src/main.ts',
+];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
-const SYSTEM_DEFAULT_ROOTS = [...COMPOSITION_ROOTS, 'apps/server/src/brain-store.ts'];
 const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
 const SQL_NOW_LITERAL = "'now'";
 const CORE_DIRECTORY = 'libs/core';
@@ -102,7 +107,7 @@ function isForbiddenApiScope({ file }: { file: string }): boolean {
 }
 
 function isSystemDefaultScope({ file }: { file: string }): boolean {
-  return !TEST_PATTERN.test(file) && !SYSTEM_DEFAULT_ROOTS.includes(file);
+  return !TEST_PATTERN.test(file) && !COMPOSITION_ROOTS.includes(file);
 }
 
 function isSqlNowScope({ file }: { file: string }): boolean {
@@ -365,14 +370,23 @@ function moduleSpecifiersOf({ file, text }: { file: string; text: string }): str
   });
 }
 
+const PROCESSOR_ADAPTER_SPECIFIER_PATTERN = /-adapter$/;
+
+function isProcessorAdapterFile({ file }: { file: string }): boolean {
+  return ADAPTER_FILE_PATTERN.test(file) || PROCESSOR_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
+}
+
 export function processorImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   const isProductionScope =
     !TEST_PATTERN.test(file) && [APP_PREFIX, PRODUCT_LIB_PREFIX, TOOL_PREFIX].some((prefix) => file.startsWith(prefix));
-  const isAllowedFile = SYSTEM_DEFAULT_ROOTS.includes(file) || isCompositionOrAdapter({ file });
-  const isAdapter = PROCESSOR_ADAPTER_DIRECTORIES.some((directory) => file.startsWith(directory));
-  if (!isProductionScope || isAllowedFile || isAdapter) return [];
+  if (!isProductionScope) return [];
+  const isRoot = COMPOSITION_ROOTS.includes(file);
   return moduleSpecifiersOf({ file, text })
-    .filter((specifier) => specifier === PROCESSOR_MODULE)
+    .filter((specifier) => {
+      if (isRoot) return false;
+      if (specifier === PROCESSOR_MODULE) return !isProcessorAdapterFile({ file });
+      return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier);
+    })
     .map((detail) => ({ file, rule: Rule.Processor, detail }));
 }
 
