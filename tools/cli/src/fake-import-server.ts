@@ -115,7 +115,7 @@ export function createFakeImportServer({
 
   function importItems({ items }: { items: FakeItem[] }): Response {
     const results = items.map((item, index) => {
-      const base = { index, externalReference: item.externalReference, sourceId: null, suggestedBox: null };
+      const base = { index, externalReference: item.externalReference, sourceId: null, suggestedBox: null, refusedMedia: [] };
       const isFloorRaised = item.text.includes(FLOOR_MARKER) && item.box !== SUGGESTED_BOX;
       if (isFloorRaised) {
         return {
