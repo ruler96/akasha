@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
 import { OPENROUTER_EDGE_MODEL, OPENROUTER_EDGE_URL } from './constants';
-import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor';
+import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
 
 const API_KEY = 'fake-key-for-tests';
 const TEXT = 'Helena é a esposa do dono.';

@@ -15,5 +15,8 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.9.0",
     "vitest": "5.0.5"
+  },
+  "akasha": {
+    "role": "adapter"
   }
 }
