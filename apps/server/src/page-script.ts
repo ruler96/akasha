@@ -8,7 +8,7 @@ function encode(buffer) {
   return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 async function postJson(url, body) {
-  const response = await window.fetch(url, {
+  const response = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     credentials: 'same-origin',

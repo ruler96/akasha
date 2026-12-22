@@ -6,6 +6,12 @@
     "adr": "0030"
   },
   {
+    "file": "apps/server/src/page-script.ts",
+    "rule": "forbidden-api",
+    "detail": "fetch",
+    "adr": "0030"
+  },
+  {
     "file": "libs/core/src/clock.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
