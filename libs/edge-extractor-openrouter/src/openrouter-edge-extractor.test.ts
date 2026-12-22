@@ -40,7 +40,9 @@ describe('OpenRouter edge extractor', () => {
   it('returns the validated edges and the cost of the call', async () => {
     const outcome = await extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     expect(outcome).toEqual({
-      edges: [{ from: 'dono', relation: RelationKind.Spouse, label: RelationKind.Spouse, to: 'Helena', evidence: 'Helena é a esposa do dono' }],
+      edges: [
+        { from: 'dono', relation: RelationKind.Spouse, label: RelationKind.Spouse, to: 'Helena', evidence: 'Helena é a esposa do dono' },
+      ],
       costUsd: COST_USD,
     });
   });
