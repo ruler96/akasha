@@ -14,6 +14,7 @@ import {
   VECTOR_CACHE_BYTE_BUDGET,
   VECTOR_CACHE_CHUNK_OVERHEAD_BYTES,
   VECTOR_LEG_TIME_BUDGET_MS,
+  VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
 import { withProviderBudget } from './deadline';
@@ -34,7 +35,6 @@ type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string
 
 type ScannedChunk = { rowId: number; sourceId: string; vector: string };
 
-const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
 const UNEMBEDDED_COUNT_FAILED_MESSAGE = 'Unembedded source count returned no row';
 
 export type ChunkVectorCache = {
