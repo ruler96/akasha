@@ -13,6 +13,13 @@ import { sqlWriteOperation } from './unit-of-work';
 export function sqlIntakeRepository({ database }: { database: SqlDatabase }): IntakeRepository {
   return {
     insertOperation: (insert) => sqlWriteOperation({ statements: intakeStatements(insert) }),
+    sourceIdByHash: async ({ contentHash, boxId }) => {
+      const source = await database.first<{ id: string }>({
+        sql: 'SELECT id FROM sources WHERE content_hash = ? AND box_id = ?',
+        params: [contentHash, boxId],
+      });
+      return source === null ? null : source.id;
+    },
     supersedeOperation: ({ previousSourceId, sourceId }) =>
       sqlWriteOperation({ statements: supersedeSourceStatements({ previousSourceId, sourceId }) }),
     registerMediaOperation: ({ sha256, mime, size, at }) =>

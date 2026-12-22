@@ -8,7 +8,6 @@ import {
   restrictedBoxFloorDivergence,
   segmentsOf,
   SENSITIVITY_ORDER,
-  sourceByHashStatement,
   verifierDivergences,
   visibleBoxesStatement,
   type BoxRecord,
@@ -124,8 +123,8 @@ export async function ingestSource({
   const { sensitivity } = box;
   const boxId = box.id;
   const contentHash = contentHashOf({ text });
-  const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
-  if (duplicate !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicate.id };
+  const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
+  if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
   const decision = shouldVerify ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.jevLanguage }) }) : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;

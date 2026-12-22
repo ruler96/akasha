@@ -28,7 +28,6 @@ import {
   scopeClause,
   SearchKind,
   searchStatement,
-  sourceByHashStatement,
   sourceDatesStatement,
   sourcesWithDateStatement,
   TermMatch,
@@ -280,18 +279,6 @@ describe('entities, evidence and sources', () => {
     expect(hidden).toBeNull();
     expect(queued).toMatchObject({ itemId: WORK_SOURCE.id, status: 'pending' });
     expect(pending.map((row) => row.itemId)).toEqual([WORK_SOURCE.id, HEALTH_SOURCE.id].sort());
-  });
-
-  it('finds a source by content hash only in the exact box', async () => {
-    const row = await database.first<{ contentHash: string }>({
-      sql: 'SELECT content_hash AS contentHash FROM sources WHERE id = ?',
-      params: [LEGAL_SOURCE.id],
-    });
-    const contentHash = row?.contentHash as string;
-    const boxId = boxIdOf({ source: LEGAL_SOURCE });
-    const otherBoxId = boxIdOf({ source: { domain: Domain.Work, sensitivity: Sensitivity.Secret } });
-    expect(await database.first(sourceByHashStatement({ contentHash, boxId }))).toEqual({ id: LEGAL_SOURCE.id });
-    expect(await database.first(sourceByHashStatement({ contentHash, boxId: otherBoxId }))).toBeNull();
   });
 
   it('names a commitment owner only when the owner entity is inside the role scope', async () => {

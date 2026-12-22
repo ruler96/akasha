@@ -8,6 +8,7 @@ export type IntakeInsert = Parameters<typeof intakeStatements>[0];
 
 export type IntakeRepository = {
   insertOperation(insert: IntakeInsert): WriteOperation;
+  sourceIdByHash({ contentHash, boxId }: { contentHash: string; boxId: number }): Promise<string | null>;
   supersedeOperation({ previousSourceId, sourceId }: { previousSourceId: string; sourceId: string }): WriteOperation;
   registerMediaOperation({ sha256, mime, size, at }: { sha256: string; mime: string; size: number; at: string }): WriteOperation;
   indexExcerptsOperation({

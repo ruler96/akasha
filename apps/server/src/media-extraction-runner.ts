@@ -471,7 +471,16 @@ async function runSplitJob({
     return;
   }
   try {
-    const outcome = await runTextSplitStep({ random, clock, database, job, original, readMedia, verify });
+    const outcome = await runTextSplitStep({
+      random,
+      clock,
+      database,
+      intakeRepository: repositories.intakeRepository,
+      job,
+      original,
+      readMedia,
+      verify,
+    });
     if (outcome === SplitOutcome.Missing) {
       await finishJob({
         clock,
