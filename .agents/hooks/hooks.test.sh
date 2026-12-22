@@ -111,12 +111,12 @@ done
 expect_exit "known limit: a shell expansion that prints a dot is not resolved" 0 guard-git-add-all.sh "$(bash_call 'git add $(echo .)')"
 expect_exit "git add by name is allowed" 0 guard-git-add-all.sh "$(bash_call 'git add README.md .agents/hooks')"
 expect_exit "git add of a dotfile is allowed" 0 guard-git-add-all.sh "$(bash_call 'git add .gitignore')"
-blocked_busy_wait_commands=('read -t 2 x < /dev/zero' 'cat </dev/zero | head -c 1' 'while :; do :; done' 'until false; do echo x; done' 'while read l; do echo $l; done < f' 'while ! gh run view 1 --json status; do :; done')
+blocked_busy_wait_commands=('read -t 2 x < /dev/zero' 'cat </dev/zero | head -c 1' 'cat /dev/zero | while read l; do echo $l; done' 'while read l; do echo $l; done < /dev/zero' 'while :; do :; done' 'while true; do :; done' 'while true; do echo x; done < input' 'until false; do echo x; done' 'while read l; do echo $l; done < f && while true; do :; done' 'while ! gh run view 1 --json status; do :; done')
 for form in "${blocked_busy_wait_commands[@]}"; do
   expect_exit "claude: $form is blocked" 2 guard-busy-wait.sh "$(bash_call "$form")"
   expect_exit "codex: $form is blocked" 2 guard-busy-wait.sh "$(codex_bash_call "$form")"
 done
-allowed_busy_wait_commands=('gh run watch 1 --exit-status' 'gh pr checks 194 --watch --interval 30' 'until gh pr view 1 --json state; do wait; done' 'while true; do tail -f log; done' 'pnpm test' 'echo until then' 'git log --oneline -3')
+allowed_busy_wait_commands=('while read l; do echo $l; done < f' 'cat list.txt | while IFS= read -r line; do echo $line; done' 'git log --oneline | while read sha; do echo $sha; done' 'gh run watch 1 --exit-status' 'gh pr checks 194 --watch --interval 30' 'until gh pr view 1 --json state; do wait; done' 'while true; do tail -f log; done' 'pnpm test' 'echo until then' 'git log --oneline -3')
 for form in "${allowed_busy_wait_commands[@]}"; do
   expect_exit "claude: $form is allowed" 0 guard-busy-wait.sh "$(bash_call "$form")"
   expect_exit "codex: $form is allowed" 0 guard-busy-wait.sh "$(codex_bash_call "$form")"
