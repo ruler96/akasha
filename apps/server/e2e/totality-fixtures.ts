@@ -18,6 +18,9 @@ const WHATSAPP_PHOTO_NAMES = ['IMG-0001.jpg', 'IMG-0002.jpg', 'IMG-0003.jpg'];
 const WHATSAPP_PHOTO_SIZE = '3000x2000';
 const LARGE_CSV_HEADER = 'data,descricao,valor';
 const LARGE_CSV_MIN_ROW_BYTES = 40;
+const ANIMATED_GIF_SECONDS = 45;
+const ANIMATED_GIF_SIZE = '320x240';
+const ANIMATED_GIF_RATE = 1;
 
 export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
@@ -140,6 +143,20 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
       'audio-grande.wav',
     ],
   });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `testsrc=duration=${ANIMATED_GIF_SECONDS}:size=${ANIMATED_GIF_SIZE}:rate=${ANIMATED_GIF_RATE}`,
+      'animated.gif',
+    ],
+  });
   return [
     { sourceType: MediaType.Note, file: null, mime: 'text/plain' },
     { sourceType: MediaType.MeetTranscript, file: 'meet.vtt', mime: 'text/vtt' },
@@ -159,6 +176,7 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.Audio, file: 'video.mp4', mime: 'video/mp4' },
     { sourceType: MediaType.BankCsv, file: 'conta-grande.csv', mime: 'text/csv' },
     { sourceType: MediaType.ChatScreenshot, file: 'large-image.png', mime: 'image/png' },
+    { sourceType: MediaType.Note, file: 'animated.gif', mime: 'image/gif' },
   ];
 }
 

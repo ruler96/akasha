@@ -653,6 +653,7 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (input.mime === MediaMime.Gif) return { renditions: await keyframes({ run: scoped, input }), note: null, pageBatch: null };
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
     if (input.mime === MediaMime.Zip) return archiveRenditions({ run, imageConverter, input });

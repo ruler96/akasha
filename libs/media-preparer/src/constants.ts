@@ -3,6 +3,7 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 export enum MediaMime {
   Mp3 = 'audio/mpeg',
   Png = 'image/png',
+  Gif = 'image/gif',
   Jpeg = 'image/jpeg',
   Pdf = 'application/pdf',
   Heic = 'image/heic',
