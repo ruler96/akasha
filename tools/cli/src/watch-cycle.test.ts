@@ -13,7 +13,7 @@ async function folderWith({ files }: { files: Record<string, string> }): Promise
 
 describe('runWatchCycleOf', () => {
   it('imports the new files into the folder box and remembers their hashes', async () => {
-    const folder = await folderWith({ 'receipt.pdf': 'receipt' });
+    const folder = await folderWith({ files: { 'receipt.pdf': 'receipt' } });
     const imported: { box: string; files: WatchedFile[] }[] = [];
 
     const result: WatchCycleResult = await runWatchCycleOf({
@@ -32,7 +32,7 @@ describe('runWatchCycleOf', () => {
   });
 
   it('imports only the files not yet seen, and reports removed files without deleting anything', async () => {
-    const folder = await folderWith({ 'receipt.pdf': 'receipt' });
+    const folder = await folderWith({ files: { 'receipt.pdf': 'receipt' } });
     const first = await runWatchCycleOf({ watch: { folder, box: 'home' }, seen: {}, importFiles: async () => undefined });
     await rm(join(folder, 'receipt.pdf'));
     await writeFile(join(folder, 'other.txt'), 'other');
