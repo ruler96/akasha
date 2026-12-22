@@ -12,7 +12,14 @@ describe('watchPlanLinesOf', () => {
     const lines = watchPlanLinesOf({
       box: 'home',
       files: [
-        { path: '/Users/someone/Receipts/receipt.pdf', sha256: 'aaa', size: 10, mime: 'application/pdf', modifiedDate: '2026-12-01' },
+        {
+          path: '/Users/someone/Receipts/receipt.pdf',
+          sha256: 'aaa',
+          size: 10,
+          mime: 'application/pdf',
+          modifiedDate: '2026-12-01',
+          modifiedAt: 0,
+        },
       ],
     });
 
@@ -37,7 +44,7 @@ describe('watchPlanLinesOf', () => {
     const planPath = join(directory, 'plan.jsonl');
     const lines = watchPlanLinesOf({
       box: 'home',
-      files: [{ path: receiptPath, sha256: 'aaa', size: 7, mime: 'application/pdf', modifiedDate: '2026-12-01' }],
+      files: [{ path: receiptPath, sha256: 'aaa', size: 7, mime: 'application/pdf', modifiedDate: '2026-12-01', modifiedAt: 0 }],
     });
     await writeFile(planPath, lines.map((line) => JSON.stringify(line)).join('\n'));
 

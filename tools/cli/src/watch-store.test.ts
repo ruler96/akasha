@@ -9,7 +9,7 @@ describe('watch store', () => {
     const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'watch.json');
     const store = {
       folders: [{ folder: '/Users/someone/Receipts', box: 'home' }],
-      seen: { '/Users/someone/Receipts': { '/Users/someone/Receipts/a.pdf': 'aaa' } },
+      seen: { '/Users/someone/Receipts': { '/Users/someone/Receipts/a.pdf': { sha256: 'aaa', size: 1, modifiedAt: 0 } } },
       pending: [],
     };
 

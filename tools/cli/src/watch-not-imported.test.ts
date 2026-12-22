@@ -9,8 +9,16 @@ const FONT: WatchedFile = {
   size: 10,
   mime: 'application/octet-stream',
   modifiedDate: '2026-12-01',
+  modifiedAt: 0,
 };
-const PDF: WatchedFile = { path: '/Receipts/receipt.pdf', sha256: 'aaa', size: 20, mime: 'application/pdf', modifiedDate: '2026-12-01' };
+const PDF: WatchedFile = {
+  path: '/Receipts/receipt.pdf',
+  sha256: 'aaa',
+  size: 20,
+  mime: 'application/pdf',
+  modifiedDate: '2026-12-01',
+  modifiedAt: 0,
+};
 
 describe('notImportedItemsOf', () => {
   it('maps refused media to the reason enum, with the mime as detail for an unsupported type', () => {
@@ -83,7 +91,14 @@ describe('notImportedItemsOf', () => {
 
 describe('unknownBinaryItemsOf', () => {
   it('reports each file without an identified mime as not supported yet, with the unknown binary detail', () => {
-    const unknown: WatchedFile = { path: '/Receipts/mystery.unknownext', sha256: 'ccc', size: 3, mime: null, modifiedDate: '2026-12-01' };
+    const unknown: WatchedFile = {
+      path: '/Receipts/mystery.unknownext',
+      sha256: 'ccc',
+      size: 3,
+      mime: null,
+      modifiedDate: '2026-12-01',
+      modifiedAt: 0,
+    };
 
     expect(unknownBinaryItemsOf({ box: 'home', files: [unknown, PDF] })).toEqual([
       {

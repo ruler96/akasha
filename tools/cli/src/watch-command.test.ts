@@ -20,5 +20,6 @@ describe('parseWatchCommandLine', () => {
     expect(parseWatchCommandLine({ argv: ['watch', 'run'] })).toEqual({ action: WatchAction.Run, once: false });
     expect(parseWatchCommandLine({ argv: ['watch', 'run', '--once'] })).toEqual({ action: WatchAction.Run, once: true });
     expect(parseWatchCommandLine({ argv: ['watch', 'status'] })).toEqual({ action: WatchAction.Status });
+    expect(parseWatchCommandLine({ argv: ['watch', 'install'] })).toEqual({ action: WatchAction.Install });
   });
 });

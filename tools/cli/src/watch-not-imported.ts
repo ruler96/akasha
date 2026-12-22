@@ -15,6 +15,7 @@ import {
   WATCH_UNKNOWN_BINARY_DETAIL,
 } from './constants';
 import type { ImportFailure, ImportRefusal } from './import-command';
+import { chunksOf } from './watch-batches';
 import type { RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
 import { isIdentifiedFile, type IdentifiedFile, type WatchedFile } from './watch-changes';
@@ -116,12 +117,6 @@ export function unknownBinaryItemsOf({ box, files }: { box: string; files: Watch
     }));
 }
 
-function batchesOf({ items }: { items: NotImportedItem[] }): NotImportedItem[][] {
-  return Array.from({ length: Math.ceil(items.length / NOT_IMPORTED_RECORD_BATCH_SIZE) }, (_, index) =>
-    items.slice(index * NOT_IMPORTED_RECORD_BATCH_SIZE, (index + 1) * NOT_IMPORTED_RECORD_BATCH_SIZE),
-  );
-}
-
 export async function recordNotImportedOf({
   session,
   fetcher,
@@ -131,7 +126,7 @@ export async function recordNotImportedOf({
   fetcher: Fetcher;
   items: NotImportedItem[];
 }): Promise<void> {
-  await batchesOf({ items }).reduce(async (previous, batch) => {
+  await chunksOf({ items, size: NOT_IMPORTED_RECORD_BATCH_SIZE }).reduce(async (previous, batch) => {
     await previous;
     await callTool({ session, fetcher, name: Tool.RecordNotImported, toolArguments: { items: batch }, answer: recordAnswerSchema });
   }, Promise.resolve());

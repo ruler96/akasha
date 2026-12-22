@@ -17,9 +17,10 @@ const notImportedItemSchema = z.object({
   reason: z.enum(NotImportedReason),
   detail: z.string().nullable(),
 });
+const seenFileSchema = z.object({ sha256: z.string(), size: z.number().int().min(0), modifiedAt: z.number() });
 const watchStoreSchema = z.object({
   folders: z.array(watchFolderSchema),
-  seen: z.record(z.string(), z.record(z.string(), z.string())),
+  seen: z.record(z.string(), z.record(z.string(), seenFileSchema)),
   pending: z.array(notImportedItemSchema),
 });
 
