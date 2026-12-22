@@ -2,7 +2,8 @@ import { connectionBoxStateOf, type AgentRole, type ConnectionBoxSelection, type
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from './constants';
-import { listSelections, type GrantSelection } from './connection-selection';
+import type { GrantSelection } from './connection-selection';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { deletePasskey, listPasskeys, setOwnerLocale } from './directory';
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from './grants';
 
@@ -69,7 +70,7 @@ export class AccountCapability extends RpcTarget {
   async listConnections(): Promise<Connection[]> {
     const { directory, ownerId, helpers } = this.#context;
     const grants = await this.#grants();
-    const selections = await listSelections({ directory, ownerId });
+    const selections = await d1ConnectionSelectionStoreOf({ directory }).listSelections({ ownerId });
     return Promise.all(
       grants.map(async (grant) => {
         const selection = selectionOfGrant({ selections, grantId: grant.id });

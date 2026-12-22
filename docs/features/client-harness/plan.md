@@ -7,7 +7,7 @@
 
 **Assumptions (from the spec):**
 
-- The memory protocol is one constant in `libs/core/src/memory-protocol.ts`. The initialize instructions, the `akasha://protocol/memory` resource and the docs block all read it.
+- The memory protocol is one constant in `libs/core/src/memory-protocol.prompt.ts`. The initialize instructions, the `akasha://protocol/memory` resource and the docs block all read it.
 - Hooks never hold a token until ADR 0011 is implemented.
 
 ## Phases

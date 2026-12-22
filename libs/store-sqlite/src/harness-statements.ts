@@ -1,8 +1,14 @@
-import { boxVisibility, type GrantScope } from './boxes';
-import { DATABASE_FALSE, HIDDEN_OWNER_NAME } from './constants';
-import { EnrichmentStatus, FactStatus } from './graph-enums';
-import { scopeClause, scopeCondition } from './graph-queries';
-import type { SqlStatement } from './sql-database';
+import {
+  boxVisibility,
+  DATABASE_FALSE,
+  EnrichmentStatus,
+  FactStatus,
+  HIDDEN_OWNER_NAME,
+  scopeClause,
+  scopeCondition,
+  type GrantScope,
+  type SqlStatement,
+} from '@akasha/core';
 
 export function roleRecentFactsStatement({ scope, limit }: { scope: GrantScope; limit: number }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 'f.' });
