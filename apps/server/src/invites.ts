@@ -1,4 +1,5 @@
-import { DEFAULT_LOCALE, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import { outputTextOf, OutputTextKey, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
@@ -28,7 +29,6 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
-const INVALID_INVITE_TITLE = 'Invite not valid';
 const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who invited you for a new one.';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
@@ -44,22 +44,21 @@ async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token:
   return findOpenInvite({ directory: directoryOf({ env }), tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
 }
 
-function invalidInvitePage(): Response {
+function invalidInvitePage({ locale }: { locale: string }): Response {
+  const title = outputTextOf({ key: OutputTextKey.InvalidInviteTitle, locale });
   return pageResponse({
-    title: INVALID_INVITE_TITLE,
-    language: DEFAULT_LOCALE,
-    body: `<h1>${INVALID_INVITE_TITLE}</h1><p>${INVALID_INVITE_TEXT}</p>`,
+    title,
+    body: `<h1>${title.text}</h1><p>${INVALID_INVITE_TEXT}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
   });
 }
 
-function registrationPage({ token, publicOrigin }: { token: string; publicOrigin: string }): Response {
+function registrationPage({ token, publicOrigin, locale }: { token: string; publicOrigin: string; locale: string }): Response {
   const base = `${INVITE_ROUTE_PREFIX}${token}`;
   const mcpUrl = escapeHtml({ text: `${publicOrigin}${RESOURCE_ROUTE}` });
   return pageResponse({
-    title: 'Create your passkey',
-    language: DEFAULT_LOCALE,
+    title: outputTextOf({ key: OutputTextKey.InviteTitle, locale }),
     body: `<section id="registration">
 <h1>Create your passkey</h1>
 <form id="passkey-form" data-options-url="${base}/${InviteStep.Options}" data-verify-url="${base}/${InviteStep.Verify}">
@@ -183,8 +182,9 @@ async function servePage({
 }): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const invite = await openInviteOf({ env, token, clock });
-  if (invite === null) return invalidInvitePage();
-  return registrationPage({ token, publicOrigin: publicOriginOf({ env }) });
+  const locale = requestLocaleOf({ request });
+  if (invite === null) return invalidInvitePage({ locale });
+  return registrationPage({ token, publicOrigin: publicOriginOf({ env }), locale });
 }
 
 export function handleInvite({

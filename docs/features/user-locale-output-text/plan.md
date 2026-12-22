@@ -5,7 +5,8 @@
 - [x] Add `localeOfAcceptLanguage` and export it.
 - [x] Sign-in page reads `Accept-Language` and renders the catalogue; `pageResponse` declares `language`.
 - [ ] Part 2: pt-BR copy for the same keys, after the wording is approved.
-- [ ] Invite, approval and error or refusal pages move to the catalogue.
+- [x] Invite and approval titles move to the catalogue; invite reads the header, approval reads the owner's stored locale.
+- [ ] Error and refusal bodies move to the catalogue.
 
 | Step | What breaks | Signal | Back out |
 | --- | --- | --- | --- |

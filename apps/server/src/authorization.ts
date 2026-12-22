@@ -1,4 +1,4 @@
-import { AgentRole, localeOfAcceptLanguage, outputTextOf, OutputTextKey, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
+import { AgentRole, outputTextOf, OutputTextKey, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -11,7 +11,8 @@ import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
 import { findPasskey, recordPasskeyUse, refreshUserLocale } from './directory';
-import { ChallengeKind, CodeChallengeMethod, HttpHeader, HttpMethod, HttpStatus } from './enums';
+import { requestLocaleOf } from './request-locale';
+import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
@@ -110,7 +111,7 @@ async function signInPage({
   authRequest,
   resource,
 }: Pick<AuthorizationContext, 'request' | 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
-  const { locale } = localeOfAcceptLanguage({ acceptLanguage: request.headers.get(HttpHeader.AcceptLanguage) });
+  const locale = requestLocaleOf({ request });
   const title = outputTextOf({ key: OutputTextKey.SignInTitle, locale });
   const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
   const client = await helpers.lookupClient(authRequest.clientId);
@@ -121,8 +122,7 @@ async function signInPage({
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
   return pageResponse({
-    title: title.text,
-    language: title.usedLocale,
+    title,
     body: `<h1>${textOf(OutputTextKey.SignInHeading)}</h1>
 <p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
 <dl>

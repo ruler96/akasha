@@ -326,7 +326,7 @@ describe('the sign-in page language', () => {
       init: { headers: { 'accept-language': 'pt-BR,pt;q=0.9' } },
     });
     const page = await response.text();
-    expect(page).toContain('<html lang="en-US">');
+    expect(page).toContain('<html lang="en-US" data-text-fallback="no-text-for-locale">');
     expect(page).toContain('Sign in with your passkey');
   });
 });

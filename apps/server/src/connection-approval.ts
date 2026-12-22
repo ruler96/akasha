@@ -1,11 +1,12 @@
-import { AgentRole, ConnectionBoxMode, DEFAULT_LOCALE, type Clock, type ConnectionBoxSelection } from '@akasha/core';
+import { AgentRole, ConnectionBoxMode, outputTextOf, OutputTextKey, type Clock, type ConnectionBoxSelection } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
 import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+import { findOwner, findPasskey, recordPasskeyUse } from './directory';
+import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { grantIdentityOf, type GrantIdentity } from './grants';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
@@ -32,7 +33,6 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
-const INVALID_APPROVAL_TITLE = 'Approval not valid';
 const INVALID_APPROVAL_TEXT = 'This approval link is not valid. Ask your AI app for a new one.';
 const UNNAMED_APP_TEXT = 'Unnamed app';
 const ALL_BOXES_TEXT = 'Every non-restricted box this role allows';
@@ -46,11 +46,11 @@ function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });
 }
 
-function invalidApprovalPage(): Response {
+function invalidApprovalPage({ locale }: { locale: string }): Response {
+  const title = outputTextOf({ key: OutputTextKey.InvalidApprovalTitle, locale });
   return pageResponse({
-    title: INVALID_APPROVAL_TITLE,
-    language: DEFAULT_LOCALE,
-    body: `<h1>${INVALID_APPROVAL_TITLE}</h1><p>${INVALID_APPROVAL_TEXT}</p>`,
+    title,
+    body: `<h1>${title.text}</h1><p>${INVALID_APPROVAL_TEXT}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
   });
@@ -72,14 +72,14 @@ function clientNameTextOf({ identity }: { identity: GrantIdentity }): string {
   return identity.clientName;
 }
 
-function approvalPage({ approval, identity }: { approval: ApprovalRecord; identity: GrantIdentity }): Response {
+function approvalPage({ approval, identity, locale }: { approval: ApprovalRecord; identity: GrantIdentity; locale: string }): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
   const clientName = clientNameTextOf({ identity });
+  const title = outputTextOf({ key: OutputTextKey.ApproveTitle, locale });
   return pageResponse({
-    title: 'Approve box access',
-    language: DEFAULT_LOCALE,
+    title,
     body: `<section id="approval">
-<h1>Approve box access</h1>
+<h1>${title.text}</h1>
 <p class="warning" role="note">Only continue if you just asked your AI app to change the boxes it can reach.</p>
 <dl>
 <dt>App name</dt><dd>${escapeHtml({ text: clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
@@ -100,10 +100,12 @@ function approvalPage({ approval, identity }: { approval: ApprovalRecord; identi
   });
 }
 
-async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<Response> {
+async function respondWithPage({ request, env, helpers, approval }: ApprovalContext): Promise<Response> {
+  const owner = await findOwner({ directory: directoryOf({ env }), ownerId: approval.ownerId });
+  const locale = owner === null ? requestLocaleOf({ request }) : owner.userLocale.locale;
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
-  if (identity === null) return invalidApprovalPage();
-  return approvalPage({ approval, identity });
+  if (identity === null) return invalidApprovalPage({ locale });
+  return approvalPage({ approval, identity, locale });
 }
 
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
@@ -215,7 +217,7 @@ export async function handleConnectionApproval({
   }
   const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: nowInstant() });
   const isPage = request.method === HttpMethod.Get;
-  if (approval === null && isPage) return invalidApprovalPage();
+  if (approval === null && isPage) return invalidApprovalPage({ locale: requestLocaleOf({ request }) });
   if (approval === null) return invalidApprovalJson();
   return respondToStep({ context: { request, env, helpers, approval, clock }, step: step as ApprovalStep | undefined });
 }

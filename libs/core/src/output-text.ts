@@ -7,6 +7,10 @@ export enum OutputTextKey {
   ClientIdLabel = 'clientIdLabel',
   ResourceLabel = 'resourceLabel',
   ReturnsTo = 'returnsTo',
+  InviteTitle = 'inviteTitle',
+  InvalidInviteTitle = 'invalidInviteTitle',
+  ApproveTitle = 'approveTitle',
+  InvalidApprovalTitle = 'invalidApprovalTitle',
 }
 
 export enum OutputFallbackReason {
@@ -24,6 +28,10 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.ClientIdLabel]: 'Client ID',
   [OutputTextKey.ResourceLabel]: 'Resource',
   [OutputTextKey.ReturnsTo]: 'Returns to',
+  [OutputTextKey.InviteTitle]: 'Create your passkey',
+  [OutputTextKey.InvalidInviteTitle]: 'Invite not valid',
+  [OutputTextKey.ApproveTitle]: 'Approve box access',
+  [OutputTextKey.InvalidApprovalTitle]: 'Approval not valid',
 };
 
 const TEXTS_BY_LOCALE: Record<string, OutputTexts | undefined> = { [DEFAULT_LOCALE]: ENGLISH_TEXTS };

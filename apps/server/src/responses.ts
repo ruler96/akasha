@@ -1,3 +1,4 @@
+import type { OutputText } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { NONCE_BYTES } from './constants';
 import { ContentType, HttpHeader, HttpStatus } from './enums';
@@ -37,21 +38,20 @@ export function pageResponse({
   body,
   script,
   status,
-  language,
 }: {
-  title: string;
+  title: OutputText;
   body: string;
   script: string;
   status: HttpStatus;
-  language: string;
 }): Response {
   const nonce = isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)));
+  const fallbackAttribute = title.reason === null ? '' : ` data-text-fallback="${title.reason}"`;
   const html = `<!doctype html>
-<html lang="${escapeHtml({ text: language })}">
+<html lang="${escapeHtml({ text: title.usedLocale })}"${fallbackAttribute}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml({ text: title })}</title>
+<title>${escapeHtml({ text: title.text })}</title>
 <style nonce="${nonce}">${PAGE_STYLE}</style>
 </head>
 <body>

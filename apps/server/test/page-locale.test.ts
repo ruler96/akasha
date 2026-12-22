@@ -1,0 +1,48 @@
+import { env, SELF } from 'cloudflare:test';
+import { AgentRole, Tool } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { setOwnerLocale } from '../src/directory';
+import { approvalRoute } from './approval-client';
+import { callTool, fetchFromNewAddress, obtainToken, toolContent, ORIGIN_ADDRESS } from './client';
+import { inviteUrl, seedOpenInvite } from './invite-client';
+import { primaryOwner } from './owners';
+
+const PORTUGUESE_ACCEPT_LANGUAGE = 'pt-BR,pt;q=0.9';
+const FALLBACK_ATTRIBUTE = 'data-text-fallback="no-text-for-locale"';
+const ENGLISH_LANG = '<html lang="en-US"';
+
+describe('the invite page language', () => {
+  it('reads the browser language, declares en-US and records the no-text fallback for Portuguese', async () => {
+    const { token } = await seedOpenInvite({ ownerId: null });
+    const response = await SELF.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE } });
+    const page = await response.text();
+    expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);
+    expect(page).toContain('<title>Create your passkey</title>');
+  });
+});
+
+describe('the approval page language', () => {
+  it('uses the owner stored locale: a Portuguese owner gets the no-text fallback', async () => {
+    await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'pt-BR', timeZone: 'America/Sao_Paulo' });
+    const id = await pendingApprovalId();
+    const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
+    expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);
+  });
+
+  it('uses the owner stored locale: an en-US owner gets no fallback', async () => {
+    await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'en-US', timeZone: 'UTC' });
+    const id = await pendingApprovalId();
+    const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
+    expect(page).toContain(`${ENGLISH_LANG}>`);
+    expect(page).not.toContain('data-text-fallback');
+  });
+});
+
+async function pendingApprovalId(): Promise<string> {
+  const { access_token: token } = await obtainToken({ owner: primaryOwner(), role: AgentRole.Owner });
+  const { approval_url: approvalUrl } = toolContent(await callTool({ token, name: Tool.SetConnectionBoxes, args: { mode: 'all' } })) as {
+    approval_url: string;
+  };
+  expect(approvalUrl.startsWith(ORIGIN_ADDRESS)).toBe(true);
+  return approvalUrl.slice(approvalUrl.lastIndexOf('/') + 1);
+}

@@ -14,21 +14,23 @@ Every page and error string is English literal text. The sign-in page has no dec
 
 - A catalogue of output texts keyed by `OutputTextKey`, with an English entry for every key.
 - `outputTextOf({ key, locale })` returns the text, the locale it used, and `reason: no-text-for-locale` when the requested locale has no catalogue.
-- The sign-in page reads the browser's `Accept-Language` header. Without a valid value it uses `en-US`, which is the fallback.
-- The sign-in page declares its language in `<html lang>`.
+- The sign-in and invite pages read the browser's `Accept-Language` header. Without a valid value they use `en-US`, which is the fallback.
+- The approval page uses the owner's stored locale (L3). Without a stored owner it uses the header.
+- Every page declares its language in `<html lang>`, and a page with no text for its locale records `data-text-fallback="no-text-for-locale"`.
 
 ## Non-goals
 
 - Portuguese copy. The catalogue has no pt-BR entries yet; they come in part 2, once the wording is approved.
-- The invite, approval and other English-only pages. They pass `DEFAULT_LOCALE` explicitly and follow later.
-- Recording the reason in a database row. Part 1 returns it from `outputTextOf`; no caller stores it yet.
+- The error and refusal texts outside the page titles (for example the invalid-invite and invalid-approval bodies, and the approval body). Their titles follow the locale; their bodies follow in part 2.
+- A database row for the fallback. The reason is recorded on the page itself, as `data-text-fallback`, where the page's language is declared.
 
 ## Design
 
 - `libs/core/src/output-text.ts`: `OutputTextKey`, `OutputFallbackReason`, `outputTextOf`.
 - `libs/core/src/locale.ts`: `localeOfAcceptLanguage({ acceptLanguage })` takes the first range of the header and parses it with `parseBrowserLocale`.
 - `apps/server/src/authorization.ts`: the sign-in page uses the catalogue and the header locale.
-- `apps/server/src/responses.ts`: `pageResponse` takes a required `language`.
+- `apps/server/src/responses.ts`: `pageResponse` takes the `OutputText` of its title, so the language and the fallback reason travel with the page.
+- `apps/server/src/request-locale.ts`: `requestLocaleOf` reads the header.
 
 ## Failure handling
 
