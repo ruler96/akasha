@@ -254,7 +254,7 @@ commit_change .agents/hooks/guard-new.sh
 STUB_FAIL='test:hooks' STUB_FAIL_STATUS=144
 run_verify
 expect_equal "a hooks step that exits 144 fails the run" "$status" 1
-expect_equal "a hooks step that exits 144 is named on the final line with its signal" "$(tail -n 1 <<< "$output")" "verify: hooks failed: killed by SIGURG (144)"
+expect_equal "a hooks step that exits 144 is named on the final line with its signal" "$(tail -n 1 <<< "$output")" "verify: hooks failed: killed by SIG$(kill -l 16) (144)"
 
 new_repository
 commit_change README.md
