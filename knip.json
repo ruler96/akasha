@@ -1,5 +1,5 @@
 {
-  "ignore": [".agents/**", "apps/chrome-extension/**", "scripts/fixtures/**"],
+  "ignore": [".agents/**", "scripts/fixtures/**"],
   "ignoreBinaries": ["say", "ffmpeg", "wrangler", "akasha"],
   "ignoreIssues": {
     "tools/architecture/src/rules.ts": ["exports", "types"]
