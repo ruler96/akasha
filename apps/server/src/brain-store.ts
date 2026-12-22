@@ -10,7 +10,12 @@ import {
   type BoxRecord,
   type Verifier,
   type MediaTextExtractor,
+  type AuditLog,
+  type RoleReadModel,
+  type HandoffRepository,
+  type HarnessReadModel,
   type IntakeDuplicates,
+  type UnitOfWork,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
@@ -36,6 +41,7 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
+import { openRouterBaseUrlOf } from './config';
 import { OPENROUTER_EDGE_MODEL, openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
@@ -187,7 +193,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected edgeExtractor(): EdgeExtractor | null {
     const apiKey = this.env.OPENROUTER_API_KEY;
     if (apiKey === undefined) return null;
-    return openRouterEdgeExtractorOf({ apiKey });
+    return openRouterEdgeExtractorOf({ apiKey, baseUrl: openRouterBaseUrlOf({ env: this.env }) });
   }
 
   async runEdgeExtractionSlice(): Promise<string | null> {
@@ -230,6 +236,16 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract ownerSpendLedger(): SpendLedger;
 
   protected abstract intakeDuplicates(): IntakeDuplicates;
+
+  protected abstract handoffRepository(): HandoffRepository;
+
+  protected abstract harnessReadModel(): HarnessReadModel;
+
+  protected abstract auditLog(): AuditLog;
+
+  protected abstract unitOfWork(): UnitOfWork;
+
+  protected abstract roleReadModel(): RoleReadModel;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
@@ -300,6 +316,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             embedder: this.sourceEmbedder(),
             embeddingSpend: this.embeddingSpend(),
             intakeDuplicates: this.intakeDuplicates(),
+            handoffRepository: this.handoffRepository(),
+            harnessReadModel: this.harnessReadModel(),
+            auditLog: this.auditLog(),
+            unitOfWork: this.unitOfWork(),
+            roleReadModel: this.roleReadModel(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

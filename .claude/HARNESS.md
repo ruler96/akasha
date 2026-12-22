@@ -85,7 +85,7 @@ Both plans are reviewed by a sub-agent before building (`reviewer` role, lens: "
 
 `/open-pr` runs the gates in order and stops at the first failure: `/verify`; test plan ticked with evidence (skipped in the docs lane); reviewer `YES`; security `CLEAR` or `NOT APPLICABLE`; the data flow section; learnings and `docs-sweep` with `pnpm docs:check` green; ADRs recorded; merge sensitivity. Then a Conventional Commit, push and `gh pr create` with `.github/pull_request_template.md`.
 
-**The hosted `verify` run is the merge gate.** `verify.yml` runs on every pull request to `main`, filtered by path, and its `ci-ok` check passes when every job succeeded or was skipped. Before the merge, merge `origin/main` into the branch (never rebase), wait for `ci-ok` on the head, and merge on green; a red run goes back to Build.
+**The hosted `verify` run is the merge gate.** `verify.yml` runs on every pull request to `main`, filtered by path, and its `ci-ok` check passes when every job succeeded or was skipped. Before the merge, merge `origin/main` into the branch (never rebase), wait for `ci-ok` on the head, and merge on green; a red run goes back to Build. If `gh pr checks` reports no checks, read `gh pr view <n> --json mergeable,mergeStateStatus` first: a pull request with merge conflicts gets no `pull_request` run, so merge `origin/main`, resolve, and push.
 
 **Status.** `spec.md` carries one status line and `docs/features/README.md` one row per folder with the same status: `Draft` when the `feature` skill scaffolds it, `Approved` when the owner approves the spec, `Building` at the first commit, `In review` when `/open-pr` opens the PR, `Shipped <date>` written on the branch right before the merge, never in a follow-up PR.
 
