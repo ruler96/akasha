@@ -294,13 +294,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/media-preparation-adapter.test.ts",
-    "rule": "processor",
-    "detail": "../src/media-preparation-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/media-preparation.test.ts",
     "rule": "processor",
     "detail": "../src/media-preparation-adapter",
@@ -332,13 +325,6 @@
     "file": "apps/server/test/owner-tools.test.ts",
     "rule": "processor",
     "detail": "../src/oauth-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/pause-adapter.test.ts",
-    "rule": "processor",
-    "detail": "../src/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
@@ -610,13 +596,6 @@
   },
   {
     "file": "libs/edge-extractor-openrouter/src/index.ts",
-    "rule": "processor",
-    "detail": "./openrouter-edge-extractor-adapter",
-    "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor-adapter.test.ts",
     "rule": "processor",
     "detail": "./openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
