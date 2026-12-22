@@ -10,6 +10,7 @@ import { createFakeVerifyServer } from '../src/fake-verify-server';
 import type { ExportedRecord } from '../src/records';
 import type { Fetcher } from '../src/protocol-client';
 import { createHash } from 'node:crypto';
+import { processEnvironment } from '../src/node-adapters';
 
 const MEDIA_PATH_SEGMENT = '/media/';
 const MCP_PATH = '/mcp';
@@ -18,7 +19,7 @@ const VERIFY_PAGE_COUNT = 200;
 const HOST_NAME = 'akasha-fake';
 
 function requiredVariable({ name }: { name: string }): string {
-  const value = process.env[name];
+  const value = processEnvironment()[name];
   if (value === undefined) throw new Error(`${name} is not set`);
   return value;
 }

@@ -1,5 +1,7 @@
+import { systemClock } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from './auth-constants';
 import { CLOCK_DIGITS, MINUTES_PER_HOUR, PROGRESS_INTERVAL_MILLISECONDS, PROGRESS_START_PHASE, SECONDS_PER_MINUTE } from './constants';
+import { repeatEvery } from './node-adapters';
 
 export enum ProgressUnit {
   Records = 'records',
@@ -58,9 +60,12 @@ export async function withProgress<Result>({
 }): Promise<Result> {
   const startedAt = now();
   const holder = { state: START_STATE };
-  const timer = setInterval(() => {
-    write(`${progressLineOf({ label, state: holder.state, elapsedMilliseconds: now() - startedAt })}\n`);
-  }, intervalMilliseconds);
+  const timer = repeatEvery({
+    milliseconds: intervalMilliseconds,
+    run: () => {
+      write(`${progressLineOf({ label, state: holder.state, elapsedMilliseconds: now() - startedAt })}\n`);
+    },
+  });
   try {
     return await run({
       update: (state) => {
@@ -68,7 +73,7 @@ export async function withProgress<Result>({
       },
     });
   } finally {
-    clearInterval(timer);
+    timer.cancel();
   }
 }
 
@@ -82,7 +87,7 @@ export function runWithProgress<Result>({
   return withProgress({
     label,
     write: (text) => process.stderr.write(text),
-    now: () => Date.now(),
+    now: systemClock.now,
     intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
     run,
   });

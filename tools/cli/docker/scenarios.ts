@@ -12,9 +12,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity } from '@akasha/core';
+import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity, systemClock } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
+import { processEnvironment, repeatEvery } from '../src/node-adapters';
 import { MEDIA_DIRECTORY, NO_REASON_LABEL, SEND_BATCHES_PHASE } from '../src/constants';
 
 type Outcome = { status: number; stdout: string; stderr: string };
@@ -46,7 +47,7 @@ const serverUrl = requiredVariable('AKASHA_MATRIX_SERVER');
 const toolState = requiredVariable('AKASHA_MATRIX_TOOLS') === ToolState.Present ? ToolState.Present : ToolState.Absent;
 
 function requiredVariable(name: string): string {
-  const value = process.env[name];
+  const value = processEnvironment()[name];
   if (value === undefined || value.length === 0) throw new Error(`${name} is not set`);
   return value;
 }
@@ -54,7 +55,7 @@ function requiredVariable(name: string): string {
 function cleanEnvironment(): NodeJS.ProcessEnv {
   const environment: NodeJS.ProcessEnv = {};
   CLEAN_ENVIRONMENT_KEYS.forEach((key) => {
-    environment[key] = process.env[key];
+    environment[key] = processEnvironment()[key];
   });
   return environment;
 }
@@ -243,7 +244,7 @@ function cliScenarios(): Scenario[] {
       name: 'whoami-without-credentials-says-how-to-sign-in',
       group: ScenarioGroup.Cli,
       run: async () => {
-        const outcome = akasha({ args: ['whoami'], environment: { PATH: process.env.PATH } });
+        const outcome = akasha({ args: ['whoami'], environment: { PATH: processEnvironment().PATH } });
         return verdict({
           condition: outcome.status !== 0 && outcome.stderr.includes('Not signed in'),
           detail: 'whoami without token',
@@ -651,9 +652,9 @@ function hintScenario({ name, path, mime, hint }: { name: string; path: string; 
       const directory = workDirectory(name);
       writeFixtureFiles({ directory });
       const planPath = mediaPlanOf({ directory, path, mime, reference: name });
-      const startedAt = Date.now();
+      const startedAt = systemClock.now();
       const outcome = akasha({ args: ['import', '--plan', planPath] });
-      const elapsedMilliseconds = Date.now() - startedAt;
+      const elapsedMilliseconds = systemClock.now() - startedAt;
       return verdict({
         condition:
           toolState === ToolState.Absent &&
@@ -855,9 +856,12 @@ function runInterrupted({ args, isReached }: { args: string[]; isReached: (outpu
   return new Promise((resolve, reject) => {
     const child = spawn('akasha', args, { env: baseEnvironment() });
     let collected = '';
-    const watch = setInterval(() => {
-      if (isReached(collected)) child.kill('SIGKILL');
-    }, INTERRUPT_POLL_MILLISECONDS);
+    const watch = repeatEvery({
+      milliseconds: INTERRUPT_POLL_MILLISECONDS,
+      run: () => {
+        if (isReached(collected)) child.kill('SIGKILL');
+      },
+    });
     child.stdout.on('data', (chunk: Buffer) => {
       collected += chunk.toString('utf8');
     });
@@ -866,7 +870,7 @@ function runInterrupted({ args, isReached }: { args: string[]; isReached: (outpu
     });
     child.on('error', reject);
     child.on('close', (_status, signal) => {
-      clearInterval(watch);
+      watch.cancel();
       resolve(signal);
     });
   });
