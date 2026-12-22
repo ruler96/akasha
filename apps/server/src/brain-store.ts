@@ -11,6 +11,7 @@ import {
   type Verifier,
   type MediaTextExtractor,
   type AuditLog,
+  type EdgeJobRepository,
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
@@ -200,7 +201,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (extractor === null) return null;
     const database = createDurableDatabase({ storage: this.ctx.storage });
     return runEdgeSlice({
-      database,
+      edgeJobs: this.edgeJobRepository(),
       extractor,
       sources: edgeSourceReaderOf({ database }),
       writer: edgeWriterOf({ database, embedder: this.sourceEmbedder(), clock: systemClock, originModel: OPENROUTER_EDGE_MODEL }),
@@ -237,6 +238,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract intakeDuplicates(): IntakeDuplicates;
 
   protected abstract handoffRepository(): HandoffRepository;
+
+  protected abstract edgeJobRepository(): EdgeJobRepository;
 
   protected abstract harnessReadModel(): HarnessReadModel;
 
@@ -314,6 +317,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             embeddingSpend: this.embeddingSpend(),
             intakeDuplicates: this.intakeDuplicates(),
             handoffRepository: this.handoffRepository(),
+            edgeJobs: this.edgeJobRepository(),
             harnessReadModel: this.harnessReadModel(),
             auditLog: this.auditLog(),
             unitOfWork: this.unitOfWork(),

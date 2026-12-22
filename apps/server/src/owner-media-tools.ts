@@ -378,7 +378,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
       if (notImportedCounted === null) throw new Error(MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE);
       const edgeExtraction = await edgeExtractionStatusOf({
-        database,
+        edgeJobs: context.edgeJobs,
         isConfigured: context.isEdgeExtractorConfigured,
         clock: context.clock,
         spendLedger: context.spendLedger,
@@ -443,7 +443,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant(), limit });
+      const backlog = await enqueueEdgeBacklogOf({ database, edgeJobs: context.edgeJobs, at: nowInstant(), limit });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },

@@ -74,6 +74,7 @@ export * from './sensitivity-rules';
 export { SCHEMA_MIGRATIONS } from './schema-migrations';
 export { EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 export * from './edge-job';
+export * from './edge-job-repository';
 export * from './edge-extraction';
 export * from './edge-extraction-run';
 export * from './edge-extractor-port';

@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest';
+import { EdgeJobState } from '../../src/edge-job';
+import type { DueEdgeJob, EdgeJobRepository, NewEdgeJob } from '../../src/edge-job-repository';
+
+export type EdgeJobRepositoryFixture = {
+  repository: EdgeJobRepository;
+  seedSource: ({ sourceId }: { sourceId: string }) => Promise<void>;
+};
+
+const PROMPT_VERSION = 'contract-prompt';
+const MODEL = 'contract-model';
+const AT = '2026-12-20T10:00:00.000Z';
+const LATER = '2026-12-20T11:00:00.000Z';
+const FIRST_SOURCE = 'source-first';
+const SECOND_SOURCE = 'source-second';
+const NO_JOB_MESSAGE = 'Expected a due edge job';
+
+function jobOf({
+  sourceId,
+  contentSha256 = 'a'.repeat(64),
+  promptVersion = PROMPT_VERSION,
+  model = MODEL,
+}: Partial<NewEdgeJob> & { sourceId: string }): NewEdgeJob {
+  return { sourceId, contentSha256, promptVersion, model, at: AT };
+}
+
+function onlyJobOf(jobs: DueEdgeJob[]): DueEdgeJob {
+  const [job] = jobs;
+  if (job === undefined) throw new Error(NO_JOB_MESSAGE);
+  return job;
+}
+
+async function seededFixture(createFixture: () => Promise<EdgeJobRepositoryFixture>): Promise<EdgeJobRepositoryFixture> {
+  const fixture = await createFixture();
+  await fixture.seedSource({ sourceId: FIRST_SOURCE });
+  await fixture.seedSource({ sourceId: SECOND_SOURCE });
+  return fixture;
+}
+
+export function runEdgeJobRepositoryContract({ createFixture }: { createFixture: () => Promise<EdgeJobRepositoryFixture> }): void {
+  it('stores the jobs and lists the queued sources of the same prompt version and model only', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE, promptVersion: 'other' })] });
+    expect(await repository.queuedSourceIds({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([FIRST_SOURCE]);
+  });
+
+  it('enqueues one job per source, content, prompt version and model, however often it is asked', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
+  });
+
+  it('hands out pending jobs oldest first, up to the limit, and skips the ones already claimed', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const dueJobs = await repository.dueJobs({ limit: 2 });
+    expect(dueJobs.map(({ sourceId }) => sourceId)).toEqual([FIRST_SOURCE, SECOND_SOURCE]);
+    await repository.claim({ id: onlyJobOf(dueJobs).id, at: AT });
+    expect((await repository.dueJobs({ limit: 2 })).map(({ sourceId }) => sourceId)).toEqual([SECOND_SOURCE]);
+  });
+
+  it('defers a job back to pending with its attempts and error, and finishes it with the cost', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: job.id, at: AT });
+    await repository.defer({ id: job.id, attempts: 1, lastError: 'busy', at: LATER });
+    expect(await repository.dueJobs({ limit: 1 })).toEqual([{ id: job.id, sourceId: FIRST_SOURCE, attempts: 1 }]);
+    await repository.claim({ id: job.id, at: LATER });
+    await repository.finish({ id: job.id, state: EdgeJobState.Done, attempts: 1, lastError: null, costUsd: 0.25, at: LATER });
+    expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
+  });
+
+  it('returns running jobs older than the stale mark to pending', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: job.id, at: AT });
+    await repository.resetStaleRunning({ staleBefore: LATER, at: LATER });
+    expect(await repository.dueJobs({ limit: 1 })).toEqual([{ id: job.id, sourceId: FIRST_SOURCE, attempts: 0 }]);
+  });
+
+  it('lists the failed jobs with their last error', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
+    const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: job.id, at: AT });
+    await repository.finish({ id: job.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'provider refused', costUsd: 0, at: LATER });
+    expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: FIRST_SOURCE, lastError: 'provider refused' }]);
+  });
+}

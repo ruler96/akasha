@@ -5,6 +5,7 @@ import type {
   Embedder,
   GrantScope,
   AuditLog,
+  EdgeJobRepository,
   HandoffRepository,
   HarnessReadModel,
   IntakeDuplicates,
@@ -34,6 +35,7 @@ export type RoleContext = {
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
   handoffRepository: HandoffRepository;
+  edgeJobs: EdgeJobRepository;
   harnessReadModel: HarnessReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
