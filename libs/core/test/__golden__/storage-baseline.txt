@@ -1,0 +1,131 @@
+run #1
+{
+  "sql": "INSERT INTO boxes (slug, name, description, domain, sensitivity, restricted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "params": [
+    "career",
+    "Career",
+    null,
+    "work",
+    "personal",
+    0,
+    "2026-01-01T00:00:00.000Z"
+  ]
+}
+---
+all #1
+{
+  "sql": "SELECT b.id AS id, b.slug AS slug, b.name AS name, b.description AS description, b.domain AS domain,\n  b.sensitivity AS sensitivity, b.restricted AS restricted, b.archived_at AS archivedAt FROM boxes b WHERE b.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND b.sensitivity IN (?, ?, ?, ?) ORDER BY b.id",
+  "params": [
+    "mind",
+    "relationships",
+    "work",
+    "money",
+    "health",
+    "legal",
+    "ideas",
+    "home",
+    "public",
+    "personal",
+    "intimate",
+    "secret"
+  ]
+}
+plan: SCAN b
+---
+first #1
+{
+  "sql": "SELECT b.id AS id, b.slug AS slug, b.name AS name, b.description AS description, b.domain AS domain,\n  b.sensitivity AS sensitivity, b.restricted AS restricted, b.archived_at AS archivedAt FROM boxes b WHERE b.slug = ? AND b.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND b.sensitivity IN (?, ?, ?, ?)",
+  "params": [
+    "career",
+    "mind",
+    "relationships",
+    "work",
+    "money",
+    "health",
+    "legal",
+    "ideas",
+    "home",
+    "public",
+    "personal",
+    "intimate",
+    "secret"
+  ]
+}
+plan: SEARCH b USING INDEX sqlite_autoindex_boxes_1 (slug=?)
+---
+all #1
+{
+  "sql": "SELECT f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,\n  f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity FROM facts f\n      WHERE f.subject_entity_id = ? AND f.status <> ? AND f.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND f.sensitivity IN (?, ?, ?, ?)\n      AND f.box_id IN (SELECT visible_box.id FROM boxes visible_box WHERE visible_box.domain IN (?, ?, ?, ?, ?, ?, ?, ?) AND visible_box.sensitivity IN (?, ?, ?, ?))\n      ORDER BY f.valid_from, f.id LIMIT ?",
+  "params": [
+    1,
+    "rejected",
+    "mind",
+    "relationships",
+    "work",
+    "money",
+    "health",
+    "legal",
+    "ideas",
+    "home",
+    "public",
+    "personal",
+    "intimate",
+    "secret",
+    "mind",
+    "relationships",
+    "work",
+    "money",
+    "health",
+    "legal",
+    "ideas",
+    "home",
+    "public",
+    "personal",
+    "intimate",
+    "secret",
+    50
+  ]
+}
+plan: SEARCH f USING INDEX facts_by_time (subject_entity_id=?) | LIST SUBQUERY 1 | SCAN visible_box USING COVERING INDEX sqlite_autoindex_boxes_2 | CREATE BLOOM FILTER
+---
+all #1
+{
+  "sql": "SELECT t.rowid AS position, t.id AS id, t.slug AS slug, t.name AS name, t.description AS description, t.domain AS domain, t.sensitivity AS sensitivity,\n      t.restricted AS restricted, t.created_at AS createdAt, t.archived_at AS archivedAt FROM boxes t WHERE t.rowid > ? AND t.rowid <= ? ORDER BY t.rowid LIMIT ?",
+  "params": [
+    0,
+    1000,
+    50
+  ]
+}
+plan: SEARCH t USING INTEGER PRIMARY KEY (rowid>? AND rowid<?)
+---
+all #1
+{
+  "sql": "SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.attempts AS attempts\n      FROM media_jobs j JOIN media m ON m.sha256 = j.sha256\n      WHERE j.status = ? AND j.next_attempt_at <= ? ORDER BY j.next_attempt_at LIMIT ?",
+  "params": [
+    "pending",
+    "2026-01-01T00:00:00.000Z",
+    50
+  ]
+}
+plan: SEARCH j USING INDEX media_jobs_by_status (status=? AND next_attempt_at<?) | SEARCH m USING INDEX sqlite_autoindex_media_1 (sha256=?)
+---
+run #1
+{
+  "sql": "INSERT INTO spend_ledger (provider, day, cost_usd) VALUES (?, ?, ?)\nON CONFLICT (provider, day) DO UPDATE SET cost_usd = cost_usd + excluded.cost_usd",
+  "params": [
+    "Jev",
+    "2026-01-01",
+    0.5
+  ]
+}
+---
+first #1
+{
+  "sql": "SELECT cost_usd AS total FROM spend_ledger WHERE provider = ? AND day = ?",
+  "params": [
+    "Jev",
+    "2026-01-01"
+  ]
+}
+plan: SEARCH spend_ledger USING INDEX sqlite_autoindex_spend_ledger_1 (provider=? AND day=?)
