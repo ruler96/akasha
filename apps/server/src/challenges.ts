@@ -1,10 +1,8 @@
 import type { Clock } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
-import { d1SqlDatabaseOf } from './d1-sql-database';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
 import { ChallengeKind } from './enums';
-import { directoryOf } from './config';
 
 const challengeRowSchema = z.object({
   kind: z.enum(ChallengeKind),
@@ -17,45 +15,45 @@ const clientDataSchema = z.object({ challenge: z.string().min(1) });
 
 export type ChallengeRecord = { kind: ChallengeKind; binding: string; ownerId: string | null; displayName: string | null };
 
+export type ChallengeInsert = { challenge: string; details: ChallengeRecord; now: string; expiresAt: string };
+
+export type ChallengeConsume = { challenge: string; now: string };
+
+export type ChallengeStore = {
+  insert(input: ChallengeInsert): Promise<void>;
+  consume(input: ChallengeConsume): Promise<unknown>;
+};
+
 export async function saveChallenge({
-  env,
+  store,
   challenge,
   details,
   clock,
 }: {
-  env: Cloudflare.Env;
+  store: ChallengeStore;
   challenge: string;
   details: ChallengeRecord;
   clock: Clock;
 }): Promise<void> {
   const expiresAt = new Date(clock.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
-  await d1SqlDatabaseOf({ directory: directoryOf({ env }) }).transaction([
-    { sql: 'DELETE FROM challenges WHERE expires_at <= ?', params: [new Date(clock.now()).toISOString()] },
-    {
-      sql: 'INSERT INTO challenges (challenge, kind, binding, owner_id, display_name, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-      params: [challenge, details.kind, details.binding, details.ownerId, details.displayName, expiresAt],
-    },
-  ]);
+  await store.insert({ challenge, details, now: new Date(clock.now()).toISOString(), expiresAt });
 }
 
 // NB ADR 0007: a challenge is single use; the delete that reads it is atomic, so two concurrent presentations cannot both succeed.
 export async function consumeChallenge({
-  env,
+  store,
   challenge,
   kind,
   binding,
   clock,
 }: {
-  env: Cloudflare.Env;
+  store: ChallengeStore;
   challenge: string;
   kind: ChallengeKind;
   binding: string;
   clock: Clock;
 }): Promise<ChallengeRecord | null> {
-  const row = await d1SqlDatabaseOf({ directory: directoryOf({ env }) }).first<unknown>({
-    sql: 'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',
-    params: [challenge, new Date(clock.now()).toISOString()],
-  });
+  const row = await store.consume({ challenge, now: new Date(clock.now()).toISOString() });
   if (row === null) return null;
   const parsed = challengeRowSchema.safeParse(row);
   if (!parsed.success) return null;
