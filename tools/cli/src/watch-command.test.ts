@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WatchAction, parseWatchCommandLine, WATCH_USAGE } from './watch-command';
+import { WATCH_USAGE } from './constants';
+import { WatchAction, parseWatchCommandLine } from './watch-command';
 
 describe('parseWatchCommandLine', () => {
   it('reads add with the folder and the box it goes to', () => {

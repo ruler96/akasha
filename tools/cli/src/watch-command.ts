@@ -1,14 +1,12 @@
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
-import { Command } from './constants';
+import { Command, WATCH_USAGE } from './constants';
 
 export enum WatchAction {
   Add = 'add',
   Run = 'run',
   Status = 'status',
 }
-
-export const WATCH_USAGE = 'usage: akasha watch add <folder> --box <slug> | akasha watch run | akasha watch status';
 
 export type WatchArguments = { action: WatchAction; folder?: string; box?: string };
 

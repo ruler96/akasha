@@ -65,6 +65,7 @@ export const IMPORT_USAGE =
 export const RETRY_FAILED_FLAG = '--retry-failed';
 export const EXTRACTION_USAGE = `usage: akasha extraction [${RETRY_FAILED_FLAG}]`;
 export const MOVE_USAGE = 'usage: akasha move --to <box> (--source-id <id> | --reference <external reference>)...';
+export const WATCH_USAGE = 'usage: akasha watch add <folder> --box <slug> | akasha watch run | akasha watch status';
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
 export const LOGIN_USAGE = 'usage: akasha login [--url <address>]';
 export const LOGOUT_USAGE = 'usage: akasha logout';
