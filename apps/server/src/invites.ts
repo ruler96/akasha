@@ -29,7 +29,6 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
-const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who invited you for a new one.';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
@@ -46,9 +45,10 @@ async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token:
 
 function invalidInvitePage({ locale }: { locale: string }): Response {
   const title = outputTextOf({ key: OutputTextKey.InvalidInviteTitle, locale });
+  const message = outputTextOf({ key: OutputTextKey.InvalidInviteBody, locale });
   return pageResponse({
     title,
-    body: `<h1>${title.text}</h1><p>${INVALID_INVITE_TEXT}</p>`,
+    body: `<h1>${title.text}</h1><p>${message.text}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
   });

@@ -11,6 +11,8 @@ export enum OutputTextKey {
   InvalidInviteTitle = 'invalidInviteTitle',
   ApproveTitle = 'approveTitle',
   InvalidApprovalTitle = 'invalidApprovalTitle',
+  InvalidInviteBody = 'invalidInviteBody',
+  InvalidApprovalBody = 'invalidApprovalBody',
 }
 
 export enum OutputFallbackReason {
@@ -32,6 +34,8 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.InvalidInviteTitle]: 'Invite not valid',
   [OutputTextKey.ApproveTitle]: 'Approve box access',
   [OutputTextKey.InvalidApprovalTitle]: 'Approval not valid',
+  [OutputTextKey.InvalidInviteBody]: 'This invite link is not valid. Ask the person who invited you for a new one.',
+  [OutputTextKey.InvalidApprovalBody]: 'This approval link is not valid. Ask your AI app for a new one.',
 };
 
 const PORTUGUESE_TEXTS: OutputTexts = {
@@ -40,11 +44,13 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.AppNameLabel]: 'Nome do app',
   [OutputTextKey.ClientIdLabel]: 'ID do cliente',
   [OutputTextKey.ResourceLabel]: 'Recurso',
-  [OutputTextKey.ReturnsTo]: 'Retorna para',
+  [OutputTextKey.ReturnsTo]: 'Volta para',
   [OutputTextKey.InviteTitle]: 'Crie sua chave de acesso',
   [OutputTextKey.InvalidInviteTitle]: 'Convite inválido',
   [OutputTextKey.ApproveTitle]: 'Aprovar acesso à caixa',
   [OutputTextKey.InvalidApprovalTitle]: 'Aprovação inválida',
+  [OutputTextKey.InvalidInviteBody]: 'Este link de convite não é válido. Peça para quem te convidou um novo.',
+  [OutputTextKey.InvalidApprovalBody]: 'Este link de aprovação não é válido. Peça um novo ao seu app de IA.',
 };
 
 const TEXTS_BY_LOCALE: Record<string, OutputTexts | undefined> = { [DEFAULT_LOCALE]: ENGLISH_TEXTS, [PORTUGUESE_LOCALE]: PORTUGUESE_TEXTS };

@@ -21,7 +21,7 @@ Every page and error string is English literal text. The sign-in page has no dec
 ## Non-goals
 
 - Portuguese copy for the catalogue keys in pt-BR (part 2). Other languages still fall back to English with `no-text-for-locale`.
-- The error and refusal texts outside the page titles (for example the invalid-invite and invalid-approval bodies, and the approval body). Their titles follow the locale; their bodies follow in part 2.
+- Plain-text and JSON refusals (too many requests, method not allowed, invalid request) and the approval page body stay English. The invalid-invite and invalid-approval pages translate their titles and bodies.
 - A database row for the fallback. The reason is recorded on the page itself, as `data-text-fallback`, where the page's language is declared.
 
 ## Design

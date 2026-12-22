@@ -33,7 +33,6 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
-const INVALID_APPROVAL_TEXT = 'This approval link is not valid. Ask your AI app for a new one.';
 const UNNAMED_APP_TEXT = 'Unnamed app';
 const ALL_BOXES_TEXT = 'Every non-restricted box this role allows';
 const OWNER_ALL_BOXES_TEXT =
@@ -48,9 +47,10 @@ function invalidApprovalJson(): Response {
 
 function invalidApprovalPage({ locale }: { locale: string }): Response {
   const title = outputTextOf({ key: OutputTextKey.InvalidApprovalTitle, locale });
+  const message = outputTextOf({ key: OutputTextKey.InvalidApprovalBody, locale });
   return pageResponse({
     title,
-    body: `<h1>${title.text}</h1><p>${INVALID_APPROVAL_TEXT}</p>`,
+    body: `<h1>${title.text}</h1><p>${message.text}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
   });

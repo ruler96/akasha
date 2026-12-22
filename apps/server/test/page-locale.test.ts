@@ -11,6 +11,7 @@ const PORTUGUESE_ACCEPT_LANGUAGE = 'pt-BR,pt;q=0.9';
 const FRENCH_ACCEPT_LANGUAGE = 'fr-FR,fr;q=0.9';
 const FALLBACK_ATTRIBUTE = 'data-text-fallback="no-text-for-locale"';
 const ENGLISH_LANG = '<html lang="en-US"';
+const UNKNOWN_APPROVAL_ID_LENGTH = 43;
 
 describe('the invite page language', () => {
   it('reads the browser language and serves the Portuguese text with no fallback', async () => {
@@ -27,6 +28,31 @@ describe('the invite page language', () => {
     const page = await response.text();
     expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);
     expect(page).toContain('<title>Create your passkey</title>');
+  });
+});
+
+describe('the invalid invite page language', () => {
+  it('serves the Portuguese title and body for an unknown invite', async () => {
+    const response = await SELF.fetch(inviteUrl({ token: 'unknown-invite-token', step: '' }), {
+      headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE },
+    });
+    const page = await response.text();
+    expect(response.status).toBe(404);
+    expect(page).toContain('<title>Convite inválido</title>');
+    expect(page).toContain('Este link de convite não é válido.');
+  });
+});
+
+describe('the invalid approval page language', () => {
+  it('serves the Portuguese title and body for an unknown approval', async () => {
+    const response = await fetchFromNewAddress({
+      url: approvalRoute({ id: 'a'.repeat(UNKNOWN_APPROVAL_ID_LENGTH), step: '' }),
+      init: { headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE } },
+    });
+    const page = await response.text();
+    expect(response.status).toBe(404);
+    expect(page).toContain('<title>Aprovação inválida</title>');
+    expect(page).toContain('Este link de aprovação não é válido.');
   });
 });
 
