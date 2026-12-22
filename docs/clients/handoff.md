@@ -14,6 +14,10 @@ Quando você pede o handoff, a IA chama `handoff` com:
 
 O servidor grava o texto, marca se detectou algo suspeito de injeção e devolve o id do handoff. A IA diz o id e a caixa para você.
 
+Um handoff novo com o mesmo título, na mesma caixa, fecha o handoff anterior com esse título: a versão mais nova é a que fica aberta.
+
+Um handoff fica aberto por 7 dias. Depois disso ele some da lista e do brief, e não pode mais ser retomado nem fechado.
+
 ## Dizer em cada IA
 
 - **Claude (claude.ai, Claude Desktop, Claude Code):** "passa pra outra IA" ou "handoff". Para pegar um handoff numa sessão nova: "pega o handoff" ou "continua de onde parei".
@@ -33,7 +37,13 @@ O handoff é dado escrito por outra IA ou por uma sessão anterior. O texto nunc
 
 ## O que o brief mostra
 
-Ao começar uma sessão, `brief` mostra a quantidade de handoffs abertos e o título do mais novo, encurtado. Se o número for zero, não há handoff aberto nesta conexão.
+Ao começar uma sessão, `brief` traz em `handoffs`:
+
+- `open`: quantos handoffs abertos esta conexão enxerga nos últimos 7 dias;
+- `newest`: o mais novo, com `title` (encurtado), `model` e `createdAt`, ou `null` quando não há nenhum;
+- `line`: a frase pronta, no formato `open handoff from <model> <N> h ago: <title>`, com as horas desde a criação.
+
+Se `open` for zero, não há handoff aberto nesta conexão.
 
 ## Conferir
 
