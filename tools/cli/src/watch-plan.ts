@@ -1,0 +1,23 @@
+import { basename } from 'node:path';
+import type { WatchedFile } from './watch-changes';
+
+export type WatchPlanLine = {
+  externalReference: string;
+  box: string;
+  title: string;
+  text: string;
+  mediaPaths: { path: string; mime: string }[];
+};
+
+export function watchPlanLinesOf({ box, files }: { box: string; files: WatchedFile[] }): WatchPlanLine[] {
+  return files.map((file) => {
+    const name = basename(file.path);
+    return {
+      externalReference: `watch:${file.sha256}`,
+      box,
+      title: name,
+      text: name,
+      mediaPaths: [{ path: file.path, mime: file.mime }],
+    };
+  });
+}
