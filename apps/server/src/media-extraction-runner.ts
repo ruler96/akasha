@@ -47,7 +47,6 @@ import {
   TransientVerificationError,
   UnsupportedMediaError,
   RejectedVerificationError,
-  VERIFIER_UNAVAILABLE_MESSAGE,
   extractWithTilesOf,
   type DueMediaJob,
   type ExtractedText,
@@ -59,6 +58,7 @@ import {
   type Random,
   type VerificationDecision,
 } from '@akasha/core';
+import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError } from './media-preparation-port';

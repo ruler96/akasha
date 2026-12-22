@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { JevLanguage } from '../src/jev-enums';
+import { VerificationLanguage } from '../src/verification-language';
 import { Sensitivity } from '../src/contract';
 import { EmbedOutcomeKind, type Embedder, type EmbedOutcome } from '../src/embedder';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from '../src/verifier-port';
@@ -11,31 +11,32 @@ import {
   nextUtcMidnightMilliseconds,
   paidCallRecorderOf,
   SpendCapReachedError,
-  SpendProvider,
   withEmbeddingSpendCap,
   withSpendCap,
 } from '../src/spend-ledger';
-import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, TOKENS_PER_MILLION } from '../src/constants';
+import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, TOKENS_PER_MILLION, EMBEDDING_SPEND_PROVIDER } from '../src/constants';
 
 const DAY = '2026-12-21';
 const NEXT_DAY = '2026-12-22';
 
+const VERIFIER_PROVIDER = 'verifier';
+
 describe('memorySpendLedger', () => {
   it('starts at zero for a provider and a day', async () => {
-    expect(await memorySpendLedger().spentOn({ provider: SpendProvider.Jev, day: DAY })).toBe(0);
+    expect(await memorySpendLedger().spentOn({ provider: VERIFIER_PROVIDER, day: DAY })).toBe(0);
   });
 
   it('adds up the cost recorded for one provider and one day', async () => {
     const ledger = memorySpendLedger();
-    await ledger.record({ provider: SpendProvider.Jev, day: DAY, costUsd: 1.5 });
-    await ledger.record({ provider: SpendProvider.Jev, day: DAY, costUsd: 2 });
-    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: DAY })).toBe(3.5);
+    await ledger.record({ provider: VERIFIER_PROVIDER, day: DAY, costUsd: 1.5 });
+    await ledger.record({ provider: VERIFIER_PROVIDER, day: DAY, costUsd: 2 });
+    expect(await ledger.spentOn({ provider: VERIFIER_PROVIDER, day: DAY })).toBe(3.5);
   });
 
   it('keeps each day apart', async () => {
     const ledger = memorySpendLedger();
-    await ledger.record({ provider: SpendProvider.Jev, day: DAY, costUsd: 1 });
-    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: NEXT_DAY })).toBe(0);
+    await ledger.record({ provider: VERIFIER_PROVIDER, day: DAY, costUsd: 1 });
+    expect(await ledger.spentOn({ provider: VERIFIER_PROVIDER, day: NEXT_DAY })).toBe(0);
   });
 });
 
@@ -69,9 +70,9 @@ describe('withSpendCap', () => {
   it('calls the verifier while the day is under the cap', async () => {
     const ledger = memorySpendLedger();
     const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
-    const verdict = await withSpendCap({ verifier, spend: { ledger, provider: SpendProvider.Jev, capUsd: CAP_USD, clock: CLOCK } }).verify({
+    const verdict = await withSpendCap({ verifier, spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).verify({
       text: 'text',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual(DECIDED);
     expect(calls).toHaveLength(1);
@@ -79,11 +80,11 @@ describe('withSpendCap', () => {
 
   it('returns BudgetExhausted without calling the verifier once the cap is reached', async () => {
     const ledger = memorySpendLedger();
-    await ledger.record({ provider: SpendProvider.Jev, day: dayOf({ milliseconds: CLOCK.now() }), costUsd: CAP_USD });
+    await ledger.record({ provider: VERIFIER_PROVIDER, day: dayOf({ milliseconds: CLOCK.now() }), costUsd: CAP_USD });
     const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
-    const verdict = await withSpendCap({ verifier, spend: { ledger, provider: SpendProvider.Jev, capUsd: CAP_USD, clock: CLOCK } }).verify({
+    const verdict = await withSpendCap({ verifier, spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).verify({
       text: 'text',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,
@@ -99,10 +100,10 @@ describe('paidCallRecorderOf', () => {
   it('records each paid call on the UTC day of the clock', async () => {
     const ledger = memorySpendLedger();
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
-    const record = paidCallRecorderOf({ ledger, provider: SpendProvider.Jev, clock });
+    const record = paidCallRecorderOf({ ledger, provider: VERIFIER_PROVIDER, clock });
     await record({ costUsd: 0.5 });
     await record({ costUsd: 0.25 });
-    expect(await ledger.spentOn({ provider: SpendProvider.Jev, day: '2026-12-21' })).toBe(0.75);
+    expect(await ledger.spentOn({ provider: VERIFIER_PROVIDER, day: '2026-12-21' })).toBe(0.75);
   });
 });
 
@@ -119,10 +120,10 @@ describe('withEmbeddingSpendCap', () => {
     const embedder: Embedder = { model: 'm', dimension: 1, embed: async () => ANSWER };
     const answer = await withEmbeddingSpendCap({
       embedder,
-      spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK },
+      spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK },
     }).embed({ texts: TEXTS });
     expect(answer).toEqual(ANSWER);
-    expect(await ledger.spentOn({ provider: SpendProvider.Embedding, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
+    expect(await ledger.spentOn({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
   });
 
   it('records the estimate of a call that fails, then rethrows the failure', async () => {
@@ -135,20 +136,20 @@ describe('withEmbeddingSpendCap', () => {
       },
     };
     await expect(
-      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK } }).embed({
+      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).embed({
         texts: TEXTS,
       }),
     ).rejects.toThrow('provider down');
-    expect(await ledger.spentOn({ provider: SpendProvider.Embedding, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
+    expect(await ledger.spentOn({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
   });
 
   it('throws SpendCapReachedError without calling the embedder once the day is at the cap', async () => {
     const ledger = memorySpendLedger();
-    await ledger.record({ provider: SpendProvider.Embedding, day: TODAY, costUsd: CAP_USD });
+    await ledger.record({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY, costUsd: CAP_USD });
     const embed = async (): Promise<EmbedOutcome> => ANSWER;
     const embedder = { model: 'm', dimension: 1, embed: vi.fn(embed) };
     await expect(
-      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: SpendProvider.Embedding, capUsd: CAP_USD, clock: CLOCK } }).embed({
+      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).embed({
         texts: TEXTS,
       }),
     ).rejects.toBeInstanceOf(SpendCapReachedError);

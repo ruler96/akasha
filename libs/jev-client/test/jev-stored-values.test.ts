@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { JEV_SPEND_PROVIDER, VERIFIER_FAILED_MESSAGE, VERIFIER_UNAVAILABLE_MESSAGE } from '../src/constants';
+import { VERIFIER_FAILED_MESSAGE, VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
+import { JEV_SPEND_PROVIDER } from '../src/constants';
 
 describe('Jev stored values', () => {
   it('keeps the spend key and the messages that existing rows and logs use', () => {

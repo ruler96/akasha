@@ -12,10 +12,7 @@ import type { SqlDatabase } from './sql-database';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
 import type { Clock } from './clock';
 
-export enum SpendProvider {
-  Jev = 'Jev',
-  Embedding = 'Embedding',
-}
+export type SpendProvider = string;
 
 export class SpendCapReachedError extends Error {}
 

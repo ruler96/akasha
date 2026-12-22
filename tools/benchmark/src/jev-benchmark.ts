@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { buildJevBody, decideByJev, estimateJevCostUsd, type JevBody, type JevResponse } from '@akasha/jev-client';
-import { type GoldItem, type JevLanguage } from '@akasha/core';
+import { type GoldItem, type VerificationLanguage } from '@akasha/core';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
 import { COST_DECIMALS, ITEMS_PER_THOUSAND, JEV_COMPARISON_MODELS, JEV_STRATEGY_NAME, ModelOrigin, REPORT_DECIMALS } from './constants';
@@ -28,7 +28,7 @@ const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'inj
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 
-export function jevRowName({ language }: { language: JevLanguage }): string {
+export function jevRowName({ language }: { language: VerificationLanguage }): string {
   return `${JEV_STRATEGY_NAME} (${language})`;
 }
 
@@ -40,7 +40,7 @@ async function runItem({
   callJev,
 }: {
   gold: GoldItem;
-  language: JevLanguage;
+  language: VerificationLanguage;
   key: string;
   budget: Budget;
   callJev: CallJev;
@@ -65,7 +65,7 @@ export async function runJevBenchmark({
   ...parameters
 }: {
   golds: GoldItem[];
-  language: JevLanguage;
+  language: VerificationLanguage;
   key: string;
   budget: Budget;
   callJev: CallJev;

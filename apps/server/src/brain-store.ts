@@ -2,7 +2,6 @@ import {
   AgentRole,
   paidCallRecorderOf,
   registerMediaStatement,
-  SpendProvider,
   sqlSpendLedger,
   systemClock,
   type Clock,
@@ -25,6 +24,7 @@ import {
   systemRandom,
   type SourceVectorCache,
   type Embedder,
+  EMBEDDING_SPEND_PROVIDER,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -49,7 +49,7 @@ import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
-import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
+import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
@@ -184,11 +184,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
         transportOf: () => this.jevTransport(),
         pause: systemPause,
-        recordPaidCall: paidCallRecorderOf({ ledger, provider: SpendProvider.Jev, clock: systemClock }),
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
       }),
       spend: {
         ledger,
-        provider: SpendProvider.Jev,
+        provider: JEV_SPEND_PROVIDER,
         capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
         clock: systemClock,
       },
@@ -214,7 +214,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   protected embeddingSpend(): SpendCap {
     return {
       ledger: this.ownerSpendLedger(),
-      provider: SpendProvider.Embedding,
+      provider: EMBEDDING_SPEND_PROVIDER,
       capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: this.env.EMBEDDING_DAILY_SPEND_CAP_USD }),
       clock: systemClock,
     };
