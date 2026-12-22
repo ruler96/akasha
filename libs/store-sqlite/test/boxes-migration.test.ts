@@ -11,11 +11,11 @@ import {
   sensitivitiesAllowedFor,
   Sensitivity,
   TermMatch,
-  visibleBoxesStatement,
   roleTimelineStatement,
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { visibleBoxesStatement } from '../src/boxes';
 import { sqlLexicalIndex } from '../src';
 
 type Row = Record<string, unknown>;
