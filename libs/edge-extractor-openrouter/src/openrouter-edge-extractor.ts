@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   EdgeExtractionFailureReason,
-  SERVER_ERROR_STATUS_MINIMUM,
   type EdgeExtraction,
   type EdgeExtractionFailure,
   type EdgeExtractor,
@@ -13,6 +12,7 @@ import {
   OPENROUTER_EDGE_URL,
   OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
+  OPENROUTER_UNAUTHORIZED_STATUSES,
 } from './constants';
 import { edgePromptOf } from './edge-prompt';
 import { EDGE_RESPONSE_JSON_SCHEMA, edgeResponseSchema } from './edge-response';
@@ -53,9 +53,6 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   }
 }
 
-function isFailedStatus({ status }: { status: number }): boolean {
-  return status >= SERVER_ERROR_STATUS_MINIMUM || status === OPENROUTER_RATE_LIMITED_STATUS;
-}
 
 export function openRouterEdgeExtractorOf({ apiKey, fetcher = fetch }: { apiKey: string; fetcher?: typeof fetch }): EdgeExtractor {
   return {
@@ -72,6 +69,7 @@ export function openRouterEdgeExtractorOf({ apiKey, fetcher = fetch }: { apiKey:
         return { reason: failureReasonOfError({ error }) };
       }
       if (response.status === OPENROUTER_RATE_LIMITED_STATUS) return { reason: EdgeExtractionFailureReason.RateLimited };
+      if (OPENROUTER_UNAUTHORIZED_STATUSES.includes(response.status)) return { reason: EdgeExtractionFailureReason.Unauthorized };
       if (!response.ok) return { reason: EdgeExtractionFailureReason.Unavailable };
       const completion = parseWithSchemaOf({ schema: completionSchema, text: await response.text() });
       if (completion === null) return { reason: EdgeExtractionFailureReason.InvalidResponse };

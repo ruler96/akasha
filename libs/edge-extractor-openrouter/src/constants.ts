@@ -5,4 +5,5 @@ export const OPENROUTER_EDGE_SCHEMA_NAME = 'edges';
 export const OPENROUTER_EDGE_MAX_TOKENS = 4096;
 export const OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS = 300_000;
 export const OPENROUTER_RATE_LIMITED_STATUS = 429;
+export const OPENROUTER_UNAUTHORIZED_STATUSES: number[] = [401, 403];
 export const OPENROUTER_TIMEOUT_ERROR_NAMES: string[] = ['TimeoutError', 'AbortError'];
