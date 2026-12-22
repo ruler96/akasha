@@ -309,7 +309,7 @@ export function requeueMediaJobStatement({
   at: string;
 }): SqlStatement {
   return {
-    sql: 'UPDATE media_jobs SET status = ?, next_attempt_at = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    sql: 'UPDATE media_jobs SET status = ?, next_attempt_at = ?, last_error = NULL, updated_at = ? WHERE source_id = ? AND sha256 = ?',
     params: [MediaJobStatus.Pending, nextAttemptAt, at, sourceId, sha256],
   };
 }
