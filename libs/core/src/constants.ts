@@ -1,3 +1,5 @@
+import { NotImportedReason } from './not-imported-reason';
+
 export const MIN_DATE = '0001-01-01';
 export const UNBOUNDED_DATE = '9999-12-31';
 export const DEFAULT_LIMIT = 20;
@@ -152,9 +154,9 @@ export const MACH_O_MAX_ARCHITECTURES = 20;
 export const JAVA_CLASS_MIN_MAJOR_VERSION = 45;
 export const MEDIA_FONT_NO_TEXT_REASON = 'the font has no text to index';
 export const MEDIA_FONT_MIME_PREFIX = 'font/';
-export const MEDIA_NOT_SUPPORTED_YET_REASON = 'not supported yet';
-export const MEDIA_NOTHING_SUPPORTED_REASON = 'no supported media to attach';
-export const MEDIA_NO_READABLE_TEXT_REASON = 'the file has no readable text';
+export const MEDIA_NOT_SUPPORTED_YET_REASON = NotImportedReason.NotSupportedYet;
+export const MEDIA_NOTHING_SUPPORTED_REASON = NotImportedReason.NothingSupported;
+export const MEDIA_NO_READABLE_TEXT_REASON = NotImportedReason.NoReadableText;
 export const TITLE_MAX_LENGTH = 300;
 export const MODEL_MAX_LENGTH = 100;
 export const URL_MAX_LENGTH = 2048;
