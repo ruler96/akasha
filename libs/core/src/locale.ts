@@ -56,3 +56,9 @@ export function userLocaleOf({ browserLanguage, browserTimeZone }: { browserLang
   const { timeZone, source: timeZoneSource } = parseBrowserTimeZone({ candidate: browserTimeZone });
   return { locale, timeZone, localeSource, timeZoneSource };
 }
+
+export function localeOfAcceptLanguage({ acceptLanguage }: { acceptLanguage: string | null }): { locale: string; source: LocaleSource } {
+  if (acceptLanguage === null) return { locale: DEFAULT_LOCALE, source: LocaleSource.Fallback };
+  const [firstTag] = acceptLanguage.split(',').map((range) => range.split(';')[0]);
+  return parseBrowserLocale({ candidate: firstTag });
+}

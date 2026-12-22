@@ -1,4 +1,4 @@
-import { userLocaleOf, type Clock, type Random } from '@akasha/core';
+import { DEFAULT_LOCALE, userLocaleOf, type Clock, type Random } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
@@ -47,6 +47,7 @@ async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token:
 function invalidInvitePage(): Response {
   return pageResponse({
     title: INVALID_INVITE_TITLE,
+    language: DEFAULT_LOCALE,
     body: `<h1>${INVALID_INVITE_TITLE}</h1><p>${INVALID_INVITE_TEXT}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
@@ -58,6 +59,7 @@ function registrationPage({ token, publicOrigin }: { token: string; publicOrigin
   const mcpUrl = escapeHtml({ text: `${publicOrigin}${RESOURCE_ROUTE}` });
   return pageResponse({
     title: 'Create your passkey',
+    language: DEFAULT_LOCALE,
     body: `<section id="registration">
 <h1>Create your passkey</h1>
 <form id="passkey-form" data-options-url="${base}/${InviteStep.Options}" data-verify-url="${base}/${InviteStep.Verify}">

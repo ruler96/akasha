@@ -6,6 +6,7 @@ export {
   DEFAULT_TIME_ZONE,
   localDayOf,
   LocaleSource,
+  localeOfAcceptLanguage,
   parseBrowserLocale,
   parseBrowserTimeZone,
   userLocaleOf,
@@ -74,6 +75,7 @@ export * from './search-sources';
 export * from './source-chunk-schema';
 export * from './source-chunks';
 export * from './clock';
+export * from './output-text';
 export * from './random';
 export * from './source-vectors';
 export * from './source-page';

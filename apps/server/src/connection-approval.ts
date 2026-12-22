@@ -1,4 +1,4 @@
-import { AgentRole, ConnectionBoxMode, type Clock, type ConnectionBoxSelection } from '@akasha/core';
+import { AgentRole, ConnectionBoxMode, DEFAULT_LOCALE, type Clock, type ConnectionBoxSelection } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
@@ -49,6 +49,7 @@ function invalidApprovalJson(): Response {
 function invalidApprovalPage(): Response {
   return pageResponse({
     title: INVALID_APPROVAL_TITLE,
+    language: DEFAULT_LOCALE,
     body: `<h1>${INVALID_APPROVAL_TITLE}</h1><p>${INVALID_APPROVAL_TEXT}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
@@ -76,6 +77,7 @@ function approvalPage({ approval, identity }: { approval: ApprovalRecord; identi
   const clientName = clientNameTextOf({ identity });
   return pageResponse({
     title: 'Approve box access',
+    language: DEFAULT_LOCALE,
     body: `<section id="approval">
 <h1>Approve box access</h1>
 <p class="warning" role="note">Only continue if you just asked your AI app to change the boxes it can reach.</p>

@@ -1,4 +1,4 @@
-import { AgentRole, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
+import { AgentRole, localeOfAcceptLanguage, outputTextOf, OutputTextKey, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
 import { findPasskey, recordPasskeyUse, refreshUserLocale } from './directory';
-import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
+import { ChallengeKind, CodeChallengeMethod, HttpHeader, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
@@ -104,11 +104,15 @@ function hostConfirmationOf({ redirectHost }: { redirectHost: string }): string 
 }
 
 async function signInPage({
+  request,
   env,
   helpers,
   authRequest,
   resource,
-}: Pick<AuthorizationContext, 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
+}: Pick<AuthorizationContext, 'request' | 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
+  const { locale } = localeOfAcceptLanguage({ acceptLanguage: request.headers.get(HttpHeader.AcceptLanguage) });
+  const title = outputTextOf({ key: OutputTextKey.SignInTitle, locale });
+  const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
   const client = await helpers.lookupClient(authRequest.clientId);
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const consent = await helpers.describeConsent(authRequest);
@@ -117,15 +121,16 @@ async function signInPage({
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
   return pageResponse({
-    title: 'Sign in to akasha',
-    body: `<h1>Sign in with your passkey</h1>
+    title: title.text,
+    language: title.usedLocale,
+    body: `<h1>${textOf(OutputTextKey.SignInHeading)}</h1>
 <p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
 <dl>
-<dt>App name</dt><dd>${escapeHtml({ text: consent.clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
-<dt>Client ID</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
-<dt>Resource</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
+<dt>${textOf(OutputTextKey.AppNameLabel)}</dt><dd>${escapeHtml({ text: consent.clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
+<dt>${textOf(OutputTextKey.ClientIdLabel)}</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
+<dt>${textOf(OutputTextKey.ResourceLabel)}</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
 </dl>
-<p>Returns to <strong class="redirect-host">${escapeHtml({ text: consent.redirectHost })}</strong></p>
+<p>${textOf(OutputTextKey.ReturnsTo)} <strong class="redirect-host">${escapeHtml({ text: consent.redirectHost })}</strong></p>
 ${loopbackNotice}
 <form id="passkey-form" data-options-url="${AUTHORIZE_OPTIONS_ROUTE}" data-submit-url="${AUTHORIZE_ROUTE}" data-redirect-host="${escapeHtml({ text: consent.redirectHost.toLowerCase() })}">
 <label for="role">Role for this app</label>
