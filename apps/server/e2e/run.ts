@@ -772,6 +772,8 @@ async function main(): Promise<void> {
       Promise.resolve([]),
     );
     console.log(JSON.stringify(reports, null, 2));
+    const unsearchableFiles = reports.filter((report) => !report.searchVerified).map((report) => report.file);
+    if (unsearchableFiles.length > 0) throw new Error(`not found by search: ${unsearchableFiles.join(', ')}`);
     const intake = await intakeContractOf({ toolbox, accessToken });
     console.log(JSON.stringify(intake, null, 2));
     const expectedRefusal = [
