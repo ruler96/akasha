@@ -22,7 +22,8 @@
     "format:check": "prettier --check .",
     "docs:generate": "pnpm --filter @akasha/docs-check generate",
     "docs:check": "pnpm --filter @akasha/docs-check test",
-    "prepare": "bash scripts/install-git-hooks.sh"
+    "prepare": "bash scripts/install-git-hooks.sh",
+    "sql-inventory": "pnpm --filter @akasha/architecture sql-inventory"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
