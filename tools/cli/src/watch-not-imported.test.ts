@@ -1,6 +1,6 @@
 import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON, NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { notImportedItemsOf } from './watch-not-imported';
+import { notImportedItemsOf, unknownBinaryItemsOf } from './watch-not-imported';
 import type { WatchedFile } from './watch-changes';
 
 const FONT: WatchedFile = {
@@ -77,6 +77,24 @@ describe('notImportedItemsOf', () => {
     });
     expect(items.map(({ sha256, reason, detail }) => ({ sha256, reason, detail }))).toEqual([
       { sha256: 'aaa', reason: NotImportedReason.RenditionFailed, detail: 'server said no' },
+    ]);
+  });
+});
+
+describe('unknownBinaryItemsOf', () => {
+  it('reports each file without an identified mime as not supported yet, with the unknown binary detail', () => {
+    const unknown: WatchedFile = { path: '/Receipts/mystery.unknownext', sha256: 'ccc', size: 3, mime: null, modifiedDate: '2026-12-01' };
+
+    expect(unknownBinaryItemsOf({ box: 'home', files: [unknown, PDF] })).toEqual([
+      {
+        box: 'home',
+        name: 'mystery.unknownext',
+        mime: 'application/octet-stream',
+        size: 3,
+        sha256: 'ccc',
+        reason: NotImportedReason.NotSupportedYet,
+        detail: 'unknown binary content',
+      },
     ]);
   });
 });
