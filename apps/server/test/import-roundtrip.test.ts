@@ -180,7 +180,7 @@ describe('export, import and export again', () => {
     await call({ token: sourceToken, name: Tool.CreateBox, args: CLIENT_BOX });
     await uploadMedia({ token: sourceToken });
     const first = await importAll({ token: sourceToken, items: ITEMS });
-    expect(first.map((batch) => batch.counts)).toEqual([{ created: 3, skipped: 0, superseded: 0, error: 0 }]);
+    expect(first.map((batch) => batch.counts)).toEqual([{ created: 3, created_with_exceptions: 0, skipped: 0, superseded: 0, error: 0 }]);
     const original = await exportEverything({ token: sourceToken, limit: 7 });
 
     const target = await createOwner();
@@ -200,7 +200,7 @@ describe('export, import and export again', () => {
     );
     await uploadMedia({ token: targetToken });
     const replayed = await importAll({ token: targetToken, items: replay.items });
-    expect(replayed.map((batch) => batch.counts)).toEqual([{ created: 3, skipped: 0, superseded: 0, error: 0 }]);
+    expect(replayed.map((batch) => batch.counts)).toEqual([{ created: 3, created_with_exceptions: 0, skipped: 0, superseded: 0, error: 0 }]);
 
     const rebuilt = await exportEverything({ token: targetToken, limit: 7 });
     const originalSignature = stableSignature({ records: original });
