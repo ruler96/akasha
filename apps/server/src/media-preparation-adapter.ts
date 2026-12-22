@@ -8,7 +8,7 @@ import {
   MEDIA_PREPARATION_TILES_PATH,
 } from './constants';
 import { z } from 'zod';
-import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationContainerStatus } from './enums';
+import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from './enums';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -24,7 +24,7 @@ const RENDITION_SCHEMA = z.object({ name: z.string(), mime: z.string(), size: z.
 const PAGE_BATCH_SCHEMA = z.object({ nextPage: z.number().int().nullable(), pageTotal: z.number().int() });
 
 const PREPARATION_STATUS_SCHEMA = z.object({
-  status: z.enum(PreparationContainerStatus),
+  status: z.enum(PreparationInstanceStatus),
   reason: z.string().nullable(),
   note: z.string().nullable(),
   pageBatch: PAGE_BATCH_SCHEMA.nullable(),

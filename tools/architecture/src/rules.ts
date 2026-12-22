@@ -392,7 +392,21 @@ function normalizedNameOf({ text }: { text: string }): string {
   return text.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-const VENDOR_NAMES: string[] = Object.values(ExternalProcessor).map((processorName) => normalizedNameOf({ text: processorName }));
+const VENDOR_TOKENS: string[] = [
+  'cloudflare',
+  'workers ai',
+  'durable object',
+  'claude',
+  'grok',
+  'openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+];
+
+const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_TOKENS].map((name) => normalizedNameOf({ text: name }));
+
+const VENDOR_IDENTIFIER = 'container';
 
 const VENDOR_HOSTS: string[] = REGISTERED_PROCESSOR_HOSTS.map((host) => host.toLowerCase());
 
@@ -407,7 +421,7 @@ function hostsVendorOf({ text }: { text: string }): boolean {
 }
 
 function vendorTokenOf({ node }: { node: ts.Node }): string | null {
-  if (ts.isIdentifier(node)) return namesVendorOf({ text: node.text }) ? node.text : null;
+  if (ts.isIdentifier(node)) return namesVendorOf({ text: node.text }) || node.text === VENDOR_IDENTIFIER ? node.text : null;
   if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node)) return null;
   return namesVendorOf({ text: node.text }) || hostsVendorOf({ text: node.text }) ? node.text : null;
 }

@@ -42,7 +42,7 @@ import {
   MEDIA_RENDITION_TYPE_REASON,
   MEDIA_PREPARATION_RUNNING_REASON,
 } from '../src/constants';
-import { PreparationContainerStatus } from '../src/enums';
+import { PreparationInstanceStatus } from '../src/enums';
 import { htmlTextOf } from '../src/html-text';
 import { containerPreparationPort } from '../src/media-preparation-adapter';
 import {
@@ -107,7 +107,7 @@ function doneStatus({
   pageBatch?: { nextPage: number | null; pageTotal: number } | null;
 }): PreparationStatus {
   return {
-    status: PreparationContainerStatus.Done,
+    status: PreparationInstanceStatus.Done,
     reason: null,
     note,
     pageBatch,
@@ -116,11 +116,11 @@ function doneStatus({
 }
 
 function runningStatus(): PreparationStatus {
-  return { status: PreparationContainerStatus.Running, reason: null, note: null, pageBatch: null, renditions: [] };
+  return { status: PreparationInstanceStatus.Running, reason: null, note: null, pageBatch: null, renditions: [] };
 }
 
 function failedStatus({ reason }: { reason: string }): PreparationStatus {
-  return { status: PreparationContainerStatus.Failed, reason, note: null, pageBatch: null, renditions: [] };
+  return { status: PreparationInstanceStatus.Failed, reason, note: null, pageBatch: null, renditions: [] };
 }
 
 function fakeContainer({ renditions, script }: { renditions: Rendition[]; script: PreparationStatus[] }): FakeContainer {
@@ -470,7 +470,7 @@ describe('server media preparation', () => {
 
   it.each([
     ['answers not found', null],
-    ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] }],
+    ['answers idle', { status: PreparationInstanceStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] }],
   ])('uploads again when the container restarted and %s', async (_name, lost) => {
     const { owner, token } = await setupOwner();
     const video = await storeMedia({ owner, mime: 'video/mp4', bytes: new TextEncoder().encode('short clip') });
@@ -703,7 +703,7 @@ describe('server media preparation', () => {
     const statement = await storeMedia({ owner, mime: 'application/pdf', bytes });
     const sourceId = await importLinked({ owner, token, externalReference: 'huge-text-layer', media: [statement] });
     const oversized = {
-      status: PreparationContainerStatus.Done,
+      status: PreparationInstanceStatus.Done,
       reason: null,
       note: null,
       pageBatch: null,

@@ -426,6 +426,21 @@ describe('vendor names in the core', () => {
     expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
   });
 
+  it('flags a vendor or model name from the token list in libs/core', () => {
+    expect(
+      vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const example = 'for example claude-app';" }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const provider = new OpenRouterClient();' }).length,
+    ).toBe(1);
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const label = 'Durable Object';" }).length).toBe(1);
+  });
+
+  it('flags the container identifier only when it is the whole name', () => {
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const container = 1;' }).length).toBe(1);
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
+  });
+
   it('ignores core tests and other packages', () => {
     const text = 'export const client = new TypeSafeClient();';
     expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text })).toEqual([]);
