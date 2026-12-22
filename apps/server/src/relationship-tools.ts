@@ -10,7 +10,6 @@ import {
   Tool,
   type ResolvedEntity,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -21,6 +20,7 @@ import { resolveEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView, type EdgeRow } from './relationships';
 import { todayIsoDate } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const PATH_RESULT_LIMIT = 1;
 const TRAIL_SEPARATOR = ',';
@@ -38,7 +38,7 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
     .map(Number);
 }
 
-export function registerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   async function entityInBox({

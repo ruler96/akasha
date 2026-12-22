@@ -9,7 +9,6 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -19,6 +18,7 @@ import { CONNECTION_BOXES_MAX_COUNT } from './constants';
 import type { RoleContext } from './context';
 import { isDiscoverableBox, isSelectedOwner, SelectionOutcome } from './connection-capability';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
+import type { ToolServer } from './tool-registrar';
 
 const BOXES_WITH_ALL_MESSAGE = 'Mode all takes no boxes';
 const BOXES_REQUIRED_MESSAGE = 'Mode selected needs at least one box';
@@ -36,7 +36,7 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-export function registerConnectionTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerConnectionTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, connection } = context;
   const { role } = scope;
 

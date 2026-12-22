@@ -17,7 +17,6 @@ import {
   type SqlDatabase,
   type UnverifiedSource,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
@@ -31,6 +30,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { instantBefore, instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),
@@ -65,7 +65,7 @@ export async function verificationRetryAfterSeconds({
   return Math.max(1, Math.ceil((releaseInstant - clock.now()) / MILLISECONDS_PER_SECOND));
 }
 
-export function registerOwnerVerificationTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerVerificationTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {

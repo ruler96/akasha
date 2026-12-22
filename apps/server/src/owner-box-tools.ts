@@ -11,7 +11,6 @@ import {
   setBoxRestrictionStatement,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { BOX_DESCRIPTION_MAX_LENGTH, BOX_NAME_MAX_LENGTH } from './constants';
@@ -20,6 +19,7 @@ import { boxView } from './box-tools';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const BOX_CREATED_DETAIL = 'box created';
 const BOX_RENAMED_DETAIL = 'box renamed';
@@ -29,7 +29,7 @@ const BOX_ARCHIVED_DETAIL = 'box archived';
 
 const boxNameSchema = z.string().min(1).max(BOX_NAME_MAX_LENGTH);
 
-export function registerOwnerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerBoxTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
   const { role } = scope;
 

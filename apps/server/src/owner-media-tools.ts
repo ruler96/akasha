@@ -57,7 +57,6 @@ import {
   NOT_IMPORTED_LIST_LIMIT,
   recordNotImportedStatement,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
@@ -88,6 +87,7 @@ import { enqueueEdgeBacklogOf } from './edge-backlog';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 type AttachmentResult = {
   externalReference: string;
@@ -248,7 +248,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   };
 }
 
-export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   server.registerTool(

@@ -21,7 +21,6 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
@@ -30,6 +29,7 @@ import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 type ImportResult = {
   index: number;
@@ -71,7 +71,7 @@ function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-export function registerOwnerImportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {

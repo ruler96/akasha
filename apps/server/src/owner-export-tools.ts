@@ -1,13 +1,13 @@
 import { exportPage, Tool } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPORT_PAGE_BYTE_BUDGET } from './constants';
 import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
+import type { ToolServer } from './tool-registrar';
 
-export function registerOwnerExportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerExportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   server.registerTool(

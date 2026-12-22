@@ -10,12 +10,12 @@ import {
   type Domain,
   type Sensitivity,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const IDENTITY_LINKED_DETAIL = 'identity linked';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';
@@ -27,7 +27,7 @@ const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 type EdgeStatusRow = { id: number; status: FactStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 type EntityBoxRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
   const { role } = scope;
 

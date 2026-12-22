@@ -25,7 +25,6 @@ import {
   VectorLegStatus,
   QUESTION_MAX_LENGTH,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -38,12 +37,13 @@ import { relationshipView, type EdgeRow } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
 import { identifierSchema, readingQuerySchema } from './schemas';
 import { todayIsoDate } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const VECTOR_LEG_UNAVAILABLE_LOG = 'Search answered with the lexical sources only: the vector leg is unavailable';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 
-export function registerReadTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerReadTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   server.registerTool(

@@ -16,7 +16,6 @@ import {
   type MediaType,
   type Sensitivity,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
@@ -25,12 +24,13 @@ import { simpleResult } from './envelope';
 import type { FactRow } from './fact-row';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
 type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, vectorCache } = context;
   const { role } = scope;
 

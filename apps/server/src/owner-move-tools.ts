@@ -16,7 +16,6 @@ import {
   type BoxRecord,
   type ChainSource,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
@@ -25,6 +24,7 @@ import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 type MoveResult = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
 type Located = { sourceId: string; boxId: number };
@@ -57,7 +57,7 @@ function isLoweringProtection({ from, to }: { from: BoxRecord; to: BoxRecord }):
   return isLeavingRestriction || isLowerSensitivity;
 }
 
-export function registerOwnerMoveTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
   const { role } = scope;
 

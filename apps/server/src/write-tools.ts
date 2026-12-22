@@ -15,7 +15,6 @@ import {
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -27,13 +26,14 @@ import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
 type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerWriteTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
   const { role } = scope;
 

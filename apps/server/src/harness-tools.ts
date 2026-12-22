@@ -26,7 +26,6 @@ import {
   type NotImportedRow,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -47,6 +46,7 @@ import {
 import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
 import { instantOf, todayIsoDate } from './time';
+import type { ToolServer } from './tool-registrar';
 
 type Commitment = { owner: string; description: string; dueDate: string };
 type Fact = { subject: string; predicate: string; object: string; validFrom: string };
@@ -65,7 +65,7 @@ async function vectorBackfillOf({ context, database }: { context: RoleContext; d
   return { pendingSources, spentTodayUsd, capUsd, reason };
 }
 
-export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerHarnessTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, connection } = context;
 
   server.registerTool(

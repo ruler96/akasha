@@ -15,7 +15,6 @@ import {
   type ExportRecordKind,
   type RestoreReference,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -23,6 +22,7 @@ import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 type Total = { total: number };
 
@@ -45,7 +45,7 @@ function missingMessage({ missing }: { missing: RestoreReference[] }): string {
   return `References not restored yet: ${missing.map((entry) => `${entry.kind} ${entry.oldId}`).join(', ')}; send them in an earlier batch`;
 }
 
-export function registerOwnerRestoreTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database } = context;
 
   async function totalOf({ statement }: { statement: ReturnType<typeof brainHasSourcesStatement> }): Promise<number> {

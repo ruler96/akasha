@@ -12,6 +12,7 @@ import type {
   VerificationLanguage,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
+import type { ToolServerOf } from './tool-registrar';
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
@@ -28,4 +29,5 @@ export type BrainDependencies = {
   preparesMedia: boolean;
   edgeExtractor: EdgeExtractor | null;
   spendLedger: SpendLedger;
+  toolServerOf: ToolServerOf;
 };

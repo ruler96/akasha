@@ -7,7 +7,6 @@ import {
   type Domain,
   type Sensitivity,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -15,6 +14,7 @@ import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants'
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
@@ -36,7 +36,7 @@ export function registerOwnerTools({
   context,
   account,
 }: {
-  server: McpServer;
+  server: ToolServer;
   context: RoleContext;
   account: AccountCapability;
 }): void {
