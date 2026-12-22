@@ -18,6 +18,10 @@ import type {
   SpendLedger,
   SqlDatabase,
   BoxRepository,
+  EmbeddingBackfill,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
   UnitOfWork,
 } from '@akasha/core';
 
@@ -44,6 +48,10 @@ export type RoleContext = {
   unitOfWork: UnitOfWork;
   roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;

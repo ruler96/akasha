@@ -7,15 +7,16 @@ import {
   Domain,
   GRAPH_SCHEMA_SQL,
   PROVENANCE_SCHEMA_SQL,
-  searchStatement,
   SERVER_SCHEMA_SQL,
   sensitivitiesAllowedFor,
   Sensitivity,
   TermMatch,
   roleTimelineStatement,
+  type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
 import { visibleBoxesStatement } from '../src/boxes';
+import { sqlLexicalIndex } from '../src';
 
 type Row = Record<string, unknown>;
 
@@ -85,14 +86,31 @@ function legacyDatabase(): DatabaseSync {
   return database;
 }
 
-function allowedByRole({ database, role }: { database: DatabaseSync; role: AgentRole }): string[] {
-  const statement: SqlStatement = searchStatement({
+function sqlDatabaseOf({ database }: { database: DatabaseSync }): SqlDatabase {
+  return {
+    all: async <Row>(statement: SqlStatement) => database.prepare(statement.sql).all(...statement.params) as Row[],
+    first: async <Row>(statement: SqlStatement) => {
+      const rows = database.prepare(statement.sql).all(...statement.params) as Row[];
+      if (rows.length === 0) return null;
+      return rows[0] as Row;
+    },
+    run: async (statement: SqlStatement) => {
+      database.prepare(statement.sql).run(...statement.params);
+    },
+    transaction: async (statements: SqlStatement[]) => {
+      statements.forEach((statement) => database.prepare(statement.sql).run(...statement.params));
+    },
+  };
+}
+
+async function allowedByRole({ database, role }: { database: DatabaseSync; role: AgentRole }): Promise<string[]> {
+  const rows = await sqlLexicalIndex({ database: sqlDatabaseOf({ database }) }).searchRows({
     terms: ['lighthouse'],
     match: TermMatch.All,
     scope: { role, allowedBoxes: null },
     limit: LIMIT,
   });
-  return (database.prepare(statement.sql).all(...statement.params) as Row[]).map((row) => String(row.sourceId)).sort();
+  return rows.map((row) => row.sourceId).sort();
 }
 
 describe('migrating a database in the previous shape to boxes', () => {
@@ -124,7 +142,7 @@ describe('migrating a database in the previous shape to boxes', () => {
     expect(boxes.map((box) => box.slug)).toContain('work-personal');
   });
 
-  it('keeps what each role could read before: the full-text answers and the fact chains are the same', () => {
+  it('keeps what each role could read before: the full-text answers and the fact chains are the same', async () => {
     const database = legacyDatabase();
     const expectedByRole = Object.values(AgentRole).map((role) => {
       const visible = Object.entries(SCOPES).filter(
@@ -135,7 +153,7 @@ describe('migrating a database in the previous shape to boxes', () => {
     });
     database.exec(BOXES_SCHEMA_SQL);
     database.exec(PROVENANCE_SCHEMA_SQL);
-    expectedByRole.forEach(({ role, sources }) => expect(allowedByRole({ database, role })).toEqual(sources));
+    await Promise.all(expectedByRole.map(async ({ role, sources }) => expect(await allowedByRole({ database, role })).toEqual(sources)));
     const chain = rows({ database, sql: 'SELECT id, superseded_by AS supersededBy, valid_to AS validTo FROM facts ORDER BY id' });
     expect(chain.filter((fact) => fact.supersededBy !== null)).toHaveLength(3);
     const timeline = roleTimelineStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null }, entityId: 1, limit: LIMIT });

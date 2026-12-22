@@ -4,28 +4,36 @@ import {
   systemRandom,
   withSpendCap,
   type BoxRepository,
+  type EmbeddingBackfill,
   type AuditLog,
   type HandoffRepository,
   type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
+  type LexicalIndex,
   type Pause,
   type RoleReadModel,
   type UnitOfWork,
   type SpendLedger,
+  type Stopwatch,
   type Verifier,
+  type VectorIndex,
 } from '@akasha/core';
 import {
   sqlAuditLog,
   sqlBoxRepository,
+  sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlLexicalIndex,
   sqlRoleReadModel,
   sqlSpendLedger,
   sqlUnitOfWork,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -56,6 +64,22 @@ export class BrainStore extends CoreBrainStore {
 
   protected intakeDuplicates(): IntakeDuplicates {
     return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected lexicalIndex(): LexicalIndex {
+    return sqlLexicalIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected vectorIndex(): VectorIndex {
+    return sqlVectorIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected embeddingBackfill(): EmbeddingBackfill {
+    return sqlEmbeddingBackfill({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected stopwatch(): Stopwatch {
+    return systemStopwatch();
   }
 
   protected handoffRepository(): HandoffRepository {
