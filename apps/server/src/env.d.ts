@@ -12,6 +12,7 @@ declare namespace Cloudflare {
     TOKEN_LIMITER: RateLimit;
     MCP_LIMITER: RateLimit;
     TYPESAFE_API_KEY?: string;
+    OPENROUTER_API_KEY?: string;
     JEV_SYSTEM_ONE_URL: string;
     OPERATOR_TOKEN?: string;
     PUBLIC_ORIGIN: string;

@@ -12,6 +12,7 @@ import {
   MediaRenderer,
   MediaType,
   Sensitivity,
+  memorySpendLedger,
   systemClock,
   Tool,
   type ExtractedText,
@@ -1078,6 +1079,7 @@ describe('extraction_status preparesMedia', () => {
         database,
         preparesMedia,
         clock: systemClock,
+        spendLedger: memorySpendLedger(),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });
