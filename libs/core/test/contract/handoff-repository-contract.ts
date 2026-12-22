@@ -106,6 +106,17 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
     expect(await repository.openHandoffCount({ scope: MENTOR_GRANT, since: SINCE })).toBe(0);
   });
 
+  it('shows a restricted box handoff only to a grant that names the box', async () => {
+    const { repository, restrictedBox } = await createFixture();
+    const handoffId = await repository.insertHandoff({
+      handoff: handoffOf({ boxId: restrictedBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
+    });
+    const unlockedGrant: GrantScope = { role: AgentRole.Mentor, allowedBoxes: [restrictedBox.slug] };
+
+    expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
+    expect((await repository.visibleHandoff({ scope: unlockedGrant, handoffId, since: SINCE }))?.boxSlug).toBe(restrictedBox.slug);
+  });
+
   it('closes a visible handoff through a unit of work and hides it afterwards', async () => {
     const { repository, unitOfWork, openBox } = await createFixture();
     const handoffId = await repository.insertHandoff({

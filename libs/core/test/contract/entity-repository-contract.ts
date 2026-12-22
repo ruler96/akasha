@@ -77,6 +77,15 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
     expect(await repository.aliasCandidates({ grant: MENTOR_GRANT, normalizedAlias: normalizeText({ text: 'Hel' }) })).toEqual([]);
   });
 
+  it('shows a restricted box only to a grant that names it', async () => {
+    const { repository, unitOfWork, restrictedBox } = await createFixture();
+    await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Helena', boxId: restrictedBox.id })] });
+    const unlockedGrant: GrantScope = { role: AgentRole.Mentor, allowedBoxes: [restrictedBox.slug] };
+
+    expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
+    expect((await repository.visibleEntities({ grant: unlockedGrant })).map(({ name }) => name)).toEqual(['Helena']);
+  });
+
   it('shows only the boxes a grant names', async () => {
     const { repository, unitOfWork, openBox, restrictedBox } = await createFixture();
     await unitOfWork.commit({
