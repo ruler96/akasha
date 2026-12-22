@@ -683,7 +683,7 @@ function vendorTokenOf({ node }: { node: ts.Node }): string | null {
 }
 
 export function vendorNameViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!file.startsWith(`${CORE_DIRECTORY}/src/`) || TEST_PATTERN.test(file)) return [];
+  if (!file.startsWith(`${CORE_DIRECTORY}/src/`)) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => {
       const token = vendorTokenOf({ node });
