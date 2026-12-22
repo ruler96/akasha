@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
-import { JevLanguage } from '@akasha/core';
+import { JevLanguage, TYPESAFE_SYSTEM_ONE_URL } from '@akasha/core';
+import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
 import { loadBudget } from './budget';
 import {
   COST_DECIMALS,
@@ -11,7 +12,7 @@ import {
 } from './constants';
 import { loadKeyFromEnv } from './env';
 import { loadGold } from './input';
-import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevRun } from './jev-benchmark';
+import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type CallJev, type JevRun } from './jev-benchmark';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './openrouter-benchmark';
 import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from './paths';
 
@@ -19,8 +20,15 @@ async function main(): Promise<void> {
   const golds = loadGold();
   const key = loadKeyFromEnv({ variable: EnvVariable.TypeSafeApiKey });
   const budget = loadBudget({ path: TYPESAFE_SPEND_PATH, capUsd: TYPESAFE_SPEND_CAP_USD, marginUsd: TYPESAFE_SAFETY_MARGIN_USD });
+  const callJev: CallJev = ({ body, key: callKey }) =>
+    runJev({
+      body,
+      key: callKey,
+      transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
+      recordPaidCall: async () => undefined,
+    });
   const runs = await Object.values(JevLanguage).reduce<Promise<JevRun[]>>(
-    async (accumulated, language) => [...(await accumulated), await runJevBenchmark({ golds, language, key, budget, fetcher: fetch })],
+    async (accumulated, language) => [...(await accumulated), await runJevBenchmark({ golds, language, key, budget, callJev })],
     Promise.resolve([]),
   );
   const jevRows = runs.map((run) => run.row);

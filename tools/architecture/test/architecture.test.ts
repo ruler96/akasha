@@ -5,8 +5,13 @@ import { describe, expect, it } from 'vitest';
 import {
   checkRepository,
   forbiddenApiViolationsOf,
+  hostViolationsOf,
   importViolationsOf,
+  manifestViolationsOf,
+  networkViolationsOf,
+  processorImportViolationsOf,
   Rule,
+  runtimeDependencyViolationsOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   type Violation,
@@ -170,6 +175,192 @@ describe('sql now rule', () => {
   it('does not flag a test file or a JavaScript clock read', () => {
     expect(sqlNowViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "strftime('now')" })).toEqual([]);
     expect(sqlNowViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const now = clock.now();' })).toEqual([]);
+  });
+});
+
+describe('network I/O rule', () => {
+  it.each([
+    'const response = await fetch(url);',
+    'const socket = new WebSocket(url);',
+    'const request = new XMLHttpRequest();',
+    'const stream = new EventSource(url);',
+    'navigator.sendBeacon(url, body);',
+    "import { request } from 'node:https';",
+  ])('flags network I/O in a library: %s', (text) => {
+    expect(networkViolationsOf({ file: 'libs/core/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags fetch passed as a value in a library', () => {
+    expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'const fetcher = fetch;' }).length).toBe(1);
+  });
+
+  it('allows a type that names fetch', () => {
+    expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'export type Fetcher = typeof fetch;' })).toEqual([]);
+  });
+
+  it('allows fetch in a file that a registered processor declares', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+
+  it('flags fetch in a file that no registered processor declares, even by its name', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/planted.ts', text: 'await fetch(url);' }).length).toBe(1);
+    expect(networkViolationsOf({ file: 'apps/server/src/openai-adapter.ts', text: 'await fetch(url);' }).length).toBe(1);
+  });
+
+  it('allows the media container server to listen, since it sends nothing outbound', () => {
+    expect(networkViolationsOf({ file: 'apps/media-container/src/main.ts', text: "import { createServer } from 'node:http';" })).toEqual(
+      [],
+    );
+  });
+
+  it('flags fetch in a server source file that no registered processor declares', () => {
+    expect(networkViolationsOf({ file: 'apps/server/src/planted.ts', text: 'await fetch(url);' }).length).toBe(1);
+  });
+
+  it('ignores commented-out code and the test files', () => {
+    expect(networkViolationsOf({ file: 'libs/core/src/planted.ts', text: '// await fetch(url);' })).toEqual([]);
+    expect(networkViolationsOf({ file: 'libs/core/test/planted.test.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+});
+
+describe('outbound host rule', () => {
+  it('flags an unregistered host in a server source file', () => {
+    expect(
+      hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length,
+    ).toBe(1);
+  });
+
+  it('flags an unregistered host in a library source file', () => {
+    expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows a registered processor host', () => {
+    expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.typesafe.ai/v1/systemone';" })).toEqual([]);
+  });
+
+  it('allows a loopback host and prose that only mentions a URL', () => {
+    const text = "const origin = 'http://localhost:8787';\nconst message = 'pass it in full, for example https://akasha.example';";
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([]);
+  });
+
+  it('flags an unregistered host in a wrangler configuration variable', () => {
+    const text = 'JEV_SYSTEM_ONE_URL = "https://api.unregistered.example/v1"\n';
+    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text }).length).toBe(1);
+  });
+
+  it('flags an unregistered host in a wrangler variable whatever its name', () => {
+    expect(
+      hostViolationsOf({ file: 'apps/server/wrangler.toml', text: 'JEV_ENDPOINT = "https://api.unregistered.example/v1"\n' }).length,
+    ).toBe(1);
+    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text: 'API_BASE = "https://api.unregistered.example"\n' }).length).toBe(1);
+  });
+
+  it('allows the Worker own route host, and every registered host in a comma-separated list', () => {
+    const text = [
+      'routes = [{ pattern = "akasha.example.com", custom_domain = true }]',
+      'PUBLIC_ORIGIN = "https://akasha.example.com"',
+      'TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"',
+      '',
+    ].join('\n');
+    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text })).toEqual([]);
+  });
+
+  it('allows a registered host in a wrangler configuration variable', () => {
+    const text = 'JEV_SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone"\n';
+    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text })).toEqual([]);
+  });
+});
+
+describe('dynamic and concatenated URL rule', () => {
+  it('flags a URL whose host is a template substitution', () => {
+    const text = 'const url = `https://${base}/v1`;';
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.Host, detail: 'dynamic host' },
+    ]);
+  });
+
+  it('allows a template whose host is static and registered', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const url = `https://api.typesafe.ai/v1/${path}`;' })).toEqual([]);
+  });
+
+  it('flags a concatenation whose host is dynamic', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://' + base;" }).length).toBe(1);
+  });
+
+  it('flags a concatenation whose static host is unregistered', () => {
+    expect(
+      hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/' + path;" }).length,
+    ).toBe(1);
+  });
+});
+
+describe('runtime dependency rule', () => {
+  const allowed = ['zod', 'agents'];
+
+  it('flags a third-party SDK imported by a core package', () => {
+    const text = "import OpenAI from 'openai';";
+    expect(runtimeDependencyViolationsOf({ file: 'apps/server/src/planted.ts', text, allowed }).length).toBe(1);
+    expect(
+      runtimeDependencyViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { GoogleGenAI } from '@google/genai';", allowed })
+        .length,
+    ).toBe(1);
+  });
+
+  it('allows listed packages, workspace packages, Node and Cloudflare modules, and relative imports', () => {
+    const text = [
+      "import { z } from 'zod';",
+      "import { Agent } from 'agents/mcp/server';",
+      "import { createHash } from 'node:crypto';",
+      "import { DurableObject } from 'cloudflare:workers';",
+      "import { runJev } from '@akasha/jev-client';",
+      "import { local } from './local';",
+    ].join('\n');
+    expect(runtimeDependencyViolationsOf({ file: 'apps/server/src/planted.ts', text, allowed: [...allowed] })).toEqual([]);
+  });
+
+  it('ignores test files and packages outside the core packages', () => {
+    expect(runtimeDependencyViolationsOf({ file: 'apps/server/test/planted.ts', text: "import OpenAI from 'openai';", allowed })).toEqual(
+      [],
+    );
+    expect(
+      runtimeDependencyViolationsOf({ file: 'tools/benchmark/src/planted.ts', text: "import OpenAI from 'openai';", allowed }),
+    ).toEqual([]);
+  });
+
+  it('flags a runtime dependency in a core package manifest that is not listed', () => {
+    const text = JSON.stringify({ dependencies: { openai: '5.0.0', zod: '4.6.7', '@akasha/core': 'workspace:*' } });
+    expect(manifestViolationsOf({ file: 'apps/server/package.json', text, allowed }).length).toBe(1);
+  });
+
+  it('ignores development dependencies in a manifest', () => {
+    const text = JSON.stringify({ devDependencies: { openai: '5.0.0' }, dependencies: { zod: '4.6.7' } });
+    expect(manifestViolationsOf({ file: 'apps/server/package.json', text, allowed })).toEqual([]);
+  });
+});
+
+describe('processor import rule', () => {
+  it('flags the TypeSafe client imported outside the composition root', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags the TypeSafe client imported from a library or a tool', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'libs/client/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier.ts', text })).toEqual([]);
+  });
+
+  it('ignores the test files', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text })).toEqual([]);
   });
 });
 

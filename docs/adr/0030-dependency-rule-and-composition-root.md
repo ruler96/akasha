@@ -1,6 +1,6 @@
 # 0030. Dependency rule: libs/core holds no I/O, adapters sit at the edge, and each runtime composes its own dependencies
 
-- Status: Accepted
+- Status: Accepted; amended by [ADR 0035](0035-no-third-party-in-the-core.md): `libs/core/src/typesafe.ts` makes no call (the request is in `libs/jev-client`), and third parties are registered processors checked by the gate
 - Date: 2026-12-21
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0018](0018-server-prepares-media-in-a-container.md)

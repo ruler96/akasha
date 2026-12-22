@@ -1,7 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { buildJevBody, decideByJev, estimateJevCostUsd, TYPESAFE_SYSTEM_ONE_URL, type GoldItem, type JevLanguage } from '@akasha/core';
-import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
+import {
+  buildJevBody,
+  decideByJev,
+  estimateJevCostUsd,
+  type GoldItem,
+  type JevBody,
+  type JevLanguage,
+  type JevResponse,
+} from '@akasha/core';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
 import { COST_DECIMALS, ITEMS_PER_THOUSAND, JEV_COMPARISON_MODELS, JEV_STRATEGY_NAME, ModelOrigin, REPORT_DECIMALS } from './constants';
@@ -13,6 +20,8 @@ import { scorePredictions } from './scoring';
 type JevItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
 
 export type JevRun = { row: BenchmarkRow; items: JevItem[] };
+
+export type CallJev = ({ body, key }: { body: JevBody; key: string }) => Promise<JevResponse>;
 
 type ExecutedItem = {
   id: string;
@@ -35,23 +44,18 @@ async function runItem({
   language,
   key,
   budget,
-  fetcher,
+  callJev,
 }: {
   gold: GoldItem;
   language: JevLanguage;
   key: string;
   budget: Budget;
-  fetcher: typeof fetch;
+  callJev: CallJev;
 }): Promise<ExecutedItem> {
   const item = toInputItem({ item: gold });
   const body = buildJevBody({ text: item.text, language });
   requireBalance({ budget, estimateUsd: estimateJevCostUsd({ body }) });
-  const response = await runJev({
-    body,
-    key,
-    transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
-    recordPaidCall: async () => undefined,
-  });
+  const response = await callJev({ body, key });
   recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
   try {
@@ -71,7 +75,7 @@ export async function runJevBenchmark({
   language: JevLanguage;
   key: string;
   budget: Budget;
-  fetcher: typeof fetch;
+  callJev: CallJev;
 }): Promise<JevRun> {
   const executedItems = await golds.reduce<Promise<ExecutedItem[]>>(
     async (accumulated, gold) => [...(await accumulated), await runItem({ gold, language, ...parameters })],
