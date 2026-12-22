@@ -1,6 +1,8 @@
 import { basename } from 'node:path';
 import type { WatchedFile } from './watch-changes';
 
+export const WATCH_REFERENCE_PREFIX = 'watch:';
+
 export type WatchPlanLine = {
   externalReference: string;
   box: string;
@@ -13,7 +15,7 @@ export function watchPlanLinesOf({ box, files }: { box: string; files: WatchedFi
   return files.map((file) => {
     const name = basename(file.path);
     return {
-      externalReference: `watch:${file.sha256}`,
+      externalReference: `${WATCH_REFERENCE_PREFIX}${file.sha256}`,
       box,
       title: name,
       text: `${name} ${file.sha256}`,

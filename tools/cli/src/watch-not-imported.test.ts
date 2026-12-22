@@ -1,6 +1,5 @@
-import { NotImportedReason } from '@akasha/core';
+import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON, NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON } from '@akasha/core';
 import { notImportedItemsOf } from './watch-not-imported';
 import type { WatchedFile } from './watch-changes';
 
@@ -12,7 +11,7 @@ describe('notImportedItemsOf', () => {
     const items = notImportedItemsOf({
       box: 'home',
       files: [FONT],
-      report: {
+      outcome: {
         refusedMedia: [{ externalReference: 'watch:fff', sha256: 'fff', reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: video/mp4` }],
         renditionFailures: [],
         failures: [],
@@ -27,7 +26,7 @@ describe('notImportedItemsOf', () => {
     const items = notImportedItemsOf({
       box: 'home',
       files: [FONT],
-      report: { refusedMedia: [{ externalReference: 'watch:fff', sha256: 'fff', reason: MEDIA_NOTHING_SUPPORTED_REASON }], renditionFailures: [], failures: [] },
+      outcome: { refusedMedia: [{ externalReference: 'watch:fff', sha256: 'fff', reason: MEDIA_NOTHING_SUPPORTED_REASON }], renditionFailures: [], failures: [] },
     });
     expect(items.map(({ reason, detail }) => ({ reason, detail }))).toEqual([{ reason: NotImportedReason.NothingSupported, detail: null }]);
   });
@@ -37,7 +36,7 @@ describe('notImportedItemsOf', () => {
     const items = notImportedItemsOf({
       box: 'home',
       files: [PDF],
-      report: { refusedMedia: [], renditionFailures: [{ sha256: 'aaa', reason: longReason }], failures: [] },
+      outcome: { refusedMedia: [], renditionFailures: [{ sha256: 'aaa', reason: longReason }], failures: [] },
     });
     expect(items).toEqual([
       { box: 'home', name: 'receipt.pdf', mime: 'application/pdf', size: 20, sha256: 'aaa', reason: NotImportedReason.RenditionFailed, detail: 'x'.repeat(200) },
@@ -48,7 +47,7 @@ describe('notImportedItemsOf', () => {
     const items = notImportedItemsOf({
       box: 'home',
       files: [PDF],
-      report: { refusedMedia: [], renditionFailures: [], failures: [{ externalReference: 'watch:aaa', reason: 'server said no' }] },
+      outcome: { refusedMedia: [], renditionFailures: [], failures: [{ externalReference: 'watch:aaa', reason: 'server said no' }] },
     });
     expect(items.map(({ sha256, reason, detail }) => ({ sha256, reason, detail }))).toEqual([
       { sha256: 'aaa', reason: NotImportedReason.RenditionFailed, detail: 'server said no' },

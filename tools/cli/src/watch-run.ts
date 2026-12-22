@@ -5,7 +5,9 @@ import { WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } f
 import { homeDirectoryOf } from './session-lock';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
+import { openProcessSession } from './account-commands';
 import { importReportLines } from './import-command';
+import { notImportedItemsOf, recordNotImportedOf } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore, type WatchStore } from './watch-store';
@@ -44,6 +46,8 @@ export async function watchCycleOfAll({
       importFiles: async ({ box, files }) => {
         const report = await importWatchedFilesOf({ box, files, planPath: join(planDirectory, `${box}.jsonl`) });
         process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
+        const items = notImportedItemsOf({ box, files, outcome: report });
+        if (items.length > 0) await recordNotImportedOf({ ...(await openProcessSession()), items });
       },
     });
     next = { ...next, seen: { ...next.seen, [watch.folder]: result.seen } };
