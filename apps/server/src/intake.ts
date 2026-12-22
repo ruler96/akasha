@@ -9,6 +9,7 @@ import {
   targetOfEntity,
   type CommitmentStatus,
   type Domain,
+  type EntityRepository,
   type EntityTarget,
   type FactStatus,
   type GrantScope,
@@ -42,13 +43,13 @@ export function proposedRelationshipOf({ relationship }: { relationship: Relatio
 }
 
 async function endpointOf({
-  database,
+  entities,
   grant,
   targets,
   name,
   boxId,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   targets: Map<string, EntityTarget>;
   name: string;
@@ -56,13 +57,14 @@ async function endpointOf({
 }): Promise<EntityTarget | null> {
   const listed = targets.get(normalizeText({ text: name }));
   if (listed !== undefined) return listed;
-  const existing = await resolveEntity({ database, grant, name, scope: { boxId } });
+  const existing = await resolveEntity({ entities, grant, name, scope: { boxId } });
   if (existing === null) return null;
   return targetOfEntity({ entity: existing });
 }
 
 export async function classificationStatements({
   database,
+  entities,
   grant,
   classification,
   model,
@@ -73,6 +75,7 @@ export async function classificationStatements({
   at,
 }: {
   database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   classification: ReviewedClassification;
   model: string;
@@ -84,7 +87,7 @@ export async function classificationStatements({
 }): Promise<ClassificationOutcome> {
   const relationships: Relationship[] = classification.relationships === undefined ? [] : classification.relationships;
   const { statements, targets } = await ensureEntities({
-    database,
+    entities,
     grant,
     requests: [
       ...classification.people.map((person) => ({ name: person.canonical, aliases: [person.mention] })),
@@ -101,8 +104,8 @@ export async function classificationStatements({
   const endpoints = await Promise.all(
     relationships.map(async (relationship) => ({
       relationship,
-      from: await endpointOf({ database, grant, targets, name: relationship.from, boxId }),
-      to: await endpointOf({ database, grant, targets, name: relationship.to, boxId }),
+      from: await endpointOf({ entities, grant, targets, name: relationship.from, boxId }),
+      to: await endpointOf({ entities, grant, targets, name: relationship.to, boxId }),
     })),
   );
   const resolved = endpoints.flatMap(({ relationship, from, to }) => {

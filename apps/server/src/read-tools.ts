@@ -44,7 +44,7 @@ const VECTOR_LEG_UNAVAILABLE_LOG = 'Search answered with the lexical sources onl
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 
 export function registerReadTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, entityRepository } = context;
 
   server.registerTool(
     Tool.Search,
@@ -143,7 +143,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, limit }) => {
-      const found = await resolveEntity({ database, grant: scope, name: entity, scope: null });
+      const found = await resolveEntity({ entities: entityRepository, grant: scope, name: entity, scope: null });
       const records = found === null ? [] : await database.all(roleTimelineStatement({ scope, entityId: found.entityId, limit }));
       await recordRead({ context, tool: Tool.Timeline, count: records.length });
       return resultWithSource({ tool: Tool.Timeline, content: { entity: found, facts: records } });
@@ -161,7 +161,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ name, limit }) => {
-      const found = await resolveEntity({ database, grant: scope, name, scope: null });
+      const found = await resolveEntity({ entities: entityRepository, grant: scope, name, scope: null });
       if (found === null) {
         await recordRead({ context, tool: Tool.Person, count: 0 });
         return resultWithSource({ tool: Tool.Person, content: { entity: null, currentFacts: [], openCommitments: [], relationships: [] } });
@@ -197,7 +197,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, until, limit }) => {
-      const found = entity === undefined ? undefined : await resolveEntity({ database, grant: scope, name: entity, scope: null });
+      const found =
+        entity === undefined ? undefined : await resolveEntity({ entities: entityRepository, grant: scope, name: entity, scope: null });
       const isEntityOutOfScope = entity !== undefined && found === null;
       const records = isEntityOutOfScope
         ? []

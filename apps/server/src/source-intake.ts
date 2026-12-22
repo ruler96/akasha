@@ -144,7 +144,18 @@ export async function ingestSource({
   const classified =
     classification === null
       ? NO_CLASSIFICATION
-      : await classificationStatements({ database, grant: scope, classification, model, sourceId, domain, sensitivity, boxId, at });
+      : await classificationStatements({
+          database,
+          entities: context.entityRepository,
+          grant: scope,
+          classification,
+          model,
+          sourceId,
+          domain,
+          sensitivity,
+          boxId,
+          at,
+        });
   const floorDivergences = isRaisedAboveBox ? [restrictedBoxFloorDivergence({ floor: assessment.sensitivity, boxSlug: box.slug })] : [];
   const divergences = [...floorDivergences, ...verifierFlags, ...classified.divergences];
   const supersession =
