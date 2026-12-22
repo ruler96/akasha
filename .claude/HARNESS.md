@@ -137,8 +137,8 @@ Claude Code invokes a skill as `/<name>` with `$ARGUMENTS`; Codex as `$<name>` f
 | `guard-secrets.sh` | PreToolUse Edit/Write, Bash | blocks edits to `.env*` except `*.example`, and shell commands that name such a file unless they are one plain read |
 | `guard-git-add-all.sh` | PreToolUse Bash | blocks `git add -A`, `git add .`, `--no-verify` |
 | `guard-architecture.sh` | PreToolUse Bash | before `git commit`, runs `pnpm --filter @akasha/architecture test` and blocks the commit when it fails; CI `architecture` stays the final guard |
-| `check-architecture-edit.sh` | PostToolUse Edit/Write/MultiEdit | after an edit under `libs/`, `apps/` or `tools/architecture/`, runs `pnpm --filter @akasha/architecture test` and reports the violations when it fails |
-| `.githooks/pre-commit` | git pre-commit, set by `pnpm install` through `core.hooksPath` | runs the architecture gate, `pnpm dead-code` and gitleaks on the staged files and blocks the commit when one fails |
+| `check-architecture.sh` | PostToolUse Edit/Write/MultiEdit/Bash; Stop | when the uncommitted changes under `libs/`, `apps/` or `tools/architecture/` (tracked and untracked) differ from the last green run, runs `pnpm --filter @akasha/architecture test` and blocks when it fails; the green state is cached in `.git/harness-architecture-green`, so unchanged work costs nothing |
+| `.githooks/pre-commit` | git pre-commit, set by `pnpm install` through `core.hooksPath` (only in a checkout that has `.githooks/pre-commit`) | runs the architecture gate and `pnpm dead-code` on the working tree and `gitleaks git --staged --redact` on the staged files; blocks the commit when one fails, and blocks with the install command when gitleaks is missing |
 | `guard-verify-records.sh` | PreToolUse Bash, Edit/Write | blocks writing records of green commits by hand; only `scripts/verify.sh` writes them |
 | `doctor.sh` | SessionStart; `/verify` gate 0; CI `checks` | one line per tool the harness needs (`ok`, `missing` or `skipped`, required or optional, what is lost, the `fix:`); exit 1 when a required tool is missing |
 | `warn-conventions.sh` | PostToolUse Edit/Write | warns on `?? `, `.js'` imports, `sleep`, comments other than `// NB ADR NNNN:`, `else {` in `.ts`/`.tsx` |
@@ -146,6 +146,8 @@ Claude Code invokes a skill as `/<name>` with `$ARGUMENTS`; Codex as `$<name>` f
 | `docs` gate (`pnpm docs:check`) | every `pnpm verify`; CI `checks` | fails on a stale generated section, a broken internal link, a decision record missing from the index or with another status, an environment name or CLI command or flag the docs do not state |
 
 The scripts live in `.agents/hooks/` and read the tool input from stdin in the shape both tools send. `pnpm test:hooks` runs `.agents/hooks/hooks.test.sh` against both shapes; the `hooks` gate also runs `scripts/verify.test.sh`, which pins the map from paths to gates and the records of green commits. The `security` job of `verify.yml` audits production dependencies at `high` and scans every commit with a checksum-pinned gitleaks, after `.github/scripts/secret-rules-probe.sh` proves the rules fire.
+
+The pre-commit hook gates the staged files for secrets only. The architecture and dead-code gates read the working tree, so an unstaged fix can pass the hook while the commit holds the broken version; CI `architecture` and `checks` run on the pushed commit and catch it. This is accepted.
 
 Only unambiguous rules block. Judgment calls warn. `remind-docs.sh` is the one judgment hook that blocks, because a warning at Stop never reaches the model; the agent may answer that nothing applies.
 

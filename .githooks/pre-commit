@@ -10,7 +10,11 @@ if ! pnpm dead-code; then
   echo "Blocked: the dead-code gate failed. Remove the unused code before committing." >&2
   exit 1
 fi
-if ! gitleaks protect --staged --redact; then
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Blocked: gitleaks is not installed. Install it with: brew install gitleaks" >&2
+  exit 1
+fi
+if ! gitleaks git --staged --redact; then
   echo "Blocked: gitleaks found a secret in the staged files." >&2
   exit 1
 fi

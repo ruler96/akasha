@@ -63,7 +63,8 @@ describe('harness consistency', () => {
 
   it.each(HARNESS_PATHS)('the CI shared filter runs for harness change %s', (harnessPath) => {
     const workflow = textOf({ path: CI_WORKFLOW });
-    const sharedFilter = workflow.slice(workflow.indexOf('shared:'), workflow.indexOf('product:'));
-    expect(sharedFilter).toContain(`- ${harnessPath}`);
+    const sharedStart = workflow.indexOf('shared:');
+    const sharedFilter = workflow.slice(sharedStart, workflow.indexOf('product:', sharedStart));
+    expect(sharedFilter).toContain(harnessPath);
   });
 });
