@@ -2,7 +2,7 @@ import { createBoxStatement, Domain, intakeStatements, MediaType, Sensitivity, t
 import { describe } from 'vitest';
 import { runEdgeJobRepositoryContract } from '../../core/test/contract/edge-job-repository-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
-import { sqlEdgeJobRepository } from '../src';
+import { sqlEdgeJobRepository, sqlUnitOfWork } from '../src';
 
 const NOW = '2026-12-20T10:00:00.000Z';
 const BOX_SLUG = 'work-open';
@@ -53,7 +53,7 @@ describe('sqlEdgeJobRepository', () => {
     createFixture: async () => {
       const database = await databaseWithBox();
       const repository: EdgeJobRepository = sqlEdgeJobRepository({ database });
-      return { repository, seedSource: ({ sourceId }) => seedSource({ database, sourceId }) };
+      return { repository, unitOfWork: sqlUnitOfWork({ database }), seedSource: ({ sourceId }) => seedSource({ database, sourceId }) };
     },
   });
 });

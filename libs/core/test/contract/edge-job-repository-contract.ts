@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
 import { EdgeJobState } from '../../src/edge-job';
 import type { DueEdgeJob, EdgeJobRepository, NewEdgeJob } from '../../src/edge-job-repository';
+import type { UnitOfWork } from '../../src/unit-of-work';
 
 export type EdgeJobRepositoryFixture = {
   repository: EdgeJobRepository;
+  unitOfWork: UnitOfWork;
   seedSource: ({ sourceId }: { sourceId: string }) => Promise<void>;
 };
 
@@ -88,5 +90,13 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     await repository.claim({ id: job.id, at: AT });
     await repository.finish({ id: job.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'provider refused', costUsd: 0, at: LATER });
     expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: FIRST_SOURCE, lastError: 'provider refused' }]);
+  });
+
+  it('commits the enqueue operation with other writes and removes the jobs of a source with its delete operation', async () => {
+    const { repository, unitOfWork } = await seededFixture(createFixture);
+    await unitOfWork.commit({ operations: [repository.enqueueOperation(jobOf({ sourceId: FIRST_SOURCE }))] });
+    expect(await repository.queuedSourceIds({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([FIRST_SOURCE]);
+    await unitOfWork.commit({ operations: [repository.deleteForSourceOperation({ sourceId: FIRST_SOURCE })] });
+    expect(await repository.queuedSourceIds({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([]);
   });
 }

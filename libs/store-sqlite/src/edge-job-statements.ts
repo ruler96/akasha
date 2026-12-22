@@ -20,6 +20,10 @@ export function enqueueEdgeJobStatement({
   };
 }
 
+export function deleteEdgeJobsForSourceStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return { sql: 'DELETE FROM edge_jobs WHERE source_id = ?', params: [sourceId] };
+}
+
 export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: string; at: string }): SqlStatement {
   return {
     sql: 'UPDATE edge_jobs SET state = ?, updated_at = ? WHERE state = ? AND updated_at < ?',
