@@ -1,0 +1,26 @@
+import type { Domain, Sensitivity } from './contract';
+import type { intakeStatements } from './graph-writes';
+import type { Excerpt } from './segments';
+import type { WriteOperation } from './unit-of-work';
+
+export type IntakeInsert = Parameters<typeof intakeStatements>[0];
+
+export type IntakeRepository = {
+  insertOperation(insert: IntakeInsert): WriteOperation;
+  supersedeOperation({ previousSourceId, sourceId }: { previousSourceId: string; sourceId: string }): WriteOperation;
+  registerMediaOperation({ sha256, mime, size, at }: { sha256: string; mime: string; size: number; at: string }): WriteOperation;
+  indexExcerptsOperation({
+    sourceId,
+    excerpts,
+    domain,
+    sensitivity,
+    boxId,
+  }: {
+    sourceId: string;
+    excerpts: Excerpt[];
+    domain: Domain;
+    sensitivity: Sensitivity;
+    boxId: number;
+  }): WriteOperation;
+  clearChunksOperation({ sourceId }: { sourceId: string }): WriteOperation;
+};

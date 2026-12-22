@@ -7,6 +7,7 @@ import {
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlSourceMoveRepository,
+  sqlIntakeRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../src/durable-sql-database';
@@ -23,6 +24,7 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
+    intakeRepository: sqlIntakeRepository(),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),

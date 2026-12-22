@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { Domain, MediaType, segmentsOf, Sensitivity } from '@akasha/core';
+import { sqlIntakeRepository } from '../src/intake-repository';
+import { sqlUnitOfWork } from '../src/unit-of-work';
+import { boxIdOf, NOW, sourceStatements, WORK_SOURCE } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+
+const NEW_SOURCE_ID = 'source-new';
+const NEW_TEXT = 'Maria prefers Tuesday calls';
+const NEW_BOX_ID = boxIdOf({ source: { domain: Domain.Work, sensitivity: Sensitivity.Public } });
+const MEDIA = { sha256: 'media-sha-2', mime: 'application/pdf', size: 512 };
+
+async function seeded(): Promise<NodeSqliteDatabase> {
+  const database = new NodeSqliteDatabase();
+  await database.transaction(sourceStatements({ source: WORK_SOURCE }));
+  return database;
+}
+
+function insertOf({ sourceId }: { sourceId: string }) {
+  return {
+    sourceId,
+    mediaType: MediaType.Note,
+    contentHash: `hash-${sourceId}`,
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Public,
+    boxId: NEW_BOX_ID,
+    at: NOW,
+    excerpts: segmentsOf({ text: NEW_TEXT }),
+    title: sourceId,
+    occurredAt: null,
+    url: null,
+    intakeModel: 'test',
+    injectionSuspected: false,
+    divergences: [],
+    originalDate: null,
+    externalReference: null,
+  };
+}
+
+function sourceIdsOf({ database }: { database: NodeSqliteDatabase }): Promise<{ id: string; supersededBy: string | null }[]> {
+  return database.all({ sql: 'SELECT id, superseded_by AS supersededBy FROM sources ORDER BY id', params: [] });
+}
+
+describe('intake repository operations', () => {
+  it('insertOperation writes the source and its excerpt chunks in one commit', async () => {
+    const database = await seeded();
+    const repository = sqlIntakeRepository();
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.insertOperation(insertOf({ sourceId: NEW_SOURCE_ID }))] });
+    expect(await sourceIdsOf({ database })).toContainEqual({ id: NEW_SOURCE_ID, supersededBy: null });
+    expect(
+      await database.all({ sql: 'SELECT source_id AS sourceId FROM enrichment_queue WHERE source_id = ?', params: [NEW_SOURCE_ID] }),
+    ).toEqual([{ sourceId: NEW_SOURCE_ID }]);
+  });
+
+  it('supersedeOperation marks the previous source as superseded', async () => {
+    const database = await seeded();
+    await sqlUnitOfWork({ database }).commit({
+      operations: [sqlIntakeRepository().supersedeOperation({ previousSourceId: WORK_SOURCE.id, sourceId: NEW_SOURCE_ID })],
+    });
+    expect(await database.all({ sql: 'SELECT superseded_by AS supersededBy FROM sources WHERE id = ?', params: [WORK_SOURCE.id] })).toEqual(
+      [{ supersededBy: NEW_SOURCE_ID }],
+    );
+  });
+
+  it('registerMediaOperation records the media once', async () => {
+    const database = await seeded();
+    const repository = sqlIntakeRepository();
+    const unitOfWork = sqlUnitOfWork({ database });
+    await unitOfWork.commit({ operations: [repository.registerMediaOperation({ ...MEDIA, at: NOW })] });
+    await unitOfWork.commit({ operations: [repository.registerMediaOperation({ ...MEDIA, at: NOW })] });
+    expect(await database.all({ sql: 'SELECT sha256 FROM media', params: [] })).toEqual([{ sha256: MEDIA.sha256 }]);
+  });
+
+  it('clearChunksOperation drops the chunks of a source and indexExcerptsOperation adds them back', async () => {
+    const database = await seeded();
+    const repository = sqlIntakeRepository();
+    const unitOfWork = sqlUnitOfWork({ database });
+    const chunkCountOf = async () =>
+      (
+        await database.all<{ sourceId: string }>({
+          sql: 'SELECT source_id AS sourceId FROM source_chunks WHERE source_id = ?',
+          params: [WORK_SOURCE.id],
+        })
+      ).length;
+    const before = await chunkCountOf();
+    await unitOfWork.commit({ operations: [repository.clearChunksOperation({ sourceId: WORK_SOURCE.id })] });
+    expect(await chunkCountOf()).toBe(0);
+    await unitOfWork.commit({
+      operations: [
+        repository.indexExcerptsOperation({
+          sourceId: WORK_SOURCE.id,
+          excerpts: segmentsOf({ text: WORK_SOURCE.text }),
+          domain: WORK_SOURCE.domain,
+          sensitivity: WORK_SOURCE.sensitivity,
+          boxId: boxIdOf({ source: WORK_SOURCE }),
+        }),
+      ],
+    });
+    expect(await chunkCountOf()).toBe(before);
+  });
+});

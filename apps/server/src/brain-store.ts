@@ -24,6 +24,7 @@ import {
   type SourceMoveRepository,
   type ExportRepository,
   type RestoreRepository,
+  type IntakeRepository,
   type VerificationRepository,
   type UnitOfWork,
   type SpendCap,
@@ -260,6 +261,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract verificationRepository(): VerificationRepository;
 
+  protected abstract intakeRepository(): IntakeRepository;
+
   protected abstract sourceMoveRepository(): SourceMoveRepository;
   protected abstract mediaJobRepository(): MediaJobRepository;
 
@@ -353,6 +356,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             notImportedRepository: this.notImportedRepository(),
             importRepository: this.importRepository(),
             verificationRepository: this.verificationRepository(),
+            intakeRepository: this.intakeRepository(),
             sourceMoveRepository: this.sourceMoveRepository(),
             mediaJobRepository: this.mediaJobRepository(),
             exportRepository: this.exportRepository(),

@@ -16,6 +16,7 @@ import {
   type SourceMoveRepository,
   type ExportRepository,
   type RestoreRepository,
+  type IntakeRepository,
   type VerificationRepository,
   type Pause,
   type UnitOfWork,
@@ -31,6 +32,7 @@ import {
   sqlMediaJobRepository,
   sqlSourceMoveRepository,
   sqlSpendLedger,
+  sqlIntakeRepository,
   sqlVerificationRepository,
   sqlAuditLog,
   sqlEdgeJobRepository,
@@ -79,6 +81,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected verificationRepository(): VerificationRepository {
     return sqlVerificationRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected intakeRepository(): IntakeRepository {
+    return sqlIntakeRepository();
   }
 
   protected sourceMoveRepository(): SourceMoveRepository {
