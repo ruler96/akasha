@@ -418,6 +418,25 @@ describe('server media preparation', () => {
     expect(await jobOf({ owner, sourceId: second, sha256: frame })).toMatchObject({ status: MediaJobStatus.Done });
   });
 
+  it('links each entry of a zip as media of its own, with a job for its source, and leaves the zip without renditions', async () => {
+    const { owner, token } = await setupOwner();
+    const archive = await storeMedia({ owner, mime: 'application/zip', bytes: new TextEncoder().encode('whatsapp export') });
+    const sourceId = await importLinked({ owner, token, externalReference: 'zip-entries', media: [archive] });
+    const voice = { name: 'PTT-0001.opus', mime: 'audio/opus', bytes: new TextEncoder().encode('voice note') };
+    const chat = { name: 'conversa.txt', mime: 'text/plain', bytes: new TextEncoder().encode('01/12/2026, 10:00 - Maria: Oi') };
+    const container = fakeContainer({
+      renditions: [voice, chat],
+      script: [doneStatus({ renditions: [voice, chat], note: 'archive entries not indexed: notes.xyz (unsupported_type)' })],
+    });
+    await runSlice({ owner, port: container.port });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port });
+    expect(await renditionsOf({ owner, sha256: archive })).toEqual([]);
+    expect(await jobOf({ owner, sourceId, sha256: archive })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: voice.bytes }) })).toBeDefined();
+    expect(await jobOf({ owner, sourceId, sha256: shaOf({ bytes: chat.bytes }) })).toBeDefined();
+  });
+
   it.each([
     ['answers not found', null],
     ['answers idle', { status: PreparationContainerStatus.Idle, reason: null, note: null, pageBatch: null, renditions: [] }],
@@ -917,13 +936,23 @@ describe('extraction_status preparesMedia', () => {
   function handlerOf({ preparesMedia, database }: { preparesMedia: boolean; database: RoleContext['database'] }) {
     const handlers = new Map<
       string,
-      (args: { offset: number; awaitingOffset: number; pendingOffset: number }) => Promise<{ content: { text: string }[] }>
+      (args: {
+        offset: number;
+        awaitingOffset: number;
+        pendingOffset: number;
+        unsupportedOffset: number;
+      }) => Promise<{ content: { text: string }[] }>
     >();
     const server = {
       registerTool: (
         name: string,
         _config: unknown,
-        handler: (args: { offset: number; awaitingOffset: number; pendingOffset: number }) => Promise<{ content: { text: string }[] }>,
+        handler: (args: {
+          offset: number;
+          awaitingOffset: number;
+          pendingOffset: number;
+          unsupportedOffset: number;
+        }) => Promise<{ content: { text: string }[] }>,
       ) => handlers.set(name, handler),
     } as unknown as McpServer;
     registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
@@ -937,7 +966,10 @@ describe('extraction_status preparesMedia', () => {
     const text = await withBrain({
       owner,
       work: async (database) =>
-        String((await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0, pendingOffset: 0 })).content[0]?.text),
+        String(
+          (await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0, pendingOffset: 0, unsupportedOffset: 0 }))
+            .content[0]?.text,
+        ),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });
   });

@@ -64,29 +64,14 @@ import {
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
   ARCHIVE_MEDIA_MIMES,
-  ARCHIVE_ENTRY_DIRECTORY_PREFIX,
-  ARCHIVE_ENTRY_FILE_NAME,
-  ARCHIVE_RENDITION_NAME_PREFIX,
-  ARCHIVE_NO_RENDITION_REASON,
-  ARCHIVE_PAGES_NOT_INDEXED_REASON,
+  ARCHIVE_ENTRY_NAME_PREFIX,
   ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
-  ARCHIVE_PASSTHROUGH_MIMES,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
-  ARCHIVE_TEXT_EXTENSION,
-  ARCHIVE_TEXT_NAME_PREFIX,
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import {
-  ArchiveRejectedError,
-  ArchiveSkipReason,
-  readArchive,
-  type ArchiveEntry,
-  type ArchiveReading,
-  type ArchiveSkip,
-} from './zip-archive';
-import { normalizeChatText } from './whatsapp-chat';
+import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -621,7 +606,6 @@ function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Bu
 
 function archiveMimeOf({ name }: { name: string }): string | null {
   const extension = extname(name).toLowerCase();
-  if (extension === ARCHIVE_TEXT_EXTENSION) return MediaMime.Text;
   const mime = ARCHIVE_MEDIA_MIMES[extension];
   return mime === undefined ? null : mime;
 }
@@ -631,112 +615,35 @@ function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
   return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
 }
 
-type ArchiveEntryOutcome = { renditions: PreparedRendition[]; skip: ArchiveSkip | null };
-
-async function archiveTextOutcomeOf({
-  input,
-  entry,
-  index,
-}: {
-  input: PreparationInput;
-  entry: ArchiveEntry;
-  index: number;
-}): Promise<ArchiveEntryOutcome> {
-  const text = normalizeChatText({ text: entry.bytes.toString('utf8') });
-  if (text.trim().length === 0) return { renditions: [], skip: null };
-  const path = join(input.directory, `${ARCHIVE_TEXT_NAME_PREFIX}-${index}${ARCHIVE_TEXT_EXTENSION}`);
-  await writeFile(path, text, 'utf8');
-  return { renditions: [{ path, mime: MediaMime.Text }], skip: null };
-}
-
-function archiveEntryNoteOf({ prepared }: { prepared: PreparedMedia }): string | null {
-  if (prepared.pageBatch === null) return prepared.note;
-  if (prepared.pageBatch.nextPage === null) return prepared.note;
-  return `${ARCHIVE_PAGES_NOT_INDEXED_REASON} ${prepared.pageBatch.nextPage}-${prepared.pageBatch.pageTotal}`;
-}
-
-async function archiveEntryOutcomeOf({
-  run,
-  imageConverter,
-  input,
-  entry,
-  mime,
-  index,
-}: {
-  run: CommandRunner;
-  imageConverter: ImageConverter;
-  input: PreparationInput;
-  entry: ArchiveEntry;
-  mime: string;
-  index: number;
-}): Promise<ArchiveEntryOutcome> {
-  const entryDirectory = join(input.directory, `${ARCHIVE_ENTRY_DIRECTORY_PREFIX}-${index}`);
-  const entryPath = join(entryDirectory, `${ARCHIVE_ENTRY_FILE_NAME}${extname(entry.name).toLowerCase()}`);
-  await mkdir(entryDirectory);
-  await writeFile(entryPath, entry.bytes);
-  try {
-    const prepared = await createMediaPreparation({ run, imageConverter })({
-      inputPath: entryPath,
-      mime,
-      size: entry.bytes.length,
-      label: `${input.label} ${entry.name}`,
-      extractText: false,
-      directory: entryDirectory,
-      signal: input.signal,
-      fromPage: PDF_FIRST_PAGE,
-    });
-    const entryNote = archiveEntryNoteOf({ prepared });
-    const noteSkip = entryNote === null ? null : { name: entry.name, reason: entryNote };
-    if (prepared.renditions.length > 0) {
-      const renditions = await Promise.all(
-        prepared.renditions.map(async (rendition, position) => {
-          const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${position}-${basename(rendition.path)}`);
-          await rename(rendition.path, path);
-          return { path, mime: rendition.mime };
-        }),
-      );
-      return { renditions, skip: noteSkip };
-    }
-    if (!ARCHIVE_PASSTHROUGH_MIMES.includes(mime)) {
-      const reason = prepared.note === null ? ARCHIVE_NO_RENDITION_REASON : prepared.note;
-      return { renditions: [], skip: { name: entry.name, reason } };
-    }
-    const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${basename(entryPath)}`);
-    await rename(entryPath, path);
-    return { renditions: [{ path, mime }], skip: noteSkip };
-  } catch (error: unknown) {
-    if (!(error instanceof MediaToolFailedError)) throw error;
-    return { renditions: [], skip: { name: entry.name, reason: error.tool } };
-  }
-}
-
-async function archiveRenditions({
-  run,
-  imageConverter,
-  input,
-}: {
-  run: CommandRunner;
-  imageConverter: ImageConverter;
-  input: PreparationInput;
-}): Promise<PreparedMedia> {
+async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
   const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
-  const planned = reading.entries.map((entry) => ({ entry, mime: archiveMimeOf({ name: entry.name }) }));
+  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: archiveMimeOf({ name: entry.name }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
     .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
-  const outcomes = await Promise.all(
-    planned.flatMap(({ entry, mime }, index) => {
+  const renditions = await Promise.all(
+    planned.flatMap(({ entry, index, mime }) => {
       if (mime === null) return [];
-      if (mime === MediaMime.Text) return [archiveTextOutcomeOf({ input, entry, index })];
-      return [archiveEntryOutcomeOf({ run, imageConverter, input, entry, mime, index })];
+      return [writeEntryOf({ directory: input.directory, entry, index, mime })];
     }),
   );
-  const skipped = [...reading.skipped, ...unsupported, ...outcomes.flatMap(({ skip }) => (skip === null ? [] : [skip]))];
-  return {
-    renditions: outcomes.flatMap(({ renditions }) => renditions),
-    note: archiveNoteOf({ skipped }),
-    pageBatch: null,
-  };
+  return { renditions, note: archiveNoteOf({ skipped: [...reading.skipped, ...unsupported] }), pageBatch: null };
+}
+
+async function writeEntryOf({
+  directory,
+  entry,
+  index,
+  mime,
+}: {
+  directory: string;
+  entry: { name: string; bytes: Buffer };
+  index: number;
+  mime: string;
+}): Promise<PreparedRendition> {
+  const path = join(directory, `${ARCHIVE_ENTRY_NAME_PREFIX}-${index}${extname(entry.name).toLowerCase()}`);
+  await writeFile(path, entry.bytes);
+  return { path, mime };
 }
 
 export function createMediaPreparation({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparation {
@@ -747,7 +654,7 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ run, imageConverter, input });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };
