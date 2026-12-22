@@ -75,7 +75,7 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 ## Tests are mandatory
 
-A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
+A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. A shell command that busy-waits (`< /dev/zero`, or a `while`/`until` loop without `--watch`, `gh run watch`, `wait`, `tail -f`, `inotifywait` or `fswatch`) is blocked by `guard-busy-wait.sh`; wait with `run_in_background` or a `--watch` command. Details in `.claude/HARNESS.md` → Prove.
 
 ## Ports and adapters
 
