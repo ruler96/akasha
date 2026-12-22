@@ -45,3 +45,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Hybrid enrichment](hybrid-enrichment/spec.md) | Imports wait in the enrichment queue, reads hint the client AI to classify what they read, `brief` falls back to sources, and the owner's `all` needs a passkey and says every box | Building |
 | [CLI progress every 5 seconds](cli-progress/spec.md) | Every long CLI command writes a progress line to stderr at least every 5 seconds; export stops at the first page with an excess record | In review |
 | [Server-side entity linking](server-edge-extraction/spec.md) | Edges proposed on the server by a hosted model behind a neutral port, reviewed by the owner, idempotent and spend-capped | In review |
+| [Provider answers validated](provider-answers-validated/spec.md) | Workers AI and media container answers are parsed with schemas at the adapter; a mismatch is the typed malformed failure | In review |
