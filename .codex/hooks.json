@@ -48,6 +48,12 @@
           },
           {
             "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/guard-busy-wait.sh\"",
+            "timeout": 10,
+            "statusMessage": "Guarding busy-wait loops"
+          },
+          {
+            "type": "command",
             "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/guard-verify-records.sh\"",
             "timeout": 10,
             "statusMessage": "Guarding the records of green commits"
