@@ -1,5 +1,16 @@
 import type { ConnectionCapability } from './connection-capability';
-import type { SourceVectorCache, Embedder, GrantScope, JevLanguage, JevVerifier, Pause, Random, SpendCap, SqlDatabase } from '@akasha/core';
+import type {
+  Clock,
+  SourceVectorCache,
+  Embedder,
+  GrantScope,
+  JevLanguage,
+  JevVerifier,
+  Pause,
+  Random,
+  SpendCap,
+  SqlDatabase,
+} from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
 
@@ -19,4 +30,5 @@ export type RoleContext = {
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   random: Random;
+  clock: Clock;
 };

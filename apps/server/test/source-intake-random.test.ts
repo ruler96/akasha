@@ -46,6 +46,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     embeddingSpend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 1, clock: systemClock },
     scheduleSourceVectors: () => Promise.resolve(),
     random,
+    clock: systemClock,
   };
 }
 
