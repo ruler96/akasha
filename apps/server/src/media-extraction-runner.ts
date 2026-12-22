@@ -1,5 +1,5 @@
 import {
-  type MediaBlobStore,
+  type MediaBlobReader,
   backoffMillisecondsOf,
   dueMediaJobStatement,
   isEmailOf,
@@ -76,7 +76,7 @@ export type MediaVerifier = ({ text }: { text: string }) => Promise<Verification
 
 type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
-export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
+export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
   return async ({ sha256, range }) => {
     try {
       return range === null ? await blobs.read({ sha256 }) : await blobs.readRange({ sha256, offset: range.offset, length: range.length });

@@ -1,5 +1,6 @@
 import {
-  type MediaBlobStore,
+  type MediaBlobReader,
+  type MediaBlobWriter,
   MediaKind,
   mediaKindOf,
   MediaBlobOutcomeKind,
@@ -81,11 +82,11 @@ export type PreparationEnvironment = {
   writeMedia: WriteMedia;
 };
 
-export function readMediaRangeOf({ blobs }: { blobs: MediaBlobStore }): ReadMediaRange {
+export function readMediaRangeOf({ blobs }: { blobs: MediaBlobReader }): ReadMediaRange {
   return ({ sha256, offset, length }) => blobs.readRange({ sha256, offset, length });
 }
 
-export function writeMediaOf({ blobs }: { blobs: MediaBlobStore }): WriteMedia {
+export function writeMediaOf({ blobs }: { blobs: MediaBlobWriter }): WriteMedia {
   return async ({ sha256, mime, bytes }) => {
     const outcome = await blobs.write({ sha256, mime, body: bytes });
     if (outcome.kind === MediaBlobOutcomeKind.Stored) return;
