@@ -27,6 +27,8 @@ Two constraints from the code:
 8. Protocol text read by models (MCP instructions, memory protocol, tool descriptions, MCP prompts) stays English. Everything a person reads follows the user's locale where a translation exists.
 9. The architecture gate gets a `locale` rule: literal zones, tags, `UTC`, and `toLocale*` or `Intl` calls without an explicit locale or timezone are allowed only in the locale module, and calendar day math takes a `timeZone`.
 
+10. Member inheritance. Members have no user row today: a member is a person who accepted an invite, and they are stored as `owners` rows with a passkey, the same as owners. So the four columns go on `owners` now. When the member feature moves members to their own record, the member row inherits the columns by copying them from the `owners` row in that feature's migration, with their `source` values unchanged. No value is derived again, and a member keeps `browser` or `owner_set` exactly as captured.
+
 ## How it is enforced
 
 - The `locale` rule in `tools/architecture`, with red fixtures before the implementation, named in AGENTS.md.
