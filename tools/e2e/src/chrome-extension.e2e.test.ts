@@ -58,8 +58,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await context.close();
-  await server.stop();
+  await context?.close();
+  await server?.stop();
   await rm(directory, { recursive: true, force: true });
 });
 
