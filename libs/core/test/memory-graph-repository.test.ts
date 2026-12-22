@@ -1,0 +1,91 @@
+import { describe } from 'vitest';
+import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from './contract/graph-repository-contract';
+import { emptyMemoryGraphState, memoryGraphRepository, type MemoryGraphState } from '../src/memory-graph-repository';
+import { memoryUnitOfWork } from '../src/unit-of-work';
+import { EnrichmentStatus } from '../src/graph-enums';
+
+const MEMORY_BOX_ID = 1;
+const MEMORY_RESTRICTED_BOX_ID = 2;
+
+function nextIdOf({ rows }: { rows: { id: number }[] }): number {
+  return rows.reduce((largest, row) => Math.max(largest, row.id), 0) + 1;
+}
+
+function memorySeedOf({ state }: { state: MemoryGraphState }): GraphSeed {
+  return {
+    source: async ({ id }) => {
+      state.sources.push({ id });
+      state.queue.push({ sourceId: id, status: EnrichmentStatus.Pending });
+    },
+    entity: async ({ name, boxId, domain, sensitivity, originSourceId }) => {
+      const id = nextIdOf({ rows: state.entities });
+      state.entities.push({ id, canonicalName: name, boxId, domain, sensitivity, originSourceId });
+      state.aliases.push({ entityId: id, alias: name, originSourceId });
+      return id;
+    },
+    alias: async ({ entityId, alias, originSourceId }) => {
+      state.aliases.push({ entityId, alias, originSourceId });
+    },
+    fact: async (request) => {
+      const id = nextIdOf({ rows: state.facts });
+      state.facts.push({
+        id,
+        subjectEntityId: request.subjectEntityId,
+        predicate: request.predicate,
+        objectText: request.objectText,
+        validFrom: request.validFrom,
+        validTo: null,
+        supersededBy: null,
+        status: request.status,
+        sourceId: request.sourceId,
+        boxId: request.boxId,
+        domain: request.domain,
+        sensitivity: request.sensitivity,
+      });
+      return id;
+    },
+    edge: async (request) => {
+      const id = nextIdOf({ rows: state.edges });
+      state.edges.push({
+        id,
+        fromEntityId: request.fromEntityId,
+        toEntityId: request.toEntityId,
+        relation: request.relation,
+        status: request.status,
+        sourceId: request.sourceId,
+        boxId: request.boxId,
+        domain: request.domain,
+        sensitivity: request.sensitivity,
+      });
+      return id;
+    },
+  };
+}
+
+function memoryInspectorOf({ state }: { state: MemoryGraphState }): GraphInspector {
+  return {
+    sources: async () => state.sources.map(({ id }) => ({ id })),
+    queue: async () => state.queue.map(({ sourceId, status }) => ({ sourceId, status })),
+    entities: async () => state.entities.map(({ id, canonicalName, originSourceId }) => ({ id, canonicalName, originSourceId })),
+    aliases: async () => state.aliases.map(({ entityId, alias, originSourceId }) => ({ entityId, alias, originSourceId })),
+    facts: async () => state.facts.map((fact) => ({ ...fact })),
+    edges: async () => state.edges.map((edge) => ({ ...edge })),
+    identityLinks: async () => state.identityLinks.map(({ entityAId, entityBId }) => ({ entityAId, entityBId })),
+  };
+}
+
+describe('memoryGraphRepository', () => {
+  runGraphRepositoryContract({
+    createFixture: async () => {
+      const state = emptyMemoryGraphState();
+      return {
+        repository: memoryGraphRepository({ state }),
+        unitOfWork: memoryUnitOfWork(),
+        seed: memorySeedOf({ state }),
+        inspect: memoryInspectorOf({ state }),
+        boxId: MEMORY_BOX_ID,
+        restrictedBoxId: MEMORY_RESTRICTED_BOX_ID,
+      };
+    },
+  });
+});

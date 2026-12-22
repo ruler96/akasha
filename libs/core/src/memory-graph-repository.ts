@@ -1,0 +1,257 @@
+import type { Domain, RelationKind, Sensitivity } from './contract';
+import { EnrichmentStatus, FactStatus } from './graph-enums';
+import type {
+  CorrectFactRequest,
+  ForgetSourceRequest,
+  GraphRepository,
+  LinkIdentityRequest,
+  NewEdgeRequest,
+  ReviewEdgeRequest,
+  ReviewFactRequest,
+  SubmitClassificationRequest,
+} from './graph-repository';
+import type { EntityReference, ProposedFact } from './graph-writes';
+import { isSymmetricRelation } from './relations';
+import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
+
+type MemoryGraphSource = { id: string };
+
+type MemoryGraphQueueItem = { sourceId: string; status: EnrichmentStatus };
+
+type MemoryGraphEntity = {
+  id: number;
+  canonicalName: string;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  originSourceId: string;
+};
+
+type MemoryGraphAlias = { entityId: number; alias: string; originSourceId: string };
+
+type MemoryGraphFact = {
+  id: number;
+  subjectEntityId: number;
+  predicate: string;
+  objectText: string;
+  validFrom: string;
+  validTo: string | null;
+  supersededBy: number | null;
+  status: FactStatus;
+  sourceId: string;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+};
+
+type MemoryGraphEdge = {
+  id: number;
+  fromEntityId: number;
+  toEntityId: number;
+  relation: RelationKind;
+  status: FactStatus;
+  sourceId: string;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+};
+
+type MemoryIdentityLink = { entityAId: number; entityBId: number; confirmedAt: string };
+
+export type MemoryGraphState = {
+  sources: MemoryGraphSource[];
+  queue: MemoryGraphQueueItem[];
+  entities: MemoryGraphEntity[];
+  aliases: MemoryGraphAlias[];
+  facts: MemoryGraphFact[];
+  edges: MemoryGraphEdge[];
+  identityLinks: MemoryIdentityLink[];
+};
+
+type NewMemoryGraphFact = Omit<MemoryGraphFact, 'id' | 'supersededBy'>;
+
+export function emptyMemoryGraphState(): MemoryGraphState {
+  return { sources: [], queue: [], entities: [], aliases: [], facts: [], edges: [], identityLinks: [] };
+}
+
+function nextIdOf({ rows }: { rows: { id: number }[] }): number {
+  return rows.reduce((largest, row) => Math.max(largest, row.id), 0) + 1;
+}
+
+function entityOf({ state, reference }: { state: MemoryGraphState; reference: EntityReference }): MemoryGraphEntity {
+  const entity =
+    'entityId' in reference
+      ? state.entities.find((candidate) => candidate.id === reference.entityId)
+      : state.entities.find((candidate) => candidate.canonicalName === reference.name && candidate.boxId === reference.boxId);
+  if (entity === undefined) throw new Error(`Entity reference cannot be resolved: ${JSON.stringify(reference)}`);
+  return entity;
+}
+
+function isEntityReferenced({ state, entityId }: { state: MemoryGraphState; entityId: number }): boolean {
+  return (
+    state.facts.some((fact) => fact.subjectEntityId === entityId) ||
+    state.edges.some((edge) => edge.fromEntityId === entityId || edge.toEntityId === entityId) ||
+    state.identityLinks.some((link) => link.entityAId === entityId || link.entityBId === entityId)
+  );
+}
+
+function insertFact({ state, fact }: { state: MemoryGraphState; fact: NewMemoryGraphFact }): number {
+  const id = nextIdOf({ rows: state.facts });
+  state.facts.push({ id, supersededBy: null, ...fact });
+  return id;
+}
+
+function correctFact({ state, request }: { state: MemoryGraphState; request: CorrectFactRequest }): void {
+  const newFactId = insertFact({
+    state,
+    fact: {
+      subjectEntityId: request.entityId,
+      predicate: request.predicate,
+      objectText: request.newObject,
+      validFrom: request.validFrom,
+      validTo: null,
+      status: request.status,
+      sourceId: request.sourceId,
+      boxId: request.boxId,
+      domain: request.domain,
+      sensitivity: request.sensitivity,
+    },
+  });
+  state.facts
+    .filter((fact) => fact.id === request.oldFactId)
+    .forEach((fact) => {
+      fact.validTo = request.validFrom;
+      fact.supersededBy = newFactId;
+    });
+}
+
+function insertEdge({ state, edge }: { state: MemoryGraphState; edge: NewEdgeRequest }): void {
+  const { status = FactStatus.Proposed } = edge;
+  const fromEntity = entityOf({ state, reference: edge.from });
+  const toEntity = entityOf({ state, reference: edge.to });
+  const isSymmetric = isSymmetricRelation({ relation: edge.relationship.relation });
+  const fromEntityId = isSymmetric ? Math.min(fromEntity.id, toEntity.id) : fromEntity.id;
+  const toEntityId = isSymmetric ? Math.max(fromEntity.id, toEntity.id) : toEntity.id;
+  const isDuplicate = state.edges.some(
+    (existing) =>
+      existing.fromEntityId === fromEntityId &&
+      existing.toEntityId === toEntityId &&
+      existing.relation === edge.relationship.relation &&
+      existing.domain === edge.domain &&
+      existing.sensitivity === edge.sensitivity,
+  );
+  if (isDuplicate) return;
+  state.edges.push({
+    id: nextIdOf({ rows: state.edges }),
+    fromEntityId,
+    toEntityId,
+    relation: edge.relationship.relation,
+    status,
+    sourceId: edge.sourceId,
+    boxId: edge.boxId,
+    domain: edge.domain,
+    sensitivity: edge.sensitivity,
+  });
+}
+
+function submitClassification({ state, request }: { state: MemoryGraphState; request: SubmitClassificationRequest }): void {
+  request.facts.forEach(({ predicate, object, validFrom, validTo = null, status = FactStatus.Proposed }: ProposedFact, index) => {
+    const target = request.entities[index];
+    if (target === undefined) throw new Error(`Fact without resolved entity at position ${index}`);
+    const subject = entityOf({ state, reference: target.reference });
+    insertFact({
+      state,
+      fact: {
+        subjectEntityId: subject.id,
+        predicate,
+        objectText: object,
+        validFrom,
+        validTo,
+        status,
+        sourceId: request.sourceId,
+        boxId: request.boxId,
+        domain: request.domain,
+        sensitivity: request.sensitivity,
+      },
+    });
+  });
+  request.edges.forEach((edge) => insertEdge({ state, edge }));
+  state.queue
+    .filter((item) => item.sourceId === request.sourceId)
+    .forEach((item) => {
+      item.status = EnrichmentStatus.Done;
+    });
+}
+
+function linkIdentity({ state, request }: { state: MemoryGraphState; request: LinkIdentityRequest }): void {
+  entityOf({ state, reference: { entityId: request.entityAId } });
+  entityOf({ state, reference: { entityId: request.entityBId } });
+  const lowerEntityId = Math.min(request.entityAId, request.entityBId);
+  const higherEntityId = Math.max(request.entityAId, request.entityBId);
+  const isLinked = state.identityLinks.some((link) => link.entityAId === lowerEntityId && link.entityBId === higherEntityId);
+  if (isLinked) return;
+  state.identityLinks.push({ entityAId: lowerEntityId, entityBId: higherEntityId, confirmedAt: request.at });
+}
+
+function forgetSource({ state, request }: { state: MemoryGraphState; request: ForgetSourceRequest }): void {
+  const { sourceId } = request;
+  state.facts = state.facts.filter((fact) => fact.sourceId !== sourceId);
+  state.edges = state.edges.filter((edge) => edge.sourceId !== sourceId);
+  state.queue = state.queue.filter((item) => item.sourceId !== sourceId);
+  state.sources = state.sources.filter((source) => source.id !== sourceId);
+  state.entities
+    .filter((entity) => entity.originSourceId === sourceId && isEntityReferenced({ state, entityId: entity.id }))
+    .forEach((entity) => {
+      const survivingAlias = state.aliases.find((alias) => alias.entityId === entity.id && alias.originSourceId !== sourceId);
+      if (survivingAlias === undefined) return;
+      entity.canonicalName = survivingAlias.alias;
+    });
+  state.aliases = state.aliases.filter((alias) => alias.originSourceId !== sourceId);
+  const isOrphan = (entity: MemoryGraphEntity): boolean =>
+    !state.sources.some((source) => source.id === entity.originSourceId) && !isEntityReferenced({ state, entityId: entity.id });
+  const orphanIds = state.entities.filter(isOrphan).map((entity) => entity.id);
+  state.aliases = state.aliases.filter((alias) => !orphanIds.includes(alias.entityId));
+  state.entities = state.entities.filter((entity) => !orphanIds.includes(entity.id));
+}
+
+export function memoryGraphRepository({ state }: { state: MemoryGraphState }): GraphRepository {
+  function operationOf({ change }: { change: () => void }): WriteOperation {
+    let snapshot: MemoryGraphState = state;
+    return memoryWriteOperationOf({
+      apply: () => {
+        snapshot = structuredClone(state);
+        change();
+      },
+      revert: () => {
+        Object.assign(state, snapshot);
+      },
+    });
+  }
+
+  return {
+    correctFactOperation: (request) => operationOf({ change: () => correctFact({ state, request }) }),
+    reviewFactOperation: ({ factId, status }: ReviewFactRequest) =>
+      operationOf({
+        change: () => {
+          state.facts
+            .filter((fact) => fact.id === factId)
+            .forEach((fact) => {
+              fact.status = status;
+            });
+        },
+      }),
+    reviewEdgeOperation: ({ edgeId, status }: ReviewEdgeRequest) =>
+      operationOf({
+        change: () => {
+          state.edges
+            .filter((edge) => edge.id === edgeId)
+            .forEach((edge) => {
+              edge.status = status;
+            });
+        },
+      }),
+    linkIdentityOperation: (request) => operationOf({ change: () => linkIdentity({ state, request }) }),
+    forgetSourceOperation: (request) => operationOf({ change: () => forgetSource({ state, request }) }),
+    submitClassificationOperation: (request) => operationOf({ change: () => submitClassification({ state, request }) }),
+  };
+}

@@ -13,6 +13,7 @@ import { runHarnessReadModelContract, type HarnessSeed } from '../../core/test/c
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { NOW } from '../../core/test/graph-fixture';
 import { sqlHarnessReadModel } from '../src';
+import { sourceIntakeStatements } from './contract-seeds';
 
 const ORIGIN_SOURCE_ID = 'source-contract';
 
@@ -30,26 +31,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): HarnessSeed 
       return boxId;
     },
     source: async ({ id, boxId, domain, sensitivity, injectionSuspected, supersededBy }) => {
-      await database.transaction(
-        intakeStatements({
-          sourceId: id,
-          mediaType: MediaType.Note,
-          contentHash: id,
-          domain,
-          sensitivity,
-          boxId,
-          at: NOW,
-          excerpts: segmentsOf({ text: id }),
-          title: id,
-          occurredAt: null,
-          url: null,
-          intakeModel: 'test',
-          injectionSuspected,
-          divergences: [],
-          originalDate: null,
-          externalReference: null,
-        }),
-      );
+      await database.transaction(sourceIntakeStatements({ id, boxId, domain, sensitivity, injectionSuspected }));
       if (supersededBy !== null) {
         await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: [supersededBy, id] });
       }

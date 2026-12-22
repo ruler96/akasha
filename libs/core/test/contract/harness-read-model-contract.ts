@@ -49,7 +49,7 @@ export type HarnessSeed = {
   edge(request: EdgeSeed): Promise<void>;
 };
 
-export type HarnessReadModelFixture = { readModel: HarnessReadModel; seed: HarnessSeed };
+type HarnessReadModelFixture = { readModel: HarnessReadModel; seed: HarnessSeed };
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
 const CHIEF_OF_STAFF_GRANT: GrantScope = { role: AgentRole.ChiefOfStaff, allowedBoxes: null };
