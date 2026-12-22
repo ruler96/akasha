@@ -1,5 +1,5 @@
 import { RelationKind } from './contract';
-import { EDGE_OWNER_ALIAS, EDGE_SIMILARITY_PROPOSAL_THRESHOLD } from './constants';
+import { EDGE_OWNER_ALIAS, EDGE_ENTITY_SIMILARITY_THRESHOLD } from './constants';
 import { normalizeText } from './text';
 
 export type EntityCandidateName = { entityId: number; names: string[]; similarity: number };
@@ -40,7 +40,7 @@ export function resolveEntityDecisionOf({
   const [exactId] = exactIds;
   if (exactId !== undefined) return { kind: EntityDecisionKind.Attach, entityId: exactId };
   const similarIds = candidates
-    .filter((candidate) => candidate.similarity >= EDGE_SIMILARITY_PROPOSAL_THRESHOLD)
+    .filter((candidate) => candidate.similarity >= EDGE_ENTITY_SIMILARITY_THRESHOLD)
     .map((candidate) => candidate.entityId);
   if (similarIds.length > 0) return { kind: EntityDecisionKind.Propose, entityIds: similarIds };
   return { kind: EntityDecisionKind.Create };

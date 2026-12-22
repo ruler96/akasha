@@ -1,0 +1,22 @@
+import type { ProposedEdge } from './edge-extraction';
+import type { VerificationLanguage } from './verification-language';
+
+export enum EdgeExtractionFailureReason {
+  Timeout = 'Timeout',
+  RateLimited = 'RateLimited',
+  Unavailable = 'Unavailable',
+  InvalidResponse = 'InvalidResponse',
+  BudgetExhausted = 'BudgetExhausted',
+}
+
+export type EdgeExtraction = { edges: ProposedEdge[]; costUsd: number };
+
+export type EdgeExtractionFailure = { reason: EdgeExtractionFailureReason };
+
+export type EdgeExtractor = {
+  extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
+};
+
+export function isEdgeExtractionFailure(result: EdgeExtraction | EdgeExtractionFailure): result is EdgeExtractionFailure {
+  return 'reason' in result;
+}

@@ -195,7 +195,7 @@ export const WEBP_SIGNATURE: string = 'WEBP';
 export const WEBP_FORM_OFFSET = 8;
 export const EDGE_WINDOW_MAX_CHARACTERS = 30_000;
 export const EDGE_WINDOW_OVERLAP_CHARACTERS = 200;
-export const EDGE_SIMILARITY_PROPOSAL_THRESHOLD = 0.8;
+export const EDGE_ENTITY_SIMILARITY_THRESHOLD = 0.8;
 export const EDGE_OWNER_ALIAS = 'dono';
 export const EDGE_PLACEHOLDER_NAMES: string[] = [
   'ele',
