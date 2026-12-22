@@ -61,6 +61,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
+  EDGE_BACKLOG_MAX_LIMIT,
   MEDIA_NOT_UPLOADED_REASON,
   MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON,
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
@@ -437,12 +438,12 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.EdgeExtractionBacklog,
     {
       description:
-        'Queues the edge extraction of the existing sources that are eligible and not queued yet. It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued) and how many are not eligible (ineligible). Running it again queues nothing new. Owner only.',
-      inputSchema: z.object({}),
+        'Queues the edge extraction of the existing sources that are eligible and not queued yet, oldest first, at most limit per call (1 to 500). It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued), how many are not eligible (ineligible) and how many eligible ones still wait (remaining). Call it again to continue. Owner only.',
+      inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT) }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async () => {
-      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant() });
+    async ({ limit }) => {
+      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant(), limit });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },

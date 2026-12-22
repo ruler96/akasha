@@ -14,7 +14,7 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlAuditLog, sqlHandoffRepository, sqlHarnessReadModel, sqlIntakeDuplicates } from '@akasha/store-sqlite';
+import { sqlAuditLog, sqlHandoffRepository, sqlHarnessReadModel, sqlIntakeDuplicates, sqlUnitOfWork } from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -38,6 +38,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },

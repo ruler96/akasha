@@ -14,6 +14,7 @@ import {
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
+  type UnitOfWork,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
@@ -240,6 +241,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract auditLog(): AuditLog;
 
+  protected abstract unitOfWork(): UnitOfWork;
+
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
@@ -312,6 +315,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             handoffRepository: this.handoffRepository(),
             harnessReadModel: this.harnessReadModel(),
             auditLog: this.auditLog(),
+            unitOfWork: this.unitOfWork(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

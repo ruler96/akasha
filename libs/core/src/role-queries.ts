@@ -1,11 +1,10 @@
 import { DATABASE_FALSE, HIDDEN_OWNER_NAME } from './constants';
 import type { GrantScope } from './boxes';
-import type { AgentRole, Domain, MediaType, Sensitivity } from './contract';
-import type { MediaExtractionAction } from './media-extraction';
-import { CommitmentStatus, EnrichmentStatus, FactStatus, type AuditedTable } from './graph-enums';
+import type { AuditEntry } from './audit-log';
+import type { MediaType } from './contract';
+import { CommitmentStatus, EnrichmentStatus, FactStatus } from './graph-enums';
 import { scopeClause, scopeCondition } from './graph-queries';
 import type { SqlParameter, SqlStatement } from './sql-database';
-import type { Tool } from './tool';
 
 const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,
   f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity`;
@@ -202,27 +201,7 @@ export function searchRateLimitMessage({ retryAfterSeconds }: { retryAfterSecond
   return `Search rate limit reached; try again in ${retryAfterSeconds} seconds`;
 }
 
-export function auditStatement({
-  role,
-  action,
-  table,
-  target,
-  detail,
-  domain,
-  sensitivity,
-  boxId,
-  at,
-}: {
-  role: AgentRole;
-  action: Tool | MediaExtractionAction;
-  table: AuditedTable;
-  target: string;
-  detail: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  at: string;
-}): SqlStatement {
+export function auditStatement({ role, action, table, target, detail, domain, sensitivity, boxId, at }: AuditEntry): SqlStatement {
   return {
     sql: 'INSERT INTO audit (happened_at, actor, action, target_table, target_id, detail, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     params: [at, role, action, table, target, detail, domain, sensitivity, boxId],

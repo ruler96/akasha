@@ -1,5 +1,4 @@
 import {
-  auditStatement,
   AuditedTable,
   DATABASE_FALSE,
   DATABASE_TRUE,
@@ -40,7 +39,7 @@ const handoffIdSchema = z.number().int().positive();
 const textItemsSchema = z.array(z.string().min(1).max(HANDOFF_ITEM_MAX_LENGTH)).max(HANDOFF_ITEMS_MAX_COUNT);
 
 export function registerHandoffTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, clock, handoffRepository } = context;
+  const { database, scope, clock, handoffRepository, auditLog, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -111,8 +110,8 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
           createdAt,
         },
       });
-      await database.run(
-        auditStatement({
+      await auditLog.recordEntry({
+        entry: {
           role,
           action: Tool.Handoff,
           table: AuditedTable.Handoffs,
@@ -122,8 +121,8 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
           sensitivity: assessment.sensitivity,
           boxId: box.id,
           at: instantOf({ clock }),
-        }),
-      );
+        },
+      });
       return simpleResult({
         content: { handoffId, sensitivity: assessment.sensitivity, injectionSuspected: assessment.injectionSuspected },
       });
@@ -166,22 +165,23 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const sources = await readableSourcesOf({ database, scope, sourceIds: JSON.parse(record.sourceIds) as string[] });
       const at = instantOf({ clock });
-      await handoffRepository.recordPickup({
-        handoffId,
-        model,
-        at,
-        keep: HANDOFF_PICKUP_HISTORY_LIMIT,
-        audit: {
-          role,
-          action: Tool.ResumeHandoff,
-          table: AuditedTable.Handoffs,
-          target: String(handoffId),
-          detail: 'handoff picked up',
-          domain: record.domain,
-          sensitivity: record.sensitivity,
-          boxId: record.boxId,
-          at,
-        },
+      await unitOfWork.commit({
+        operations: [
+          handoffRepository.recordPickupOperation({ handoffId, model, at, keep: HANDOFF_PICKUP_HISTORY_LIMIT }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.ResumeHandoff,
+              table: AuditedTable.Handoffs,
+              target: String(handoffId),
+              detail: 'handoff picked up',
+              domain: record.domain,
+              sensitivity: record.sensitivity,
+              boxId: record.boxId,
+              at,
+            },
+          }),
+        ],
       });
       const pickups = await handoffRepository.pickups({ handoffId });
       await recordRead({ context, tool: Tool.ResumeHandoff, count: 1 });
@@ -207,21 +207,23 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       const record = await handoffRepository.visibleHandoff({ scope, handoffId, since: handoffLiveSinceOf({ clock }) });
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const at = instantOf({ clock });
-      await handoffRepository.close({
-        scope,
-        handoffId,
-        at,
-        audit: {
-          role,
-          action: Tool.CloseHandoff,
-          table: AuditedTable.Handoffs,
-          target: String(handoffId),
-          detail: 'handoff closed',
-          domain: record.domain,
-          sensitivity: record.sensitivity,
-          boxId: record.boxId,
-          at,
-        },
+      await unitOfWork.commit({
+        operations: [
+          handoffRepository.closeOperation({ scope, handoffId, at }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.CloseHandoff,
+              table: AuditedTable.Handoffs,
+              target: String(handoffId),
+              detail: 'handoff closed',
+              domain: record.domain,
+              sensitivity: record.sensitivity,
+              boxId: record.boxId,
+              at,
+            },
+          }),
+        ],
       });
       return simpleResult({ content: { handoffId, closed: true } });
     },

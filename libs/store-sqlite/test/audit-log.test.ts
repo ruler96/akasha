@@ -1,7 +1,7 @@
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlAuditLog } from '../src';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const FIRST_AT = '2026-12-20T10:00:00.000Z';
 const SECOND_AT = '2026-12-20T10:01:00.000Z';

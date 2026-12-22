@@ -33,7 +33,7 @@ describe('the search window reads time from the injected clock', () => {
     const searchedAt = Date.parse('2026-01-01T00:00:00.000Z');
     const secondsLeft = 10;
     const recentSearches = Array.from({ length: SEARCH_RATE_LIMIT }, () => ({ happenedAt: new Date(searchedAt).toISOString() }));
-    const auditLog = { recordRead: async () => undefined, recentReads: async () => recentSearches };
+    const auditLog = { recentReads: async () => recentSearches };
     const clock = { now: () => searchedAt + SEARCH_RATE_WINDOW_MS - secondsLeft * MILLISECONDS_PER_SECOND };
     expect(await searchRetryAfterSeconds({ clock, auditLog })).toBe(secondsLeft);
   });

@@ -1,5 +1,4 @@
 import {
-  auditStatement,
   HANDOFF_COUNT_MISSING_MESSAGE,
   HANDOFF_INSERT_MISSING_MESSAGE,
   type HandoffRecord,
@@ -18,6 +17,7 @@ import {
   visibleHandoffStatement,
   visibleHandoffsStatement,
 } from './handoff-statements';
+import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlHandoffRepository({ database }: { database: SqlDatabase }): HandoffRepository {
   return {
@@ -35,10 +35,9 @@ export function sqlHandoffRepository({ database }: { database: SqlDatabase }): H
       if (row === null) throw new Error(HANDOFF_COUNT_MISSING_MESSAGE);
       return row.open;
     },
-    recordPickup: ({ handoffId, model, at, keep, audit }) =>
-      database.transaction([...recordPickupStatements({ handoffId, model, at, keep }), auditStatement(audit)]),
+    recordPickupOperation: ({ handoffId, model, at, keep }) =>
+      sqlWriteOperation({ statements: recordPickupStatements({ handoffId, model, at, keep }) }),
     pickups: ({ handoffId }) => database.all<HandoffPickupRecord>(handoffPickupsStatement({ handoffId })),
-    close: ({ scope, handoffId, at, audit }) =>
-      database.transaction([closeHandoffStatement({ scope, handoffId, at }), auditStatement(audit)]),
+    closeOperation: ({ scope, handoffId, at }) => sqlWriteOperation({ statements: [closeHandoffStatement({ scope, handoffId, at })] }),
   };
 }

@@ -15,6 +15,7 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  UnitOfWork,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -35,6 +36,7 @@ export type RoleContext = {
   handoffRepository: HandoffRepository;
   harnessReadModel: HarnessReadModel;
   auditLog: AuditLog;
+  unitOfWork: UnitOfWork;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;

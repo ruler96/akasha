@@ -2,7 +2,13 @@ import { type AuditLog, type Clock, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, To
 import { MILLISECONDS_PER_SECOND } from './constants';
 import { instantBefore } from './time';
 
-export async function searchRetryAfterSeconds({ clock, auditLog }: { clock: Clock; auditLog: AuditLog }): Promise<number | null> {
+export async function searchRetryAfterSeconds({
+  clock,
+  auditLog,
+}: {
+  clock: Clock;
+  auditLog: Pick<AuditLog, 'recentReads'>;
+}): Promise<number | null> {
   const since = instantBefore({ clock, milliseconds: SEARCH_RATE_WINDOW_MS });
   const recent = await auditLog.recentReads({ tool: Tool.Search, since, limit: SEARCH_RATE_LIMIT });
   if (recent.length < SEARCH_RATE_LIMIT) return null;

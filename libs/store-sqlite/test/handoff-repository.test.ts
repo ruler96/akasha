@@ -7,12 +7,12 @@ import {
   Sensitivity,
   Tool,
   type GrantScope,
-  type HandoffAudit,
+  type AuditEntry,
   type NewHandoff,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { sqlHandoffRepository } from '../src';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { sqlAuditLog, sqlHandoffRepository, sqlUnitOfWork } from '../src';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const NOW = '2026-12-20T10:00:00.000Z';
 const LATER = '2026-12-20T11:00:00.000Z';
@@ -73,7 +73,7 @@ async function seededDatabase(): Promise<NodeSqliteDatabase> {
   return database;
 }
 
-function handoffAuditOf({ boxId, target }: { boxId: number; target: string }): HandoffAudit {
+function handoffAuditOf({ boxId, target }: { boxId: number; target: string }): AuditEntry {
   return {
     role: AgentRole.Owner,
     action: Tool.CloseHandoff,
@@ -131,11 +131,28 @@ describe('sqlHandoffRepository', () => {
     const repository = sqlHandoffRepository({ database });
     const boxId = await boxIdOf({ database, slug: OPEN_BOX });
     const handoffId = await repository.insertHandoff({ handoff: newHandoffOf({ boxId, title: HANDOFF_TITLE, createdAt: NOW }) });
-    const audit = handoffAuditOf({ boxId, target: String(handoffId) });
+    const unitOfWork = sqlUnitOfWork({ database });
+    const auditLog = sqlAuditLog({ database });
+    const entry = handoffAuditOf({ boxId, target: String(handoffId) });
 
-    await repository.recordPickup({ handoffId, model: 'first-model', at: LATER, keep: 2, audit });
-    await repository.recordPickup({ handoffId, model: 'second-model', at: LATER, keep: 2, audit });
-    await repository.recordPickup({ handoffId, model: 'third-model', at: LATER, keep: 2, audit });
+    await unitOfWork.commit({
+      operations: [
+        repository.recordPickupOperation({ handoffId, model: 'first-model', at: LATER, keep: 2 }),
+        auditLog.auditOperation({ entry }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [
+        repository.recordPickupOperation({ handoffId, model: 'second-model', at: LATER, keep: 2 }),
+        auditLog.auditOperation({ entry }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [
+        repository.recordPickupOperation({ handoffId, model: 'third-model', at: LATER, keep: 2 }),
+        auditLog.auditOperation({ entry }),
+      ],
+    });
 
     expect(await repository.pickups({ handoffId })).toEqual([
       { model: 'second-model', pickedUpAt: LATER },
@@ -143,13 +160,18 @@ describe('sqlHandoffRepository', () => {
     ]);
   });
 
-  it('closes a handoff and writes its audit row in the same batch', async () => {
+  it('closes a handoff and writes its audit row in one committed batch', async () => {
     const database = await seededDatabase();
     const repository = sqlHandoffRepository({ database });
     const boxId = await boxIdOf({ database, slug: OPEN_BOX });
     const handoffId = await repository.insertHandoff({ handoff: newHandoffOf({ boxId, title: HANDOFF_TITLE, createdAt: NOW }) });
 
-    await repository.close({ scope: ownerScope(), handoffId, at: LATER, audit: handoffAuditOf({ boxId, target: String(handoffId) }) });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.closeOperation({ scope: ownerScope(), handoffId, at: LATER }),
+        sqlAuditLog({ database }).auditOperation({ entry: handoffAuditOf({ boxId, target: String(handoffId) }) }),
+      ],
+    });
 
     expect(await repository.visibleHandoff({ scope: ownerScope(), handoffId, since: SINCE })).toBeNull();
     expect(
