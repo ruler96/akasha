@@ -14,18 +14,20 @@ No gate stops a future third-party call from entering `libs/*`, and none checks 
 ## Decision
 
 1. `libs/core` holds no third-party client. It may hold a processor's pure contract (types, schemas, cost, errors) and its disclosure in the registry `libs/core/src/external-processors.ts`.
-2. Outbound network I/O in `libs/*` lives only in the designated adapter libraries: `libs/jev-client` (the TypeSafe HTTP client) and `libs/free-port` (a loopback port probe that the end-to-end harnesses use; it sends nothing outside the machine).
+2. Outbound network I/O (`fetch`, `WebSocket`, `XMLHttpRequest`, `EventSource`, `sendBeacon`, and the Node network modules in libraries) happens only in a file that a registered processor declares in its `adapterFiles`. The file's name does not grant it. The one exception is `libs/free-port`, a loopback port probe that the end-to-end harnesses use: it sends nothing outside the machine.
 3. A third-party processor is used through a port. Only the composition roots and the designated adapter files may import `@akasha/jev-client`: `apps/server/src/index.ts`, `apps/server/src/config.ts`, `apps/server/src/brain-store.ts`, `apps/server/e2e/worker.ts`, `apps/server/src/typesafe-jev-verifier.ts` (the verifier adapter) and `tools/benchmark/src/run-jev-benchmark.ts` (the benchmark's composition root).
-4. Every `http(s)` URL literal in `apps/server/src` and `libs/*/src`, and every `*_URL` variable in a `wrangler*.toml`, names a host that is registered in `REGISTERED_PROCESSOR_HOSTS`, the union of the hosts in the processor registry. Loopback hosts are exempt. The README processors list is generated from the same registry (`pnpm docs:generate`), so a new host cannot reach the README without its disclosure.
-5. `PUBLIC_ORIGIN` (the server's own origin) and `TRUSTED_REDIRECT_URIS` (the browser redirect allow-list) are not outbound endpoints; the host gate reads only `*_URL` variables.
+4. Every host that code or configuration names must be registered in `REGISTERED_PROCESSOR_HOSTS`, the union of the hosts in the processor registry. This covers `http(s)` literals in `apps/server/src` and `libs/*/src`, including a template whose host is static (`https://api.example.com/${path}`) and a concatenation whose static head names a host. A host that is a substitution (`https://${base}/v1`, `'https://' + base`) fails, because nothing can check it. In a `wrangler*.toml`, every string value that parses as a web URL is checked whatever its key, and comma-separated lists are split. The Worker's own route hosts (`routes` patterns) are allowed, since they are the product's own surface. Loopback hosts are exempt. The README processors list is generated from the same registry (`pnpm docs:generate`), so a new host cannot reach the README without its disclosure.
+5. The Claude sign-in redirect (`claude.ai`, `claude.com`) is a registered entry, since the Worker's redirect allow-list names those hosts and the browser's sign-in code passes through them.
+6. Runtime dependencies of the core packages (`apps/server`, `libs/core`, `libs/client`, `libs/media-preparer`, `apps/media-container`) are limited: each `dependencies` entry and each bare import in their `src` must be a workspace package or listed in `tools/architecture/runtime-dependencies.json`. Each listed package says in `acceptedBy` who accepts it. A new SDK, such as `openai` or `@google/genai`, fails the gate until it is added with that note.
 
 ## How it is enforced
 
 The architecture gate (`tools/architecture`, run by `pnpm verify all` and by CI) carries three rules, each with failing fixtures in `tools/architecture/test/architecture.test.ts`:
 
-- `network`: no `fetch` used as a value, no `WebSocket`, `XMLHttpRequest`, `EventSource`, `sendBeacon`, and no `node:http`, `node:https`, `node:net`, `node:tls`, `node:dgram` or `node:http2` in `libs/*/src`, except in the designated adapter libraries. Types that name `fetch` (`typeof fetch`) are allowed.
+- `network`: no `fetch` used as a value, no `WebSocket`, `XMLHttpRequest`, `EventSource`, `sendBeacon`, and in libraries no `node:http`, `node:https`, `node:net`, `node:tls`, `node:dgram` or `node:http2`, except in the files that the registry's `adapterFiles` declare (and the loopback probe). Types that name `fetch` (`typeof fetch`) are allowed.
 - `host`: the hosts above, checked against the registry.
 - `processor`: the `@akasha/jev-client` import, limited to the list in decision 3.
+- `dependency`: the runtime allow-list of decision 6, for both the manifests and the imports.
 
 Source is parsed with the TypeScript compiler API (the architecture tool pins TypeScript 5 under the alias `typescript-ast`, because the repository's TypeScript 7 no longer exports that API); Wrangler configuration is parsed with `smol-toml`. The allow-list ratchet is unchanged by this decision: it can only shrink, and this change adds no entry.
 
@@ -36,8 +38,9 @@ Source is parsed with the TypeScript compiler API (the architecture tool pins Ty
 
 ## Consequences
 
-- `tools/benchmark` is outside the `network` and `host` rules (they cover the product: `apps/server/src` and `libs/*`), so its OpenRouter calls are not yet registered. They become registered processors when the benchmark's results are published as product material.
-- `libs/free-port` is an exception to decision 1, justified only by its loopback use. It is listed by name in the gate; a second exception needs a new ADR.
+- `tools/benchmark` is outside the `network`, `host` and `dependency` rules (they cover the product), so its OpenRouter calls are not yet registered. They become registered processors when the benchmark's results are published as product material.
+- `libs/free-port` is an exception to decision 2, justified only by its loopback use. It is listed by name in the gate; a second exception needs a new ADR.
+- The `acceptedBy` notes in `runtime-dependencies.json` are a first review by the author of this ADR; the owner confirms them when the list changes.
 
 ## Reopen when
 
