@@ -3,7 +3,6 @@ import { MCP_ACCEPT_HEADER } from '@akasha/client';
 import { assertAnswered, protocolBodyOf, type Fetcher } from '@akasha/client';
 import { HTTP_UNAUTHORIZED } from '@akasha/client';
 import { MCP_ROUTE, REQUEST_TIMEOUT_MILLISECONDS } from '@akasha/client';
-import { requestSignal } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
 import type { TokenSource } from './token-source';
 
@@ -31,7 +30,6 @@ export function createGateway({ origin, tokenSource, fetcher }: { origin: string
     requestIdentifier += 1;
     return fetcher(`${origin}${MCP_ROUTE}`, {
       method: 'POST',
-      signal: requestSignal(),
       timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS,
       headers: { 'content-type': JSON_CONTENT_TYPE, accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${token}` },
       body: JSON.stringify({ jsonrpc: '2.0', id: requestIdentifier, method, params }),

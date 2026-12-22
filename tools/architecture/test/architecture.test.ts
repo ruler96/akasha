@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,7 @@ import {
   processorImportViolationsOf,
   localeViolationsOf,
   rootContentViolationsOf,
+  promptFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sourceFilesOf,
@@ -35,7 +37,11 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 126;
+const MAIN_BRANCH = 'main';
+const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
+const ADR_RELATIVE_DIRECTORY = 'docs/adr';
+
+type AllowEntry = { file: string; rule: string; detail: string; area: string; adr: string };
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -833,6 +839,10 @@ describe('the repository', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SystemDefault) })).toEqual([]);
   });
 
+  it('has no prompt outside a prompt file', () => {
+    expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.PromptFile) })).toEqual([]);
+  });
+
   it('has no SQL clock read outside the allow-list', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SqlNow) })).toEqual([]);
   });
@@ -841,15 +851,94 @@ describe('the repository', () => {
     expect(violations.staleEntries).toEqual([]);
   });
 
-  it('keeps the ratchet equal to the allow-list length', () => {
-    const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as unknown[];
-    expect(allowList.length).toBe(MAXIMUM_ALLOW_LIST_ENTRIES);
+  it('adds no allow-list entry over the merge base, unless its ADR is new in this change', () => {
+    const baseCommit = baseCommitOf();
+    const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${ALLOW_LIST_RELATIVE_PATH}`] })) as AllowEntry[];
+    const baseAdrFiles = gitOf({ args: ['ls-tree', '--name-only', baseCommit, `${ADR_RELATIVE_DIRECTORY}/`] })
+      .trim()
+      .split('\n')
+      .map((path) => path.slice(path.lastIndexOf('/') + 1));
+    const currentEntries = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as AllowEntry[];
+    const newAdrNumbers = readdirSync(ADR_DIRECTORY)
+      .filter((name) => !baseAdrFiles.includes(name))
+      .map(adrNumberOf);
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
   });
 
   it('gives every allow-list entry an ADR that exists', () => {
     const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as { adr: string }[];
     const missing = allowList.filter(({ adr }) => !existsAdr({ adr }));
     expect(missing).toEqual([]);
+  });
+});
+
+function gitOf({ args }: { args: string[] }): string {
+  return execFileSync('git', args, { cwd: REPOSITORY_ROOT, encoding: 'utf8' });
+}
+
+function baseBranchOf(): string {
+  const baseRef = process.env.GITHUB_BASE_REF;
+  if (baseRef === undefined || baseRef === '') return MAIN_BRANCH;
+  return baseRef;
+}
+
+function refExists({ ref }: { ref: string }): boolean {
+  try {
+    gitOf({ args: ['rev-parse', '--verify', '--quiet', ref] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function baseCommitOf(): string {
+  const baseBranch = baseBranchOf();
+  const baseRef = `origin/${baseBranch}`;
+  if (!refExists({ ref: baseRef })) gitOf({ args: ['fetch', '--no-tags', 'origin', baseBranch] });
+  if (!refExists({ ref: baseRef })) throw new Error(`The base ${baseRef} is missing; fetch it with: git fetch origin ${baseBranch}`);
+  return gitOf({ args: ['merge-base', 'HEAD', baseRef] }).trim();
+}
+
+function adrNumberOf(fileName: string): string {
+  return fileName.slice(0, fileName.indexOf('-'));
+}
+
+function entryKeyOf({ entry }: { entry: AllowEntry }): string {
+  return JSON.stringify([entry.file, entry.rule, entry.detail]);
+}
+
+function unapprovedEntriesOf({
+  baseEntries,
+  currentEntries,
+  newAdrNumbers,
+}: {
+  baseEntries: AllowEntry[];
+  currentEntries: AllowEntry[];
+  newAdrNumbers: string[];
+}): AllowEntry[] {
+  const baseKeys = new Set(baseEntries.map((entry) => entryKeyOf({ entry })));
+  return currentEntries.filter((entry) => !baseKeys.has(entryKeyOf({ entry })) && !newAdrNumbers.includes(entry.adr));
+}
+
+describe('the allow-list ratchet over the merge base', () => {
+  const baseEntry: AllowEntry = { file: 'libs/a.ts', rule: 'fetch', detail: 'fetch', area: 'libs', adr: '0030' };
+  const addedEntry: AllowEntry = { file: 'libs/b.ts', rule: 'fetch', detail: 'fetch', area: 'libs', adr: '0030' };
+
+  it('flags an entry added over the base with no new ADR', () => {
+    expect(unapprovedEntriesOf({ baseEntries: [baseEntry], currentEntries: [baseEntry, addedEntry], newAdrNumbers: [] })).toEqual([
+      addedEntry,
+    ]);
+  });
+
+  it('passes when an entry is removed from the base', () => {
+    expect(unapprovedEntriesOf({ baseEntries: [baseEntry, addedEntry], currentEntries: [baseEntry], newAdrNumbers: [] })).toEqual([]);
+  });
+
+  it('passes an added entry tagged with an ADR that is new in this change', () => {
+    const taggedEntry: AllowEntry = { ...addedEntry, adr: '0099' };
+    expect(unapprovedEntriesOf({ baseEntries: [baseEntry], currentEntries: [baseEntry, taggedEntry], newAdrNumbers: ['0099'] })).toEqual(
+      [],
+    );
   });
 });
 
@@ -860,6 +949,11 @@ function existsAdr({ adr }: { adr: string }): boolean {
 describe('vendor names in the core', () => {
   it('flags a registered processor name in an identifier of libs/core', () => {
     const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const client = new TypeSafeClient();' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a vendor name in a core test file', () => {
+    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const label = 'Cloudflare Workers AI';" });
     expect(violations.length).toBe(1);
   });
 
@@ -893,9 +987,178 @@ describe('vendor names in the core', () => {
     expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
   });
 
-  it('ignores core tests and other packages', () => {
+  it('ignores other packages', () => {
     const text = 'export const client = new TypeSafeClient();';
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text })).toEqual([]);
     expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text })).toEqual([]);
+  });
+});
+
+describe('prompt file rule', () => {
+  it('flags a prompt XML tag in a template literal outside a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: 'export const text = `<role>You help.</role>`;',
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt XML tag in a string literal outside a prompt file', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/edge/src/planted.ts', text: "export const text = '<output>JSON</output>';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt XML tag inside a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.prompt.ts',
+      text: 'export const text = `<role>You help.</role>`;',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a system message whose content is a local variable', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ role: 'system', content: instruction }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a system message whose content comes from a non-prompt module', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { buildText } from './planted';\nconst messages = [{ role: 'system', content: buildText() }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a system message whose content is a call imported from a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { buildPrompt } from './planted.prompt';\nconst messages = [{ role: 'system', content: buildPrompt() }];",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a user message whose content is a local variable', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ role: 'user', content: text }];",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a prompt file importing a module that is not constants or types', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "import { PERSONA } from './persona';\nexport const text = 'x';",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file importing constants, core and types', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "import { LIMIT } from './constants';\nimport { Domain } from '@akasha/core';\nimport type { Item } from './input';\nexport const text = `${LIMIT} ${Domain.Work}`;",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a prompt file exporting a value that is not text', () => {
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: 'export const limit = 5;' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file exporting text, objects of text and functions', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "export const first = 'x';\nexport const second = { label: 'y' };\nexport function third({ name }: { name: string }): string { return `${name}`; }",
+    });
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('prompt file rule, bypass forms', () => {
+  it('flags a system message whose role is written with as const', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ role: 'system' as const, content: instruction }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a system message whose role key is quoted', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ 'role': 'system', content: instruction }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt file that re-exports from a module that is not constants or types', () => {
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export * from './persona';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt file with a default export', () => {
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: "export default 'text';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt file that loads a module dynamically', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "export function load() { return import('./persona'); }",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported prompt whose template calls a function', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: 'export const stamp = `${Date.now()}`;',
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file importing a module whose name ends in constants', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.prompt.ts',
+      text: "import { LIMIT } from './harness-constants';\nexport const text = `${LIMIT}`;",
+    });
+    expect(violations).toEqual([]);
+  });
+});
+
+describe('prompt file rule, folded text and scoped identifiers', () => {
+  it('flags a prompt XML tag built by string concatenation outside a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "export const text = '<rol' + 'e>You help.</role>';",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags an exported prompt that takes its text from an identifier bound to process.env', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: 'const environment = process.env;\nexport const text = environment;',
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows an exported prompt that takes its text from a local text identifier', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "const greeting = 'hi';\nexport const text = greeting;",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags an exported template that interpolates an identifier bound to process.env', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: 'const environment = process.env;\nexport const text = `${environment}`;',
+    });
+    expect(violations.length).toBe(1);
   });
 });
