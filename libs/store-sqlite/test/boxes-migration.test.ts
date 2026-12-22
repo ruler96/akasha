@@ -15,6 +15,7 @@ import {
   roleTimelineStatement,
   type SqlDatabase,
   type SqlStatement,
+  boxScopeOf,
 } from '@akasha/core';
 import { sqlLexicalIndex } from '../src';
 
@@ -107,7 +108,7 @@ async function allowedByRole({ database, role }: { database: DatabaseSync; role:
   const rows = await sqlLexicalIndex({ database: sqlDatabaseOf({ database }) }).searchRows({
     terms: ['lighthouse'],
     match: TermMatch.All,
-    scope: { role, allowedBoxes: null },
+    boxScope: boxScopeOf({ scope: { role, allowedBoxes: null } }),
     limit: LIMIT,
   });
   return rows.map((row) => row.sourceId).sort();

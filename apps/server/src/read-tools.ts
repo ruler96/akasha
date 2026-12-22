@@ -68,7 +68,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         terms: words,
         vectorQuery: vectorQueryOf({ question, terms }),
         kind,
-        scope,
+        boxScope: boxScopeOf({ scope }),
         limit,
         embedder: context.embedder,
         cache: context.vectorCache,
