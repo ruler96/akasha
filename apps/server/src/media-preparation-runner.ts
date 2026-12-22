@@ -276,10 +276,11 @@ async function downloadMediaOf({
 }): Promise<LinkableMedia[]> {
   const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
   return names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime, size }) => {
+    const downloaded = await previous;
     const bytes = await environment.port.download({ instance, name, size });
     const sha256 = await bytesSha256Hex({ bytes });
     await environment.writeMedia({ sha256, mime, bytes });
-    return [...(await previous), { sha256, mime, size: bytes.byteLength }];
+    return [...downloaded, { sha256, mime, size: bytes.byteLength }];
   }, Promise.resolve([]));
 }
 
