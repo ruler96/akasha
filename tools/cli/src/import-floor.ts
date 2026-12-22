@@ -7,12 +7,15 @@ export enum FloorPolicy {
   Fail = 'fail',
 }
 
+export const refusedMediaSchema = z.object({ sha256: z.string(), reason: z.string() });
+
 export const itemAnswerSchema = z.object({
   index: z.number(),
   externalReference: z.string().nullable(),
   outcome: z.enum(ImportOutcome),
   reason: z.string().nullable(),
   suggestedBox: z.string().nullable(),
+  refusedMedia: z.array(refusedMediaSchema),
 });
 
 export type ItemAnswer = z.infer<typeof itemAnswerSchema>;
