@@ -27,6 +27,7 @@ export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
 export * from './spend-ledger';
+export * from './unit-of-work';
 export * from './provider-failure';
 export * from './media-blob-port';
 export * from './media-extraction';
