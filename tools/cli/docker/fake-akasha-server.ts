@@ -5,6 +5,7 @@ import { ExportRecordKind, Tool } from '@akasha/core';
 import { statusText } from '../src/fake-auth-server';
 import { createFakeImportServer } from '../src/fake-import-server';
 import { createFakeMoveServer } from '../src/fake-move-server';
+import { createFakeNotImportedServer } from '../src/fake-not-imported-server';
 import { createFakeServer, FAKE_RECORDS } from '../src/fake-server';
 import { createFakeVerifyServer } from '../src/fake-verify-server';
 import type { ExportedRecord, Fetcher } from '@akasha/client';
@@ -66,6 +67,7 @@ const largeMediaServed: Record<string, string> =
   largeMediaBytes === null || largeMediaSha === null
     ? {}
     : { [largeMediaSha]: (isCorruptMedia ? 'b' : LARGE_MEDIA_FILL).concat(LARGE_MEDIA_FILL.repeat(largeMediaBytes - 1)) };
+const notImportedFake = createFakeNotImportedServer();
 const exportFake = createFakeServer({ records: [...FAKE_RECORDS, ...largeMediaRecords], media: largeMediaServed });
 const verifyFake = createFakeVerifyServer({
   pages: Array.from({ length: VERIFY_PAGE_COUNT }, () => ({ sources: 2, nextCursor: null })),
@@ -92,6 +94,7 @@ function fetcherOf({ method, path, body }: { method: string | undefined; path: s
   if (params.name === Tool.ExportRecords) return exportFake.fetcher;
   if (params.name === Tool.VerifySources) return verifyFake.fetcher;
   if (params.name === Tool.MoveSources) return moveFake.fetcher;
+  if (params.name === Tool.RecordNotImported) return notImportedFake;
   return importFake.fetcher;
 }
 

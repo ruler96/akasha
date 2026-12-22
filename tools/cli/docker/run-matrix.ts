@@ -501,7 +501,10 @@ async function observabilityDumpOf(): Promise<string> {
 
 async function stopRealServer({ realServer }: { realServer: RealServer }): Promise<void> {
   try {
-    writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${await observabilityDumpOf()}\n`);
+    const dump = await observabilityDumpOf().catch(
+      (error: unknown) => `observability dump failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    writeFileSync(REAL_SERVER_LOG, `${realServer.output()}\n${dump}\n`);
   } finally {
     realServer.child.kill();
   }
