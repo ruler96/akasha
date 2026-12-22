@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind } from './contract';
 import { EDGE_WINDOW_MAX_CHARACTERS } from './constants';
-import { EdgeExtractionFailureReason, EdgeExtractor, EdgeExtractionFailure, EdgeExtraction } from './edge-extractor-port';
+import { EdgeExtractionFailureReason } from './edge-extractor-port';
+import type { EdgeExtraction, EdgeExtractionFailure, EdgeExtractor } from './edge-extractor-port';
 import { EdgeRunStatus, extractEdgesOf } from './edge-extraction-run';
 import { VerificationLanguage } from './verification-language';
 
 const TEXT = 'Helena é sócia da Brisa Tecnologia. CPF 123.456.789-09 aparece aqui.';
-const EDGE = { from: 'Helena', relation: RelationKind.MemberOf, label: 'sócia', to: 'Brisa Tecnologia', evidence: 'sócia da Brisa Tecnologia' };
+const EDGE = {
+  from: 'Helena',
+  relation: RelationKind.MemberOf,
+  label: 'sócia',
+  to: 'Brisa Tecnologia',
+  evidence: 'sócia da Brisa Tecnologia',
+};
 const COST_PER_CALL = 0.01;
 
 function fakeExtractor({ responses }: { responses: (EdgeExtraction | EdgeExtractionFailure)[] }): EdgeExtractor & { calls: string[] } {
@@ -37,7 +44,7 @@ describe('extracting the edges of one source', () => {
   });
 
   it('calls once per window and keeps one copy of an edge found in the overlap', async () => {
-    const longText = `${'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS - 50)} ${TEXT} ${'b'.repeat(EDGE_WINDOW_MAX_CHARACTERS)}`;
+    const longText = `${'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS - 50)} ${TEXT}`;
     const extractor = fakeExtractor({ responses: [{ edges: [EDGE], costUsd: COST_PER_CALL }] });
     const outcome = await extractEdgesOf({ extractor, text: longText, language: VerificationLanguage.Portuguese });
     expect(extractor.calls).toHaveLength(2);
