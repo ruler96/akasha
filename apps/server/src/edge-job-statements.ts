@@ -80,3 +80,33 @@ export function finishEdgeJobStatement({
     params: [state, attempts, lastError, costUsd, at, id],
   };
 }
+
+export function edgeSourcePlacementStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return {
+    sql: 'SELECT domain, sensitivity, box_id AS boxId FROM sources WHERE id = ?',
+    params: [sourceId],
+  };
+}
+
+export function edgeJobCountsStatement(): SqlStatement {
+  return { sql: 'SELECT state, COUNT(*) AS count FROM edge_jobs GROUP BY state', params: [] };
+}
+
+export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatement {
+  return {
+    sql: 'SELECT source_id AS sourceId, last_error AS lastError FROM edge_jobs WHERE state = ? ORDER BY updated_at DESC LIMIT ?',
+    params: [EdgeJobState.Failed, limit],
+  };
+}
+
+export function queuedEdgeSourcesStatement({ promptVersion, model }: { promptVersion: string; model: string }): SqlStatement {
+  return { sql: 'SELECT source_id AS sourceId FROM edge_jobs WHERE prompt_version = ? AND model = ?', params: [promptVersion, model] };
+}
+
+export function edgeBacklogSourcesStatement(): SqlStatement {
+  return {
+    sql: `SELECT s.id AS sourceId, s.content_hash AS contentHash, s.sensitivity AS sensitivity, s.injection_suspected AS injectionSuspected, q.text AS text
+      FROM sources s JOIN enrichment_queue q ON q.source_id = s.id`,
+    params: [],
+  };
+}

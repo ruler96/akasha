@@ -230,3 +230,7 @@ export const EDGE_SPEND_PROVIDER = 'Edge extraction';
 export const EDGE_DAILY_SPEND_LIMIT_USD = 2;
 export const EDGE_RETRY_GROWTH_FACTOR = 2;
 export const EDGE_RETRY_JITTER_FLOOR = 0.5;
+export const EDGE_MERGE_CANDIDATE_LABEL = 'merge_candidate';
+export const EDGE_EXTRACTED_CONFIDENCE = 0.5;
+export const EDGE_NAME_TOKEN_MIN_LENGTH = 3;
+export const EDGE_STATUS_FAILURE_LIMIT = 10;
