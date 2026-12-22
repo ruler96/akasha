@@ -20,7 +20,7 @@ Every page and error string is English literal text. The sign-in page has no dec
 
 ## Non-goals
 
-- Portuguese copy. The catalogue has no pt-BR entries yet; they come in part 2, once the wording is approved.
+- Portuguese copy (part 2, decided by team-lead). The catalogue has pt-BR entries for its keys; other languages still fall back to English with `no-text-for-locale`.
 - The error and refusal texts outside the page titles (for example the invalid-invite and invalid-approval bodies, and the approval body). Their titles follow the locale; their bodies follow in part 2.
 - A database row for the fallback. The reason is recorded on the page itself, as `data-text-fallback`, where the page's language is declared.
 

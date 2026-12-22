@@ -64,6 +64,7 @@ describe('the approval page language', () => {
     expect(page).toContain('<html lang="pt-BR">');
     expect(page).toContain('<title>Aprovar acesso à caixa</title>');
     expect(page).toContain('Aprovar com sua chave de acesso');
+    expect(page).toContain('A aprovação foi recusada.');
     expect(page).toContain('<h1>Acesso atualizado</h1>');
   });
 

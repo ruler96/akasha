@@ -23,6 +23,7 @@ export enum OutputTextKey {
   ApproveButton = 'approveButton',
   AccessUpdatedTitle = 'accessUpdatedTitle',
   AccessUpdatedBody = 'accessUpdatedBody',
+  ApprovalRefused = 'approvalRefused',
 }
 
 export enum OutputFallbackReason {
@@ -57,6 +58,7 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.ApproveButton]: 'Approve with your passkey',
   [OutputTextKey.AccessUpdatedTitle]: 'Access updated',
   [OutputTextKey.AccessUpdatedBody]: 'You can return to your AI app.',
+  [OutputTextKey.ApprovalRefused]: 'The approval was refused. Check the link and try again with your passkey.',
 };
 
 const PORTUGUESE_TEXTS: OutputTexts = {
@@ -83,6 +85,7 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.ApproveButton]: 'Aprovar com sua chave de acesso',
   [OutputTextKey.AccessUpdatedTitle]: 'Acesso atualizado',
   [OutputTextKey.AccessUpdatedBody]: 'Você pode voltar ao seu app de IA.',
+  [OutputTextKey.ApprovalRefused]: 'A aprovação foi recusada. Confira o link e tente de novo com sua chave de acesso.',
 };
 
 const TEXTS_BY_LOCALE: Record<string, OutputTexts | undefined> = { [DEFAULT_LOCALE]: ENGLISH_TEXTS, [PORTUGUESE_LOCALE]: PORTUGUESE_TEXTS };

@@ -68,6 +68,10 @@ function clientNameTextOf({ identity, locale }: { identity: GrantIdentity; local
   return identity.clientName;
 }
 
+function refusedTextScriptOf({ text }: { text: string }): string {
+  return `<script id="refused-text" type="application/json">${JSON.stringify(text).replace(/</g, '\\u003c')}</script>`;
+}
+
 function approvalPage({ approval, identity, locale }: { approval: ApprovalRecord; identity: GrantIdentity; locale: string }): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
   const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
@@ -87,6 +91,7 @@ function approvalPage({ approval, identity, locale }: { approval: ApprovalRecord
 <button type="submit">${textOf(OutputTextKey.ApproveButton)}</button>
 </form>
 <p id="status" role="alert"></p>
+${refusedTextScriptOf({ text: textOf(OutputTextKey.ApprovalRefused) })}
 </section>
 <section id="done" hidden>
 <h1>${textOf(OutputTextKey.AccessUpdatedTitle)}</h1>
