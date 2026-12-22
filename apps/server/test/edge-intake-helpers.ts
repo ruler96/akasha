@@ -20,6 +20,7 @@ import {
   sqlIntakeDuplicates,
   sqlNotImportedRepository,
   sqlRestoreRepository,
+  sqlMediaJobRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
@@ -47,6 +48,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
     vectorCache: createSourceVectorCache(),

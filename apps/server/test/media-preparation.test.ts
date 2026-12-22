@@ -16,7 +16,6 @@ import {
   systemClock,
   Tool,
   type ExtractedText,
-  registeredMediaRowsStatement,
   textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
@@ -26,7 +25,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { sqlNotImportedRepository } from '@akasha/store-sqlite';
+import { sqlMediaJobRepository, sqlNotImportedRepository } from '@akasha/store-sqlite';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -326,8 +325,8 @@ async function importLinked({
   const at = nowInstant();
   await withBrain({
     owner,
-    work: async (database, storage) => {
-      const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: media }));
+    work: async (database, storage, { mediaJobRepository }) => {
+      const registered = await mediaJobRepository.registeredMedia({ sha256s: media });
       await database.transaction(linkMediaStatements({ sourceId, media: registered, at }));
       await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
     },
@@ -1079,6 +1078,7 @@ describe('extraction_status preparesMedia', () => {
       context: {
         database,
         notImportedRepository: sqlNotImportedRepository({ database }),
+        mediaJobRepository: sqlMediaJobRepository({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),

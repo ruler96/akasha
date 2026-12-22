@@ -1,5 +1,6 @@
 export { sqlExportRepository } from './export-repository';
 export { sqlImportRepository } from './import-repository';
+export { sqlMediaJobRepository } from './media-job-repository';
 export { sqlIntakeDuplicates } from './intake-duplicates';
 export { sqlNotImportedRepository } from './not-imported-repository';
 export { sqlRestoreRepository } from './restore-repository';

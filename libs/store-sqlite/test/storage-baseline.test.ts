@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   AgentRole,
   createBoxStatement,
-  dueMediaJobStatement,
   Domain,
   ExportRecordKind,
   roleTimelineStatement,
@@ -15,6 +14,7 @@ import {
 } from '@akasha/core';
 import { sqlSpendLedger } from '../src';
 import { exportRowsStatement } from '../src/export-repository';
+import { dueMediaJobStatement } from '../src/media-job-repository';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const SCENARIO_AT = '2026-01-01T00:00:00.000Z';

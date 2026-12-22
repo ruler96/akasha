@@ -9,7 +9,6 @@ import {
   isEligibleForEdges,
   restrictedBoxFloorDivergence,
   linkMediaStatements,
-  registeredMediaRowsStatement,
   segmentsOf,
   SENSITIVITY_ORDER,
   sourceByHashStatement,
@@ -140,7 +139,7 @@ export async function ingestSource({
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
   const sourceId = context.random.uuid();
   const at = nowInstant();
-  const media = provenance === null ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: provenance.media }));
+  const media = provenance === null ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: provenance.media });
   const classified =
     classification === null
       ? NO_CLASSIFICATION

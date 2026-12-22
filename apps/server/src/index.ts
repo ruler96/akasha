@@ -5,6 +5,7 @@ import {
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
+  type MediaJobRepository,
   type SourceMoveRepository,
   type ExportRepository,
   type RestoreRepository,
@@ -19,6 +20,7 @@ import {
   sqlNotImportedRepository,
   sqlExportRepository,
   sqlRestoreRepository,
+  sqlMediaJobRepository,
   sqlSourceMoveRepository,
   sqlSpendLedger,
   sqlVerificationRepository,
@@ -65,6 +67,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected sourceMoveRepository(): SourceMoveRepository {
     return sqlSourceMoveRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected mediaJobRepository(): MediaJobRepository {
+    return sqlMediaJobRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected exportRepository(): ExportRepository {

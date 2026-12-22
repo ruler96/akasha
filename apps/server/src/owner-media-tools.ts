@@ -1,17 +1,7 @@
 import {
-  attentionMediaJobCountStatement,
-  attentionMediaJobsStatement,
   auditStatement,
-  awaitingAttachmentCountStatement,
-  pendingMediaJobCountStatement,
-  pendingMediaJobsStatement,
-  unsupportedMediaJobCountStatement,
-  unsupportedMediaJobsStatement,
   unsupportedReasonOf,
-  type UnsupportedMediaJob,
   type PendingMediaJob,
-  awaitingAttachmentStatement,
-  type AwaitingAttachment,
   OVERSIZED_TEXT_POINTER_PREFIX,
   tooLargeReasonOf,
   AttachmentOutcome,
@@ -24,22 +14,16 @@ import {
   ATTACH_MEDIA_MAX_SHA256S,
   EXTERNAL_REFERENCE_MAX_LENGTH,
   isPreparableMediaOf,
-  linkedSha256sStatement,
   linkMediaStatements,
-  liveSourcesByReferenceStatement,
   inProgressPreparationsStatement,
-  mediaJobCountsStatement,
   requeueMediaJobStatement,
   retryableFailedMediaJobCountStatement,
-  mediaJobsWithStatusStatement,
-  type MediaJobWithMedia,
   mediaJobStatusOf,
   retryFailedMediaJobsStatement,
   retryFailedMediaPreparationsStatement,
   mediaRenditionStatement,
   MediaJobStatus,
   mediaSha256Schema,
-  registeredMediaRowsStatement,
   RENDITION_MIMES,
   Tool,
   type AttentionMediaJob,
@@ -62,12 +46,8 @@ import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_RENDITION_OF_ORIGINAL_REASON,
   MEDIA_RENDITION_TYPE_REASON,
-  MEDIA_ATTENTION_COUNT_FAILED_MESSAGE,
-  MEDIA_AWAITING_COUNT_FAILED_MESSAGE,
-  MEDIA_PENDING_COUNT_FAILED_MESSAGE,
   NOT_IMPORTED_RECORD_MAX_ITEMS,
   NOT_IMPORTED_TEXT_MAX_LENGTH,
-  MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE,
   MEDIA_QUEUED_REASON,
   MEDIA_RETRY_COUNT_FAILED_MESSAGE,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
@@ -154,8 +134,8 @@ async function linkRenditions({
   renditionOf: string;
   renditions: LinkableMedia[];
 }): Promise<AttachmentResult> {
-  const { database, scope } = context;
-  const [original] = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: [renditionOf] }));
+  const { database, scope, mediaJobRepository } = context;
+  const [original] = await mediaJobRepository.registeredMedia({ sha256s: [renditionOf] });
   if (original === undefined)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NOT_UPLOADED_REASON });
   if (!isPreparableMediaOf({ mime: original.mime, size: original.size }))
@@ -186,16 +166,16 @@ async function linkRenditions({
 }
 
 async function attachOne({ context, attachment }: { context: RoleContext; attachment: AttachmentInput }): Promise<AttachmentResult> {
-  const { database, scope } = context;
+  const { database, scope, mediaJobRepository } = context;
   const { externalReference, renditionOf } = attachment;
-  const sources = await database.all<LiveSourceReference>(liveSourcesByReferenceStatement({ externalReference }));
+  const sources = await mediaJobRepository.liveSourcesByReference({ externalReference });
   const [source, ...otherSources] = sources;
   if (source === undefined) return failureOf({ externalReference, sourceId: null, reason: MEDIA_SOURCE_NOT_FOUND_REASON });
   if (otherSources.length > 0) return failureOf({ externalReference, sourceId: null, reason: MEDIA_SOURCE_AMBIGUOUS_REASON });
   const sha256s = [...new Set(attachment.sha256s)];
   if (renditionOf !== undefined && sha256s.includes(renditionOf))
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_OF_ORIGINAL_REASON });
-  const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s }));
+  const registered = await mediaJobRepository.registeredMedia({ sha256s });
   if (registered.length !== sha256s.length)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOT_UPLOADED_REASON });
   const refusedMedia = refusedMediaOf({ media: registered });
@@ -212,9 +192,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   const supported = registered.filter(({ sha256 }) => !refusedMedia.some((refused) => refused.sha256 === sha256));
   if (supported.length === 0)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOTHING_SUPPORTED_REASON, refusedMedia });
-  const alreadyLinked = (await database.all<{ sha256: string }>(linkedSha256sStatement({ sourceId: source.sourceId, sha256s }))).map(
-    (row) => row.sha256,
-  );
+  const alreadyLinked = await mediaJobRepository.linkedSha256s({ sourceId: source.sourceId, sha256s });
   const unlinked = supported.filter((media) => !alreadyLinked.includes(media.sha256));
   if (unlinked.length === 0)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia };
@@ -243,7 +221,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, mediaJobRepository } = context;
 
   server.registerTool(
     Tool.RecordNotImported,
@@ -334,39 +312,33 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: READ_ANNOTATIONS,
     },
     async ({ offset, awaitingOffset, pendingOffset, unsupportedOffset, notImportedOffset }) => {
-      const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
+      const counts = await mediaJobRepository.mediaJobCounts();
       const inProgress = await database.all<InProgressPreparation>(inProgressPreparationsStatement());
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
-      const attention = await database.all<AttentionMediaJob>(attentionMediaJobsStatement({ statuses: attentionStatuses, offset }));
+      const attention = await mediaJobRepository.attentionMediaJobs({ statuses: attentionStatuses, offset });
       const items = await Promise.all(
         attention.map(async (item) => ({
           ...item,
           reason: attentionReasonOf({ item }),
-          hold: await mediaHoldOf({ database, scope, item }),
+          hold: await mediaHoldOf({ database, mediaJobRepository, scope, item }),
         })),
       );
-      const attentionCounted = await database.first<{ count: number }>(attentionMediaJobCountStatement({ statuses: attentionStatuses }));
-      if (attentionCounted === null) throw new Error(MEDIA_ATTENTION_COUNT_FAILED_MESSAGE);
-      const itemTotal = attentionCounted.count;
+      const itemTotal = await mediaJobRepository.attentionMediaJobCount({ statuses: attentionStatuses });
       const countByStatus = Object.fromEntries(Object.values(MediaJobStatus).map((status) => [status, countOf({ counts, status })]));
-      const awaitingAttachment = await database.all<AwaitingAttachment>(
-        awaitingAttachmentStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX, offset: awaitingOffset }),
-      );
-      const awaitingCounted = await database.first<{ count: number }>(
-        awaitingAttachmentCountStatement({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX }),
-      );
-      if (awaitingCounted === null) throw new Error(MEDIA_AWAITING_COUNT_FAILED_MESSAGE);
-      const pendingItems = await database.all<PendingMediaJob>(pendingMediaJobsStatement({ offset: pendingOffset }));
+      const awaitingAttachment = await mediaJobRepository.awaitingAttachments({
+        pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX,
+        offset: awaitingOffset,
+      });
+      const awaitingAttachmentTotal = await mediaJobRepository.awaitingAttachmentCount({ pointerPrefix: OVERSIZED_TEXT_POINTER_PREFIX });
+      const pendingItems = await mediaJobRepository.pendingMediaJobs({ offset: pendingOffset });
       const pending = pendingItems.map((item) => ({ ...item, reason: pendingReasonOf({ item }) }));
-      const pendingCounted = await database.first<{ count: number }>(pendingMediaJobCountStatement());
-      if (pendingCounted === null) throw new Error(MEDIA_PENDING_COUNT_FAILED_MESSAGE);
-      const unsupportedItems = await database.all<UnsupportedMediaJob>(unsupportedMediaJobsStatement({ offset: unsupportedOffset }));
+      const pendingTotal = await mediaJobRepository.pendingMediaJobCount();
+      const unsupportedItems = await mediaJobRepository.unsupportedMediaJobs({ offset: unsupportedOffset });
       const unsupported = unsupportedItems.map(({ lastError, ...item }) => ({
         ...item,
         reason: lastError === null ? unsupportedReasonOf({ mime: item.mime }) : lastError,
       }));
-      const unsupportedCounted = await database.first<{ count: number }>(unsupportedMediaJobCountStatement());
-      if (unsupportedCounted === null) throw new Error(MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE);
+      const unsupportedTotal = await mediaJobRepository.unsupportedMediaJobCount();
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
       const notImported = await context.notImportedRepository.notImportedPage({
         scope,
@@ -391,11 +363,11 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
             reason: `in progress, ${pagesRendered} of ${pagesTotal} pages`,
           })),
           awaitingAttachment,
-          awaitingAttachmentTotal: awaitingCounted.count,
+          awaitingAttachmentTotal,
           pending,
-          pendingTotal: pendingCounted.count,
+          pendingTotal,
           unsupported,
-          unsupportedTotal: unsupportedCounted.count,
+          unsupportedTotal,
           notImported,
           notImportedTotal,
           preparesMedia: context.preparesMedia,
@@ -416,9 +388,9 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
       const at = nowInstant();
-      const tooLarge = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.TooLarge }));
+      const tooLarge = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.TooLarge });
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
-      const unsupported = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.Unsupported }));
+      const unsupported = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.Unsupported });
       const nowSupported = unsupported.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) !== MediaJobStatus.Unsupported);
       const requeued = [...restorable, ...nowSupported];
       await database.transaction([

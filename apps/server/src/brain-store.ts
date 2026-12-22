@@ -13,6 +13,7 @@ import {
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
+  type MediaJobRepository,
   type SourceMoveRepository,
   type ExportRepository,
   type RestoreRepository,
@@ -164,6 +165,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       clock,
       random,
       database: createDurableDatabase({ storage: this.ctx.storage }),
+      mediaJobRepository: this.mediaJobRepository(),
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
@@ -245,6 +247,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract verificationRepository(): VerificationRepository;
 
   protected abstract sourceMoveRepository(): SourceMoveRepository;
+  protected abstract mediaJobRepository(): MediaJobRepository;
 
   protected abstract exportRepository(): ExportRepository;
 
@@ -323,6 +326,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             importRepository: this.importRepository(),
             verificationRepository: this.verificationRepository(),
             sourceMoveRepository: this.sourceMoveRepository(),
+            mediaJobRepository: this.mediaJobRepository(),
             exportRepository: this.exportRepository(),
             restoreRepository: this.restoreRepository(),
             vectorCache: this.sourceVectorCache,

@@ -3,6 +3,7 @@ import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import {
   sqlExportRepository,
   sqlImportRepository,
+  sqlMediaJobRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlSourceMoveRepository,
@@ -23,6 +24,7 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
   };
