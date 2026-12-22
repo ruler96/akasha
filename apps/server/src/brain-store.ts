@@ -24,7 +24,7 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
-import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS, UNTRUSTED_EXTENSION_ORIGIN_TEXT } from './constants';
+import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { systemPause } from './pause-adapter';
 import { textResponse } from './responses';
@@ -52,14 +52,7 @@ import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
-import {
-  allowedOriginHostnamesOf,
-  ConfigKey,
-  isUntrustedExtensionOriginOf,
-  requiredConfigOf,
-  spendCapUsdOf,
-  trustedExtensionIdsOf,
-} from './config';
+import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -281,9 +274,8 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     connection: ConnectionCapability;
     ownerId: string;
   }): Promise<Response> {
-    const trustedExtensionIds = trustedExtensionIdsOf({ env: this.env });
-    if (isUntrustedExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin), trustedExtensionIds })) {
-      return textResponse({ text: UNTRUSTED_EXTENSION_ORIGIN_TEXT, status: HttpStatus.Forbidden });
+    if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
+      return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
     const handler = createMcpHandler(
       () =>
@@ -309,7 +301,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           account,
           isSetupNeeded: grant.isSetupNeeded,
         }),
-      { route: RESOURCE_ROUTE, allowedOriginHostnames: allowedOriginHostnamesOf({ trustedExtensionIds }) },
+      { route: RESOURCE_ROUTE },
     );
     return cappedResponseOf({ response: await handler.fetch(request) });
   }
