@@ -21,7 +21,7 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
     where: new URL(TYPESAFE_SYSTEM_ONE_URL).host,
     hosts: [new URL(TYPESAFE_SYSTEM_ONE_URL).host],
     bindings: [],
-    adapterFiles: ['libs/jev-client/src/jev-client.ts'],
+    adapterFiles: ['libs/jev-client/src/jev-client.ts', 'apps/server/src/typesafe-jev-verifier-adapter.ts'],
     receives: `the first ${VERIFIER_CHARACTER_LIMIT.toLocaleString('en-US')} characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection`,
     when: 'only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, on `verify_sources`, and on the text extracted from media when verification was asked for that source',
   },

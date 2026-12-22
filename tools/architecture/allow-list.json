@@ -604,13 +604,6 @@
   {
     "file": "libs/jev-client/src/jev-client.ts",
     "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
     "detail": "performance.now",
     "area": "adapters",
     "adr": "0030"
