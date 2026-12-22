@@ -1,4 +1,4 @@
-import { chromium, type Browser, type CDPSession, type Page } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { BROWSER_CHANNEL, PASSKEY_HOLDER_NAME } from './constants';
 
 const VIRTUAL_AUTHENTICATOR_OPTIONS = {
@@ -23,26 +23,10 @@ export type SignedInBrowser = { browser: Browser; page: Page };
 export async function openBrowser(): Promise<SignedInBrowser> {
   const browser = await chromium.launch({ channel: BROWSER_CHANNEL, headless: true });
   const page = await (await browser.newContext()).newPage();
-  await addVirtualAuthenticator({ page });
-  return { browser, page };
-}
-
-export type VirtualAuthenticator = { session: CDPSession; authenticatorId: string };
-
-export async function addVirtualAuthenticator({ page }: { page: Page }): Promise<VirtualAuthenticator> {
   const session = await page.context().newCDPSession(page);
   await session.send('WebAuthn.enable');
-  const { authenticatorId } = await session.send('WebAuthn.addVirtualAuthenticator', { options: VIRTUAL_AUTHENTICATOR_OPTIONS });
-  return { session, authenticatorId };
-}
-
-export async function sharePasskeysWith({ from, page }: { from: VirtualAuthenticator; page: Page }): Promise<VirtualAuthenticator> {
-  const { credentials } = await from.session.send('WebAuthn.getCredentials', { authenticatorId: from.authenticatorId });
-  const target = await addVirtualAuthenticator({ page });
-  await Promise.all(
-    credentials.map((credential) => target.session.send('WebAuthn.addCredential', { authenticatorId: target.authenticatorId, credential })),
-  );
-  return target;
+  await session.send('WebAuthn.addVirtualAuthenticator', { options: VIRTUAL_AUTHENTICATOR_OPTIONS });
+  return { browser, page };
 }
 
 async function useFreshClientAddress({ page }: { page: Page }): Promise<void> {

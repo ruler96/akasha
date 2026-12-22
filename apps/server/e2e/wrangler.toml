@@ -13,7 +13,6 @@ JEV_DAILY_SPEND_CAP_USD = "2"
 EMBEDDING_DAILY_SPEND_CAP_USD = "1"
 JEV_SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone"
 TRUSTED_REDIRECT_URIS = "https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback"
-TRUSTED_EXTENSION_IDS = ""
 
 [[d1_databases]]
 binding = "DIRECTORY"

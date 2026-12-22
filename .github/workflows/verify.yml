@@ -73,7 +73,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: ./.github/actions/install
-      - run: pnpm --filter @akasha/e2e exec playwright-core install --with-deps chromium
       - run: pnpm --filter @akasha/e2e e2e
 
   security:
