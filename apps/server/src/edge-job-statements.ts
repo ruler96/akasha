@@ -106,7 +106,7 @@ export function queuedEdgeSourcesStatement({ promptVersion, model }: { promptVer
 export function edgeBacklogSourcesStatement(): SqlStatement {
   return {
     sql: `SELECT s.id AS sourceId, s.content_hash AS contentHash, s.sensitivity AS sensitivity, s.injection_suspected AS injectionSuspected, q.text AS text
-      FROM sources s JOIN enrichment_queue q ON q.source_id = s.id`,
+      FROM sources s JOIN enrichment_queue q ON q.source_id = s.id ORDER BY s.ingested_at, s.id`,
     params: [],
   };
 }

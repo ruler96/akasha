@@ -14,7 +14,7 @@ import {
 } from '@akasha/core';
 import { unverifiedSourcesStatement } from '../src/verification-repository';
 import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const LIMIT = 10;
 

@@ -22,7 +22,7 @@ import {
 import { acceptProposedStatements, currentSourceByReferenceStatement, proposedBySourceStatement } from '../src/import-repository';
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from '../../core/test/box-fixture';
 import { NOW, scopeOf } from '../../core/test/graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const OUTSIDER = scopeOf({ role: AgentRole.Health });
