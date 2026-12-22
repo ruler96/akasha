@@ -26,7 +26,6 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
 } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -194,9 +193,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     };
   }
 
-  protected ownerSpendLedger(): SpendLedger {
-    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
-  }
+  protected abstract ownerSpendLedger(): SpendLedger;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
