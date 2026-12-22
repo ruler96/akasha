@@ -32,6 +32,16 @@ describe('import direction rule', () => {
     expect(violations.length).toBe(1);
   });
 
+  it('flags libs/client importing a Node module', () => {
+    const violations = importViolationsOf({ file: 'libs/client/src/planted.ts', text: "import { readFileSync } from 'node:fs';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags libs/client importing a Cloudflare module', () => {
+    const violations = importViolationsOf({ file: 'libs/client/src/planted.ts', text: "import { env } from 'cloudflare:workers';" });
+    expect(violations.length).toBe(1);
+  });
+
   it('allows libs/core to import its own files', () => {
     const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { y } from './other';" });
     expect(violations).toEqual([]);

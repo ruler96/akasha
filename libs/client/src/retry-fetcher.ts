@@ -10,12 +10,13 @@ import {
   SERVER_ERROR_MAX_RETRIES,
 } from './constants';
 import { type Fetcher, type TimedRequestInit } from './protocol-client';
-import { defaultPause } from './timer-adapter';
 import { requestSignal } from './request-signal';
 
 export type Pause = (wait: { milliseconds: number }) => Promise<void>;
 
-type RetryOptions = { fetcher: Fetcher; pause?: Pause; jitter?: () => number; clock?: () => number };
+export type RetryAdapters = { pause: Pause; jitter: () => number; clock: () => number };
+
+type RetryOptions = RetryAdapters & { fetcher: Fetcher };
 
 function freshTimeoutOf({ init }: { init: TimedRequestInit | undefined }): TimedRequestInit | undefined {
   if (init === undefined || init.timeoutMilliseconds === undefined) return init;
@@ -55,7 +56,7 @@ function isRetriable({ response, init, retries }: { response: Response; init: Ti
   return isIdempotentWrite && response.status >= HTTP_SERVER_ERROR && retries < SERVER_ERROR_MAX_RETRIES;
 }
 
-export function withRateLimitRetry({ fetcher, pause = defaultPause, jitter = Math.random, clock = Date.now }: RetryOptions): Fetcher {
+export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptions): Fetcher {
   let sharedPause: Promise<unknown> = Promise.resolve();
   async function attempt({
     input,

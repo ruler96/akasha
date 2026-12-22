@@ -1,3 +1,4 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
@@ -254,7 +255,11 @@ describe('session attempts log and lost responses', () => {
       environment: {},
       origin: ORIGIN,
       keychain,
-      fetcher: providerFetcherOf({ fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }), pause: NO_PAUSE }),
+      fetcher: providerFetcherOf({
+        ...NODE_RETRY_ADAPTERS,
+        fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
+        pause: NO_PAUSE,
+      }),
     });
     expect(server.requests.filter(({ path }) => path === '/token').map(({ form }) => form.refresh_token)).toEqual([INITIAL_REFRESH_TOKEN]);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
@@ -268,7 +273,11 @@ describe('session attempts log and lost responses', () => {
       environment: {},
       origin: ORIGIN,
       keychain: signedInKeychain(),
-      fetcher: providerFetcherOf({ fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }), pause: NO_PAUSE }),
+      fetcher: providerFetcherOf({
+        ...NODE_RETRY_ADAPTERS,
+        fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
+        pause: NO_PAUSE,
+      }),
     });
     await expect(lost).rejects.toThrow('lost response');
   });
