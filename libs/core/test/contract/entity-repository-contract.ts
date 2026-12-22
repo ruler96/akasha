@@ -5,51 +5,57 @@ import type { EntityRepository } from '../../src/entity-repository';
 import { normalizeText } from '../../src/text';
 import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
 
+export type ContractBox = { id: number; slug: string };
+
 export type EntityRepositoryFixture = {
   repository: EntityRepository;
   unitOfWork: UnitOfWork;
   failingOperation: () => WriteOperation;
-  boxId: number;
+  openBox: ContractBox;
+  restrictedBox: ContractBox;
 };
 
 const ORIGIN_SOURCE_ID = 'source-contract';
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
+const MENTOR_GRANT: GrantScope = { role: AgentRole.Mentor, allowedBoxes: null };
+
+function createOperation({
+  repository,
+  name,
+  aliases = [],
+  boxId,
+}: {
+  repository: EntityRepository;
+  name: string;
+  aliases?: string[];
+  boxId: number;
+}): WriteOperation {
+  return repository.createEntityOperation({
+    request: { name, aliases },
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Public,
+    boxId,
+    originSourceId: ORIGIN_SOURCE_ID,
+  });
+}
 
 export function runEntityRepositoryContract({ createFixture }: { createFixture: () => Promise<EntityRepositoryFixture> }): void {
   it('finds an entity by one of its aliases and lists it among the visible entities', async () => {
-    const { repository, unitOfWork, boxId } = await createFixture();
+    const { repository, unitOfWork, openBox } = await createFixture();
     await unitOfWork.commit({
-      operations: [
-        repository.createEntityOperation({
-          request: { name: 'Rafael Lima', aliases: ['Rafa'] },
-          domain: Domain.Work,
-          sensitivity: Sensitivity.Public,
-          boxId,
-          originSourceId: ORIGIN_SOURCE_ID,
-        }),
-      ],
+      operations: [createOperation({ repository, name: 'Rafael Lima', aliases: ['Rafa'], boxId: openBox.id })],
     });
 
     const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Rafa' }) });
     const visible = await repository.visibleEntities({ grant: OWNER_GRANT });
 
-    expect(byAlias.map(({ name, boxId: candidateBoxId }) => ({ name, boxId: candidateBoxId }))).toEqual([{ name: 'Rafael Lima', boxId }]);
+    expect(byAlias.map(({ name, boxId }) => ({ name, boxId }))).toEqual([{ name: 'Rafael Lima', boxId: openBox.id }]);
     expect(visible.map(({ name }) => name)).toEqual(['Rafael Lima']);
   });
 
   it('reads the canonical name, domain, sensitivity and box of an entity, and nothing for a missing one', async () => {
-    const { repository, unitOfWork, boxId } = await createFixture();
-    await unitOfWork.commit({
-      operations: [
-        repository.createEntityOperation({
-          request: { name: 'Carla', aliases: [] },
-          domain: Domain.Work,
-          sensitivity: Sensitivity.Public,
-          boxId,
-          originSourceId: ORIGIN_SOURCE_ID,
-        }),
-      ],
-    });
+    const { repository, unitOfWork, openBox } = await createFixture();
+    await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Carla', boxId: openBox.id })] });
     const [carla] = await repository.visibleEntities({ grant: OWNER_GRANT });
     if (carla === undefined) throw new Error('Entity not created');
 
@@ -57,29 +63,40 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
       canonicalName: 'Carla',
       domain: Domain.Work,
       sensitivity: Sensitivity.Public,
-      boxId,
+      boxId: openBox.id,
     });
     expect(await repository.entityScope({ entityId: carla.entityId + 1000 })).toBeNull();
   });
 
-  it('merges one entity into another: its aliases move and it is no longer visible', async () => {
-    const { repository, unitOfWork, boxId } = await createFixture();
+  it('hides the entities of a restricted box from a grant without a box list, and shows them to the owner', async () => {
+    const { repository, unitOfWork, restrictedBox } = await createFixture();
+    await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Helena', aliases: ['Hel'], boxId: restrictedBox.id })] });
+
+    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Helena']);
+    expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
+    expect(await repository.aliasCandidates({ grant: MENTOR_GRANT, normalizedAlias: normalizeText({ text: 'Hel' }) })).toEqual([]);
+  });
+
+  it('shows only the boxes a grant names', async () => {
+    const { repository, unitOfWork, openBox, restrictedBox } = await createFixture();
     await unitOfWork.commit({
       operations: [
-        repository.createEntityOperation({
-          request: { name: 'Paulo', aliases: ['Paulinho'] },
-          domain: Domain.Work,
-          sensitivity: Sensitivity.Public,
-          boxId,
-          originSourceId: ORIGIN_SOURCE_ID,
-        }),
-        repository.createEntityOperation({
-          request: { name: 'Paulo Souza', aliases: [] },
-          domain: Domain.Work,
-          sensitivity: Sensitivity.Public,
-          boxId,
-          originSourceId: ORIGIN_SOURCE_ID,
-        }),
+        createOperation({ repository, name: 'Ana', boxId: openBox.id }),
+        createOperation({ repository, name: 'Bia', boxId: restrictedBox.id }),
+      ],
+    });
+
+    const openOnly = await repository.visibleEntities({ grant: { role: AgentRole.Owner, allowedBoxes: [openBox.slug] } });
+
+    expect(openOnly.map(({ name }) => name)).toEqual(['Ana']);
+  });
+
+  it('merges one entity into another: its aliases move and it is no longer visible', async () => {
+    const { repository, unitOfWork, openBox } = await createFixture();
+    await unitOfWork.commit({
+      operations: [
+        createOperation({ repository, name: 'Paulo', aliases: ['Paulinho'], boxId: openBox.id }),
+        createOperation({ repository, name: 'Paulo Souza', boxId: openBox.id }),
       ],
     });
     const visibleBefore = await repository.visibleEntities({ grant: OWNER_GRANT });
@@ -95,19 +112,10 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
   });
 
   it('creates nothing when the batch it belongs to fails', async () => {
-    const { repository, unitOfWork, failingOperation, boxId } = await createFixture();
+    const { repository, unitOfWork, failingOperation, openBox } = await createFixture();
     await expect(
       unitOfWork.commit({
-        operations: [
-          repository.createEntityOperation({
-            request: { name: 'Marta', aliases: [] },
-            domain: Domain.Work,
-            sensitivity: Sensitivity.Public,
-            boxId,
-            originSourceId: ORIGIN_SOURCE_ID,
-          }),
-          failingOperation(),
-        ],
+        operations: [createOperation({ repository, name: 'Marta', boxId: openBox.id }), failingOperation()],
       }),
     ).rejects.toThrow();
     expect(await repository.visibleEntities({ grant: OWNER_GRANT })).toEqual([]);

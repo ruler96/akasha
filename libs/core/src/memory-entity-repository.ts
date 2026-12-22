@@ -1,9 +1,9 @@
-import type { GrantScope } from './boxes';
+import type { BoxRecord, GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
 import type { EntityCandidate } from './entity-pick';
 import type { EntityRepository, EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './entity-repository';
 import { EntityKind } from './graph-enums';
-import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
+import { isRowInScope } from './memory-box-visibility';
 import { normalizeText } from './text';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
@@ -23,17 +23,7 @@ export type MemoryEntityRepository = EntityRepository & { entities: MemoryEntity
 
 type EntityState = { entities: MemoryEntity[]; aliases: MemoryAlias[]; lastEntityId: number };
 
-const UNRESTRICTED_GRANTS_ONLY_MESSAGE = 'The memory entity repository models unrestricted grants only';
-
-function isVisible({ grant, placement }: { grant: GrantScope; placement: { domain: Domain; sensitivity: Sensitivity } }): boolean {
-  if (grant.allowedBoxes !== null) throw new Error(UNRESTRICTED_GRANTS_ONLY_MESSAGE);
-  return (
-    domainsAllowedFor({ role: grant.role }).includes(placement.domain) &&
-    sensitivitiesAllowedFor({ role: grant.role }).includes(placement.sensitivity)
-  );
-}
-
-export function memoryEntityRepository(): MemoryEntityRepository {
+export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): MemoryEntityRepository {
   const state: EntityState = { entities: [], aliases: [], lastEntityId: 0 };
 
   function operationOf({ apply }: { apply: () => void }): WriteOperation {
@@ -71,13 +61,14 @@ export function memoryEntityRepository(): MemoryEntityRepository {
     },
     aliasCandidates: async ({ grant, normalizedAlias }) => {
       const entityIds = state.aliases
-        .filter((alias) => alias.normalizedAlias === normalizedAlias && isVisible({ grant, placement: alias }))
+        .filter((alias) => alias.normalizedAlias === normalizedAlias && isRowInScope({ scope: grant, row: alias, boxes }))
         .map((alias) => alias.entityId);
       return state.entities
-        .filter((entity) => entityIds.includes(entity.entityId) && isVisible({ grant, placement: entity }))
+        .filter((entity) => entityIds.includes(entity.entityId) && isRowInScope({ scope: grant, row: entity, boxes }))
         .map(candidateOf);
     },
-    visibleEntities: async ({ grant }) => state.entities.filter((entity) => isVisible({ grant, placement: entity })).map(candidateOf),
+    visibleEntities: async ({ grant }) =>
+      state.entities.filter((entity) => isRowInScope({ scope: grant, row: entity, boxes })).map(candidateOf),
     createEntityOperation: (request: CreateEntityRequest) =>
       operationOf({
         apply: () => {

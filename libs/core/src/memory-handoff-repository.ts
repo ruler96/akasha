@@ -1,6 +1,5 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
+import type { BoxRecord, GrantScope } from './boxes';
+import { isRowInScope } from './memory-box-visibility';
 import type { HandoffListRecord, HandoffPickupRecord, HandoffRecord, HandoffRepository, NewHandoff } from './handoff-repository';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
@@ -10,18 +9,24 @@ export type MemoryHandoffRepository = HandoffRepository & { handoffs: MemoryHand
 
 type HandoffState = { handoffs: MemoryHandoff[]; lastHandoffId: number };
 
-const UNRESTRICTED_GRANTS_ONLY_MESSAGE = 'The memory handoff repository models unrestricted grants only';
-
-function isVisible({ scope, handoff }: { scope: GrantScope; handoff: { domain: Domain; sensitivity: Sensitivity } }): boolean {
-  if (scope.allowedBoxes !== null) throw new Error(UNRESTRICTED_GRANTS_ONLY_MESSAGE);
-  return (
-    domainsAllowedFor({ role: scope.role }).includes(handoff.domain) &&
-    sensitivitiesAllowedFor({ role: scope.role }).includes(handoff.sensitivity)
-  );
+function isOpenAndVisible({
+  scope,
+  handoff,
+  since,
+  boxes,
+}: {
+  scope: GrantScope;
+  handoff: MemoryHandoff;
+  since: string;
+  boxes: BoxRecord[];
+}): boolean {
+  return handoff.closedAt === null && handoff.createdAt > since && isRowInScope({ scope, row: handoff, boxes });
 }
 
-function isOpenAndVisible({ scope, handoff, since }: { scope: GrantScope; handoff: MemoryHandoff; since: string }): boolean {
-  return handoff.closedAt === null && handoff.createdAt > since && isVisible({ scope, handoff });
+function slugOf({ boxes, boxId }: { boxes: BoxRecord[]; boxId: number }): string {
+  const box = boxes.find((candidate) => candidate.id === boxId);
+  if (box === undefined) throw new Error(`Box does not exist: ${boxId}`);
+  return box.slug;
 }
 
 function recordOf({ handoff }: { handoff: MemoryHandoff }): HandoffRecord {
@@ -45,7 +50,7 @@ function recordOf({ handoff }: { handoff: MemoryHandoff }): HandoffRecord {
   };
 }
 
-export function memoryHandoffRepository({ boxSlugOf }: { boxSlugOf: (boxId: number) => string }): MemoryHandoffRepository {
+export function memoryHandoffRepository({ boxes }: { boxes: BoxRecord[] }): MemoryHandoffRepository {
   const state: HandoffState = { handoffs: [], lastHandoffId: 0 };
 
   function operationOf({ apply }: { apply: () => void }): WriteOperation {
@@ -77,21 +82,22 @@ export function memoryHandoffRepository({ boxSlugOf }: { boxSlugOf: (boxId: numb
     insertHandoff: async ({ handoff }) => {
       state.lastHandoffId += 1;
       const id = state.lastHandoffId;
-      state.handoffs.push({ ...handoff, id, closedAt: null, boxSlug: boxSlugOf(handoff.boxId), pickups: [] });
+      state.handoffs.push({ ...handoff, id, closedAt: null, boxSlug: slugOf({ boxes, boxId: handoff.boxId }), pickups: [] });
       return id;
     },
     visibleHandoffs: async ({ scope, beforeId, limit, since }) =>
       state.handoffs
-        .filter((handoff) => handoff.id < beforeId && isOpenAndVisible({ scope, handoff, since }))
+        .filter((handoff) => handoff.id < beforeId && isOpenAndVisible({ scope, handoff, since, boxes }))
         .sort((first, second) => second.id - first.id)
         .slice(0, limit)
         .map((handoff): HandoffListRecord => ({ ...recordOf({ handoff }), pickupCount: handoff.pickups.length })),
     visibleHandoff: async ({ scope, handoffId, since }) => {
       const handoff = state.handoffs.find((candidate) => candidate.id === handoffId);
-      if (handoff === undefined || !isOpenAndVisible({ scope, handoff, since })) return null;
+      if (handoff === undefined || !isOpenAndVisible({ scope, handoff, since, boxes })) return null;
       return recordOf({ handoff });
     },
-    openHandoffCount: async ({ scope, since }) => state.handoffs.filter((handoff) => isOpenAndVisible({ scope, handoff, since })).length,
+    openHandoffCount: async ({ scope, since }) =>
+      state.handoffs.filter((handoff) => isOpenAndVisible({ scope, handoff, since, boxes })).length,
     recordPickupOperation: ({ handoffId, model, at, keep }) =>
       operationOf({
         apply: () => {
@@ -109,7 +115,9 @@ export function memoryHandoffRepository({ boxSlugOf }: { boxSlugOf: (boxId: numb
       operationOf({
         apply: () => {
           state.handoffs = state.handoffs.map((handoff) =>
-            handoff.id === handoffId && handoff.closedAt === null && isVisible({ scope, handoff }) ? { ...handoff, closedAt: at } : handoff,
+            handoff.id === handoffId && handoff.closedAt === null && isRowInScope({ scope, row: handoff, boxes })
+              ? { ...handoff, closedAt: at }
+              : handoff,
           );
         },
       }),

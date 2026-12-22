@@ -1,14 +1,13 @@
 import { describe } from 'vitest';
 import { runEntityRepositoryContract } from './contract/entity-repository-contract';
+import { contractBoxRecords, OPEN_CONTRACT_BOX, RESTRICTED_CONTRACT_BOX } from './contract/contract-boxes';
 import { memoryEntityRepository } from '../src/memory-entity-repository';
 import { memoryUnitOfWork, memoryWriteOperationOf } from '../src/unit-of-work';
-
-const MEMORY_BOX_ID = 1;
 
 describe('memoryEntityRepository', () => {
   runEntityRepositoryContract({
     createFixture: async () => ({
-      repository: memoryEntityRepository(),
+      repository: memoryEntityRepository({ boxes: contractBoxRecords() }),
       unitOfWork: memoryUnitOfWork(),
       failingOperation: () =>
         memoryWriteOperationOf({
@@ -17,7 +16,8 @@ describe('memoryEntityRepository', () => {
           },
           revert: () => undefined,
         }),
-      boxId: MEMORY_BOX_ID,
+      openBox: OPEN_CONTRACT_BOX,
+      restrictedBox: RESTRICTED_CONTRACT_BOX,
     }),
   });
 });

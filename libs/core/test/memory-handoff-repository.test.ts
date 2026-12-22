@@ -1,15 +1,13 @@
 import { describe } from 'vitest';
 import { runHandoffRepositoryContract } from './contract/handoff-repository-contract';
+import { contractBoxRecords, OPEN_CONTRACT_BOX, RESTRICTED_CONTRACT_BOX } from './contract/contract-boxes';
 import { memoryHandoffRepository } from '../src/memory-handoff-repository';
 import { memoryUnitOfWork, memoryWriteOperationOf } from '../src/unit-of-work';
-
-const MEMORY_BOX_ID = 1;
-const MEMORY_BOX_SLUG = 'contract';
 
 describe('memoryHandoffRepository', () => {
   runHandoffRepositoryContract({
     createFixture: async () => ({
-      repository: memoryHandoffRepository({ boxSlugOf: () => MEMORY_BOX_SLUG }),
+      repository: memoryHandoffRepository({ boxes: contractBoxRecords() }),
       unitOfWork: memoryUnitOfWork(),
       failingOperation: () =>
         memoryWriteOperationOf({
@@ -18,8 +16,8 @@ describe('memoryHandoffRepository', () => {
           },
           revert: () => undefined,
         }),
-      boxId: MEMORY_BOX_ID,
-      boxSlug: MEMORY_BOX_SLUG,
+      openBox: OPEN_CONTRACT_BOX,
+      restrictedBox: RESTRICTED_CONTRACT_BOX,
     }),
   });
 });
