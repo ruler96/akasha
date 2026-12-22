@@ -228,4 +228,20 @@ describe('workers ai answers are total', () => {
     const ai = { run: async () => ({ choices: [{ finish_reason: 'stop' }] }) } as unknown as Ai;
     await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
   });
+
+  it('treats a vision answer whose content is not text as a malformed answer', async () => {
+    const ai = { run: async () => ({ choices: [{ finish_reason: 'stop', message: { content: 42 } }] }) } as unknown as Ai;
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(imageInput())).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
+  });
+
+  it('treats a document conversion that is not a list of results as a malformed answer', async () => {
+    const ai = { toMarkdown: async () => 'not a list' } as unknown as Ai;
+    const pdf = {
+      bytes: bufferOf({ bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46]) }),
+      mime: 'application/pdf',
+      kind: MediaKind.Document,
+      name: 'sha',
+    };
+    await expect(workersAiExtractor({ ai, pause: systemPause }).extract(pdf)).rejects.toThrow(MEDIA_MALFORMED_ANSWER_MESSAGE);
+  });
 });
