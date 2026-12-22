@@ -9,6 +9,7 @@ import {
   MediaJobStatus,
   Tool,
 } from '@akasha/core';
+import { pauseFor } from './node-adapters';
 
 export type FakeImportCall = { name: string; itemCount: number };
 
@@ -115,7 +116,7 @@ export function createFakeImportServer({
 
   function importItems({ items }: { items: FakeItem[] }): Response {
     const results = items.map((item, index) => {
-      const base = { index, externalReference: item.externalReference, sourceId: null, suggestedBox: null };
+      const base = { index, externalReference: item.externalReference, sourceId: null, suggestedBox: null, refusedMedia: [] };
       const isFloorRaised = item.text.includes(FLOOR_MARKER) && item.box !== SUGGESTED_BOX;
       if (isFloorRaised) {
         return {
@@ -143,7 +144,7 @@ export function createFakeImportServer({
 
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
-    if (delayMilliseconds > 0) await new Promise((resolve) => setTimeout(resolve, delayMilliseconds));
+    if (delayMilliseconds > 0) await pauseFor({ milliseconds: delayMilliseconds });
     if (answered <= rateLimitedCalls) {
       return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
     }

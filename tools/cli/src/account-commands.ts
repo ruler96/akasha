@@ -1,4 +1,4 @@
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { NODE_RETRY_ADAPTERS, processEnvironment } from './node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
@@ -14,7 +14,7 @@ import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-comma
 const keychain = createKeychain({
   platform: process.platform,
   runner: runCommand,
-  service: keychainServiceOfEnvironment({ environment: process.env }),
+  service: keychainServiceOfEnvironment({ environment: processEnvironment() }),
 });
 const lock = createProcessLock();
 
@@ -23,13 +23,13 @@ function announce(line: string): void {
 }
 
 function openProcessBrowser({ address }: { address: string }): Promise<void> {
-  return openBrowser({ program: openProgramOfEnvironment({ environment: process.env }), address, runner: runCommand });
+  return openBrowser({ program: openProgramOfEnvironment({ environment: processEnvironment() }), address, runner: runCommand });
 }
 
 export function openProcessSession(): Promise<OpenedSession> {
   return openSession({
-    environment: process.env,
-    origin: originOfEnvironment({ environment: process.env }),
+    environment: processEnvironment(),
+    origin: originOfEnvironment({ environment: processEnvironment() }),
     keychain,
     lock,
     fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
@@ -50,7 +50,7 @@ export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
 }
 
 export function logoutCommand(): Promise<void> {
-  return runLogout({ url: originOfEnvironment({ environment: process.env }), keychain, announce });
+  return runLogout({ url: originOfEnvironment({ environment: processEnvironment() }), keychain, announce });
 }
 
 export async function whoamiCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -68,7 +68,7 @@ export function setupCommand({ argv }: { argv: string[] }): Promise<void> {
     keychain,
     lock,
     fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
-    environment: process.env,
+    environment: processEnvironment(),
     isInteractive: process.stdin.isTTY,
     openBrowser: openProcessBrowser,
     announce,

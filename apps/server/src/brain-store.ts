@@ -128,7 +128,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
     await this.ctx.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
-    await this.ctx.storage.setAlarm(Date.now());
+    await this.ctx.storage.setAlarm(systemClock.now());
   }
 
   async runMediaExtractionSlice({
@@ -199,7 +199,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async scheduleSourceVectors(): Promise<void> {
-    await this.ctx.storage.setAlarm(Date.now());
+    await this.ctx.storage.setAlarm(systemClock.now());
   }
 
   protected sourceEmbedder(): Embedder {
@@ -232,7 +232,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
-    if (outcome === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    if (outcome === null) return systemClock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
     return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
@@ -248,7 +248,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
       mediaWake: nextWake,
-      nowIso: new Date().toISOString(),
+      nowIso: new Date(systemClock.now()).toISOString(),
     });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
@@ -290,6 +290,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             pause: systemPause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
             random: systemRandom,
+            clock: systemClock,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,
