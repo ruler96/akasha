@@ -114,7 +114,6 @@ export function indexExtractedTextStatements({
   return [...extractedTextStatements({ current, sha256, extracted }), ...extractedFlagStatements({ current, extracted, decision, at })];
 }
 
-// NB ADR 0015: the floor and Jev only record divergences and verification; the merged list is written once.
 export function extractedFlagStatements({
   current,
   extracted,

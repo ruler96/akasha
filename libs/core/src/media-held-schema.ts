@@ -2,7 +2,6 @@ import { mediaJobsTableSql } from './media-jobs-schema';
 
 const REBUILT_JOBS_TABLE = 'media_jobs_held';
 
-// NB ADR 0020: a held job keeps its extracted text and Jev decision on the job row, so a later move applies them without AI.
 export const MEDIA_HELD_SCHEMA_SQL = `${mediaJobsTableSql({ name: REBUILT_JOBS_TABLE })}
 
 INSERT INTO ${REBUILT_JOBS_TABLE} (source_id, sha256, status, attempts, last_error, extracted_characters, next_attempt_at, updated_at)

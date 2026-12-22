@@ -17,7 +17,6 @@ import {
   type SqlDatabase,
   type UnverifiedSource,
 } from '@akasha/core';
-import { verificationRequestCostUsd } from '@akasha/jev-client';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
@@ -118,7 +117,10 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
     );
     const last = sources.at(-1);
     const nextCursor = sources.length === maxSources && last !== undefined ? last.sourceId : null;
-    const estimatedUsd = verificationRequestCostUsd({ texts: sources.map((source) => source.text), language: context.jevLanguage });
+    const estimatedUsd = context.jevVerifier.estimateCostUsd({
+      texts: sources.map((source) => source.text),
+      language: context.jevLanguage,
+    });
     if (dryRun === true) {
       return simpleResult({ content: { dryRun: true, sources: sources.length, verified: 0, unavailable: 0, estimatedUsd, nextCursor } });
     }

@@ -1,5 +1,5 @@
 import type { Domain, Sensitivity } from './contract';
-import type { JevLanguage } from './jev-enums';
+import type { VerificationLanguage } from './verification-language';
 import type { Pause } from './pause';
 import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { VERIFIER_RETRY_AFTER_MAX_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS } from './constants';
@@ -33,7 +33,8 @@ export function paidCallBudgetOf({ maxCalls }: { maxCalls: number }): PaidCallBu
 }
 
 export type Verifier = {
-  verify: ({ text, language }: { text: string; language: JevLanguage }) => Promise<VerificationVerdict>;
+  verify: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<VerificationVerdict>;
+  estimateCostUsd: ({ texts, language }: { texts: string[]; language: VerificationLanguage }) => number;
 };
 
 export type VerificationAttempt = ({
@@ -42,7 +43,7 @@ export type VerificationAttempt = ({
   budget,
 }: {
   text: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   budget: PaidCallBudget;
 }) => Promise<VerificationVerdict>;
 
@@ -55,7 +56,7 @@ export async function verifiedWithRetry({
 }: {
   attempt: VerificationAttempt;
   text: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   pause: Pause;
   maxPaidCalls: number;
 }): Promise<VerificationVerdict> {
@@ -86,7 +87,7 @@ async function verifiedWithBudget({
 }: {
   attempt: VerificationAttempt;
   text: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   pause: Pause;
   signal: AbortSignal;
   budget: PaidCallBudget;

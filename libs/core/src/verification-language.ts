@@ -1,4 +1,4 @@
-export enum JevLanguage {
+export enum VerificationLanguage {
   Portuguese = 'pt-BR',
   English = 'en',
 }

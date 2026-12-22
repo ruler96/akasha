@@ -1,5 +1,5 @@
 import { buildJevBody, estimateJevCostUsd, typeSafeTransportOf } from '@akasha/jev-client';
-import { JevLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
+import { VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
@@ -16,7 +16,7 @@ const INVALID_KEY = 'akasha-live-invalid-key';
 describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
   it('decides a short text within the spend cap', async () => {
     expect(LIVE_TEXT.length).toBeLessThanOrEqual(LIVE_TEXT_MAX_CHARACTERS);
-    const language = JevLanguage.Portuguese;
+    const language = VerificationLanguage.Portuguese;
     expect(estimateJevCostUsd({ body: buildJevBody({ text: LIVE_TEXT, language }) })).toBeLessThanOrEqual(LIVE_SPEND_CAP_USD);
     const verdict = await typeSafeJevVerifier({
       key: LIVE_KEY,
@@ -38,7 +38,7 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
       recordPaidCall: async () => undefined,
     }).verify({
       text: LIVE_TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.Unauthorized });
   });

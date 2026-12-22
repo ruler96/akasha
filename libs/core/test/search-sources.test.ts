@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { EMBEDDING_SPEND_PROVIDER } from '../src/constants';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
@@ -28,10 +29,10 @@ import {
   type SqlDatabase,
   type SqlStatement,
   systemClock,
-} from '../src';
-import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
-import { BackfillStatus, backfillSourceVectorsUnlessCapped, memorySpendLedger, SpendProvider, withEmbeddingSpendCap } from '../src';
-import {
+  BackfillStatus,
+  backfillSourceVectorsUnlessCapped,
+  memorySpendLedger,
+  withEmbeddingSpendCap,
   backfillSourceVectors,
   createSourceVectorCache,
   forgetSourceStatements,
@@ -41,6 +42,7 @@ import {
   type Embedder,
   type EmbedOutcome,
 } from '../src';
+import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
@@ -999,7 +1001,7 @@ describe('unembedded sources', () => {
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
     const capped = withEmbeddingSpendCap({
       embedder,
-      spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 0, clock },
+      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 0, clock },
     });
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     const outcome = await backfillSourceVectorsUnlessCapped({
@@ -1022,7 +1024,7 @@ describe('unembedded sources', () => {
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
     const uncapped = withEmbeddingSpendCap({
       embedder,
-      spend: { ledger: memorySpendLedger(), provider: SpendProvider.Embedding, capUsd: 1, clock },
+      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock },
     });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
     const outcome = await backfillSourceVectorsUnlessCapped({

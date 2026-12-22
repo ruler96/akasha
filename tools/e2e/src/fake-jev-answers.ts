@@ -1,6 +1,16 @@
 import { Domain, Sensitivity } from '@akasha/core';
-import { domainQuestionId, JevQuestion, JevQuestionType } from '@akasha/jev-client';
+enum FakeQuestionType {
+  Noul = 'noul',
+  Choice = 'choice',
+}
 
+enum FakeQuestion {
+  Sensitivity = 'sensitivity',
+  Injection = 'injection',
+  Commitment = 'commitment',
+}
+
+const DOMAIN_QUESTION_PREFIX = 'domain_';
 const YES_PROBABILITY = 0.9;
 const NO_PROBABILITY = 0.1;
 const VERIFIER_CONFIRMED_DOMAIN = Domain.Home;
@@ -9,12 +19,12 @@ const VERIFIER_SENSITIVITY = Sensitivity.Personal;
 export const FAKE_JEV_ANSWERS = {
   ...Object.fromEntries(
     Object.values(Domain).map((domain) => [
-      domainQuestionId({ domain }),
-      { type: JevQuestionType.Noul, noul: domain === VERIFIER_CONFIRMED_DOMAIN ? YES_PROBABILITY : NO_PROBABILITY },
+      `${DOMAIN_QUESTION_PREFIX}${domain}`,
+      { type: FakeQuestionType.Noul, noul: domain === VERIFIER_CONFIRMED_DOMAIN ? YES_PROBABILITY : NO_PROBABILITY },
     ]),
   ),
-  [JevQuestion.Sensitivity]: {
-    type: JevQuestionType.Choice,
+  [FakeQuestion.Sensitivity]: {
+    type: FakeQuestionType.Choice,
     choice: VERIFIER_SENSITIVITY,
     probabilities: {
       [Sensitivity.Public]: NO_PROBABILITY,
@@ -23,6 +33,6 @@ export const FAKE_JEV_ANSWERS = {
       [Sensitivity.Secret]: 0,
     },
   },
-  [JevQuestion.Injection]: { type: JevQuestionType.Noul, noul: NO_PROBABILITY },
-  [JevQuestion.Commitment]: { type: JevQuestionType.Noul, noul: NO_PROBABILITY },
+  [FakeQuestion.Injection]: { type: FakeQuestionType.Noul, noul: NO_PROBABILITY },
+  [FakeQuestion.Commitment]: { type: FakeQuestionType.Noul, noul: NO_PROBABILITY },
 };

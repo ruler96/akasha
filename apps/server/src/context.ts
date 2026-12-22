@@ -4,7 +4,7 @@ import type {
   SourceVectorCache,
   Embedder,
   GrantScope,
-  JevLanguage,
+  VerificationLanguage,
   Verifier,
   Pause,
   Random,
@@ -19,7 +19,7 @@ export type RoleContext = {
   clientId: string;
   database: SqlDatabase;
   jevVerifier: Verifier;
-  jevLanguage: JevLanguage;
+  jevLanguage: VerificationLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;
   scheduleMediaExtraction: () => Promise<void>;
