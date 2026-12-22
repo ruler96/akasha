@@ -11,6 +11,7 @@ import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, sign
 import { primaryOwner } from './owners';
 
 const HOST = 'localhost:8787';
+const CLI_CLIENT_NAME = 'akasha CLI';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
 const STATUS_BAD_REQUEST = 400;
@@ -24,7 +25,12 @@ const workerFetcher: Fetcher = (input, init) => {
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {
-  const clientId = await registerClient({ origin: ORIGIN_ADDRESS, redirectUri: CALLBACK_ADDRESS, fetcher: workerFetcher });
+  const clientId = await registerClient({
+    origin: ORIGIN_ADDRESS,
+    redirectUri: CALLBACK_ADDRESS,
+    clientName: CLI_CLIENT_NAME,
+    fetcher: workerFetcher,
+  });
   const { verifier, challenge } = createCodeChallenge();
   const address = authorizationAddress({ origin: ORIGIN_ADDRESS, clientId, redirectUri: CALLBACK_ADDRESS, state: 'cli-state', challenge });
   const response = await signIn({ url: address, owner: primaryOwner(), role });

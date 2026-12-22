@@ -1,3 +1,4 @@
+import { CLI_CLIENT_NAME } from './auth-constants';
 import {
   BATCH_REQUEST_TIMEOUT_MILLISECONDS,
   REQUEST_TIMEOUT_MILLISECONDS,
@@ -37,7 +38,7 @@ describe('request timeouts', () => {
   it('bound the registration, the token refresh and the tool call', async () => {
     const signals: (AbortSignal | null | undefined)[] = [];
     const fetcher = capturingFetcher({ signals });
-    await registerClient({ origin: ORIGIN, redirectUri: 'http://127.0.0.1/callback', fetcher });
+    await registerClient({ origin: ORIGIN, redirectUri: 'http://127.0.0.1/callback', clientName: CLI_CLIENT_NAME, fetcher });
     await refreshTokens({ origin: ORIGIN, clientId: 'client', refreshToken: 'refresh', fetcher });
     await callToolText({ session: { serverUrl: `${ORIGIN}/mcp`, token: 'token' }, fetcher, name: 'status', toolArguments: {} });
     expect(signals).toHaveLength(3);

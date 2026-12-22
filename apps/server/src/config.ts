@@ -1,12 +1,44 @@
+import { localhostAllowedOrigins } from '@modelcontextprotocol/server';
+
+const EXTENSION_ID_SEPARATOR = ',';
+
 export enum ConfigKey {
   PublicOrigin = 'PUBLIC_ORIGIN',
   TrustedRedirectUris = 'TRUSTED_REDIRECT_URIS',
+  TrustedExtensionIds = 'TRUSTED_EXTENSION_IDS',
   JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL',
   JevDailySpendCapUsd = 'JEV_DAILY_SPEND_CAP_USD',
   EmbeddingDailySpendCapUsd = 'EMBEDDING_DAILY_SPEND_CAP_USD',
 }
 
 export class ConfigurationError extends Error {}
+
+export function trustedExtensionIdsOf({ env }: { env: Cloudflare.Env }): string[] {
+  return presentConfigOf({ key: ConfigKey.TrustedExtensionIds, value: env.TRUSTED_EXTENSION_IDS })
+    .split(EXTENSION_ID_SEPARATOR)
+    .map((identifier) => identifier.trim())
+    .filter((identifier) => identifier.length > 0);
+}
+
+export enum ExtensionOrigin {
+  Prefix = 'chrome-extension://',
+}
+
+export function allowedOriginHostnamesOf({ trustedExtensionIds }: { trustedExtensionIds: string[] }): string[] {
+  return [...localhostAllowedOrigins(), ...trustedExtensionIds];
+}
+
+export function isUntrustedExtensionOriginOf({
+  origin,
+  trustedExtensionIds,
+}: {
+  origin: string | null;
+  trustedExtensionIds: string[];
+}): boolean {
+  if (origin === null) return false;
+  if (!origin.startsWith(ExtensionOrigin.Prefix)) return false;
+  return !trustedExtensionIds.includes(origin.slice(ExtensionOrigin.Prefix.length));
+}
 
 export function presentConfigOf({ key, value }: { key: ConfigKey; value: string | undefined }): string {
   if (value === undefined) throw new ConfigurationError(`Missing configuration: ${key}`);

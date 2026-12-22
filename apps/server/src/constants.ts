@@ -3,6 +3,8 @@ import { MEMORY_PROTOCOL } from '@akasha/core';
 export const SECONDS_PER_DAY = 86400;
 export const MILLISECONDS_PER_SECOND = 1000;
 export const RESOURCE_ROUTE = '/mcp';
+export const DECLARED_APP_NAME_SUFFIX = ' (name declared by the app)';
+export const UNTRUSTED_EXTENSION_ORIGIN_TEXT = 'Origin is not a trusted extension';
 export const MEDIA_ROUTE = `${RESOURCE_ROUTE}/media`;
 export const AUTHORIZE_ROUTE = '/authorize';
 export const TOKEN_ROUTE = '/token';

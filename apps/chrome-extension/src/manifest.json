@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "akasha",
+  "version": "0.1.0",
+  "description": "Remember the selected text in an akasha box.",
+  "permissions": ["identity", "contextMenus", "storage"],
+  "host_permissions": ["http://localhost:8789/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html" }
+}

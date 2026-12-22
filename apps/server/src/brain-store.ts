@@ -24,8 +24,10 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
-import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS, UNTRUSTED_EXTENSION_ORIGIN_TEXT } from './constants';
+import { HttpHeader, HttpStatus } from './enums';
 import { systemPause } from './pause-adapter';
+import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   type BackfillOutcome,
@@ -50,7 +52,14 @@ import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
-import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './config';
+import {
+  allowedOriginHostnamesOf,
+  ConfigKey,
+  isUntrustedExtensionOriginOf,
+  requiredConfigOf,
+  spendCapUsdOf,
+  trustedExtensionIdsOf,
+} from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -272,6 +281,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     connection: ConnectionCapability;
     ownerId: string;
   }): Promise<Response> {
+    const trustedExtensionIds = trustedExtensionIdsOf({ env: this.env });
+    if (isUntrustedExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin), trustedExtensionIds })) {
+      return textResponse({ text: UNTRUSTED_EXTENSION_ORIGIN_TEXT, status: HttpStatus.Forbidden });
+    }
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -296,7 +309,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           account,
           isSetupNeeded: grant.isSetupNeeded,
         }),
-      { route: RESOURCE_ROUTE },
+      { route: RESOURCE_ROUTE, allowedOriginHostnames: allowedOriginHostnamesOf({ trustedExtensionIds }) },
     );
     return cappedResponseOf({ response: await handler.fetch(request) });
   }

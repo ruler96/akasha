@@ -1,0 +1,20 @@
+{
+  "name": "@akasha/chrome-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/background.ts src/popup.ts --bundle --format=esm --target=chrome120 --outdir=dist && cp src/manifest.json src/popup.html dist/",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@akasha/client": "workspace:*",
+    "@akasha/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "esbuild": "0.28.2",
+    "vitest": "5.0.5"
+  }
+}

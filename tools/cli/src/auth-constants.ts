@@ -63,3 +63,4 @@ export const UNSUPPORTED_PLATFORM_MESSAGE =
 export const MEDIA_REQUEST_TIMEOUT_MILLISECONDS = 120 * 1000;
 export const MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND = 125 * 1000;
 export const OPEN_BROWSER_FAILED_MESSAGE = 'Could not open the browser: open the address printed above by hand';
+export const CLI_CLIENT_NAME = 'akasha CLI';
