@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { VerificationLanguage } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { buildJevBody, decideByJev, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
-import { loadBudget } from './budget';
+import { loadBudget, recordSpend } from './budget';
 import {
   COST_DECIMALS,
   EnvVariable,
@@ -27,7 +27,7 @@ async function main(): Promise<void> {
         body: buildJevBody({ text, language }),
         key: callKey,
         transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
-        recordPaidCall: async () => undefined,
+        recordPaidCall: async ({ costUsd }) => recordSpend({ budget, costUsd }),
       }),
     estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
     decide: decideByJev,

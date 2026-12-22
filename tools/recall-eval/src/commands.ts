@@ -1,4 +1,4 @@
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeFetcher, nodeRetryAdapters, processEnvironment } from './node-adapters';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withRateLimitRetry } from '@akasha/client';
@@ -63,10 +63,12 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
   });
   const questions = await questionsOf({ paths: values.questions === undefined ? [] : values.questions });
   const gold = await readJsonLines({ path: resolve(required({ value: values.gold })), schema: goldSchema });
+  const adapters = nodeRetryAdapters();
   const gateway = openGateway({
-    environment: process.env,
+    environment: processEnvironment(),
     sessionPath: values.session === undefined ? null : resolve(values.session),
-    fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
+    fetcher: withRateLimitRetry({ ...adapters, fetcher: nodeFetcher() }),
+    clock: adapters.clock,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -81,12 +83,14 @@ async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string |
     options: { port: { type: 'string' }, log: { type: 'string' }, session: { type: 'string' } },
     strict: true,
   });
+  const adapters = nodeRetryAdapters();
   const gateway = openGateway({
-    environment: process.env,
+    environment: processEnvironment(),
     sessionPath: resolve(required({ value: values.session })),
-    fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
+    fetcher: withRateLimitRetry({ ...adapters, fetcher: nodeFetcher() }),
+    clock: adapters.clock,
   });
-  const server = createTraceProxy({ gateway, logPath: resolve(required({ value: values.log })) });
+  const server = createTraceProxy({ gateway, logPath: resolve(required({ value: values.log })), clock: adapters.clock });
   const port = await listenOnLoopback({
     server,
     port: z.coerce

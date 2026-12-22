@@ -31,7 +31,7 @@ afterEach(async () => {
 describe('token sources', () => {
   it('rotates the refresh token into a private file and keeps the other fields', async () => {
     const fake = createFakeMcp({ sources: SOURCES });
-    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher });
+    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now });
     expect(await source.token()).toBe('access-1');
     const stored = JSON.parse(await readFile(sessionPath, 'utf8'));
     expect(stored).toEqual({ access_token: 'access-1', refresh_token: 'refresh-1', clientId: FAKE_CLIENT_IDENTIFIER, extra: 'kept' });
@@ -40,7 +40,7 @@ describe('token sources', () => {
 
   it('refreshes once for concurrent callers and reuses a fresh token', async () => {
     const fake = createFakeMcp({ sources: SOURCES });
-    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher });
+    const source = fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now });
     const tokens = await Promise.all([source.token(), source.token(), source.token()]);
     expect(tokens).toEqual(['access-1', 'access-1', 'access-1']);
     await source.token();
@@ -61,7 +61,7 @@ describe('token sources', () => {
     const fake = createFakeMcp({ sources: SOURCES });
     const gateway = createGateway({
       origin: FAKE_ORIGIN,
-      tokenSource: fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher }),
+      tokenSource: fileTokenSource({ path: sessionPath, origin: FAKE_ORIGIN, fetcher: fake.fetcher, clock: Date.now }),
       fetcher: fake.fetcher,
     });
     await gateway.callTool({ tool: Tool.Search, args: { terms: ['mortgage'], limit: 5 } });

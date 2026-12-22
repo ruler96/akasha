@@ -55,7 +55,7 @@ const modelListSchema = z.object({
   ),
 });
 
-export async function fetchOpenRouterModels({ fetcher = fetch }: { fetcher?: typeof fetch }): Promise<Map<string, ListedModel>> {
+export async function fetchOpenRouterModels({ fetcher }: { fetcher: typeof fetch }): Promise<Map<string, ListedModel>> {
   const response = await fetcher(OPENROUTER_MODELS_URL);
   if (!response.ok) throw new Error(`OpenRouter model list responded ${response.status}`);
   const list = modelListSchema.parse(await response.json());
