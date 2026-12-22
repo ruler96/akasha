@@ -16,7 +16,8 @@ import {
 } from './owner-deletion-stores';
 import { r2MediaBlobStoreOf } from './media-blob-store';
 import { nowInstant } from './time';
-import { BindingName, directoryOf, optionalBindingOf, requiredBindingOf } from './config';
+import { directoryOf } from './config';
+import { BindingName, optionalBindingOf, requiredBindingOf } from './configuration';
 
 const NOTHING_LEFT = 0;
 const BRAIN_NOT_ERASED_MESSAGE = 'Owner brain still holds sources after the erase; run the deletion again';

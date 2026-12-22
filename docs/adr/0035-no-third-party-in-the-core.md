@@ -19,6 +19,7 @@ No gate stops a future third-party call from entering `libs/*`, and none checks 
 4. Every host that code or configuration names must be registered: a host of a processor in `REGISTERED_PROCESSOR_HOSTS`, or a sign-in redirect host in `SIGN_IN_REDIRECT_HOSTS`. This covers `http(s)` literals in `apps/server/src` and `libs/*/src`, including a template whose host is static (`https://api.example.com/${path}`) and a concatenation whose static head names a host. A host that is a substitution (`https://${base}/v1`, `'https://' + base`) fails, because nothing can check it. In a `wrangler*.toml`, every string value that parses as a web URL is checked whatever its key, and comma-separated lists are split. The Worker's own route hosts (`routes` patterns) are allowed, since they are the product's own surface. Loopback hosts are exempt. The README processors list is generated from the same registry (`pnpm docs:generate`), so a new host cannot reach the README without its disclosure.
 5. The sign-in redirect hosts (`claude.ai`, `claude.com`) are not data processors: the Worker sends nothing to them, and the browser is only redirected. They are kept in their own list, `SIGN_IN_REDIRECT_HOSTS`, and appear in the README in their own section ("Sign-in redirects allowed to"), not in the processors list.
 6. Runtime dependencies of the core packages (`apps/server`, `libs/core`, `libs/client`, `libs/media-preparer`, `apps/media-container`) are limited: each `dependencies` entry and each bare import in their `src` must be a workspace package or listed in `tools/architecture/runtime-dependencies.json`. Each listed package says in `acceptedBy` who accepts it. A new SDK, such as `openai` or `@google/genai`, fails the gate until it is added with that note.
+7. Composition roots (`apps/server/src/index.ts`, `apps/server/src/config.ts`, `apps/server/e2e/worker.ts`) hold only wiring. An exported function in a root passes only when it receives the binding environment (`env`); a class passes only when it extends a BrainStore or DurableObject base. Factories, helpers and enums live in other modules, and the OAuth wiring lives in `apps/server/src/oauth-adapter.ts`, an adapter file.
 
 ## How it is enforced
 
@@ -28,6 +29,7 @@ The architecture gate (`tools/architecture`, run by `pnpm verify all` and by CI)
 - `host`: the hosts above, checked against the registry.
 - `processor`: the `@akasha/jev-client` import, limited to the list in decision 3.
 - `dependency`: the runtime allow-list of decision 6, for both the manifests and the imports.
+- `root-content`: decision 7. It checks the declarations of a composition root, not the function bodies.
 
 Source is parsed with the TypeScript compiler API (the architecture tool pins TypeScript 5 under the alias `typescript-ast`, because the repository's TypeScript 7 no longer exports that API); Wrangler configuration is parsed with `smol-toml`. The allow-list ratchet is unchanged by this decision: it can only shrink, and this change adds no entry.
 
@@ -40,6 +42,7 @@ Source is parsed with the TypeScript compiler API (the architecture tool pins Ty
 
 - `tools/benchmark` is outside the `network`, `host` and `dependency` rules (they cover the product), so its OpenRouter calls are not yet registered. They become registered processors when the benchmark's results are published as product material.
 - `libs/free-port` is an exception to decision 2, justified only by its loopback use. It is listed by name in the gate; a second exception needs a new ADR.
+- Known limit of `root-content`: it judges a root function by its `env` parameter, not by what its body returns. A function in a root that takes `env` can still carry domain logic, and the AST check cannot tell a binding reader from domain logic without a rule about return values. Review is the check for that case.
 - The `acceptedBy` notes in `runtime-dependencies.json` are a first review by the author of this ADR; the owner confirms them when the list changes.
 
 ## Reopen when

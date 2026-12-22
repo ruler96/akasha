@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
+import { OPENROUTER_EDGE_MODEL, OPENROUTER_EDGE_URL } from './constants';
+import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
+
+const API_KEY = 'fake-key-for-tests';
+const TEXT = 'Helena é a esposa do dono.';
+const COST_USD = 0.002;
+const VALID_CONTENT = JSON.stringify({
+  edges: [{ from: 'dono', relation: RelationKind.Spouse, label: RelationKind.Spouse, to: 'Helena', evidence: 'Helena é a esposa do dono' }],
+});
+
+function completionOf({ content, costUsd }: { content: string; costUsd: number }): Response {
+  return new Response(JSON.stringify({ choices: [{ message: { content } }], usage: { cost: costUsd } }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+function fakeFetchOf({ respond }: { respond: () => Response }): { fetcher: typeof fetch; requests: { url: string; init: RequestInit }[] } {
+  const requests: { url: string; init: RequestInit }[] = [];
+  const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
+    requests.push({ url: String(url), init: init ?? {} });
+    return respond();
+  }) as typeof fetch;
+  return { fetcher, requests };
+}
+
+function extractorWith({ respond }: { respond: () => Response }) {
+  const { fetcher, requests } = fakeFetchOf({ respond });
+  return { extractor: openRouterEdgeExtractorOf({ apiKey: API_KEY, fetcher }), requests };
+}
+
+function extractionOf({ respond }: { respond: () => Response }) {
+  const { extractor } = extractorWith({ respond });
+  return extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+}
+
+describe('OpenRouter edge extractor', () => {
+  it('allows the answer room for a long edge list, reasoning tokens included', async () => {
+    const { extractor, requests } = extractorWith({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
+    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(JSON.parse(String(requests[0]?.init.body))).toMatchObject({ max_tokens: 8192 });
+  });
+
+  it('returns the validated edges and the cost of the call', async () => {
+    const outcome = await extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
+    expect(outcome).toEqual({
+      edges: [
+        { from: 'dono', relation: RelationKind.Spouse, label: RelationKind.Spouse, to: 'Helena', evidence: 'Helena é a esposa do dono' },
+      ],
+      costUsd: COST_USD,
+    });
+  });
+
+  it('sends the pinned model, a strict json schema, the data policy and the bearer key to the OpenRouter endpoint', async () => {
+    const { extractor, requests } = extractorWith({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
+    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    const [request] = requests;
+    expect(request?.url).toBe(OPENROUTER_EDGE_URL);
+    expect(new Headers(request?.init.headers).get('authorization')).toBe(`Bearer ${API_KEY}`);
+    const body = JSON.parse(String(request?.init.body));
+    expect(body).toMatchObject({
+      model: OPENROUTER_EDGE_MODEL,
+      reasoning: { effort: 'low' },
+      usage: { include: true },
+      provider: { data_collection: 'deny', require_parameters: true },
+      response_format: { type: 'json_schema', json_schema: { strict: true, name: 'edges' } },
+    });
+    expect(body.messages[1]).toEqual({ role: 'user', content: TEXT });
+    expect(body.response_format.json_schema.schema.properties.edges.items.properties.relation.enum).toEqual(Object.values(RelationKind));
+  });
+
+  it('reports a rate limit as RateLimited', async () => {
+    const outcome = await extractionOf({ respond: () => new Response('{}', { status: 429 }) });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.RateLimited });
+  });
+
+  it('reports a server error and a rejected request as Unavailable', async () => {
+    const serverError = await extractionOf({ respond: () => new Response('{}', { status: 503 }) });
+    const rejected = await extractionOf({ respond: () => new Response('{}', { status: 400 }) });
+    expect(serverError).toEqual({ reason: EdgeExtractionFailureReason.Unavailable });
+    expect(rejected).toEqual({ reason: EdgeExtractionFailureReason.Unavailable });
+  });
+
+  it('reports a timeout as Timeout and a network failure as Unavailable, without the key in the outcome', async () => {
+    const timeout = await openRouterEdgeExtractorOf({
+      apiKey: API_KEY,
+      fetcher: (async () => {
+        throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+      }) as typeof fetch,
+    }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    const network = await openRouterEdgeExtractorOf({
+      apiKey: API_KEY,
+      fetcher: (async () => {
+        throw new TypeError('fetch failed');
+      }) as typeof fetch,
+    }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(timeout).toEqual({ reason: EdgeExtractionFailureReason.Timeout });
+    expect(network).toEqual({ reason: EdgeExtractionFailureReason.Unavailable });
+    expect(JSON.stringify([timeout, network])).not.toContain(API_KEY);
+  });
+
+  it('reports a rejected key as Unauthorized, which is never retried', async () => {
+    const unauthorized = await extractionOf({ respond: () => new Response('{}', { status: 401 }) });
+    const forbidden = await extractionOf({ respond: () => new Response('{}', { status: 403 }) });
+    expect(unauthorized).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
+    expect(forbidden).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
+  });
+
+  it('reports content that is not JSON as InvalidResponse', async () => {
+    const outcome = await extractionOf({ respond: () => completionOf({ content: 'não é json', costUsd: COST_USD }) });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+  });
+
+  it('reports a relation outside the enum as InvalidResponse', async () => {
+    const content = JSON.stringify({ edges: [{ from: 'a', relation: 'stranger', label: 'x', to: 'b', evidence: 'a' }] });
+    const outcome = await extractionOf({ respond: () => completionOf({ content, costUsd: COST_USD }) });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+  });
+
+  it('reports a completion without a cost as InvalidResponse', async () => {
+    const outcome = await extractionOf({
+      respond: () => new Response(JSON.stringify({ choices: [{ message: { content: VALID_CONTENT } }], usage: {} }), { status: 200 }),
+    });
+    expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
+  });
+});

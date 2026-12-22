@@ -9,6 +9,7 @@ import {
   type BoxRepository,
   type Verifier,
   type MediaTextExtractor,
+  type IntakeDuplicates,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
@@ -45,7 +46,7 @@ import { cappedResponseOf } from './brain-response';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
-import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
+import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './configuration';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
 
@@ -194,6 +195,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract ownerSpendLedger(): SpendLedger;
 
   protected abstract boxRepository(): BoxRepository;
+  protected abstract intakeDuplicates(): IntakeDuplicates;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
@@ -263,6 +265,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
             embedder: this.sourceEmbedder(),
             embeddingSpend: this.embeddingSpend(),
+            intakeDuplicates: this.intakeDuplicates(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
