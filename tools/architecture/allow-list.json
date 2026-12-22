@@ -665,34 +665,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/progress.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session-lock.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session-log.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/src/watch-scan.ts",
     "rule": "locale",
     "detail": "localeCompare",
