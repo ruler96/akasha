@@ -19,7 +19,7 @@ import {
   PDF_RENDERED_PAGE_NUMBER_PATTERN,
   PDF_RENDER_DPI,
   PDF_SCANNED_PAGE_NAME_PREFIX,
-  PDF_TEXT_FILE_NAME,
+  PDF_TEXT_PART_NAME_PREFIX,
   SPEECH_CHUNK_SECONDS,
   STREAM_PROBE_ENTRY,
   VIDEO_DURATION_PROBE_ENTRY,
@@ -34,6 +34,7 @@ const SUCCESS_STATUS = 0;
 const FAILED_STATUS = 1;
 const SPEECH_FILES = ['speech-001.mp3', 'speech-002.mp3'];
 const PAGE_FILES = ['page-1.png', 'page-2.png', 'page-10.png'];
+const PAGE_TEXT_BYTES = Math.floor(MEDIA_PDF_TEXT_CEILING_BYTES * 0.6);
 const HAS_AUDIO = '0\n';
 const NO_AUDIO = '';
 const NO_VIDEO = '';
@@ -114,21 +115,13 @@ function pdfAnswerOf({ files }: { files: string[] }): (invocation: Invocation) =
   return ({ program }) => (program === MediaTool.Pdfinfo ? { output: `Pages: ${pageCount}\n` } : { files });
 }
 
-function textLayerRunnerOf({
-  invocations,
-  text,
-  overflow = false,
-}: {
-  invocations: Invocation[];
-  text: string;
-  overflow?: boolean;
-}): CommandRunner {
+function textLayerRunnerOf({ invocations, text }: { invocations: Invocation[]; text: string }): CommandRunner {
   const scripted = scriptedRunner({ invocations, answer: pdfAnswerOf({ files: PAGE_FILES }) });
   return async (invocation) => {
     if (invocation.program !== MediaTool.Pdftotext) return scripted(invocation);
     invocations.push({ program: invocation.program, args: invocation.args });
-    if (overflow) return { kind: CommandOutcomeKind.OutputTooLarge };
-    return { kind: CommandOutcomeKind.Completed, status: SUCCESS_STATUS, output: text, errorOutput: '' };
+    await writeFile(String(invocation.args.at(-1)), text, 'utf8');
+    return { kind: CommandOutcomeKind.Completed, status: SUCCESS_STATUS, output: '', errorOutput: '' };
   };
 }
 
@@ -497,8 +490,8 @@ describe('the shell media preparer', () => {
     });
     const directory = await directoryOf();
     const renditions = await preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
-    expect(renditions).toEqual([{ path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text }]);
-    expect(await readFile(join(directory, PDF_TEXT_FILE_NAME), 'utf8')).toBe('Extrato de dezembro');
+    expect(renditions).toEqual([{ path: join(directory, `${PDF_TEXT_PART_NAME_PREFIX}-1.txt`), mime: MediaMime.Text }]);
+    expect(await readFile(join(directory, `${PDF_TEXT_PART_NAME_PREFIX}-1.txt`), 'utf8')).toBe('Extrato de dezembro');
     expect(invocations.map(({ program }) => program)).not.toContain(MediaTool.Pdftoppm);
   });
 
@@ -519,10 +512,10 @@ describe('the shell media preparer', () => {
     const directory = await directoryOf();
     const renditions = await preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
     expect(renditions).toEqual([
-      { path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text },
+      { path: join(directory, `${PDF_TEXT_PART_NAME_PREFIX}-1.txt`), mime: MediaMime.Text },
       { path: join(directory, `${PDF_SCANNED_PAGE_NAME_PREFIX}-2.png`), mime: MediaMime.Png },
     ]);
-    expect(await readFile(join(directory, PDF_TEXT_FILE_NAME), 'utf8')).toBe('Extrato de dezembro\nExtrato de janeiro\n');
+    expect(await readFile(join(directory, `${PDF_TEXT_PART_NAME_PREFIX}-1.txt`), 'utf8')).toBe('Extrato de dezembro\nExtrato de janeiro\n');
     const renderedPages = invocations
       .filter(({ program }) => program === MediaTool.Pdftoppm)
       .map(({ args }) => args.slice(args.indexOf('-f'), args.indexOf('-f') + 4));
@@ -539,7 +532,7 @@ describe('the shell media preparer', () => {
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
     expect(renditions.filter(({ mime }) => mime === MediaMime.Png)).toHaveLength(PDF_BATCH_PAGES);
-    expect(renditions[0]).toEqual({ path: join(directory, PDF_TEXT_FILE_NAME), mime: MediaMime.Text });
+    expect(renditions[0]).toEqual({ path: join(directory, `${PDF_TEXT_PART_NAME_PREFIX}-1.txt`), mime: MediaMime.Text });
     expect(pageBatch).toEqual({ nextPage: PDF_BATCH_PAGES + 2, pageTotal: PDF_BATCH_PAGES + 5 });
     expect(invocations.filter(({ program }) => program === MediaTool.Pdftoppm)).toHaveLength(PDF_BATCH_PAGES);
   });
@@ -562,19 +555,25 @@ describe('the shell media preparer', () => {
     expect(renderedFirstPages).toEqual(['102', '103', '104', '105', '106']);
   });
 
-  it('refuses a text layer over the text ceiling, naming the media and the ceiling', async () => {
+  it('splits a text layer over the text ceiling into text renditions that each fit under it, keeping every page', async () => {
     const file = await fileOf({ name: 'novel.pdf', mime: MediaMime.Pdf });
-    const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: '', overflow: true }) });
-    await expect(preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() })).rejects.toThrow(
-      `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
-    );
+    const pageTexts = Array.from({ length: 3 }, (_, index) => `${String(index).repeat(PAGE_TEXT_BYTES)}
+`);
+    const { renditions } = await createMediaPreparation({
+      run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) }),
+      imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+    })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() });
+    const textRenditions = renditions.filter(({ mime }) => mime === MediaMime.Text);
+    const textParts = await Promise.all(textRenditions.map(({ path }) => readFile(path, 'utf8')));
+    expect(textRenditions).toHaveLength(3);
+    expect(textParts.every((part) => Buffer.byteLength(part) <= MEDIA_PDF_TEXT_CEILING_BYTES)).toBe(true);
+    expect(textParts.join('')).toBe(pageTexts.join(''));
   });
 
-  it('caps the output of pdftotext at the text ceiling, so it cannot write past it', async () => {
-    const file = await fileOf({ name: 'bomb.pdf', mime: MediaMime.Pdf });
-    const preparer = preparerOf({
-      run: async () => ({ kind: CommandOutcomeKind.OutputTooLarge }),
-    });
+  it('refuses a single page over the text ceiling, naming the media and the ceiling', async () => {
+    const file = await fileOf({ name: 'poster.pdf', mime: MediaMime.Pdf });
+    const pageTexts = [`${'x'.repeat(MEDIA_PDF_TEXT_CEILING_BYTES)}\n`];
+    const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) }) });
     await expect(preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() })).rejects.toThrow(
       `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
     );
