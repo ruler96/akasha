@@ -32,6 +32,11 @@ describe('import direction rule', () => {
     expect(violations.length).toBe(1);
   });
 
+  it('flags libs/core importing the processor registry', () => {
+    const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { x } from '@akasha/processors';" });
+    expect(violations.length).toBe(1);
+  });
+
   it('flags libs/core importing a Node module', () => {
     const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { readFileSync } from 'node:fs';" });
     expect(violations.length).toBe(1);
