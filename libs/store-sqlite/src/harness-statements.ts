@@ -1,9 +1,9 @@
 import { DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, type BoxScope, type SqlStatement } from '@akasha/core';
-import { boxVisibilitySql, rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
+import { boxVisibilitySql, rowScopeClauseSql, rowScopeConditionSql } from './box-scope-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
-  const subjectScope = boxScopeConditionSql({ boxScope, prefix: 'e.' });
+  const subjectScope = rowScopeConditionSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT f.id AS id, CASE WHEN ${subjectScope.sql} THEN e.canonical_name ELSE ? END AS subject, f.predicate AS predicate,
         f.object_text AS object, f.valid_from AS validFrom, f.domain AS domain, f.sensitivity AS sensitivity

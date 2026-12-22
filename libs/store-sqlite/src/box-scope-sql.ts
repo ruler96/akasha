@@ -12,7 +12,7 @@ export function boxVisibilitySql({ boxScope, alias }: { boxScope: BoxScope; alia
   return { sql: conditions.map((condition) => condition.sql).join(' AND '), params: conditions.flatMap((condition) => condition.params) };
 }
 
-export function boxScopeConditionSql({ boxScope, prefix }: { boxScope: BoxScope; prefix: string }): SqlStatement {
+export function rowScopeConditionSql({ boxScope, prefix }: { boxScope: BoxScope; prefix: string }): SqlStatement {
   const visibility = boxVisibilitySql({ boxScope, alias: 'visible_box.' });
   return {
     sql: `${prefix}domain IN (${placeholders({ values: boxScope.domains })}) AND ${prefix}sensitivity IN (${placeholders({ values: boxScope.sensitivities })})
@@ -22,6 +22,6 @@ export function boxScopeConditionSql({ boxScope, prefix }: { boxScope: BoxScope;
 }
 
 export function rowScopeClauseSql({ boxScope, prefix }: { boxScope: BoxScope; prefix: string }): SqlStatement {
-  const condition = boxScopeConditionSql({ boxScope, prefix });
+  const condition = rowScopeConditionSql({ boxScope, prefix });
   return { sql: ` AND ${condition.sql}`, params: condition.params };
 }
