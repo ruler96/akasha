@@ -9,7 +9,9 @@ import type {
   GraphRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
+  RoleReadModel,
   HandoffRepository,
+  GraphReadModel,
   HarnessReadModel,
   IntakeDuplicates,
   VerificationLanguage,
@@ -19,6 +21,10 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  EmbeddingBackfill,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
   UnitOfWork,
 } from '@akasha/core';
 
@@ -43,9 +49,15 @@ export type RoleContext = {
   edgeJobs: EdgeJobRepository;
   edgeSources: EdgeSourceCatalog;
   harnessReadModel: HarnessReadModel;
+  graphReadModel: GraphReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;

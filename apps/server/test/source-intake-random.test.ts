@@ -27,7 +27,13 @@ import {
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlUnitOfWork,
+  sqlEmbeddingBackfill,
+  sqlGraphReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { withBrain } from './brain';
 import { primaryOwner } from './owners';
 
@@ -53,6 +59,10 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: systemPause,
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
@@ -62,8 +72,10 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
     harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
