@@ -64,6 +64,7 @@ flowchart LR
 - [ ] No vendor or infrastructure name in `libs/core`
 - [ ] No SQL in `libs/core`
 - [ ] Every new outbound host is registered as a processor
+- [ ] Every model prompt lives in a `*.prompt.ts` file (`prompt-file` architecture rule)
 
 ## Human checklist
 

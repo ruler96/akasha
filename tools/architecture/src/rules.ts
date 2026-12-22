@@ -20,6 +20,7 @@ export enum Rule {
   AdapterFile = 'adapter-file',
   Dependency = 'dependency',
   VendorName = 'vendor-name',
+  PromptFile = 'prompt-file',
 }
 
 enum UrlProtocol {
@@ -472,6 +473,144 @@ export function vendorNameViolationsOf({ file, text }: { file: string; text: str
     .map((detail) => ({ file, rule: Rule.VendorName, detail }));
 }
 
+const PROMPT_FILE_SUFFIX = '.prompt.ts';
+const PROMPT_MODULE_SUFFIX = '.prompt';
+const PROMPT_XML_TAG_PATTERN = /<(role|task|rules|examples|output)>/;
+const PROMPT_IMPORT_MODULE_PATTERN = /^@akasha\/core$|(^|\/)(constants|contract|tool)$/;
+const SYSTEM_MESSAGE_ROLE = 'system';
+const PROMPT_JOIN_METHOD = 'join';
+const ROLE_PROPERTY = 'role';
+const CONTENT_PROPERTY = 'content';
+const PROMPT_XML_DETAIL = 'prompt XML tag outside a prompt file';
+const SYSTEM_CONTENT_DETAIL = 'system message content is not from a prompt file';
+const PROMPT_IMPORT_DETAIL = 'prompt file imports outside constants, core and types';
+const PROMPT_EXPORT_DETAIL = 'prompt file exports a value that is not text';
+
+function isPromptImportModule({ specifier }: { specifier: string }): boolean {
+  return PROMPT_IMPORT_MODULE_PATTERN.test(specifier) || specifier.endsWith(PROMPT_MODULE_SUFFIX);
+}
+
+function isExportedNode({ node }: { node: ts.Node }): boolean {
+  const modifiers = ts.canHaveModifiers(node) ? ts.getModifiers(node) : undefined;
+  if (modifiers === undefined) return false;
+  return modifiers.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword);
+}
+
+function isJoinedTextOf({ node }: { node: ts.CallExpression }): boolean {
+  const callee = node.expression;
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== PROMPT_JOIN_METHOD) return false;
+  return ts.isArrayLiteralExpression(callee.expression) && isPromptTextValue({ node: callee.expression });
+}
+
+function isPromptTextValue({ node }: { node: ts.Expression }): boolean {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node) || ts.isIdentifier(node))
+    return true;
+  if (ts.isCallExpression(node)) return isJoinedTextOf({ node });
+  if (ts.isObjectLiteralExpression(node)) {
+    return node.properties.every((property) => ts.isPropertyAssignment(property) && isPromptTextValue({ node: property.initializer }));
+  }
+  if (ts.isArrayLiteralExpression(node)) return node.elements.every((element) => isPromptTextValue({ node: element }));
+  return ts.isArrowFunction(node) || ts.isFunctionExpression(node);
+}
+
+function isPromptExportValid({ statement }: { statement: ts.Statement }): boolean {
+  if (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) return !isExportedNode({ node: statement });
+  if (!ts.isVariableStatement(statement) || !isExportedNode({ node: statement })) return true;
+  return statement.declarationList.declarations.every(
+    (declaration) => declaration.initializer !== undefined && isPromptTextValue({ node: declaration.initializer }),
+  );
+}
+
+function bindsValueOf({ importClause }: { importClause: ts.ImportClause }): boolean {
+  if (importClause.isTypeOnly) return false;
+  if (importClause.name !== undefined) return true;
+  const { namedBindings } = importClause;
+  if (namedBindings === undefined) return false;
+  if (ts.isNamespaceImport(namedBindings)) return true;
+  return namedBindings.elements.some((element) => !element.isTypeOnly);
+}
+
+function isPromptImportValid({ declaration }: { declaration: ts.ImportDeclaration }): boolean {
+  if (!ts.isStringLiteral(declaration.moduleSpecifier)) return true;
+  const isValueImport = declaration.importClause === undefined || bindsValueOf({ importClause: declaration.importClause });
+  return !isValueImport || isPromptImportModule({ specifier: declaration.moduleSpecifier.text });
+}
+
+function promptNamesOf({ source }: { source: ts.SourceFile }): Set<string> {
+  return new Set(
+    source.statements.filter(ts.isImportDeclaration).flatMap((declaration) => {
+      if (!ts.isStringLiteral(declaration.moduleSpecifier)) return [];
+      if (!declaration.moduleSpecifier.text.endsWith(PROMPT_MODULE_SUFFIX)) return [];
+      const clause = declaration.importClause;
+      if (clause === undefined) return [];
+      const named = clause.namedBindings !== undefined && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : [];
+      return [...(clause.name === undefined ? [] : [clause.name.text]), ...named.map((element) => element.name.text)];
+    }),
+  );
+}
+
+function isSystemMessage({ node }: { node: ts.ObjectLiteralExpression }): boolean {
+  return node.properties.some(
+    (property) =>
+      ts.isPropertyAssignment(property) &&
+      ts.isIdentifier(property.name) &&
+      property.name.text === ROLE_PROPERTY &&
+      ts.isStringLiteral(property.initializer) &&
+      property.initializer.text === SYSTEM_MESSAGE_ROLE,
+  );
+}
+
+function contentOfMessage({ node }: { node: ts.ObjectLiteralExpression }): ts.Expression | null {
+  const content = node.properties.find(
+    (property) =>
+      (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) && property.name.getText() === CONTENT_PROPERTY,
+  );
+  if (content === undefined) return null;
+  if (ts.isShorthandPropertyAssignment(content)) return content.name;
+  if (ts.isPropertyAssignment(content)) return content.initializer;
+  return null;
+}
+
+function isPromptContent({ content, promptNames }: { content: ts.Expression; promptNames: Set<string> }): boolean {
+  const callee = ts.isCallExpression(content) ? content.expression : content;
+  return ts.isIdentifier(callee) && promptNames.has(callee.text);
+}
+
+export function promptFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  const source = sourceOf({ file, text });
+  const nodes = descendantsOf({ node: source });
+  const promptNames = promptNamesOf({ source });
+  const xmlViolations = isPromptFile({ file })
+    ? []
+    : nodes
+        .filter(
+          (node) =>
+            (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) &&
+            PROMPT_XML_TAG_PATTERN.test(node.getText()),
+        )
+        .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_XML_DETAIL }));
+  const systemViolations = nodes
+    .filter((node): node is ts.ObjectLiteralExpression => ts.isObjectLiteralExpression(node) && isSystemMessage({ node }))
+    .filter((node) => {
+      const content = contentOfMessage({ node });
+      return content === null || !isPromptContent({ content, promptNames });
+    })
+    .map(() => ({ file, rule: Rule.PromptFile, detail: SYSTEM_CONTENT_DETAIL }));
+  if (!isPromptFile({ file })) return [...xmlViolations, ...systemViolations];
+  const importViolations = source.statements
+    .filter(ts.isImportDeclaration)
+    .filter((declaration) => !isPromptImportValid({ declaration }))
+    .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_IMPORT_DETAIL }));
+  const exportViolations = source.statements
+    .filter((statement) => !isPromptExportValid({ statement }))
+    .map(() => ({ file, rule: Rule.PromptFile, detail: PROMPT_EXPORT_DETAIL }));
+  return [...systemViolations, ...importViolations, ...exportViolations];
+}
+
+function isPromptFile({ file }: { file: string }): boolean {
+  return file.endsWith(PROMPT_FILE_SUFFIX);
+}
+
 function wranglerConfigsOf({ root }: { root: string }): string[] {
   const directory = join(root, 'apps');
   return readdirSync(directory, { recursive: true, encoding: 'utf8' })
@@ -531,6 +670,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...processorImportViolationsOf({ file, text }),
       ...adapterFileViolationsOf({ file, text }),
       ...vendorNameViolationsOf({ file, text }),
+      ...promptFileViolationsOf({ file, text }),
       ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ];

@@ -77,6 +77,12 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
 
+## Prompts
+
+- Every model-facing text lives in a `*.prompt.ts` file next to its consumer: system and user prompts, instructions served to clients, and vision, extraction or classification prompts. Values inside a prompt come from constants with `${CONSTANT}` interpolation, never hard-coded.
+- A prompt file exports only text (strings, templates, objects or arrays of text, and functions that return text). It imports only constants, enums and types, and never the network.
+- The `prompt-file` rule of the `architecture` gate fails a prompt XML tag (`<role>`, `<task>`, `<rules>`, `<examples>`, `<output>`) outside a prompt file, a `system` message whose content is not from a prompt file, and a prompt file that breaks the limits above.
+
 ## Tooling
 
 - `.mcp.json` (Claude, Cursor) and `.codex/config.toml` (Codex) declare the same MCP server: `context7`.

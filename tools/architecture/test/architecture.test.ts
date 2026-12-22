@@ -11,6 +11,7 @@ import {
   networkViolationsOf,
   adapterFileViolationsOf,
   processorImportViolationsOf,
+  promptFileViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sqlNowViolationsOf,
@@ -443,6 +444,10 @@ describe('the repository', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SystemDefault) })).toEqual([]);
   });
 
+  it('has no prompt outside a prompt file', () => {
+    expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.PromptFile) })).toEqual([]);
+  });
+
   it('has no SQL clock read outside the allow-list', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SqlNow) })).toEqual([]);
   });
@@ -507,5 +512,89 @@ describe('vendor names in the core', () => {
     const text = 'export const client = new TypeSafeClient();';
     expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text })).toEqual([]);
     expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text })).toEqual([]);
+  });
+});
+
+describe('prompt file rule', () => {
+  it('flags a prompt XML tag in a template literal outside a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: 'export const text = `<role>You help.</role>`;',
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a prompt XML tag in a string literal outside a prompt file', () => {
+    const violations = promptFileViolationsOf({ file: 'libs/edge/src/planted.ts', text: "export const text = '<output>JSON</output>';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt XML tag inside a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.prompt.ts',
+      text: 'export const text = `<role>You help.</role>`;',
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a system message whose content is a local variable', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ role: 'system', content: instruction }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a system message whose content comes from a non-prompt module', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { buildText } from './planted';\nconst messages = [{ role: 'system', content: buildText() }];",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a system message whose content is a call imported from a prompt file', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { buildPrompt } from './planted.prompt';\nconst messages = [{ role: 'system', content: buildPrompt() }];",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('allows a user message whose content is a local variable', () => {
+    const violations = promptFileViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "const messages = [{ role: 'user', content: text }];",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a prompt file importing a module that is not constants or types', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "import { PERSONA } from './persona';\nexport const text = `${PERSONA}`;",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file importing constants, core and types', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "import { LIMIT } from './constants';\nimport { Domain } from '@akasha/core';\nimport type { Item } from './input';\nexport const text = `${LIMIT} ${Domain.Work}`;",
+    });
+    expect(violations).toEqual([]);
+  });
+
+  it('flags a prompt file exporting a value that is not text', () => {
+    const violations = promptFileViolationsOf({ file: 'tools/benchmark/src/planted.prompt.ts', text: 'export const limit = 5;' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows a prompt file exporting text, objects of text and functions', () => {
+    const violations = promptFileViolationsOf({
+      file: 'tools/benchmark/src/planted.prompt.ts',
+      text: "export const first = 'x';\nexport const second = { label: 'y' };\nexport function third({ name }: { name: string }): string { return `${name}`; }",
+    });
+    expect(violations).toEqual([]);
   });
 });
