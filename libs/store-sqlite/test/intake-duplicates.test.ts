@@ -2,7 +2,7 @@ import { AgentRole, Domain, intakeStatements, MediaType, NotImportedReason, Sens
 import { describe, expect, it } from 'vitest';
 import { sqlIntakeDuplicates } from '../src';
 import { createBoxStatement } from '../src/boxes';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const NOW = '2026-12-20T10:00:00.000Z';
 const OPEN_BOX = 'work-open';

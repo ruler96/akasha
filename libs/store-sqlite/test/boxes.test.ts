@@ -4,7 +4,7 @@ import { entityByAliasStatement, roleTimelineStatement, searchStatement } from '
 import { visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { scopeOf } from '../../core/test/graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

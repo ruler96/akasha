@@ -1,5 +1,4 @@
 import type { AuthRequest, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { trustedRedirectUrisOf } from './config';
 
 const URI_SEPARATOR = ',';
 const LOOPBACK_PROTOCOL = 'http:';
@@ -13,8 +12,8 @@ function addressOf({ redirectUri }: { redirectUri: URL }): string {
   return `${redirectUri.origin}${redirectUri.pathname}`;
 }
 
-function trustedAddressesOf({ env }: { env: Cloudflare.Env }): string[] {
-  return trustedRedirectUrisOf({ env })
+function trustedAddressesOf({ trustedRedirectUris }: { trustedRedirectUris: string }): string[] {
+  return trustedRedirectUris
     .split(URI_SEPARATOR)
     .map((redirectUri) => redirectUri.trim())
     .filter((redirectUri) => redirectUri.length > 0)
@@ -26,27 +25,27 @@ function isLoopbackRedirect({ redirectUri }: { redirectUri: URL }): boolean {
 }
 
 // NB ADR 0007: only the exact redirect URIs of the trusted apps, and loopback addresses, are shown plainly; trust is never granted by host alone.
-export function isTrustedRedirectUri({ env, redirectUri }: { env: Cloudflare.Env; redirectUri: string }): boolean {
+export function isTrustedRedirectUri({ trustedRedirectUris, redirectUri }: { trustedRedirectUris: string; redirectUri: string }): boolean {
   const parsed = new URL(redirectUri);
   if (isLoopbackRedirect({ redirectUri: parsed })) return true;
   const hasNoQueryOrFragment = parsed.search === '' && parsed.hash === '';
   const hasNoUserInfo = parsed.username === '' && parsed.password === '';
-  return hasNoQueryOrFragment && hasNoUserInfo && trustedAddressesOf({ env }).includes(addressOf({ redirectUri: parsed }));
+  return hasNoQueryOrFragment && hasNoUserInfo && trustedAddressesOf({ trustedRedirectUris }).includes(addressOf({ redirectUri: parsed }));
 }
 
 // NB ADR 0007: an app whose redirect URI is not trusted is approved only when the person typed its host; the typed host is bound into the sign-in challenge.
 export async function isRedirectConfirmed({
-  env,
+  trustedRedirectUris,
   helpers,
   authRequest,
   confirmedHost,
 }: {
-  env: Cloudflare.Env;
+  trustedRedirectUris: string;
   helpers: OAuthHelpers;
   authRequest: AuthRequest;
   confirmedHost: string | undefined;
 }): Promise<boolean> {
-  if (isTrustedRedirectUri({ env, redirectUri: authRequest.redirectUri })) return true;
+  if (isTrustedRedirectUri({ trustedRedirectUris, redirectUri: authRequest.redirectUri })) return true;
   if (confirmedHost === undefined) return false;
   const { redirectHost } = await helpers.describeConsent(authRequest);
   return normalizedHostOf({ host: confirmedHost }) === normalizedHostOf({ host: redirectHost });

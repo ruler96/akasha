@@ -80,6 +80,20 @@ describe('workers ai embedder', () => {
     });
   });
 
+  it('rejects an answer without a list of vectors as malformed, instead of throwing', async () => {
+    expect(await outcomeOf({ ai: aiAnsweringWith({ response: { data: 'none' } }) })).toEqual({
+      outcome: EmbedOutcomeKind.Failed,
+      kind: ProviderFailureKind.Malformed,
+    });
+  });
+
+  it('rejects an answer that is not an object as malformed', async () => {
+    expect(await outcomeOf({ ai: aiAnsweringWith({ response: null }) })).toEqual({
+      outcome: EmbedOutcomeKind.Failed,
+      kind: ProviderFailureKind.Malformed,
+    });
+  });
+
   it('rejects an all-zero vector as malformed, since it has no direction to store', async () => {
     const vectors = TEXTS.map(() => vectorOf({ dimension: SOURCE_EMBEDDING_DIMENSION }).map(() => 0));
     expect(await outcomeOf({ ai: aiAnsweringWith({ response: { data: vectors } }) })).toEqual({

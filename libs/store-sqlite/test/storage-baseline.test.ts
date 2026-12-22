@@ -13,7 +13,7 @@ import {
 } from '@akasha/core';
 import { sqlSpendLedger } from '../src';
 import { createBoxStatement, visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const SCENARIO_AT = '2026-01-01T00:00:00.000Z';
 const SCENARIO_PROVIDER = 'Jev';
