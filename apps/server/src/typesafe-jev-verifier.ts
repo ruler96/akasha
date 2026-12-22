@@ -1,23 +1,26 @@
 import {
   failureKindOfError,
   JEV_ERROR_EXCERPT_MAX_LENGTH,
-  JevVerdictStatus,
+  TypeSafeStatusError,
+  decisionWithRefusalRetry,
+  type JevTransport,
+} from '@akasha/jev-client';
+import {
+  VerificationVerdictStatus,
   ProviderFailureKind,
   sanitizeTextOf,
   sliceTextOf,
-  TypeSafeStatusError,
   VERIFIER_MAX_PAID_CALLS,
   VERIFIER_UNAVAILABLE_MESSAGE,
   verifiedWithRetry,
   type JevLanguage,
-  type JevVerdict,
+  type VerificationVerdict,
   type PaidCallRecorder,
-  type JevVerifier,
+  type Verifier,
   type Pause,
   type PaidCallBudget,
   type VerificationAttempt,
 } from '@akasha/core';
-import { decisionWithRefusalRetry, type JevTransport } from '@akasha/jev-client';
 
 export function typeSafeJevVerifier({
   key,
@@ -29,7 +32,7 @@ export function typeSafeJevVerifier({
   transportOf: () => JevTransport;
   pause: Pause;
   recordPaidCall: PaidCallRecorder;
-}): JevVerifier {
+}): Verifier {
   return {
     verify: ({ text, language }) =>
       verifiedWithRetry({
@@ -68,12 +71,12 @@ async function verdictOf({
   transportOf: () => JevTransport;
   budget: PaidCallBudget;
   recordPaidCall: PaidCallRecorder;
-}): Promise<JevVerdict> {
+}): Promise<VerificationVerdict> {
   if (key === null) return failedVerdictOf({ failureKind: ProviderFailureKind.NotConfigured, detail: null, retryAfterMilliseconds: null });
   const transport = transportOf();
   try {
     const decision = await decisionWithRefusalRetry({ text, key, language, transport, budget, recordPaidCall });
-    return { status: JevVerdictStatus.Decided, decision };
+    return { status: VerificationVerdictStatus.Decided, decision };
   } catch (error) {
     const failureKind = failureKindOfError({ error });
     const detail = detailOf({ error });
@@ -90,8 +93,8 @@ function failedVerdictOf({
   failureKind: ProviderFailureKind;
   detail: string | null;
   retryAfterMilliseconds: number | null;
-}): JevVerdict {
-  return { status: JevVerdictStatus.Failed, failureKind, detail, retryAfterMilliseconds };
+}): VerificationVerdict {
+  return { status: VerificationVerdictStatus.Failed, failureKind, detail, retryAfterMilliseconds };
 }
 
 function retryAfterMillisecondsOf({ error }: { error: unknown }): number | null {

@@ -1,15 +1,6 @@
 import { env } from 'cloudflare:test';
-import {
-  AgentRole,
-  decisionOf,
-  Divergence,
-  Domain,
-  JevLanguage,
-  Sensitivity,
-  Tool,
-  TYPESAFE_SYSTEM_ONE_URL,
-  verifierDivergences,
-} from '@akasha/core';
+import { AgentRole, decisionOf, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
+import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';

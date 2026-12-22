@@ -31,11 +31,11 @@ import {
   textPartTitleOf,
   verifierDivergences,
   type DueMediaJob,
-  type JevDecision,
   type SourceTextRow,
   type SqlDatabase,
   type Clock,
   type Random,
+  type VerificationDecision,
 } from '@akasha/core';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
@@ -95,7 +95,13 @@ function charactersOf({ parts }: { parts: string[] }): number {
   return parts.reduce((total, part) => total + part.length, 0);
 }
 
-async function partVerificationOf({ verify, text }: { verify: MediaVerifier; text: string }): Promise<{ decision: JevDecision | null }> {
+async function partVerificationOf({
+  verify,
+  text,
+}: {
+  verify: MediaVerifier;
+  text: string;
+}): Promise<{ decision: VerificationDecision | null }> {
   try {
     const decision = await verify({ text });
     if (decision === null) throw new Error(MEDIA_VERIFIER_NOT_CONFIGURED_REASON);

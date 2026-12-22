@@ -5,7 +5,7 @@ import type {
   Embedder,
   GrantScope,
   JevLanguage,
-  JevVerifier,
+  Verifier,
   Pause,
   Random,
   SpendCap,
@@ -18,7 +18,7 @@ export type RoleContext = {
   scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
-  jevVerifier: JevVerifier;
+  jevVerifier: Verifier;
   jevLanguage: JevLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;

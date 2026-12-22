@@ -10,11 +10,21 @@ import {
   visibleBoxesStatement,
   withSpendCap,
   type BoxRecord,
-  type JevVerifier,
+  type Verifier,
   type MediaTextExtractor,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
+  type BackfillOutcome,
+  BackfillStatus,
+  backfillSourceVectorsUnlessCapped,
+  nextSourceRetryAt,
+  SOURCE_BACKFILL_SOURCES_PER_ALARM,
+  invalidateChunkCache,
+  createSourceVectorCache,
+  systemRandom,
+  type SourceVectorCache,
+  type Embedder,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -29,18 +39,6 @@ import { HttpHeader, HttpStatus } from './enums';
 import { systemPause } from './pause-adapter';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
-import {
-  type BackfillOutcome,
-  BackfillStatus,
-  backfillSourceVectorsUnlessCapped,
-  nextSourceRetryAt,
-  SOURCE_BACKFILL_SOURCES_PER_ALARM,
-  invalidateChunkCache,
-  createSourceVectorCache,
-  systemRandom,
-  type SourceVectorCache,
-  type Embedder,
-} from '@akasha/core';
 import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -179,7 +177,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     return mediaVerifierOf({ verifier: this.ownerJevVerifier(), language });
   }
 
-  protected ownerJevVerifier(): JevVerifier {
+  protected ownerJevVerifier(): Verifier {
     const ledger = this.ownerSpendLedger();
     return withSpendCap({
       verifier: typeSafeJevVerifier({

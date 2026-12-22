@@ -7,7 +7,6 @@ import {
   recentVerificationsStatement,
   Tool,
   unverifiedSourcesStatement,
-  verificationRequestCostUsd,
   verifiedSourceStatements,
   verifierDivergences,
   verificationRateLimitMessage,
@@ -18,6 +17,7 @@ import {
   type SqlDatabase,
   type UnverifiedSource,
 } from '@akasha/core';
+import { verificationRequestCostUsd } from '@akasha/jev-client';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';

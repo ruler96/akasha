@@ -51,6 +51,9 @@ importers:
       '@akasha/jev-client':
         specifier: workspace:*
         version: link:../../libs/jev-client
+      '@akasha/processors':
+        specifier: workspace:*
+        version: link:../../libs/processors
       '@cloudflare/workers-oauth-provider':
         specifier: 1.4.2
         version: 1.4.2
@@ -138,6 +141,12 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../core
+      '@akasha/processors':
+        specifier: workspace:*
+        version: link:../processors
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/node':
         specifier: 24.19.2
@@ -147,6 +156,19 @@ importers:
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   libs/media-preparer:
+    dependencies:
+      '@akasha/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.2
+        version: 24.19.2
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(vite@8.4.4(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  libs/processors:
     dependencies:
       '@akasha/core':
         specifier: workspace:*
@@ -182,6 +204,9 @@ importers:
       '@akasha/jev-client':
         specifier: workspace:*
         version: link:../../libs/jev-client
+      '@akasha/processors':
+        specifier: workspace:*
+        version: link:../../libs/processors
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -204,6 +229,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/jev-client':
+        specifier: workspace:*
+        version: link:../../libs/jev-client
       '@akasha/media-preparer':
         specifier: workspace:*
         version: link:../../libs/media-preparer
@@ -229,6 +257,9 @@ importers:
       '@akasha/core':
         specifier: workspace:*
         version: link:../../libs/core
+      '@akasha/processors':
+        specifier: workspace:*
+        version: link:../../libs/processors
     devDependencies:
       '@types/node':
         specifier: 24.19.2
@@ -251,6 +282,9 @@ importers:
       '@akasha/jev-client':
         specifier: workspace:*
         version: link:../../libs/jev-client
+      '@akasha/processors':
+        specifier: workspace:*
+        version: link:../../libs/processors
       playwright-core:
         specifier: 1.66.0
         version: 1.66.0

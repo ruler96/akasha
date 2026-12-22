@@ -24,7 +24,7 @@ Run `pnpm docs:generate` once: it rewrites every `<!-- generated:<name> -->` blo
 | ADRs | `docs/adr/` | a decision the diff contradicts: write a new ADR that supersedes it, never edit the old one |
 | Environment | `.env.example` | a variable the code reads |
 | Generated sections | the blocks between `<!-- generated:<name> -->` markers | a fact the generator reads (`libs/core`, `tools/cli/src/constants.ts`, `apps/server/src/env.d.ts`); run `pnpm docs:generate` |
-| External processors | `libs/core/src/external-processors.ts`, the README Privacy section | a service the server or the CLI sends bytes or text to |
+| External processors | `libs/processors/src/external-processors.ts`, the README Privacy section | a service the server or the CLI sends bytes or text to |
 
 For each surface, `rg` the old wording, the old identifiers, commands and routes the diff renamed or removed. A hit that is now false is affected even when no row above names it.
 

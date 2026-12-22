@@ -39,7 +39,6 @@ import {
   AttachmentOutcome,
   MediaJobStatus,
   Divergence,
-  type JevDecision,
   MediaType,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   sourceVerificationRequestedStatement,
@@ -55,6 +54,7 @@ import {
   encodeVector,
   type MediaTextExtractor,
   type Random,
+  type VerificationDecision,
 } from '@akasha/core';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
@@ -212,9 +212,9 @@ async function importWithMedia({
   return result.sourceId;
 }
 
-const CLEAN_DECISION: JevDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
+const CLEAN_DECISION: VerificationDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
 
-async function cleanVerifier(): Promise<JevDecision | null> {
+async function cleanVerifier(): Promise<VerificationDecision | null> {
   return CLEAN_DECISION;
 }
 
@@ -713,7 +713,7 @@ describe('Jev on extracted text', () => {
     });
   }
 
-  function recordingVerifier(decision: JevDecision | null): { verify: MediaVerifier; calls: string[] } {
+  function recordingVerifier(decision: VerificationDecision | null): { verify: MediaVerifier; calls: string[] } {
     const calls: string[] = [];
     return {
       calls,

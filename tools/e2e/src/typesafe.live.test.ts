@@ -1,12 +1,6 @@
-import {
-  buildJevBody,
-  estimateJevCostUsd,
-  JevLanguage,
-  JevVerdictStatus,
-  ProviderFailureKind,
-  TYPESAFE_SYSTEM_ONE_URL,
-} from '@akasha/core';
-import { typeSafeTransportOf } from '@akasha/jev-client';
+import { buildJevBody, estimateJevCostUsd, typeSafeTransportOf } from '@akasha/jev-client';
+import { JevLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
+import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier';
 import { systemPause } from '../../../apps/server/src/pause-adapter';
@@ -33,7 +27,7 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
       text: LIVE_TEXT,
       language,
     });
-    expect(verdict.status).toBe(JevVerdictStatus.Decided);
+    expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
   });
 
   it('fails an invalid key as Unauthorized', async () => {
@@ -46,6 +40,6 @@ describe.skipIf(LIVE_KEY === null)('TypeSafe contract, live', () => {
       text: LIVE_TEXT,
       language: JevLanguage.Portuguese,
     });
-    expect(verdict).toMatchObject({ status: JevVerdictStatus.Failed, failureKind: ProviderFailureKind.Unauthorized });
+    expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.Unauthorized });
   });
 });

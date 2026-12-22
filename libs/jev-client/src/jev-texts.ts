@@ -1,5 +1,4 @@
-import { Domain, Sensitivity } from './contract';
-import { JevLanguage } from './jev-enums';
+import { Domain, Sensitivity, JevLanguage } from '@akasha/core';
 
 export type JevTexts = {
   domains: Record<Domain, string>;
