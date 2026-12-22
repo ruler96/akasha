@@ -1,27 +1,23 @@
 import {
-  completeQueueStatement,
   Divergence,
-  informedCommitmentStatement,
-  informedDateStatement,
-  insertEdgeStatement,
   normalizeText,
-  proposedFactsStatements,
   targetOfEntity,
+  type AuditLog,
   type CommitmentStatus,
   type Domain,
   type EntityRepository,
   type EntityTarget,
   type FactStatus,
+  type GraphRepository,
   type GrantScope,
   type ProposedRelationship,
   type Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
+  type WriteOperation,
 } from '@akasha/core';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 import type { IntakeClassification } from './schemas';
 
-export type ClassificationOutcome = { statements: SqlStatement[]; divergences: Divergence[] };
+export type ClassificationOutcome = { operations: WriteOperation[]; divergences: Divergence[] };
 
 type Relationship = NonNullable<IntakeClassification['relationships']>[number] & { status?: FactStatus };
 
@@ -62,9 +58,10 @@ async function endpointOf({
   return targetOfEntity({ entity: existing });
 }
 
-export async function classificationStatements({
-  database,
+export async function classificationOperations({
   entities,
+  auditLog,
+  graphRepository,
   grant,
   classification,
   model,
@@ -74,8 +71,9 @@ export async function classificationStatements({
   boxId,
   at,
 }: {
-  database: SqlDatabase;
   entities: EntityRepository;
+  auditLog: AuditLog;
+  graphRepository: GraphRepository;
   grant: GrantScope;
   classification: ReviewedClassification;
   model: string;
@@ -86,8 +84,9 @@ export async function classificationStatements({
   at: string;
 }): Promise<ClassificationOutcome> {
   const relationships: Relationship[] = classification.relationships === undefined ? [] : classification.relationships;
-  const { statements, targets } = await ensureEntities({
+  const { operations, targets } = await ensureEntities({
     entities,
+    auditLog,
     grant,
     requests: [
       ...classification.people.map((person) => ({ name: person.canonical, aliases: [person.mention] })),
@@ -114,9 +113,9 @@ export async function classificationStatements({
   });
   const dropped = relationships.length - resolved.length;
   return {
-    statements: [
-      ...statements,
-      ...proposedFactsStatements({
+    operations: [
+      ...operations,
+      graphRepository.proposedFactsOperation({
         facts: classification.facts,
         entities: classification.facts.map((fact) => targetOfName({ targets, name: fact.subject })),
         model,
@@ -126,7 +125,7 @@ export async function classificationStatements({
         boxId,
       }),
       ...resolved.map(({ relationship, from, to }) =>
-        insertEdgeStatement({
+        graphRepository.insertEdgeOperation({
           from: from.reference,
           to: to.reference,
           relationship: proposedRelationshipOf({ relationship }),
@@ -138,9 +137,9 @@ export async function classificationStatements({
           boxId,
         }),
       ),
-      ...classification.dates.map((date) => informedDateStatement({ sourceId, date, domain, sensitivity, boxId })),
+      ...classification.dates.map((date) => graphRepository.informedDateOperation({ sourceId, date, domain, sensitivity, boxId })),
       ...classification.commitments.map((commitment) =>
-        informedCommitmentStatement({
+        graphRepository.informedCommitmentOperation({
           sourceId,
           owner: targetOfName({ targets, name: commitment.who }).reference,
           commitment,
@@ -150,7 +149,7 @@ export async function classificationStatements({
           boxId,
         }),
       ),
-      completeQueueStatement({ sourceId }),
+      graphRepository.completeQueueOperation({ sourceId }),
     ],
     divergences: dropped > 0 ? [Divergence.UnresolvedEndpoint] : [],
   };

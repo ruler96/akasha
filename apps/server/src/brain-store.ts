@@ -220,13 +220,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   async runEdgeExtractionSlice(): Promise<string | null> {
     const extractor = this.edgeExtractor();
     if (extractor === null) return null;
-    const database = createDurableDatabase({ storage: this.ctx.storage });
     return runEdgeSlice({
       edgeJobs: this.edgeJobRepository(),
       extractor,
       sources: edgeSourceReaderOf({ intakeRepository: this.intakeRepository() }),
       writer: edgeWriterOf({
-        database,
+        unitOfWork: this.unitOfWork(),
+        auditLog: this.auditLog(),
+        graphRepository: this.graphRepository(),
         sources: this.edgeSourceCatalog(),
         entities: this.entityRepository(),
         embedder: this.sourceEmbedder(),
