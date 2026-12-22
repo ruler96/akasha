@@ -1,12 +1,10 @@
-import { FTS_PREFIX_MARK, MILLISECONDS_PER_DAY } from './constants';
-import { TermMatch } from './graph-enums';
+import { MILLISECONDS_PER_DAY } from './constants';
 
 const NON_WORD_PATTERN = /[^\p{L}\p{N}]+/u;
 const BRAZILIAN_DATE_PATTERN = /(\d{2})\/(\d{2})\/(\d{4})/g;
 const COMBINING_MARK_PATTERN = /\p{M}/gu;
 const WHITESPACE_PATTERN = /\s+/g;
 const REGEX_ESCAPE_PATTERN = /[.*+?^${}()|[\]\\]/g;
-const TERM_QUOTE = '"';
 const TERM_START_BOUNDARY = '(^|[^a-z0-9])';
 const TERM_END_BOUNDARY = '($|[^a-z0-9])';
 const LINKING_WORDS = new Set([
@@ -118,16 +116,6 @@ export function removeBrazilianDates({ text }: { text: string }): string {
 
 export function escapeRegex({ text }: { text: string }): string {
   return text.replace(REGEX_ESCAPE_PATTERN, '\\$&');
-}
-
-export function quoteFtsTerms({ terms, match, prefixMinLength }: { terms: string[]; match: TermMatch; prefixMinLength?: number }): string {
-  return terms
-    .map((term) => {
-      const quoted = `${TERM_QUOTE}${term}${TERM_QUOTE}`;
-      const isPrefix = prefixMinLength !== undefined && term.length >= prefixMinLength;
-      return isPrefix ? `${quoted}${FTS_PREFIX_MARK}` : quoted;
-    })
-    .join(` ${match} `);
 }
 
 export function wholeWordRegex({ word }: { word: string }): RegExp {

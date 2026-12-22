@@ -157,6 +157,7 @@ export const DEADLINE_EXCEEDED_MESSAGE = 'The work exceeded its time budget';
 export const SOURCE_BACKFILL_SOURCES_PER_ALARM = 10;
 export const QUERY_VECTOR_CACHE_CAPACITY = 256;
 export const VECTOR_SCAN_PAGE_ROWS = 2_048;
+export const VECTOR_CHUNK_CURSOR_START = '0';
 export const VECTOR_LEG_TIME_BUDGET_MS = 3_000;
 export const QUESTION_MAX_LENGTH = 500;
 export const VECTOR_LEG_FAILURE_LOG = 'The vector leg failed; the search answered with the lexical sources only';
