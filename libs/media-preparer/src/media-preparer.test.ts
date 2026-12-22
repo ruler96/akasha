@@ -34,7 +34,8 @@ const SUCCESS_STATUS = 0;
 const FAILED_STATUS = 1;
 const SPEECH_FILES = ['speech-001.mp3', 'speech-002.mp3'];
 const PAGE_FILES = ['page-1.png', 'page-2.png', 'page-10.png'];
-const PAGE_TEXT_BYTES = Math.floor(MEDIA_PDF_TEXT_CEILING_BYTES * 0.6);
+const SMALL_TEXT_CEILING_BYTES = 100;
+const SMALL_PAGE_TEXT_BYTES = 60;
 const HAS_AUDIO = '0\n';
 const NO_AUDIO = '';
 const NO_VIDEO = '';
@@ -87,7 +88,7 @@ async function fileOf({ name, mime }: { name: string; mime: string }): Promise<S
 }
 
 function preparerOf({ run }: { run: CommandRunner }): MediaPreparer {
-  return createMediaPreparer({ run, imageConverter: sipsImageConverter({ run }) });
+  return createMediaPreparer({ textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES, run, imageConverter: sipsImageConverter({ run }) });
 }
 
 function scriptedRunner({
@@ -214,7 +215,11 @@ describe('media type check', () => {
     };
     const invocations: Invocation[] = [];
     const run = scriptedRunner({ invocations });
-    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    const preparer = createMediaPreparer({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run,
+      imageConverter: magickImageConverter({ run }),
+    });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(
       `media type check failed on media logo: the bytes are not ${MediaMime.Png}`,
     );
@@ -234,7 +239,11 @@ describe('media type check', () => {
     };
     const invocations: Invocation[] = [];
     const run = scriptedRunner({ invocations });
-    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    const preparer = createMediaPreparer({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run,
+      imageConverter: magickImageConverter({ run }),
+    });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(MediaToolFailedError);
     expect(invocations).toEqual([]);
   });
@@ -528,6 +537,7 @@ describe('the shell media preparer', () => {
     const invocations: Invocation[] = [];
     const directory = await directoryOf();
     const { renditions, pageBatch } = await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory });
@@ -543,6 +553,7 @@ describe('the shell media preparer', () => {
     const invocations: Invocation[] = [];
     const directory = await directoryOf();
     const { renditions, pageBatch } = await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: textLayerRunnerOf({ invocations, text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     })({ ...file, extractText: true, fromPage: PDF_BATCH_PAGES + 2, directory });
@@ -557,28 +568,26 @@ describe('the shell media preparer', () => {
 
   it('splits a text layer over the text ceiling into text renditions that each fit under it, keeping every page', async () => {
     const file = await fileOf({ name: 'novel.pdf', mime: MediaMime.Pdf });
-    const pageTexts = Array.from(
-      { length: 3 },
-      (_, index) => `${String(index).repeat(PAGE_TEXT_BYTES)}
-`,
-    );
+    const pageTexts = Array.from({ length: 3 }, (_, index) => `${String(index).repeat(SMALL_PAGE_TEXT_BYTES)}\n`);
     const { renditions } = await createMediaPreparation({
       run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
+      textCeilingBytes: SMALL_TEXT_CEILING_BYTES,
     })({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() });
     const textRenditions = renditions.filter(({ mime }) => mime === MediaMime.Text);
     const textParts = await Promise.all(textRenditions.map(({ path }) => readFile(path, 'utf8')));
     expect(textRenditions).toHaveLength(3);
-    expect(textParts.every((part) => Buffer.byteLength(part) <= MEDIA_PDF_TEXT_CEILING_BYTES)).toBe(true);
+    expect(textParts.every((part) => Buffer.byteLength(part) <= SMALL_TEXT_CEILING_BYTES)).toBe(true);
     expect(textParts.join('')).toBe(pageTexts.join(''));
   });
 
   it('refuses a single page over the text ceiling, naming the media and the ceiling', async () => {
     const file = await fileOf({ name: 'poster.pdf', mime: MediaMime.Pdf });
-    const pageTexts = [`${'x'.repeat(MEDIA_PDF_TEXT_CEILING_BYTES)}\n`];
-    const preparer = preparerOf({ run: textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) }) });
+    const pageTexts = [`${'x'.repeat(SMALL_TEXT_CEILING_BYTES)}\n`];
+    const run = textLayerRunnerOf({ invocations: [], text: pdfTextOf({ pageTexts }) });
+    const preparer = createMediaPreparer({ textCeilingBytes: SMALL_TEXT_CEILING_BYTES, run, imageConverter: sipsImageConverter({ run }) });
     await expect(preparer({ ...file, extractText: true, fromPage: PDF_FIRST_PAGE, directory: await directoryOf() })).rejects.toThrow(
-      `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${MEDIA_PDF_TEXT_CEILING_BYTES} bytes`,
+      `${MediaTool.Pdftotext} failed on media ${file.label}: text layer is over ${SMALL_TEXT_CEILING_BYTES} bytes`,
     );
   });
 
@@ -651,6 +660,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparation = createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: scriptedRunner({ invocations, answer: pdfBatchAnswerOf({ pageCount: PDF_BATCH_PAGES + 50 }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     });
@@ -665,6 +675,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'long.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparation = createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: scriptedRunner({ invocations, answer: pdfBatchAnswerOf({ pageCount: PDF_BATCH_PAGES + 50 }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     });
@@ -685,6 +696,7 @@ describe('the shell media preparer', () => {
     const file = await fileOf({ name: 'short.pdf', mime: MediaMime.Pdf });
     const invocations: Invocation[] = [];
     const preparation = createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
       run: scriptedRunner({ invocations, answer: pdfBatchAnswerOf({ pageCount: PDF_BATCH_PAGES }) }),
       imageConverter: sipsImageConverter({ run: scriptedRunner({ invocations: [] }) }),
     });
@@ -799,7 +811,11 @@ describe('the shell media preparer', () => {
         return { files: ['converted.jpg'], bytes: attempts < 3 ? OVERSIZED_BYTES : FITTING_BYTES };
       },
     });
-    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    const preparer = createMediaPreparer({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run,
+      imageConverter: magickImageConverter({ run }),
+    });
     const directory = await directoryOf();
     const renditions = await preparer({ ...file, directory });
     expect(renditions).toEqual([{ path: join(directory, 'converted.jpg'), mime: MediaMime.Jpeg }]);
@@ -811,14 +827,22 @@ describe('the shell media preparer', () => {
   it('refuses an image that no step brings under the image limit', async () => {
     const file = { ...(await fileOf({ name: 'huge.png', mime: MediaMime.Png })), size: OVERSIZED_BYTES };
     const run = scriptedRunner({ invocations: [], answer: () => ({ files: ['converted.jpg'], bytes: OVERSIZED_BYTES }) });
-    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    const preparer = createMediaPreparer({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run,
+      imageConverter: magickImageConverter({ run }),
+    });
     await expect(preparer({ ...file, directory: await directoryOf() })).rejects.toThrow(`failed on media ${file.label}`);
   });
 
   it('names the media, not its path, when the converter tool fails', async () => {
     const heic = await fileOf({ name: 'photo.heic', mime: MediaMime.Heic });
     const run = scriptedRunner({ invocations: [], answer: () => ({ status: FAILED_STATUS }) });
-    const preparer = createMediaPreparer({ run, imageConverter: magickImageConverter({ run }) });
+    const preparer = createMediaPreparer({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run,
+      imageConverter: magickImageConverter({ run }),
+    });
     await expect(preparer({ ...heic, directory: await directoryOf() })).rejects.toThrow(
       `magick failed on media ${heic.label}: exited with status ${FAILED_STATUS}`,
     );
@@ -973,7 +997,11 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
       extractText: false,
       fromPage: PDF_FIRST_PAGE,
     };
-    const prepared = await createMediaPreparation({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) })({
+    const prepared = await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: runCommand,
+      imageConverter: sipsImageConverter({ run: runCommand }),
+    })({
       ...file,
       directory: await directoryOf(),
     });
@@ -1006,7 +1034,11 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
       extractText: false,
       fromPage: PDF_FIRST_PAGE,
     };
-    const prepared = await createMediaPreparation({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) })({
+    const prepared = await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: runCommand,
+      imageConverter: sipsImageConverter({ run: runCommand }),
+    })({
       ...file,
       directory: await directoryOf(),
     });
@@ -1025,7 +1057,11 @@ describe.skipIf(!hasFfmpeg)('the shell media preparer with the installed ffmpeg'
       extractText: false,
       fromPage: PDF_FIRST_PAGE,
     };
-    const prepared = await createMediaPreparation({ run: runCommand, imageConverter: sipsImageConverter({ run: runCommand }) })({
+    const prepared = await createMediaPreparation({
+      textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+      run: runCommand,
+      imageConverter: sipsImageConverter({ run: runCommand }),
+    })({
       ...file,
       directory: await directoryOf(),
     });

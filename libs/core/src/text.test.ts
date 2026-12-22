@@ -6,7 +6,6 @@ import {
   extractIsoDates,
   extractMonthYearEnd,
   normalizeText,
-  quoteFtsTerms,
   removeBrazilianDates,
   subtractDays,
   tokenize,
@@ -41,15 +40,6 @@ describe('text', () => {
     expect(subtractDays({ iso: '2026-12-16', days: 30 })).toBe('2026-11-16');
     expect(subtractDays({ iso: '2026-12-16', days: -4 })).toBe('2026-12-20');
     expect(() => subtractDays({ iso: 'ontem', days: 1 })).toThrow('Invalid ISO date');
-  });
-
-  it('quotes full-text terms with the requested operator', () => {
-    expect(quoteFtsTerms({ terms: ['a', 'b'], match: TermMatch.All })).toBe('"a" AND "b"');
-    expect(quoteFtsTerms({ terms: ['a', 'b'], match: TermMatch.Any })).toBe('"a" OR "b"');
-  });
-
-  it('marks as prefix only the terms that reach the minimum length', () => {
-    expect(quoteFtsTerms({ terms: ['ab', 'abcd'], match: TermMatch.Any, prefixMinLength: 4 })).toBe('"ab" OR "abcd"*');
   });
 
   it('matches whole words only', () => {
