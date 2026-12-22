@@ -920,7 +920,7 @@ function watchKilledScenario(): Scenario {
           first.signal === 'SIGKILL' &&
           first.output.includes('created 2') &&
           second.signal === 'SIGKILL' &&
-          second.output.includes('created 2') &&
+          second.output.includes('created 1') &&
           status.stdout.includes(`${folder} -> box ${BOX_SLUG}: 2 files seen`),
         detail:
           'watch killed twice: the first cycle imports two files, the second imports only the changed and new ones, and the removed note is not re-imported',
