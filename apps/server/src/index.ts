@@ -3,11 +3,12 @@ import {
   systemClock,
   withSpendCap,
   type IntakeDuplicates,
+  type NotImportedRepository,
   type Pause,
   type SpendLedger,
   type Verifier,
 } from '@akasha/core';
-import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
+import { sqlIntakeDuplicates, sqlNotImportedRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -34,6 +35,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected intakeDuplicates(): IntakeDuplicates {
     return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected notImportedRepository(): NotImportedRepository {
+    return sqlNotImportedRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {

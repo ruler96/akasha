@@ -11,6 +11,7 @@ import {
   type Verifier,
   type MediaTextExtractor,
   type IntakeDuplicates,
+  type NotImportedRepository,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
@@ -231,6 +232,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract intakeDuplicates(): IntakeDuplicates;
 
+  protected abstract notImportedRepository(): NotImportedRepository;
+
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
@@ -300,6 +303,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             embedder: this.sourceEmbedder(),
             embeddingSpend: this.embeddingSpend(),
             intakeDuplicates: this.intakeDuplicates(),
+            notImportedRepository: this.notImportedRepository(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
