@@ -1,6 +1,6 @@
 import { AgentRole, EntityKind, FactStatus, RelationKind, Tool, AuditedTable, targetOfEntity, type AuditEntry } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { sqlAuditLog, sqlGraphRepository, sqlUnitOfWork } from '../src';
+import { sqlAuditLog, sqlEdgeJobRepository, sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { WORK_SOURCE, boxIdOf, NOW, seedEntity, seedFact, seedSources } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
@@ -30,6 +30,24 @@ async function auditCount({ database, target }: { database: NodeSqliteDatabase; 
 }
 
 describe('sqlGraphRepository', () => {
+  it('forgets a source with its edge jobs in one unit, jobs first so the source row can go', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedSources({ database, sources: [WORK_SOURCE] });
+    await sqlEdgeJobRepository({ database }).enqueueAll({
+      jobs: [{ sourceId: WORK_SOURCE.id, contentSha256: 'hash', promptVersion: 'v1', model: 'test-model', at: NOW }],
+    });
+
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        sqlEdgeJobRepository({ database }).deleteForSourceOperation({ sourceId: WORK_SOURCE.id }),
+        sqlGraphRepository().forgetSourceOperation({ sourceId: WORK_SOURCE.id }),
+      ],
+    });
+
+    expect(await database.first({ sql: 'SELECT id FROM edge_jobs WHERE source_id = ?', params: [WORK_SOURCE.id] })).toBeNull();
+    expect(await database.first({ sql: 'SELECT id FROM sources WHERE id = ?', params: [WORK_SOURCE.id] })).toBeNull();
+  });
+
   it('reviews a proposed fact and writes the audit row in the same unit', async () => {
     const database = new NodeSqliteDatabase();
     await seedSources({ database, sources: [WORK_SOURCE] });

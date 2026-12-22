@@ -27,7 +27,7 @@ const FACT_CORRECTED_DETAIL = 'fact corrected';
 type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, vectorCache, auditLog, graphRepository, unitOfWork } = context;
+  const { database, scope, vectorCache, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -41,11 +41,11 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
       if (source === null) throw new Error('Source not found in this scope');
       const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
+      const forgottenIds = [...descendants.map(({ id }) => id).reverse(), sourceId];
       await unitOfWork.commit({
         operations: [
-          ...[...descendants.map(({ id }) => id).reverse(), sourceId].map((forgottenId) =>
-            graphRepository.forgetSourceOperation({ sourceId: forgottenId }),
-          ),
+          ...forgottenIds.map((forgottenId) => edgeJobs.deleteForSourceOperation({ sourceId: forgottenId })),
+          ...forgottenIds.map((forgottenId) => graphRepository.forgetSourceOperation({ sourceId: forgottenId })),
           auditLog.auditOperation({
             entry: {
               role,

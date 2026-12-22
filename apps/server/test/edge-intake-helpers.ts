@@ -14,7 +14,17 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlAuditLog, sqlEntityRepository, sqlGraphRepository, sqlHandoffRepository, sqlHarnessReadModel, sqlIntakeDuplicates, sqlUnitOfWork } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlIntakeDuplicates,
+  sqlUnitOfWork,
+} from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -35,6 +45,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),

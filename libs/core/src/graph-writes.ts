@@ -295,7 +295,6 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM facts WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM edges WHERE source_id = ?', params: [sourceId] },
-    { sql: 'DELETE FROM edge_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM commitments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM evidence WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },

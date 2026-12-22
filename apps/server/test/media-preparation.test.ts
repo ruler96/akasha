@@ -31,6 +31,7 @@ import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { preparationInstanceNameOf, preparationStubOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
+import { sqlEdgeJobRepository, sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_OWNER_ID_KEY,
@@ -1080,6 +1081,8 @@ describe('extraction_status preparesMedia', () => {
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
+        edgeJobs: sqlEdgeJobRepository({ database }),
+        edgeSources: sqlEdgeSourceCatalog({ database }),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });
