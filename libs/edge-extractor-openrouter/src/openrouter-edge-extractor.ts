@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  EdgeExtractionFailureReason,
-  type EdgeExtraction,
-  type EdgeExtractionFailure,
-  type EdgeExtractor,
-} from '@akasha/core';
+import { EdgeExtractionFailureReason, type EdgeExtraction, type EdgeExtractionFailure, type EdgeExtractor } from '@akasha/core';
 import {
   OPENROUTER_EDGE_MAX_TOKENS,
   OPENROUTER_EDGE_MODEL,
@@ -52,7 +47,6 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
     return null;
   }
 }
-
 
 export function openRouterEdgeExtractorOf({ apiKey, fetcher = fetch }: { apiKey: string; fetcher?: typeof fetch }): EdgeExtractor {
   return {
