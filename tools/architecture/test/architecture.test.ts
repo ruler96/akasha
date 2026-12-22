@@ -9,6 +9,7 @@ import {
   importViolationsOf,
   manifestViolationsOf,
   networkViolationsOf,
+  adapterFileViolationsOf,
   processorImportViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -374,7 +375,37 @@ describe('processor import rule', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text })).toEqual([]);
   });
+
+  it('flags a processor import from a file that is only named like an adapter', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+  });
 });
+
+describe('adapter files', () => {
+  it('flags an adapter file under libs/core', () => {
+    expect(adapterFileViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
+  });
+
+  it('flags an adapter file outside apps, tools and the adapter package', () => {
+    expect(adapterFileViolationsOf({ file: 'libs/client/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export function plantedOf() {}' })).toEqual([]);
+    expect(adapterFileViolationsOf({ file: 'libs/jev-client/src/planted-adapter.ts', text: 'export function plantedOf() {}' })).toEqual([]);
+  });
+
+  it('flags an adapter file that exports anything but a factory function', () => {
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export class Planted {}' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export const planted = 1;' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: "export { runJev } from '@akasha/jev-client';" }).length).toBe(1);
+  });
+
+  it('allows an adapter file that exports only factory functions and types', () => {
+    const text = 'export type PlantedOptions = { url: string };\nexport function plantedOf({ url }: PlantedOptions) { return url; }';
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
+  });
+});
+
 
 describe('the repository', () => {
   const violations = checkRepository({ root: REPOSITORY_ROOT });
