@@ -1,13 +1,15 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE, loadWatchStore } from './watch-store';
-import { watchCycleOfAll } from './watch-run';
+import { watchCycleLoopOf, watchCycleOfAll } from './watch-run';
 import type { NotImportedItem } from './watch-not-imported';
 
 const RECORD_OFFLINE = 'record offline';
+const SERVER_UNREACHABLE = 'server unreachable';
+const UNREACHABLE_CYCLES = 2;
 const FONT_ITEM: NotImportedItem = {
   box: 'home',
   name: 'font.ttf',
@@ -70,5 +72,39 @@ describe('watchCycleOfAll', () => {
     expect(outcome.recordFailure).toBeNull();
     expect(outcome.store.pending).toEqual([]);
     expect(await loadWatchStore({ path: storePath })).toEqual(outcome.store);
+  });
+});
+
+describe('watchCycleLoopOf', () => {
+  it('survives an unreachable server, prints each failed cycle, and imports on the cycle the server is back', async () => {
+    const { folder, storePath } = await folderWithReceipt();
+    const store = { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] };
+    await writeFile(join(folder, 'receipt.pdf'), 'receipt');
+    const failures: string[] = [];
+    const importedNames: string[] = [];
+    let importCalls = 0;
+    const runCycle = async () =>
+      watchCycleOfAll({
+        store: await loadWatchStore({ path: storePath }),
+        storePath,
+        importFiles: async ({ files }) => {
+          importCalls += 1;
+          if (importCalls <= UNREACHABLE_CYCLES) throw new Error(SERVER_UNREACHABLE);
+          importedNames.push(...files.map(({ path }) => basename(path)));
+          return [];
+        },
+        recordItems: async () => undefined,
+      });
+    const reportFailure = (message: string): void => {
+      failures.push(message);
+    };
+
+    await watchCycleLoopOf({ runCycle, reportFailure });
+    await watchCycleLoopOf({ runCycle, reportFailure });
+    await watchCycleLoopOf({ runCycle, reportFailure });
+
+    expect(failures).toHaveLength(UNREACHABLE_CYCLES);
+    expect(failures.every((message) => message.includes(SERVER_UNREACHABLE))).toBe(true);
+    expect(importedNames).toEqual(['receipt.pdf']);
   });
 });
