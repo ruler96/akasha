@@ -14,13 +14,14 @@ describe('sqlEntityRepository contract', () => {
     createFixture: async () => {
       const database = new NodeSqliteDatabase();
       await seedSources({ database, sources: [ORIGIN_SOURCE] });
-      const { openBox, restrictedBox } = await seedContractBoxes({ database });
+      const { openBox, restrictedBox, archivedBox } = await seedContractBoxes({ database });
       return {
         repository: sqlEntityRepository({ database }),
         unitOfWork: sqlUnitOfWork({ database }),
         failingOperation: () => sqlWriteOperation({ statements: [{ sql: MISSING_TABLE_SQL, params: [] }] }),
         openBox,
         restrictedBox,
+        archivedBox,
       };
     },
   });

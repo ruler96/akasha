@@ -1,6 +1,6 @@
 import { describe } from 'vitest';
 import { runEntityRepositoryContract } from './contract/entity-repository-contract';
-import { contractBoxRecords, OPEN_CONTRACT_BOX, RESTRICTED_CONTRACT_BOX } from './contract/contract-boxes';
+import { ARCHIVED_CONTRACT_BOX, contractBoxRecords, OPEN_CONTRACT_BOX, RESTRICTED_CONTRACT_BOX } from './contract/contract-boxes';
 import { memoryEntityRepository } from '../src/memory-entity-repository';
 import { memoryUnitOfWork, memoryWriteOperationOf } from '../src/unit-of-work';
 
@@ -18,6 +18,7 @@ describe('memoryEntityRepository', () => {
         }),
       openBox: OPEN_CONTRACT_BOX,
       restrictedBox: RESTRICTED_CONTRACT_BOX,
+      archivedBox: ARCHIVED_CONTRACT_BOX,
     }),
   });
 });

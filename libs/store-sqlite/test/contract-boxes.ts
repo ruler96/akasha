@@ -1,4 +1,4 @@
-import { createBoxStatement, Domain, Sensitivity, type SqlDatabase } from '@akasha/core';
+import { archiveBoxStatement, createBoxStatement, Domain, Sensitivity, type SqlDatabase } from '@akasha/core';
 import type { ContractBox } from '../../core/test/contract/entity-repository-contract';
 
 const CONTRACT_AT = '2026-12-20T09:00:00.000Z';
@@ -13,9 +13,10 @@ export async function seedContractBoxes({
   database,
 }: {
   database: SqlDatabase;
-}): Promise<{ openBox: ContractBox; restrictedBox: ContractBox }> {
+}): Promise<{ openBox: ContractBox; restrictedBox: ContractBox; archivedBox: ContractBox }> {
   const openSlug = 'contract-open';
   const restrictedSlug = 'contract-restricted';
+  const archivedSlug = 'contract-archived';
   await database.transaction([
     createBoxStatement({
       slug: openSlug,
@@ -35,9 +36,21 @@ export async function seedContractBoxes({
       restricted: true,
       at: CONTRACT_AT,
     }),
+    createBoxStatement({
+      slug: archivedSlug,
+      name: archivedSlug,
+      description: null,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Public,
+      restricted: false,
+      at: CONTRACT_AT,
+    }),
   ]);
+  const archivedBoxId = await boxIdBySlug({ database, slug: archivedSlug });
+  await database.transaction([archiveBoxStatement({ boxId: archivedBoxId, at: CONTRACT_AT })]);
   return {
     openBox: { id: await boxIdBySlug({ database, slug: openSlug }), slug: openSlug },
     restrictedBox: { id: await boxIdBySlug({ database, slug: restrictedSlug }), slug: restrictedSlug },
+    archivedBox: { id: archivedBoxId, slug: archivedSlug },
   };
 }

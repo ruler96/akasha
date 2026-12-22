@@ -10,13 +10,14 @@ describe('sqlHandoffRepository contract', () => {
   runHandoffRepositoryContract({
     createFixture: async () => {
       const database = new NodeSqliteDatabase();
-      const { openBox, restrictedBox } = await seedContractBoxes({ database });
+      const { openBox, restrictedBox, archivedBox } = await seedContractBoxes({ database });
       return {
         repository: sqlHandoffRepository({ database }),
         unitOfWork: sqlUnitOfWork({ database }),
         failingOperation: () => sqlWriteOperation({ statements: [{ sql: MISSING_TABLE_SQL, params: [] }] }),
         openBox,
         restrictedBox,
+        archivedBox,
       };
     },
   });

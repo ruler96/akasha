@@ -13,6 +13,7 @@ export type EntityRepositoryFixture = {
   failingOperation: () => WriteOperation;
   openBox: ContractBox;
   restrictedBox: ContractBox;
+  archivedBox: ContractBox;
 };
 
 const ORIGIN_SOURCE_ID = 'source-contract';
@@ -75,6 +76,14 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
     expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Helena']);
     expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
     expect(await repository.aliasCandidates({ grant: MENTOR_GRANT, normalizedAlias: normalizeText({ text: 'Hel' }) })).toEqual([]);
+  });
+
+  it('hides the entities of an archived box from a mentor, and shows them to the owner', async () => {
+    const { repository, unitOfWork, archivedBox } = await createFixture();
+    await unitOfWork.commit({ operations: [createOperation({ repository, name: 'Irene', boxId: archivedBox.id })] });
+
+    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Irene']);
+    expect(await repository.visibleEntities({ grant: MENTOR_GRANT })).toEqual([]);
   });
 
   it('shows a restricted box only to a grant that names it', async () => {
