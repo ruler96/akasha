@@ -16,7 +16,6 @@ const keychain = createKeychain({
   runner: runCommand,
   service: keychainServiceOfEnvironment({ environment: processEnvironment() }),
 });
-const lock = createProcessLock();
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -26,22 +25,23 @@ function openProcessBrowser({ address }: { address: string }): Promise<void> {
   return openBrowser({ program: openProgramOfEnvironment({ environment: processEnvironment() }), address, runner: runCommand });
 }
 
-export function openProcessSession(): Promise<OpenedSession> {
+export function openProcessSession({ clock }: { clock: () => number }): Promise<OpenedSession> {
   return openSession({
     environment: processEnvironment(),
     origin: originOfEnvironment({ environment: processEnvironment() }),
     keychain,
-    lock,
+    lock: createProcessLock({ clock }),
     fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: NODE_FETCHER }),
-    attempts: createProcessSessionLog(),
+    attempts: createProcessSessionLog({ clock }),
+    clock,
   });
 }
 
-export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
+export function loginCommand({ argv, clock }: { argv: string[]; clock: () => number }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   return runLogin({
     url,
-    lock,
+    lock: createProcessLock({ clock }),
     keychain,
     fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: NODE_FETCHER }),
     openBrowser: openProcessBrowser,
@@ -53,20 +53,21 @@ export function logoutCommand(): Promise<void> {
   return runLogout({ url: originOfEnvironment({ environment: processEnvironment() }), keychain, announce });
 }
 
-export async function whoamiCommand({ argv }: { argv: string[] }): Promise<void> {
+export async function whoamiCommand({ argv, clock }: { argv: string[]; clock: () => number }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });
-  const { session, fetcher } = await openProcessSession();
+  const { session, fetcher } = await openProcessSession({ clock });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) }).forEach(announce);
   if (!isVerbose) return;
-  (await createProcessSessionLog().tail({ lines: SESSION_LOG_TAIL_LINES })).forEach(announce);
+  (await createProcessSessionLog({ clock }).tail({ lines: SESSION_LOG_TAIL_LINES })).forEach(announce);
 }
 
-export function setupCommand({ argv }: { argv: string[] }): Promise<void> {
+export function setupCommand({ argv, clock }: { argv: string[]; clock: () => number }): Promise<void> {
   return runSetup({
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
     keychain,
-    lock,
+    lock: createProcessLock({ clock }),
+    clock,
     fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: NODE_FETCHER }),
     environment: processEnvironment(),
     isInteractive: process.stdin.isTTY,

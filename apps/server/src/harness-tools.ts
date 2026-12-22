@@ -8,9 +8,7 @@ import {
   type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
-  roleOpenCommitmentsStatement,
   roleDescription,
-  roleRecentSourcesStatement,
   visibleBoxesStatement,
   subtractDays,
   notImportedCountStatement,
@@ -40,15 +38,12 @@ import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
 import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
 import { instantOf, todayIsoDate } from './time';
 
-type Commitment = { owner: string; description: string; dueDate: string };
-type RecentSourceRow = { title: string; occurredAt: string | null; ingestedAt: string };
-
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
 }
 
-async function vectorBackfillOf({ context, database }: { context: RoleContext; database: SqlDatabase }) {
-  const pendingSources = await unembeddedSourceCount({ database });
+async function vectorBackfillOf({ context }: { context: RoleContext }) {
+  const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
   const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
   const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
@@ -56,7 +51,7 @@ async function vectorBackfillOf({ context, database }: { context: RoleContext; d
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection, handoffRepository, harnessReadModel } = context;
+  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -68,15 +63,13 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
     },
     async () => {
       const today = todayIsoDate();
-      const commitmentRows = await database.all<Commitment>(
-        roleOpenCommitmentsStatement({
-          scope,
-          entityId: undefined,
-          from: subtractDays({ iso: today, days: OVERDUE_WINDOW_DAYS }),
-          until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
-          limit: BRIEF_COMMITMENT_LIMIT,
-        }),
-      );
+      const commitmentRows = await roleReadModel.openCommitments({
+        scope,
+        entityId: undefined,
+        from: subtractDays({ iso: today, days: OVERDUE_WINDOW_DAYS }),
+        until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
+        limit: BRIEF_COMMITMENT_LIMIT,
+      });
       const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ scope });
       const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
@@ -115,9 +108,10 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const sourceRows = (
         await Promise.all(
           visibleBoxes.map(async (box) =>
-            (await database.all<RecentSourceRow>(roleRecentSourcesStatement({ scope, boxId: box.id, limit: BRIEF_SOURCES_PER_BOX }))).map(
-              (row) => ({ box: box.slug, ...row }),
-            ),
+            (await roleReadModel.recentSources({ scope, boxId: box.id, limit: BRIEF_SOURCES_PER_BOX })).map((row) => ({
+              box: box.slug,
+              ...row,
+            })),
           ),
         )
       ).flat();
@@ -173,7 +167,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const selection = await connection.selection();
       const boxes = await harnessReadModel.boxCounts({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
-      const vectorBackfill = await vectorBackfillOf({ context, database });
+      const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
       return resultWithSource({
         tool: Tool.Status,
