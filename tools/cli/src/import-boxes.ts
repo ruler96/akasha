@@ -1,7 +1,7 @@
+import { callTool, type Fetcher } from '@akasha/client';
 import { readFile } from 'node:fs/promises';
 import { boxSlugSchema, Domain, Sensitivity, Tool } from '@akasha/core';
 import { z } from 'zod';
-import { callTool, type Fetcher } from './protocol-client';
 import type { Session } from './session';
 
 const boxDefinitionSchema = z.object({

@@ -1,10 +1,3 @@
-export enum EnvironmentVariable {
-  Url = 'AKASHA_URL',
-  Token = 'AKASHA_TOKEN',
-  KeychainService = 'AKASHA_KEYCHAIN_SERVICE',
-  OpenProgram = 'AKASHA_OPEN_PROGRAM',
-}
-
 export enum Command {
   Export = 'export',
   Import = 'import',
@@ -25,8 +18,6 @@ export enum ExportFileName {
 }
 
 export const MARKDOWN_EXTENSION = '.md';
-export const FILE_MODE = 0o600;
-export const DIRECTORY_MODE = 0o700;
 export const EXPORT_PAGE_LIMIT = 1000;
 export const SHORT_IDENTIFIER_LENGTH = 8;
 export const SLUG_MAX_LENGTH = 60;
@@ -36,27 +27,12 @@ export const PARTIAL_EXPORT_SUFFIX = '.partial.jsonl';
 export const PARTIAL_REPAIR_SUFFIX = '.repair';
 export const PARTIAL_EXPORT_UNREADABLE_MESSAGE =
   'Partial export is unreadable: delete it, or run the export without --resume to start over';
-export const MCP_ACCEPT_HEADER = 'application/json, text/event-stream';
-export const EVENT_STREAM_TYPE = 'text/event-stream';
-export const EVENT_DATA_PREFIX = 'data: ';
 export const SLUG_SEPARATOR = '-';
 export const NO_END_DATE_LABEL = 'present';
-export const LINE_SEPARATOR = '\n';
-export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_NOT_FOUND = 404;
 export const HTTP_UNPROCESSABLE = 422;
-export const HTTP_TOO_MANY_REQUESTS = 429;
-export const HTTP_SERVER_ERROR = 500;
-export const SERVER_ERROR_MAX_RETRIES = 3;
-export enum HttpMethod {
-  Put = 'PUT',
-}
 export const JSON_CONTENT_TYPE = 'application/json';
 export const UPLOADS_SEGMENT = 'uploads';
-export const RETRY_AFTER_HEADER = 'retry-after';
-export const RATE_LIMIT_BASE_DELAY_MILLISECONDS = 2 * 1000;
-export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
-export const RATE_LIMIT_MAX_RETRIES = 12;
 export const MEDIA_DOWNLOAD_CONCURRENCY = 4;
 export const VERIFY_RATE_LIMIT_MAX_WAITS = 10;
 export const EXPORT_USAGE = 'usage: akasha export --out <directory> [--force] [--with-media] [--resume]';
@@ -86,8 +62,6 @@ export const JSON_LINES_SEPARATOR = '\n';
 export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';
 export const RENDITION_DIRECTORY_PREFIX = 'akasha-renditions-';
 export const INLINE_TEXT_MAX_BYTES = 256 * 1024;
-export const PROVIDER_RESPONSE_MAX_BYTES = 64 * 1024 * 1024;
-export const PROVIDER_FAILURE_LIMIT = 3;
 export const IMPORT_FILE_MAX_BYTES = 64 * 1024 * 1024;
 export const ATTACHMENT_SHA256_MAX_COUNT = 20;
 export const ATTACH_ATTACHMENTS_MAX_COUNT = 50;
@@ -95,10 +69,6 @@ export const NO_REASON_LABEL = 'no reason given';
 export const NO_FITTING_BOX_LABEL = 'no visible box fits';
 export const EXTRACTION_PAGE_PHASE = 'reading items';
 export const EXTRACTION_RETRY_PHASE = 'queueing retries';
-export const SERVER_DETAIL_MAX_CHARACTERS = 300;
-export const REDACTED_TEXT = '[redacted]';
-export const BEARER_TOKEN_PATTERN = /Bearer\s+\S+/gi;
-export const ACCESS_TOKEN_PATTERN = /[^\s:]+:[A-Za-z0-9_-]{16}:[A-Za-z0-9_-]{32}/g;
 
 export const PROGRESS_INTERVAL_MILLISECONDS = 5000;
 export const PROGRESS_START_PHASE = 'starting';

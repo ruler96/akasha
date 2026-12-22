@@ -14,7 +14,7 @@ import {
 import { join } from 'node:path';
 import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaType, Sensitivity, systemClock } from '@akasha/core';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
-import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '../src/auth-constants';
+import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { processEnvironment, repeatEvery } from '../src/node-adapters';
 import { MEDIA_DIRECTORY, NO_REASON_LABEL, SEND_BATCHES_PHASE } from '../src/constants';
 

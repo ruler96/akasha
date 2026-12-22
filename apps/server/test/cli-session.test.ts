@@ -1,10 +1,9 @@
 import { SELF } from 'cloudflare:test';
+import { callToolText, type Fetcher, authorizationAddress, exchangeAuthorizationCode, registerClient } from '@akasha/client';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { createCodeChallenge } from '../../../tools/cli/src/code-challenge';
 import { createFakeKeychain } from '../../../tools/cli/src/fake-keychain';
-import { authorizationAddress, exchangeAuthorizationCode, registerClient } from '../../../tools/cli/src/oauth-client';
-import { callToolText, type Fetcher } from '../../../tools/cli/src/protocol-client';
 import { authorizedSession } from '../../../tools/cli/src/session';
 import type { SessionLock } from '../../../tools/cli/src/session-lock';
 import { fetchWhoami } from '../../../tools/cli/src/whoami-command';
@@ -12,6 +11,7 @@ import { CALLBACK_ADDRESS, nextClientAddress, ORIGIN_ADDRESS, refreshToken, sign
 import { primaryOwner } from './owners';
 
 const HOST = 'localhost:8787';
+const CLI_CLIENT_NAME = 'akasha CLI';
 const MINUTE_MS = 60 * 1000;
 const REFRESH_ACCESS_WINDOW_MS = 16 * MINUTE_MS;
 const STATUS_BAD_REQUEST = 400;
@@ -25,7 +25,12 @@ const workerFetcher: Fetcher = (input, init) => {
 };
 
 async function signInThroughTheCli({ role }: { role: AgentRole }) {
-  const clientId = await registerClient({ origin: ORIGIN_ADDRESS, redirectUri: CALLBACK_ADDRESS, fetcher: workerFetcher });
+  const clientId = await registerClient({
+    origin: ORIGIN_ADDRESS,
+    redirectUri: CALLBACK_ADDRESS,
+    clientName: CLI_CLIENT_NAME,
+    fetcher: workerFetcher,
+  });
   const { verifier, challenge } = createCodeChallenge();
   const address = authorizationAddress({ origin: ORIGIN_ADDRESS, clientId, redirectUri: CALLBACK_ADDRESS, state: 'cli-state', challenge });
   const response = await signIn({ url: address, owner: primaryOwner(), role });

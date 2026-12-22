@@ -5,6 +5,8 @@ import {
   SpendProvider,
   sqlSpendLedger,
   systemClock,
+  type Clock,
+  type Random,
   visibleBoxesStatement,
   withSpendCap,
   type BoxRecord,
@@ -22,8 +24,10 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
-import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import { MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS, UNTRUSTED_EXTENSION_ORIGIN_TEXT } from './constants';
+import { HttpHeader, HttpStatus } from './enums';
 import { systemPause } from './pause-adapter';
+import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
 import {
   type BackfillOutcome,
@@ -48,7 +52,14 @@ import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier';
 import { typeSafeTransportOf, type JevTransport } from '@akasha/jev-client';
-import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './config';
+import {
+  allowedOriginHostnamesOf,
+  ConfigKey,
+  isUntrustedExtensionOriginOf,
+  requiredConfigOf,
+  spendCapUsdOf,
+  trustedExtensionIdsOf,
+} from './config';
 import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
@@ -125,22 +136,28 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
     await this.ctx.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
-    await this.ctx.storage.setAlarm(Date.now());
+    await this.ctx.storage.setAlarm(systemClock.now());
   }
 
   async runMediaExtractionSlice({
     extractor,
     verify = this.jevVerifier(),
     port = this.preparationPort(),
+    random = systemRandom,
+    clock = systemClock,
   }: {
     extractor: MediaTextExtractor;
     verify?: MediaVerifier;
     port?: MediaPreparationPort | null;
+    random?: Random;
+    clock?: Clock;
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
     const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
+      clock,
+      random,
       database: createDurableDatabase({ storage: this.ctx.storage }),
       extractor,
       readMedia: readMediaOf({ blobs }),
@@ -192,11 +209,11 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return { extractor: workersAiExtractor({ ai: this.env.AI }), port: this.preparationPort() };
+    return { extractor: workersAiExtractor({ ai: this.env.AI, pause: systemPause }), port: this.preparationPort() };
   }
 
   async scheduleSourceVectors(): Promise<void> {
-    await this.ctx.storage.setAlarm(Date.now());
+    await this.ctx.storage.setAlarm(systemClock.now());
   }
 
   protected sourceEmbedder(): Embedder {
@@ -229,7 +246,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
-    if (outcome === null) return Date.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    if (outcome === null) return systemClock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
     return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
@@ -245,7 +262,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
         outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
       mediaWake: nextWake,
-      nowIso: new Date().toISOString(),
+      nowIso: new Date(systemClock.now()).toISOString(),
     });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
@@ -264,6 +281,10 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     connection: ConnectionCapability;
     ownerId: string;
   }): Promise<Response> {
+    const trustedExtensionIds = trustedExtensionIdsOf({ env: this.env });
+    if (isUntrustedExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin), trustedExtensionIds })) {
+      return textResponse({ text: UNTRUSTED_EXTENSION_ORIGIN_TEXT, status: HttpStatus.Forbidden });
+    }
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -288,7 +309,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
           account,
           isSetupNeeded: grant.isSetupNeeded,
         }),
-      { route: RESOURCE_ROUTE },
+      { route: RESOURCE_ROUTE, allowedOriginHostnames: allowedOriginHostnamesOf({ trustedExtensionIds }) },
     );
     return cappedResponseOf({ response: await handler.fetch(request) });
   }

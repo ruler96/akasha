@@ -34,6 +34,8 @@ import {
   type JevDecision,
   type SourceTextRow,
   type SqlDatabase,
+  type Clock,
+  type Random,
 } from '@akasha/core';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
@@ -50,7 +52,7 @@ import {
   MEDIA_TEXT_WINDOW_BYTES,
 } from './constants';
 import { sha256Hex } from './sha256-hex';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 export enum SplitOutcome {
   Continued = 'continued',
@@ -106,8 +108,8 @@ async function partVerificationOf({ verify, text }: { verify: MediaVerifier; tex
   }
 }
 
-function nextAttemptAtOf(): string {
-  return new Date(Date.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
+function nextAttemptAtOf({ clock }: { clock: Clock }): string {
+  return new Date(clock.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
 }
 
 export async function runTextSplitStep({
@@ -116,12 +118,16 @@ export async function runTextSplitStep({
   original,
   readMedia,
   verify,
+  clock,
+  random,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   original: SourceTextRow;
   readMedia: ReadMedia;
   verify: MediaVerifier;
+  clock: Clock;
+  random: Random;
 }): Promise<SplitOutcome> {
   const parent = await database.first<SplitParent>(splitParentStatement({ sourceId: job.sourceId }));
   if (parent === null) throw new Error(MEDIA_SOURCE_MISSING_REASON);
@@ -140,9 +146,9 @@ export async function runTextSplitStep({
   const consumedBytes = new TextEncoder().encode(text.slice(0, text.length - take.restLength)).byteLength;
   const isPassEnd = isLastWindow && take.restLength === 0;
   const nextOffset = progress.byteOffset + consumedBytes;
-  const at = nowInstant();
+  const at = instantOf({ clock });
   const sourceKey = { sourceId: job.sourceId, sha256: job.sha256 };
-  const resumeStatement = progressMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf(), at });
+  const resumeStatement = progressMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf({ clock }), at });
 
   if (progress.phase === SplitPhase.Check) {
     const heldReason = take.parts
@@ -179,7 +185,7 @@ export async function runTextSplitStep({
       if (isStoredDuplicate) return { duplicates: previous.duplicates + 1 };
       const { decision } = await partVerificationOf({ verify, text: part });
       const partIndex = progress.partsDone + index + 1;
-      const partId = crypto.randomUUID();
+      const partId = random.uuid();
       const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
       const assessment = assessIntake({ text: part, title, domain: original.domain, proposedSensitivity: original.sensitivity });
       const isRaised = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(original.sensitivity);

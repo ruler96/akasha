@@ -5,6 +5,10 @@ import {
   awaitingAttachmentCountStatement,
   pendingMediaJobCountStatement,
   pendingMediaJobsStatement,
+  unsupportedMediaJobCountStatement,
+  unsupportedMediaJobsStatement,
+  unsupportedReasonOf,
+  type UnsupportedMediaJob,
   type PendingMediaJob,
   awaitingAttachmentStatement,
   type AwaitingAttachment,
@@ -57,6 +61,7 @@ import {
   MEDIA_ATTENTION_COUNT_FAILED_MESSAGE,
   MEDIA_AWAITING_COUNT_FAILED_MESSAGE,
   MEDIA_PENDING_COUNT_FAILED_MESSAGE,
+  MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE,
   MEDIA_QUEUED_REASON,
   MEDIA_RETRY_COUNT_FAILED_MESSAGE,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
@@ -247,15 +252,16 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. Owner only.',
+        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. unsupported lists one page of the media whose type has no text to index yet, each with its mime and the reason it is not processed, and unsupportedTotal is how many there are, so the caller pages with unsupportedOffset until it has them all. Owner only.',
       inputSchema: z.object({
         offset: z.number().int().min(0).default(0),
         awaitingOffset: z.number().int().min(0).default(0),
         pendingOffset: z.number().int().min(0).default(0),
+        unsupportedOffset: z.number().int().min(0).default(0),
       }),
       annotations: READ_ANNOTATIONS,
     },
-    async ({ offset, awaitingOffset, pendingOffset }) => {
+    async ({ offset, awaitingOffset, pendingOffset, unsupportedOffset }) => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
       const inProgress = await database.all<InProgressPreparation>(inProgressPreparationsStatement());
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
@@ -282,6 +288,13 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const pending = pendingItems.map((item) => ({ ...item, reason: pendingReasonOf({ item }) }));
       const pendingCounted = await database.first<{ count: number }>(pendingMediaJobCountStatement());
       if (pendingCounted === null) throw new Error(MEDIA_PENDING_COUNT_FAILED_MESSAGE);
+      const unsupportedItems = await database.all<UnsupportedMediaJob>(unsupportedMediaJobsStatement({ offset: unsupportedOffset }));
+      const unsupported = unsupportedItems.map(({ lastError, ...item }) => ({
+        ...item,
+        reason: lastError === null ? unsupportedReasonOf({ mime: item.mime }) : lastError,
+      }));
+      const unsupportedCounted = await database.first<{ count: number }>(unsupportedMediaJobCountStatement());
+      if (unsupportedCounted === null) throw new Error(MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE);
       return simpleResult({
         content: {
           counts: countByStatus,
@@ -295,6 +308,8 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           awaitingAttachmentTotal: awaitingCounted.count,
           pending,
           pendingTotal: pendingCounted.count,
+          unsupported,
+          unsupportedTotal: unsupportedCounted.count,
           preparesMedia: context.preparesMedia,
         },
       });

@@ -1,4 +1,4 @@
-import { USAGE } from '@akasha/cli/src/constants';
+import { cliUsageText } from './cli-usage';
 import {
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   EXTERNAL_PROCESSOR_DISCLOSURES,
@@ -77,7 +77,7 @@ export function renderGeneratedBlock({ block }: { block: GeneratedBlock }): stri
     [GeneratedBlock.Limits]: () => twoColumnTableOf({ header: ['Limit', 'Value'], rows: LIMIT_ROWS.map((row) => limitRowOf({ row })) }),
     [GeneratedBlock.ExportRecordKind]: () => codeListOf({ values: Object.values(ExportRecordKind) }),
     [GeneratedBlock.MediaJobStatus]: () => codeListOf({ values: Object.values(MediaJobStatus) }),
-    [GeneratedBlock.CliUsage]: () => `${MARKDOWN_FENCE}text\n${USAGE}\n${MARKDOWN_FENCE}`,
+    [GeneratedBlock.CliUsage]: () => `${MARKDOWN_FENCE}text\n${cliUsageText()}\n${MARKDOWN_FENCE}`,
   };
   return renderers[block]();
 }

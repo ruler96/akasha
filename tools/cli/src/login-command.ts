@@ -1,12 +1,18 @@
+import {
+  CODE_CHALLENGE_METHOD,
+  authorizationAddress,
+  exchangeAuthorizationCode,
+  originOfAddress,
+  registerClient,
+  type Fetcher,
+} from '@akasha/client';
 import { parseArgs } from 'node:util';
-import { CODE_CHALLENGE_METHOD, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS, UNSUPPORTED_PLATFORM_MESSAGE } from './auth-constants';
+import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS, UNSUPPORTED_PLATFORM_MESSAGE } from './auth-constants';
 import { startCallbackServer } from './callback-server';
 import { createCodeChallenge, createState } from './code-challenge';
 import { Command, LOGIN_USAGE } from './constants';
 import type { Keychain } from './keychain';
 import type { SessionLock } from './session-lock';
-import { authorizationAddress, exchangeAuthorizationCode, originOfAddress, registerClient } from './oauth-client';
-import type { Fetcher } from './protocol-client';
 
 export type LoginArguments = { url: string };
 
@@ -40,7 +46,7 @@ export async function runLogin({
   const { verifier, challenge } = createCodeChallenge();
   const callback = await startCallbackServer({ state, timeoutMilliseconds });
   try {
-    const clientId = await registerClient({ origin, redirectUri: callback.redirectUri, fetcher });
+    const clientId = await registerClient({ origin, redirectUri: callback.redirectUri, clientName: CLI_CLIENT_NAME, fetcher });
     const address = authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
     announce(`Opening ${address} (PKCE ${CODE_CHALLENGE_METHOD}); sign in with your passkey and choose the role`);
     const [, code] = await Promise.all([openBrowser({ address }), callback.code]);

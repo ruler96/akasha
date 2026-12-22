@@ -11,7 +11,7 @@ const LABEL_FLAG = '--label';
 const OWNER_FLAG = '--owner';
 const REMOTE_FLAG = '--remote';
 const PERSIST_TO_FLAG = '--persist-to';
-const VALUE_FLAGS = [LABEL_FLAG, OWNER_FLAG];
+const VALUE_FLAGS = [LABEL_FLAG, OWNER_FLAG, PERSIST_TO_FLAG];
 const CONTROL_CHARACTERS = /\p{Cc}/u;
 const DIRECTORY_BINDING = 'DIRECTORY';
 const PRODUCTION_ENVIRONMENT = 'production';
@@ -19,7 +19,7 @@ const LOCAL_ORIGIN_PATTERN = /^\[vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const PRODUCTION_ORIGIN_PATTERN = /^\[env\.production\.vars\][^[]*?PUBLIC_ORIGIN\s*=\s*"([^"]+)"/m;
 const ORIGIN_CAPTURE_INDEX = 1;
 
-export type InviteArguments = { label: string; ownerId: string | null; isRemote: boolean };
+export type InviteArguments = { label: string; ownerId: string | null; isRemote: boolean; persistTo: string | null };
 
 export type InviteRecordInput = { tokenHash: string; label: string; ownerId: string | null; createdAt: Date };
 
@@ -38,7 +38,8 @@ export function parseInviteArguments({ args }: { args: string[] }): InviteArgume
   if (hasInvalidLabel) throw new Error(`${LABEL_FLAG} must be at most ${INVITE_LABEL_MAX_LENGTH} characters without control characters`);
   const ownerId = valueAfter({ args: cleaned, flag: OWNER_FLAG });
   if (ownerId !== null && !OWNER_ID_PATTERN.test(ownerId)) throw new Error(`${OWNER_FLAG} must be an owner id (uuid)`);
-  return { label: label.trim(), ownerId, isRemote: cleaned.includes(REMOTE_FLAG) };
+  const persistTo = valueAfter({ args: cleaned, flag: PERSIST_TO_FLAG });
+  return { label: label.trim(), ownerId, isRemote: cleaned.includes(REMOTE_FLAG), persistTo };
 }
 
 export function inviteStatement({ tokenHash, label, ownerId, createdAt }: InviteRecordInput): string {

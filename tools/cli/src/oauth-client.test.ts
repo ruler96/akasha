@@ -1,12 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { CLI_CLIENT_NAME } from './auth-constants';
 import {
   MALFORMED_ADDRESS_MESSAGE,
   NOT_JSON_MESSAGE,
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
-} from './auth-constants';
-import { originOfAddress, refreshTokens, registerClient, TokenRequestFailedError } from './oauth-client';
-import type { TimedRequestInit } from './protocol-client';
+  originOfAddress,
+  refreshTokens,
+  registerClient,
+  TokenRequestFailedError,
+  type TimedRequestInit,
+} from '@akasha/client';
+import { describe, expect, it } from 'vitest';
 
 const HTTP_SERVER_ERROR_STATUS = 500;
 
@@ -44,7 +48,12 @@ describe('token and registration responses', () => {
       sentInits.push(init);
       return Response.json({ client_id: 'client' });
     };
-    await registerClient({ origin: 'https://akasha.example', redirectUri: 'http://127.0.0.1/callback', fetcher });
+    await registerClient({
+      origin: 'https://akasha.example',
+      redirectUri: 'http://127.0.0.1/callback',
+      clientName: CLI_CLIENT_NAME,
+      fetcher,
+    });
     expect(sentInits).toEqual([expect.objectContaining({ timeoutMilliseconds: REQUEST_TIMEOUT_MILLISECONDS })]);
   });
 });

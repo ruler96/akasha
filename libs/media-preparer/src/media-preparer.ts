@@ -1,8 +1,9 @@
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
-  OGG_MIMES,
+  SPEECH_CONVERTED_MIMES,
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
@@ -28,6 +29,9 @@ import {
   KEYFRAME_MAX_COUNT,
   KEYFRAME_MAX_WIDTH,
   KEYFRAME_NAME_DIGITS,
+  GIF_FRAME_COUNT_PROBE_ENTRY,
+  GIF_FRAMES_READ_NOTE_SUFFIX,
+  GIF_MAX_FRAMES,
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
   LOCAL_PROTOCOL_FLAGS,
@@ -60,29 +64,14 @@ import {
   ARCHIVE_MAX_ENTRIES,
   ARCHIVE_MAX_UNCOMPRESSED_BYTES,
   ARCHIVE_MEDIA_MIMES,
-  ARCHIVE_ENTRY_DIRECTORY_PREFIX,
-  ARCHIVE_ENTRY_FILE_NAME,
-  ARCHIVE_RENDITION_NAME_PREFIX,
-  ARCHIVE_NO_RENDITION_REASON,
-  ARCHIVE_PAGES_NOT_INDEXED_REASON,
+  ARCHIVE_ENTRY_NAME_PREFIX,
   ARCHIVE_NOT_INDEXED_NOTE_PREFIX,
-  ARCHIVE_PASSTHROUGH_MIMES,
   ARCHIVE_READER_TOOL,
   ARCHIVE_REJECTED_REASON_PREFIX,
-  ARCHIVE_TEXT_EXTENSION,
-  ARCHIVE_TEXT_NAME_PREFIX,
 } from './constants';
 import type { ImageConverter } from './image-converters';
 import { assertDeclaredMedia } from './media-signature';
-import {
-  ArchiveRejectedError,
-  ArchiveSkipReason,
-  readArchive,
-  type ArchiveEntry,
-  type ArchiveReading,
-  type ArchiveSkip,
-} from './zip-archive';
-import { normalizeChatText } from './whatsapp-chat';
+import { ArchiveRejectedError, ArchiveSkipReason, readArchive, type ArchiveReading, type ArchiveSkip } from './zip-archive';
 import { invoke, MediaTool, MediaToolFailedError } from './media-tool';
 
 export type PreparationInput = {
@@ -116,7 +105,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 
 function isSpeechSource({ input }: { input: PreparationInput }): boolean {
   if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
-  if (OGG_MIMES.includes(input.mime.toLowerCase())) return true;
+  if (SPEECH_CONVERTED_MIMES.includes(input.mime.toLowerCase())) return true;
   return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
 }
 
@@ -271,6 +260,93 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   const renditions = await outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
   if (renditions.length === 0) throw failures[0];
   return renditions;
+}
+
+export function gifFrameIndicesOf({ frameCount, maxFrames }: { frameCount: number; maxFrames: number }): number[] {
+  if (frameCount <= maxFrames) return Array.from({ length: frameCount }, (_, index) => index);
+  return Array.from({ length: maxFrames }, (_, index) => Math.floor((index * frameCount) / maxFrames));
+}
+
+async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    label: input.label,
+    args: [
+      ...FFPROBE_FLAGS,
+      '-count_frames',
+      '-select_streams',
+      VIDEO_STREAM_SELECTOR,
+      '-show_entries',
+      GIF_FRAME_COUNT_PROBE_ENTRY,
+      '-of',
+      CSV_VALUE_ONLY,
+      input.inputPath,
+    ],
+  });
+  const frameCount = Number(probe.output.trim());
+  if (!Number.isInteger(frameCount) || frameCount <= 0) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: 'no frames' });
+  }
+  return frameCount;
+}
+
+async function gifFrameAt({
+  run,
+  input,
+  index,
+  name,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  index: number;
+  name: string;
+}): Promise<void> {
+  await invoke({
+    run,
+    tool: MediaTool.Ffmpeg,
+    label: input.label,
+    args: [
+      ...FFMPEG_FLAGS,
+      ...LOCAL_PROTOCOL_FLAGS,
+      '-i',
+      input.inputPath,
+      '-vf',
+      `select=eq(n\\,${index}),scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
+      '-frames:v',
+      '1',
+      '-q:v',
+      String(KEYFRAME_QUALITY),
+      join(input.directory, name),
+    ],
+  });
+}
+
+async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<PreparedRendition[]> {
+  const digests = await Promise.all(
+    paths.map(async (path) =>
+      createHash('sha256')
+        .update(await readFile(path))
+        .digest('hex'),
+    ),
+  );
+  const repeated = paths.filter((_, index) => digests.indexOf(digests[index] ?? '') !== index);
+  await Promise.all(repeated.map((path) => unlink(path)));
+  return paths.filter((path) => !repeated.includes(path)).map((path) => ({ path, mime: MediaMime.Jpeg }));
+}
+
+async function gifPreparation({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
+  const frameCount = await gifFrameCountOf({ run, input });
+  const indices = gifFrameIndicesOf({ frameCount, maxFrames: GIF_MAX_FRAMES });
+  const names = indices.map((_, position) => `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`);
+  await indices.reduce<Promise<void>>(async (previous, index, position) => {
+    await previous;
+    input.signal?.throwIfAborted();
+    await gifFrameAt({ run, input, index, name: names[position] ?? '' });
+  }, Promise.resolve());
+  const renditions = await withoutRepeatedFrames({ paths: names.map((name) => join(input.directory, name)) });
+  const note = indices.length < frameCount ? `${indices.length} of ${frameCount} ${GIF_FRAMES_READ_NOTE_SUFFIX}` : null;
+  return { renditions, note, pageBatch: null };
 }
 
 async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
@@ -530,7 +606,6 @@ function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Bu
 
 export function mediaMimeOf({ name }: { name: string }): string | null {
   const extension = extname(name).toLowerCase();
-  if (extension === ARCHIVE_TEXT_EXTENSION) return MediaMime.Text;
   const mime = ARCHIVE_MEDIA_MIMES[extension];
   return mime === undefined ? null : mime;
 }
@@ -540,112 +615,35 @@ function archiveNoteOf({ skipped }: { skipped: ArchiveSkip[] }): string | null {
   return `${ARCHIVE_NOT_INDEXED_NOTE_PREFIX} ${skipped.map(({ name, reason }) => `${name} (${reason})`).join('; ')}`;
 }
 
-type ArchiveEntryOutcome = { renditions: PreparedRendition[]; skip: ArchiveSkip | null };
-
-async function archiveTextOutcomeOf({
-  input,
-  entry,
-  index,
-}: {
-  input: PreparationInput;
-  entry: ArchiveEntry;
-  index: number;
-}): Promise<ArchiveEntryOutcome> {
-  const text = normalizeChatText({ text: entry.bytes.toString('utf8') });
-  if (text.trim().length === 0) return { renditions: [], skip: null };
-  const path = join(input.directory, `${ARCHIVE_TEXT_NAME_PREFIX}-${index}${ARCHIVE_TEXT_EXTENSION}`);
-  await writeFile(path, text, 'utf8');
-  return { renditions: [{ path, mime: MediaMime.Text }], skip: null };
-}
-
-function archiveEntryNoteOf({ prepared }: { prepared: PreparedMedia }): string | null {
-  if (prepared.pageBatch === null) return prepared.note;
-  if (prepared.pageBatch.nextPage === null) return prepared.note;
-  return `${ARCHIVE_PAGES_NOT_INDEXED_REASON} ${prepared.pageBatch.nextPage}-${prepared.pageBatch.pageTotal}`;
-}
-
-async function archiveEntryOutcomeOf({
-  run,
-  imageConverter,
-  input,
-  entry,
-  mime,
-  index,
-}: {
-  run: CommandRunner;
-  imageConverter: ImageConverter;
-  input: PreparationInput;
-  entry: ArchiveEntry;
-  mime: string;
-  index: number;
-}): Promise<ArchiveEntryOutcome> {
-  const entryDirectory = join(input.directory, `${ARCHIVE_ENTRY_DIRECTORY_PREFIX}-${index}`);
-  const entryPath = join(entryDirectory, `${ARCHIVE_ENTRY_FILE_NAME}${extname(entry.name).toLowerCase()}`);
-  await mkdir(entryDirectory);
-  await writeFile(entryPath, entry.bytes);
-  try {
-    const prepared = await createMediaPreparation({ run, imageConverter })({
-      inputPath: entryPath,
-      mime,
-      size: entry.bytes.length,
-      label: `${input.label} ${entry.name}`,
-      extractText: false,
-      directory: entryDirectory,
-      signal: input.signal,
-      fromPage: PDF_FIRST_PAGE,
-    });
-    const entryNote = archiveEntryNoteOf({ prepared });
-    const noteSkip = entryNote === null ? null : { name: entry.name, reason: entryNote };
-    if (prepared.renditions.length > 0) {
-      const renditions = await Promise.all(
-        prepared.renditions.map(async (rendition, position) => {
-          const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${position}-${basename(rendition.path)}`);
-          await rename(rendition.path, path);
-          return { path, mime: rendition.mime };
-        }),
-      );
-      return { renditions, skip: noteSkip };
-    }
-    if (!ARCHIVE_PASSTHROUGH_MIMES.includes(mime)) {
-      const reason = prepared.note === null ? ARCHIVE_NO_RENDITION_REASON : prepared.note;
-      return { renditions: [], skip: { name: entry.name, reason } };
-    }
-    const path = join(input.directory, `${ARCHIVE_RENDITION_NAME_PREFIX}-${index}-${basename(entryPath)}`);
-    await rename(entryPath, path);
-    return { renditions: [{ path, mime }], skip: noteSkip };
-  } catch (error: unknown) {
-    if (!(error instanceof MediaToolFailedError)) throw error;
-    return { renditions: [], skip: { name: entry.name, reason: error.tool } };
-  }
-}
-
-async function archiveRenditions({
-  run,
-  imageConverter,
-  input,
-}: {
-  run: CommandRunner;
-  imageConverter: ImageConverter;
-  input: PreparationInput;
-}): Promise<PreparedMedia> {
+async function archiveRenditions({ input }: { input: PreparationInput }): Promise<PreparedMedia> {
   const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
-  const planned = reading.entries.map((entry) => ({ entry, mime: mediaMimeOf({ name: entry.name }) }));
+  const planned = reading.entries.map((entry, index) => ({ entry, index, mime: mediaMimeOf({ name: entry.name }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
     .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));
-  const outcomes = await Promise.all(
-    planned.flatMap(({ entry, mime }, index) => {
+  const renditions = await Promise.all(
+    planned.flatMap(({ entry, index, mime }) => {
       if (mime === null) return [];
-      if (mime === MediaMime.Text) return [archiveTextOutcomeOf({ input, entry, index })];
-      return [archiveEntryOutcomeOf({ run, imageConverter, input, entry, mime, index })];
+      return [writeEntryOf({ directory: input.directory, entry, index, mime })];
     }),
   );
-  const skipped = [...reading.skipped, ...unsupported, ...outcomes.flatMap(({ skip }) => (skip === null ? [] : [skip]))];
-  return {
-    renditions: outcomes.flatMap(({ renditions }) => renditions),
-    note: archiveNoteOf({ skipped }),
-    pageBatch: null,
-  };
+  return { renditions, note: archiveNoteOf({ skipped: [...reading.skipped, ...unsupported] }), pageBatch: null };
+}
+
+async function writeEntryOf({
+  directory,
+  entry,
+  index,
+  mime,
+}: {
+  directory: string;
+  entry: { name: string; bytes: Buffer };
+  index: number;
+  mime: string;
+}): Promise<PreparedRendition> {
+  const path = join(directory, `${ARCHIVE_ENTRY_NAME_PREFIX}-${index}${extname(entry.name).toLowerCase()}`);
+  await writeFile(path, entry.bytes);
+  return { path, mime };
 }
 
 export function createMediaPreparation({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparation {
@@ -653,9 +651,10 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
-    if (input.mime === MediaMime.Zip) return archiveRenditions({ run, imageConverter, input });
+    if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
     return { renditions: [], note: null, pageBatch: null };

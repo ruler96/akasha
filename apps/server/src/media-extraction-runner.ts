@@ -5,7 +5,6 @@ import {
   isEmailOf,
   isGenericMimeOf,
   MEDIA_SNIFF_HEAD_BYTES,
-  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   parseEmailOf,
   heldMediaJobsStatement,
   holdMediaJobStatement,
@@ -36,6 +35,7 @@ import {
   queueMediaPreparationStatement,
   mediaJobStatusOf,
   contentMimeOf,
+  unrecognizedMediaReasonOf,
   mediaKindOf,
   MediaJobStatus,
   nextMediaJobAttemptStatement,
@@ -56,6 +56,8 @@ import {
   type MediaTextExtractor,
   type SourceTextRow,
   type SqlDatabase,
+  type Clock,
+  type Random,
 } from '@akasha/core';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
@@ -63,7 +65,7 @@ import { TransientPreparationError } from './media-preparation-port';
 import { mediaTilerOf } from './media-tiler';
 import { runPreparation, type PreparationEnvironment, type WriteMedia } from './media-preparation-runner';
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 
 export type MediaRange = { offset: number; length: number };
@@ -91,6 +93,7 @@ async function finishJob({
   attempts,
   reason,
   extractedCharacters,
+  clock,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
@@ -98,6 +101,7 @@ async function finishJob({
   attempts: number;
   reason: string | null;
   extractedCharacters: number | null;
+  clock: Clock;
 }): Promise<void> {
   await database.run(
     finishMediaJobStatement({
@@ -107,7 +111,7 @@ async function finishJob({
       attempts,
       reason,
       extractedCharacters,
-      at: nowInstant(),
+      at: instantOf({ clock }),
     }),
   );
 }
@@ -136,6 +140,7 @@ async function completeJob({
   extracted,
   verify,
   isPreparationAvailable,
+  clock,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
@@ -143,16 +148,18 @@ async function completeJob({
   extracted: ExtractedText;
   verify: MediaVerifier;
   isPreparationAvailable: boolean;
+  clock: Clock;
 }): Promise<void> {
   const attempts = job.attempts + 1;
   const isScannedPdf = extracted.outcome === ExtractionOutcome.NoText && job.mime.toLowerCase() === PDF_MIME;
   if (isScannedPdf && isPreparationAvailable) {
-    await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: nowInstant() }));
+    await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: instantOf({ clock }) }));
     return;
   }
   const isBlankText = extracted.outcome === ExtractionOutcome.Text && extracted.text.trim().length === 0;
   if (extracted.outcome === ExtractionOutcome.NoText || isBlankText) {
     await finishJob({
+      clock,
       database,
       job,
       status: MediaJobStatus.Failed,
@@ -165,6 +172,7 @@ async function completeJob({
   const requested = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (requested === null) {
     await finishJob({
+      clock,
       database,
       job,
       status: MediaJobStatus.Failed,
@@ -177,9 +185,10 @@ async function completeJob({
   const isVerificationAsked = requested.isVerificationRequested === DATABASE_TRUE;
   const decision = isVerificationAsked ? await decisionOrUnavailable({ verify, text: extracted.text }) : null;
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
-  const at = nowInstant();
+  const at = instantOf({ clock });
   if (current === null) {
     await finishJob({
+      clock,
       database,
       job,
       status: MediaJobStatus.Failed,
@@ -219,16 +228,21 @@ async function completeJob({
   ]);
 }
 
-async function reapplyHeldJob({ database, job }: { database: SqlDatabase; job: HeldMediaJob }): Promise<void> {
+async function reapplyHeldJob({ database, job, clock }: { database: SqlDatabase; job: HeldMediaJob; clock: Clock }): Promise<void> {
   if (job.heldText === null) {
     await database.run(
-      requeueMediaJobStatement({ sourceId: job.sourceId, sha256: job.sha256, nextAttemptAt: nowInstant(), at: nowInstant() }),
+      requeueMediaJobStatement({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        nextAttemptAt: instantOf({ clock }),
+        at: instantOf({ clock }),
+      }),
     );
     return;
   }
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (current === null) throw new Error('Held media job has no source');
-  const at = nowInstant();
+  const at = instantOf({ clock });
   const holdReason = holdReasonOf({ current, extracted: job.heldText });
   if (holdReason !== null) {
     await database.run(
@@ -260,11 +274,19 @@ async function reapplyHeldJob({ database, job }: { database: SqlDatabase; job: H
 }
 
 // NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and Jev decision already kept.
-export async function reapplyHeldJobs({ database, sourceIds }: { database: SqlDatabase; sourceIds: string[] }): Promise<void> {
+export async function reapplyHeldJobs({
+  database,
+  sourceIds,
+  clock,
+}: {
+  database: SqlDatabase;
+  sourceIds: string[];
+  clock: Clock;
+}): Promise<void> {
   const held = await database.all<HeldMediaJob>(heldMediaJobsStatement({ sourceIds }));
   await held.reduce(async (previous, job) => {
     await previous;
-    await reapplyHeldJob({ database, job });
+    await reapplyHeldJob({ clock, database, job });
   }, Promise.resolve());
 }
 
@@ -277,9 +299,22 @@ function failureKindOf({ error }: { error: unknown }): ProviderFailureKind | nul
   return null;
 }
 
-async function failJob({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
+async function failJob({
+  database,
+  job,
+  error,
+  clock,
+  random,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  error: unknown;
+  clock: Clock;
+  random: Random;
+}): Promise<void> {
   if (error instanceof UnsupportedMediaError) {
     await finishJob({
+      clock,
       database,
       job,
       status: MediaJobStatus.Unsupported,
@@ -293,17 +328,25 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
   const disposition =
     failureKind === null ? FailureDisposition.Permanent : dispositionOf({ consumer: ProviderConsumer.Extraction, kind: failureKind });
   if (disposition === FailureDisposition.Defer) {
-    await rescheduleForDailyWindow({ database, job, error });
+    await rescheduleForDailyWindow({ random, clock, database, job, error });
     return;
   }
   const attempts = job.attempts + 1;
   const isRetryable = disposition === FailureDisposition.Retry && attempts < MEDIA_JOB_MAX_ATTEMPTS;
   if (!isRetryable) {
-    await finishJob({ database, job, status: MediaJobStatus.Failed, attempts, reason: reasonOf({ error }), extractedCharacters: null });
+    await finishJob({
+      clock,
+      database,
+      job,
+      status: MediaJobStatus.Failed,
+      attempts,
+      reason: reasonOf({ error }),
+      extractedCharacters: null,
+    });
     return;
   }
-  const jitter = Math.floor(Math.random() * MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
-  const nextAttemptAt = new Date(Date.now() + backoffMillisecondsOf({ attempts }) + jitter).toISOString();
+  const jitter = Math.floor(random.fraction() * MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
+  const nextAttemptAt = new Date(clock.now() + backoffMillisecondsOf({ attempts }) + jitter).toISOString();
   await database.run(
     retryMediaJobStatement({
       sourceId: job.sourceId,
@@ -311,7 +354,7 @@ async function failJob({ database, job, error }: { database: SqlDatabase; job: D
       attempts,
       nextAttemptAt,
       reason: reasonOf({ error }),
-      at: nowInstant(),
+      at: instantOf({ clock }),
     }),
   );
 }
@@ -320,20 +363,24 @@ async function rescheduleForDailyWindow({
   database,
   job,
   error,
+  clock,
+  random,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   error: unknown;
+  clock: Clock;
+  random: Random;
 }): Promise<void> {
-  const resetAt = nextUtcMidnightOf({ at: new Date() }).getTime();
-  const jitter = Math.floor(Math.random() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
+  const resetAt = nextUtcMidnightOf({ at: new Date(clock.now()) }).getTime();
+  const jitter = Math.floor(random.fraction() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   await database.run(
     rescheduleMediaJobStatement({
       sourceId: job.sourceId,
       sha256: job.sha256,
       nextAttemptAt: new Date(resetAt + jitter).toISOString(),
       reason: reasonOf({ error }),
-      at: nowInstant(),
+      at: instantOf({ clock }),
     }),
   );
 }
@@ -343,15 +390,20 @@ async function runSplitJob({
   job,
   readMedia,
   verify,
+  clock,
+  random,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   readMedia: ReadMedia;
   verify: MediaVerifier;
+  clock: Clock;
+  random: Random;
 }): Promise<void> {
   const original = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (original === null) {
     await finishJob({
+      clock,
       database,
       job,
       status: MediaJobStatus.Failed,
@@ -362,9 +414,10 @@ async function runSplitJob({
     return;
   }
   try {
-    const outcome = await runTextSplitStep({ database, job, original, readMedia, verify });
+    const outcome = await runTextSplitStep({ random, clock, database, job, original, readMedia, verify });
     if (outcome === SplitOutcome.Missing) {
       await finishJob({
+        clock,
         database,
         job,
         status: MediaJobStatus.Failed,
@@ -374,7 +427,7 @@ async function runSplitJob({
       });
     }
   } catch (error) {
-    await failJob({ database, job, error });
+    await failJob({ random, clock, database, job, error });
   }
 }
 
@@ -382,15 +435,20 @@ async function sniffedJobOf({
   database,
   job,
   readMedia,
+  clock,
+  random,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
   readMedia: ReadMedia;
+  clock: Clock;
+  random: Random;
 }): Promise<DueMediaJob | null> {
   try {
     const head = await readMedia({ sha256: job.sha256, range: { offset: 0, length: MEDIA_SNIFF_HEAD_BYTES } });
     if (head === null) {
       await finishJob({
+        clock,
         database,
         job,
         status: MediaJobStatus.Failed,
@@ -403,18 +461,19 @@ async function sniffedJobOf({
     const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(head) });
     if (mediaKindOf({ mime }) === MediaKind.Unsupported) {
       await finishJob({
+        clock,
         database,
         job,
         status: MediaJobStatus.Unsupported,
         attempts: job.attempts,
-        reason: MEDIA_UNRECOGNIZED_CONTENT_REASON,
+        reason: unrecognizedMediaReasonOf({ mime, bytes: new Uint8Array(head) }),
         extractedCharacters: null,
       });
       return null;
     }
     return { ...job, mime };
   } catch (error) {
-    await failJob({ database, job, error });
+    await failJob({ random, clock, database, job, error });
     return null;
   }
 }
@@ -428,6 +487,8 @@ async function runJob({
   preparation,
   deadline,
   writeMedia,
+  clock,
+  random,
 }: {
   database: SqlDatabase;
   job: DueMediaJob;
@@ -437,25 +498,28 @@ async function runJob({
   preparation: PreparationEnvironment | null;
   deadline: number;
   writeMedia: WriteMedia;
+  clock: Clock;
+  random: Random;
 }): Promise<void> {
   const prepared = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: job.sha256 }));
   if (prepared !== null || isPreparationNeeded({ mime: job.mime, size: job.size })) {
-    await runPreparation({ database, environment: preparation, original: job, deadline });
+    await runPreparation({ clock, database, environment: preparation, original: job, deadline });
     return;
   }
   const status = mediaJobStatusOf({ mime: job.mime, size: job.size });
   if (status !== MediaJobStatus.Pending) {
-    await finishJob({ database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
+    await finishJob({ clock, database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
     return;
   }
   if (isSplitJobOf({ mime: job.mime, size: job.size })) {
-    await runSplitJob({ database, job, readMedia, verify });
+    await runSplitJob({ random, clock, database, job, readMedia, verify });
     return;
   }
   try {
     const bytes = await readMedia({ sha256: job.sha256, range: null });
     if (bytes === null) {
       await finishJob({
+        clock,
         database,
         job,
         status: MediaJobStatus.Failed,
@@ -467,9 +531,17 @@ async function runJob({
     }
     if (isEmailOf({ mime: job.mime })) {
       const email = parseEmailOf({ bytes });
-      await linkEmailAttachmentsOf({ database, job, parts: email.parts, writeMedia, at: nowInstant() });
+      await linkEmailAttachmentsOf({ database, job, parts: email.parts, writeMedia, at: instantOf({ clock }) });
       const extracted = await emailExtractionOf({ email });
-      await completeJob({ database, job, kind: MediaKind.Document, extracted, verify, isPreparationAvailable: preparation !== null });
+      await completeJob({
+        clock,
+        database,
+        job,
+        kind: MediaKind.Document,
+        extracted,
+        verify,
+        isPreparationAvailable: preparation !== null,
+      });
       return;
     }
     const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(bytes) });
@@ -480,9 +552,9 @@ async function runJob({
       tiler,
       input: { bytes, mime, kind, name: job.sha256 },
     });
-    await completeJob({ database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
+    await completeJob({ clock, database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
-    await failJob({ database, job, error });
+    await failJob({ random, clock, database, job, error });
   }
 }
 
@@ -494,6 +566,8 @@ export async function runExtractionSlice({
   verify,
   preparation,
   writeMedia,
+  clock,
+  random,
 }: {
   database: SqlDatabase;
   extractor: MediaTextExtractor;
@@ -501,20 +575,24 @@ export async function runExtractionSlice({
   verify: MediaVerifier;
   preparation: PreparationEnvironment | null;
   writeMedia: WriteMedia;
+  clock: Clock;
+  random: Random;
 }): Promise<string | null> {
-  const startedAt = Date.now();
+  const startedAt = clock.now();
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
-    if (Date.now() >= deadline) return;
-    const [declaredJob] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
+    if (clock.now() >= deadline) return;
+    const [declaredJob] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: instantOf({ clock }), limit: 1 }));
     if (declaredJob === undefined) return;
-    const job = isGenericMimeOf({ mime: declaredJob.mime }) ? await sniffedJobOf({ database, job: declaredJob, readMedia }) : declaredJob;
-    if (job !== null) await runJob({ database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
+    const job = isGenericMimeOf({ mime: declaredJob.mime })
+      ? await sniffedJobOf({ random, clock, database, job: declaredJob, readMedia })
+      : declaredJob;
+    if (job !== null) await runJob({ random, clock, database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
     return drain();
   }
   await drain();
   const next = await database.first<{ nextAttemptAt: string | null }>(nextMediaJobAttemptStatement());
   if (next === null || next.nextAttemptAt === null) return null;
-  const wakeAt = Math.max(Date.parse(next.nextAttemptAt), Date.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
+  const wakeAt = Math.max(Date.parse(next.nextAttemptAt), clock.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
   return new Date(wakeAt).toISOString();
 }

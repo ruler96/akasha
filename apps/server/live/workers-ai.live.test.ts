@@ -1,12 +1,22 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   LIVE_CALL_LIMIT,
   LIVE_ERROR_BODY_MAX_CHARACTERS,
   LIVE_PDF_BYTES_TEXT,
+  LIVE_PPTX_BASE64,
   LIVE_PNG_BASE64,
+  LIVE_SPEECH_SAMPLE_RATE,
+  LIVE_SPEECH_TEXT,
+  LIVE_SPEECH_VOICE,
+  LIVE_SPEECH_WORD,
   LIVE_WAV_SECONDS,
   LIVE_WAV_SAMPLE_RATE,
 } from './constants';
+import { PDF_MIME, PPTX_MIME } from '@akasha/core';
 import { MEDIA_TRANSCRIPTION_MODEL, MEDIA_VISION_MODEL, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../src/constants';
 
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -43,12 +53,20 @@ async function runModel<Answer>({ model, body }: { model: string; body: unknown 
   return (JSON.parse(payload) as { success: boolean; result: Answer }).result;
 }
 
-async function convertToMarkdown(): Promise<{ format: string; data: string }[]> {
+async function convertToMarkdown({
+  bytes,
+  mime,
+  fileName,
+}: {
+  bytes: BlobPart;
+  mime: string;
+  fileName: string;
+}): Promise<{ format: string; data: string }[]> {
   const { accountId, token } = requireCredentials();
   if (callCount >= LIVE_CALL_LIMIT) throw new Error(`Live call limit of ${LIVE_CALL_LIMIT} reached`);
   callCount += 1;
   const form = new FormData();
-  form.append('files', new Blob([LIVE_PDF_BYTES_TEXT], { type: 'application/pdf' }), 'contract.pdf');
+  form.append('files', new Blob([bytes], { type: mime }), fileName);
   const response = await fetch(`${API_BASE}/accounts/${accountId}/ai/tomarkdown`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
@@ -57,6 +75,27 @@ async function convertToMarkdown(): Promise<{ format: string; data: string }[]> 
   const payload = await response.text();
   if (!response.ok) throw new Error(`Workers AI toMarkdown answered ${response.status}: ${bodyExcerptOf({ payload })}`);
   return (JSON.parse(payload) as { success: boolean; result: { format: string; data: string }[] }).result;
+}
+
+function spokenMp3Base64(): string {
+  const directory = mkdtempSync(join(tmpdir(), 'live-speech-'));
+  const aiffPath = join(directory, 'speech.aiff');
+  const mp3Path = join(directory, 'speech.mp3');
+  execFileSync('say', ['-v', LIVE_SPEECH_VOICE, '-o', aiffPath, LIVE_SPEECH_TEXT]);
+  execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-i',
+    aiffPath,
+    '-ac',
+    '1',
+    '-ar',
+    String(LIVE_SPEECH_SAMPLE_RATE),
+    mp3Path,
+  ]);
+  return readFileSync(mp3Path).toString('base64');
 }
 
 function silentWavBase64(): string {
@@ -89,9 +128,22 @@ describe('live Workers AI contract', () => {
   });
 
   it('converts a tiny PDF to markdown', async () => {
-    const result = await convertToMarkdown();
+    const result = await convertToMarkdown({
+      bytes: new TextEncoder().encode(LIVE_PDF_BYTES_TEXT),
+      mime: PDF_MIME,
+      fileName: 'contract.pdf',
+    });
     expect(result.length).toBeGreaterThan(0);
     expect(typeof result[0]?.data).toBe('string');
+  });
+
+  it('converts a tiny PPTX to markdown and keeps its slide text', async () => {
+    const result = await convertToMarkdown({
+      bytes: Buffer.from(LIVE_PPTX_BASE64, 'base64'),
+      mime: PPTX_MIME,
+      fileName: 'deck.pptx',
+    });
+    expect(result.map((converted) => converted.data).join('\n')).toContain('Marco entregue');
   });
 
   it('describes a tiny image with the vision model', async () => {
@@ -111,6 +163,14 @@ describe('live Workers AI contract', () => {
       },
     });
     expect(Array.isArray(result.choices)).toBe(true);
+  });
+
+  it('transcribes a spoken speech chunk with whisper and finds the spoken word', async () => {
+    const result = await runModel<{ text?: string }>({
+      model: MEDIA_TRANSCRIPTION_MODEL,
+      body: { audio: spokenMp3Base64(), language: 'pt' },
+    });
+    expect(result.text).toMatch(new RegExp(LIVE_SPEECH_WORD, 'i'));
   });
 
   it('transcribes two seconds of synthetic silence with whisper', async () => {

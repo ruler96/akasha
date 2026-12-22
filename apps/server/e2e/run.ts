@@ -15,9 +15,11 @@ import {
   MediaJobStatus,
   MediaType,
   Sensitivity,
+  systemClock,
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
+import { httpFetch, pauseFor } from './node-adapters';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 
 const execute = promisify(execFile);
@@ -37,7 +39,19 @@ const BATCHED_FIXTURE = 'batched.pdf';
 const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
 const SCANNED_LONG_PAGE_COUNT = 105;
+const VOICE_NOTE_FIXTURE = 'voice-note.aac';
+const SPEECH_AAC_FIXTURE = 'fala.aac';
+const VOICE_NOTE_SPEECH_CHUNK_COUNT = 1;
+const MPEG_AUDIO_MIME = 'audio/mpeg';
+const SCANNED_IN_ZIP_FIXTURE = 'scanned-in-zip.zip';
+const SCANNED_LONG_PDF_FILE = 'scanned-long.pdf';
+const ANIMATED_GIF_FIXTURE = 'animated.gif';
+const ANIMATED_GIF_FRAME_COUNT = 12;
+const ANIMATED_GIF_TOTAL_FRAMES = 45;
+const COLORS_GIF_FIXTURE = 'colors.gif';
+const COLORS_GIF_FRAME_COUNT = 3;
 const PNG_MIME = 'image/png';
+const JPEG_MIME = 'image/jpeg';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
 const TOTALITY_FLAG = '--totality';
@@ -115,10 +129,6 @@ const FIXTURE_FILES = [
   SCANNED_LONG_FIXTURE,
 ];
 
-function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((done) => setTimeout(done, milliseconds));
-}
-
 function flagValue({ flag }: { flag: string }): string {
   const index = process.argv.indexOf(flag);
   const value = process.argv[index + 1];
@@ -193,7 +203,7 @@ function startSampler({ sample }: { sample: () => Promise<number> }): { stop: ()
   const loop = (async () => {
     while (state.running) {
       state.peak = Math.max(state.peak, await sample().catch(() => 0));
-      await delay({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS });
+      await pauseFor({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS });
     }
   })();
   return {
@@ -208,11 +218,11 @@ function startSampler({ sample }: { sample: () => Promise<number> }): { stop: ()
 async function waitForServer(): Promise<void> {
   const reachable = await Array.from({ length: SERVER_START_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
     if (await previous) return true;
-    const answered = await fetch(`${ORIGIN}/`).then(
+    const answered = await httpFetch(`${ORIGIN}/`).then(
       () => true,
       () => false,
     );
-    if (!answered) await delay({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (!answered) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
     return answered;
   }, Promise.resolve(false));
   if (!reachable) throw new Error('wrangler dev did not answer');
@@ -274,7 +284,7 @@ function toolboxOf({ accessToken, ownerId }: { accessToken: string; ownerId: str
   return {
     ownerId,
     call: async ({ name, args }) => {
-      const response = await fetch(`${ORIGIN}${RESOURCE_ROUTE}`, {
+      const response = await httpFetch(`${ORIGIN}${RESOURCE_ROUTE}`, {
         method: 'POST',
         headers: { 'content-type': JSON_TYPE, accept: `${JSON_TYPE}, text/event-stream`, authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
@@ -297,7 +307,7 @@ async function queryRows({
   sql: string;
   params: (string | number)[];
 }): Promise<Record<string, number | string>[]> {
-  const response = await fetch(`${ORIGIN}/e2e/rows`, { method: 'POST', body: JSON.stringify({ ownerId, sql, params }) });
+  const response = await httpFetch(`${ORIGIN}/e2e/rows`, { method: 'POST', body: JSON.stringify({ ownerId, sql, params }) });
   return (await response.json()) as Record<string, number | string>[];
 }
 
@@ -315,7 +325,7 @@ async function putSingle({
   accessToken: string;
 }): Promise<void> {
   const body = await readFile(join(directory, fixture.file));
-  const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}`, {
+  const response = await httpFetch(`${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}`, {
     method: 'PUT',
     headers: { ...authorized({ accessToken }), 'content-type': fixture.mime },
     body: new Uint8Array(body),
@@ -334,7 +344,7 @@ async function putMultipart({
 }): Promise<void> {
   const path = join(directory, fixture.file);
   const base = `${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}/uploads`;
-  const created = await fetch(base, { method: 'POST', headers: { ...authorized({ accessToken }), 'content-type': fixture.mime } });
+  const created = await httpFetch(base, { method: 'POST', headers: { ...authorized({ accessToken }), 'content-type': fixture.mime } });
   const { uploadId } = (await created.json()) as { uploadId: string };
   const offsets = Array.from(
     { length: Math.ceil(fixture.size / MEDIA_PREPARATION_PART_BYTES) },
@@ -343,7 +353,7 @@ async function putMultipart({
   const parts = await offsets.reduce<Promise<{ partNumber: number; etag: string }[]>>(async (previous, from, index) => {
     const finished = await previous;
     const body = await readPart({ path, from, length: Math.min(MEDIA_PREPARATION_PART_BYTES, fixture.size - from) });
-    const response = await fetch(`${base}/${encodeURIComponent(uploadId)}/${index + 1}`, {
+    const response = await httpFetch(`${base}/${encodeURIComponent(uploadId)}/${index + 1}`, {
       method: 'PUT',
       headers: authorized({ accessToken }),
       body: new Uint8Array(body),
@@ -351,7 +361,7 @@ async function putMultipart({
     if (!response.ok) throw new Error(`Part ${index + 1} failed: ${response.status}`);
     return [...finished, (await response.json()) as { partNumber: number; etag: string }];
   }, Promise.resolve([]));
-  const completed = await fetch(`${base}/${encodeURIComponent(uploadId)}/complete`, {
+  const completed = await httpFetch(`${base}/${encodeURIComponent(uploadId)}/complete`, {
     method: 'POST',
     headers: { ...authorized({ accessToken }), 'content-type': JSON_TYPE },
     body: JSON.stringify({ parts }),
@@ -397,7 +407,7 @@ type IntakeContract = {
 
 async function putBytes({ bytes, mime, accessToken }: { bytes: Buffer; mime: string; accessToken: string }): Promise<string> {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${sha256}`, {
+  const response = await httpFetch(`${ORIGIN}${MEDIA_ROUTE}/${sha256}`, {
     method: 'PUT',
     headers: { ...authorized({ accessToken }), 'content-type': mime },
     body: new Uint8Array(bytes),
@@ -488,7 +498,7 @@ async function waitUntilSettled({ ownerId, sourceId, sha256 }: { ownerId: string
   const settled = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
     if (await previous) return true;
     const done = await isSettled({ ownerId, sourceId, sha256 });
-    if (!done) await delay({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (!done) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
     return done;
   }, Promise.resolve(false));
   if (!settled) throw new Error(`Source ${sourceId} did not settle`);
@@ -562,17 +572,44 @@ async function renditionMimesOf({ ownerId, sha256 }: { ownerId: string; sha256: 
   return Object.fromEntries(rows.map((row) => [String(row.mime), Number(row.count)]));
 }
 
-async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
+async function renditionShasOf({ ownerId, sha256, mime }: { ownerId: string; sha256: string; mime: string }): Promise<string[]> {
+  const rows = await queryRows({
+    ownerId,
+    sql: 'SELECT r.rendition_sha256 AS sha256 FROM media_renditions r JOIN media m ON m.sha256 = r.rendition_sha256 WHERE r.original_sha256 = ? AND m.mime = ?',
+    params: [sha256, mime],
+  });
+  return rows.map((row) => String(row.sha256));
+}
+
+async function lastPageFoundOf({ toolbox, sourceId, sha256 }: { toolbox: Toolbox; sourceId: string; sha256: string }): Promise<boolean> {
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [sha256], limit: SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.includes(sha256)));
+}
+
+async function sourceTextOf({ toolbox, sourceId, offset }: { toolbox: Toolbox; sourceId: string; offset: number }): Promise<string> {
+  const page = (await toolbox.call({ name: Tool.ReadSource, args: { sourceId, offset } })) as { text: string; nextOffset: number | null };
+  if (page.nextOffset === null) return page.text;
+  return `${page.text}${await sourceTextOf({ toolbox, sourceId, offset: page.nextOffset })}`;
+}
+
+async function sourceIdOf({ ownerId, sha256 }: { ownerId: string; sha256: string }): Promise<string> {
+  const rows = await queryRows({ ownerId, sql: 'SELECT source_id AS sourceId FROM media_jobs WHERE sha256 = ? LIMIT 1', params: [sha256] });
+  const [row] = rows;
+  if (row === undefined) throw new Error(`no source for ${sha256}`);
+  return String(row.sourceId);
+}
+
+async function searchFindsIn({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
   return outcome.sources.some(
-    (source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
+    (source) => sourceIds.includes(source.sourceId) && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
   );
 }
 
 async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; toolbox: Toolbox }): Promise<FileReport> {
-  const startedAt = Date.now();
+  const startedAt = systemClock.now();
   const sourceId = await importFixture({ toolbox, fixture });
-  const importToDoneSeconds = (Date.now() - startedAt) / MILLISECONDS_PER_SECOND;
+  const importToDoneSeconds = (systemClock.now() - startedAt) / MILLISECONDS_PER_SECOND;
   return {
     file: labelOf({ fixture }),
     sourceType: fixture.sourceType,
@@ -581,7 +618,7 @@ async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; to
     renditions: 0,
     statuses: {},
     preparation: 'none',
-    searchVerified: await searchFinds({ toolbox, sourceId }),
+    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId] }),
     parts: 0,
     partSearchVerified: false,
     lastPartSearchVerified: null,
@@ -619,10 +656,10 @@ async function processFixture({
       return containerMebibytes({ identifiers: started });
     },
   });
-  const startedAt = Date.now();
+  const startedAt = systemClock.now();
   const sourceId = await importFixture({ toolbox, fixture });
   await waitUntilSettled({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
-  const importToDoneSeconds = (Date.now() - startedAt) / MILLISECONDS_PER_SECOND;
+  const importToDoneSeconds = (systemClock.now() - startedAt) / MILLISECONDS_PER_SECOND;
   const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
   const containerPeakMebibytes = await containerSampler.stop();
   const outcome = await describeOutcome({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
@@ -635,7 +672,7 @@ async function processFixture({
     size: fixture.size,
     importToDoneSeconds,
     ...outcome,
-    searchVerified: await searchFinds({ toolbox, sourceId }),
+    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId, ...partIds] }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
     lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
@@ -735,6 +772,8 @@ async function main(): Promise<void> {
       Promise.resolve([]),
     );
     console.log(JSON.stringify(reports, null, 2));
+    const unsearchableFiles = reports.filter((report) => !report.searchVerified).map((report) => report.file);
+    if (unsearchableFiles.length > 0) throw new Error(`not found by search: ${unsearchableFiles.join(', ')}`);
     const intake = await intakeContractOf({ toolbox, accessToken });
     console.log(JSON.stringify(intake, null, 2));
     const expectedRefusal = [
@@ -764,6 +803,37 @@ async function main(): Promise<void> {
     const isScannedLongKept =
       scannedLong !== undefined && scannedLong.renditionMimes[PNG_MIME] === SCANNED_LONG_PAGE_COUNT && scannedLong.searchVerified;
     if (scannedLong !== undefined && !isScannedLongKept) throw new Error(`${SCANNED_LONG_FIXTURE} lost its scanned pages`);
+    const voiceNote = reports.find((report) => report.file === VOICE_NOTE_FIXTURE);
+    const isVoiceNoteSpoken =
+      voiceNote !== undefined && voiceNote.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && voiceNote.searchVerified;
+    if (voiceNote !== undefined && !isVoiceNoteSpoken) throw new Error(`${VOICE_NOTE_FIXTURE} did not become searchable speech`);
+    const speechAac = reports.find((report) => report.file === SPEECH_AAC_FIXTURE);
+    const isSpeechAacSpoken =
+      speechAac !== undefined && speechAac.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && speechAac.searchVerified;
+    if (speechAac !== undefined && !isSpeechAacSpoken) throw new Error(`${SPEECH_AAC_FIXTURE} did not become searchable speech`);
+    const zipped = reports.find((report) => report.file === SCANNED_IN_ZIP_FIXTURE);
+    if (zipped !== undefined) {
+      const zipSha = await sha256Of({ path: join(directory, SCANNED_IN_ZIP_FIXTURE) });
+      const entrySha = await sha256Of({ path: join(directory, SCANNED_LONG_PDF_FILE) });
+      const pageShas = await renditionShasOf({ ownerId: toolbox.ownerId, sha256: entrySha, mime: PNG_MIME });
+      const zipSourceId = await sourceIdOf({ ownerId: toolbox.ownerId, sha256: zipSha });
+      const zipText = await sourceTextOf({ toolbox, sourceId: zipSourceId, offset: 0 });
+      const isEveryPageKept = pageShas.length === SCANNED_LONG_PAGE_COUNT && pageShas.every((sha256) => zipText.includes(sha256));
+      if (!isEveryPageKept) throw new Error(`${SCANNED_IN_ZIP_FIXTURE} lost its scanned pages`);
+      const lastPageSha = pageShas.reduce((last, sha256) => (zipText.lastIndexOf(sha256) > zipText.lastIndexOf(last) ? sha256 : last));
+      if (!(await lastPageFoundOf({ toolbox, sourceId: zipSourceId, sha256: lastPageSha })))
+        throw new Error(`${SCANNED_IN_ZIP_FIXTURE} last page is not found by search`);
+    }
+    const animatedGif = reports.find((report) => report.file === ANIMATED_GIF_FIXTURE);
+    const isAnimatedGifFramed =
+      animatedGif !== undefined && animatedGif.renditionMimes[JPEG_MIME] === ANIMATED_GIF_FRAME_COUNT && animatedGif.searchVerified;
+    if (animatedGif !== undefined && !isAnimatedGifFramed) throw new Error(`${ANIMATED_GIF_FIXTURE} did not become searchable frames`);
+    const isTruncationSaid = animatedGif?.jobReasons.rendered === `${ANIMATED_GIF_FRAME_COUNT} of ${ANIMATED_GIF_TOTAL_FRAMES} frames read`;
+    if (animatedGif !== undefined && !isTruncationSaid) throw new Error(`${ANIMATED_GIF_FIXTURE} did not say how many frames it read`);
+    const colorsGif = reports.find((report) => report.file === COLORS_GIF_FIXTURE);
+    const isColorsGifFramed =
+      colorsGif !== undefined && colorsGif.renditionMimes[JPEG_MIME] === COLORS_GIF_FRAME_COUNT && colorsGif.searchVerified;
+    if (colorsGif !== undefined && !isColorsGifFramed) throw new Error(`${COLORS_GIF_FIXTURE} did not become searchable frames`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });

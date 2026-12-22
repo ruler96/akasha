@@ -1,4 +1,4 @@
-import { systemClock, systemRandom, type Clock, type Random } from '@akasha/core';
+import type { Clock, Random } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
@@ -181,13 +181,13 @@ async function servePage({
 export function handleInvite({
   request,
   env,
-  clock = systemClock,
-  random = systemRandom,
+  clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
-  clock?: Clock;
-  random?: Random;
+  clock: Clock;
+  random: Random;
 }): Promise<Response> {
   const match = INVITE_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));

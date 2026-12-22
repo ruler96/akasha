@@ -1,10 +1,10 @@
+import { NODE_RETRY_ADAPTERS, processEnvironment } from './node-adapters';
+import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
-import { processEnvironment } from './node-adapters';
 import { createKeychain } from './keychain';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
-import { providerFetcherOf } from './provider-fetch';
 import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
@@ -32,14 +32,21 @@ export function openProcessSession(): Promise<OpenedSession> {
     origin: originOfEnvironment({ environment: processEnvironment() }),
     keychain,
     lock,
-    fetcher: providerFetcherOf({ fetcher: fetch }),
+    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
     attempts: createProcessSessionLog(),
   });
 }
 
 export function loginCommand({ argv }: { argv: string[] }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
-  return runLogin({ url, lock, keychain, fetcher: providerFetcherOf({ fetcher: fetch }), openBrowser: openProcessBrowser, announce });
+  return runLogin({
+    url,
+    lock,
+    keychain,
+    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
+    openBrowser: openProcessBrowser,
+    announce,
+  });
 }
 
 export function logoutCommand(): Promise<void> {
@@ -60,7 +67,7 @@ export function setupCommand({ argv }: { argv: string[] }): Promise<void> {
     runner: runCommand,
     keychain,
     lock,
-    fetcher: providerFetcherOf({ fetcher: fetch }),
+    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
     environment: processEnvironment(),
     isInteractive: process.stdin.isTTY,
     openBrowser: openProcessBrowser,

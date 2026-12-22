@@ -1,9 +1,9 @@
+import { originOfAddress } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
-import { originOfAddress } from './oauth-client';
 import type { SessionLock } from './session-lock';
 
 const HOST = 'akasha.example';

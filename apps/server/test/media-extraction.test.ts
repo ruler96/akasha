@@ -32,7 +32,6 @@ import {
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
-  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NOT_SUPPORTED_YET_REASON,
   MEDIA_NOTHING_SUPPORTED_REASON,
@@ -55,6 +54,7 @@ import {
   chunkText,
   encodeVector,
   type MediaTextExtractor,
+  type Random,
 } from '@akasha/core';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
@@ -79,6 +79,7 @@ import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { nowInstant } from '../src/time';
+import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -247,13 +248,15 @@ function runSlice({
   extractor,
   port = null,
   verify = cleanVerifier,
+  random,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
   port?: MediaPreparationPort | null;
   verify?: MediaVerifier;
+  random?: Random;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port, verify }));
+  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port, verify, random }));
 }
 
 async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row> {
@@ -480,7 +483,7 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: workersAiExtractor({ ai }) });
+    await runSlice({ owner, extractor: workersAiExtractor({ ai, pause: systemPause }) });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
@@ -1134,6 +1137,30 @@ describe('held extracted text in an open box', () => {
     STRESS_TIMEOUT_MILLISECONDS,
   );
 
+  it('lists the unsupported media with its mime, size and reason, and says how many there are', async () => {
+    const { owner, token } = await setupOwner();
+    const { sourceId, sha } = await unsupportedLegacyImport({
+      owner,
+      token,
+      externalReference: 'listed-unsupported',
+      mime: 'application/vnd.ms-powerpoint',
+    });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      unsupported: unknown[];
+      unsupportedTotal: number;
+    };
+    expect(content.unsupportedTotal).toBe(1);
+    expect(content.unsupported).toEqual([
+      {
+        sourceId,
+        sha256: sha,
+        mime: 'application/vnd.ms-powerpoint',
+        size: expect.any(Number),
+        reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint`,
+      },
+    ]);
+  });
+
   it('lists a job waiting on a transient failure with that failure as its pending reason', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('transient photo') });
@@ -1404,18 +1431,18 @@ describe('intake answers for media with no text to index', () => {
 
   it('attach_media answers an unsupported yet type with the not supported yet reason and links nothing', async () => {
     const { owner, token } = await setupOwner();
-    const gifSha = await storeMedia({ owner, mime: 'image/gif', bytes: new TextEncoder().encode(EMAIL_MARKER) });
-    await importWithMedia({ token, externalReference: 'attach-gif', media: [] });
+    const legacyPptSha = await storeMedia({ owner, mime: 'application/vnd.ms-powerpoint', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    await importWithMedia({ token, externalReference: 'attach-legacy-ppt', media: [] });
     const response = await callTool({
       token,
       name: Tool.AttachMedia,
-      args: { attachments: [{ externalReference: 'attach-gif', sha256s: [gifSha] }] },
+      args: { attachments: [{ externalReference: 'attach-legacy-ppt', sha256s: [legacyPptSha] }] },
     });
     const [result] = (toolContent(response) as { results: unknown[] }).results;
     expect(result).toMatchObject({
       outcome: AttachmentOutcome.Error,
       reason: MEDIA_NOTHING_SUPPORTED_REASON,
-      refusedMedia: [{ sha256: gifSha, reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: image/gif` }],
+      refusedMedia: [{ sha256: legacyPptSha, reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint` }],
     });
   });
 
@@ -1441,20 +1468,20 @@ describe('intake answers for media with no text to index', () => {
 
   it('import_sources refuses an item with no text whose only media is not supported yet, and creates no source', async () => {
     const { owner, token } = await setupOwner();
-    const gifSha = await storeMedia({ owner, mime: 'image/gif', bytes: new TextEncoder().encode(EMAIL_MARKER) });
+    const legacyPptSha = await storeMedia({ owner, mime: 'application/vnd.ms-powerpoint', bytes: new TextEncoder().encode(EMAIL_MARKER) });
     const response = await callTool({
       token,
       name: Tool.ImportSources,
-      args: { items: [importItem({ externalReference: 'import-gif-only', title: 'Gif', text: ' ', media: [gifSha] })] },
+      args: { items: [importItem({ externalReference: 'import-legacy-ppt', title: 'Gif', text: ' ', media: [legacyPptSha] })] },
     });
     const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; reason: string | null }[] }).results;
     expect(result).toMatchObject({
       outcome: ImportOutcome.Error,
       sourceId: null,
-      reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: image/gif`,
+      reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint`,
     });
     expect(
-      await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?', params: ['import-gif-only'] }),
+      await queryBrain({ owner, sql: 'SELECT COUNT(*) AS count FROM sources WHERE external_reference = ?', params: ['import-legacy-ppt'] }),
     ).toEqual([{ count: 0 }]);
   });
 
@@ -1489,8 +1516,52 @@ describe('generic declared mime', () => {
     await runSlice({ owner, extractor: echoExtractor().extractor });
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
-      lastError: MEDIA_UNRECOGNIZED_CONTENT_REASON,
+      lastError: 'unknown binary content (first bytes: 00 9f 92 96 …)',
     });
+  });
+
+  it('gives a requeued octet-stream refusal its detected type from the real bytes', async () => {
+    const { owner, token } = await setupOwner();
+    const woff2 = new Uint8Array([...new TextEncoder().encode('wOF2'), 0, 1, 0, 0, 0, 0, 0, 0]);
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes: woff2 });
+    const sourceId = await importWithMedia({ token, externalReference: 'requeue-octet-woff2', media: [sha] });
+    await withBrain({
+      owner,
+      work: (database) =>
+        database.run({
+          sql: 'UPDATE media_jobs SET status = ?, last_error = ? WHERE source_id = ?',
+          params: [MediaJobStatus.Unsupported, 'The content is not a type with text to index', sourceId],
+        }),
+    });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: 'not supported: font/woff2, the font has no text to index (detected)',
+    });
+  });
+
+  it('names the detected type of an octet-stream font in its refusal, not the generic one', async () => {
+    const { owner, token } = await setupOwner();
+    const woff2 = new Uint8Array([...new TextEncoder().encode('wOF2'), 0, 1, 0, 0, 0, 0, 0, 0]);
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes: woff2 });
+    const sourceId = await importWithMedia({ token, externalReference: 'octet-woff2', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: 'not supported: font/woff2, the font has no text to index (detected)',
+    });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      unsupported: { sourceId: string; reason: string }[];
+    };
+    expect(content.unsupported).toEqual([
+      expect.objectContaining({
+        sourceId,
+        reason: 'not supported: font/woff2, the font has no text to index (detected)',
+      }),
+    ]);
   });
 });
 
@@ -1637,11 +1708,13 @@ async function runUntilDone({
   sourceId,
   status,
   verify = cleanVerifier,
+  random,
 }: {
   owner: TestOwner;
   sourceId: string;
   status: MediaJobStatus;
   verify?: MediaVerifier;
+  random?: Random;
 }): Promise<void> {
   const { extractor } = echoExtractor();
   const steps = Array.from({ length: 200 }, (_, index) => index);
@@ -1650,7 +1723,7 @@ async function runUntilDone({
     const job = await jobOf({ owner, sourceId });
     if (job.status === status || step === steps.length - 1) return;
     await makeDueNow({ owner, sourceId });
-    await runSlice({ owner, extractor, verify });
+    await runSlice({ owner, extractor, verify, random });
   }, Promise.resolve());
   expect(await jobOf({ owner, sourceId })).toMatchObject({ status });
 }
@@ -1665,7 +1738,7 @@ async function sourceTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: s
 async function mediaJobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: string; sha256: string }): Promise<Row> {
   const [job] = await queryBrain({
     owner,
-    sql: 'SELECT status FROM media_jobs WHERE source_id = ? AND sha256 = ?',
+    sql: 'SELECT status, last_error AS lastError FROM media_jobs WHERE source_id = ? AND sha256 = ?',
     params: [sourceId, sha256],
   });
   if (job === undefined) throw new Error('no media job for the attachment');
@@ -1741,6 +1814,24 @@ describe('splitting oversized text into linked parts', () => {
     );
     expect(parts.every(({ boxId }) => boxId === parts[0]?.boxId)).toBe(true);
     expect(TEXT_MAX_LENGTH).toBeGreaterThan(0);
+  });
+
+  it('takes the id of each split part from the injected random, not from the system', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'split-fake-random', media: [sha] });
+    let partsCreated = 0;
+    const random: Random = {
+      uuid: () => {
+        partsCreated += 1;
+        return `fake-part-${partsCreated}`;
+      },
+      fraction: () => 0,
+    };
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, random });
+    const parts = await partsOfSourceOf({ owner, sourceId });
+    expect(parts.map(({ id }) => id)).toEqual(parts.map((_, index) => `fake-part-${index + 1}`));
   });
 
   it('keeps the part links, their order and one copy of each part when the same text is imported again', async () => {
@@ -2096,6 +2187,25 @@ describe('splitting oversized text into linked parts', () => {
     await runSlice({ owner, extractor: echoExtractor().extractor });
     expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await sourceTextOf({ owner, sourceId })).toContain(EMAIL_MARKER);
+  });
+  it('clears the reason an unsupported media carried when it is queued again, so the queue never shows a stale refusal', async () => {
+    const { owner, token } = await setupOwner();
+    const { sourceId, sha } = await unsupportedLegacyImport({
+      owner,
+      token,
+      externalReference: 'retry-stale-reason',
+      mime: 'application/x-akasha-unknown',
+    });
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE media_jobs SET last_error = ? WHERE sha256 = ?', params: ['stale refusal', sha] }),
+    });
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE media SET mime = ? WHERE sha256 = ?', params: ['text/plain', sha] }),
+    });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Pending, lastError: null });
   });
 });
 

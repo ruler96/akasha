@@ -53,12 +53,26 @@ describe('passkey sign-in at /authorize', () => {
     const page = await response.text();
     expect(response.status).toBe(200);
     expect(page).toContain('Sign in with your passkey');
-    expect(page).toContain('App name (self-declared)');
-    expect(page).toContain('Test client');
+    expect(page).toContain('App name');
+    expect(page).toContain('Test client (name declared by the app)');
     expect(page).toContain(`<code>${clientId}</code>`);
     expect(page).toContain(`<code>${RESOURCE_ADDRESS}</code>`);
     expect(page).toContain('Returns to <strong class="redirect-host">127.0.0.1</strong>');
     expect(page).toContain('Unverified app — only continue if you started this from your own AI app.');
+  });
+
+  it('shows the foreign redirect host for a client that declares the CLI name', async () => {
+    const foreignRedirect = 'https://evil.example/callback';
+    const registration = await postRegistration({ overrides: { client_name: 'akasha CLI', redirect_uris: [foreignRedirect] } });
+    const { client_id: clientId } = await registration.json<{ client_id: string }>();
+    const { challenge } = await generateVerifierPair();
+    const response = await fetchFromNewAddress({
+      url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS, redirectUri: foreignRedirect }),
+    });
+    const page = await response.text();
+    expect(page).toContain('akasha CLI (name declared by the app)');
+    expect(page).toContain('<strong class="redirect-host">evil.example</strong>');
+    expect(page).not.toContain('<strong class="redirect-host">127.0.0.1</strong>');
   });
 
   it('escapes a hostile client name', async () => {

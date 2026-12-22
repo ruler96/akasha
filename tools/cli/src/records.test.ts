@@ -1,3 +1,4 @@
+import { exportPageSchema, exportRecordSchema } from '@akasha/client';
 import {
   CommitmentStatus,
   Domain,
@@ -12,7 +13,6 @@ import {
   Sensitivity,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { exportPageSchema, exportRecordSchema } from './records';
 
 const SHA256 = 'a'.repeat(64);
 const RENDITION_SHA256 = 'b'.repeat(64);

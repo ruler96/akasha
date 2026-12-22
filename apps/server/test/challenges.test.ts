@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, systemClock } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consumeChallenge, saveChallenge, type ChallengeRecord } from '../src/challenges';
 import { CHALLENGE_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
@@ -36,32 +36,50 @@ describe('webauthn challenges in the directory', () => {
   });
 
   it('are consumed by exactly one of two simultaneous presentations', async () => {
-    await saveChallenge({ env, challenge: 'race-challenge', details: DETAILS });
+    await saveChallenge({ env, clock: systemClock, challenge: 'race-challenge', details: DETAILS });
     const presentations = await Promise.all(
-      Array.from({ length: 8 }, () => consumeChallenge({ env, challenge: 'race-challenge', kind: DETAILS.kind, binding: DETAILS.binding })),
+      Array.from({ length: 8 }, () =>
+        consumeChallenge({ env, clock: systemClock, challenge: 'race-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
+      ),
     );
     expect(presentations.filter((record) => record !== null)).toEqual([DETAILS]);
   });
 
   it('are spent by a presentation with the wrong binding or kind', async () => {
-    await saveChallenge({ env, challenge: 'spent-challenge', details: DETAILS });
-    expect(await consumeChallenge({ env, challenge: 'spent-challenge', kind: DETAILS.kind, binding: 'another-binding' })).toBeNull();
-    expect(await consumeChallenge({ env, challenge: 'spent-challenge', kind: DETAILS.kind, binding: DETAILS.binding })).toBeNull();
-    await saveChallenge({ env, challenge: 'spent-kind', details: DETAILS });
+    await saveChallenge({ env, clock: systemClock, challenge: 'spent-challenge', details: DETAILS });
     expect(
-      await consumeChallenge({ env, challenge: 'spent-kind', kind: ChallengeKind.Authentication, binding: DETAILS.binding }),
+      await consumeChallenge({ env, clock: systemClock, challenge: 'spent-challenge', kind: DETAILS.kind, binding: 'another-binding' }),
     ).toBeNull();
-    expect(await consumeChallenge({ env, challenge: 'spent-kind', kind: DETAILS.kind, binding: DETAILS.binding })).toBeNull();
+    expect(
+      await consumeChallenge({ env, clock: systemClock, challenge: 'spent-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
+    ).toBeNull();
+    await saveChallenge({ env, clock: systemClock, challenge: 'spent-kind', details: DETAILS });
+    expect(
+      await consumeChallenge({
+        env,
+        clock: systemClock,
+        challenge: 'spent-kind',
+        kind: ChallengeKind.Authentication,
+        binding: DETAILS.binding,
+      }),
+    ).toBeNull();
+    expect(
+      await consumeChallenge({ env, clock: systemClock, challenge: 'spent-kind', kind: DETAILS.kind, binding: DETAILS.binding }),
+    ).toBeNull();
   });
 
   it('expire after five minutes and are swept by the next save', async () => {
-    await saveChallenge({ env, challenge: 'old-challenge', details: DETAILS });
+    await saveChallenge({ env, clock: systemClock, challenge: 'old-challenge', details: DETAILS });
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS);
-    expect(await consumeChallenge({ env, challenge: 'old-challenge', kind: DETAILS.kind, binding: DETAILS.binding })).toBeNull();
-    await saveChallenge({ env, challenge: 'new-challenge', details: DETAILS });
+    expect(
+      await consumeChallenge({ env, clock: systemClock, challenge: 'old-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
+    ).toBeNull();
+    await saveChallenge({ env, clock: systemClock, challenge: 'new-challenge', details: DETAILS });
     const rows = await env.DIRECTORY.prepare('SELECT challenge FROM challenges').all<{ challenge: string }>();
     expect(rows.results.map((row) => row.challenge)).toEqual(['new-challenge']);
-    expect(await consumeChallenge({ env, challenge: 'new-challenge', kind: DETAILS.kind, binding: DETAILS.binding })).toEqual(DETAILS);
+    expect(
+      await consumeChallenge({ env, clock: systemClock, challenge: 'new-challenge', kind: DETAILS.kind, binding: DETAILS.binding }),
+    ).toEqual(DETAILS);
   });
 });

@@ -1,3 +1,4 @@
+import { callTool, type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
@@ -13,7 +14,6 @@ import { completionKey, loadState, saveState, type ImportState } from './import-
 import type { MediaFile, MediaLimits } from './media-client';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import { uploadFiles } from './media-upload';
-import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress';
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';

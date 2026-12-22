@@ -1,8 +1,13 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import {
+  RATE_LIMIT_MAX_DELAY_MILLISECONDS,
+  RATE_LIMIT_MAX_RETRIES,
+  SERVER_ERROR_MAX_RETRIES,
+  type Fetcher,
+  withRateLimitRetry,
+} from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { RATE_LIMIT_MAX_DELAY_MILLISECONDS, RATE_LIMIT_MAX_RETRIES, SERVER_ERROR_MAX_RETRIES } from './constants';
 import { createFakeImportServer } from './fake-import-server';
-import type { Fetcher } from './protocol-client';
-import { withRateLimitRetry } from './retry-fetcher';
 
 const ADDRESS = 'https://akasha.example/mcp';
 const IMPORT_BODY = JSON.stringify({ params: { name: 'import_sources', arguments: { items: [] } } });
@@ -22,7 +27,10 @@ describe('rate limit retry', () => {
   it('waits for the Retry-After seconds and then sends the same request again', async () => {
     const server = createFakeImportServer({ rateLimitedCalls: 2, retryAfter: '3' });
     const { pauses, pause } = recordedPauses();
-    const response = await withRateLimitRetry({ fetcher: server.fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
+    const response = await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: server.fetcher, pause })(ADDRESS, {
+      method: 'POST',
+      body: IMPORT_BODY,
+    });
     expect(response.status).toBe(200);
     expect(pauses).toEqual([3000, 3000]);
   });
@@ -31,6 +39,7 @@ describe('rate limit retry', () => {
     const date = new Date(FIXED_NOW + 5000).toUTCString();
     const dated = recordedPauses();
     await withRateLimitRetry({
+      ...NODE_RETRY_ADAPTERS,
       fetcher: createFakeImportServer({ rateLimitedCalls: 1, retryAfter: date }).fetcher,
       pause: dated.pause,
       clock: () => FIXED_NOW,
@@ -38,6 +47,7 @@ describe('rate limit retry', () => {
     expect(dated.pauses).toEqual([5000]);
     const huge = recordedPauses();
     await withRateLimitRetry({
+      ...NODE_RETRY_ADAPTERS,
       fetcher: createFakeImportServer({ rateLimitedCalls: 1, retryAfter: '86400' }).fetcher,
       pause: huge.pause,
     })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
@@ -47,20 +57,28 @@ describe('rate limit retry', () => {
   it('backs off exponentially with jitter, within the bound, when the server names no delay', async () => {
     const server = createFakeImportServer({ rateLimitedCalls: 5 });
     const { pauses, pause } = recordedPauses();
-    await withRateLimitRetry({ fetcher: server.fetcher, pause, jitter: () => 1 })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
+    await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: server.fetcher, pause, jitter: () => 1 })(ADDRESS, {
+      method: 'POST',
+      body: IMPORT_BODY,
+    });
     expect(pauses).toEqual([2000, 4000, 8000, 16000, 32000]);
     const jittered = recordedPauses();
-    await withRateLimitRetry({ fetcher: createFakeImportServer({ rateLimitedCalls: 1 }).fetcher, pause: jittered.pause, jitter: () => 0 })(
-      ADDRESS,
-      { method: 'POST', body: IMPORT_BODY },
-    );
+    await withRateLimitRetry({
+      ...NODE_RETRY_ADAPTERS,
+      fetcher: createFakeImportServer({ rateLimitedCalls: 1 }).fetcher,
+      pause: jittered.pause,
+      jitter: () => 0,
+    })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
     expect(jittered.pauses).toEqual([1000]);
   });
 
   it('gives the last answer back once the retries are spent', async () => {
     const server = createFakeImportServer({ rateLimitedCalls: RATE_LIMIT_MAX_RETRIES + 5 });
     const { pauses, pause } = recordedPauses();
-    const response = await withRateLimitRetry({ fetcher: server.fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
+    const response = await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: server.fetcher, pause })(ADDRESS, {
+      method: 'POST',
+      body: IMPORT_BODY,
+    });
     expect(response.status).toBe(429);
     expect(pauses).toHaveLength(RATE_LIMIT_MAX_RETRIES);
   });
@@ -76,7 +94,11 @@ describe('rate limit retry', () => {
     };
     const pause = ({ milliseconds }: { milliseconds: number }): Promise<void> =>
       new Promise((resolve) => setTimeout(resolve, milliseconds + longerThanTimeoutMilliseconds));
-    const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY, timeoutMilliseconds });
+    const response = await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher, pause })(ADDRESS, {
+      method: 'POST',
+      body: IMPORT_BODY,
+      timeoutMilliseconds,
+    });
     expect(response.status).toBe(200);
     expect(abortedAtCall).toEqual([false, false]);
   });
@@ -88,7 +110,10 @@ describe('rate limit retry', () => {
       return calls === 1 ? new Response('boom', { status: 500 }) : new Response('stored', { status: 200 });
     };
     const { pauses, pause } = recordedPauses();
-    const response = await withRateLimitRetry({ fetcher, pause, jitter: () => 1 })(ADDRESS, { method: 'PUT', body: 'part' });
+    const response = await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher, pause, jitter: () => 1 })(ADDRESS, {
+      method: 'PUT',
+      body: 'part',
+    });
     expect(response.status).toBe(200);
     expect(pauses).toEqual([2000]);
   });
@@ -96,7 +121,7 @@ describe('rate limit retry', () => {
   it('does not repeat a server error on a POST, because a tool call is not idempotent by method', async () => {
     const fetcher: Fetcher = async () => new Response('boom', { status: 500 });
     const { pauses, pause } = recordedPauses();
-    const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
+    const response = await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher, pause })(ADDRESS, { method: 'POST', body: IMPORT_BODY });
     expect(response.status).toBe(500);
     expect(pauses).toEqual([]);
   });
@@ -104,7 +129,7 @@ describe('rate limit retry', () => {
   it('gives up on a server error after a bounded number of retries', async () => {
     const fetcher: Fetcher = async () => new Response('boom', { status: 503 });
     const { pauses, pause } = recordedPauses();
-    const response = await withRateLimitRetry({ fetcher, pause })(ADDRESS, { method: 'PUT', body: 'part' });
+    const response = await withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher, pause })(ADDRESS, { method: 'PUT', body: 'part' });
     expect(response.status).toBe(503);
     expect(pauses).toHaveLength(SERVER_ERROR_MAX_RETRIES);
   });

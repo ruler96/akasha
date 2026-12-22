@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const MEBIBYTE = 1024 * 1024;
@@ -7,6 +8,8 @@ const TEXT_LAYER_FILE = 'text-layer.pdf';
 const MIXED_FILE = 'mixed.pdf';
 const BATCHED_FILE = 'batched.pdf';
 const SCANNED_LONG_FILE = 'scanned-long.pdf';
+const SCANNED_IN_ZIP_FILE = 'scanned-in-zip.zip';
+const ZIP_MIME = 'application/zip';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const TARGET_BYTES = 21 * MEBIBYTE;
 const SCANNED_LONG_TARGET_BYTES = 2 * MEBIBYTE;
@@ -205,6 +208,7 @@ function main(): void {
   writeFileSync(join(directory, MIXED_FILE), mixed);
   writeFileSync(join(directory, BATCHED_FILE), batched);
   writeFileSync(join(directory, SCANNED_LONG_FILE), scannedLong);
+  execFileSync('zip', ['-q', SCANNED_IN_ZIP_FILE, SCANNED_LONG_FILE], { cwd: directory });
   writeFileSync(
     join(directory, MANIFEST_FILE_NAME),
     JSON.stringify(
@@ -213,6 +217,12 @@ function main(): void {
         entryOf({ file: MIXED_FILE, bytes: mixed }),
         entryOf({ file: BATCHED_FILE, bytes: batched }),
         entryOf({ file: SCANNED_LONG_FILE, bytes: scannedLong }),
+        {
+          file: SCANNED_IN_ZIP_FILE,
+          mime: ZIP_MIME,
+          size: readFileSync(join(directory, SCANNED_IN_ZIP_FILE)).length,
+          durationSeconds: null,
+        },
       ],
       null,
       2,

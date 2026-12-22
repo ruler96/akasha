@@ -1,4 +1,4 @@
-import { systemClock, type Clock } from '@akasha/core';
+import type { Clock } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
 import { claimRefreshToken, releaseRefreshToken } from './directory';
@@ -76,14 +76,14 @@ export async function serveWithRefreshGuard({
   helpers,
   grants,
   serve,
-  clock = systemClock,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
   grants: GrantStore;
   serve: (request: Request) => Promise<Response>;
-  clock?: Clock;
+  clock: Clock;
 }): Promise<Response> {
   const presented = await presentedTokenOf({ request });
   if (presented === null) return serve(request);

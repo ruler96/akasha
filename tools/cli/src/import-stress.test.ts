@@ -1,3 +1,5 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
@@ -14,8 +16,6 @@ import { ImportSourceKind, planImport, prepareImport, runImport, statePathOf, ty
 import { FloorPolicy } from './import-floor';
 import { hashFile } from './media-client';
 import type { MediaPreparer } from '@akasha/media-preparer';
-import type { Fetcher } from './protocol-client';
-import { withRateLimitRetry } from './retry-fetcher';
 import { SERVER_URL, TOKEN } from './fake-server';
 import { SILENT_PROGRESS } from './progress';
 
@@ -123,7 +123,7 @@ describe('stress: plans, slow servers and big files', () => {
         retryAfter: '0',
       });
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: withRateLimitRetry({ fetcher: slow.fetcher }) });
+      const report = await runPlan({ fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: slow.fetcher }) });
       const seconds = secondsOf({ startedAt });
       console.info(`slow plan of ${SLOW_ITEM_COUNT} items with ${RATE_LIMITED_CALLS} rate limits: ${seconds.toFixed(2)} s`);
       expect(report).toMatchObject({ created: SLOW_ITEM_COUNT, failures: [] });

@@ -13,6 +13,7 @@ import {
   segmentsOf,
   Sensitivity,
   subtractDays,
+  systemClock,
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
@@ -331,6 +332,6 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
 }
 
 export async function embedEverySource({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<void> {
-  const embeddedCount = await backfillSourceVectors({ database, embedder, pause: systemPause });
+  const embeddedCount = await backfillSourceVectors({ clock: systemClock, database, embedder, pause: systemPause });
   if (embeddedCount > 0) await embedEverySource({ database, embedder });
 }
