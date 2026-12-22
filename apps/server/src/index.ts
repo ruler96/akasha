@@ -30,7 +30,7 @@ import {
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -122,7 +122,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+    return typeSafeTransportOf({
+      fetcher: systemFetchOf(),
+      url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
+    });
   }
 }
 
