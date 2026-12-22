@@ -44,7 +44,8 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts', 'tools/cli/src/main.ts'];
+const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
+const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'tools/cli/src/main.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
 const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
 const SQL_NOW_LITERAL = "'now'";
@@ -78,6 +79,7 @@ const ADAPTER_FILE_SUFFIX_PATTERN = /-adapter\.ts$/;
 const ADAPTER_FILE_PREFIXES = ['apps/', 'tools/', ...PROCESSOR_ADAPTER_DIRECTORIES];
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
+const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
   fetch: /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(/,
@@ -98,7 +100,7 @@ function packageDirOf({ file }: { file: string }): string {
 }
 
 function isCompositionOrAdapter({ file }: { file: string }): boolean {
-  return COMPOSITION_ROOTS.includes(file) || ADAPTER_FILE_PATTERN.test(file);
+  return COMPOSITION_ROOTS.includes(file) || (ADAPTER_FILE_PATTERN.test(file) && !file.startsWith(`${CORE_DIRECTORY}/`));
 }
 
 function isForbiddenApiScope({ file }: { file: string }): boolean {
@@ -384,6 +386,9 @@ function isExportedValueStatement({ statement }: { statement: ts.Statement }): b
 }
 
 export function adapterFileViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (file.startsWith(`${CORE_DIRECTORY}/`)) {
+    return ADAPTER_FILE_PATTERN.test(file) ? [{ file, rule: Rule.AdapterFile, detail: ADAPTER_CORE_NAME_DETAIL }] : [];
+  }
   if (!ADAPTER_FILE_SUFFIX_PATTERN.test(file)) return [];
   const isPlacedInAllowedPackage = ADAPTER_FILE_PREFIXES.some((prefix) => file.startsWith(prefix));
   const placementViolations: Violation[] = isPlacedInAllowedPackage
@@ -399,7 +404,7 @@ export function processorImportViolationsOf({ file, text }: { file: string; text
   const isProductionScope =
     !TEST_PATTERN.test(file) && [APP_PREFIX, PRODUCT_LIB_PREFIX, TOOL_PREFIX].some((prefix) => file.startsWith(prefix));
   if (!isProductionScope) return [];
-  const isRoot = COMPOSITION_ROOTS.includes(file);
+  const isRoot = ADAPTER_IMPORT_ROOTS.includes(file);
   return moduleSpecifiersOf({ file, text })
     .filter((specifier) => {
       if (isRoot) return false;
