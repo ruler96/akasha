@@ -90,6 +90,9 @@ expect_exit "git add -A is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add
 expect_exit "git add . is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add .')"
 expect_exit "git add --all is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add --all && git commit')"
 expect_exit "the no-verify flag is blocked" 2 guard-git-add-all.sh "$(bash_call 'git commit --no-verify -m x')"
+expect_exit "a hooks path override on commit is blocked" 2 guard-git-add-all.sh "$(bash_call 'git -c core.hooksPath=/dev/null commit -m x')"
+expect_exit "a hooks path config change is blocked" 2 guard-git-add-all.sh "$(bash_call 'git config core.hooksPath /dev/null')"
+expect_exit "writing the architecture green state by hand is blocked" 2 guard-verify-records.sh "$(bash_call 'echo abc > .git/worktrees/review/harness-architecture-green')"
 blocked_add_forms=('git add :/' 'git add -- :/' 'git add :(top)' 'git add :(top).' 'git add ./' 'git add -- .' 'git add -f .' 'git add src .' 'git add *' 'git add \".\"' 'git add .;' 'git add . && git status' 'git -C . add .' 'git add -u' 'git add --update' 'git add -Av' 'git add ..')
 for form in "${blocked_add_forms[@]}"; do
   expect_exit "claude: $form is blocked" 2 guard-git-add-all.sh "$(bash_call "$form")"
@@ -380,6 +383,31 @@ git -C "$architecture_repository" -c user.name=test -c user.email=test@example.c
 echo "# changed" >> "$architecture_repository/docs/readme.md"
 expect_exit_in_repo "architecture: a docs change never runs the gate" 0 "$architecture_repository" "$red_architecture" check-architecture.sh
 rm -rf "$architecture_repository"
+
+tools_repository=$(architecture_repo)
+mkdir -p "$tools_repository/tools/cli"
+echo "export const cli = 1;" > "$tools_repository/tools/cli/main.ts"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted tools change outside architecture" 2 "$tools_repository" "$red_architecture" check-architecture.sh
+rm -rf "$tools_repository"
+
+root_repository=$(architecture_repo)
+echo "{}" > "$root_repository/package.json"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted root package.json change" 2 "$root_repository" "$red_architecture" check-architecture.sh
+rm -rf "$root_repository"
+
+unicode_repository=$(architecture_repo)
+echo "export const name = 1;" > "$unicode_repository/libs/ação.ts"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted libs file with a non-ASCII name" 2 "$unicode_repository" "$red_architecture" check-architecture.sh
+rm -rf "$unicode_repository"
+
+head_repository=$(architecture_repo)
+echo "export const head = 1;" > "$head_repository/libs/head.ts"
+expect_exit_in_repo "architecture: the head keys the green state, first run passes" 0 "$head_repository" "$green_architecture" check-architecture.sh
+echo "# more" >> "$head_repository/docs/readme.md"
+git -C "$head_repository" add docs/readme.md
+git -C "$head_repository" -c user.name=test -c user.email=test@example.com commit -q -m docs
+expect_exit_in_repo "architecture: a new head is gated again even with the same uncommitted libs file" 2 "$head_repository" "$red_architecture" check-architecture.sh
+rm -rf "$head_repository"
 
 install_repository=$(mktemp -d)
 git -C "$install_repository" init -q
