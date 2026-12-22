@@ -9,3 +9,4 @@ Every address below is `https://<your-domain>/mcp`: replace `<your-domain>` with
 - [ChatGPT on the web and mobile](chatgpt.md): a custom MCP server.
 - [Grok on the web and mobile](grok.md): a custom connector. Steps not yet verified.
 - [Custom instructions for ChatGPT and Grok](custom-instructions.md): the text to paste when the client does not read the server instructions.
+- [Passar a conversa de uma IA para outra](handoff.md): handoffs between AIs, in pt-BR.

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { connect as openSocket } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,8 @@ const PART_BYTES = 5 * 1024 * 1024;
 const TAIL_BYTES = 4321;
 const MIME = 'text/plain';
 const SIMPLE_BYTES = new TextEncoder().encode('Synthetic note for the media end-to-end check');
+const HTTP_STATUS_LINE = /^HTTP\/1\.1 (\d{3})/;
+const HTTP_LINE_BREAK = '\r\n';
 
 type OwnerRow = { id: string; display_name: string };
 
@@ -48,6 +51,46 @@ async function storeSimple({ token, bytes }: { token: string; bytes: Uint8Array<
     method: 'PUT',
     headers: { ...bearerOf({ token }), 'content-type': MIME },
     body: bytes,
+  });
+}
+
+function statusOf({ received }: { received: string }): number | null {
+  const match = HTTP_STATUS_LINE.exec(received);
+  if (match === null) return null;
+  return Number(match[1]);
+}
+
+async function shortUploadStatusOf({
+  token,
+  bytes,
+  declaredLength,
+}: {
+  token: string;
+  bytes: Uint8Array<ArrayBuffer>;
+  declaredLength: number;
+}): Promise<number | null> {
+  const url = new URL(mediaUrl({ sha256: shaOf({ bytes }) }));
+  return new Promise((resolve, reject) => {
+    const socket = openSocket({ host: url.hostname, port: Number(url.port) });
+    let received = '';
+    socket.on('data', (chunk: Buffer) => {
+      received += chunk.toString('latin1');
+    });
+    socket.on('error', reject);
+    socket.on('close', () => resolve(statusOf({ received })));
+    socket.write(
+      [
+        `PUT ${url.pathname} HTTP/1.1`,
+        `Host: ${url.host}`,
+        `authorization: Bearer ${token}`,
+        `content-type: ${MIME}`,
+        `content-length: ${declaredLength}`,
+        'connection: close',
+        '',
+        '',
+      ].join(HTTP_LINE_BREAK),
+    );
+    socket.end(Buffer.from(bytes));
   });
 }
 
@@ -104,6 +147,15 @@ describe('media upload, read and owner deletion', () => {
     expect(completed.status).toBe(200);
     const served = await fetch(mediaUrl({ sha256: shaOf({ bytes }) }), { headers: bearerOf({ token: owner.accessToken }) });
     expect(shaOf({ bytes: new Uint8Array(await served.arrayBuffer()) })).toBe(shaOf({ bytes }));
+  });
+
+  it('refuses an upload shorter than its declared length over HTTP and stores nothing', async () => {
+    const bytes = randomBytesOf({ length: TAIL_BYTES });
+    const status = await shortUploadStatusOf({ token: owner.accessToken, bytes, declaredLength: bytes.length + 5 });
+    expect(status).not.toBeNull();
+    expect(status).toBeGreaterThanOrEqual(400);
+    const served = await fetch(mediaUrl({ sha256: shaOf({ bytes }) }), { headers: bearerOf({ token: owner.accessToken }) });
+    expect(served.status).toBe(404);
   });
 
   it('deletes the owner, sweeping both stored objects under the owner prefix, and the owner is gone afterwards', async () => {

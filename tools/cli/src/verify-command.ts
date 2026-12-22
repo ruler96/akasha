@@ -5,7 +5,8 @@ import { MILLISECONDS_PER_SECOND } from './auth-constants';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
 import { callTool, type Fetcher } from './protocol-client';
 import { ProgressUnit, type ProgressReporter } from './progress';
-import { defaultPause, type Pause } from './retry-fetcher';
+import { type Pause } from './retry-fetcher';
+import { pauseFor } from './node-adapters';
 import type { Session } from './session';
 
 export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
@@ -84,7 +85,7 @@ export async function runVerify({
   dryRun,
   includeUnrecorded,
   progress,
-  pause = defaultPause,
+  pause = pauseFor,
 }: {
   session: Session;
   fetcher: Fetcher;
