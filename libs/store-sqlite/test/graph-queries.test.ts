@@ -19,10 +19,7 @@ import {
   roleSourceStatement,
   roleTimelineStatement,
   scopeClause,
-  SearchKind,
-  searchStatement,
   sourceByHashStatement,
-  TermMatch,
   boxScopeOf,
 } from '@akasha/core';
 import {
