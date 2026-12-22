@@ -79,6 +79,7 @@ import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { nowInstant } from '../src/time';
+import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -480,7 +481,7 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: workersAiExtractor({ ai }) });
+    await runSlice({ owner, extractor: workersAiExtractor({ ai, pause: systemPause }) });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
@@ -1133,6 +1134,30 @@ describe('held extracted text in an open box', () => {
     },
     STRESS_TIMEOUT_MILLISECONDS,
   );
+
+  it('lists the unsupported media with its mime, size and reason, and says how many there are', async () => {
+    const { owner, token } = await setupOwner();
+    const { sourceId, sha } = await unsupportedLegacyImport({
+      owner,
+      token,
+      externalReference: 'listed-unsupported',
+      mime: 'application/vnd.ms-powerpoint',
+    });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      unsupported: unknown[];
+      unsupportedTotal: number;
+    };
+    expect(content.unsupportedTotal).toBe(1);
+    expect(content.unsupported).toEqual([
+      {
+        sourceId,
+        sha256: sha,
+        mime: 'application/vnd.ms-powerpoint',
+        size: expect.any(Number),
+        reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint`,
+      },
+    ]);
+  });
 
   it('lists a job waiting on a transient failure with that failure as its pending reason', async () => {
     const { owner, token } = await setupOwner();

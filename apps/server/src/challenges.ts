@@ -1,4 +1,4 @@
-import { systemClock, type Clock } from '@akasha/core';
+import type { Clock } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { d1SqlDatabaseOf } from './d1-sql-database';
@@ -21,12 +21,12 @@ export async function saveChallenge({
   env,
   challenge,
   details,
-  clock = systemClock,
+  clock,
 }: {
   env: Cloudflare.Env;
   challenge: string;
   details: ChallengeRecord;
-  clock?: Clock;
+  clock: Clock;
 }): Promise<void> {
   const expiresAt = new Date(clock.now() + CHALLENGE_TTL_SECONDS * MILLISECONDS_PER_SECOND).toISOString();
   await d1SqlDatabaseOf({ directory: directoryOf({ env }) }).transaction([
@@ -44,13 +44,13 @@ export async function consumeChallenge({
   challenge,
   kind,
   binding,
-  clock = systemClock,
+  clock,
 }: {
   env: Cloudflare.Env;
   challenge: string;
   kind: ChallengeKind;
   binding: string;
-  clock?: Clock;
+  clock: Clock;
 }): Promise<ChallengeRecord | null> {
   const row = await d1SqlDatabaseOf({ directory: directoryOf({ env }) }).first<unknown>({
     sql: 'DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING kind, binding, owner_id, display_name',

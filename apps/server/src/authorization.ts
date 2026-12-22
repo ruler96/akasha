@@ -1,4 +1,4 @@
-import { AgentRole, roleDescription } from '@akasha/core';
+import { AgentRole, roleDescription, type Clock } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -49,6 +49,7 @@ type AuthorizationContext = {
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
   authRequest: AuthRequest;
+  clock: Clock;
 };
 
 function isValidRequest({ request, resource }: { request: AuthRequest; resource: string }): boolean {
@@ -137,7 +138,7 @@ ${hostConfirmation}
   });
 }
 
-async function respondWithOptions({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
+async function respondWithOptions({ request, env, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
@@ -152,12 +153,13 @@ async function respondWithOptions({ request, env, helpers, authRequest }: Author
       ownerId: null,
       displayName: null,
     },
+    clock,
   });
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
 // NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
-async function respondWithSignIn({ request, env, helpers, authRequest }: AuthorizationContext): Promise<Response> {
+async function respondWithSignIn({ request, env, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
   const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
@@ -169,6 +171,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest }: Authori
     challenge,
     kind: ChallengeKind.Authentication,
     binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
+    clock,
   });
   if (record === null) return refusal();
   const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
@@ -225,18 +228,20 @@ export async function handleAuthorization({
   env,
   options,
   resource,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   options: OAuthProviderOptions<Cloudflare.Env>;
   resource: string;
+  clock: Clock;
 }): Promise<Response> {
   const rejection = await admitRequest({ request, env });
   if (rejection !== null) return rejection;
   const helpers = getOAuthApi(options, env);
   try {
     const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));
-    return await respondToRequest({ request, env, helpers, authRequest, resource });
+    return await respondToRequest({ request, env, helpers, authRequest, resource, clock });
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
     if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, HttpStatus.Redirect);

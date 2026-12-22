@@ -22,6 +22,7 @@ const ANIMATED_GIF_SECONDS = 45;
 const ANIMATED_GIF_SIZE = '320x240';
 const ANIMATED_GIF_RATE = 1;
 const COLORS_GIF_SECONDS = 1;
+const AAC_SECONDS = 20;
 
 export type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
@@ -98,6 +99,28 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     program: 'ffmpeg',
     args: ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'libopus', 'PTT-0001.opus'],
   });
+  run({
+    directory,
+    program: 'ffmpeg',
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=440:duration=${AAC_SECONDS}`,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      '-f',
+      'adts',
+      'voice-note.aac',
+    ],
+  });
+  run({ directory, program: 'say', args: ['-v', 'Luciana', '-o', 'fala.aiff', `${MARKER} fala de teste`] });
+  run({ directory, program: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-i', 'fala.aiff', '-c:a', 'aac', '-f', 'adts', 'fala.aac'] });
   run({ directory, program: 'magick', args: ['-size', '200x200', 'xc:white', 'IMG-0004.png'] });
   run({ directory, program: 'sips', args: ['-s', 'format', 'heic', 'IMG-0004.png', '--out', 'IMG-0004.heic'] });
   run({ directory, program: 'zip', args: ['-q', WHATSAPP_TYPES_ZIP_FILE, 'PTT-0001.opus', 'IMG-0004.heic', 'pdf-text.pdf', 'video.mp4'] });
@@ -193,6 +216,8 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
     { sourceType: MediaType.PdfScanned, file: 'pdf-scanned.pdf', mime: 'application/pdf' },
     { sourceType: MediaType.Audio, file: 'audio.wav', mime: 'audio/wav' },
     { sourceType: MediaType.Audio, file: 'audio-grande.wav', mime: 'audio/wav' },
+    { sourceType: MediaType.Audio, file: 'voice-note.aac', mime: 'audio/aac' },
+    { sourceType: MediaType.Audio, file: 'fala.aac', mime: 'audio/aac' },
     { sourceType: MediaType.Note, file: 'texto-grande.txt', mime: 'text/plain', lastPartTerm: LARGE_TEXT_LAST_TERM },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_ZIP_FILE, mime: 'application/zip' },
     { sourceType: MediaType.ZipWhatsapp, file: WHATSAPP_TYPES_ZIP_FILE, mime: 'application/zip' },

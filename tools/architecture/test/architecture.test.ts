@@ -2,7 +2,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkRepository, forbiddenApiViolationsOf, importViolationsOf, Rule, sqlNowViolationsOf, type Violation } from '../src/rules';
+import {
+  checkRepository,
+  forbiddenApiViolationsOf,
+  importViolationsOf,
+  Rule,
+  sqlNowViolationsOf,
+  systemDefaultViolationsOf,
+  type Violation,
+} from '../src/rules';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
@@ -128,6 +136,29 @@ describe('forbidden API rule', () => {
   });
 });
 
+describe('system default rule', () => {
+  it('flags a parameter that defaults to a system implementation outside the composition root', () => {
+    const text = 'export function saveChallenge({ clock = systemClock, random = systemRandom }: { clock?: Clock; random?: Random }) {}';
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text })).toEqual([
+      { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'clock = systemClock' },
+      { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'random = systemRandom' },
+    ]);
+  });
+
+  it('allows the default in the composition roots', () => {
+    const text = 'export function build({ clock = systemClock }: { clock?: Clock }) {}';
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+  });
+
+  it('allows a system implementation assigned to a constant, and the export that defines it', () => {
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text: 'const clock = systemClock;' })).toEqual([]);
+    expect(
+      systemDefaultViolationsOf({ file: 'libs/core/src/clock.ts', text: 'export const systemClock: Clock = { now: () => 1 };' }),
+    ).toEqual([]);
+  });
+});
+
 describe('sql now rule', () => {
   it('flags a SQL clock read in a library or app source file', () => {
     const text = "const sql = \"SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')\";";
@@ -147,6 +178,10 @@ describe('the repository', () => {
 
   it('has no import or forbidden-API violation outside the allow-list', () => {
     expect(keysOf({ violations: violations.unallowed })).toEqual([]);
+  });
+
+  it('has no system default outside the composition root', () => {
+    expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.SystemDefault) })).toEqual([]);
   });
 
   it('has no SQL clock read outside the allow-list', () => {

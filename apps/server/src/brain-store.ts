@@ -192,7 +192,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return { extractor: workersAiExtractor({ ai: this.env.AI }), port: this.preparationPort() };
+    return { extractor: workersAiExtractor({ ai: this.env.AI, pause: systemPause }), port: this.preparationPort() };
   }
 
   async scheduleSourceVectors(): Promise<void> {

@@ -14,6 +14,7 @@ import {
   type MediaTextExtractor,
   type Pause,
   DeadlineExceededError,
+  normalizeChatText,
   withProviderBudget,
 } from '@akasha/core';
 import {
@@ -44,7 +45,6 @@ import {
 } from './constants';
 import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
-import { systemPause } from './pause-adapter';
 
 type WorkersAiTranscript = { text?: string };
 
@@ -92,12 +92,12 @@ function textOutcome({ text }: { text: string }): ExtractedText {
 export function plainTextExtractor(): MediaTextExtractor {
   return {
     async extract({ bytes }: ExtractionInput): Promise<ExtractedText> {
-      return { outcome: ExtractionOutcome.Text, text: new TextDecoder('utf-8').decode(bytes) };
+      return { outcome: ExtractionOutcome.Text, text: normalizeChatText({ text: new TextDecoder('utf-8').decode(bytes) }) };
     },
   };
 }
 
-export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai | undefined; pause?: Pause }): MediaTextExtractor {
+export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: Pause }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   function aiOrThrow(): Ai {
