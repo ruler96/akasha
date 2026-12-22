@@ -1,9 +1,21 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import {
+  NOT_JSON_MESSAGE,
+  PROVIDER_TIMEOUT_MESSAGE,
+  PROVIDER_UNREACHABLE_MESSAGE,
+  TIMEOUT_ERROR_NAME,
+  HTTP_TOO_MANY_REQUESTS,
+  PROVIDER_FAILURE_LIMIT,
+  RETRY_AFTER_HEADER,
+  PROVIDER_OVERSIZED_MESSAGE,
+  PROVIDER_UNAVAILABLE_MESSAGE,
+  jsonOf,
+  providerFetcherOf,
+  withProviderErrors,
+  type Fetcher,
+} from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { HTTP_OK, NOT_JSON_MESSAGE, PROVIDER_TIMEOUT_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE, TIMEOUT_ERROR_NAME } from './auth-constants';
-import { HTTP_TOO_MANY_REQUESTS, PROVIDER_FAILURE_LIMIT, RETRY_AFTER_HEADER } from './constants';
-import { PROVIDER_OVERSIZED_MESSAGE, PROVIDER_UNAVAILABLE_MESSAGE } from './auth-constants';
-import { jsonOf, providerFetcherOf, withProviderErrors } from './provider-fetch';
-import type { Fetcher } from './protocol-client';
+import { HTTP_OK } from './auth-constants';
 
 const TARGET = 'https://akasha.example/mcp';
 const NO_PAUSE = async (): Promise<void> => undefined;
@@ -67,6 +79,7 @@ describe('providerFetcherOf', () => {
       return new Response('ok', { status: HTTP_OK });
     };
     const fetcher = providerFetcherOf({
+      ...NODE_RETRY_ADAPTERS,
       fetcher: inner,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);
@@ -78,7 +91,11 @@ describe('providerFetcherOf', () => {
   });
 
   it('names an unreachable server after the retry wrapper', async () => {
-    const fetcher = providerFetcherOf({ fetcher: rejecting({ error: new TypeError('fetch failed') }), pause: NO_PAUSE });
+    const fetcher = providerFetcherOf({
+      ...NODE_RETRY_ADAPTERS,
+      fetcher: rejecting({ error: new TypeError('fetch failed') }),
+      pause: NO_PAUSE,
+    });
     expect((await failureOf({ fetcher })).message).toBe(PROVIDER_UNREACHABLE_MESSAGE);
   });
 });
@@ -92,7 +109,7 @@ describe('providerFetcherOf circuit', () => {
       if (outcome === 'ok') return new Response('ok', { status: HTTP_OK });
       throw new TypeError('fetch failed');
     };
-    return { fetcher: providerFetcherOf({ fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
+    return { fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
   }
 
   it('stops sending after several failures in a row and names the stop', async () => {

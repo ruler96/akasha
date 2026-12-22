@@ -1,16 +1,15 @@
+import { EnvironmentVariable, type Fetcher, type ExportedRecord } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ExportRecordKind, MediaPreparationStatus, MediaRenderer } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, EnvironmentVariable, ExportFileName, PARTIAL_EXPORT_SUFFIX, PARTIAL_EXPORT_UNREADABLE_MESSAGE } from './constants';
+import { Command, ExportFileName, PARTIAL_EXPORT_SUFFIX, PARTIAL_EXPORT_UNREADABLE_MESSAGE } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
-import type { Fetcher } from './protocol-client';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
-import type { ExportedRecord } from './records';
 import { sessionFromEnvironment } from './session';
 
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };

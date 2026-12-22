@@ -4,11 +4,10 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "pnpm --filter @akasha/cli build && vitest run",
     "generate": "tsx src/generate.ts"
   },
   "dependencies": {
-    "@akasha/cli": "workspace:*",
     "@akasha/core": "workspace:*"
   },
   "devDependencies": {

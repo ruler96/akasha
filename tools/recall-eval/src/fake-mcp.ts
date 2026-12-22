@@ -1,6 +1,6 @@
 import { containsTerm, normalizeText, Tool } from '@akasha/core';
-import { TAG_LINE_END, TOKEN_ROUTE, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from '@akasha/cli/src/auth-constants';
-import type { Fetcher } from '@akasha/cli/src/protocol-client';
+import { TAG_LINE_END, TOKEN_ROUTE, UNTRUSTED_CLOSING_TAG, UNTRUSTED_NOTICE, UNTRUSTED_OPENING_TAG } from '@akasha/client';
+import type { Fetcher } from '@akasha/client';
 
 export const FAKE_ORIGIN = 'https://akasha.example';
 export const FAKE_CLIENT_IDENTIFIER = 'client-1';

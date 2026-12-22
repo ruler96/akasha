@@ -40,6 +40,10 @@ const BATCHED_FIXTURE = 'batched.pdf';
 const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
 const SCANNED_LONG_PAGE_COUNT = 105;
+const VOICE_NOTE_FIXTURE = 'voice-note.aac';
+const SPEECH_AAC_FIXTURE = 'fala.aac';
+const VOICE_NOTE_SPEECH_CHUNK_COUNT = 1;
+const MPEG_AUDIO_MIME = 'audio/mpeg';
 const SCANNED_IN_ZIP_FIXTURE = 'scanned-in-zip.zip';
 const SCANNED_LONG_PDF_FILE = 'scanned-long.pdf';
 const ANIMATED_GIF_FIXTURE = 'animated.gif';
@@ -601,10 +605,10 @@ async function sourceIdOf({ ownerId, sha256 }: { ownerId: string; sha256: string
   return String(row.sourceId);
 }
 
-async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
+async function searchFindsIn({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
   return outcome.sources.some(
-    (source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
+    (source) => sourceIds.includes(source.sourceId) && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
   );
 }
 
@@ -620,7 +624,7 @@ async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; to
     renditions: 0,
     statuses: {},
     preparation: 'none',
-    searchVerified: await searchFinds({ toolbox, sourceId }),
+    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId] }),
     parts: 0,
     partSearchVerified: false,
     lastPartSearchVerified: null,
@@ -674,7 +678,7 @@ async function processFixture({
     size: fixture.size,
     importToDoneSeconds,
     ...outcome,
-    searchVerified: await searchFinds({ toolbox, sourceId }),
+    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId, ...partIds] }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
     lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
@@ -774,6 +778,8 @@ async function main(): Promise<void> {
       Promise.resolve([]),
     );
     console.log(JSON.stringify(reports, null, 2));
+    const unsearchableFiles = reports.filter((report) => !report.searchVerified).map((report) => report.file);
+    if (unsearchableFiles.length > 0) throw new Error(`not found by search: ${unsearchableFiles.join(', ')}`);
     const intake = await intakeContractOf({ toolbox, accessToken });
     console.log(JSON.stringify(intake, null, 2));
     const expectedRefusal = [
@@ -823,6 +829,14 @@ async function main(): Promise<void> {
     const isScannedLongKept =
       scannedLong !== undefined && scannedLong.renditionMimes[PNG_MIME] === SCANNED_LONG_PAGE_COUNT && scannedLong.searchVerified;
     if (scannedLong !== undefined && !isScannedLongKept) throw new Error(`${SCANNED_LONG_FIXTURE} lost its scanned pages`);
+    const voiceNote = reports.find((report) => report.file === VOICE_NOTE_FIXTURE);
+    const isVoiceNoteSpoken =
+      voiceNote !== undefined && voiceNote.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && voiceNote.searchVerified;
+    if (voiceNote !== undefined && !isVoiceNoteSpoken) throw new Error(`${VOICE_NOTE_FIXTURE} did not become searchable speech`);
+    const speechAac = reports.find((report) => report.file === SPEECH_AAC_FIXTURE);
+    const isSpeechAacSpoken =
+      speechAac !== undefined && speechAac.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && speechAac.searchVerified;
+    if (speechAac !== undefined && !isSpeechAacSpoken) throw new Error(`${SPEECH_AAC_FIXTURE} did not become searchable speech`);
     const zipped = reports.find((report) => report.file === SCANNED_IN_ZIP_FIXTURE);
     if (zipped !== undefined) {
       const zipSha = await sha256Of({ path: join(directory, SCANNED_IN_ZIP_FIXTURE) });

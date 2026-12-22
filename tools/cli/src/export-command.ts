@@ -1,10 +1,10 @@
+import { type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { ExportRecordKind } from '@akasha/core';
 import { Command, EXPORT_FETCH_PHASE, EXPORT_USAGE, EXPORT_WRITE_PHASE, USAGE } from './constants';
 import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, receivedOf, tallyAfter, tallyOf } from './export-client';
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
-import type { Fetcher } from './protocol-client';
 import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
 import { buildExportFiles } from './export-files';
 import { downloadExportMedia } from './media-client';

@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:
 import { basename, extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
-  OGG_MIMES,
+  SPEECH_CONVERTED_MIMES,
   MEDIA_IMAGE_MAX_BYTES,
   MEDIA_PDF_TEXT_OVER_CEILING_REASON,
   MEDIA_VISION_TILE_OVERLAP_RATIO,
@@ -105,7 +105,7 @@ const IMAGE_FIT_TOOL = 'image conversion';
 
 function isSpeechSource({ input }: { input: PreparationInput }): boolean {
   if (input.mime.startsWith(VIDEO_MIME_PREFIX)) return true;
-  if (OGG_MIMES.includes(input.mime.toLowerCase())) return true;
+  if (SPEECH_CONVERTED_MIMES.includes(input.mime.toLowerCase())) return true;
   return input.mime.startsWith(AUDIO_MIME_PREFIX) && input.size > MEDIA_AUDIO_MAX_BYTES;
 }
 

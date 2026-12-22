@@ -1,6 +1,7 @@
+import { FILE_MODE } from '@akasha/client';
 import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { FILE_MODE, STATE_INDENT, STATE_SEPARATOR } from './constants';
+import { STATE_INDENT, STATE_SEPARATOR } from './constants';
 import { isMissingFile } from './file-errors';
 import { boxMoveSchema } from './import-floor';
 import { multipartProgressSchema, type MultipartProgress } from './media-client';

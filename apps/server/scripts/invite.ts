@@ -8,7 +8,7 @@ const CONFIGURATION_PATH = 'wrangler.toml';
 const PACKAGE_RUNNER = 'pnpm';
 
 async function main(): Promise<void> {
-  const { label, ownerId, isRemote } = parseInviteArguments({ args: process.argv.slice(2) });
+  const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args: process.argv.slice(2) });
   const origin = publicOriginOf({ configuration: readFileSync(CONFIGURATION_PATH, 'utf8'), isRemote });
   const token = generateInviteToken();
   const statement = inviteStatement({
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
     ownerId,
     createdAt: new Date(systemClock.now()),
   });
-  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote }), { stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote, persistTo }), { stdio: ['ignore', 'ignore', 'inherit'] });
   console.log(inviteLink({ origin, token }));
 }
 

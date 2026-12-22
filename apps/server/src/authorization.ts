@@ -9,7 +9,7 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
+import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
 import { findPasskey, recordPasskeyUse } from './directory';
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
@@ -119,7 +119,7 @@ async function signInPage({
     body: `<h1>Sign in with your passkey</h1>
 <p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
 <dl>
-<dt>App name (self-declared)</dt><dd>${escapeHtml({ text: consent.clientName })}</dd>
+<dt>App name</dt><dd>${escapeHtml({ text: consent.clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
 <dt>Client ID</dt><dd><code>${escapeHtml({ text: consent.clientId })}</code></dd>
 <dt>Resource</dt><dd><code>${escapeHtml({ text: resource })}</code></dd>
 </dl>

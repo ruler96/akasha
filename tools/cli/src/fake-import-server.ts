@@ -1,3 +1,4 @@
+import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import {
   AttachmentOutcome,
@@ -9,7 +10,6 @@ import {
   Tool,
 } from '@akasha/core';
 import { pauseFor } from './node-adapters';
-import type { Fetcher } from './protocol-client';
 
 export type FakeImportCall = { name: string; itemCount: number };
 

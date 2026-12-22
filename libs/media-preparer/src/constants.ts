@@ -15,6 +15,7 @@ export enum MediaMime {
   Text = 'text/plain',
   Zip = 'application/zip',
   Ogg = 'audio/ogg',
+  Aac = 'audio/aac',
   Opus = 'audio/opus',
   Quicktime = 'video/quicktime',
   Mp4Video = 'video/mp4',

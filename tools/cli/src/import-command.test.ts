@@ -1,3 +1,5 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -22,12 +24,9 @@ import {
   type ImportReport,
   importReportLines,
 } from './import-command';
-import { AuthenticationExpiredError } from './protocol-client';
 import { DEFAULT_MEDIA_LIMITS } from './media-client';
 import { FloorPolicy } from './import-floor';
 import type { BoxDefinition } from './import-boxes';
-import { withRateLimitRetry } from './retry-fetcher';
-import type { ExportedRecord } from './records';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SILENT_PROGRESS } from './progress';
 
@@ -260,6 +259,7 @@ describe('akasha import --plan', () => {
     const server = createFakeImportServer({ rateLimitedCalls: 3, retryAfter: '1' });
     const pauses: number[] = [];
     const fetcher = withRateLimitRetry({
+      ...NODE_RETRY_ADAPTERS,
       fetcher: server.fetcher,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);

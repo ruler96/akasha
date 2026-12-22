@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { ExportRecordKind } from '@akasha/core';
-import { exportRecordSchema } from '@akasha/cli/src/records';
+import { exportRecordSchema } from '@akasha/client';
 import type { GoldEntry, Question } from './questions';
 
 export type SourceTexts = { referenceToIds: Map<string, string[]>; idToText: Map<string, string> };

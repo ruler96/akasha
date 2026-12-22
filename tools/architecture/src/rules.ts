@@ -31,7 +31,9 @@ const PRODUCT_LIB_PREFIX = 'libs/';
 const APP_PREFIX = 'apps/';
 const TOOL_PREFIX = 'tools/';
 const WORKSPACE_SCOPE = '@akasha/';
-const CORE_FORBIDDEN_MODULE_PREFIXES = ['node:', 'cloudflare:'];
+const CLIENT_DIRECTORY = 'libs/client';
+const RUNTIME_NEUTRAL_DIRECTORIES = [CORE_DIRECTORY, CLIENT_DIRECTORY];
+const RUNTIME_FORBIDDEN_MODULE_PREFIXES = ['node:', 'cloudflare:'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
   fetch: /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(/,
@@ -110,7 +112,7 @@ export function importViolationsOf({
 }): Violation[] {
   const source = packageDirOf({ file });
   return specifiersOf({ text }).flatMap((specifier) => {
-    if (source === CORE_DIRECTORY && CORE_FORBIDDEN_MODULE_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
+    if (RUNTIME_NEUTRAL_DIRECTORIES.includes(source) && RUNTIME_FORBIDDEN_MODULE_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
       return [{ file, rule: Rule.Import, detail: specifier }];
     }
     const target = targetOf({ file, specifier, packageDirs });
@@ -148,6 +150,7 @@ export function sqlNowViolationsOf({ file, text }: { file: string; text: string 
 
 export const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   core: 'libs/core',
+  client: 'libs/client',
   'jev-client': 'libs/jev-client',
   'media-preparer': 'libs/media-preparer',
   cli: 'tools/cli',

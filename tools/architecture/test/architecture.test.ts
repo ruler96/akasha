@@ -15,7 +15,7 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 31;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 9;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -29,6 +29,16 @@ describe('import direction rule', () => {
 
   it('flags libs/core importing a Node module', () => {
     const violations = importViolationsOf({ file: 'libs/core/src/planted.ts', text: "import { readFileSync } from 'node:fs';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags libs/client importing a Node module', () => {
+    const violations = importViolationsOf({ file: 'libs/client/src/planted.ts', text: "import { readFileSync } from 'node:fs';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags libs/client importing a Cloudflare module', () => {
+    const violations = importViolationsOf({ file: 'libs/client/src/planted.ts', text: "import { env } from 'cloudflare:workers';" });
     expect(violations.length).toBe(1);
   });
 
