@@ -20,7 +20,8 @@ import { parseBatchOutput } from './batch-output';
 import { estimateBatchCost, type ModelEstimate } from './openrouter-cost';
 import { runOpenRouter } from './openrouter';
 import { toInputItem, type InputItem } from './input';
-import { buildSystemInstruction, buildUserMessage } from './prompt';
+import { buildUserMessage } from './classification.prompt';
+import { PERSONA } from './persona';
 import { round } from './round';
 import { scorePredictions, type MicroMetrics, type ScoringSummary } from './scoring';
 
@@ -264,8 +265,7 @@ async function runBatch({
     model,
     key,
     reasoningEffort,
-    systemInstruction: buildSystemInstruction(),
-    userMessage: buildUserMessage({ items }),
+    userMessage: buildUserMessage({ items, people: PERSONA.people }),
     fetcher,
   });
   recordSpend({ budget, costUsd: response.costUsd });

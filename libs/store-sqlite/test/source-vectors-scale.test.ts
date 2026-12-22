@@ -14,10 +14,11 @@ import {
   type SqlDatabase,
   type SqlStatement,
   systemClock,
-} from '../src';
-import { CAREER_BOX, boxIdBySlug, seedBoxes } from './box-fixture';
-import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
+import { CAREER_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
+import { NOW, scopeOf } from './search-fixtures';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const SYNTHETIC_MODEL = 'synthetic-scale';
 const DIMENSIONS = 1024;
@@ -135,7 +136,7 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
     await previous;
     await vectorSourceIds({
       clock: systemClock,
-      database: measured,
+      vectorIndex: sqlVectorIndex({ database: measured }),
       scope: scopeOf({ role: AgentRole.Owner }),
       embedder: syntheticEmbedder(),
       query: `question ${run}`,
