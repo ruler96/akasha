@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EnvVariable, OPENROUTER_CHAT_URL, OPENROUTER_KEY_URL, OpenRouterModel, ReasoningEffort } from './constants';
 import { parseBatchOutput } from './batch-output';
+import { buildSystemInstruction } from './classification.prompt';
 import { fetchAccountUsage, openRouterKeyFromEnv, parseOpenRouterResponse, runOpenRouter } from './openrouter';
 
 const ITEM_OUTPUT = {
@@ -61,7 +62,6 @@ describe('runOpenRouter with a simulated fetch', () => {
     };
     const response = await runOpenRouter({
       model: OpenRouterModel.Haiku,
-      systemInstruction: 'sistema',
       userMessage: 'usuario',
       key: 'sk-or-teste',
       reasoningEffort: null,
@@ -80,7 +80,7 @@ describe('runOpenRouter with a simulated fetch', () => {
     expect(body.usage).toEqual({ include: true });
     expect(body.reasoning).toBeUndefined();
     expect(body.messages).toEqual([
-      { role: 'system', content: 'sistema' },
+      { role: 'system', content: buildSystemInstruction() },
       { role: 'user', content: 'usuario' },
     ]);
     const parsed = parseBatchOutput({ outputText: response.text, expectedIds: ['item-1'] });
@@ -96,7 +96,6 @@ describe('runOpenRouter with a simulated fetch', () => {
     };
     await runOpenRouter({
       model: OpenRouterModel.GptNano,
-      systemInstruction: 's',
       userMessage: 'u',
       key: 'k',
       reasoningEffort: ReasoningEffort.Minimal,
@@ -108,7 +107,7 @@ describe('runOpenRouter with a simulated fetch', () => {
   it('propagates an HTTP error with status and body', async () => {
     const fetcher: typeof fetch = async () => new Response('{"error":"sem credito"}', { status: 402 });
     await expect(
-      runOpenRouter({ model: OpenRouterModel.GptNano, systemInstruction: 's', userMessage: 'u', key: 'k', reasoningEffort: null, fetcher }),
+      runOpenRouter({ model: OpenRouterModel.GptNano, userMessage: 'u', key: 'k', reasoningEffort: null, fetcher }),
     ).rejects.toThrow('402');
   });
 });

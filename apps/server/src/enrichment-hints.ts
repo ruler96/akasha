@@ -1,4 +1,4 @@
-import { roleQueuedSourcesStatement, Tool, type GrantScope, type SqlDatabase } from '@akasha/core';
+import { Tool, type GrantScope, type RoleReadModel } from '@akasha/core';
 import { ENRICHMENT_HINT_MAX_COUNT } from './harness-constants';
 
 // NB ADR 0028: a read names at most ENRICHMENT_HINT_MAX_COUNT queued sources, only those in the connection's scope, so a hint never reveals a box the connection cannot reach.
@@ -7,17 +7,15 @@ function enrichmentHintOf({ itemId }: { itemId: string }): string {
 }
 
 export async function enrichmentHintsOf({
-  database,
+  roleReadModel,
   scope,
   sourceIds,
 }: {
-  database: SqlDatabase;
+  roleReadModel: RoleReadModel;
   scope: GrantScope;
   sourceIds: string[];
 }): Promise<string[]> {
-  const queued = await database.all<{ itemId: string }>(
-    roleQueuedSourcesStatement({ scope, sourceIds: [...new Set(sourceIds)], limit: ENRICHMENT_HINT_MAX_COUNT }),
-  );
+  const queued = await roleReadModel.queuedSources({ scope, sourceIds: [...new Set(sourceIds)], limit: ENRICHMENT_HINT_MAX_COUNT });
   return queued.map(({ itemId }) => enrichmentHintOf({ itemId }));
 }
 
