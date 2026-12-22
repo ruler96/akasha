@@ -83,6 +83,7 @@ import { errorResult, simpleResult } from './envelope';
 import { notImportedLiveSinceOf } from './not-imported';
 import { chooseBox } from './source-intake';
 import { edgeExtractionStatusOf } from './edge-status';
+import { enqueueEdgeBacklogOf } from './edge-backlog';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { instantOf, nowInstant } from './time';
@@ -428,6 +429,21 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const retried = counted.count + requeued.length;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
+    },
+  );
+
+  server.registerTool(
+    Tool.EdgeExtractionBacklog,
+    {
+      description:
+        'Queues the edge extraction of the existing sources that are eligible and not queued yet. It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued) and how many are not eligible (ineligible). Running it again queues nothing new. Owner only.',
+      inputSchema: z.object({}),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async () => {
+      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant() });
+      if (backlog.enqueued > 0) await context.scheduleSourceVectors();
+      return simpleResult({ content: backlog });
     },
   );
 }

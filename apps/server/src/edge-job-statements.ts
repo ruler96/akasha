@@ -99,6 +99,10 @@ export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatem
   };
 }
 
+export function queuedEdgeSourcesStatement({ promptVersion, model }: { promptVersion: string; model: string }): SqlStatement {
+  return { sql: 'SELECT source_id AS sourceId FROM edge_jobs WHERE prompt_version = ? AND model = ?', params: [promptVersion, model] };
+}
+
 export function edgeBacklogSourcesStatement(): SqlStatement {
   return {
     sql: `SELECT s.id AS sourceId, s.content_hash AS contentHash, s.sensitivity AS sensitivity, s.injection_suspected AS injectionSuspected, q.text AS text
