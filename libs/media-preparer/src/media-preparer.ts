@@ -1,4 +1,5 @@
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import {
   MEDIA_AUDIO_MAX_BYTES,
@@ -28,6 +29,9 @@ import {
   KEYFRAME_MAX_COUNT,
   KEYFRAME_MAX_WIDTH,
   KEYFRAME_NAME_DIGITS,
+  GIF_FRAME_COUNT_PROBE_ENTRY,
+  GIF_FRAMES_READ_NOTE_SUFFIX,
+  GIF_MAX_FRAMES,
   KEYFRAME_NAME_PREFIX,
   KEYFRAME_QUALITY,
   LOCAL_PROTOCOL_FLAGS,
@@ -256,6 +260,93 @@ async function keyframes({ run, input }: { run: CommandRunner; input: Preparatio
   const renditions = await outputsOf({ directory: input.directory, prefix: KEYFRAME_NAME_PREFIX, mime: MediaMime.Jpeg });
   if (renditions.length === 0) throw failures[0];
   return renditions;
+}
+
+export function gifFrameIndicesOf({ frameCount, maxFrames }: { frameCount: number; maxFrames: number }): number[] {
+  if (frameCount <= maxFrames) return Array.from({ length: frameCount }, (_, index) => index);
+  return Array.from({ length: maxFrames }, (_, index) => Math.floor((index * frameCount) / maxFrames));
+}
+
+async function gifFrameCountOf({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<number> {
+  const probe = await invoke({
+    run,
+    tool: MediaTool.Ffprobe,
+    label: input.label,
+    args: [
+      ...FFPROBE_FLAGS,
+      '-count_frames',
+      '-select_streams',
+      VIDEO_STREAM_SELECTOR,
+      '-show_entries',
+      GIF_FRAME_COUNT_PROBE_ENTRY,
+      '-of',
+      CSV_VALUE_ONLY,
+      input.inputPath,
+    ],
+  });
+  const frameCount = Number(probe.output.trim());
+  if (!Number.isInteger(frameCount) || frameCount <= 0) {
+    throw new MediaToolFailedError({ tool: MediaTool.Ffprobe, label: input.label, reason: 'no frames' });
+  }
+  return frameCount;
+}
+
+async function gifFrameAt({
+  run,
+  input,
+  index,
+  name,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  index: number;
+  name: string;
+}): Promise<void> {
+  await invoke({
+    run,
+    tool: MediaTool.Ffmpeg,
+    label: input.label,
+    args: [
+      ...FFMPEG_FLAGS,
+      ...LOCAL_PROTOCOL_FLAGS,
+      '-i',
+      input.inputPath,
+      '-vf',
+      `select=eq(n\\,${index}),scale='min(${KEYFRAME_MAX_WIDTH},iw)':-2`,
+      '-frames:v',
+      '1',
+      '-q:v',
+      String(KEYFRAME_QUALITY),
+      join(input.directory, name),
+    ],
+  });
+}
+
+async function withoutRepeatedFrames({ paths }: { paths: string[] }): Promise<PreparedRendition[]> {
+  const digests = await Promise.all(
+    paths.map(async (path) =>
+      createHash('sha256')
+        .update(await readFile(path))
+        .digest('hex'),
+    ),
+  );
+  const repeated = paths.filter((_, index) => digests.indexOf(digests[index] ?? '') !== index);
+  await Promise.all(repeated.map((path) => unlink(path)));
+  return paths.filter((path) => !repeated.includes(path)).map((path) => ({ path, mime: MediaMime.Jpeg }));
+}
+
+async function gifPreparation({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
+  const frameCount = await gifFrameCountOf({ run, input });
+  const indices = gifFrameIndicesOf({ frameCount, maxFrames: GIF_MAX_FRAMES });
+  const names = indices.map((_, position) => `${KEYFRAME_NAME_PREFIX}-${String(position + 1).padStart(KEYFRAME_NAME_DIGITS, '0')}.jpg`);
+  await indices.reduce<Promise<void>>(async (previous, index, position) => {
+    await previous;
+    input.signal?.throwIfAborted();
+    await gifFrameAt({ run, input, index, name: names[position] ?? '' });
+  }, Promise.resolve());
+  const renditions = await withoutRepeatedFrames({ paths: names.map((name) => join(input.directory, name)) });
+  const note = indices.length < frameCount ? `${indices.length} of ${frameCount} ${GIF_FRAMES_READ_NOTE_SUFFIX}` : null;
+  return { renditions, note, pageBatch: null };
 }
 
 async function videoRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedRendition[]> {
@@ -560,6 +651,7 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
+    if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
     if (input.mime === MediaMime.Zip) return archiveRenditions({ input });

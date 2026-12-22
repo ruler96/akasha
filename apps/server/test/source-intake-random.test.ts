@@ -8,6 +8,7 @@ import {
   Sensitivity,
   SpendProvider,
   systemClock,
+  type Random,
   type SqlDatabase,
   Tool,
 } from '@akasha/core';
@@ -24,7 +25,7 @@ const INTAKE_MODEL = 'test-model';
 const INTAKE_TEXT = 'Maria prefers the morning call on Tuesdays';
 const RANDOM_SOURCE_ID = 'random-source-id';
 
-function roleContextOf({ database, random }: { database: SqlDatabase; random: { uuid: () => string } }): RoleContext {
+function roleContextOf({ database, random }: { database: SqlDatabase; random: Random }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
@@ -54,7 +55,7 @@ describe('source intake reads source ids from the injected random source', () =>
     const outcome = await withBrain({
       owner: primaryOwner(),
       work: async (database) => {
-        const context = roleContextOf({ database, random: { uuid: () => RANDOM_SOURCE_ID } });
+        const context = roleContextOf({ database, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
         const choice = await chooseBox({ context, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({

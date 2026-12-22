@@ -34,6 +34,8 @@ import {
   type JevDecision,
   type SourceTextRow,
   type SqlDatabase,
+  systemClock,
+  systemRandom,
 } from '@akasha/core';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
@@ -107,7 +109,7 @@ async function partVerificationOf({ verify, text }: { verify: MediaVerifier; tex
 }
 
 function nextAttemptAtOf(): string {
-  return new Date(Date.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
+  return new Date(systemClock.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
 }
 
 export async function runTextSplitStep({
@@ -179,7 +181,7 @@ export async function runTextSplitStep({
       if (isStoredDuplicate) return { duplicates: previous.duplicates + 1 };
       const { decision } = await partVerificationOf({ verify, text: part });
       const partIndex = progress.partsDone + index + 1;
-      const partId = crypto.randomUUID();
+      const partId = systemRandom.uuid();
       const title = textPartTitleOf({ title: parent.title, index: partIndex, count: partCount });
       const assessment = assessIntake({ text: part, title, domain: original.domain, proposedSensitivity: original.sensitivity });
       const isRaised = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(original.sensitivity);
