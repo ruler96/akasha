@@ -15,6 +15,7 @@ import {
   type SourceVectorCache,
   type SqlDatabase,
 } from '@akasha/core';
+import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -22,6 +23,9 @@ import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
+import { edgeWriterOf } from './edge-entity-writer';
+import { runEdgeSlice } from './edge-extraction-runner';
+import { edgeSourceReaderOf } from './edge-source-reader';
 import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
@@ -39,22 +43,28 @@ export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: stri
 
 const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 
+function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
+  return wakes.reduce<string | null>((earliest, wake) => {
+    if (wake === null) return earliest;
+    if (earliest === null) return wake;
+    return Date.parse(wake) < Date.parse(earliest) ? wake : earliest;
+  }, null);
+}
+
 function nextAlarmWakeOf({
   isBackfillFull,
   retryAtMilliseconds,
-  mediaWake,
+  extractionWake,
   nowIso,
 }: {
   isBackfillFull: boolean;
   retryAtMilliseconds: number | null;
-  mediaWake: string | null;
+  extractionWake: string | null;
   nowIso: string;
 }): string | null {
   if (isBackfillFull) return nowIso;
   const retryWake = retryAtMilliseconds === null ? null : new Date(retryAtMilliseconds).toISOString();
-  if (mediaWake === null) return retryWake;
-  if (retryWake === null) return mediaWake;
-  return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
+  return earliestWakeOf({ wakes: [extractionWake, retryWake] });
 }
 
 export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
@@ -135,6 +145,21 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     });
   }
 
+  async runEdgeExtractionSlice(): Promise<string | null> {
+    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause } = this.dependencies;
+    if (edgeExtractor === null) return null;
+    return runEdgeSlice({
+      database: this.database,
+      extractor: edgeExtractor,
+      sources: edgeSourceReaderOf({ database: this.database }),
+      writer: edgeWriterOf({ database: this.database, embedder: sourceEmbedder, clock, originModel: OPENROUTER_EDGE_MODEL }),
+      spendLedger,
+      clock,
+      random,
+      pause,
+    });
+  }
+
   async scheduleSourceVectors(): Promise<void> {
     await this.ctx.storage.setAlarm(this.dependencies.clock.now());
   }
@@ -169,13 +194,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             random: this.dependencies.random,
             clock: this.dependencies.clock,
           });
+    const edgeWake = await this.runEdgeExtractionSlice();
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
     const wake = nextAlarmWakeOf({
       isBackfillFull:
         outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
-      mediaWake: nextWake,
+      extractionWake: earliestWakeOf({ wakes: [nextWake, edgeWake] }),
       nowIso: instantOf({ clock: this.dependencies.clock }),
     });
     if (wake === null) return;
@@ -217,6 +243,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             vectorCache: this.sourceVectorCache,
             pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
+            isEdgeExtractorConfigured: this.dependencies.edgeExtractor !== null,
+            spendLedger: this.dependencies.spendLedger,
             random: this.dependencies.random,
             clock: this.dependencies.clock,
           },

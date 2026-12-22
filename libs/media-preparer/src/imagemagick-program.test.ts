@@ -29,6 +29,22 @@ describe('the ImageMagick program on this machine', () => {
     expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Magick);
   });
 
+  it('is convert when the magick probe times out, since an unfinished probe does not prove magick is installed', async () => {
+    const run: CommandRunner = async ({ program }) =>
+      program === MediaTool.Magick
+        ? { kind: CommandOutcomeKind.TimedOut }
+        : { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
+    expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Convert);
+  });
+
+  it('is convert when the magick probe exits with a failure status', async () => {
+    const run: CommandRunner = async ({ program }) =>
+      program === MediaTool.Magick
+        ? { kind: CommandOutcomeKind.Completed, status: 1, output: '', errorOutput: '' }
+        : { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' };
+    expect(await imageMagickProgramOf({ run })).toBe(MediaTool.Convert);
+  });
+
   it('is detected once per runner, so a second import with the same runner runs no probe', async () => {
     const calls: string[] = [];
     const run = runnerWithInstalled({ programs: [MediaTool.Convert], calls });

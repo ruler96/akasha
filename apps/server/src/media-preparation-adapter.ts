@@ -33,6 +33,10 @@ const PREPARATION_STATUS_SCHEMA = z.object({
 
 const TILES_SCHEMA = z.object({ renditions: z.array(RENDITION_SCHEMA) });
 
+const UPLOAD_SCHEMA = z.object({ receivedBytes: z.number().int().nonnegative() });
+
+const REFUSAL_SCHEMA = z.object({ reason: z.string() });
+
 const MALFORMED_MESSAGE = 'Media preparation container answered a malformed body';
 
 async function parsedOf<Schema extends z.ZodType>({ response, schema }: { response: Response; schema: Schema }): Promise<z.infer<Schema>> {
@@ -76,7 +80,7 @@ export function containerPreparationPort({
       const query = new URLSearchParams({ offset: String(offset), mime });
       const response = await send({ instance, path: `${MEDIA_PREPARATION_INPUT_PATH}?${query}`, method: HttpMethod.Put, body: bytes });
       if (response.status !== HttpStatus.Ok && response.status !== HttpStatus.Conflict) throw failureOf({ response });
-      return (await response.json()) as { receivedBytes: number };
+      return parsedOf({ response, schema: UPLOAD_SCHEMA });
     },
     async start({ instance, mime, size, extractText, fromPage }) {
       const response = await send({
@@ -104,7 +108,7 @@ export function containerPreparationPort({
         headers: { [HttpHeader.ContentType]: ContentType.Json },
       });
       if (response.status === HttpStatus.UnprocessableEntity) {
-        const { reason } = (await response.json()) as { reason: string };
+        const { reason } = await parsedOf({ response, schema: REFUSAL_SCHEMA });
         throw new Error(reason);
       }
       if (!response.ok) throw failureOf({ response });

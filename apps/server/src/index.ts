@@ -8,6 +8,7 @@ import {
   type SpendCap,
 } from '@akasha/core';
 import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
+import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -71,6 +72,8 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
+    edgeExtractor: env.OPENROUTER_API_KEY === undefined ? null : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY }),
+    spendLedger: ledger,
   };
 }
 

@@ -45,6 +45,7 @@ const OWNER_ONLY_TOOLS = [
   Tool.RenameBox,
   Tool.SetBoxRestriction,
   Tool.ArchiveBox,
+  Tool.EdgeExtractionBacklog,
   Tool.ReviewRelationship,
   Tool.LinkIdentity,
 ];

@@ -6,6 +6,7 @@ import {
   AuditedTable,
   DATABASE_FALSE,
   intakeStatements,
+  isEligibleForEdges,
   restrictedBoxFloorDivergence,
   linkMediaStatements,
   registeredMediaRowsStatement,
@@ -24,7 +25,9 @@ import {
   type Sensitivity,
   type Tool,
 } from '@akasha/core';
+import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
+import { enqueueEdgeJobStatement } from './edge-job-statements';
 import type { RoleContext } from './context';
 import { classificationStatements, type ClassificationOutcome, type ReviewedClassification } from './intake';
 import { instantOf } from './time';
@@ -168,6 +171,17 @@ export async function ingestSource({
       originalDate: provenance === null ? null : provenance.originalDate,
       externalReference: provenance === null ? null : provenance.externalReference,
     }),
+    ...(isEligibleForEdges({ text, sensitivity, injectionSuspected })
+      ? [
+          enqueueEdgeJobStatement({
+            sourceId,
+            contentSha256: contentHash,
+            promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
+            model: OPENROUTER_EDGE_MODEL,
+            at,
+          }),
+        ]
+      : []),
     ...(shouldVerify ? [sourceVerificationRequestedStatement({ sourceId, at })] : []),
     ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId, at })]),
     ...classified.statements,

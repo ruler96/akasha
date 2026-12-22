@@ -27,6 +27,23 @@ describe('the media preparation container port', () => {
     );
   });
 
+  it('reports an upload answer without a byte count as transient', async () => {
+    const port = portWith({ respond: () => Response.json({ receivedBytes: 'some' }) });
+    await expect(port.upload({ instance: INSTANCE, offset: 0, mime: RENDITION.mime, bytes: new ArrayBuffer(1) })).rejects.toThrow(
+      TransientPreparationError,
+    );
+  });
+
+  it('reports a tile refusal whose body is not JSON as transient', async () => {
+    const port = portWith({ respond: () => new Response('refused', { status: 422 }) });
+    await expect(port.tile({ instance: INSTANCE, mime: 'image/png', size: 1, bandCount: 3 })).rejects.toThrow(TransientPreparationError);
+  });
+
+  it('reports a tile refusal with its reason as an error carrying the reason', async () => {
+    const port = portWith({ respond: () => Response.json({ reason: 'too many pages' }, { status: 422 }) });
+    await expect(port.tile({ instance: INSTANCE, mime: 'image/png', size: 1, bandCount: 3 })).rejects.toThrow('too many pages');
+  });
+
   it('reports a tile answer without renditions as transient', async () => {
     const port = portWith({ respond: () => Response.json({ renditions: 'none' }) });
     await expect(port.tile({ instance: INSTANCE, mime: 'image/png', size: 1, bandCount: 3 })).rejects.toThrow(TransientPreparationError);

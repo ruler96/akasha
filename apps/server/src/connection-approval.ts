@@ -16,7 +16,7 @@ import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import { directoryOf } from './config';
+import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
 
 enum ApprovalStep {
@@ -105,7 +105,7 @@ async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<
 }
 
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
-  const options = await createAuthenticationOptions({ env });
+  const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
     env,
     challenge: options.challenge,
@@ -159,7 +159,12 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
   const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const counter = await verifyAuthentication({ env, response: body.response, expectedChallenge: challenge, passkey });
+  const counter = await verifyAuthentication({
+    publicOrigin: publicOriginOf({ env }),
+    response: body.response,
+    expectedChallenge: challenge,
+    passkey,
+  });
   if (counter === null) return invalidApprovalJson();
   const signedInAt = await recordPasskeyUse({
     directory: directoryOf({ env }),
@@ -182,7 +187,8 @@ async function respondToStep({ context, step }: { context: ApprovalContext; step
   if (step === undefined || request.method !== HttpMethod.Post) {
     return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   }
-  if (!isSameOrigin({ request, env: context.env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
+  if (!isSameOrigin({ request, publicOrigin: publicOriginOf({ env: context.env }) }))
+    return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
   if (step === ApprovalStep.Options) return respondWithOptions(context);
   return respondWithVerification(context);
 }
