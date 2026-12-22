@@ -92,7 +92,7 @@ describe('source intake reads source ids from the injected random source', () =>
       owner: primaryOwner(),
       work: async (database, _storage, boxRepository) => {
         const context = roleContextOf({ database, boxRepository, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
-        const choice = await chooseBox({ context, slug: WORK_BOX });
+        const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({
           context,

@@ -103,7 +103,14 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
         const isPending = (await totalOf({ statement: pendingSupersessionStatement() })) > 0;
         if (isLastBatch && isPending) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
         if (isLastBatch) await database.transaction(closeRestoreStatements());
-        await recordRead({ context, tool: Tool.RestoreRecords, count: parsed.data.length });
+        await recordRead({
+          auditLog: context.auditLog,
+          scope: context.scope,
+          clientId: context.clientId,
+          clock: context.clock,
+          tool: Tool.RestoreRecords,
+          count: parsed.data.length,
+        });
         return simpleResult({ content: { restored: parsed.data.length, finished: isLastBatch } });
       } catch {
         console.error(RESTORE_FAILED_LOG);

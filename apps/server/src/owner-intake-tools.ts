@@ -36,7 +36,14 @@ export function registerOwnerIntakeTools({ server, context }: { server: McpServe
     },
     async ({ limit }) => {
       const report = await context.intakeDuplicates.report({ scope: context.scope, limit });
-      await recordRead({ context, tool: Tool.IntakeDuplicates, count: returnedRowsOf({ report }) });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.IntakeDuplicates,
+        count: returnedRowsOf({ report }),
+      });
       return simpleResult({ content: report });
     },
   );

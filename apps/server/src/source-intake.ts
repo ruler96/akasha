@@ -18,7 +18,9 @@ import {
   supersedeSourceStatements,
   verifierDivergences,
   type BoxRecord,
+  type BoxRepository,
   type Domain,
+  type GrantScope,
   type LinkableMedia,
   type MediaType,
   type Sensitivity,
@@ -53,8 +55,16 @@ export function contentHashOf({ text }: { text: string }): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-export async function chooseBox({ context, slug }: { context: RoleContext; slug: string }): Promise<BoxChoice> {
-  const box = await findVisibleBox({ context, slug });
+export async function chooseBox({
+  boxRepository,
+  scope,
+  slug,
+}: {
+  boxRepository: BoxRepository;
+  scope: GrantScope;
+  slug: string;
+}): Promise<BoxChoice> {
+  const box = await findVisibleBox({ boxRepository, scope, slug });
   if (box === null) return { box: null, message: BOX_NOT_FOUND_MESSAGE };
   if (box.archivedAt !== null) return { box: null, message: ARCHIVED_BOX_MESSAGE };
   return { box, message: null };

@@ -75,7 +75,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
-    const { box, message } = await chooseBox({ context, slug: item.box });
+    const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box });
     if (box === null) return failed({ reason: message });
     const { externalReference } = item;
     const existing = await database.first<CurrentSource>(currentSourceByReferenceStatement({ boxId: box.id, externalReference }));

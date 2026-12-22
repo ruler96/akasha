@@ -1,14 +1,15 @@
-import type { BoxRecord } from '@akasha/core';
-import type { RoleContext } from './context';
+import type { BoxRecord, BoxRepository, GrantScope } from '@akasha/core';
 
 export const BOX_NOT_FOUND_MESSAGE = 'Box not found';
 
 export function findVisibleBox({
-  context,
+  boxRepository,
+  scope,
   slug,
 }: {
-  context: Pick<RoleContext, 'boxRepository' | 'scope'>;
+  boxRepository: BoxRepository;
+  scope: GrantScope;
   slug: string;
 }): Promise<BoxRecord | null> {
-  return context.boxRepository.visibleBoxBySlug({ scope: context.scope, slug });
+  return boxRepository.visibleBoxBySlug({ scope, slug });
 }

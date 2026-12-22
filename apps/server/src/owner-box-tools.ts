@@ -37,7 +37,8 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, name, description, domain, sensitivity, restricted }) => {
-      if ((await findVisibleBox({ context, slug })) !== null) return errorResult({ message: BOX_EXISTS_MESSAGE });
+      if ((await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug })) !== null)
+        return errorResult({ message: BOX_EXISTS_MESSAGE });
       const at = nowInstant();
       await boxRepository.createBox({
         slug,
@@ -48,7 +49,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
         restricted,
         at,
       });
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) throw new Error(`Box was not stored: ${slug}`);
       await database.run(
         auditStatement({
@@ -75,7 +76,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, name }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       await boxRepository.renameBox({
         boxId: box.id,
@@ -105,7 +106,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, restricted }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       await boxRepository.setBoxRestriction({
         boxId: box.id,
@@ -134,7 +135,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ slug }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       const at = nowInstant();
       await boxRepository.archiveBox({

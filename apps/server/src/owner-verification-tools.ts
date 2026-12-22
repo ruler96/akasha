@@ -99,7 +99,10 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
   }
 
   async function verifyPage({ maxSources, boxSlug, sourceIds, cursor, dryRun, includeUnrecorded }: VerifyInput) {
-    if (boxSlug !== undefined && (await findVisibleBox({ context, slug: boxSlug })) === null) {
+    if (
+      boxSlug !== undefined &&
+      (await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug: boxSlug })) === null
+    ) {
       return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
     }
     const retryAfterSeconds =
