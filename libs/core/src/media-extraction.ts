@@ -66,6 +66,7 @@ export function nextUtcMidnightOf({ at }: { at: Date }): Date {
 }
 
 export const PDF_MIME = 'application/pdf';
+export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 export const CSV_MIME = 'text/csv';
 export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
@@ -80,6 +81,7 @@ const DOCUMENT_MIMES: string[] = [
   CSV_MIME,
   EMAIL_MIME,
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  PPTX_MIME,
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
   'application/vnd.oasis.opendocument.spreadsheet',
