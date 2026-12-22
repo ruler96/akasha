@@ -68,7 +68,7 @@ import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
 
-export type MediaRange = { offset: number; length: number };
+type MediaRange = { offset: number; length: number };
 
 export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange | null }) => Promise<ArrayBuffer | null>;
 

@@ -1,7 +1,7 @@
 import { type Fetcher } from '@akasha/client';
 import { MoveOutcome } from '@akasha/core';
 
-export type FakeMoveRequest = { toBox: string; sourceIds: string[]; externalReferences: string[] };
+type FakeMoveRequest = { toBox: string; sourceIds: string[]; externalReferences: string[] };
 
 export type FakeMoveServer = { fetcher: Fetcher; requests: FakeMoveRequest[] };
 

@@ -34,25 +34,18 @@ export enum RestrictionGroup {
   Unrestricted = 'unrestricted',
 }
 
-export enum ServerStrategy {
-  AllTerms = 'all_terms',
-  AnyTermPrefix = 'any_term_prefix',
-}
-
 export const RECALL_CUTOFFS = [1, 5, 10, 20];
 export const SEARCH_LIMIT = 100;
 export const SHOWN_RANK_CUTOFF = 10;
 export const PASSING_SCORE = 2;
 export const FUSION_CONSTANT = 60;
 export const ANSWERED_ARM = 'akasha';
-export const UNKNOWN_LABEL = 'unknown';
 export const MILLISECONDS_PER_SECOND = 1000;
 export const PERCENT_MULTIPLIER = 100;
 export const SERVER_ERROR_STATUS = 502;
 export const BAD_REQUEST_STATUS = 400;
 export const OK_STATUS = 200;
 export const LOOPBACK_ADDRESS = '127.0.0.1';
-export const LOOPBACK_CLIENT_HEADER = 'cf-connecting-ip';
 export const JSON_CONTENT_TYPE = 'application/json';
 export const COMPACT_HEADER_SEPARATOR = ' · ';
 export const COMPACT_FOOTER_PREFIX = '-- ';

@@ -40,7 +40,7 @@ export function capturesOf({ pattern, text }: { pattern: RegExp; text: string })
   return [...text.matchAll(pattern)].flatMap(([, capture]) => (capture === undefined ? [] : [capture]));
 }
 
-export function outsideCodeFencesOf({ text }: { text: string }): string {
+function outsideCodeFencesOf({ text }: { text: string }): string {
   return text
     .split(MARKDOWN_FENCE)
     .filter((_part, index) => index % 2 === 0)

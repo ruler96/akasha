@@ -54,7 +54,7 @@ export function oauthHelpers(): OAuthHelpers {
   return getOAuthApi(createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS }), env);
 }
 
-export function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
+function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
   return JSON.stringify({
     client_name: 'Test client',
     redirect_uris: [CALLBACK_ADDRESS],

@@ -16,7 +16,7 @@ import { launchAgentPlistOf } from './watch-launchd';
 
 const PLIST_EXTENSION = '.plist';
 
-export enum LaunchctlVerb {
+enum LaunchctlVerb {
   Bootout = 'bootout',
   Bootstrap = 'bootstrap',
 }

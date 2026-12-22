@@ -16,6 +16,7 @@
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @akasha/e2e e2e",
     "test:hooks": "bash .agents/hooks/hooks.test.sh",
+    "dead-code": "knip",
     "typecheck": "pnpm -r typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -24,9 +25,9 @@
   },
   "devDependencies": {
     "@types/node": "24.19.2",
-    "tsx": "4.23.15",
-    "typescript": "7.0.2",
-    "prettier": "3.9.10"
+    "knip": "^6.57.0",
+    "prettier": "3.9.10",
+    "typescript": "7.0.2"
   },
   "license": "AGPL-3.0-only"
 }

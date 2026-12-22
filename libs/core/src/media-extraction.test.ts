@@ -8,7 +8,6 @@ import {
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
   MEDIA_MAX_BYTES,
-  MEDIA_TEXT_CEILING_BYTES,
 } from './constants';
 import {
   backoffMillisecondsOf,
@@ -187,7 +186,7 @@ describe('tooLargeReasonOf', () => {
   });
 
   it('answers null when the media is within its limit', () => {
-    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES })).toBeNull();
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_MAX_BYTES })).toBeNull();
   });
 
   it('answers null for a PDF within the ceiling, because the container reads it and its status is not size-bound', () => {

@@ -14,12 +14,12 @@ stub_path="$repository/node_modules/.bin:$stub_bin:$linked_bin:/usr/bin:/bin"
 
 DEFAULT_NODE_VERSION=v24.7.0
 OTHER_NODE_VERSION=v25.0.0
-ALL_GATES="doctor format secrets docs typecheck audit hooks unit architecture"
-DOCS_GATES="doctor format secrets docs audit architecture"
+ALL_GATES="doctor format secrets docs typecheck audit hooks unit architecture dead_code"
+DOCS_GATES="doctor format secrets docs audit architecture dead_code"
 CORE_PACKAGES="@akasha/benchmark @akasha/core @akasha/server"
 SERVER_PACKAGES="@akasha/server"
-PRODUCT_GATES="doctor format secrets docs typecheck audit unit architecture"
-TOOLING_GATES="doctor format secrets docs audit hooks architecture"
+PRODUCT_GATES="doctor format secrets docs typecheck audit unit architecture dead_code"
+TOOLING_GATES="doctor format secrets docs audit hooks architecture dead_code"
 
 expect_match() {
   local name=$1 output=$2 pattern=$3
@@ -97,7 +97,8 @@ new_repository() {
   write_package tools/benchmark @akasha/benchmark '{"@akasha/core":"workspace:*"}'
   printf '#!/usr/bin/env bash\n[[ "${1:-}" == --fix ]] && { echo "install $2"; exit 0; }\necho doctor >> "$STUB_LOG"\n' > "$repository/.agents/hooks/doctor.sh"
   printf '#!/usr/bin/env bash\necho "probe $*" >> "$STUB_LOG"\n' > "$repository/.github/scripts/secret-rules-probe.sh"
-  chmod +x "$repository/.agents/hooks/doctor.sh" "$repository/.github/scripts/secret-rules-probe.sh" "$repository/scripts/verify.sh"
+  printf '#!/usr/bin/env bash\necho "dead-code-fixture" >> "$STUB_LOG"\n' > "$repository/scripts/dead-code.test.sh"
+  chmod +x "$repository/.agents/hooks/doctor.sh" "$repository/.github/scripts/secret-rules-probe.sh" "$repository/scripts/dead-code.test.sh" "$repository/scripts/verify.sh"
   local tracked
   for tracked in README.md LICENSE AGENTS.md pnpm-lock.yaml docs/architecture.md .agents/skills/x/SKILL.md .github/workflows/verify.yml apps/server/README.md apps/server/vitest.config.ts apps/server/src/a.ts tools/benchmark/src/x.ts libs/core/src/x.ts; do
     change "$tracked"
@@ -135,7 +136,7 @@ classify docs/architecture.md
 expect_line "a docs page" "$output" class docs
 
 classify .env.example
-expect_line "the environment template" "$output" gates "doctor format secrets docs audit unit architecture"
+expect_line "the environment template" "$output" gates "doctor format secrets docs audit unit architecture dead_code"
 expect_line "the environment template" "$output" packages "$SERVER_PACKAGES"
 
 classify docs/adr/0001-x.md
@@ -230,7 +231,7 @@ new_repository
 commit_change README.md
 run_verify
 expect_equal "a README change runs green" "$status" 0
-expect_match "a README change reports the gates" "$output" "verify: 6 gates green at $(in_repository rev-parse --short HEAD) \(docs\)"
+expect_match "a README change reports the gates" "$output" "verify: 7 gates green at $(in_repository rev-parse --short HEAD) \(docs\)"
 expect_no_match "a README change skips the heavy gates" "$(calls)" 'typecheck|-r test'
 
 new_repository

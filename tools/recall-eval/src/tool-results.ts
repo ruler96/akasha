@@ -13,7 +13,7 @@ const SINGLE_WORD = /^\S+$/;
 
 export type SourcePage = z.infer<typeof sourcePageSchema>;
 
-export function contentOf({ text }: { text: string }): string {
+function contentOf({ text }: { text: string }): string {
   return text.includes(UNTRUSTED_OPENING_TAG) ? untrustedContentOf({ text }) : text;
 }
 

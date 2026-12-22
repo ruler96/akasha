@@ -10,7 +10,7 @@ import {
 } from './constants';
 import { MediaToolFailedError } from './media-tool';
 
-export enum MediaFamily {
+enum MediaFamily {
   Png = 'png',
   Gif = 'gif',
   Jpeg = 'jpeg',
@@ -108,7 +108,7 @@ function isTransportStream({ header }: { header: Buffer }): boolean {
   return packetStarts.every((start) => header.length > start && header.readUInt8(start) === TRANSPORT_SYNC_BYTE);
 }
 
-export function familyOf({ header }: { header: Buffer }): MediaFamily {
+function familyOf({ header }: { header: Buffer }): MediaFamily {
   if (startsWithBytes({ header, magic: PNG_MAGIC })) return MediaFamily.Png;
   if (startsWithBytes({ header, magic: GIF87_MAGIC }) || startsWithBytes({ header, magic: GIF89_MAGIC })) return MediaFamily.Gif;
   if (startsWithBytes({ header, magic: JPEG_MAGIC })) return MediaFamily.Jpeg;

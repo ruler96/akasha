@@ -1,6 +1,6 @@
 import type { RetryAdapters } from '@akasha/client';
 
-export function defaultPause({ milliseconds }: { milliseconds: number }): Promise<void> {
+function defaultPause({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 

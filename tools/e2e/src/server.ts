@@ -36,7 +36,7 @@ export function wranglerEnvironment({ directory }: { directory: string }): NodeJ
   return { ...process.env, ...SERVER_ENVIRONMENT, WRANGLER_LOG_PATH: join(directory, LOG_DIRECTORY) };
 }
 
-export function runWrangler({ args, directory }: { args: string[]; directory: string }): void {
+function runWrangler({ args, directory }: { args: string[]; directory: string }): void {
   execFileSync(PACKAGE_RUNNER, ['exec', 'wrangler', ...args, '--persist-to', directory], {
     cwd: SERVER_DIRECTORY,
     env: wranglerEnvironment({ directory }),

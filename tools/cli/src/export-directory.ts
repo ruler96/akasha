@@ -7,7 +7,7 @@ import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 import type { ExportFile } from './export-files';
 import { isMissingFile } from './file-errors';
 
-export type ManifestFile = { path: string; sha256: string; bytes: number };
+type ManifestFile = { path: string; sha256: string; bytes: number };
 export type Manifest = { counts: Record<ExportRecordKind, number>; files: ManifestFile[] };
 
 const MANIFEST_INDENT = 2;
@@ -26,7 +26,7 @@ export async function assertWritable({ directory, force }: { directory: string; 
   if (isBlocked) throw new Error(`${directory} is not empty; pass --force to replace it`);
 }
 
-export function manifestOf({ files, counts }: { files: ExportFile[]; counts: Record<ExportRecordKind, number> }): Manifest {
+function manifestOf({ files, counts }: { files: ExportFile[]; counts: Record<ExportRecordKind, number> }): Manifest {
   return {
     counts,
     files: files.map((file) => ({

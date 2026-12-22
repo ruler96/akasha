@@ -7,9 +7,9 @@ import { requestSignal } from '@akasha/client';
 import { JSON_CONTENT_TYPE } from './constants';
 import type { TokenSource } from './token-source';
 
-export type ToolCall = { tool: string; args: Record<string, unknown> };
+type ToolCall = { tool: string; args: Record<string, unknown> };
 
-export type ToolReply = { body: unknown; text: string | null; isError: boolean };
+type ToolReply = { body: unknown; text: string | null; isError: boolean };
 
 export type Gateway = { callTool: (call: ToolCall) => Promise<ToolReply>; listTools: () => Promise<unknown> };
 
@@ -17,7 +17,7 @@ const replySchema = z.object({
   result: z.object({ isError: z.boolean().optional(), content: z.array(z.object({ text: z.string() })) }),
 });
 
-export function replyOf({ body }: { body: unknown }): ToolReply {
+function replyOf({ body }: { body: unknown }): ToolReply {
   const parsed = replySchema.safeParse(body);
   if (!parsed.success) return { body, text: null, isError: true };
   const [first] = parsed.data.result.content;

@@ -36,7 +36,7 @@ export enum MediaLocationKind {
   Memory = 'memory',
 }
 
-export type MediaLocation = { kind: MediaLocationKind.File; path: string } | { kind: MediaLocationKind.Memory; bytes: Buffer<ArrayBuffer> };
+type MediaLocation = { kind: MediaLocationKind.File; path: string } | { kind: MediaLocationKind.Memory; bytes: Buffer<ArrayBuffer> };
 
 export type MediaFile = { sha256: string; mime: string; size: number; location: MediaLocation };
 
@@ -95,7 +95,7 @@ export function describeMemoryFile({ bytes, mime }: { bytes: Buffer<ArrayBuffer>
   return { sha256, mime, size: bytes.length, location: { kind: MediaLocationKind.Memory, bytes } };
 }
 
-export async function readRange({ file, start, length }: { file: MediaFile; start: number; length: number }): Promise<Buffer<ArrayBuffer>> {
+async function readRange({ file, start, length }: { file: MediaFile; start: number; length: number }): Promise<Buffer<ArrayBuffer>> {
   const { location } = file;
   if (location.kind === MediaLocationKind.Memory) return location.bytes.subarray(start, start + length);
   const handle = await open(location.path, 'r');

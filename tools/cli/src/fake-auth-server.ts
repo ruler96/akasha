@@ -10,7 +10,7 @@ const STATUS_UNAUTHORIZED = 401;
 const STATUS_BAD_REQUEST = 400;
 const REVOKED_ACCESS_TOKEN = 'revoked';
 
-export type FakeAuthRequest = { path: string; authorization: string | null; form: Record<string, string> };
+type FakeAuthRequest = { path: string; authorization: string | null; form: Record<string, string> };
 
 export type FakeAuthServer = {
   fetcher: Fetcher;

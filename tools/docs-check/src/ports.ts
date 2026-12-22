@@ -7,7 +7,7 @@ const PORT_SECTION_HEADING = '## Ports';
 const SECTION_PREFIX = '## ';
 const PORT_ROW_PATTERN = /^\| `(\w+)` \| `(\w+)` \| `([^`]+)` \|$/;
 
-export function systemNameOf({ name }: { name: string }): string {
+function systemNameOf({ name }: { name: string }): string {
   return `system${name}`;
 }
 

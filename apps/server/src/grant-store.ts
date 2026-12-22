@@ -17,7 +17,7 @@ export class GrantStoreError extends Error {
   }
 }
 
-export type GrantTokenIds = { refreshTokenId?: string; previousRefreshTokenId?: string };
+type GrantTokenIds = { refreshTokenId?: string; previousRefreshTokenId?: string };
 
 export type GrantStore = {
   refreshTokenIdsOf: (input: { ownerId: string; grantId: string }) => Promise<GrantTokenIds | null>;

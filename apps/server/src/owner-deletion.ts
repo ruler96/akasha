@@ -31,7 +31,7 @@ export type OwnerDeletionCounts = OwnerDirectoryCounts & {
 
 export type OwnerDeletionResult = { refusal: OwnerDeletionRefusal; counts: null } | { refusal: null; counts: OwnerDeletionCounts };
 
-export function refusalOf({ owner, confirmation }: { owner: OwnerRecord | null; confirmation: string }): OwnerDeletionRefusal | null {
+function refusalOf({ owner, confirmation }: { owner: OwnerRecord | null; confirmation: string }): OwnerDeletionRefusal | null {
   if (owner === null) return OwnerDeletionRefusal.NotFound;
   if (owner.suspendedAt === null) return OwnerDeletionRefusal.NotSuspended;
   if (owner.displayName !== confirmation) return OwnerDeletionRefusal.ConfirmationMismatch;

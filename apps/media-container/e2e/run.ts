@@ -1,5 +1,6 @@
 import { systemClock } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
+import { PreparationStatus } from '../src/constants';
 import { httpFetch, pauseFor, processEnvironment } from './node-adapters';
 import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
@@ -18,7 +19,6 @@ import {
   PART_BYTES,
   Platform,
   POLL_INTERVAL_MILLISECONDS,
-  PreparationStatus,
   RenditionMime,
   STATUS_TIMEOUT_MILLISECONDS,
   STRESS_CONTAINER_COUNT,

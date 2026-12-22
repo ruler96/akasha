@@ -7,7 +7,7 @@ const STATUS_OK = 200;
 const FAKE_INPUT_TOKENS = 100;
 const SCRIPTED_RETRY_AFTER_SECONDS = '0';
 
-export type JevStubRequest = { authorization: string | undefined; body: string };
+type JevStubRequest = { authorization: string | undefined; body: string };
 
 export type JevStub = {
   url: string;

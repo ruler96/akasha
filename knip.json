@@ -1,0 +1,25 @@
+{
+  "ignore": [".agents/**", "apps/chrome-extension/**", "scripts/fixtures/**"],
+  "ignoreBinaries": ["say", "ffmpeg", "wrangler", "akasha"],
+  "ignoreIssues": {
+    "tools/architecture/src/rules.ts": ["exports", "types"]
+  },
+  "workspaces": {
+    "apps/server": {
+      "entry": ["e2e/worker.ts", "e2e/pdf-fixtures.ts", "e2e/totality-fixtures.ts", "test/worker-entry.ts", "live/*.test.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "e2e/**/*.ts", "live/**/*.ts", "scripts/**/*.ts"]
+    },
+    "apps/media-container": {
+      "entry": ["e2e/tool-limits-probe.ts"],
+      "project": ["e2e/**/*.ts"]
+    },
+    "libs/client": {
+      "entry": ["test/worker-entry.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "tools/cli": {
+      "entry": ["docker/scenarios.ts", "docker/fake-akasha-server.ts", "docker/tcp-forwarder.ts"],
+      "project": ["src/**/*.ts", "docker/**/*.ts"]
+    }
+  }
+}

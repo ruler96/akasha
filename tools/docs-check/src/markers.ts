@@ -8,11 +8,11 @@ export function generatedBlockOpening({ block }: { block: GeneratedBlock }): str
   return `<!-- generated:${block} -->`;
 }
 
-export function generatedBlockClosing({ block }: { block: GeneratedBlock }): string {
+function generatedBlockClosing({ block }: { block: GeneratedBlock }): string {
   return `<!-- /generated:${block} -->`;
 }
 
-export function blockOf({ name }: { name: string }): GeneratedBlock {
+function blockOf({ name }: { name: string }): GeneratedBlock {
   const block = Object.values(GeneratedBlock).find((candidate) => candidate === name);
   if (block === undefined) throw new Error(`Unknown generated block: ${name}`);
   return block;

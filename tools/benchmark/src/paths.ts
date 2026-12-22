@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 
 export const FIXTURES_PATH = fileURLToPath(new URL('../fixtures', import.meta.url));
-export const RESULTS_PATH = fileURLToPath(new URL('../results', import.meta.url));
+const RESULTS_PATH = fileURLToPath(new URL('../results', import.meta.url));
 export const ENV_PATH = fileURLToPath(new URL('../../../.env', import.meta.url));
 export const GOLD_PATH = `${FIXTURES_PATH}/gold.json`;
 export const QUESTIONS_PATH = `${FIXTURES_PATH}/questions.json`;
