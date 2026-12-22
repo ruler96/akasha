@@ -166,7 +166,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
-      database: this.database,
+      embeddings: this.dependencies.embeddingBackfill,
       embedder: this.dependencies.sourceEmbedder,
       clock: this.dependencies.clock,
       pause: this.dependencies.pause,
@@ -179,7 +179,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
     if (outcome === null) return this.dependencies.clock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
-    return nextSourceRetryAt({ database: this.database });
+    return nextSourceRetryAt({ embeddings: this.dependencies.embeddingBackfill });
   }
 
   async alarm(): Promise<void> {
@@ -245,6 +245,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             auditLog: this.dependencies.auditLog,
             unitOfWork: this.dependencies.unitOfWork,
             roleReadModel: this.dependencies.roleReadModel,
+            graphReadModel: this.dependencies.graphReadModel,
+            lexicalIndex: this.dependencies.lexicalIndex,
+            vectorIndex: this.dependencies.vectorIndex,
+            embeddingBackfill: this.dependencies.embeddingBackfill,
+            stopwatch: this.dependencies.stopwatch,
             vectorCache: this.sourceVectorCache,
             pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

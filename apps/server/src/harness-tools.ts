@@ -42,8 +42,8 @@ function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
 }
 
-async function vectorBackfillOf({ context, database }: { context: RoleContext; database: SqlDatabase }) {
-  const pendingSources = await unembeddedSourceCount({ database });
+async function vectorBackfillOf({ context }: { context: RoleContext }) {
+  const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
   const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
   const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
@@ -167,7 +167,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const selection = await connection.selection();
       const boxes = await harnessReadModel.boxCounts({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
-      const vectorBackfill = await vectorBackfillOf({ context, database });
+      const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
       return resultWithSource({
         tool: Tool.Status,

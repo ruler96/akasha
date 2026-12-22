@@ -2,6 +2,11 @@ import type {
   AuditLog,
   Clock,
   EdgeExtractor,
+  EmbeddingBackfill,
+  GraphReadModel,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
   Embedder,
   HandoffRepository,
   HarnessReadModel,
@@ -34,6 +39,11 @@ export type BrainDependencies = {
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
   roleReadModel: RoleReadModel;
+  graphReadModel: GraphReadModel;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
   edgeExtractor: EdgeExtractor | null;

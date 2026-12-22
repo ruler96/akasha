@@ -9,17 +9,22 @@ import {
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlEmbeddingBackfill,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlLexicalIndex,
   sqlRoleReadModel,
   sqlSpendLedger,
   sqlUnitOfWork,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { openRouterBaseUrlOf } from './config';
+import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -53,7 +58,11 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   const jevVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
-      transportOf: () => typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }) }),
+      transportOf: () =>
+        typeSafeTransportOf({
+          fetcher: systemFetchOf(),
+          url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }),
+        }),
       pause: systemPause,
       recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
     }),
@@ -84,6 +93,11 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     roleReadModel: sqlRoleReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: systemStopwatch(),
     mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeExtractor:
