@@ -2,7 +2,7 @@ import { AgentRole } from '@akasha/core';
 import { CimdFetchError, type GrantSummary, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { CONNECTIONS_LIMIT } from './constants';
-import { deleteSelection } from './connection-selection';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 
 export type GrantIdentity = { clientName: string | null; role: AgentRole };
 
@@ -50,5 +50,5 @@ export async function revokeGrantWithBoxes({
   ownerId: string;
 }): Promise<void> {
   await helpers.revokeGrant(grantId, ownerId);
-  await deleteSelection({ directory, grantId });
+  await d1ConnectionSelectionStoreOf({ directory }).deleteSelection({ grantId });
 }

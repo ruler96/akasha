@@ -1,5 +1,10 @@
-import { REQUEST_TIMEOUT_MILLISECONDS } from './constants';
+import type { Fetcher } from './protocol-client';
 
-export function requestSignal({ timeoutMilliseconds = REQUEST_TIMEOUT_MILLISECONDS }: { timeoutMilliseconds?: number } = {}): AbortSignal {
-  return AbortSignal.timeout(timeoutMilliseconds);
+export type TimeoutSignal = (timeout: { milliseconds: number }) => AbortSignal;
+
+export function withTimeoutSignal({ fetcher, timeoutSignal }: { fetcher: Fetcher; timeoutSignal: TimeoutSignal }): Fetcher {
+  return (input, init) => {
+    if (init?.timeoutMilliseconds === undefined) return fetcher(input, init);
+    return fetcher(input, { ...init, signal: timeoutSignal({ milliseconds: init.timeoutMilliseconds }) });
+  };
 }

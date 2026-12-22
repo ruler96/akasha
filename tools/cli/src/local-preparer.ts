@@ -1,3 +1,4 @@
+import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import {
   createMediaPreparer,
   imageMagickProgramOf,
@@ -19,5 +20,9 @@ function imageConverterOf({ run, platform }: { run: CommandRunner; platform: str
 export async function localPreparerOf({ run, platform }: { run: CommandRunner; platform: string }): Promise<MediaPreparer> {
   const magickProgram = await imageMagickProgramOf({ run });
   const aliasedRun = programAliasRunnerOf({ run, from: MediaTool.Magick, to: magickProgram });
-  return createMediaPreparer({ run: aliasedRun, imageConverter: imageConverterOf({ run: aliasedRun, platform }) });
+  return createMediaPreparer({
+    run: aliasedRun,
+    imageConverter: imageConverterOf({ run: aliasedRun, platform }),
+    textCeilingBytes: MEDIA_PDF_TEXT_CEILING_BYTES,
+  });
 }
