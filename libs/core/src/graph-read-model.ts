@@ -1,4 +1,4 @@
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 import type { Domain, RelationKind, Sensitivity } from './contract';
 import type { FactStatus } from './graph-enums';
 
@@ -31,7 +31,7 @@ export type PathQuery = {
   boxId: number;
   asOf: string;
   targetEntityId?: number;
-  scope?: GrantScope;
+  boxScope?: BoxScope;
 };
 
 export type NeighborEdgesQuery = {
@@ -40,7 +40,7 @@ export type NeighborEdgesQuery = {
   asOf: string;
   relation?: RelationKind;
   limit: number;
-  scope: GrantScope;
+  boxScope: BoxScope;
 };
 
 export type EdgesBetweenQuery = {
@@ -48,14 +48,14 @@ export type EdgesBetweenQuery = {
   otherEntityId: number;
   boxId: number;
   limit: number;
-  scope: GrantScope;
+  boxScope: BoxScope;
 };
 
 export type GraphReadModel = {
   reachedPath: (query: PathQuery) => Promise<PathRow | null>;
   neighborEdges: (query: NeighborEdgesQuery) => Promise<EdgeRow[]>;
   edgesBetween: (query: EdgesBetweenQuery) => Promise<EdgeRow[]>;
-  edgesByIds: (query: { edgeIds: number[]; scope: GrantScope }) => Promise<EdgeRow[]>;
-  edgeAccess: (query: { edgeId: number; scope: GrantScope }) => Promise<EdgeAccessRow | null>;
-  identityLinksOf: (query: { entityId: number; scope: GrantScope }) => Promise<IdentityLinkRow[]>;
+  edgesByIds: (query: { edgeIds: number[]; boxScope: BoxScope }) => Promise<EdgeRow[]>;
+  edgeAccess: (query: { edgeId: number; boxScope: BoxScope }) => Promise<EdgeAccessRow | null>;
+  identityLinksOf: (query: { entityId: number; boxScope: BoxScope }) => Promise<IdentityLinkRow[]>;
 };

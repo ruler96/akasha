@@ -23,6 +23,7 @@ import {
   searchStatement,
   sourceByHashStatement,
   TermMatch,
+  boxScopeOf,
 } from '@akasha/core';
 import {
   commitmentByIdStatement,
@@ -308,8 +309,16 @@ describe('paths', () => {
     await connect({ from: brunoId, to: anaId });
   });
 
-  const walk = (extra: { entityId: number; depth: number; targetEntityId?: number; scope?: GrantScope }) =>
-    database.all<Row>(pathsStatement({ limit: LIMIT, boxId: boxIdOf({ source: WORK_SOURCE }), asOf: ASOF, ...extra }));
+  const walk = ({ scope, ...extra }: { entityId: number; depth: number; targetEntityId?: number; scope?: GrantScope }) =>
+    database.all<Row>(
+      pathsStatement({
+        limit: LIMIT,
+        boxId: boxIdOf({ source: WORK_SOURCE }),
+        asOf: ASOF,
+        ...extra,
+        ...(scope === undefined ? {} : { boxScope: boxScopeOf({ scope }) }),
+      }),
+    );
 
   it('walks multiple hops in both directions, honours the depth and never returns to the origin', async () => {
     expect(await walk({ entityId: rafaelId, depth: 2 })).toMatchObject([

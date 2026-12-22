@@ -8,6 +8,7 @@ import {
   Tool,
   type Domain,
   type Sensitivity,
+  boxScopeOf,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -40,7 +41,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ edgeId, verdict }) => {
-      const edge = await context.graphReadModel.edgeAccess({ edgeId, scope });
+      const edge = await context.graphReadModel.edgeAccess({ edgeId, boxScope: boxScopeOf({ scope }) });
       if (edge === null) return errorResult({ message: RELATIONSHIP_NOT_FOUND_MESSAGE });
       if (edge.status !== FactStatus.Proposed) return errorResult({ message: ONLY_PROPOSED_MESSAGE });
       await database.transaction([

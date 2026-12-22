@@ -24,7 +24,7 @@ export function sqlGraphReadModel({ database }: { database: SqlDatabase }): Grap
     neighborEdges: (query: NeighborEdgesQuery) => database.all<EdgeRow>(neighborEdgesStatement(query)),
     edgesBetween: (query: EdgesBetweenQuery) => database.all<EdgeRow>(edgesBetweenStatement(query)),
     edgesByIds: (query) => database.all<EdgeRow>(edgesByIdsStatement(query)),
-    edgeAccess: (query) => database.first<EdgeAccessRow>(edgeByIdStatement({ edgeId: query.edgeId, scope: query.scope })),
+    edgeAccess: (query) => database.first<EdgeAccessRow>(edgeByIdStatement({ edgeId: query.edgeId, boxScope: query.boxScope })),
     identityLinksOf: (query) => database.all<IdentityLinkRow>(identityLinksOfStatement(query)),
   };
 }

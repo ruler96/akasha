@@ -20,6 +20,7 @@ import {
   UNBOUNDED_DATE,
   VectorLegStatus,
   QUESTION_MAX_LENGTH,
+  boxScopeOf,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -179,7 +180,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         boxId: found.boxId,
         asOf: todayIsoDate(),
         limit,
-        scope,
+        boxScope: boxScopeOf({ scope }),
       });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({ context, tool: Tool.Person, count: currentFacts.length + openCommitments.length + relationships.length });

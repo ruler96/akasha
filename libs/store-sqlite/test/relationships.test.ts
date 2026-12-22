@@ -14,6 +14,7 @@ import {
   reviewEdgeStatement,
   type GrantScope,
   type ProposedRelationship,
+  boxScopeOf,
 } from '@akasha/core';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
 import { NOW, scopeOf } from '../../core/test/graph-fixture';
@@ -90,7 +91,9 @@ beforeEach(async () => {
 const careerBoxId = () => boxIdBySlug({ database, slug: CAREER_BOX.slug });
 
 const neighbors = async ({ entityId, scope = OWNER, relation }: { entityId: number; scope?: GrantScope; relation?: RelationKind }) =>
-  database.all<Row>(neighborEdgesStatement({ entityId, boxId: await careerBoxId(), asOf: AS_OF, relation, limit: LIMIT, scope }));
+  database.all<Row>(
+    neighborEdgesStatement({ entityId, boxId: await careerBoxId(), asOf: AS_OF, relation, limit: LIMIT, boxScope: boxScopeOf({ scope }) }),
+  );
 
 describe('relation kinds', () => {
   it('marks symmetric and directed relations', () => {
@@ -164,7 +167,13 @@ describe('reading relationships', () => {
     await connect({ box: CAREER_BOX, from: marta, to: paulo, overrides: { relation: RelationKind.Friend, validFrom: '2026-02-01' } });
     expect((await neighbors({ entityId: marta })).map((row) => row.relation)).toEqual([RelationKind.Friend]);
     const earlier = await database.all<Row>(
-      neighborEdgesStatement({ entityId: marta, boxId: await careerBoxId(), asOf: '2025-06-01', limit: LIMIT, scope: OWNER }),
+      neighborEdgesStatement({
+        entityId: marta,
+        boxId: await careerBoxId(),
+        asOf: '2025-06-01',
+        limit: LIMIT,
+        boxScope: boxScopeOf({ scope: OWNER }),
+      }),
     );
     expect(earlier.map((row) => row.relation)).toEqual([RelationKind.WorksWith]);
     expect(await neighbors({ entityId: marta, relation: RelationKind.WorksWith })).toEqual([]);
@@ -181,7 +190,13 @@ describe('reading relationships', () => {
     });
     await connect({ box: CAREER_BOX, from: marta, to: paulo, overrides: { relation: RelationKind.Knows }, status: FactStatus.Rejected });
     const between = await database.all<Row>(
-      edgesBetweenStatement({ entityId: paulo, otherEntityId: marta, boxId: await careerBoxId(), limit: LIMIT, scope: OWNER }),
+      edgesBetweenStatement({
+        entityId: paulo,
+        otherEntityId: marta,
+        boxId: await careerBoxId(),
+        limit: LIMIT,
+        boxScope: boxScopeOf({ scope: OWNER }),
+      }),
     );
     expect(between.map((row) => row.relation)).toEqual([RelationKind.Friend, RelationKind.WorksWith]);
   });
@@ -193,11 +208,23 @@ describe('reading relationships', () => {
     const legal = scopeOf({ role: AgentRole.Legal });
     const named = scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] });
     const near = (scope: GrantScope) =>
-      database.all<Row>(neighborEdgesStatement({ entityId: lais, boxId: clientBoxId, asOf: AS_OF, limit: LIMIT, scope }));
+      database.all<Row>(
+        neighborEdgesStatement({ entityId: lais, boxId: clientBoxId, asOf: AS_OF, limit: LIMIT, boxScope: boxScopeOf({ scope }) }),
+      );
     const between = (scope: GrantScope) =>
-      database.all<Row>(edgesBetweenStatement({ entityId: lais, otherEntityId: clientPartner, boxId: clientBoxId, limit: LIMIT, scope }));
+      database.all<Row>(
+        edgesBetweenStatement({
+          entityId: lais,
+          otherEntityId: clientPartner,
+          boxId: clientBoxId,
+          limit: LIMIT,
+          boxScope: boxScopeOf({ scope }),
+        }),
+      );
     const walk = (scope: GrantScope) =>
-      database.all<Row>(pathsStatement({ entityId: lais, depth: 2, limit: LIMIT, boxId: clientBoxId, asOf: AS_OF, scope }));
+      database.all<Row>(
+        pathsStatement({ entityId: lais, depth: 2, limit: LIMIT, boxId: clientBoxId, asOf: AS_OF, boxScope: boxScopeOf({ scope }) }),
+      );
     expect(await near(legal)).toEqual([]);
     expect(await between(legal)).toEqual([]);
     expect(await walk(legal)).toEqual([]);
@@ -215,7 +242,7 @@ describe('identity across boxes', () => {
       { a: marta, b: lais },
     ]);
     const identity = ({ entityId, scope }: { entityId: number; scope: GrantScope }) =>
-      database.all<Row>(identityLinksOfStatement({ entityId, scope }));
+      database.all<Row>(identityLinksOfStatement({ entityId, boxScope: boxScopeOf({ scope }) }));
     expect(await identity({ entityId: marta, scope: OWNER })).toEqual([{ entityId: lais, name: 'Lais Prado', box: CLIENT_BOX.slug }]);
     expect(await identity({ entityId: lais, scope: OWNER })).toEqual([{ entityId: marta, name: 'Marta Dias', box: CAREER_BOX.slug }]);
     expect(await identity({ entityId: marta, scope: scopeOf({ role: AgentRole.Legal }) })).toEqual([]);

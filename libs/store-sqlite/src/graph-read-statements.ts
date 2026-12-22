@@ -1,10 +1,10 @@
+import { rowScopeClauseSql } from './box-scope-sql';
 import {
   CommitmentStatus,
   EvidenceKind,
   FactStatus,
   placeholders,
-  scopeClause,
-  type GrantScope,
+  type BoxScope,
   type RelationKind,
   type SqlParameter,
   type SqlStatement,
@@ -100,7 +100,7 @@ export function pathsStatement({
   boxId,
   asOf,
   targetEntityId,
-  scope,
+  boxScope,
 }: {
   entityId: number;
   depth: number;
@@ -108,9 +108,9 @@ export function pathsStatement({
   boxId: number;
   asOf: string;
   targetEntityId?: number;
-  scope?: GrantScope;
+  boxScope?: BoxScope;
 }): SqlStatement {
-  const scopeFilter = scope === undefined ? { sql: '', params: [] } : scopeClause({ scope, prefix: 'a.' });
+  const scopeFilter = boxScope === undefined ? { sql: '', params: [] } : rowScopeClauseSql({ boxScope, prefix: 'a.' });
   const targetFilter: { sql: string; params: SqlParameter[] } =
     targetEntityId === undefined ? { sql: '', params: [] } : { sql: ' AND entity_id = ?', params: [targetEntityId] };
   return {
@@ -134,16 +134,16 @@ export function neighborEdgesStatement({
   asOf,
   relation,
   limit,
-  scope,
+  boxScope,
 }: {
   entityId: number;
   boxId: number;
   asOf: string;
   relation?: RelationKind;
   limit: number;
-  scope: GrantScope;
+  boxScope: BoxScope;
 }): SqlStatement {
-  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
   return {
@@ -159,15 +159,15 @@ export function edgesBetweenStatement({
   otherEntityId,
   boxId,
   limit,
-  scope,
+  boxScope,
 }: {
   entityId: number;
   otherEntityId: number;
   boxId: number;
   limit: number;
-  scope: GrantScope;
+  boxScope: BoxScope;
 }): SqlStatement {
-  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
       WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))
@@ -177,16 +177,16 @@ export function edgesBetweenStatement({
   };
 }
 
-export function edgesByIdsStatement({ edgeIds, scope }: { edgeIds: number[]; scope: GrantScope }): SqlStatement {
-  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+export function edgesByIdsStatement({ edgeIds, boxScope }: { edgeIds: number[]; boxScope: BoxScope }): SqlStatement {
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE e.id IN (${placeholders({ values: edgeIds })})${scopeFilter.sql}`,
     params: [...edgeIds, ...scopeFilter.params],
   };
 }
 
-export function edgeByIdStatement({ edgeId, scope }: { edgeId: number; scope: GrantScope }): SqlStatement {
-  const scopeFilter = scopeClause({ scope, prefix: 'e.' });
+export function edgeByIdStatement({ edgeId, boxScope }: { edgeId: number; boxScope: BoxScope }): SqlStatement {
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT e.id AS id, e.status AS status, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
       FROM edges e WHERE e.id = ?${scopeFilter.sql}`,
@@ -194,9 +194,9 @@ export function edgeByIdStatement({ edgeId, scope }: { edgeId: number; scope: Gr
   };
 }
 
-export function identityLinksOfStatement({ entityId, scope }: { entityId: number; scope: GrantScope }): SqlStatement {
-  const ownScope = scopeClause({ scope, prefix: 's.' });
-  const otherScope = scopeClause({ scope, prefix: 'o.' });
+export function identityLinksOfStatement({ entityId, boxScope }: { entityId: number; boxScope: BoxScope }): SqlStatement {
+  const ownScope = rowScopeClauseSql({ boxScope, prefix: 's.' });
+  const otherScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
   return {
     sql: `SELECT o.id AS entityId, o.canonical_name AS name, b.slug AS box
       FROM entities s JOIN identity_links l ON l.entity_a_id = s.id OR l.entity_b_id = s.id

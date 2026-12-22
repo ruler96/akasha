@@ -1,4 +1,4 @@
-import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity } from '@akasha/core';
+import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
@@ -66,7 +66,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
               asOf: asOf === undefined ? todayIsoDate() : asOf,
               relation,
               limit,
-              scope,
+              boxScope: boxScopeOf({ scope }),
             });
       await recordRead({ context, tool: Tool.Neighbors, count: edges.length });
       const neighbors = found === null ? [] : edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
@@ -103,14 +103,14 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         boxId: origin.boxId,
         asOf: todayIsoDate(),
         targetEntityId: target.entity.entityId,
-        scope,
+        boxScope: boxScopeOf({ scope }),
       });
       if (reached === null) {
         await recordRead({ context, tool: Tool.Path, count: 0 });
         return resultWithSource({ tool: Tool.Path, content: { found: false, from: start, hops: [] } });
       }
       const edgeIds = edgeIdsOf({ trail: reached.edgeTrail });
-      const edges = await graphReadModel.edgesByIds({ edgeIds, scope });
+      const edges = await graphReadModel.edgesByIds({ edgeIds, boxScope: boxScopeOf({ scope }) });
       const { hops } = edgeIds.reduce<{ current: number; hops: ReturnType<typeof relationshipView>[] }>(
         (walked, edgeId) => {
           const edge = edges.find((candidate) => candidate.id === edgeId);
@@ -146,7 +146,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         otherEntityId: second.entity.entityId,
         boxId: first.boxId,
         limit,
-        scope,
+        boxScope: boxScopeOf({ scope }),
       });
       await recordRead({ context, tool: Tool.RelationshipTimeline, count: edges.length });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId }));
@@ -166,7 +166,8 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
       const located = await entityInBox({ boxSlug: box, name: entity });
       if (located === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       const { entity: found } = located;
-      const sameAs = found === null ? [] : await graphReadModel.identityLinksOf({ entityId: found.entityId, scope });
+      const sameAs =
+        found === null ? [] : await graphReadModel.identityLinksOf({ entityId: found.entityId, boxScope: boxScopeOf({ scope }) });
       await recordRead({ context, tool: Tool.IdentityOf, count: sameAs.length });
       return resultWithSource({
         tool: Tool.IdentityOf,
