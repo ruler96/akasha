@@ -4,6 +4,16 @@ import {
   MEDIA_SHA256_LENGTH,
   MEDIA_UNSUPPORTED_LIST_LIMIT,
   MediaJobStatus,
+  finishMediaJobStatement,
+  holdMediaJobStatement,
+  linkMediaStatements,
+  progressMediaJobStatement,
+  requeueMediaJobStatement,
+  rescheduleMediaJobStatement,
+  retryFailedMediaJobsStatement,
+  retryFailedMediaPreparationsStatement,
+  retryableFailedMediaJobCountStatement,
+  retryMediaJobStatement,
   type AttentionMediaJob,
   type AwaitingAttachment,
   type DueMediaJob,
@@ -19,6 +29,7 @@ import {
   type SqlStatement,
   type UnsupportedMediaJob,
 } from '@akasha/core';
+import { sqlWriteOperation } from './unit-of-work';
 
 const MISSING_COUNT_MESSAGE = 'Media job count missing';
 
@@ -188,5 +199,15 @@ export function sqlMediaJobRepository({ database }: { database: SqlDatabase }): 
     awaitingAttachmentCount: ({ pointerPrefix }) => countOf({ statement: awaitingAttachmentCountStatement({ pointerPrefix }) }),
     heldMediaJobs: ({ sourceIds }) => database.all<HeldMediaJob>(heldMediaJobsStatement({ sourceIds })),
     mediaJobsWithStatus: ({ status }) => database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status })),
+    retryableFailedMediaJobCount: () => countOf({ statement: retryableFailedMediaJobCountStatement() }),
+    linkOperation: ({ sourceId, media, at }) => sqlWriteOperation({ statements: linkMediaStatements({ sourceId, media, at }) }),
+    holdOperation: (request) => sqlWriteOperation({ statements: [holdMediaJobStatement(request)] }),
+    finishOperation: (request) => sqlWriteOperation({ statements: [finishMediaJobStatement(request)] }),
+    rescheduleOperation: (request) => sqlWriteOperation({ statements: [rescheduleMediaJobStatement(request)] }),
+    retryOperation: (request) => sqlWriteOperation({ statements: [retryMediaJobStatement(request)] }),
+    requeueOperation: (request) => sqlWriteOperation({ statements: [requeueMediaJobStatement(request)] }),
+    progressOperation: (request) => sqlWriteOperation({ statements: [progressMediaJobStatement(request)] }),
+    retryFailedOperation: ({ at }) =>
+      sqlWriteOperation({ statements: [retryFailedMediaPreparationsStatement({ at }), retryFailedMediaJobsStatement({ at })] }),
   };
 }
