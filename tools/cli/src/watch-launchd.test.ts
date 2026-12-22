@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { Platform } from './auth-constants';
 import { launchAgentPlistOf } from './watch-launchd';
 
 const LABEL = 'dev.akasha.watch.receipts';
@@ -19,7 +20,7 @@ describe('launchAgentPlistOf', () => {
     expect(plist).toContain(`<string>${LOG_PATH}</string>`);
   });
 
-  it('is a property list that plutil accepts', async () => {
+  it.skipIf(process.platform !== Platform.Macos)('is a property list that plutil accepts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'akasha-plist-'));
     const path = join(directory, `${LABEL}.plist`);
     await writeFile(path, launchAgentPlistOf({ label: LABEL, programArguments: PROGRAM_ARGUMENTS, logPath: LOG_PATH }));
