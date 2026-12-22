@@ -52,6 +52,7 @@ import {
   notImportedCountStatement,
   notImportedPageStatement,
   type NotImportedRow,
+  purgeExpiredNotImportedStatement,
   NOT_IMPORTED_LIST_LIMIT,
   recordNotImportedStatement,
 } from '@akasha/core';
@@ -285,7 +286,10 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           }),
         ];
       });
-      await database.transaction(statements);
+      await database.transaction([
+        purgeExpiredNotImportedStatement({ since: notImportedLiveSinceOf({ clock: context.clock }) }),
+        ...statements,
+      ]);
       return simpleResult({ content: { recorded: items.length } });
     },
   );

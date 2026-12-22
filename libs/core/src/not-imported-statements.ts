@@ -75,3 +75,7 @@ export function notImportedCountStatement({ scope, since }: { scope: GrantScope;
   const where = liveVisibleWhere({ scope, since });
   return { sql: `SELECT COUNT(*) AS count FROM not_imported n WHERE ${where.sql}`, params: where.params };
 }
+
+export function purgeExpiredNotImportedStatement({ since }: { since: string }): SqlStatement {
+  return { sql: 'DELETE FROM not_imported WHERE recorded_at <= ?', params: [since] };
+}
