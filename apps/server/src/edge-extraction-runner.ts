@@ -16,7 +16,6 @@ import {
   isEligibleForEdges,
   nextEdgeJobStateOf,
   nextUtcMidnightMilliseconds,
-  sqlSpendLedger,
   type Clock,
   type EdgeExtractor,
   type Pause,
@@ -32,6 +31,7 @@ import {
   staleRunningJobsStatement,
   type DueEdgeJob,
 } from './edge-job-statements';
+import { sqlSpendLedger } from '@akasha/store-sqlite';
 
 export type EdgeSource = { text: string; sensitivity: Sensitivity; injectionSuspected: boolean };
 
