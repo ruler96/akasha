@@ -13,7 +13,7 @@ import {
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
-import { createAuthorizationOptions } from '../src/index';
+import { createAuthorizationOptions } from '../src/oauth-adapter';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
 

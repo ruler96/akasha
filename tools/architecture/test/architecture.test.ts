@@ -10,6 +10,7 @@ import {
   manifestViolationsOf,
   networkViolationsOf,
   adapterFileViolationsOf,
+  rootContentViolationsOf,
   processorImportViolationsOf,
   promptFileViolationsOf,
   Rule,
@@ -381,6 +382,42 @@ describe('processor import rule', () => {
   it('flags a processor import from a file that is only named like an adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+  });
+});
+
+describe('composition root content', () => {
+  it('flags a function, an enum, a value or a plain class exported from a root', () => {
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export function build() {}' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/config.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export const planted = 1;' }).length).toBe(1);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export class Planted extends Error {}' }).length).toBe(1);
+  });
+
+  it('allows the Durable Object and worker classes, re-exports, default exports and types', () => {
+    const durable = 'export class BrainStore extends DurableObject<Cloudflare.Env> {}';
+    const subclass = 'export class BrainStore extends CoreBrainStore {}';
+    expect(rootContentViolationsOf({ file: 'apps/server/e2e/worker.ts', text: durable })).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: subclass })).toEqual([]);
+    expect(
+      rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: "export { createApplication } from './application';" }),
+    ).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export default { fetch() {} };' })).toEqual([]);
+    expect(rootContentViolationsOf({ file: 'apps/server/src/index.ts', text: 'export type Grant = { role: string };' })).toEqual([]);
+  });
+
+  it('allows a function that takes the binding environment, and only that', () => {
+    const reader = 'export function operatorTokenOf({ env }: { env: Cloudflare.Env }): string | undefined { return env.OPERATOR_TOKEN; }';
+    expect(rootContentViolationsOf({ file: 'apps/server/src/config.ts', text: reader })).toEqual([]);
+    expect(
+      rootContentViolationsOf({
+        file: 'apps/server/src/index.ts',
+        text: 'export function createApplication({ origin }: { origin: string }) {}',
+      }).length,
+    ).toBe(1);
+  });
+
+  it('checks no file outside the composition roots', () => {
+    expect(rootContentViolationsOf({ file: 'apps/server/src/planted.ts', text: 'export function build() {}' })).toEqual([]);
   });
 });
 

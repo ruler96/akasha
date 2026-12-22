@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
 import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
-import { createAuthorizationOptions } from '../src';
+import { createAuthorizationOptions } from '../src/oauth-adapter';
 import { GrantStoreError, GrantStoreFailure, kvGrantStore, type GrantStore } from '../src/grant-store';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';

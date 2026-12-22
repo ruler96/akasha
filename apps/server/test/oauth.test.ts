@@ -8,7 +8,7 @@ import {
   REFRESH_TOKEN_IDLE_SECONDS,
   SECONDS_PER_DAY,
 } from '../src/constants';
-import { createApplication } from '../src/index';
+import { createApplication } from '../src/oauth-adapter';
 import {
   authorizationCode,
   authorizationUrl,

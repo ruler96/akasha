@@ -4,7 +4,7 @@ import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provid
 import { describe, expect, it } from 'vitest';
 import { AccountCapability, PasskeyRevocation } from '../src/account-capability';
 import { CREDENTIAL_ID_PREFIX_LENGTH, RESOURCE_ROUTE } from '../src/constants';
-import { createAuthorizationOptions } from '../src';
+import { createAuthorizationOptions } from '../src/oauth-adapter';
 import {
   callProtocol,
   callTool,

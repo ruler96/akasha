@@ -105,7 +105,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 
 | Concern                              | File                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------ |
-| Worker entry, OAuth provider wiring  | `apps/server/src/index.ts`                                                     |
+| Worker entry, Durable Object subclass | `apps/server/src/index.ts`                                                     |
+| OAuth provider wiring and fetch routing | `apps/server/src/oauth-adapter.ts`
 | Owner to object routing (only place) | `apps/server/src/brain-routing.ts`                                             |
 | The Durable Object and its schema    | `apps/server/src/brain-store.ts`, `brain-schema.ts`, `durable-sql-database.ts` |
 | Sign-in at `/authorize`              | `apps/server/src/authorization.ts`                                             |
