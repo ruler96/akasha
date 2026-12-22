@@ -528,7 +528,7 @@ function archiveReadingOf({ input, bytes }: { input: PreparationInput; bytes: Bu
   }
 }
 
-function archiveMimeOf({ name }: { name: string }): string | null {
+export function mediaMimeOf({ name }: { name: string }): string | null {
   const extension = extname(name).toLowerCase();
   if (extension === ARCHIVE_TEXT_EXTENSION) return MediaMime.Text;
   const mime = ARCHIVE_MEDIA_MIMES[extension];
@@ -629,7 +629,7 @@ async function archiveRenditions({
   input: PreparationInput;
 }): Promise<PreparedMedia> {
   const reading = archiveReadingOf({ input, bytes: await readFile(input.inputPath) });
-  const planned = reading.entries.map((entry) => ({ entry, mime: archiveMimeOf({ name: entry.name }) }));
+  const planned = reading.entries.map((entry) => ({ entry, mime: mediaMimeOf({ name: entry.name }) }));
   const unsupported = planned
     .filter(({ mime }) => mime === null)
     .map(({ entry }): ArchiveSkip => ({ name: entry.name, reason: ArchiveSkipReason.UnsupportedType }));

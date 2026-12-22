@@ -1,24 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
+import { mediaMimeOf } from '@akasha/media-preparer';
 import type { WatchedFile } from './watch-changes';
 
 const UNKNOWN_MIME = 'application/octet-stream';
-const MIME_BY_EXTENSION: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.txt': 'text/plain',
-  '.md': 'text/markdown',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'video/mp4',
-};
-
 function declaredMimeOf({ path }: { path: string }): string {
-  const extension = extname(path).toLowerCase();
-  if (!(extension in MIME_BY_EXTENSION)) return UNKNOWN_MIME;
-  return MIME_BY_EXTENSION[extension];
+  const mime = mediaMimeOf({ name: path });
+  if (mime === null) return UNKNOWN_MIME;
+  return mime;
 }
 
 async function watchedFileOf({ path }: { path: string }): Promise<WatchedFile> {

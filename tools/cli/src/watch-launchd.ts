@@ -1,9 +1,7 @@
 export type LaunchAgentArguments = { label: string; programArguments: string[]; logPath: string };
 
-const XML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
-
 function xmlTextOf({ text }: { text: string }): string {
-  return text.replace(/[&<>]/g, (character) => XML_ESCAPES[character]);
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 function stringElementOf({ text }: { text: string }): string {
