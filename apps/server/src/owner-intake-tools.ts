@@ -12,6 +12,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
+import { recordRead } from './audit';
 import { INTAKE_COUNT_FAILED_MESSAGE, INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
@@ -58,6 +59,11 @@ export function registerOwnerIntakeTools({ server, context }: { server: McpServe
       const referenceTotal = await database.first<TotalRow>(duplicateExternalReferenceCountStatement());
       const notImportedRows = await database.all<DuplicateRecordRow>(duplicateNotImportedRowsStatement({ limit }));
       const notImportedTotal = await database.first<TotalRow>(duplicateNotImportedCountStatement());
+      await recordRead({
+        context,
+        tool: Tool.IntakeDuplicates,
+        count: contentRows.length + referenceRows.length + notImportedRows.length,
+      });
       return simpleResult({
         content: {
           contentHashes: { count: totalOf({ row: contentTotal }), groups: sourceGroupsOf({ rows: contentRows }) },
