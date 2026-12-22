@@ -39,7 +39,13 @@ const BATCHED_FIXTURE = 'batched.pdf';
 const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
 const SCANNED_LONG_PAGE_COUNT = 105;
+const ANIMATED_GIF_FIXTURE = 'animated.gif';
+const ANIMATED_GIF_FRAME_COUNT = 12;
+const ANIMATED_GIF_TOTAL_FRAMES = 45;
+const COLORS_GIF_FIXTURE = 'colors.gif';
+const COLORS_GIF_FRAME_COUNT = 3;
 const PNG_MIME = 'image/png';
+const JPEG_MIME = 'image/jpeg';
 const PART_SEARCH_LIMIT = 100;
 const KEEP_FLAG = '--keep';
 const TOTALITY_FLAG = '--totality';
@@ -762,6 +768,16 @@ async function main(): Promise<void> {
     const isScannedLongKept =
       scannedLong !== undefined && scannedLong.renditionMimes[PNG_MIME] === SCANNED_LONG_PAGE_COUNT && scannedLong.searchVerified;
     if (scannedLong !== undefined && !isScannedLongKept) throw new Error(`${SCANNED_LONG_FIXTURE} lost its scanned pages`);
+    const animatedGif = reports.find((report) => report.file === ANIMATED_GIF_FIXTURE);
+    const isAnimatedGifFramed =
+      animatedGif !== undefined && animatedGif.renditionMimes[JPEG_MIME] === ANIMATED_GIF_FRAME_COUNT && animatedGif.searchVerified;
+    if (animatedGif !== undefined && !isAnimatedGifFramed) throw new Error(`${ANIMATED_GIF_FIXTURE} did not become searchable frames`);
+    const isTruncationSaid = animatedGif?.jobReasons.rendered === `${ANIMATED_GIF_FRAME_COUNT} of ${ANIMATED_GIF_TOTAL_FRAMES} frames read`;
+    if (animatedGif !== undefined && !isTruncationSaid) throw new Error(`${ANIMATED_GIF_FIXTURE} did not say how many frames it read`);
+    const colorsGif = reports.find((report) => report.file === COLORS_GIF_FIXTURE);
+    const isColorsGifFramed =
+      colorsGif !== undefined && colorsGif.renditionMimes[JPEG_MIME] === COLORS_GIF_FRAME_COUNT && colorsGif.searchVerified;
+    if (colorsGif !== undefined && !isColorsGifFramed) throw new Error(`${COLORS_GIF_FIXTURE} did not become searchable frames`);
   } finally {
     await stopServer({ server });
     if (!process.argv.includes(KEEP_FLAG)) await rm(stateDirectory, { recursive: true, force: true });

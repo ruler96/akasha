@@ -44,6 +44,7 @@ describe('mediaKindOf', () => {
     ['video/quicktime', MediaKind.Video],
     ['image/heic', MediaKind.Image],
     ['image/tiff', MediaKind.Image],
+    ['image/gif', MediaKind.Image],
     ['font/woff2', MediaKind.Unsupported],
     ['IMAGE/PNG', MediaKind.Image],
   ])('routes %s to %s', (mime, kind) => {
@@ -95,6 +96,13 @@ describe('isPreparationNeeded', () => {
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
     expect(isPreparationNeeded({ mime, size })).toBe(expected);
+  });
+});
+
+describe('animated gif frames', () => {
+  it('keeps a gif pending for the container, which turns its frames into images', () => {
+    expect(isPreparationNeeded({ mime: 'image/gif', size: 1 })).toBe(true);
+    expect(mediaJobStatusOf({ mime: 'image/gif', size: 1 })).toBe(MediaJobStatus.Pending);
   });
 });
 
