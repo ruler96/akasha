@@ -1,6 +1,7 @@
 import { Domain, MediaType, Sensitivity } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { buildSystemInstruction, buildUserMessage } from './prompt';
+import { buildSystemInstruction, buildUserMessage } from './classification.prompt';
+import { PERSONA } from './persona';
 
 describe('buildSystemInstruction', () => {
   it('has the requested XML sections', () => {
@@ -27,6 +28,7 @@ describe('buildSystemInstruction', () => {
 describe('buildUserMessage', () => {
   it('sends each item with id and media type and the alias list', () => {
     const message = buildUserMessage({
+      people: PERSONA.people,
       items: [{ id: 'item-a', mediaType: MediaType.Note, text: 'Bruninho confirma' }],
     });
     expect(message).toContain('<item id="item-a" tipo="note">');
