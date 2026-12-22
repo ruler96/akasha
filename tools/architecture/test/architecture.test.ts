@@ -20,6 +20,7 @@ import {
   portNamesOf,
   portShadowViolationsOf,
   processorImportViolationsOf,
+  localeViolationsOf,
   rootContentViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -34,7 +35,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 119;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 126;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -536,6 +537,32 @@ describe('composition root content', () => {
 
   it('checks no file outside the composition roots', () => {
     expect(rootContentViolationsOf({ file: 'apps/server/src/planted.ts', text: 'export function build() {}' })).toEqual([]);
+  });
+});
+
+describe('locale literals and calls', () => {
+  it('flags the UTC literal, a browser locale, an IANA zone and a locale literal passed to a locale method', () => {
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: "const zone = 'UTC';" })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: 'locale', detail: 'UTC' },
+    ]);
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: "const tag = 'pt-BR';" }).length).toBe(1);
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: "const zone = 'America/Sao_Paulo';" }).length).toBe(1);
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: "a.localeCompare(b, 'en');" }).length).toBe(1);
+  });
+
+  it('flags a locale method or Intl constructor called without a locale argument', () => {
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const label = value.toLocaleString();' }).length).toBe(1);
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const order = a.localeCompare(b);' }).length).toBe(1);
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const format = new Intl.DateTimeFormat();' }).length).toBe(1);
+  });
+
+  it('allows a locale passed as a variable, and the locale module itself', () => {
+    expect(localeViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const label = value.toLocaleString(locale);' })).toEqual([]);
+    expect(localeViolationsOf({ file: 'libs/core/src/locale.ts', text: "export const DEFAULT_TIME_ZONE = 'UTC';" })).toEqual([]);
+  });
+
+  it('ignores the test files', () => {
+    expect(localeViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "const zone = 'UTC';" })).toEqual([]);
   });
 });
 

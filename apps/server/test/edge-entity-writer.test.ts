@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import {
+  EDGE_ENTITY_SIMILARITY_THRESHOLD,
+  EDGE_MERGE_CANDIDATE_LABEL,
+  EmbedOutcomeKind,
+  ProviderFailureKind,
+  Domain,
+  FactStatus,
+  RelationKind,
+  Sensitivity,
+  defaultBoxSlug,
+  type Embedder,
+  type SqlDatabase,
+} from '@akasha/core';
+import { withBrain } from './brain';
+import { createOwner } from './owners';
+import { edgeWriterOf } from '../src/edge-entity-writer';
+
+const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
+const NOW = new Date(NOW_MILLISECONDS).toISOString();
+const SOURCE_ID = 'source-writer';
+const MODEL = 'test-model';
+const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
+const clock = { now: () => NOW_MILLISECONDS };
+
+function fakeEmbedderOf({
+  vectorsByText,
+  fails = false,
+}: {
+  vectorsByText: Record<string, number[]>;
+  fails?: boolean;
+}): Embedder & { calls: number } {
+  const embedder = {
+    model: 'fake',
+    dimension: 2,
+    calls: 0,
+    embed: async ({ texts }: { texts: string[] }) => {
+      embedder.calls += 1;
+      if (fails) return { outcome: EmbedOutcomeKind.Failed as const, kind: ProviderFailureKind.ProviderDown };
+      return { outcome: EmbedOutcomeKind.Vectors as const, vectors: texts.map((text) => vectorsByText[text] ?? [0, 1]) };
+    },
+  };
+  return embedder;
+}
+
+function unitVectorWithCosineOf({ cosine }: { cosine: number }): number[] {
+  return [cosine, Math.sqrt(1 - cosine * cosine)];
+}
+
+async function seedSource({ database }: { database: SqlDatabase }): Promise<void> {
+  await database.run({
+    sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
+      VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
+    params: [SOURCE_ID, 'd'.repeat(64), `r2-${SOURCE_ID}`, NOW, BOX_SLUG],
+  });
+}
+
+async function edgeRows({
+  database,
+}: {
+  database: SqlDatabase;
+}): Promise<
+  { relation: string; label: string | null; status: string; evidence: string; confidence: number; fromName: string; toName: string }[]
+> {
+  return database.all({
+    sql: `SELECT e.relation AS relation, e.label AS label, e.status AS status, e.evidence AS evidence, e.confidence AS confidence,
+        f.canonical_name AS fromName, t.canonical_name AS toName
+      FROM edges e JOIN entities f ON f.id = e.from_entity_id JOIN entities t ON t.id = e.to_entity_id ORDER BY e.id`,
+    params: [],
+  });
+}
+
+async function entityNames({ database }: { database: SqlDatabase }): Promise<string[]> {
+  const rows = await database.all<{ name: string }>({ sql: 'SELECT canonical_name AS name FROM entities ORDER BY id', params: [] });
+  return rows.map(({ name }) => name);
+}
+
+const HELENA_EDGE = {
+  from: 'Helena',
+  relation: RelationKind.MemberOf,
+  label: 'member_of',
+  to: 'Brisa Tecnologia',
+  evidence: 'sócia da Brisa Tecnologia',
+};
+
+describe('edge entity writer', () => {
+  it('creates the entities and a proposed edge grounded in its evidence, without asking the embedder when no name is near', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const embedder = fakeEmbedderOf({ vectorsByText: {} });
+        await edgeWriterOf({ database, embedder, clock, originModel: MODEL }).write({ sourceId: SOURCE_ID, edges: [HELENA_EDGE] });
+        expect(await edgeRows({ database })).toEqual([
+          {
+            relation: RelationKind.MemberOf,
+            label: 'member_of',
+            status: FactStatus.Proposed,
+            evidence: 'sócia da Brisa Tecnologia',
+            confidence: expect.any(Number),
+            fromName: 'Helena',
+            toName: 'Brisa Tecnologia',
+          },
+        ]);
+        expect(embedder.calls).toBe(0);
+      },
+    });
+  });
+
+  it('attaches to an entity whose name matches exactly, with no new entity', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL });
+        await writer.write({ sourceId: SOURCE_ID, edges: [HELENA_EDGE] });
+        await writer.write({ sourceId: SOURCE_ID, edges: [{ ...HELENA_EDGE, to: 'brisa tecnologia' }] });
+        expect(await entityNames({ database })).toEqual(['Helena', 'Brisa Tecnologia']);
+      },
+    });
+  });
+
+  it('records a merge candidate when a similar name is above the threshold, and still creates the entity', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+        });
+        const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD + 0.05;
+        const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
+        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText }), clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+        });
+        const merges = (await edgeRows({ database })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL);
+        expect(merges).toEqual([
+          expect.objectContaining({
+            relation: RelationKind.Other,
+            status: FactStatus.Proposed,
+            fromName: 'Helena Prado Lemos',
+            toName: 'Helena Prado',
+          }),
+        ]);
+        expect(await entityNames({ database })).toEqual(['Helena Prado', 'Brisa Tecnologia', 'Helena Prado Lemos']);
+      },
+    });
+  });
+
+  it('records no merge candidate below the threshold', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+        });
+        const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD - 0.3;
+        const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
+        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText }), clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+        });
+        expect((await edgeRows({ database })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL)).toEqual([]);
+      },
+    });
+  });
+
+  it('skips an edge whose endpoint is the owner alias, until the owner entity is known', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [{ ...HELENA_EDGE, from: 'dono' }],
+        });
+        expect(await edgeRows({ database })).toEqual([]);
+        expect(await entityNames({ database })).not.toContain('dono');
+      },
+    });
+  });
+
+  it('fails the write when the embedder fails, so the job is retried and nothing is guessed', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [{ ...HELENA_EDGE, from: 'Helena Prado' }],
+        });
+        const failing = edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }), clock, originModel: MODEL });
+        await expect(failing.write({ sourceId: SOURCE_ID, edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos' }] })).rejects.toThrow();
+      },
+    });
+  });
+});
