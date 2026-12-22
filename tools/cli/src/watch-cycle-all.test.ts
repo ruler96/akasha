@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { EMPTY_WATCH_STORE, loadWatchStore } from './watch-store';
+import { EMPTY_WATCH_STORE, loadWatchStore, saveWatchStore } from './watch-store';
 import { watchCycleLoopOf, watchCycleOfAll } from './watch-run';
 import type { NotImportedItem } from './watch-not-imported';
 
@@ -78,8 +78,7 @@ describe('watchCycleOfAll', () => {
 describe('watchCycleLoopOf', () => {
   it('survives an unreachable server, prints each failed cycle, and imports on the cycle the server is back', async () => {
     const { folder, storePath } = await folderWithReceipt();
-    const store = { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] };
-    await writeFile(join(folder, 'receipt.pdf'), 'receipt');
+    await saveWatchStore({ path: storePath, store: { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] } });
     const failures: string[] = [];
     const importedNames: string[] = [];
     let importCalls = 0;

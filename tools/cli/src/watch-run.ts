@@ -75,12 +75,31 @@ async function recordPendingOf({
   } catch (error) {
     return {
       store,
-      recordFailure: `${store.pending.length} not-imported pending report could not be sent to akasha: ${error instanceof Error ? error.message : String(error)}. It is kept in watch state and retried on the next cycle.`,
+      recordFailure: `${store.pending.length} not-imported pending report could not be sent to akasha: ${messageOf({ error })}. It is kept in watch state and retried on the next cycle.`,
     };
   }
   const next = { ...store, pending: [] };
   await saveWatchStore({ path: storePath, store: next });
   return { store: next, recordFailure: null };
+}
+
+function messageOf({ error }: { error: unknown }): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export async function watchCycleLoopOf({
+  runCycle,
+  reportFailure,
+}: {
+  runCycle: () => Promise<WatchCycleOutcome>;
+  reportFailure: (message: string) => void;
+}): Promise<void> {
+  try {
+    const outcome = await runCycle();
+    if (outcome.recordFailure !== null) reportFailure(outcome.recordFailure);
+  } catch (error) {
+    reportFailure(messageOf({ error }));
+  }
 }
 
 function importFilesOf({ planDirectory }: { planDirectory: string }): ImportFiles {
@@ -132,8 +151,10 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
     return;
   }
   while (true) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory });
-    if (outcome.recordFailure !== null) process.stderr.write(`${outcome.recordFailure}\n`);
+    await watchCycleLoopOf({
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory }),
+      reportFailure: (message) => process.stderr.write(`${message}\n`),
+    });
     await new Promise((resolveDelay) => setTimeout(resolveDelay, WATCH_INTERVAL_MILLISECONDS));
   }
 }
