@@ -456,7 +456,9 @@ describe('handoff lifetime boundary', () => {
     const listed = toolContent(await callTool({ token, name: Tool.Handoffs, args: {} })) as HandoffList;
     expect(listed.handoffs.map((row) => row.id)).toContain(kept.handoffId);
     expect(listed.handoffs.map((row) => row.id)).not.toContain(lapsed.handoffId);
-    expect(toolError(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: kept.handoffId, model: OTHER_MODEL } }))).toBeNull();
+    expect(
+      toolError(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: kept.handoffId, model: OTHER_MODEL } })),
+    ).toBeNull();
     expect(toolError(await callTool({ token, name: Tool.ResumeHandoff, args: { handoffId: lapsed.handoffId, model: OTHER_MODEL } }))).toBe(
       'Handoff not found',
     );
