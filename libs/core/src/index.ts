@@ -59,6 +59,7 @@ export * from './search-sources';
 export * from './source-chunk-schema';
 export * from './source-chunks';
 export * from './clock';
+export * from './random';
 export * from './source-vectors';
 export * from './source-page';
 export * from './source-passages';

@@ -59,4 +59,22 @@ describe('contentMimeOf', () => {
   it('keeps a declared text mime when the bytes look like a JPEG', () => {
     expect(contentMimeOf({ declaredMime: 'text/plain', bytes: JPEG_BYTES })).toBe('text/plain');
   });
+
+  it('reads a PDF or a zip declared as application/octet-stream by its signature', () => {
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: bytesOf('%PDF-1.7\n') })).toBe('application/pdf');
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0]) })).toBe(
+      'application/zip',
+    );
+  });
+
+  it('reads UTF-8 text declared as application/octet-stream as plain text, even when the head cuts a character', () => {
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: bytesOf('extrato ação') })).toBe('text/plain');
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: bytesOf('extrato ação').subarray(0, 10) })).toBe('text/plain');
+  });
+
+  it('keeps application/octet-stream for binary bytes with no known signature', () => {
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: new Uint8Array([0, 159, 146, 150, 0, 1]) })).toBe(
+      'application/octet-stream',
+    );
+  });
 });

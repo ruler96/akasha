@@ -135,7 +135,7 @@ export async function ingestSource({
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
-  const sourceId = crypto.randomUUID();
+  const sourceId = context.random.uuid();
   const at = nowInstant();
   const media = provenance === null ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: provenance.media }));
   const classified =
