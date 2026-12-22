@@ -5,6 +5,8 @@ import {
   SpendProvider,
   sqlSpendLedger,
   systemClock,
+  type Clock,
+  type Random,
   visibleBoxesStatement,
   withSpendCap,
   type BoxRecord,
@@ -132,15 +134,21 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     extractor,
     verify = this.jevVerifier(),
     port = this.preparationPort(),
+    random = systemRandom,
+    clock = systemClock,
   }: {
     extractor: MediaTextExtractor;
     verify?: MediaVerifier;
     port?: MediaPreparationPort | null;
+    random?: Random;
+    clock?: Clock;
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
     const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
+      clock,
+      random,
       database: createDurableDatabase({ storage: this.ctx.storage }),
       extractor,
       readMedia: readMediaOf({ blobs }),
