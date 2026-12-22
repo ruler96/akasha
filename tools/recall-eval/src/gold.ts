@@ -6,7 +6,7 @@ import type { GoldEntry, Question } from './questions';
 
 export type SourceTexts = { referenceToIds: Map<string, string[]>; idToText: Map<string, string> };
 
-export function referenceOf({ repo, path }: { repo: string; path: string }): string {
+function referenceOf({ repo, path }: { repo: string; path: string }): string {
   return `${repo}:${path}`;
 }
 

@@ -13,14 +13,14 @@ import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 
-export enum UploadStep {
+enum UploadStep {
   Create = 'create',
   Part = 'part',
   Complete = 'complete',
   Abort = 'abort',
 }
 
-export type UploadRoute = { sha256: string; step: UploadStep; uploadId: string | null; partNumber: number | null };
+type UploadRoute = { sha256: string; step: UploadStep; uploadId: string | null; partNumber: number | null };
 
 const COMPLETE_SEGMENT = 'complete';
 const SEGMENT_SEPARATOR = '/';
@@ -62,7 +62,7 @@ function stepOf({ method, tail }: { method: string; tail: string | undefined }):
   return null;
 }
 
-export function uploadRouteOf({ pathname, prefix, method }: { pathname: string; prefix: string; method: string }): UploadRoute | null {
+function uploadRouteOf({ pathname, prefix, method }: { pathname: string; prefix: string; method: string }): UploadRoute | null {
   const [sha256, uploads, uploadSegment, tail, ...rest] = pathname.slice(prefix.length).split(SEGMENT_SEPARATOR);
   const isUploadPath = sha256 !== undefined && MEDIA_SHA256_PATTERN.test(sha256) && uploads === MEDIA_UPLOADS_SEGMENT && rest.length === 0;
   if (!isUploadPath) return null;

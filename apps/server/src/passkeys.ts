@@ -21,12 +21,8 @@ export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
 
-export function relyingPartyId({ env }: { env: Cloudflare.Env }): string {
+function relyingPartyId({ env }: { env: Cloudflare.Env }): string {
   return new URL(publicOriginOf({ env })).hostname;
-}
-
-export function userHandleOf({ ownerId }: { ownerId: string }): string {
-  return isoBase64URL.fromUTF8String(ownerId);
 }
 
 export function createRegistrationOptions({

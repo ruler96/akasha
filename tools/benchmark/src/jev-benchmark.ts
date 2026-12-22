@@ -17,7 +17,7 @@ import { toInputItem } from './input';
 import { keyMetrics, median, qualityOf, type BenchmarkRow } from './openrouter-benchmark';
 import { scorePredictions } from './scoring';
 
-export type JevItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
+type JevItem = { id: string; answers: Record<string, unknown>; invalid: boolean };
 
 export type JevRun = { row: BenchmarkRow; items: JevItem[] };
 

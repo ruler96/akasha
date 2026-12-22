@@ -12,7 +12,7 @@ import {
 import { keyFromEnv, loadKeyFromEnv } from './env';
 import { required } from './required';
 
-export type TokenUsage = { input: number; output: number };
+type TokenUsage = { input: number; output: number };
 
 export type OpenRouterResponse = { text: string | null; durationMs: number; usage: TokenUsage; costUsd: number };
 

@@ -78,7 +78,7 @@ function causeOf({
   return FailureCause.Query;
 }
 
-export function classifyQuestion({
+function classifyQuestion({
   score,
   gold,
   entries,

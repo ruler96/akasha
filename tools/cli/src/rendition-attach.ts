@@ -16,7 +16,7 @@ import type { SessionLock } from './session-lock';
 
 export type AttachWork = { completionKey: string; externalReference: string; mediaFiles: MediaFile[] };
 
-export type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
+type Attachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
 export type RenditionFailure = { sha256: string; reason: string };
 

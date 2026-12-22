@@ -108,7 +108,7 @@ const referenceSchema = z.object({
   listCostPerThousandItemsUsd: z.number(),
 });
 
-export function splitGoldIntoBatches({ golds }: { golds: GoldItem[] }): GoldItem[][] {
+function splitGoldIntoBatches({ golds }: { golds: GoldItem[] }): GoldItem[][] {
   return Array.from({ length: Math.ceil(golds.length / BATCH_SIZE) }, (_, index) =>
     golds.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
   );

@@ -6,7 +6,7 @@ import type { SearchRunner } from './search-runner';
 import { mapSequentially } from './sequence';
 import type { SearchStrategy } from './strategies';
 
-export type QuestionOutcome = { id: string; category: string; restricted: boolean; queries: number; goldRank: number | null; gold: number };
+type QuestionOutcome = { id: string; category: string; restricted: boolean; queries: number; goldRank: number | null; gold: number };
 
 export type StrategyReport = {
   name: string;
@@ -17,7 +17,7 @@ export type StrategyReport = {
   questions: QuestionOutcome[];
 };
 
-export type IndexReport = {
+type IndexReport = {
   questions: number;
   terms: number;
   termSourcePairs: number;

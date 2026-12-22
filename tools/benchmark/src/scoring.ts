@@ -20,7 +20,7 @@ import {
 } from './constants';
 import { resolveCanonical } from './people';
 
-export type MicroCounter = { truePositives: number; falsePositives: number; falseNegatives: number };
+type MicroCounter = { truePositives: number; falsePositives: number; falseNegatives: number };
 
 export type MicroMetrics = { precision: number | null; recall: number | null; f1: number | null };
 

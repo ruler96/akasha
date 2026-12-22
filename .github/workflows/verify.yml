@@ -48,6 +48,8 @@ jobs:
       - uses: ./.github/actions/install
       - run: pnpm format:check
       - run: pnpm -r typecheck
+      - run: pnpm dead-code
+      - run: bash scripts/dead-code.test.sh
       - run: pnpm docs:check
       - run: pnpm test:hooks
       - run: bash scripts/verify.test.sh

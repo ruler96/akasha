@@ -7,7 +7,7 @@ export enum FloorPolicy {
   Fail = 'fail',
 }
 
-export const refusedMediaSchema = z.object({ sha256: z.string(), reason: z.string() });
+const refusedMediaSchema = z.object({ sha256: z.string(), reason: z.string() });
 
 export const itemAnswerSchema = z.object({
   index: z.number(),

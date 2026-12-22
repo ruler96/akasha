@@ -6,7 +6,7 @@ import {
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
-  MEDIA_TEXT_CEILING_BYTES,
+  MEDIA_MAX_BYTES,
   MEDIA_FONT_MIME_PREFIX,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NOT_SUPPORTED_YET_REASON,
@@ -98,7 +98,7 @@ export const SPEECH_CONVERTED_MIMES: string[] = [...OGG_MIMES, AAC_MIME];
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...SPEECH_CONVERTED_MIMES];
 
 const MAX_BYTES_BY_KIND: Record<MediaKind, number | null> = {
-  [MediaKind.Text]: MEDIA_TEXT_CEILING_BYTES,
+  [MediaKind.Text]: MEDIA_MAX_BYTES,
   [MediaKind.Document]: MEDIA_DOCUMENT_MAX_BYTES,
   [MediaKind.Archive]: MEDIA_ARCHIVE_MAX_BYTES,
   [MediaKind.Image]: MEDIA_IMAGE_MAX_BYTES,
@@ -133,13 +133,13 @@ export function isCsvOf({ mime }: { mime: string }): boolean {
 }
 
 export function maxBytesOf({ mime }: { mime: string }): number | null {
-  if (isCsvOf({ mime })) return MEDIA_TEXT_CEILING_BYTES;
+  if (isCsvOf({ mime })) return MEDIA_MAX_BYTES;
   return MAX_BYTES_BY_KIND[mediaKindOf({ mime })];
 }
 
 export function isSplitJobOf({ mime, size }: { mime: string; size: number }): boolean {
   const isLongText = mediaKindOf({ mime }) === MediaKind.Text && size > TEXT_MAX_LENGTH;
-  const isOversizedCsv = isCsvOf({ mime }) && size > MEDIA_DOCUMENT_MAX_BYTES && size <= MEDIA_TEXT_CEILING_BYTES;
+  const isOversizedCsv = isCsvOf({ mime }) && size > MEDIA_DOCUMENT_MAX_BYTES && size <= MEDIA_MAX_BYTES;
   return isLongText || isOversizedCsv;
 }
 

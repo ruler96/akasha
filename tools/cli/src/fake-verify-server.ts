@@ -1,6 +1,6 @@
 import { type Fetcher } from '@akasha/client';
 
-export type FakeVerifyRequest = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean; cursor: string | null; maxSources: number };
+type FakeVerifyRequest = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean; cursor: string | null; maxSources: number };
 
 export type FakeVerifyServer = { fetcher: Fetcher; requests: FakeVerifyRequest[] };
 
@@ -9,8 +9,8 @@ type FakePage = { sources: number; nextCursor: string | null };
 const TOO_MANY_REQUESTS = 429;
 const COST_PER_SOURCE_USD = 0.001;
 export const RATE_LIMIT_RETRY_SECONDS = 2;
-export const RATE_LIMIT_TEXT_PREFIX = 'Verification rate limit reached; try again in ';
-export const RATE_LIMIT_TEXT_SUFFIX = ' seconds';
+const RATE_LIMIT_TEXT_PREFIX = 'Verification rate limit reached; try again in ';
+const RATE_LIMIT_TEXT_SUFFIX = ' seconds';
 
 export function createFakeVerifyServer({
   pages,

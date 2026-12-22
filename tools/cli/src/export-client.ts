@@ -5,10 +5,10 @@ import { ProgressUnit, type ProgressState } from './progress';
 import type { Session } from './session';
 
 export type ExportedBrain = { records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
-export type KindCounts = Record<ExportRecordKind, number>;
+type KindCounts = Record<ExportRecordKind, number>;
 export type ExportTally = { announced: KindCounts; received: KindCounts };
 
-export function fetchExportPage({
+function fetchExportPage({
   session,
   cursor,
   fetcher,

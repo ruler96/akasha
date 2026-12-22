@@ -50,7 +50,7 @@ function unwrapped({ text }: { text: string }): string {
   return text.slice(start, text.lastIndexOf(UNTRUSTED_CLOSING_TAG));
 }
 
-export function contentOf<Shape>({ outcome }: { outcome: ToolOutcome }): Shape {
+function contentOf<Shape>({ outcome }: { outcome: ToolOutcome }): Shape {
   const [first] = outcome.texts;
   if (first === undefined) throw new Error('Tool answered without content');
   if (outcome.isError) throw new Error(`Tool failed: ${first}`);

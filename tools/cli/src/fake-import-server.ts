@@ -12,7 +12,7 @@ import {
 } from '@akasha/core';
 import { pauseFor } from './node-adapters';
 
-export type FakeImportCall = { name: string; itemCount: number };
+type FakeImportCall = { name: string; itemCount: number };
 
 export type FakeImportServer = {
   fetcher: Fetcher;
@@ -29,7 +29,7 @@ export type FakeImportServer = {
 
 type FakeAttachment = { externalReference: string; sha256s: string[]; renditionOf?: string };
 
-export type FakeHold = { currentBox: string; floor: string; suggestedBox: string | null };
+type FakeHold = { currentBox: string; floor: string; suggestedBox: string | null };
 export type FakeExtractionItem = {
   sourceId: string;
   sha256: string;

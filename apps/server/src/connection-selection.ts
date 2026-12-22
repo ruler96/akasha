@@ -21,7 +21,7 @@ function selectionOf({ row }: { row: z.infer<typeof selectionRowSchema> }): Conn
   return { mode: row.mode, boxes: boxesSchema.parse(JSON.parse(row.boxes)) };
 }
 
-export function generateApprovalId(): string {
+function generateApprovalId(): string {
   return isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(APPROVAL_ID_BYTES)));
 }
 

@@ -9,7 +9,7 @@ import type { Session } from './session';
 
 export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
 
-export type MoveFailure = { requested: string; reason: string };
+type MoveFailure = { requested: string; reason: string };
 
 export type MoveReport = { moved: number; unchanged: number; failures: MoveFailure[] };
 

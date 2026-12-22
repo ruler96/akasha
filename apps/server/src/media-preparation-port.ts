@@ -4,7 +4,7 @@ export type PreparationInstance = { ownerId: string; sha256: string };
 
 export type PreparedRenditionInfo = { name: string; mime: string; size: number };
 
-export type PageBatch = { nextPage: number | null; pageTotal: number };
+type PageBatch = { nextPage: number | null; pageTotal: number };
 
 export type PreparationStatus = {
   status: PreparationContainerStatus;

@@ -55,7 +55,6 @@ export const CLAUDE_PROGRAM = 'claude';
 export const PLUGIN_NAME = 'akasha@akasha';
 export const MARKETPLACE_NAME = 'akasha';
 export const MARKETPLACE_SOURCE = 'ruler96/akasha';
-export const TOOL_ARGUMENTS_NONE = {};
 export const SESSION_ENDED_MESSAGE = 'The session has ended and cannot be renewed: run `akasha login` to sign in again';
 export const NOT_SIGNED_IN_MESSAGE = 'Not signed in: run `akasha login`, or set AKASHA_URL and AKASHA_TOKEN';
 export const UNSUPPORTED_PLATFORM_MESSAGE =

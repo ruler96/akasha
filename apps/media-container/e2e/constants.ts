@@ -24,10 +24,3 @@ export enum RenditionMime {
   Jpeg = 'image/jpeg',
   Png = 'image/png',
 }
-
-export enum PreparationStatus {
-  Idle = 'idle',
-  Running = 'running',
-  Done = 'done',
-  Failed = 'failed',
-}

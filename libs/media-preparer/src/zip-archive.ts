@@ -30,7 +30,7 @@ export class ArchiveRejectedError extends Error {}
 
 export type ArchiveLimits = { maxEntries: number; maxUncompressedBytes: number };
 
-export type ArchiveEntry = { name: string; bytes: Buffer };
+type ArchiveEntry = { name: string; bytes: Buffer };
 
 export type ArchiveSkip = { name: string; reason: string };
 

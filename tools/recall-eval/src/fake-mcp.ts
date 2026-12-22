@@ -4,7 +4,7 @@ import type { Fetcher } from '@akasha/client';
 
 export const FAKE_ORIGIN = 'https://akasha.example';
 export const FAKE_CLIENT_IDENTIFIER = 'client-1';
-export const FAKE_PAGE_CHARACTERS = 40;
+const FAKE_PAGE_CHARACTERS = 40;
 const ACCESS_LIFETIME_SECONDS = 900;
 const UNAUTHORIZED_STATUS = 401;
 const BAD_REQUEST_STATUS = 400;
@@ -12,7 +12,7 @@ const STALE_ACCESS_TOKEN = 'stale';
 
 export type FakeSource = { sourceId: string; title: string; text: string };
 
-export type FakeMcpCall = { tool: string; args: Record<string, unknown>; authorization: string | null };
+type FakeMcpCall = { tool: string; args: Record<string, unknown>; authorization: string | null };
 
 export type FakeMcp = {
   fetcher: Fetcher;

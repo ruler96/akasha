@@ -67,7 +67,7 @@ function tooSmallReasonOf({ dimensions }: { dimensions: ImageDimensions | null }
   return `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (${dimensions.width}x${dimensions.height})`;
 }
 
-export function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
+function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
   const view = new Uint8Array(bytes);
   const chunkCount = Math.ceil(view.length / MEDIA_BASE64_CHUNK_BYTES);
   const chunks = Array.from({ length: chunkCount }, (_, index) =>
