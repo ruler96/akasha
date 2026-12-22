@@ -15,6 +15,7 @@ export const EMBEDDING_SPEND_CAP_REASON = 'daily embedding spend cap reached';
 export const MILLISECONDS_PER_DAY = 86_400_000;
 export const MILLISECONDS_PER_HOUR = 3_600_000;
 export const HANDOFF_LIFETIME_DAYS = 7;
+export const NOT_IMPORTED_LIFETIME_DAYS = 30;
 export const RETRY_AFTER_HEADER = 'retry-after';
 export const VERIFIER_RETRY_BASE_DELAY_MILLISECONDS = 1_000;
 export const VERIFIER_RETRY_AFTER_MAX_MILLISECONDS = 10_000;

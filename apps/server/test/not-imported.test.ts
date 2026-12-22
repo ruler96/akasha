@@ -1,0 +1,123 @@
+import { AgentRole, Domain, MediaType, MILLISECONDS_PER_DAY, NOT_IMPORTED_LIFETIME_DAYS, Sensitivity, Tool } from '@akasha/core';
+import { describe, expect, it } from 'vitest';
+import { callTool, obtainToken, toolContent, toolError } from './client';
+import { callToolWithGrant } from './grant-client';
+import { withBrain } from './brain';
+import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { env } from 'cloudflare:test';
+
+const HOME_BOX = 'home-personal';
+const SECRET_BOX = {
+  slug: 'work-secret-not-imported',
+  name: 'Work secret not imported',
+  domain: Domain.Work,
+  sensitivity: Sensitivity.Secret,
+  restricted: true,
+};
+const SHA256 = 'a'.repeat(64);
+const UNSUPPORTED_REASON = 'not supported yet: image/heic';
+const BRIEF_LINE = 'pasta: 1 arquivo não importado em home-personal: not supported yet: image/heic';
+
+function recordItem({ box = HOME_BOX, sha256 = SHA256 }: { box?: string; sha256?: string } = {}) {
+  return { box, name: 'foto.heic', mime: 'image/heic', size: 2048, sha256, reason: UNSUPPORTED_REASON };
+}
+
+async function ownerTokenOf({ owner }: { owner: TestOwner }): Promise<string> {
+  return (await obtainToken({ owner, role: AgentRole.Owner })).access_token;
+}
+
+async function recordNotImported({ token, items }: { token: string; items: Record<string, unknown>[] }) {
+  return callTool({ token, name: Tool.RecordNotImported, args: { items } });
+}
+
+async function briefOf({ token }: { token: string }): Promise<{ notImported: number; notImportedLine: string | null }> {
+  return toolContent(await callTool({ token, name: Tool.Brief, args: {} })) as { notImported: number; notImportedLine: string | null };
+}
+
+async function importWithMedia({ token, sha256 }: { token: string; sha256: string }): Promise<void> {
+  const response = await callTool({
+    token,
+    name: Tool.ImportSources,
+    args: {
+      items: [
+        {
+          externalReference: 'imported-later',
+          originalDate: '2026-12-20T10:00:00.000Z',
+          box: HOME_BOX,
+          sourceType: MediaType.Note,
+          title: 'Foto importada depois',
+          text: 'Foto que chegou pela pasta',
+          model: 'not-imported-test',
+          media: [sha256],
+        },
+      ],
+    },
+  });
+  expect(toolError(response)).toBeNull();
+}
+
+describe('files the automatic folder could not import', () => {
+  it('extraction_status lists them and brief counts them with a ready line', async () => {
+    const token = await ownerTokenOf({ owner: primaryOwner() });
+    const recorded = await recordNotImported({ token, items: [recordItem()] });
+    expect(toolContent(recorded)).toEqual({ recorded: 1 });
+    const status = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      notImported: { box: string; name: string; reason: string; sha256: string }[];
+      notImportedTotal: number;
+    };
+    expect(status.notImportedTotal).toBe(1);
+    expect(status.notImported).toEqual([
+      expect.objectContaining({ box: HOME_BOX, name: 'foto.heic', reason: UNSUPPORTED_REASON, sha256: SHA256 }),
+    ]);
+    expect(await briefOf({ token })).toEqual({ notImported: 1, notImportedLine: BRIEF_LINE });
+  });
+
+  it('an entry disappears when a source imports the same sha256', async () => {
+    const owner = primaryOwner();
+    const token = await ownerTokenOf({ owner });
+    await recordNotImported({ token, items: [recordItem()] });
+    await withBrain({
+      owner,
+      work: () => env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId)).registerMedia({ sha256: SHA256, mime: 'image/heic', size: 2048 }),
+    });
+    await importWithMedia({ token, sha256: SHA256 });
+    expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
+  });
+
+  it('an entry disappears 30 days after it was recorded', async () => {
+    const owner = primaryOwner();
+    const token = await ownerTokenOf({ owner });
+    await recordNotImported({ token, items: [recordItem()] });
+    const lapsed = new Date(Date.now() - (NOT_IMPORTED_LIFETIME_DAYS * MILLISECONDS_PER_DAY + 1)).toISOString();
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE not_imported SET recorded_at = ? WHERE sha256 = ?', params: [lapsed, SHA256] }),
+    });
+    expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
+  });
+
+  it('another owner does not see them', async () => {
+    const token = await ownerTokenOf({ owner: primaryOwner() });
+    await recordNotImported({ token, items: [recordItem()] });
+    const other = await createOwner();
+    const otherToken = await ownerTokenOf({ owner: other });
+    expect(await briefOf({ token: otherToken })).toEqual({ notImported: 0, notImportedLine: null });
+  });
+
+  it('a box the connection cannot see hides its entries', async () => {
+    const owner = primaryOwner();
+    const token = await ownerTokenOf({ owner });
+    await callTool({ token, name: Tool.CreateBox, args: SECRET_BOX });
+    await recordNotImported({ token, items: [recordItem({ box: SECRET_BOX.slug, sha256: 'b'.repeat(64) })] });
+    expect(await briefOf({ token })).toEqual({ notImported: 1, notImportedLine: expect.stringContaining(SECRET_BOX.slug) });
+    const mentorBrief = toolContent(
+      await callToolWithGrant({ owner, role: AgentRole.Mentor, allowedBoxes: [HOME_BOX], name: Tool.Brief, args: {} }),
+    ) as { notImported: number };
+    expect(mentorBrief.notImported).toBe(0);
+  });
+
+  it('only the owner can record them', async () => {
+    const mentor = (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
+    expect(toolError(await recordNotImported({ token: mentor, items: [recordItem()] }))).not.toBeNull();
+  });
+});

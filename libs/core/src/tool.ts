@@ -39,6 +39,7 @@ export enum Tool {
   AttachMedia = 'attach_media',
   ExtractionStatus = 'extraction_status',
   ExtractionRetryFailed = 'extraction_retry_failed',
+  RecordNotImported = 'record_not_imported',
   MoveSources = 'move_sources',
   Handoff = 'handoff',
   Handoffs = 'handoffs',
