@@ -6,6 +6,7 @@ import type {
   GrantScope,
   AuditLog,
   HandoffRepository,
+  GraphReadModel,
   HarnessReadModel,
   IntakeDuplicates,
   VerificationLanguage,
@@ -35,6 +36,7 @@ export type RoleContext = {
   intakeDuplicates: IntakeDuplicates;
   handoffRepository: HandoffRepository;
   harnessReadModel: HarnessReadModel;
+  graphReadModel: GraphReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
   vectorCache: SourceVectorCache;

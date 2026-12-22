@@ -1,7 +1,6 @@
 import {
   auditStatement,
   AuditedTable,
-  edgeByIdStatement,
   entityScopeStatement,
   FactStatus,
   linkIdentityStatement,
@@ -24,7 +23,6 @@ const SAME_BOX_MESSAGE = 'Entities in the same box cannot be linked; merge them 
 const RELATIONSHIP_NOT_FOUND_MESSAGE = 'Relationship not found in this scope';
 const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 
-type EdgeStatusRow = { id: number; status: FactStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 type EntityBoxRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
@@ -42,7 +40,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ edgeId, verdict }) => {
-      const edge = await database.first<EdgeStatusRow>(edgeByIdStatement({ edgeId, scope }));
+      const edge = await context.graphReadModel.edgeAccess({ edgeId, scope });
       if (edge === null) return errorResult({ message: RELATIONSHIP_NOT_FOUND_MESSAGE });
       if (edge.status !== FactStatus.Proposed) return errorResult({ message: ONLY_PROPOSED_MESSAGE });
       await database.transaction([

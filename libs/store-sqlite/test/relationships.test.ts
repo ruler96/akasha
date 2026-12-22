@@ -1,26 +1,23 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { edgesBetweenStatement, identityLinksOfStatement, neighborEdgesStatement, pathsStatement } from '../src/graph-read-statements';
 import {
   AgentRole,
   directionOf,
-  edgesBetweenStatement,
   FactStatus,
   forgetSourceStatements,
-  identityLinksOfStatement,
   insertEdgeStatement,
   isSymmetricRelation,
   linkIdentityStatement,
   mergeEntitiesStatements,
-  neighborEdgesStatement,
-  pathsStatement,
   RelationDirection,
   RelationKind,
   reviewEdgeStatement,
   type GrantScope,
   type ProposedRelationship,
-} from '../src';
-import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
-import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
+import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

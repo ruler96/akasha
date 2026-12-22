@@ -2,7 +2,6 @@ import {
   AgentRole,
   DEFAULT_LIMIT,
   OVERDUE_WINDOW_DAYS,
-  neighborEdgesStatement,
   roleCurrentFactsStatement,
   roleOpenCommitmentsStatement,
   roleTimelineStatement,
@@ -34,7 +33,7 @@ import type { RoleContext } from './context';
 import { enrichmentHintsOf } from './enrichment-hints';
 import { resolveEntity } from './entities';
 import { searchRetryAfterSeconds } from './search-rate-limit';
-import { relationshipView, type EdgeRow } from './relationships';
+import { relationshipView } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
 import { identifierSchema, readingQuerySchema } from './schemas';
 import { todayIsoDate } from './time';
@@ -176,9 +175,13 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
           limit,
         }),
       );
-      const edges = await database.all<EdgeRow>(
-        neighborEdgesStatement({ entityId: found.entityId, boxId: found.boxId, asOf: todayIsoDate(), limit, scope }),
-      );
+      const edges = await context.graphReadModel.neighborEdges({
+        entityId: found.entityId,
+        boxId: found.boxId,
+        asOf: todayIsoDate(),
+        limit,
+        scope,
+      });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({ context, tool: Tool.Person, count: currentFacts.length + openCommitments.length + relationships.length });
       return resultWithSource({ tool: Tool.Person, content: { entity: found, currentFacts, openCommitments, relationships } });

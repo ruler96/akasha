@@ -14,7 +14,14 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlAuditLog, sqlHandoffRepository, sqlHarnessReadModel, sqlIntakeDuplicates, sqlUnitOfWork } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlHandoffRepository,
+  sqlGraphReadModel,
+  sqlHarnessReadModel,
+  sqlIntakeDuplicates,
+  sqlUnitOfWork,
+} from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -37,6 +44,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     vectorCache: createSourceVectorCache(),
