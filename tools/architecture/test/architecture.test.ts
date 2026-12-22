@@ -76,6 +76,8 @@ describe('forbidden API rule', () => {
     ['Math.random', 'const jitter = Math.random();'],
     ['randomUUID', 'const id = crypto.randomUUID();'],
     ['fetch', 'await fetch(url);'],
+    ['window.fetch', 'const response = await window.fetch(url);'],
+    ['globalThis.fetch', 'const response = await globalThis.fetch(url);'],
     ['setTimeout', 'setTimeout(run, 10);'],
     ['performance.now', 'const started = performance.now();'],
     ['env.X', 'const db = env.DIRECTORY;'],
