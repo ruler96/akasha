@@ -4,9 +4,17 @@ import { edgeBacklogSourcesStatement, enqueueEdgeJobStatement, queuedEdgeSources
 
 type BacklogSource = { sourceId: string; contentHash: string; sensitivity: Sensitivity; injectionSuspected: number; text: string };
 
-export type EdgeBacklog = { enqueued: number; alreadyQueued: number; ineligible: number };
+export type EdgeBacklog = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
 
-export async function enqueueEdgeBacklogOf({ database, at }: { database: SqlDatabase; at: string }): Promise<EdgeBacklog> {
+export async function enqueueEdgeBacklogOf({
+  database,
+  at,
+  limit,
+}: {
+  database: SqlDatabase;
+  at: string;
+  limit: number;
+}): Promise<EdgeBacklog> {
   const sources = await database.all<BacklogSource>(edgeBacklogSourcesStatement());
   const eligible = sources.filter((source) =>
     isEligibleForEdges({
@@ -19,7 +27,8 @@ export async function enqueueEdgeBacklogOf({ database, at }: { database: SqlData
     queuedEdgeSourcesStatement({ promptVersion: EDGE_EXTRACTION_PROMPT_VERSION, model: OPENROUTER_EDGE_MODEL }),
   );
   const queuedSourceIds = new Set(queued.map(({ sourceId }) => sourceId));
-  const toEnqueue = eligible.filter((source) => !queuedSourceIds.has(source.sourceId));
+  const notQueued = eligible.filter((source) => !queuedSourceIds.has(source.sourceId));
+  const toEnqueue = notQueued.slice(0, limit);
   await database.transaction(
     toEnqueue.map((source) =>
       enqueueEdgeJobStatement({
@@ -33,7 +42,8 @@ export async function enqueueEdgeBacklogOf({ database, at }: { database: SqlData
   );
   return {
     enqueued: toEnqueue.length,
-    alreadyQueued: eligible.length - toEnqueue.length,
+    alreadyQueued: eligible.length - notQueued.length,
     ineligible: sources.length - eligible.length,
+    remaining: notQueued.length - toEnqueue.length,
   };
 }
