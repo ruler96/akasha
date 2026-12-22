@@ -12,7 +12,8 @@ import {
   Tool,
   VERIFIER_MAX_PAID_CALLS,
 } from '@akasha/core';
-import { JEV_REFUSED_STATUS_CODE, jevCostUsd } from '@akasha/jev-client';
+import { JEV_REFUSED_STATUS_CODE } from '@akasha/jev-client';
+import { jevCostUsd } from '@akasha/jev-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';

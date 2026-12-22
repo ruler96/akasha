@@ -1,15 +1,15 @@
-import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd, JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf } from '@akasha/jev-client';
+import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
+import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
+import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   memorySpendLedger,
-  SpendProvider,
   withSpendCap,
   type Verifier,
   type SpendLedger,
   VERIFIER_CHARACTER_LIMIT,
-  JevLanguage,
+  VerificationLanguage,
   VerificationVerdictStatus,
   ProviderFailureKind,
-  VERIFIER_UNAVAILABLE_MESSAGE,
 } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
       key: 'key',
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
     }),
-    spend: { ledger, provider: SpendProvider.Jev, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
+    spend: { ledger, provider: JEV_SPEND_PROVIDER, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
   });
 }
 
@@ -56,7 +56,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,
@@ -80,7 +80,7 @@ describe('typeSafeJevVerifier', () => {
       pause: async ({ milliseconds }) => {
         waits.push(milliseconds);
       },
-    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(waits).toEqual([2_000]);
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -88,11 +88,11 @@ describe('typeSafeJevVerifier', () => {
 
   it('does not call TypeSafe once the daily cap is spent', async () => {
     const ledger = memorySpendLedger();
-    await ledger.record({ provider: SpendProvider.Jev, day: SPEND_DAY, costUsd: SPEND_CAP_USD });
+    await ledger.record({ provider: JEV_SPEND_PROVIDER, day: SPEND_DAY, costUsd: SPEND_CAP_USD });
     const fetcher = vi.fn();
     const verdict = await cappedVerifierOf({ ledger, fetcher: fetcher as unknown as typeof fetch }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,
@@ -117,7 +117,7 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async ({ costUsd }) => {
         recordedCosts.push(costUsd);
       },
-    }).verify({ text: TEXT, language: JevLanguage.Portuguese });
+    }).verify({ text: TEXT, language: VerificationLanguage.Portuguese });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(recordedCosts).toEqual([JEV_CALL_ESTIMATED_COST_USD, JEV_CALL_ESTIMATED_COST_USD, jevCostUsd({ inputTokens: 1 })]);
   });
@@ -131,7 +131,7 @@ describe('typeSafeJevVerifier', () => {
         typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Decided,
@@ -151,7 +151,7 @@ describe('typeSafeJevVerifier', () => {
         }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toMatchObject({ status: VerificationVerdictStatus.Failed, failureKind: ProviderFailureKind.RateLimited });
   });
@@ -165,7 +165,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,
@@ -184,7 +184,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     const detail = verdict.status === VerificationVerdictStatus.Failed ? verdict.detail : null;
     expect(detail).not.toContain('\u0007');
@@ -202,7 +202,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,
@@ -225,7 +225,7 @@ describe('typeSafeJevVerifier', () => {
         }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(consoleError).toHaveBeenCalledWith(VERIFIER_UNAVAILABLE_MESSAGE, ProviderFailureKind.RateLimited, expect.anything());
     consoleError.mockRestore();
@@ -242,7 +242,7 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,
@@ -262,7 +262,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }),
     }).verify({
       text: TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
@@ -280,7 +280,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict.status).toBe(VerificationVerdictStatus.Decided);
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -295,7 +295,7 @@ describe('typeSafeJevVerifier', () => {
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     expect(verdict).toEqual({
       status: VerificationVerdictStatus.Failed,

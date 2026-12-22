@@ -12,7 +12,14 @@ import {
   runJev,
   typeSafeTransportOf,
 } from '../src/index';
-import { Domain, paidCallBudgetOf, Sensitivity, JevLanguage, VERIFIER_CHARACTER_LIMIT, VERIFIER_MAX_PAID_CALLS } from '@akasha/core';
+import {
+  Domain,
+  paidCallBudgetOf,
+  Sensitivity,
+  VerificationLanguage,
+  VERIFIER_CHARACTER_LIMIT,
+  VERIFIER_MAX_PAID_CALLS,
+} from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,7 +32,7 @@ const JEV_RESPONSE = JSON.stringify({
 const TEST_URL = 'http://127.0.0.1:8787/jev-stub';
 
 describe('runJev with an injected transport', () => {
-  const body = buildJevBody({ text: 'text', language: JevLanguage.English });
+  const body = buildJevBody({ text: 'text', language: VerificationLanguage.English });
 
   it('posts the body with the bearer key to the transport url', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
@@ -124,7 +131,7 @@ describe('runJev with an injected transport', () => {
 });
 
 describe('runJev Retry-After', () => {
-  const body = buildJevBody({ text: 'text', language: JevLanguage.English });
+  const body = buildJevBody({ text: 'text', language: VerificationLanguage.English });
 
   it('reports the Retry-After seconds of a rate limited answer in milliseconds', async () => {
     const fetcher: typeof fetch = async () => new Response('slow down', { status: 429, headers: { 'retry-after': '2' } });
@@ -181,7 +188,7 @@ describe('decisionWithRefusalRetry', () => {
     await decisionWithRefusalRetry({
       text: 'a'.repeat(VERIFIER_CHARACTER_LIMIT + 10),
       key: 'k',
-      language: JevLanguage.English,
+      language: VerificationLanguage.English,
       transport: { url: TEST_URL, fetcher: refuseThenAnswer },
       budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
       recordPaidCall: async () => undefined,
@@ -198,7 +205,7 @@ describe('decisionWithRefusalRetry', () => {
     await decisionWithRefusalRetry({
       text: 'text',
       key: 'k',
-      language: JevLanguage.English,
+      language: VerificationLanguage.English,
       transport: { url: TEST_URL, fetcher: answers },
       budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
       recordPaidCall: async ({ costUsd }) => {
@@ -220,7 +227,7 @@ describe('decisionWithRefusalRetry', () => {
       decisionWithRefusalRetry({
         text: 'text',
         key: 'k',
-        language: JevLanguage.English,
+        language: VerificationLanguage.English,
         transport: { url: TEST_URL, fetcher: refusing },
         budget,
         recordPaidCall: async () => undefined,
@@ -239,7 +246,7 @@ describe('decisionWithRefusalRetry', () => {
       decisionWithRefusalRetry({
         text: 'text',
         key: 'k',
-        language: JevLanguage.English,
+        language: VerificationLanguage.English,
         transport: { url: TEST_URL, fetcher: refusedKey },
         budget: paidCallBudgetOf({ maxCalls: VERIFIER_MAX_PAID_CALLS }),
         recordPaidCall: async () => undefined,

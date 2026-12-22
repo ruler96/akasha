@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { buildJevBody, decideByJev, estimateJevCostUsd, type JevBody, type JevResponse } from '@akasha/jev-client';
-import { type GoldItem, type JevLanguage } from '@akasha/core';
+import { type GoldItem, type VerificationDecision, type VerificationLanguage } from '@akasha/core';
 import { requireBalance, recordSpend, type Budget } from './budget';
 import type { ClassificationResult } from './classification';
 import { COST_DECIMALS, ITEMS_PER_THOUSAND, JEV_COMPARISON_MODELS, JEV_STRATEGY_NAME, ModelOrigin, REPORT_DECIMALS } from './constants';
@@ -14,7 +13,15 @@ type JevItem = { id: string; answers: Record<string, unknown>; invalid: boolean 
 
 export type JevRun = { row: BenchmarkRow; items: JevItem[] };
 
-export type CallJev = ({ body, key }: { body: JevBody; key: string }) => Promise<JevResponse>;
+type JevAnswers = Record<string, unknown>;
+
+type JevResponse = { answers: JevAnswers; costUsd: number; durationMs: number };
+
+export type JevPort = {
+  callJev: ({ text, language, key }: { text: string; language: VerificationLanguage; key: string }) => Promise<JevResponse>;
+  estimateUsd: ({ text, language }: { text: string; language: VerificationLanguage }) => number;
+  decide: ({ answers }: { answers: JevAnswers }) => VerificationDecision;
+};
 
 type ExecutedItem = {
   id: string;
@@ -28,7 +35,7 @@ const TABLE_HEADER = ['strategy', 'domains F1', 'sensitivity', 'dangerous', 'inj
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
 
-export function jevRowName({ language }: { language: JevLanguage }): string {
+export function jevRowName({ language }: { language: VerificationLanguage }): string {
   return `${JEV_STRATEGY_NAME} (${language})`;
 }
 
@@ -37,22 +44,21 @@ async function runItem({
   language,
   key,
   budget,
-  callJev,
+  jev,
 }: {
   gold: GoldItem;
-  language: JevLanguage;
+  language: VerificationLanguage;
   key: string;
   budget: Budget;
-  callJev: CallJev;
+  jev: JevPort;
 }): Promise<ExecutedItem> {
   const item = toInputItem({ item: gold });
-  const body = buildJevBody({ text: item.text, language });
-  requireBalance({ budget, estimateUsd: estimateJevCostUsd({ body }) });
-  const response = await callJev({ body, key });
+  requireBalance({ budget, estimateUsd: jev.estimateUsd({ text: item.text, language }) });
+  const response = await jev.callJev({ text: item.text, language, key });
   recordSpend({ budget, costUsd: response.costUsd });
   const base = { id: item.id, answers: response.answers, durationMs: response.durationMs, costUsd: response.costUsd };
   try {
-    return { ...base, prediction: classifyHybrid({ item, decision: decideByJev({ answers: response.answers }) }) };
+    return { ...base, prediction: classifyHybrid({ item, decision: jev.decide({ answers: response.answers }) }) };
   } catch (error) {
     if (error instanceof z.ZodError) return { ...base, prediction: null };
     throw error;
@@ -65,10 +71,10 @@ export async function runJevBenchmark({
   ...parameters
 }: {
   golds: GoldItem[];
-  language: JevLanguage;
+  language: VerificationLanguage;
   key: string;
   budget: Budget;
-  callJev: CallJev;
+  jev: JevPort;
 }): Promise<JevRun> {
   const executedItems = await golds.reduce<Promise<ExecutedItem[]>>(
     async (accumulated, gold) => [...(await accumulated), await runItem({ gold, language, ...parameters })],

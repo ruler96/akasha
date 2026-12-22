@@ -10,7 +10,7 @@ import {
 } from '../src/verifier-port';
 import type { Pause } from '../src/pause';
 import { VERIFIER_RETRY_AFTER_MAX_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS, VERIFIER_MAX_PAID_CALLS } from '../src/constants';
-import { JevLanguage } from '../src/jev-enums';
+import { VerificationLanguage } from '../src/verification-language';
 import { ProviderFailureKind } from '../src/provider-failure';
 
 const DECISION: VerificationDecision = { domains: [], sensitivity: Sensitivity.Personal, injection: false, commitment: false };
@@ -71,7 +71,7 @@ describe('verifiedWithRetry', () => {
     await verifiedWithRetry({
       attempt,
       text: 'texto',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
       pause: async ({ signal }) => {
         signals.push(signal);
       },
@@ -85,7 +85,7 @@ describe('verifiedWithRetry', () => {
     const verdict = await verifiedWithRetry({
       attempt,
       text: 'texto',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
     });
@@ -98,7 +98,7 @@ describe('verifiedWithRetry', () => {
     const verdict = await verifiedWithRetry({
       attempt,
       text: 'texto',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
     });
@@ -111,7 +111,7 @@ describe('verifiedWithRetry', () => {
     const verdict = await verifiedWithRetry({
       attempt,
       text: 'texto',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
     });
@@ -124,7 +124,7 @@ describe('verifiedWithRetry', () => {
     const verdict = await verifiedWithRetry({
       attempt,
       text: 'texto',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
       pause: recordingPause().pause,
       maxPaidCalls: 1,
     });
@@ -135,7 +135,13 @@ describe('verifiedWithRetry', () => {
   it('waits the backoff before each retry and not after the last attempt', async () => {
     const { attempt } = attemptAnswering([failedWith({ failureKind: ProviderFailureKind.ProviderDown })]);
     const { pause, waits } = recordingPause();
-    await verifiedWithRetry({ attempt, text: 'texto', language: JevLanguage.Portuguese, pause, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
+    await verifiedWithRetry({
+      attempt,
+      text: 'texto',
+      language: VerificationLanguage.Portuguese,
+      pause,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+    });
     expect(waits()).toEqual([VERIFIER_RETRY_BASE_DELAY_MILLISECONDS, VERIFIER_RETRY_BASE_DELAY_MILLISECONDS * 2]);
   });
 
@@ -145,7 +151,13 @@ describe('verifiedWithRetry', () => {
       DECIDED,
     ]);
     const { pause, waits } = recordingPause();
-    await verifiedWithRetry({ attempt, text: 'texto', language: JevLanguage.Portuguese, pause, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
+    await verifiedWithRetry({
+      attempt,
+      text: 'texto',
+      language: VerificationLanguage.Portuguese,
+      pause,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+    });
     expect(waits()).toEqual([RETRY_AFTER_MILLISECONDS]);
   });
 
@@ -155,7 +167,13 @@ describe('verifiedWithRetry', () => {
       DECIDED,
     ]);
     const { pause, waits } = recordingPause();
-    await verifiedWithRetry({ attempt, text: 'texto', language: JevLanguage.Portuguese, pause, maxPaidCalls: VERIFIER_MAX_PAID_CALLS });
+    await verifiedWithRetry({
+      attempt,
+      text: 'texto',
+      language: VerificationLanguage.Portuguese,
+      pause,
+      maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
+    });
     expect(waits()).toEqual([VERIFIER_RETRY_AFTER_MAX_MILLISECONDS]);
   });
 
@@ -172,7 +190,7 @@ describe('verifiedWithRetry', () => {
     const verdict = await verifiedWithRetry({
       attempt,
       text: 'texto',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
       pause,
       maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
     });

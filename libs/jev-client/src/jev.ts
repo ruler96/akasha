@@ -11,7 +11,7 @@ import {
   Domain,
   Sensitivity,
   type VerificationDecision,
-  JevLanguage,
+  VerificationLanguage,
   SENSITIVITY_RANK,
   SENSITIVITY_DANGEROUS_MINIMUM_RANK,
 } from '@akasha/core';
@@ -36,7 +36,7 @@ export function domainQuestionId({ domain }: { domain: Domain }): string {
   return `${JEV_DOMAIN_QUESTION_PREFIX}${domain}`;
 }
 
-export function buildJevBody({ text, language }: { text: string; language: JevLanguage }): JevBody {
+export function buildJevBody({ text, language }: { text: string; language: VerificationLanguage }): JevBody {
   const texts = JEV_TEXTS[language];
   const domainQuestions = Object.values(Domain).map((domain): [string, NoulQuestion] => [
     domainQuestionId({ domain }),

@@ -12,7 +12,7 @@ import {
   sliceTextOf,
   VERIFIER_CHARACTER_LIMIT,
   type BoundedBody,
-  type JevLanguage,
+  type VerificationLanguage,
   type PaidCallRecorder,
 } from '@akasha/core';
 import { decideByJev, type JevBody } from './jev';
@@ -21,10 +21,10 @@ import {
   JEV_REFUSED_STATUS_CODE,
   JEV_REQUEST_TIMEOUT_MILLISECONDS,
   JEV_RESPONSE_MAX_BYTES,
-  JEV_CALL_ESTIMATED_COST_USD,
   VERIFIER_REFUSED_RETRY_CHARACTER_FLOOR,
   VERIFIER_REFUSED_RETRY_MESSAGE,
 } from './constants';
+import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
 import {
   JevResponseOversizedError,
   parseJevResponse,
@@ -107,7 +107,7 @@ async function decisionWithinLimit({
 }: {
   text: string;
   key: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   transport: JevTransport;
   characterLimit: number;
   recordPaidCall: PaidCallRecorder;
@@ -126,7 +126,7 @@ export async function decisionWithRefusalRetry({
 }: {
   text: string;
   key: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   transport: JevTransport;
   budget: PaidCallBudget;
   recordPaidCall: PaidCallRecorder;

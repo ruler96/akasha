@@ -1,23 +1,40 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, JevLanguage } from '@akasha/core';
-import { JevQuestion, domainQuestionId, runJev, typeSafeTransportOf } from '@akasha/jev-client';
+import { Domain, VerificationLanguage } from '@akasha/core';
+import {
+  buildJevBody,
+  decideByJev,
+  JevQuestion,
+  domainQuestionId,
+  runJev,
+  typeSafeTransportOf,
+  verificationRequestCostUsd,
+} from '@akasha/jev-client';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from './budget';
 import { ModelOrigin, OpenRouterModel } from './constants';
 import { loadGold } from './input';
-import { formatJevComparison, jevRowName, loadOpenRouterRows, runJevBenchmark, type CallJev } from './jev-benchmark';
+import { formatJevComparison, jevRowName, loadOpenRouterRows, runJevBenchmark, type JevPort } from './jev-benchmark';
 import type { BenchmarkRow } from './openrouter-benchmark';
 import { required } from './required';
 
 const TOKENS_PER_RESPONSE = 1000;
 const COST_PER_RESPONSE_USD = (TOKENS_PER_RESPONSE * 0.042) / 1_000_000;
 
-function callJevWith({ fetcher }: { fetcher: typeof fetch }): CallJev {
-  return ({ body, key }) =>
-    runJev({ body, key, transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }), recordPaidCall: async () => undefined });
+function jevPortWith({ fetcher }: { fetcher: typeof fetch }): JevPort {
+  return {
+    callJev: ({ text, language, key }) =>
+      runJev({
+        body: buildJevBody({ text, language }),
+        key,
+        transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+        recordPaidCall: async () => undefined,
+      }),
+    estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
+    decide: decideByJev,
+  };
 }
 
 function temporaryBudget({ limitUsd }: { limitUsd: number }) {
@@ -76,12 +93,18 @@ describe('runJevBenchmark', () => {
   it('makes one request per item and sums the actual cost of the responses', async () => {
     const { fetcher, bodies } = simulatedFetch({});
     const budget = temporaryBudget({ limitUsd: 1 });
-    const run = await runJevBenchmark({ golds, language: JevLanguage.Portuguese, key: 'k', budget, callJev: callJevWith({ fetcher }) });
+    const run = await runJevBenchmark({
+      golds,
+      language: VerificationLanguage.Portuguese,
+      key: 'k',
+      budget,
+      jev: jevPortWith({ fetcher }),
+    });
     expect(bodies).toHaveLength(golds.length);
     expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
       required({ value: golds[0], name: 'first gold' }).groundTruthText,
     );
-    expect(run.row.name).toBe(jevRowName({ language: JevLanguage.Portuguese }));
+    expect(run.row.name).toBe(jevRowName({ language: VerificationLanguage.Portuguese }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
     expect(run.row.totalCostUsd).toBeCloseTo(COST_PER_RESPONSE_USD * golds.length, 10);
@@ -94,10 +117,10 @@ describe('runJevBenchmark', () => {
     const { fetcher } = simulatedFetch({ complete: false });
     const run = await runJevBenchmark({
       golds,
-      language: JevLanguage.English,
+      language: VerificationLanguage.English,
       key: 'k',
       budget: temporaryBudget({ limitUsd: 1 }),
-      callJev: callJevWith({ fetcher }),
+      jev: jevPortWith({ fetcher }),
     });
     expect(run.row.invalidJson).toBe(golds.length);
     expect(run.items.every((item) => item.invalid)).toBe(true);
@@ -108,10 +131,10 @@ describe('runJevBenchmark', () => {
     await expect(
       runJevBenchmark({
         golds,
-        language: JevLanguage.Portuguese,
+        language: VerificationLanguage.Portuguese,
         key: 'k',
         budget: temporaryBudget({ limitUsd: 1e-9 }),
-        callJev: callJevWith({ fetcher }),
+        jev: jevPortWith({ fetcher }),
       }),
     ).rejects.toThrow(BudgetExhaustedError);
     expect(bodies).toHaveLength(0);

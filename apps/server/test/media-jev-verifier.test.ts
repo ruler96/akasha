@@ -1,6 +1,6 @@
 import {
   BudgetExhaustedError,
-  JevLanguage,
+  VerificationLanguage,
   VerificationVerdictStatus,
   KeyRejectedVerificationError,
   ProviderFailureKind,
@@ -17,11 +17,11 @@ const TEXT = 'Pedir o orcamento da pintura.';
 const DETAIL = 'text part is too long';
 
 function verifierReturning({ verdict }: { verdict: VerificationVerdict }): Verifier {
-  return { verify: async () => verdict };
+  return { verify: async () => verdict, estimateCostUsd: () => 0 };
 }
 
 function verifyWith({ verdict }: { verdict: VerificationVerdict }): Promise<unknown> {
-  return mediaVerifierOf({ verifier: verifierReturning({ verdict }), language: JevLanguage.Portuguese })({ text: TEXT });
+  return mediaVerifierOf({ verifier: verifierReturning({ verdict }), language: VerificationLanguage.Portuguese })({ text: TEXT });
 }
 
 const DECISION = { domains: [VERIFIER_CONFIRMED_DOMAIN], sensitivity: VERIFIER_SENSITIVITY, injection: false, commitment: false };
@@ -87,6 +87,6 @@ describe('mediaVerifierOf', () => {
       },
     }).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(RejectedVerificationError);
-    expect((failure as Error).message).toBe(`Jev verification failed ${ProviderFailureKind.Rejected}: ${DETAIL}`);
+    expect((failure as Error).message).toBe(`Verification failed ${ProviderFailureKind.Rejected}: ${DETAIL}`);
   });
 });

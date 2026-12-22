@@ -22,7 +22,7 @@ export * from './import-item-schema';
 export * from './import-items';
 export * from './import-statements';
 export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, type IntakeAssessment } from './intake-floor';
-export * from './jev-enums';
+export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
 export * from './spend-ledger';

@@ -12,10 +12,7 @@ import type { SqlDatabase } from './sql-database';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
 import type { Clock } from './clock';
 
-export enum SpendProvider {
-  Jev = 'Jev',
-  Embedding = 'Embedding',
-}
+export type SpendProvider = string;
 
 export class SpendCapReachedError extends Error {}
 
@@ -104,6 +101,7 @@ export function withSpendCap({ verifier, spend }: { verifier: Verifier; spend: S
       if (spentUsd >= spend.capUsd) return BUDGET_EXHAUSTED_VERDICT;
       return verifier.verify({ text, language });
     },
+    estimateCostUsd: verifier.estimateCostUsd,
   };
 }
 

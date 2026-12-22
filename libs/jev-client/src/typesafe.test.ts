@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { buildJevBody } from './jev';
-import { JevLanguage } from '@akasha/core';
+import { VerificationLanguage } from '@akasha/core';
 import { JevQuestion } from './jev-enums';
-import { estimateJevCostUsd, jevCostUsd, parseJevResponse } from './typesafe';
+import { estimateJevCostUsd, parseJevResponse } from './typesafe';
+import { jevCostUsd } from './typesafe';
 
 const JEV_RESPONSE = JSON.stringify({
   model: 'jev-1.14.0',
@@ -17,7 +18,7 @@ describe('Jev cost', () => {
   });
 
   it('estimates a positive cost from the body', () => {
-    expect(estimateJevCostUsd({ body: buildJevBody({ text: 'oi', language: JevLanguage.Portuguese }) })).toBeGreaterThan(0);
+    expect(estimateJevCostUsd({ body: buildJevBody({ text: 'oi', language: VerificationLanguage.Portuguese }) })).toBeGreaterThan(0);
   });
 });
 

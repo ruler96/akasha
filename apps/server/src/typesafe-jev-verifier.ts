@@ -4,16 +4,17 @@ import {
   TypeSafeStatusError,
   decisionWithRefusalRetry,
   type JevTransport,
+  verificationRequestCostUsd,
 } from '@akasha/jev-client';
+import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   VerificationVerdictStatus,
   ProviderFailureKind,
   sanitizeTextOf,
   sliceTextOf,
   VERIFIER_MAX_PAID_CALLS,
-  VERIFIER_UNAVAILABLE_MESSAGE,
   verifiedWithRetry,
-  type JevLanguage,
+  type VerificationLanguage,
   type VerificationVerdict,
   type PaidCallRecorder,
   type Verifier,
@@ -42,6 +43,7 @@ export function typeSafeJevVerifier({
         pause,
         maxPaidCalls: VERIFIER_MAX_PAID_CALLS,
       }),
+    estimateCostUsd: ({ texts, language }) => verificationRequestCostUsd({ texts, language }),
   };
 }
 
@@ -66,7 +68,7 @@ async function verdictOf({
   recordPaidCall,
 }: {
   text: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   key: string | null;
   transportOf: () => JevTransport;
   budget: PaidCallBudget;

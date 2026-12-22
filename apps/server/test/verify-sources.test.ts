@@ -2,7 +2,7 @@ import {
   AgentRole,
   Divergence,
   Domain,
-  JevLanguage,
+  VerificationLanguage,
   MediaType,
   Sensitivity,
   Tool,
@@ -222,7 +222,7 @@ describe('verify_sources', () => {
     const item = { ...itemOf({ reference: 'short', box: WORK_BOX }), text };
     expect(toolError(await callTool({ token, name: Tool.ImportSources, args: { items: [item] } }))).toBeNull();
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
-    const expected = estimateJevCostUsd({ body: buildJevBody({ text, language: JevLanguage.Portuguese }) });
+    const expected = estimateJevCostUsd({ body: buildJevBody({ text, language: VerificationLanguage.Portuguese }) });
     expect(result.estimatedUsd).toBeCloseTo(expected, 10);
   });
 
@@ -233,7 +233,7 @@ describe('verify_sources', () => {
     const result = await verify({ token, args: { maxSources: 1, dryRun: true, includeUnrecorded: true } });
     const stored = 'First line\nSecond line';
     expect(result.estimatedUsd).toBeCloseTo(
-      estimateJevCostUsd({ body: buildJevBody({ text: stored, language: JevLanguage.Portuguese }) }),
+      estimateJevCostUsd({ body: buildJevBody({ text: stored, language: VerificationLanguage.Portuguese }) }),
       10,
     );
   });
