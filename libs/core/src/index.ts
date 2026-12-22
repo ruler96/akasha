@@ -82,7 +82,7 @@ export * from './edge-retry';
 export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
-export * from './move-statements';
+export * from './source-move-repository';
 export * from './verification-repository';
 export * from './verification-statements';
 export type { SqlDatabase, SqlParameter, SqlStatement } from './sql-database';

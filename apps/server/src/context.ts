@@ -7,6 +7,7 @@ import type {
   IntakeDuplicates,
   ImportRepository,
   NotImportedRepository,
+  SourceMoveRepository,
   VerificationRepository,
   VerificationLanguage,
   Verifier,
@@ -35,6 +36,7 @@ export type RoleContext = {
   notImportedRepository: NotImportedRepository;
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
+  sourceMoveRepository: SourceMoveRepository;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;

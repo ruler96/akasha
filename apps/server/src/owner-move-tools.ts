@@ -1,16 +1,11 @@
 import {
-  auditStatement,
   AuditedTable,
   boxSlugSchema,
   DATABASE_FALSE,
   EXTERNAL_REFERENCE_MAX_LENGTH,
-  moveCollisionStatement,
   MOVE_SOURCES_MAX_COUNT,
-  movableSourceStatement,
   MoveOutcome,
-  moveSourcesStatements,
   SENSITIVITY_ORDER,
-  sourceChainStatement,
   Tool,
   visibleBoxesStatement,
   type BoxRecord,
@@ -62,12 +57,11 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
   const { role } = scope;
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
-    const statement = movableSourceStatement({
+    return context.sourceMoveRepository.movableSources({
       scope,
       sourceId: isReference ? null : requested,
       externalReference: isReference ? requested : null,
     });
-    return database.all<Located>(statement);
   }
 
   async function planOf({
@@ -88,12 +82,14 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
     const [only] = located;
     if (only === undefined) throw new Error('Located source vanished');
     if (only.boxId === target.id) return result({ requested, outcome: MoveOutcome.Unchanged, sourceId: only.sourceId });
-    const chain = await database.all<ChainSource>(sourceChainStatement({ sourceIds: [only.sourceId] }));
+    const chain = await context.sourceMoveRepository.sourceChain({ sourceIds: [only.sourceId] });
     const collisions = await Promise.all(
       chain.map((member) =>
-        database.first<{ id: string }>(
-          moveCollisionStatement({ boxId: target.id, contentHash: member.contentHash, externalReference: member.externalReference }),
-        ),
+        context.sourceMoveRepository.collidingSource({
+          boxId: target.id,
+          contentHash: member.contentHash,
+          externalReference: member.externalReference,
+        }),
       ),
     );
     if (collisions.some((collision) => collision !== null)) {
@@ -129,7 +125,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
         const from = boxes.find((box) => box.id === member.boxId);
         if (from === undefined) throw new Error('Source box is not visible');
         const lowered = isLoweringProtection({ from, to: target }) ? `; ${LOWERED_PROTECTION_DETAIL}` : '';
-        return auditStatement({
+        return {
           role,
           action: Tool.MoveSources,
           table: AuditedTable.Sources,
@@ -139,16 +135,14 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
           sensitivity: target.sensitivity,
           boxId: target.id,
           at,
-        });
+        };
       });
       if (uniqueChain.length > 0) {
-        await database.transaction([
-          ...moveSourcesStatements({
-            sources: uniqueChain.map((member) => ({ sourceId: member.sourceId, fromBoxId: member.boxId })),
-            target: { boxId: target.id, domain: target.domain, sensitivity: target.sensitivity },
-          }),
-          ...audits,
-        ]);
+        await context.sourceMoveRepository.moveSources({
+          sources: uniqueChain.map((member) => ({ sourceId: member.sourceId, fromBoxId: member.boxId })),
+          target: { boxId: target.id, domain: target.domain, sensitivity: target.sensitivity },
+          audits,
+        });
         await reapplyHeldJobs({ clock: context.clock, database, sourceIds: uniqueChain.map((member) => member.sourceId) });
         await context.scheduleSourceVectors();
       }

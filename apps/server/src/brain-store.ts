@@ -13,6 +13,7 @@ import {
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
+  type SourceMoveRepository,
   type VerificationRepository,
   type SpendCap,
   type SpendLedger,
@@ -240,6 +241,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract verificationRepository(): VerificationRepository;
 
+  protected abstract sourceMoveRepository(): SourceMoveRepository;
+
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
@@ -312,6 +315,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             notImportedRepository: this.notImportedRepository(),
             importRepository: this.importRepository(),
             verificationRepository: this.verificationRepository(),
+            sourceMoveRepository: this.sourceMoveRepository(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

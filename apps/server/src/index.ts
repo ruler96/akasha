@@ -5,6 +5,7 @@ import {
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
+  type SourceMoveRepository,
   type VerificationRepository,
   type Pause,
   type SpendLedger,
@@ -14,6 +15,7 @@ import {
   sqlImportRepository,
   sqlIntakeDuplicates,
   sqlNotImportedRepository,
+  sqlSourceMoveRepository,
   sqlSpendLedger,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
@@ -55,6 +57,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected verificationRepository(): VerificationRepository {
     return sqlVerificationRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected sourceMoveRepository(): SourceMoveRepository {
+    return sqlSourceMoveRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {
