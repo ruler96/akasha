@@ -21,6 +21,19 @@ describe('sqlEntityRepository', () => {
     expect(visible[0]?.boxId).toBe(boxIdOf({ source: WORK_SOURCE }));
   });
 
+  it('reads the canonical name, domain, sensitivity and box of one entity', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedSources({ database, sources: [WORK_SOURCE] });
+    const entityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
+
+    expect(await sqlEntityRepository({ database }).entityScope({ entityId })).toEqual({
+      canonicalName: 'Rafael Lima',
+      domain: WORK_SOURCE.domain,
+      sensitivity: WORK_SOURCE.sensitivity,
+      boxId: boxIdOf({ source: WORK_SOURCE }),
+    });
+  });
+
   it('creates an entity and its aliases keyed by canonical name and box, as one unit', async () => {
     const database = new NodeSqliteDatabase();
     await seedSources({ database, sources: [WORK_SOURCE] });

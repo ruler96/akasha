@@ -1,30 +1,59 @@
-import type {
-  correctFactStatements,
-  forgetSourceStatements,
-  insertEdgeStatement,
-  linkIdentityStatement,
-  proposedFactsStatements,
-  reviewEdgeStatement,
-  reviewFactStatement,
-} from './graph-writes';
+import type { Domain, Sensitivity } from './contract';
+import type { FactStatus } from './graph-enums';
+import type { EntityReference, EntityTarget, ProposedFact, ProposedRelationship } from './graph-writes';
 import type { WriteOperation } from './unit-of-work';
 
-export type GraphRepository = {
-  correctFactOperation(request: Parameters<typeof correctFactStatements>[0]): WriteOperation;
-  reviewFactOperation(request: Parameters<typeof reviewFactStatement>[0]): WriteOperation;
-  reviewEdgeOperation(request: Parameters<typeof reviewEdgeStatement>[0]): WriteOperation;
-  linkIdentityOperation(request: Parameters<typeof linkIdentityStatement>[0]): WriteOperation;
-  forgetSourceOperation(request: Parameters<typeof forgetSourceStatements>[0]): WriteOperation;
-  submitClassificationOperation(request: SubmitClassificationRequest): WriteOperation;
+export type CorrectFactRequest = {
+  oldFactId: number;
+  entityId: number;
+  predicate: string;
+  newObject: string;
+  validFrom: string;
+  sourceId: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
+  indexText: string;
+  originModel: string;
+  status: FactStatus;
+};
+
+export type ReviewFactRequest = { factId: number; status: FactStatus };
+
+export type ReviewEdgeRequest = { edgeId: number; status: FactStatus };
+
+export type LinkIdentityRequest = { entityAId: number; entityBId: number; at: string };
+
+export type ForgetSourceRequest = { sourceId: string };
+
+export type NewEdgeRequest = {
+  from: EntityReference;
+  to: EntityReference;
+  relationship: ProposedRelationship;
+  originModel: string;
+  sourceId: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
+  status?: FactStatus;
 };
 
 export type SubmitClassificationRequest = {
   sourceId: string;
-  facts: Parameters<typeof proposedFactsStatements>[0]['facts'];
-  entities: Parameters<typeof proposedFactsStatements>[0]['entities'];
+  facts: ProposedFact[];
+  entities: EntityTarget[];
   model: string;
-  domain: Parameters<typeof proposedFactsStatements>[0]['domain'];
-  sensitivity: Parameters<typeof proposedFactsStatements>[0]['sensitivity'];
+  domain: Domain;
+  sensitivity: Sensitivity;
   boxId: number;
-  edges: Parameters<typeof insertEdgeStatement>[0][];
+  edges: NewEdgeRequest[];
+};
+
+export type GraphRepository = {
+  correctFactOperation(request: CorrectFactRequest): WriteOperation;
+  reviewFactOperation(request: ReviewFactRequest): WriteOperation;
+  reviewEdgeOperation(request: ReviewEdgeRequest): WriteOperation;
+  linkIdentityOperation(request: LinkIdentityRequest): WriteOperation;
+  forgetSourceOperation(request: ForgetSourceRequest): WriteOperation;
+  submitClassificationOperation(request: SubmitClassificationRequest): WriteOperation;
 };

@@ -1,4 +1,4 @@
-import { AuditedTable, entityScopeStatement, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import { AuditedTable, Tool } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
@@ -7,8 +7,6 @@ import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants'
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { nowInstant } from './time';
-
-type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -45,8 +43,8 @@ export function registerOwnerTools({
     },
     async ({ fromEntityId, intoEntityId }) => {
       if (fromEntityId === intoEntityId) return errorResult({ message: SAME_ENTITY_MESSAGE });
-      const from = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: fromEntityId }));
-      const into = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: intoEntityId }));
+      const from = await entityRepository.entityScope({ entityId: fromEntityId });
+      const into = await entityRepository.entityScope({ entityId: intoEntityId });
       if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const isSameBox = from.boxId === into.boxId;
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });

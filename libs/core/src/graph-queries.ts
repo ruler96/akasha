@@ -323,13 +323,6 @@ export function entityNameStatement({ entityId }: { entityId: number }): SqlStat
   return { sql: 'SELECT canonical_name AS canonicalName FROM entities WHERE id = ?', params: [entityId] };
 }
 
-export function entityScopeStatement({ entityId }: { entityId: number }): SqlStatement {
-  return {
-    sql: 'SELECT canonical_name AS canonicalName, domain, sensitivity, box_id AS boxId FROM entities WHERE id = ?',
-    params: [entityId],
-  };
-}
-
 export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {
   return {
     sql: `SELECT source_id AS sourceId, quote, domain, sensitivity FROM evidence
