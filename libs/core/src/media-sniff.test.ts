@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contentMimeOf, SniffedKind, sniffedMimeOf, unrecognizedKindOf } from './media-sniff';
+import { contentMimeOf, SniffedKind, sniffedMimeOf, unrecognizedKindOf, unrecognizedMediaReasonOf } from './media-sniff';
 import { MediaKind, mediaKindOf } from './media-extraction';
 
 const encoder = new TextEncoder();
@@ -75,6 +76,38 @@ describe('contentMimeOf', () => {
   it('keeps application/octet-stream for binary bytes with no known signature', () => {
     expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes: new Uint8Array([0, 159, 146, 150, 0, 1]) })).toBe(
       'application/octet-stream',
+    );
+  });
+});
+
+describe('identifiedMimeOf real files of a common binary type', () => {
+  const FIXTURE_DIRECTORY = new URL('./fixtures/sniff/', import.meta.url);
+  const UNKNOWN_BYTES = new Uint8Array([0x1f, 0x8b, 0x08, 0x00, 0x01, 0x02, 0x03, 0x04]);
+  it.each([
+    ['sample.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ['sample.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    ['sample.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    ['sample.woff2', 'font/woff2'],
+    ['sample.woff', 'font/woff'],
+    ['sample.ttf', 'font/ttf'],
+    ['sample.otf', 'font/otf'],
+    ['sample.sqlite', 'application/vnd.sqlite3'],
+    ['sample.mp4', 'video/mp4'],
+    ['sample.mov', 'video/quicktime'],
+    ['sample.heic', 'image/heic'],
+  ])('identifies %s from its real bytes as %s', (fileName, mime) => {
+    const bytes = new Uint8Array(readFileSync(new URL(fileName, FIXTURE_DIRECTORY)));
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes })).toBe(mime);
+  });
+
+  it('names the detected type of an unsupported file in its reason', () => {
+    const bytes = new Uint8Array(readFileSync(new URL('sample.woff2', FIXTURE_DIRECTORY)));
+    expect(unrecognizedMediaReasonOf({ mime: 'font/woff2', bytes })).toBe('not supported: font/woff2, the font has no text to index (detected)');
+  });
+
+  it('says the first bytes of content it cannot name', () => {
+    expect(unrecognizedMediaReasonOf({ mime: 'application/octet-stream', bytes: UNKNOWN_BYTES })).toBe(
+      'unknown binary content (first bytes: 1f 8b 08 00 …)',
     );
   });
 });
