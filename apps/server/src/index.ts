@@ -6,6 +6,7 @@ import {
   type BoxRepository,
   type AuditLog,
   type HandoffRepository,
+  type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
   type Pause,
@@ -18,6 +19,7 @@ import {
   sqlAuditLog,
   sqlBoxRepository,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlRoleReadModel,
@@ -25,7 +27,7 @@ import {
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -76,6 +78,10 @@ export class BrainStore extends CoreBrainStore {
     return sqlHarnessReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
+  protected graphReadModel(): GraphReadModel {
+    return sqlGraphReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   protected preparationPort(): MediaPreparationPort | null {
     const namespace = this.env.MEDIA_PREPARER;
     if (namespace === undefined) return null;
@@ -105,7 +111,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+    return typeSafeTransportOf({
+      fetcher: systemFetchOf(),
+      url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
+    });
   }
 }
 

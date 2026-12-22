@@ -7,6 +7,7 @@ import type {
   AuditLog,
   RoleReadModel,
   HandoffRepository,
+  GraphReadModel,
   HarnessReadModel,
   IntakeDuplicates,
   VerificationLanguage,
@@ -38,6 +39,7 @@ export type RoleContext = {
   intakeDuplicates: IntakeDuplicates;
   handoffRepository: HandoffRepository;
   harnessReadModel: HarnessReadModel;
+  graphReadModel: GraphReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
   roleReadModel: RoleReadModel;

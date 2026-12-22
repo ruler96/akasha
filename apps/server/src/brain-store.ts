@@ -12,6 +12,7 @@ import {
   type AuditLog,
   type RoleReadModel,
   type HandoffRepository,
+  type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
   type UnitOfWork,
@@ -240,6 +241,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract harnessReadModel(): HarnessReadModel;
 
+  protected abstract graphReadModel(): GraphReadModel;
+
   protected abstract auditLog(): AuditLog;
 
   protected abstract unitOfWork(): UnitOfWork;
@@ -318,6 +321,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             intakeDuplicates: this.intakeDuplicates(),
             handoffRepository: this.handoffRepository(),
             harnessReadModel: this.harnessReadModel(),
+            graphReadModel: this.graphReadModel(),
             auditLog: this.auditLog(),
             unitOfWork: this.unitOfWork(),
             roleReadModel: this.roleReadModel(),
