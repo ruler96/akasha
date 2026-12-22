@@ -5,6 +5,8 @@ import {
   type AuditLog,
   type EdgeJobRepository,
   type EdgeSourceCatalog,
+  type EntityRepository,
+  type GraphRepository,
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
@@ -33,6 +35,8 @@ import {
   sqlAuditLog,
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
   sqlHandoffRepository,
   sqlHarnessReadModel,
   sqlUnitOfWork,
@@ -103,6 +107,14 @@ export class BrainStore extends CoreBrainStore {
 
   protected edgeSourceCatalog(): EdgeSourceCatalog {
     return sqlEdgeSourceCatalog({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected entityRepository(): EntityRepository {
+    return sqlEntityRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected graphRepository(): GraphRepository {
+    return sqlGraphRepository();
   }
 
   protected unitOfWork(): UnitOfWork {

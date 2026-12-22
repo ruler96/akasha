@@ -29,6 +29,8 @@ import {
   sqlVerificationRepository,
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
 } from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
@@ -60,6 +62,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     edgeJobs: sqlEdgeJobRepository({ database }),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
     harnessReadModel: sqlHarnessReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),

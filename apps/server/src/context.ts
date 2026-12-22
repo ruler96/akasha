@@ -8,6 +8,8 @@ import type {
   AuditLog,
   EdgeJobRepository,
   EdgeSourceCatalog,
+  EntityRepository,
+  GraphRepository,
   HandoffRepository,
   HarnessReadModel,
   IntakeDuplicates,
@@ -52,6 +54,8 @@ export type RoleContext = {
   handoffRepository: HandoffRepository;
   edgeJobs: EdgeJobRepository;
   edgeSources: EdgeSourceCatalog;
+  entityRepository: EntityRepository;
+  graphRepository: GraphRepository;
   harnessReadModel: HarnessReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;

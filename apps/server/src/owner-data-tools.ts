@@ -1,14 +1,10 @@
 import {
-  auditStatement,
   AuditedTable,
-  correctFactStatements,
   entityNameStatement,
   factIndexText,
   FactStatus,
   descendantSourcesStatement,
-  forgetSourceStatements,
   invalidateChunkCache,
-  reviewFactStatement,
   roleFactStatement,
   roleSourceStatement,
   Tool,
@@ -31,7 +27,7 @@ const FACT_CORRECTED_DETAIL = 'fact corrected';
 type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, vectorCache } = context;
+  const { database, scope, vectorCache, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -45,22 +41,26 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
       if (source === null) throw new Error('Source not found in this scope');
       const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
-      await database.transaction([
-        ...[...descendants.map(({ id }) => id).reverse(), sourceId].flatMap((forgottenId) =>
-          forgetSourceStatements({ sourceId: forgottenId }),
-        ),
-        auditStatement({
-          role,
-          action: Tool.Forget,
-          table: AuditedTable.Sources,
-          target: sourceId,
-          detail: source.mediaType,
-          domain: source.domain,
-          sensitivity: source.sensitivity,
-          boxId: source.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          ...[...descendants.map(({ id }) => id).reverse(), sourceId].map((forgottenId) =>
+            graphRepository.forgetSourceOperation({ sourceId: forgottenId }),
+          ),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.Forget,
+              table: AuditedTable.Sources,
+              target: sourceId,
+              detail: source.mediaType,
+              domain: source.domain,
+              sensitivity: source.sensitivity,
+              boxId: source.boxId,
+              at: nowInstant(),
+            },
+          }),
+        ],
+      });
       invalidateChunkCache({ cache: vectorCache });
       return simpleResult({ content: { sourceId, forgotten: true } });
     },
@@ -86,33 +86,37 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       if (validFrom <= fact.validFrom) throw new Error('The correction must start after the old fact');
       const subject = await database.first<{ canonicalName: string }>(entityNameStatement({ entityId: fact.entityId }));
       if (subject === null) throw new Error(`Entity does not exist: ${fact.entityId}`);
-      await database.transaction([
-        ...correctFactStatements({
-          oldFactId: factId,
-          entityId: fact.entityId,
-          predicate: fact.predicate,
-          newObject,
-          validFrom,
-          sourceId: fact.sourceId,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          boxId: fact.boxId,
-          indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
-          originModel: OWNER_CORRECTION_ORIGIN,
-          status: FactStatus.Accepted,
-        }),
-        auditStatement({
-          role,
-          action: Tool.CorrectFact,
-          table: AuditedTable.Facts,
-          target: String(factId),
-          detail: FACT_CORRECTED_DETAIL,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          boxId: fact.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.correctFactOperation({
+            oldFactId: factId,
+            entityId: fact.entityId,
+            predicate: fact.predicate,
+            newObject,
+            validFrom,
+            sourceId: fact.sourceId,
+            domain: fact.domain,
+            sensitivity: fact.sensitivity,
+            boxId: fact.boxId,
+            indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
+            originModel: OWNER_CORRECTION_ORIGIN,
+            status: FactStatus.Accepted,
+          }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.CorrectFact,
+              table: AuditedTable.Facts,
+              target: String(factId),
+              detail: FACT_CORRECTED_DETAIL,
+              domain: fact.domain,
+              sensitivity: fact.sensitivity,
+              boxId: fact.boxId,
+              at: nowInstant(),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { oldFactId: factId, effectiveFrom: validFrom } });
     },
   );
@@ -131,20 +135,24 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
-      await database.transaction([
-        reviewFactStatement({ factId, status: verdict }),
-        auditStatement({
-          role,
-          action: Tool.ReviewFact,
-          table: AuditedTable.Facts,
-          target: String(factId),
-          detail: verdict,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          boxId: fact.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.reviewFactOperation({ factId, status: verdict }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.ReviewFact,
+              table: AuditedTable.Facts,
+              target: String(factId),
+              detail: verdict,
+              domain: fact.domain,
+              sensitivity: fact.sensitivity,
+              boxId: fact.boxId,
+              at: nowInstant(),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { factId, status: verdict } });
     },
   );

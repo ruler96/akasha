@@ -2,6 +2,8 @@ export { sqlExportRepository } from './export-repository';
 export { sqlImportRepository } from './import-repository';
 export { sqlMediaJobRepository } from './media-job-repository';
 export { sqlAuditLog } from './audit-log';
+export { sqlEntityRepository } from './entity-repository';
+export { sqlGraphRepository } from './graph-repository';
 export { sqlHandoffRepository } from './handoff-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlEdgeJobRepository } from './edge-job-repository';

@@ -13,6 +13,8 @@ import {
   type AuditLog,
   type EdgeJobRepository,
   type EdgeSourceCatalog,
+  type EntityRepository,
+  type GraphRepository,
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
@@ -269,6 +271,9 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract edgeJobRepository(): EdgeJobRepository;
 
   protected abstract edgeSourceCatalog(): EdgeSourceCatalog;
+  protected abstract entityRepository(): EntityRepository;
+
+  protected abstract graphRepository(): GraphRepository;
 
   protected abstract harnessReadModel(): HarnessReadModel;
 
@@ -355,6 +360,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             handoffRepository: this.handoffRepository(),
             edgeJobs: this.edgeJobRepository(),
             edgeSources: this.edgeSourceCatalog(),
+            entityRepository: this.entityRepository(),
+            graphRepository: this.graphRepository(),
             harnessReadModel: this.harnessReadModel(),
             auditLog: this.auditLog(),
             unitOfWork: this.unitOfWork(),
