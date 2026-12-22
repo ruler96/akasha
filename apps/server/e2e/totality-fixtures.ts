@@ -102,7 +102,22 @@ function writeTotalityFixtures({ directory }: { directory: string }): TotalityEn
   run({
     directory,
     program: 'ffmpeg',
-    args: ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', `sine=frequency=440:duration=${AAC_SECONDS}`, '-c:a', 'aac', '-b:a', '64k', '-f', 'adts', 'voice-note.aac'],
+    args: [
+      '-y',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=440:duration=${AAC_SECONDS}`,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      '-f',
+      'adts',
+      'voice-note.aac',
+    ],
   });
   run({ directory, program: 'say', args: ['-v', 'Luciana', '-o', 'fala.aiff', `${MARKER} fala de teste`] });
   run({ directory, program: 'ffmpeg', args: ['-y', '-loglevel', 'error', '-i', 'fala.aiff', '-c:a', 'aac', '-f', 'adts', 'fala.aac'] });
