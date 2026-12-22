@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { VerificationLanguage } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { buildJevBody, decideByJev, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
-import { loadBudget, recordSpend } from './budget';
+import { loadBudget } from './budget';
 import {
   COST_DECIMALS,
   EnvVariable,
@@ -16,6 +16,7 @@ import { loadGold } from './input';
 import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevPort, type JevRun } from './jev-benchmark';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './openrouter-benchmark';
 import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from './paths';
+import { jevSpendRecorderOf } from './jev-spend-recorder';
 
 async function main(): Promise<void> {
   const golds = loadGold();
@@ -27,7 +28,7 @@ async function main(): Promise<void> {
         body: buildJevBody({ text, language }),
         key: callKey,
         transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
-        recordPaidCall: async ({ costUsd }) => recordSpend({ budget, costUsd }),
+        recordPaidCall: jevSpendRecorderOf({ budget }),
       }),
     estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
     decide: decideByJev,

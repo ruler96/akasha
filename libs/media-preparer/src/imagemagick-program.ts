@@ -1,14 +1,15 @@
 import { isMissingFile } from './file-errors';
-import type { CommandRunner } from './command-runner';
+import { CommandOutcomeKind, type CommandRunner } from './command-runner';
 import { MediaTool } from './media-tool';
 
 const IDENTIFY_SUBCOMMAND = 'identify';
 
 const VERSION_ARGUMENTS = ['-version'];
+const SUCCESS_STATUS = 0;
 
 async function isInstalledOf({ run, program }: { run: CommandRunner; program: MediaTool }): Promise<boolean> {
   return run({ program, args: VERSION_ARGUMENTS, input: null }).then(
-    () => true,
+    (outcome) => outcome.kind === CommandOutcomeKind.Completed && outcome.status === SUCCESS_STATUS,
     (error: unknown) => {
       if (isMissingFile({ error })) return false;
       throw error;
