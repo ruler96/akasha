@@ -6,6 +6,7 @@ import type {
   GrantScope,
   AuditLog,
   EdgeJobRepository,
+  EdgeSourceCatalog,
   HandoffRepository,
   HarnessReadModel,
   IntakeDuplicates,
@@ -36,6 +37,7 @@ export type RoleContext = {
   intakeDuplicates: IntakeDuplicates;
   handoffRepository: HandoffRepository;
   edgeJobs: EdgeJobRepository;
+  edgeSources: EdgeSourceCatalog;
   harnessReadModel: HarnessReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;

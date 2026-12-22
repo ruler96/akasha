@@ -1,3 +1,4 @@
+import { sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import {
   EDGE_ENTITY_SIMILARITY_THRESHOLD,
@@ -91,7 +92,10 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         const embedder = fakeEmbedderOf({ vectorsByText: {} });
-        await edgeWriterOf({ database, embedder, clock, originModel: MODEL }).write({ sourceId: SOURCE_ID, edges: [HELENA_EDGE] });
+        await edgeWriterOf({ database, sources: sqlEdgeSourceCatalog({ database }), embedder, clock, originModel: MODEL }).write({
+          sourceId: SOURCE_ID,
+          edges: [HELENA_EDGE],
+        });
         expect(await edgeRows({ database })).toEqual([
           {
             relation: RelationKind.MemberOf,
@@ -114,7 +118,13 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        const writer = edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL });
+        const writer = edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText: {} }),
+          clock,
+          originModel: MODEL,
+        });
         await writer.write({ sourceId: SOURCE_ID, edges: [HELENA_EDGE] });
         await writer.write({ sourceId: SOURCE_ID, edges: [{ ...HELENA_EDGE, to: 'brisa tecnologia' }] });
         expect(await entityNames({ database })).toEqual(['Helena', 'Brisa Tecnologia']);
@@ -128,13 +138,25 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText: {} }),
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
         });
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD + 0.05;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
-        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText }), clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText }),
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
         });
@@ -158,13 +180,25 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText: {} }),
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
         });
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD - 0.3;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
-        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText }), clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText }),
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
         });
@@ -179,7 +213,13 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText: {} }),
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [{ ...HELENA_EDGE, from: 'dono' }],
         });
@@ -195,11 +235,23 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {} }), clock, originModel: MODEL }).write({
+        await edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText: {} }),
+          clock,
+          originModel: MODEL,
+        }).write({
           sourceId: SOURCE_ID,
           edges: [{ ...HELENA_EDGE, from: 'Helena Prado' }],
         });
-        const failing = edgeWriterOf({ database, embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }), clock, originModel: MODEL });
+        const failing = edgeWriterOf({
+          database,
+          sources: sqlEdgeSourceCatalog({ database }),
+          embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }),
+          clock,
+          originModel: MODEL,
+        });
         await expect(failing.write({ sourceId: SOURCE_ID, edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos' }] })).rejects.toThrow();
       },
     });

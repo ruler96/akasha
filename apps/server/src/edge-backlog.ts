@@ -1,21 +1,20 @@
-import { isEligibleForEdges, type EdgeJobRepository, type SqlDatabase } from '@akasha/core';
+import { isEligibleForEdges, type EdgeJobRepository, type EdgeSourceCatalog } from '@akasha/core';
 import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
-import { sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
 
 export type EdgeBacklog = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
 
 export async function enqueueEdgeBacklogOf({
-  database,
+  edgeSources,
   edgeJobs,
   at,
   limit,
 }: {
-  database: SqlDatabase;
+  edgeSources: EdgeSourceCatalog;
   edgeJobs: EdgeJobRepository;
   at: string;
   limit: number;
 }): Promise<EdgeBacklog> {
-  const sources = await sqlEdgeSourceCatalog({ database }).backlogSources();
+  const sources = await edgeSources.backlogSources();
   const eligible = sources.filter((source) =>
     isEligibleForEdges({
       text: source.text,

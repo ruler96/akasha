@@ -443,7 +443,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const backlog = await enqueueEdgeBacklogOf({ database, edgeJobs: context.edgeJobs, at: nowInstant(), limit });
+      const backlog = await enqueueEdgeBacklogOf({ edgeSources: context.edgeSources, edgeJobs: context.edgeJobs, at: nowInstant(), limit });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },

@@ -21,9 +21,9 @@ import {
   type ProposedEdge,
   type SqlDatabase,
   type SqlStatement,
+  type EdgeSourceCatalog,
   type EdgeSourcePlacement,
 } from '@akasha/core';
-import { sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
 import type { EdgeWriter } from './edge-extraction-runner';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 
@@ -207,18 +207,20 @@ async function writeEdge({
 
 export function edgeWriterOf({
   database,
+  sources,
   embedder,
   clock,
   originModel,
 }: {
   database: SqlDatabase;
+  sources: EdgeSourceCatalog;
   embedder: Embedder;
   clock: Clock;
   originModel: string;
 }): EdgeWriter {
   return {
     write: async ({ sourceId, edges }) => {
-      const placement = await sqlEdgeSourceCatalog({ database }).placementOf({ sourceId });
+      const placement = await sources.placementOf({ sourceId });
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
       const at = new Date(clock.now()).toISOString();
       await edges.reduce(

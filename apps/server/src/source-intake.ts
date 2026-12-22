@@ -26,7 +26,7 @@ import {
   type Tool,
 } from '@akasha/core';
 import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
-import { enqueueEdgeJobStatement } from '@akasha/store-sqlite';
+import { enqueueEdgeJobStatement } from './edge-job-statements';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import type { RoleContext } from './context';
 import { classificationStatements, type ClassificationOutcome, type ReviewedClassification } from './intake';
