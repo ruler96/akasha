@@ -19,6 +19,14 @@ describe('edge eligibility', () => {
     expect(isEligibleForEdges({ text: 'export const x = 1;\nimport { y } from "./z";', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
   });
 
+  it('refuses a template with unfilled placeholders', () => {
+    expect(isEligibleForEdges({ text: 'Olá {{nome}}, segue o contrato da {{empresa}}.', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+  });
+
+  it('refuses a technical spec document', () => {
+    expect(isEligibleForEdges({ text: '{"$schema": "https://json-schema.org/draft-07/schema", "type": "object"}', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+  });
+
   it('refuses intimate and secret boxes', () => {
     expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Intimate, injectionSuspected: false })).toBe(false);
     expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Secret, injectionSuspected: false })).toBe(false);
