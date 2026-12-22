@@ -5,6 +5,7 @@ import type {
   Embedder,
   GrantScope,
   AuditLog,
+  RoleReadModel,
   HandoffRepository,
   HarnessReadModel,
   IntakeDuplicates,
@@ -37,6 +38,7 @@ export type RoleContext = {
   harnessReadModel: HarnessReadModel;
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
