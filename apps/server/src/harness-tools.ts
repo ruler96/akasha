@@ -19,7 +19,6 @@ import {
   roleDescription,
   roleRecentFactsStatement,
   roleRecentSourcesStatement,
-  visibleBoxesStatement,
   subtractDays,
   notImportedCountStatement,
   notImportedPageStatement,
@@ -66,7 +65,7 @@ async function vectorBackfillOf({ context, database }: { context: RoleContext; d
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection } = context;
+  const { database, scope, connection, boxRepository } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -89,7 +88,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       );
       const factRows = await database.all<Fact>(roleRecentFactsStatement({ scope, limit: BRIEF_FACT_LIMIT }));
       const boxRows = await database.all<BoxCount>(boxCountsStatement({ scope }));
-      const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const visibleBoxes = await boxRepository.visibleBoxes({ scope });
       const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
       const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });

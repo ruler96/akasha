@@ -10,6 +10,7 @@ import type {
   Random,
   SpendCap,
   SqlDatabase,
+  BoxRepository,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -18,6 +19,7 @@ export type RoleContext = {
   scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
+  boxRepository: BoxRepository;
   jevVerifier: Verifier;
   jevLanguage: VerificationLanguage;
   connection: ConnectionCapability;

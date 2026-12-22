@@ -16,7 +16,6 @@ import {
   sourceVerifiedStatement,
   supersedeSourceStatements,
   verifierDivergences,
-  visibleBoxesStatement,
   type BoxRecord,
   type Domain,
   type LinkableMedia,
@@ -111,14 +110,14 @@ export async function ingestSource({
   provenance: Provenance | null;
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
-  const { database, scope } = context;
+  const { database, scope, boxRepository } = context;
   const domain: Domain = box.domain;
   const assessment = assessIntake({ text, title, domain, proposedSensitivity });
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
   const isOpenBox = box.restricted === DATABASE_FALSE;
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
   if (isRejectedByFloor) {
-    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+    const boxes = await boxRepository.visibleBoxes({ scope });
     const fitting = fittingBoxOf({ domain, sensitivity: assessment.sensitivity, boxes });
     return {
       status: IntakeStatus.Rejected,

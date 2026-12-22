@@ -12,10 +12,10 @@ import {
   sensitivitiesAllowedFor,
   Sensitivity,
   TermMatch,
-  visibleBoxesStatement,
   roleTimelineStatement,
   type SqlStatement,
-} from '../src';
+} from '@akasha/core';
+import { visibleBoxesStatement } from '../src/boxes';
 
 type Row = Record<string, unknown>;
 

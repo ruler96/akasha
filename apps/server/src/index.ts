@@ -1,5 +1,14 @@
-import { paidCallRecorderOf, systemClock, systemRandom, withSpendCap, type Pause, type SpendLedger, type Verifier } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
+import {
+  paidCallRecorderOf,
+  systemClock,
+  systemRandom,
+  withSpendCap,
+  type BoxRepository,
+  type Pause,
+  type SpendLedger,
+  type Verifier,
+} from '@akasha/core';
+import { sqlBoxRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -193,6 +202,10 @@ export function createApplication({ resource, origin }: { resource: string; orig
 export class BrainStore extends CoreBrainStore {
   protected ownerSpendLedger(): SpendLedger {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected boxRepository(): BoxRepository {
+    return sqlBoxRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {

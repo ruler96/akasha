@@ -5,9 +5,8 @@ import {
   systemClock,
   type Clock,
   type Random,
-  visibleBoxesStatement,
   withSpendCap,
-  type BoxRecord,
+  type BoxRepository,
   type Verifier,
   type MediaTextExtractor,
   type SpendCap,
@@ -84,8 +83,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const database = createDurableDatabase({ storage: this.ctx.storage });
-    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    const boxes = await this.boxRepository().visibleBoxes({ scope: { role, allowedBoxes: slugs } });
     return boxes.map((box) => box.slug);
   }
 
@@ -195,6 +193,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract ownerSpendLedger(): SpendLedger;
 
+  protected abstract boxRepository(): BoxRepository;
+
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
@@ -254,6 +254,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
+            boxRepository: this.boxRepository(),
             jevVerifier: this.ownerJevVerifier(),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
