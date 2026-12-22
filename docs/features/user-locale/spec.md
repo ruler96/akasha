@@ -3,7 +3,7 @@
 **Status:** Approved (plan) 2026-12-22; code waits for the L2 to L7 PRs
 **Tier:** 🔴 (touches the directory schema, passkey registration, the spend ledger, every prompt, and every user-facing string)
 **Owner approval:** approved 2026-12-22 (answers below)
-**ADRs:** [0038](../../adr/0038-user-locale-and-timezone.md), amends [0032](../../adr/0032-jev-spend-is-capped-per-owner-per-utc-day.md) for the owner's cap
+**ADRs:** [0038](../../adr/0038-user-locale-and-timezone.md), which supersedes in part [0032](../../adr/0032-jev-spend-is-capped-per-owner-per-utc-day.md) (the owner's cap; the operator ceiling stays as written there)
 **Not changing:** stored instants (UTC ISO strings and epoch milliseconds); the Jev verifier's cost model; the MCP protocol text read by models (English); the memory format of sources; date-only fields already stored (they are not rewritten).
 
 ## Problem
@@ -57,13 +57,29 @@ At each passkey sign-in, the sign-in page sends the browser's candidates again. 
 
 `DEFAULT_LOCALE = en-US` and `DEFAULT_TIME_ZONE = UTC`. They live in `libs/core/src/locale.ts` and nowhere else. They are used only when the browser gives nothing valid, and they are stored with `source: fallback`.
 
+### Members
+
+Members are user records too. Today a person with an account is a row in `owners`: an invite with no owner creates one, and an invite that names an owner only adds a passkey to that owner. Members therefore live in the same `owners` table, and the same four columns apply to them. Role is still per connection (`AgentRole`), not per user, so a member's language and timezone do not depend on the role they connect with.
+
+Migration `apps/server/migrations/0004_user_locale.sql`:
+
+```sql
+ALTER TABLE owners ADD COLUMN locale TEXT;
+ALTER TABLE owners ADD COLUMN locale_source TEXT;
+ALTER TABLE owners ADD COLUMN time_zone TEXT;
+ALTER TABLE owners ADD COLUMN time_zone_source TEXT;
+UPDATE owners SET locale = 'en-US', locale_source = 'fallback', time_zone = 'UTC', time_zone_source = 'fallback' WHERE locale IS NULL;
+```
+
+SQLite cannot add a `NOT NULL` column without a default, and the migration must not leave a default behind. So the columns are nullable at the schema level. The migration fills every existing row in the same step, and the insert path (`apps/server/src/directory.ts`) always writes the candidates or the fallback. Any read of a `NULL` value throws. There is no `unset` state.
+
 ### Existing users (backfill)
 
 The migration gives every existing row the fallback values with `source: fallback`. No row is left without a value, and no code reads a missing one. The owner's own values are set explicitly with the owner tool `set_user_locale`, which stores `source: owner_set`. The owner sets `pt-BR` and `America/Sao_Paulo` right after L3 deploys (team-lead does this step; no code does it). L6 (language from the user) merges only after that. Until L6, `JEV_LANGUAGE` stays as it is, so nothing flips.
 
 ### Where the values live and how code reads them
 
-- The directory record (today the `owners` table) gains `locale`, `locale_source`, `time_zone`, `time_zone_source`. The migration backfills the fallback values and sources, as above.
+- Every user record lives in the `owners` table: owners and members alike (see Members below). The four columns are added there.
 - The value reaches code as a `UserLocale` value, `{ locale, timeZone, localeSource, timeZoneSource }`, loaded from the directory per request and placed on the request context next to the role. Nothing reads it from a global, and no function reads the directory on its own.
 
 ### Day math and display
@@ -78,7 +94,7 @@ The migration gives every existing row the fallback values with `source: fallbac
 - The owner's cap is counted on the owner's local day, and the reset is at the owner's local midnight.
 - The operator's deployment-wide ceiling stays on the UTC day, because the operator is not a user.
 - Ledger rows written before this change are keyed by the UTC day and stay readable. New rows use the owner's day key.
-- This amends [ADR 0032](../../adr/0032-jev-spend-is-capped-per-owner-per-utc-day.md) for the owner's cap; the operator's ceiling in that ADR is unchanged.
+- This supersedes, in part, [ADR 0032](../../adr/0032-jev-spend-is-capped-per-owner-per-utc-day.md): its owner cap moves from the UTC day to the owner's local day. Its operator ceiling stays on the UTC day, and ADR 0038 says so explicitly.
 
 ### Language for verification and prompts
 
@@ -114,11 +130,12 @@ The architecture gate gets a `locale` rule (new `Rule` value, named in AGENTS.md
 | Question | Answer | Date |
 | -------- | ------ | ---- |
 | Defaults for existing users | Browser at invite acceptance and at each passkey sign-in while not `owner_set`; `DEFAULT_LOCALE = en-US` and `DEFAULT_TIME_ZONE = UTC` only when the browser gives nothing valid, stored as `fallback`. Backfill sets existing rows to `fallback`. Owner sets `pt-BR` and `America/Sao_Paulo` after L3 deploys; L6 waits for that. | 2026-12-22 |
-| Protocol text (MCP instructions, memory protocol, tool descriptions) | Stays English. Everything a person reads follows their locale. | 2026-12-22 |
-| Spend cap | Per owner, on the owner's local day, reset at the owner's local midnight. The operator ceiling stays on the UTC day. Old UTC-keyed rows stay readable. | 2026-12-22 |
+| Protocol text (MCP instructions, memory protocol, tool descriptions) | Stays English. Everything a person reads follows their locale: consent and invite pages, errors and refusals, CLI output, dates in tool results. | 2026-12-22 |
+| Spend cap | Per owner, keyed on the owner's local day, reset at the owner's local midnight. The deployment-wide operator ceiling stays on the UTC day. Existing UTC-keyed rows stay readable. ADR 0038 supersedes the owner part of ADR 0032 explicitly. | 2026-12-22 |
 | Existing date-only fields | Not rewritten; new ones are computed from the instant in the user's zone. Recorded in ADR 0038. | 2026-12-22 |
 | ADR number | 0038 (0036 is the storage port, 0037 is entity linking). | 2026-12-22 |
-| Members | Open: extend the owners record now or rename it in the member feature. Recommended: extend now. | pending |
+| Members | Yes. Locale and timezone belong to every user record, owner and member alike. Member rows live in the `owners` table, and migration 0004 adds the four columns there (see Members). | 2026-12-22 |
+| Existing users | Captured at the next passkey sign-in and with `set_user_locale`. Team-lead sets the owner's values after the L3 deploy, before L6. | 2026-12-22 |
 
 ## Test strategy summary
 

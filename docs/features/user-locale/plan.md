@@ -7,7 +7,8 @@
 
 - The browser is the source of truth; fallback is `en-US` and `UTC`, stored as `source: fallback`; the owner's values are `source: owner_set`.
 - Stored instants stay UTC; day math and display take the user's `timeZone`.
-- Caps are per owner on the owner's local day; the operator ceiling stays on the UTC day (amends ADR 0032 for the owner's cap).
+- Caps are per owner, keyed on the owner's local day; the deployment-wide operator ceiling stays on the UTC day. ADR 0038 supersedes the owner part of ADR 0032 explicitly.
+- Members are `owners` rows and get the same four columns (migration 0004).
 - Protocol text stays English.
 
 ## PR split (L1 to L7, in dependency order)
@@ -38,7 +39,7 @@ Until L6, `JEV_LANGUAGE` stays as it is.
 | Group | Paths owned | Developer sub-agent |
 | ----- | ----------- | ------------------- |
 | L2 | `libs/core/src/locale.ts`, `libs/core/src/locale.test.ts`, `tools/architecture/src/rules.ts`, `tools/architecture/test/architecture.test.ts`, `AGENTS.md` | `developer-1` |
-| L3 | `apps/server/migrations/*locale*`, `apps/server/src/directory.ts`, `apps/server/src/authorization.ts`, `apps/server/src/token-props.ts`, the acceptance and sign-in pages, `set_user_locale` in `apps/server/src/owner-tools*.ts` | `developer-2` |
+| L3 | `apps/server/migrations/0004_user_locale.sql`, `apps/server/src/directory.ts`, `apps/server/src/authorization.ts`, `apps/server/src/token-props.ts`, the acceptance and sign-in pages, `set_user_locale` in `apps/server/src/owner-tools*.ts` | `developer-2` |
 | L4 | `libs/core/src/text.ts` (day functions), `libs/core/src/graph-queries.ts`, `apps/server/src/time.ts`, `apps/server/src/harness-tools.ts`, `apps/server/src/read-tools.ts` | `developer-3` |
 | L5 | `libs/core/src/spend-ledger.ts`, `libs/core/src/media-extraction.ts`, `apps/server/src/media-extraction-runner.ts` | `developer-4` |
 | L6 | `libs/jev-client/src/jev-texts.ts`, `apps/server/src/constants.ts` (prompts moved to `*.prompt.ts`), `libs/edge-extractor-openrouter/src/edge-prompt.ts`, `apps/server/src/jev-language.ts` | `developer-5` |

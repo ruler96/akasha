@@ -30,7 +30,8 @@ Every checkbox states the input and the exact expected outcome. A ticked box car
 
 - [ ] Acceptance page registration — steps: POST the passkey registration with `locale: 'en-US'` and `timeZone: 'Europe/Lisbon'`; expected: the owner row has both values and `source: browser`
 - [ ] Acceptance page with invalid candidates — steps: POST `locale: '??'` and `timeZone: 'Nowhere'`; expected: `source: fallback` on both, registration succeeds
-- [ ] Migration — steps: apply it to a database with existing owners; expected: every row has `en-US`, `UTC`, both sources `fallback`
+- [ ] Migration `0004_user_locale.sql` — steps: apply it to a database with existing owners and members; expected: every row has `en-US`, `UTC`, both sources `fallback`, and no row has a `NULL` value afterwards
+- [ ] Member row — steps: an invite with no owner accepts with `locale: 'en-US'`; expected: a new `owners` row with `source: browser`
 - [ ] Sign-in with `owner_set` — steps: owner set `pt-BR` by `set_user_locale`, then signs in with a browser that sends `en-US`; expected: `pt-BR` kept, source `owner_set`
 - [ ] `set_user_locale` — steps: owner calls it with `locale: 'pt-BR'`; expected: caller's row updated with `owner_set`, another owner's row unchanged
 - [ ] Isolation: owner A tries to read owner B's locale by id; expected: the same answer as a missing user

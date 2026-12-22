@@ -3,7 +3,7 @@
 - Status: Proposed (owner approved the plan 2026-12-22)
 - Date: 2026-12-22
 - Deciders: Dhyego Calota (owner); Claude (advisor)
-- Amends: [ADR 0032](0032-jev-spend-is-capped-per-owner-per-utc-day.md) for the owner's cap (the operator's deployment-wide ceiling stays on the UTC day)
+- Supersedes in part: [ADR 0032](0032-jev-spend-is-capped-per-owner-per-utc-day.md). Its rule that the owner's cap is counted per UTC day is replaced by item 6 below. Its operator ceiling, which is deployment-wide, stays on the UTC day unchanged.
 - Inspired by: [ADR 0035](0035-no-third-party-in-the-core.md) (the gate enforces what the code may do)
 
 ## Context
@@ -20,9 +20,9 @@ Two constraints from the code:
 1. Each user has a `locale` (BCP 47) and a `timeZone` (IANA). Each value has a `source`: `browser`, `fallback` or `owner_set`. The four fields are stored on the directory record.
 2. The source of truth is the browser that accepts an invite. The acceptance page sends `navigator.language` and the resolved `timeZone` with the passkey registration. The server validates both. At each passkey sign-in, values with `source` `browser` or `fallback` are refreshed from the browser; `owner_set` values are never overwritten.
 3. `DEFAULT_LOCALE = en-US` and `DEFAULT_TIME_ZONE = UTC` apply only when the browser gives nothing valid, and they are stored with `source: fallback`. The constants live in `libs/core/src/locale.ts`.
-4. The migration backfills every existing row with the fallback values and `source: fallback`. The owner sets their own values with the owner tool `set_user_locale`, stored as `source: owner_set`.
+4. Every user record is a row in the `owners` table, for owners and members alike. Migration `0004_user_locale.sql` adds the four columns and fills every existing row with the fallback values and `source: fallback` in the same step. There is no `unset` value. The owner sets their own values with the owner tool `set_user_locale`, stored as `source: owner_set`.
 5. Stored instants stay UTC. Calendar day math (`dayOf`, `addDays`, the overdue window, the brief's today and until) takes a required `timeZone`. Display of an instant uses the user's values. New date-only fields are computed from the instant in the user's zone; existing date-only fields are not rewritten.
-6. Owner spend caps are counted on the owner's local day and reset at the owner's local midnight. The operator's deployment-wide ceiling stays on the UTC day. Ledger rows keyed by the UTC day stay readable; new rows use the owner's day key.
+6. Owner spend caps are keyed on the owner's local day and reset at the owner's local midnight. The deployment-wide operator ceiling stays on the UTC day. Ledger rows keyed by the UTC day stay readable; new rows use the owner's day key. This supersedes the owner part of ADR 0032.
 7. The verification language is derived from the user's `locale` through an explicit table. Prompts are selected by language, each in its own `*.prompt.ts` file. A language with no prompt or Jev text uses `en-US` and records the reason.
 8. Protocol text read by models (MCP instructions, memory protocol, tool descriptions, MCP prompts) stays English. Everything a person reads follows the user's locale where a translation exists.
 9. The architecture gate gets a `locale` rule: literal zones, tags, `UTC`, and `toLocale*` or `Intl` calls without an explicit locale or timezone are allowed only in the locale module, and calendar day math takes a `timeZone`.
@@ -53,5 +53,5 @@ Two constraints from the code:
 ## Reopen when
 
 - A second language needs texts that do not fit the table in `libs/core/src/locale.ts`.
-- Members need a record separate from the owner's, which changes where the values live (spec, members question).
+- Members stop being rows in `owners`, for example when roles move to a separate people table. The values then move with them.
 - The operator's ceiling should follow an owner's day. That needs a new ADR.
