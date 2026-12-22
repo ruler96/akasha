@@ -64,21 +64,32 @@ function sourceVerifiedStatement({ sourceId, at }: { sourceId: string; at: strin
   };
 }
 
+function divergencesStatement({
+  sourceId,
+  divergences,
+  injectionSuspected,
+}: {
+  sourceId: string;
+  divergences: string[];
+  injectionSuspected: boolean;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
+    params: [JSON.stringify(divergences), injectionSuspected ? 1 : 0, sourceId],
+  };
+}
+
 export function sqlVerificationRepository({ database }: { database: SqlDatabase }): VerificationRepository {
   return {
     unverifiedSources: (request) => database.all<UnverifiedSource>(unverifiedSourcesStatement(request)),
     recentVerifications: ({ since, limit }) => database.all<RecentVerification>(recentVerificationsStatement({ since, limit })),
     requestedOperation: ({ sourceId, at }) => sqlWriteOperation({ statements: [sourceVerificationRequestedStatement({ sourceId, at })] }),
     verifiedOperation: ({ sourceId, at }) => sqlWriteOperation({ statements: [sourceVerifiedStatement({ sourceId, at })] }),
+    flagOperation: ({ sourceId, divergences, injectionSuspected }) =>
+      sqlWriteOperation({ statements: [divergencesStatement({ sourceId, divergences, injectionSuspected })] }),
     verifyOperation: ({ sourceId, divergences, injectionSuspected, at }) =>
       sqlWriteOperation({
-        statements: [
-          {
-            sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
-            params: [JSON.stringify(divergences), injectionSuspected ? 1 : 0, sourceId],
-          },
-          sourceVerifiedStatement({ sourceId, at }),
-        ],
+        statements: [divergencesStatement({ sourceId, divergences, injectionSuspected }), sourceVerifiedStatement({ sourceId, at })],
       }),
   };
 }

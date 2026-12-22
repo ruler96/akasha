@@ -24,7 +24,7 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
-    intakeRepository: sqlIntakeRepository(),
+    intakeRepository: sqlIntakeRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),

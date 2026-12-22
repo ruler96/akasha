@@ -145,8 +145,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
         });
         await reapplyHeldJobs({
           clock: context.clock,
-          database,
-          mediaJobRepository: context.mediaJobRepository,
+          repositories: context,
           sourceIds: uniqueChain.map((member) => member.sourceId),
         });
         await context.scheduleSourceVectors();

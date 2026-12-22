@@ -1,5 +1,6 @@
 import type { Domain, Sensitivity } from './contract';
 import type { intakeStatements } from './graph-writes';
+import type { SourceTextRow } from './media-text-statements';
 import type { Excerpt } from './segments';
 import type { WriteOperation } from './unit-of-work';
 
@@ -23,4 +24,6 @@ export type IntakeRepository = {
     boxId: number;
   }): WriteOperation;
   clearChunksOperation({ sourceId }: { sourceId: string }): WriteOperation;
+  appendTextOperation({ sourceId, text }: { sourceId: string; text: string }): WriteOperation;
+  sourceTextOf({ sourceId }: { sourceId: string }): Promise<SourceTextRow | null>;
 };

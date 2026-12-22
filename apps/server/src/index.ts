@@ -84,7 +84,7 @@ export class BrainStore extends CoreBrainStore {
   }
 
   protected intakeRepository(): IntakeRepository {
-    return sqlIntakeRepository();
+    return sqlIntakeRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected sourceMoveRepository(): SourceMoveRepository {

@@ -119,6 +119,26 @@ describe('source verification', () => {
     ).toEqual([{ divergences: '["verifier-unavailable"]', injectionSuspected: 1 }]);
   });
 
+  it('flagOperation records divergences and the injection flag without a verified mark', async () => {
+    const database = await seeded();
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        sqlVerificationRepository({ database }).flagOperation({
+          sourceId: WORK_SOURCE.id,
+          divergences: ['higher-sensitivity'],
+          injectionSuspected: false,
+        }),
+      ],
+    });
+    expect(
+      await database.all<{ divergences: string; injectionSuspected: number }>({
+        sql: 'SELECT divergences, injection_suspected AS injectionSuspected FROM sources WHERE id = ?',
+        params: [WORK_SOURCE.id],
+      }),
+    ).toEqual([{ divergences: '["higher-sensitivity"]', injectionSuspected: 0 }]);
+    expect(await unverifiedIds({ database })).toEqual([HEALTH_SOURCE.id, WORK_SOURCE.id].sort());
+  });
+
   it('forgetting a source drops its verification mark', async () => {
     const database = await seeded();
     await database.run(sourceVerifiedStatement({ sourceId: WORK_SOURCE.id, at: NOW }));

@@ -174,7 +174,13 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       clock,
       random,
       database: createDurableDatabase({ storage: this.ctx.storage }),
-      mediaJobRepository: this.mediaJobRepository(),
+      repositories: {
+        auditLog: this.auditLog(),
+        intakeRepository: this.intakeRepository(),
+        mediaJobRepository: this.mediaJobRepository(),
+        unitOfWork: this.unitOfWork(),
+        verificationRepository: this.verificationRepository(),
+      },
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
@@ -215,7 +221,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runEdgeSlice({
       edgeJobs: this.edgeJobRepository(),
       extractor,
-      sources: edgeSourceReaderOf({ database }),
+      sources: edgeSourceReaderOf({ intakeRepository: this.intakeRepository() }),
       writer: edgeWriterOf({
         database,
         sources: this.edgeSourceCatalog(),

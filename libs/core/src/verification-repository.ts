@@ -33,6 +33,15 @@ export type VerificationRepository = {
   recentVerifications({ since, limit }: { since: string; limit: number }): Promise<RecentVerification[]>;
   requestedOperation({ sourceId, at }: { sourceId: string; at: string }): WriteOperation;
   verifiedOperation({ sourceId, at }: { sourceId: string; at: string }): WriteOperation;
+  flagOperation({
+    sourceId,
+    divergences,
+    injectionSuspected,
+  }: {
+    sourceId: string;
+    divergences: string[];
+    injectionSuspected: boolean;
+  }): WriteOperation;
   verifyOperation({
     sourceId,
     divergences,

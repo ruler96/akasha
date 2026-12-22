@@ -56,7 +56,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
-    intakeRepository: sqlIntakeRepository(),
+    intakeRepository: sqlIntakeRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),

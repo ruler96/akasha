@@ -44,7 +44,7 @@ function sourceIdsOf({ database }: { database: NodeSqliteDatabase }): Promise<{ 
 describe('intake repository operations', () => {
   it('insertOperation writes the source and its excerpt chunks in one commit', async () => {
     const database = await seeded();
-    const repository = sqlIntakeRepository();
+    const repository = sqlIntakeRepository({ database });
     await sqlUnitOfWork({ database }).commit({ operations: [repository.insertOperation(insertOf({ sourceId: NEW_SOURCE_ID }))] });
     expect(await sourceIdsOf({ database })).toContainEqual({ id: NEW_SOURCE_ID, supersededBy: null });
     expect(
@@ -55,7 +55,7 @@ describe('intake repository operations', () => {
   it('supersedeOperation marks the previous source as superseded', async () => {
     const database = await seeded();
     await sqlUnitOfWork({ database }).commit({
-      operations: [sqlIntakeRepository().supersedeOperation({ previousSourceId: WORK_SOURCE.id, sourceId: NEW_SOURCE_ID })],
+      operations: [sqlIntakeRepository({ database }).supersedeOperation({ previousSourceId: WORK_SOURCE.id, sourceId: NEW_SOURCE_ID })],
     });
     expect(await database.all({ sql: 'SELECT superseded_by AS supersededBy FROM sources WHERE id = ?', params: [WORK_SOURCE.id] })).toEqual(
       [{ supersededBy: NEW_SOURCE_ID }],
@@ -64,16 +64,32 @@ describe('intake repository operations', () => {
 
   it('registerMediaOperation records the media once', async () => {
     const database = await seeded();
-    const repository = sqlIntakeRepository();
+    const repository = sqlIntakeRepository({ database });
     const unitOfWork = sqlUnitOfWork({ database });
     await unitOfWork.commit({ operations: [repository.registerMediaOperation({ ...MEDIA, at: NOW })] });
     await unitOfWork.commit({ operations: [repository.registerMediaOperation({ ...MEDIA, at: NOW })] });
     expect(await database.all({ sql: 'SELECT sha256 FROM media', params: [] })).toEqual([{ sha256: MEDIA.sha256 }]);
   });
 
+  it('sourceTextOf reads the queued text with its box and verification state', async () => {
+    const database = await seeded();
+    const row = await sqlIntakeRepository({ database }).sourceTextOf({ sourceId: WORK_SOURCE.id });
+    expect(row).toMatchObject({ sourceId: WORK_SOURCE.id, text: WORK_SOURCE.text, domain: WORK_SOURCE.domain, isVerificationRequested: 0 });
+  });
+
+  it('appendTextOperation appends the block to the queued text', async () => {
+    const database = await seeded();
+    await sqlUnitOfWork({ database }).commit({
+      operations: [sqlIntakeRepository({ database }).appendTextOperation({ sourceId: WORK_SOURCE.id, text: '\n[media x] added' })],
+    });
+    expect(await database.all({ sql: 'SELECT text FROM enrichment_queue WHERE source_id = ?', params: [WORK_SOURCE.id] })).toEqual([
+      { text: `${WORK_SOURCE.text}\n[media x] added` },
+    ]);
+  });
+
   it('clearChunksOperation drops the chunks of a source and indexExcerptsOperation adds them back', async () => {
     const database = await seeded();
-    const repository = sqlIntakeRepository();
+    const repository = sqlIntakeRepository({ database });
     const unitOfWork = sqlUnitOfWork({ database });
     const chunkCountOf = async () =>
       (

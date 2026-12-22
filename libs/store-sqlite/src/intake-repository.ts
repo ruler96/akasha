@@ -5,10 +5,12 @@ import {
   staleChunksStatement,
   supersedeSourceStatements,
   type IntakeRepository,
+  type SourceTextRow,
+  type SqlDatabase,
 } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
 
-export function sqlIntakeRepository(): IntakeRepository {
+export function sqlIntakeRepository({ database }: { database: SqlDatabase }): IntakeRepository {
   return {
     insertOperation: (insert) => sqlWriteOperation({ statements: intakeStatements(insert) }),
     supersedeOperation: ({ previousSourceId, sourceId }) =>
@@ -17,5 +19,19 @@ export function sqlIntakeRepository(): IntakeRepository {
       sqlWriteOperation({ statements: [registerMediaStatement({ sha256, mime, size, at })] }),
     indexExcerptsOperation: (request) => sqlWriteOperation({ statements: excerptStatements(request) }),
     clearChunksOperation: ({ sourceId }) => sqlWriteOperation({ statements: [staleChunksStatement({ sourceId })] }),
+    appendTextOperation: ({ sourceId, text }) =>
+      sqlWriteOperation({
+        statements: [{ sql: 'UPDATE enrichment_queue SET text = text || ? WHERE source_id = ?', params: [text, sourceId] }],
+      }),
+    sourceTextOf: ({ sourceId }) =>
+      database.first<SourceTextRow>({
+        sql: `SELECT q.source_id AS sourceId, q.text AS text, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
+        b.slug AS boxSlug, b.restricted AS restricted,
+        s.divergences AS divergences, s.injection_suspected AS injectionSuspected, v.requested_at IS NOT NULL AS isVerificationRequested
+      FROM enrichment_queue q JOIN sources s ON s.id = q.source_id JOIN boxes b ON b.id = s.box_id
+        LEFT JOIN source_verification v ON v.source_id = s.id
+      WHERE q.source_id = ?`,
+        params: [sourceId],
+      }),
   };
 }
