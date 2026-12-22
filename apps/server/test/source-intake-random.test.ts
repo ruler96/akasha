@@ -13,13 +13,12 @@ import {
   EMBEDDING_SPEND_PROVIDER,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import type { NotImportedRepository } from '@akasha/core';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
 import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
-import { withBrain } from './brain';
+import { withBrain, type TestRepositories } from './brain';
 import { primaryOwner } from './owners';
 
 const WORK_BOX = 'work-personal';
@@ -29,18 +28,18 @@ const RANDOM_SOURCE_ID = 'random-source-id';
 
 function roleContextOf({
   database,
-  notImportedRepository,
+  repositories,
   random,
 }: {
   database: SqlDatabase;
-  notImportedRepository: NotImportedRepository;
+  repositories: TestRepositories;
   random: Random;
 }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
-    notImportedRepository,
+    ...repositories,
     jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
@@ -68,8 +67,8 @@ describe('source intake reads source ids from the injected random source', () =>
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database, _storage, notImportedRepository) => {
-        const context = roleContextOf({ database, notImportedRepository, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
+      work: async (database, _storage, repositories) => {
+        const context = roleContextOf({ database, repositories, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
         const choice = await chooseBox({ context, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({

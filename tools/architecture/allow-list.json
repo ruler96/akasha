@@ -539,13 +539,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/import.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/media-preparation-migration.test.ts",
     "rule": "import",
     "detail": "node:sqlite",

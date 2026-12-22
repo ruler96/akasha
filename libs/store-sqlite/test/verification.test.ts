@@ -5,15 +5,15 @@ import {
   SCHEMA_MIGRATIONS,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
-  unverifiedSourcesStatement,
   VERIFICATION_SCHEMA_SQL,
   MEDIA_JOBS_SCHEMA_SQL,
   MEDIA_HELD_SCHEMA_SQL,
   MEDIA_PREPARATION_SCHEMA_SQL,
   SOURCE_CHUNK_SCHEMA_SQL,
   SOURCES_INDEX_SCHEMA_SQL,
-} from '../src';
-import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
+} from '@akasha/core';
+import { unverifiedSourcesStatement } from '../src/verification-repository';
+import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from './node-sqlite-database';
 
 const LIMIT = 10;

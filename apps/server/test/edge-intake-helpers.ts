@@ -14,7 +14,7 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlIntakeDuplicates, sqlNotImportedRepository } from '@akasha/store-sqlite';
+import { sqlImportRepository, sqlIntakeDuplicates, sqlNotImportedRepository, sqlVerificationRepository } from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -36,6 +36,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
+    importRepository: sqlImportRepository({ database }),
+    verificationRepository: sqlVerificationRepository({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
