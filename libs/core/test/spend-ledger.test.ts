@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JevLanguage } from '../src/jev-enums';
 import { Sensitivity } from '../src/contract';
 import { EmbedOutcomeKind, type Embedder, type EmbedOutcome } from '../src/embedder';
-import { JevVerdictStatus, type JevVerdict, type JevVerifier } from '../src/jev-verifier';
+import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from '../src/verifier-port';
 import { ProviderFailureKind } from '../src/provider-failure';
 import {
   dayOf,
@@ -48,12 +48,12 @@ describe('dayOf', () => {
 describe('withSpendCap', () => {
   const CAP_USD = 5;
   const CLOCK = { now: () => Date.UTC(2026, 11, 21, 12) };
-  const DECIDED: JevVerdict = {
-    status: JevVerdictStatus.Decided,
+  const DECIDED: VerificationVerdict = {
+    status: VerificationVerdictStatus.Decided,
     decision: { domains: [], sensitivity: Sensitivity.Public, injection: false, commitment: false },
   };
 
-  function verifierCalledWith({ verdict }: { verdict: JevVerdict }): { verifier: JevVerifier; calls: number[] } {
+  function verifierCalledWith({ verdict }: { verdict: VerificationVerdict }): { verifier: Verifier; calls: number[] } {
     const calls: number[] = [];
     return {
       calls,
@@ -86,7 +86,7 @@ describe('withSpendCap', () => {
       language: JevLanguage.Portuguese,
     });
     expect(verdict).toEqual({
-      status: JevVerdictStatus.Failed,
+      status: VerificationVerdictStatus.Failed,
       failureKind: ProviderFailureKind.BudgetExhausted,
       detail: null,
       retryAfterMilliseconds: null,

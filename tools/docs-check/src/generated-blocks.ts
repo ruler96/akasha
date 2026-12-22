@@ -1,10 +1,7 @@
 import { cliUsageText } from './cli-usage';
 import {
   ATTACH_MEDIA_MAX_ATTACHMENTS,
-  EXTERNAL_PROCESSOR_DISCLOSURES,
   ExportRecordKind,
-  ExternalProcessor,
-  SIGN_IN_REDIRECT_HOSTS,
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
   IMPORT_MEDIA_MAX_COUNT,
@@ -22,6 +19,7 @@ import {
   VERIFIER_CHARACTER_LIMIT,
   VERIFY_SOURCES_MAX_COUNT,
 } from '@akasha/core';
+import { EXTERNAL_PROCESSOR_DISCLOSURES, ExternalProcessor, SIGN_IN_REDIRECT_HOSTS } from '@akasha/processors';
 import { GeneratedBlock, LOCALE, LimitUnit, MARKDOWN_FENCE, UNIT_DIVISORS } from './constants';
 
 type LimitRow = { label: string; value: number; unit: LimitUnit };

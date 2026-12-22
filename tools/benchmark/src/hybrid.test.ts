@@ -1,4 +1,4 @@
-import { Domain, MediaType, Sensitivity, type JevDecision } from '@akasha/core';
+import { Domain, MediaType, Sensitivity, type VerificationDecision } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { classifyHybrid, neverDowngrade } from './hybrid';
 
@@ -12,7 +12,7 @@ describe('neverDowngrade', () => {
 
 describe('classifyHybrid', () => {
   const item = { id: 'item-1', mediaType: MediaType.Note, text: 'Rafael vai pagar o boleto do apto até 10/09/2026.' };
-  const decision: JevDecision = { domains: [Domain.Money], sensitivity: Sensitivity.Personal, injection: false, commitment: true };
+  const decision: VerificationDecision = { domains: [Domain.Money], sensitivity: Sensitivity.Personal, injection: false, commitment: true };
 
   it('takes domains, sensitivity and injection from Jev and the rest from the rules', () => {
     const classification = classifyHybrid({ item, decision });

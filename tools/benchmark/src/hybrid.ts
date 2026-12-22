@@ -1,4 +1,4 @@
-import { SENSITIVITY_RANK, type JevDecision, type Sensitivity } from '@akasha/core';
+import { SENSITIVITY_RANK, type Sensitivity, type VerificationDecision } from '@akasha/core';
 import type { ClassificationResult } from './classification';
 import type { InputItem } from './input';
 import { classifyByRules } from './rules';
@@ -8,7 +8,7 @@ export function neverDowngrade({ rules, jev }: { rules: Sensitivity; jev: Sensit
   return jev;
 }
 
-export function classifyHybrid({ item, decision }: { item: InputItem; decision: JevDecision }): ClassificationResult {
+export function classifyHybrid({ item, decision }: { item: InputItem; decision: VerificationDecision }): ClassificationResult {
   const byRules = classifyByRules({ item });
   return {
     ...byRules,

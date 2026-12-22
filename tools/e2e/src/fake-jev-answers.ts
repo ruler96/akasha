@@ -1,4 +1,5 @@
-import { Domain, domainQuestionId, JevQuestion, JevQuestionType, Sensitivity } from '@akasha/core';
+import { Domain, Sensitivity } from '@akasha/core';
+import { domainQuestionId, JevQuestion, JevQuestionType } from '@akasha/jev-client';
 
 const YES_PROBABILITY = 0.9;
 const NO_PROBABILITY = 0.1;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ProviderFailureKind, Sensitivity, Domain } from '@akasha/core';
+import { Domain, ProviderFailureKind, Sensitivity } from '@akasha/core';
 import { decideByJev, domainQuestionId } from '../src/jev';
 import { failureKindOfError } from '../src/jev-failure';
 import { verificationCostUsd } from '../src/verification-cost';
@@ -8,12 +8,14 @@ import { TypeSafeStatusError } from '../src/typesafe';
 describe('Jev adapter modules', () => {
   it('decides the domains above the threshold', () => {
     const answers = {
-      [domainQuestionId({ domain: Domain.Finance })]: { type: 'noul', noul: 0.9 },
-      sensitivity: { type: 'choice', choice: Sensitivity.Internal, probabilities: { [Sensitivity.Internal]: 1 } },
+      ...Object.fromEntries(
+        Object.values(Domain).map((domain) => [domainQuestionId({ domain }), { type: 'noul', noul: domain === Domain.Health ? 0.9 : 0.1 }]),
+      ),
+      sensitivity: { type: 'choice', choice: Sensitivity.Personal, probabilities: { public: 0.1, personal: 0.9, intimate: 0, secret: 0 } },
       injection: { type: 'noul', noul: 0 },
       commitment: { type: 'noul', noul: 0 },
     };
-    expect(decideByJev({ answers }).domains).toContain(Domain.Finance);
+    expect(decideByJev({ answers }).domains).toContain(Domain.Health);
   });
 
   it('maps a rate limited TypeSafe answer to the rate limited failure kind', () => {

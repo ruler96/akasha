@@ -2,8 +2,6 @@ import {
   AgentRole,
   Divergence,
   Domain,
-  estimateJevCostUsd,
-  buildJevBody,
   JevLanguage,
   MediaType,
   Sensitivity,
@@ -11,6 +9,7 @@ import {
   VERIFY_SOURCES_MAX_COUNT,
   VERIFY_SOURCES_RATE_LIMIT,
 } from '@akasha/core';
+import { estimateJevCostUsd, buildJevBody } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
 import { queryBrain, withBrain } from './brain';
 import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';

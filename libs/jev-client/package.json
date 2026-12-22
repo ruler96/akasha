@@ -9,7 +9,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@akasha/core": "workspace:*"
+    "zod": "4.6.7",
+    "@akasha/core": "workspace:*",
+    "@akasha/processors": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

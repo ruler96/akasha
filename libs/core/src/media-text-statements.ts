@@ -1,9 +1,9 @@
 import { AgentRole, type Domain, type Sensitivity } from './contract';
-import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
+import { DATABASE_FALSE, DATABASE_TRUE, MEDIA_LABEL_HASH_LENGTH } from './constants';
 import { AuditedTable, Divergence } from './graph-enums';
 import { excerptStatements, staleChunksStatement } from './graph-writes';
 import { assessIntake, openBoxFloorHoldReason } from './intake-floor';
-import type { JevDecision } from './jev';
+import type { VerificationDecision } from './verifier-port';
 import { MediaExtractionAction } from './media-extraction';
 import { SENSITIVITY_ORDER } from './policy';
 import { auditStatement } from './role-queries';
@@ -11,7 +11,6 @@ import { segmentsOf, type Excerpt } from './segments';
 import type { SqlStatement } from './sql-database';
 import { verifiedSourceStatements } from './verification-statements';
 import { verifierDivergences } from './verifier';
-import { MEDIA_LABEL_HASH_LENGTH } from './constants';
 
 export type SourceTextRow = {
   sourceId: string;
@@ -109,7 +108,7 @@ export function indexExtractedTextStatements({
   current: SourceTextRow;
   sha256: string;
   extracted: string;
-  decision: JevDecision | null;
+  decision: VerificationDecision | null;
   at: string;
 }): SqlStatement[] {
   return [...extractedTextStatements({ current, sha256, extracted }), ...extractedFlagStatements({ current, extracted, decision, at })];
@@ -124,7 +123,7 @@ export function extractedFlagStatements({
 }: {
   current: SourceTextRow;
   extracted: string;
-  decision: JevDecision | null;
+  decision: VerificationDecision | null;
   at: string;
 }): SqlStatement[] {
   const assessment = assessExtracted({ current, extracted });

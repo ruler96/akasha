@@ -9,7 +9,7 @@ import {
 import type { Embedder } from './embedder';
 import { ProviderFailureKind } from './provider-failure';
 import type { SqlDatabase } from './sql-database';
-import { JevVerdictStatus, type JevVerdict, type JevVerifier } from './jev-verifier';
+import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
 import type { Clock } from './clock';
 
 export enum SpendProvider {
@@ -75,8 +75,8 @@ ON CONFLICT (provider, day) DO UPDATE SET cost_usd = cost_usd + excluded.cost_us
   };
 }
 
-const BUDGET_EXHAUSTED_VERDICT: JevVerdict = {
-  status: JevVerdictStatus.Failed,
+const BUDGET_EXHAUSTED_VERDICT: VerificationVerdict = {
+  status: VerificationVerdictStatus.Failed,
   failureKind: ProviderFailureKind.BudgetExhausted,
   detail: null,
   retryAfterMilliseconds: null,
@@ -96,7 +96,7 @@ export function paidCallRecorderOf({
   return ({ costUsd }) => ledger.record({ provider, day: dayOf({ milliseconds: clock.now() }), costUsd });
 }
 
-export function withSpendCap({ verifier, spend }: { verifier: JevVerifier; spend: SpendCap }): JevVerifier {
+export function withSpendCap({ verifier, spend }: { verifier: Verifier; spend: SpendCap }): Verifier {
   return {
     verify: async ({ text, language }) => {
       const day = dayOf({ milliseconds: spend.clock.now() });

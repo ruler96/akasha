@@ -1,5 +1,5 @@
-import { TYPESAFE_SYSTEM_ONE_URL, VERIFIER_CHARACTER_LIMIT } from './constants';
-
+import { VERIFIER_CHARACTER_LIMIT } from '@akasha/core';
+import { TYPESAFE_SYSTEM_ONE_URL } from './typesafe-url';
 export enum ExternalProcessor {
   TypeSafe = 'TypeSafe',
   CloudflareWorkersAi = 'Cloudflare Workers AI',

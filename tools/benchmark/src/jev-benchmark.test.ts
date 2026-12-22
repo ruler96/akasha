@@ -1,8 +1,9 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, JevLanguage, JevQuestion, TYPESAFE_SYSTEM_ONE_URL, domainQuestionId } from '@akasha/core';
-import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
+import { Domain, JevLanguage } from '@akasha/core';
+import { JevQuestion, domainQuestionId, runJev, typeSafeTransportOf } from '@akasha/jev-client';
+import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { BudgetExhaustedError, loadBudget } from './budget';
 import { ModelOrigin, OpenRouterModel } from './constants';
