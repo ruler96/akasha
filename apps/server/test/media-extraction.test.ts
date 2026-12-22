@@ -55,6 +55,7 @@ import {
   chunkText,
   encodeVector,
   type MediaTextExtractor,
+  type Random,
 } from '@akasha/core';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
@@ -247,13 +248,15 @@ function runSlice({
   extractor,
   port = null,
   verify = cleanVerifier,
+  random,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
   port?: MediaPreparationPort | null;
   verify?: MediaVerifier;
+  random?: Random;
 }): Promise<string | null> {
-  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port, verify }));
+  return runInDurableObject(brainOf({ owner }), (instance) => instance.runMediaExtractionSlice({ extractor, port, verify, random }));
 }
 
 async function jobOf({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<Row> {
@@ -1637,11 +1640,13 @@ async function runUntilDone({
   sourceId,
   status,
   verify = cleanVerifier,
+  random,
 }: {
   owner: TestOwner;
   sourceId: string;
   status: MediaJobStatus;
   verify?: MediaVerifier;
+  random?: Random;
 }): Promise<void> {
   const { extractor } = echoExtractor();
   const steps = Array.from({ length: 200 }, (_, index) => index);
@@ -1650,7 +1655,7 @@ async function runUntilDone({
     const job = await jobOf({ owner, sourceId });
     if (job.status === status || step === steps.length - 1) return;
     await makeDueNow({ owner, sourceId });
-    await runSlice({ owner, extractor, verify });
+    await runSlice({ owner, extractor, verify, random });
   }, Promise.resolve());
   expect(await jobOf({ owner, sourceId })).toMatchObject({ status });
 }
@@ -1741,6 +1746,24 @@ describe('splitting oversized text into linked parts', () => {
     );
     expect(parts.every(({ boxId }) => boxId === parts[0]?.boxId)).toBe(true);
     expect(TEXT_MAX_LENGTH).toBeGreaterThan(0);
+  });
+
+  it('takes the id of each split part from the injected random, not from the system', async () => {
+    const { owner, token } = await setupOwner();
+    const text = Array.from({ length: SPLIT_LINE_COUNT }, (_, index) => `${index} ${SPLIT_LINE}`).join('\n');
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode(text) });
+    const sourceId = await importWithMedia({ token, externalReference: 'split-fake-random', media: [sha] });
+    let partsCreated = 0;
+    const random: Random = {
+      uuid: () => {
+        partsCreated += 1;
+        return `fake-part-${partsCreated}`;
+      },
+      fraction: () => 0,
+    };
+    await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, random });
+    const parts = await partsOfSourceOf({ owner, sourceId });
+    expect(parts.map(({ id }) => id)).toEqual(parts.map((_, index) => `fake-part-${index + 1}`));
   });
 
   it('keeps the part links, their order and one copy of each part when the same text is imported again', async () => {
