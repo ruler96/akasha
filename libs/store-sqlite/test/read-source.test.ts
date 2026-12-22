@@ -13,10 +13,11 @@ import {
   type GrantScope,
   type SourcePage,
   type SourcePassage,
-} from '../src';
-import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from './box-fixture';
-import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
+import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { sqlRoleReadModel } from '../src';
 
 const TEXT = 'First line of the source\nSecond line with details\nThird line closes it';
 const PAGE = 20;
@@ -58,7 +59,7 @@ function read({
   offset?: number;
   limit?: number;
 }): Promise<SourcePage | null> {
-  return readSourcePage({ database, scope, sourceId, offset, limit });
+  return readSourcePage({ database, roleReadModel: sqlRoleReadModel({ database }), scope, sourceId, offset, limit });
 }
 
 beforeEach(async () => {
@@ -169,6 +170,7 @@ describe('reading a source guided by terms', () => {
     await seedSource({ sourceId: 'source-long', box: CAREER_BOX, text: LONG_TEXT });
     const reading = await readSourcePassages({
       database,
+      roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceId: 'source-long',
       terms: ['vendor', 'renews'],
@@ -199,7 +201,13 @@ describe('reading a source guided by terms', () => {
     ['mentor without a box set', scopeOf({ role: AgentRole.Mentor }), ['source-career']],
   ])('%s reads passages only of what its scope allows, and unknown ids look the same', async (_description, scope, readable) => {
     const sourceIds = ['source-career', 'source-client', 'source-old', 'source-unknown'];
-    const entries = await readSourcesPassages({ database, scope, sourceIds, terms: ['details'] });
+    const entries = await readSourcesPassages({
+      database,
+      roleReadModel: sqlRoleReadModel({ database }),
+      scope,
+      sourceIds,
+      terms: ['details'],
+    });
     expect(entries.map((entry) => entry.sourceId)).toEqual(sourceIds);
     expect(entries.filter((entry) => entry.reading !== null).map((entry) => entry.sourceId)).toEqual(readable);
     expect(entries.filter((entry) => entry.reading === null).every((entry) => !readable.includes(entry.sourceId))).toBe(true);
@@ -209,6 +217,7 @@ describe('reading a source guided by terms', () => {
     await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-client', 'source-career'] });
     const entries = await readSourcesPassages({
       database,
+      roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceIds: ['source-career'],
       terms: ['details'],
@@ -231,8 +240,20 @@ describe('reading a source guided by terms', () => {
   ])('%s sees the successor id only when it can read the successor', async (_description, scope, supersededBy) => {
     await database.run({ sql: 'UPDATE sources SET superseded_by = ? WHERE id = ?', params: ['source-client', 'source-career'] });
     const page = await read({ scope, sourceId: 'source-career' });
-    const passages = await readSourcePassages({ database, scope, sourceId: 'source-career', terms: ['details'] });
-    const [entry] = await readSourcesPassages({ database, scope, sourceIds: ['source-career'], terms: ['details'] });
+    const passages = await readSourcePassages({
+      database,
+      roleReadModel: sqlRoleReadModel({ database }),
+      scope,
+      sourceId: 'source-career',
+      terms: ['details'],
+    });
+    const [entry] = await readSourcesPassages({
+      database,
+      roleReadModel: sqlRoleReadModel({ database }),
+      scope,
+      sourceIds: ['source-career'],
+      terms: ['details'],
+    });
     expect(page?.supersededBy).toBe(supersededBy);
     expect(passages?.supersededBy).toBe(supersededBy);
     expect(entry?.reading?.supersededBy).toBe(supersededBy);
@@ -243,7 +264,13 @@ describe('reading a source guided by terms', () => {
     await Promise.all(
       sources.map((sourceId) => seedSource({ sourceId, box: CAREER_BOX, text: `${LONG_TEXT.replaceAll('vendor', 'zeta')}\nzeta` })),
     );
-    const entries = await readSourcesPassages({ database, scope: scopeOf({ role: AgentRole.Owner }), sourceIds: sources, terms: ['zeta'] });
+    const entries = await readSourcesPassages({
+      database,
+      roleReadModel: sqlRoleReadModel({ database }),
+      scope: scopeOf({ role: AgentRole.Owner }),
+      sourceIds: sources,
+      terms: ['zeta'],
+    });
     const passages = passagesOf({ readings: entries.map((entry) => entry.reading) });
     const bytes = passages.reduce((total, passage) => total + new TextEncoder().encode(passage.text).length, 0);
     expect(passages.length).toBeGreaterThan(0);
@@ -253,6 +280,7 @@ describe('reading a source guided by terms', () => {
   it('answers the same reading for a repeated id once', async () => {
     const entries = await readSourcesPassages({
       database,
+      roleReadModel: sqlRoleReadModel({ database }),
       scope: scopeOf({ role: AgentRole.Owner }),
       sourceIds: ['source-career', 'source-career'],
       terms: ['details'],

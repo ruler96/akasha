@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONNECTION_BOX_PROTOCOL } from './connection-boxes';
-import { MEMORY_PROTOCOL } from './memory-protocol';
+import { CONNECTION_BOX_PROTOCOL } from './connection-box.prompt';
+import { MEMORY_PROTOCOL } from './memory-protocol.prompt';
 import { Tool } from './tool';
 
 describe('the memory protocol', () => {
