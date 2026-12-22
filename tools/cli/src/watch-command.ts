@@ -8,7 +8,7 @@ export enum WatchAction {
   Status = 'status',
 }
 
-export type WatchArguments = { action: WatchAction; folder?: string; box?: string };
+export type WatchArguments = { action: WatchAction.Add; folder: string; box: string } | { action: WatchAction.Run | WatchAction.Status };
 
 export function parseWatchCommandLine({ argv }: { argv: string[] }): WatchArguments {
   const [command, action, ...rest] = argv;

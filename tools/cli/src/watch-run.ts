@@ -1,4 +1,10 @@
+import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { SESSION_LOCK_DIRECTORY } from './auth-constants';
+import { WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
+import { homeDirectoryOf } from './session-lock';
+import { loadWatchStore } from './watch-store';
+import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore, type WatchStore } from './watch-store';
@@ -42,4 +48,31 @@ export async function watchCycleOfAll({
     await saveWatchStore({ path: storePath, store: next });
   }
   return next;
+}
+
+function watchPathsOf(): { storePath: string; planDirectory: string } {
+  const directory = join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY);
+  return { storePath: join(directory, WATCH_STORE_FILE), planDirectory: join(directory, WATCH_PLAN_DIRECTORY) };
+}
+
+export async function watchCommand({ argv }: { argv: string[] }): Promise<void> {
+  const parsed = parseWatchCommandLine({ argv });
+  const { storePath, planDirectory } = watchPathsOf();
+  await mkdir(planDirectory, { recursive: true });
+  if (parsed.action === WatchAction.Status) {
+    const store = await loadWatchStore({ path: storePath });
+    process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
+    return;
+  }
+  if (parsed.action === WatchAction.Add) {
+    const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
+    await saveWatchStore({ path: storePath, store });
+    process.stdout.write(`watching ${parsed.folder} into box ${parsed.box}\n`);
+    return;
+  }
+  while (true) {
+    const store = await watchCycleOfAll({ store: await loadWatchStore({ path: storePath }), storePath, planDirectory });
+    process.stdout.write(`watch cycle done for ${store.folders.length} folders\n`);
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, WATCH_INTERVAL_MILLISECONDS));
+  }
 }

@@ -6,6 +6,7 @@ import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
 import { processLockOf } from './session';
 import { parseCommandLine, runExport } from './export-command';
+import { watchCommand } from './watch-run';
 import { ImportSourceKind, importReportLines, parseImportCommandLine, planImport, prepareImport, statePathOf } from './import-command';
 import { extractionReportLines, extractionRetryLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
@@ -130,6 +131,7 @@ async function main(): Promise<void> {
   if (command === Command.Verify) return verifyCommand({ argv });
   if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
+  if (command === Command.Watch) return watchCommand({ argv });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand({ argv });
