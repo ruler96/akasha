@@ -18,6 +18,7 @@ export async function runPlannedImport({
   floorPolicy,
   prepareLocally,
   progress,
+  clock,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -26,8 +27,9 @@ export async function runPlannedImport({
   floorPolicy: FloorPolicy;
   prepareLocally: boolean;
   progress: ProgressReporter;
+  clock: () => number;
 }): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession();
+  const { session, fetcher } = await openProcessSession({ clock });
   const localPreparer = await localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
@@ -40,6 +42,6 @@ export async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
-    lock: processLockOf({ environment: processEnvironment() }),
+    lock: processLockOf({ environment: processEnvironment(), clock }),
   });
 }
