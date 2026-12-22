@@ -15,6 +15,10 @@ describe('the edge job state machine', () => {
     expect(nextEdgeJobStateOf({ state: EdgeJobState.Running, event: EdgeJobEvent.CapReached })).toBe(EdgeJobState.Pending);
   });
 
+  it('defers a running job back to pending after a transient failure, keeping its attempts', () => {
+    expect(nextEdgeJobStateOf({ state: EdgeJobState.Running, event: EdgeJobEvent.Defer })).toBe(EdgeJobState.Pending);
+  });
+
   it('reclaims a stale running job to pending', () => {
     expect(nextEdgeJobStateOf({ state: EdgeJobState.Running, event: EdgeJobEvent.Stale })).toBe(EdgeJobState.Pending);
   });
