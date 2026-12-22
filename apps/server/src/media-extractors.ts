@@ -15,7 +15,6 @@ import {
   type Pause,
   DeadlineExceededError,
   normalizeChatText,
-  withDeadline,
   withProviderBudget,
 } from '@akasha/core';
 import {
