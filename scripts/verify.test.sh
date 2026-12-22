@@ -56,7 +56,7 @@ write_stub() {
 
 install_stubs() {
   mkdir -p "$stub_bin" "$linked_bin"
-  write_stub pnpm 'echo "pnpm $* TZ=${TZ:-}" >> "$STUB_LOG"; [[ -n "${STUB_MUTATE:-}" ]] && eval "$STUB_MUTATE"; [[ "$*" == "${STUB_FAIL:-}" ]] && exit 1; exit 0'
+  write_stub pnpm 'echo "pnpm $* TZ=${TZ:-}" >> "$STUB_LOG"; [[ -n "${STUB_MUTATE:-}" ]] && eval "$STUB_MUTATE"; [[ "$*" == "${STUB_FAIL:-}" ]] && exit "${STUB_FAIL_STATUS:-1}"; exit 0'
   write_stub node 'echo "$STUB_NODE_VERSION"'
   write_stub gitleaks 'echo "gitleaks $*" >> "$STUB_LOG"'
   ln -sf "$(command -v git)" "$linked_bin/git"
@@ -108,7 +108,7 @@ new_repository() {
   in_repository remote add origin "$scratch/origin.git"
   in_repository push -q origin main
   in_repository checkout -q -b feature
-  export STUB_NODE_VERSION=$DEFAULT_NODE_VERSION STUB_FAIL= STUB_MUTATE=
+  export STUB_NODE_VERSION=$DEFAULT_NODE_VERSION STUB_FAIL= STUB_FAIL_STATUS=1 STUB_MUTATE=
   : > "$STUB_LOG"
 }
 
@@ -247,13 +247,21 @@ expect_equal "a failing typecheck exits 1" "$status" 1
 expect_match "a failing typecheck is named" "$output" 'verify: typecheck failed'
 expect_no_match "a failing typecheck stops the run" "$(calls)" 'audit|-r test|--filter'
 expect_equal "a failing typecheck writes no record" "$(record_count)" 0
+expect_equal "a failing typecheck's last line gives its exit" "$(tail -n 1 <<< "$output")" "verify: typecheck failed: exited 1"
+
+new_repository
+commit_change .agents/hooks/guard-new.sh
+STUB_FAIL='test:hooks' STUB_FAIL_STATUS=144
+run_verify
+expect_equal "a hooks step that exits 144 fails the run" "$status" 1
+expect_equal "a hooks step that exits 144 is named on the final line with its signal" "$(tail -n 1 <<< "$output")" "verify: hooks failed: killed by SIG$(kill -l 16) (144)"
 
 new_repository
 commit_change README.md
 rm "$stub_bin/gitleaks"
 run_verify
 expect_equal "a missing gitleaks exits 1" "$status" 1
-expect_match "a missing gitleaks names the fix" "$output" 'verify: secrets failed: gitleaks is not installed\. fix: install gitleaks'
+expect_match "a missing gitleaks names the fix" "$output" 'verify: secrets failed: exited 1; gitleaks is not installed\. fix: install gitleaks'
 
 new_repository
 commit_change README.md
@@ -382,7 +390,7 @@ cp "$stub_bin/gitleaks" "$repository/node_modules/.bin/gitleaks"
 rm "$stub_bin/gitleaks"
 run_verify
 expect_equal "only a planted gitleaks exits 1" "$status" 1
-expect_match "only a planted gitleaks counts as missing" "$output" 'verify: secrets failed: gitleaks is not installed'
+expect_match "only a planted gitleaks counts as missing" "$output" 'verify: secrets failed: exited 1; gitleaks is not installed'
 
 new_repository
 commit_change apps/server/vitest.config.ts

@@ -13,6 +13,7 @@ readonly EVERYTHING_GATES=all
 readonly NO_GATES=-
 readonly NO_RECORD_UNFETCHED="verify: no record: origin main could not be fetched"
 readonly USAGE="usage: verify.sh [auto|all] [--plan]"
+readonly SIGNAL_EXIT_BASE=128
 
 mode=auto
 only_plan=false
@@ -113,11 +114,18 @@ selected_gates() {
   echo "$selected"
 }
 
+describe_status() {
+  local status=$1
+  [[ $status -gt $SIGNAL_EXIT_BASE ]] || { echo "exited $status"; return; }
+  echo "killed by SIG$(kill -l $((status - SIGNAL_EXIT_BASE))) ($status)"
+}
+
 run_gate() {
-  local gate=$1 started=$SECONDS
+  local gate=$1 started=$SECONDS status
   failure_reason=""
   "gate_$gate" && { echo "verify: $gate ok in $((SECONDS - started))s"; return; }
-  echo "verify: $gate failed${failure_reason:+: $failure_reason}"
+  status=$?
+  echo "verify: $gate failed: $(describe_status "$status")${failure_reason:+; $failure_reason}"
   exit 1
 }
 
