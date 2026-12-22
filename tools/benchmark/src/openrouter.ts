@@ -11,6 +11,7 @@ import {
 } from './constants';
 import { keyFromEnv, loadKeyFromEnv } from './env';
 import { required } from './required';
+import { buildSystemInstruction } from './classification.prompt';
 
 type TokenUsage = { input: number; output: number };
 
@@ -57,14 +58,12 @@ export function parseOpenRouterResponse({ json, durationMs }: { json: string; du
 
 export async function runOpenRouter({
   model,
-  systemInstruction,
   userMessage,
   key,
   reasoningEffort,
   fetcher,
 }: {
   model: OpenRouterModel;
-  systemInstruction: string;
   userMessage: string;
   key: string;
   reasoningEffort: ReasoningEffort | null;
@@ -81,7 +80,7 @@ export async function runOpenRouter({
       usage: { include: true },
       ...(reasoningEffort === null ? {} : { reasoning: { effort: reasoningEffort } }),
       messages: [
-        { role: 'system', content: systemInstruction },
+        { role: 'system', content: buildSystemInstruction() },
         { role: 'user', content: userMessage },
       ],
     }),

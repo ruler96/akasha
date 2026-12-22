@@ -1,10 +1,16 @@
-import { type Clock, recentReadsStatement, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, Tool, type SqlDatabase } from '@akasha/core';
+import { type AuditLog, type Clock, SEARCH_RATE_LIMIT, SEARCH_RATE_WINDOW_MS, Tool } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from './constants';
 import { instantBefore } from './time';
 
-export async function searchRetryAfterSeconds({ clock, database }: { clock: Clock; database: SqlDatabase }): Promise<number | null> {
+export async function searchRetryAfterSeconds({
+  clock,
+  auditLog,
+}: {
+  clock: Clock;
+  auditLog: Pick<AuditLog, 'recentReads'>;
+}): Promise<number | null> {
   const since = instantBefore({ clock, milliseconds: SEARCH_RATE_WINDOW_MS });
-  const recent = await database.all<{ happenedAt: string }>(recentReadsStatement({ tool: Tool.Search, since, limit: SEARCH_RATE_LIMIT }));
+  const recent = await auditLog.recentReads({ tool: Tool.Search, since, limit: SEARCH_RATE_LIMIT });
   if (recent.length < SEARCH_RATE_LIMIT) return null;
   const [oldest] = recent;
   if (oldest === undefined) throw new Error('Search window reported a full count without rows');

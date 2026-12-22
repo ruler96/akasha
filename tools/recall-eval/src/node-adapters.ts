@@ -1,17 +1,11 @@
-import type { RetryAdapters } from '@akasha/client';
+import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
 
 function defaultPause({ milliseconds }: { milliseconds: number }): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-export function nodeRetryAdapters(): RetryAdapters {
-  return { pause: defaultPause, jitter: Math.random, clock: Date.now };
-}
+const nodeTimeoutSignal: TimeoutSignal = ({ milliseconds }) => AbortSignal.timeout(milliseconds);
 
-export function nodeFetcher(): typeof fetch {
-  return fetch;
-}
+export const NODE_FETCHER: Fetcher = withTimeoutSignal({ fetcher: fetch, timeoutSignal: nodeTimeoutSignal });
 
-export function processEnvironment(): NodeJS.ProcessEnv {
-  return process.env;
-}
+export const NODE_RETRY_ADAPTERS: RetryAdapters = { pause: defaultPause, jitter: Math.random, clock: Date.now };
