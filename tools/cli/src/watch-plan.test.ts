@@ -11,7 +11,9 @@ describe('watchPlanLinesOf', () => {
   it('turns each changed file into one plan line in the folder box, referenced by its hash, dated by the file', () => {
     const lines = watchPlanLinesOf({
       box: 'home',
-      files: [{ path: '/Users/someone/Receipts/receipt.pdf', sha256: 'aaa', size: 10, mime: 'application/pdf', modifiedDate: '2026-12-01' }],
+      files: [
+        { path: '/Users/someone/Receipts/receipt.pdf', sha256: 'aaa', size: 10, mime: 'application/pdf', modifiedDate: '2026-12-01' },
+      ],
     });
 
     expect(lines).toEqual([

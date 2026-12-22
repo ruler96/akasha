@@ -30,7 +30,17 @@ describe('watchStatusLinesOf', () => {
     const store = {
       ...EMPTY_WATCH_STORE,
       folders: [{ folder: '/Receipts', box: 'home' }],
-      pending: [{ box: 'home', name: 'font.ttf', mime: 'application/octet-stream', size: 10, sha256: 'fff', reason: NotImportedReason.NotSupportedYet, detail: 'application/octet-stream' }],
+      pending: [
+        {
+          box: 'home',
+          name: 'font.ttf',
+          mime: 'application/octet-stream',
+          size: 10,
+          sha256: 'fff',
+          reason: NotImportedReason.NotSupportedYet,
+          detail: 'application/octet-stream',
+        },
+      ],
     };
     expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 0 files seen', '1 not-imported pending report']);
   });

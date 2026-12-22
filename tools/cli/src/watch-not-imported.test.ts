@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { notImportedItemsOf } from './watch-not-imported';
 import type { WatchedFile } from './watch-changes';
 
-const FONT: WatchedFile = { path: '/Receipts/font.ttf', sha256: 'fff', size: 10, mime: 'application/octet-stream', modifiedDate: '2026-12-01' };
+const FONT: WatchedFile = {
+  path: '/Receipts/font.ttf',
+  sha256: 'fff',
+  size: 10,
+  mime: 'application/octet-stream',
+  modifiedDate: '2026-12-01',
+};
 const PDF: WatchedFile = { path: '/Receipts/receipt.pdf', sha256: 'aaa', size: 20, mime: 'application/pdf', modifiedDate: '2026-12-01' };
 
 describe('notImportedItemsOf', () => {
@@ -18,7 +24,15 @@ describe('notImportedItemsOf', () => {
       },
     });
     expect(items).toEqual([
-      { box: 'home', name: 'font.ttf', mime: 'application/octet-stream', size: 10, sha256: 'fff', reason: NotImportedReason.NotSupportedYet, detail: 'application/octet-stream' },
+      {
+        box: 'home',
+        name: 'font.ttf',
+        mime: 'application/octet-stream',
+        size: 10,
+        sha256: 'fff',
+        reason: NotImportedReason.NotSupportedYet,
+        detail: 'application/octet-stream',
+      },
     ]);
   });
 
@@ -26,7 +40,11 @@ describe('notImportedItemsOf', () => {
     const items = notImportedItemsOf({
       box: 'home',
       files: [FONT],
-      outcome: { refusedMedia: [{ externalReference: 'watch:fff', sha256: 'fff', reason: MEDIA_NOTHING_SUPPORTED_REASON }], renditionFailures: [], failures: [] },
+      outcome: {
+        refusedMedia: [{ externalReference: 'watch:fff', sha256: 'fff', reason: MEDIA_NOTHING_SUPPORTED_REASON }],
+        renditionFailures: [],
+        failures: [],
+      },
     });
     expect(items.map(({ reason, detail }) => ({ reason, detail }))).toEqual([{ reason: NotImportedReason.NothingSupported, detail: null }]);
   });
@@ -39,7 +57,15 @@ describe('notImportedItemsOf', () => {
       outcome: { refusedMedia: [], renditionFailures: [{ sha256: 'aaa', reason: longReason }], failures: [] },
     });
     expect(items).toEqual([
-      { box: 'home', name: 'receipt.pdf', mime: 'application/pdf', size: 20, sha256: 'aaa', reason: NotImportedReason.RenditionFailed, detail: 'x'.repeat(200) },
+      {
+        box: 'home',
+        name: 'receipt.pdf',
+        mime: 'application/pdf',
+        size: 20,
+        sha256: 'aaa',
+        reason: NotImportedReason.RenditionFailed,
+        detail: 'x'.repeat(200),
+      },
     ]);
   });
 

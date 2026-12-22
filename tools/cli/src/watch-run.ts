@@ -6,6 +6,7 @@ import { homeDirectoryOf } from './session-lock';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession } from './account-commands';
+import { pauseFor } from './node-adapters';
 import { importReportLines } from './import-command';
 import { notImportedItemsOf, recordNotImportedOf, type NotImportedItem } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
@@ -155,6 +156,6 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
       runCycle: () => watchCycleCommandOf({ storePath, planDirectory }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, WATCH_INTERVAL_MILLISECONDS));
+    await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
   }
 }
