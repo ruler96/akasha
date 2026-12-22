@@ -852,9 +852,17 @@ function text120Plan({ directory, prefix }: { directory: string; prefix: string 
   });
 }
 
-function runInterrupted({ args, isReached }: { args: string[]; isReached: (output: string) => boolean }): Promise<string | null> {
+function runInterrupted({
+  args,
+  environment,
+  isReached,
+}: {
+  args: string[];
+  environment: NodeJS.ProcessEnv;
+  isReached: (output: string) => boolean;
+}): Promise<{ signal: NodeJS.Signals | null; output: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('akasha', args, { env: baseEnvironment() });
+    const child = spawn('akasha', args, { env: environment });
     let collected = '';
     const watch = repeatEvery({
       milliseconds: INTERRUPT_POLL_MILLISECONDS,
@@ -871,21 +879,68 @@ function runInterrupted({ args, isReached }: { args: string[]; isReached: (outpu
     child.on('error', reject);
     child.on('close', (_status, signal) => {
       watch.cancel();
-      resolve(signal);
+      resolve({ signal, output: collected });
     });
   });
 }
 
+const WATCH_CYCLE_DONE = 'watch cycle done';
+const WATCH_CYCLE_TIMEOUT_MILLISECONDS = 60_000;
+
+function watchKilledScenario(): Scenario {
+  return {
+    name: 'watch-killed-resumes-without-duplicates',
+    group: ScenarioGroup.Interrupted,
+    run: async () => {
+      const home = workDirectory('watch-home');
+      const folder = workDirectory('watch-folder');
+      const environment = { ...baseEnvironment(), HOME: home };
+      writeFileSync(join(folder, 'receipt.png'), Buffer.from('fake png bytes for a receipt'));
+      writeFileSync(join(folder, 'notes.txt'), 'first note');
+      const added = akasha({ args: ['watch', 'add', folder, '--box', BOX_SLUG], environment });
+      const first = await runInterrupted({
+        args: ['watch', 'run'],
+        environment,
+        isReached: (output) => output.includes(WATCH_CYCLE_DONE),
+      });
+      writeFileSync(join(folder, 'receipt.png'), Buffer.from('changed png bytes for a receipt'));
+      writeFileSync(join(folder, 'clip.mp4'), Buffer.from('not really a video'));
+      rmSync(join(folder, 'notes.txt'));
+      const second = await runInterrupted({
+        args: ['watch', 'run'],
+        environment,
+        isReached: (output) => output.includes(WATCH_CYCLE_DONE),
+      });
+      const status = akasha({ args: ['watch', 'status'], environment });
+      return verdict({
+        condition:
+          added.status === 0 &&
+          first.signal === 'SIGKILL' &&
+          first.output.includes('created 2') &&
+          second.signal === 'SIGKILL' &&
+          second.output.includes('created 1') &&
+          second.output.includes('the bytes are not video/mp4') &&
+          status.stdout.includes(`${folder} -> box ${BOX_SLUG}: 2 files seen`),
+        detail:
+          'watch killed twice: the first cycle imports two files, the second imports only the changed and new ones, and the removed note is not re-imported',
+        outcome: status,
+      });
+    },
+  };
+}
+
 function interruptedScenarios(): Scenario[] {
   return [
+    watchKilledScenario(),
     {
       name: 'interrupted-import-resumes-without-duplicates',
       group: ScenarioGroup.Interrupted,
       run: async () => {
         const directory = workDirectory('interrupt');
         const planPath = text120Plan({ directory, prefix: 'interrupt' });
-        const signal = await runInterrupted({
+        const { signal } = await runInterrupted({
           args: ['import', '--plan', planPath],
+          environment: baseEnvironment(),
           isReached: (output) => output.includes(SEND_BATCHES_PHASE),
         });
         const resumed = akasha({ args: ['import', '--plan', planPath] });
@@ -1010,8 +1065,9 @@ function faultScenarios(): Scenario[] {
           ],
         });
         const statePath = `${planPath}${STATE_FILE_SUFFIX}`;
-        const signal = await runInterrupted({
+        const { signal } = await runInterrupted({
           args: ['import', '--plan', planPath],
+          environment: baseEnvironment(),
           isReached: () => existsSync(statePath) && readFileSync(statePath, 'utf8').includes(PART_ONE_MARKER),
         });
         const resumed = akasha({ args: ['import', '--plan', planPath] });

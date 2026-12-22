@@ -16,7 +16,7 @@ export function watchPlanLinesOf({ box, files }: { box: string; files: WatchedFi
       externalReference: `watch:${file.sha256}`,
       box,
       title: name,
-      text: name,
+      text: `${name} ${file.sha256}`,
       mediaPaths: [{ path: file.path, mime: file.mime }],
     };
   });

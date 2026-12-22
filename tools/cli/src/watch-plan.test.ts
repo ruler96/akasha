@@ -13,7 +13,7 @@ describe('watchPlanLinesOf', () => {
         externalReference: 'watch:aaa',
         box: 'home',
         title: 'receipt.pdf',
-        text: 'receipt.pdf',
+        text: 'receipt.pdf aaa',
         mediaPaths: [{ path: '/Users/someone/Receipts/receipt.pdf', mime: 'application/pdf' }],
       },
     ]);
