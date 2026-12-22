@@ -37,6 +37,12 @@ function extractionOf({ respond }: { respond: () => Response }) {
 }
 
 describe('OpenRouter edge extractor', () => {
+  it('allows the answer room for a long edge list, reasoning tokens included', async () => {
+    const { extractor, requests } = extractorWith({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
+    await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
+    expect(JSON.parse(String(requests[0]?.init.body))).toMatchObject({ max_tokens: 8192 });
+  });
+
   it('returns the validated edges and the cost of the call', async () => {
     const outcome = await extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     expect(outcome).toEqual({
