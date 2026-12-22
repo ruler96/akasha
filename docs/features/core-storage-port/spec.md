@@ -8,7 +8,7 @@
 
 ## Problem
 
-`libs/core/src` holds 42 modules that build SQLite statements: 19 schema and migration modules, and 23 query and write modules, plus the `SqlDatabase` port itself. Core therefore knows the storage engine: its `fts5` virtual tables, `json_each`, `json_group_array`, `rowid` and `ON CONFLICT` clauses, and the table names. The application layer also builds statements from core: outside core, the word `SqlDatabase` appears 165 times and `SqlStatement` 57 times (in 18 non-test files), and 38 non-test files call 139 distinct statement-builder names.
+`libs/core/src` holds 42 modules that build SQLite statements on main: 17 schema modules, the migration list, the `SqlDatabase` port, the barrel, and 22 query and write modules. The `edge_jobs` migration that track-r adds makes 43. Core therefore knows the storage engine: its `fts5` virtual tables, `json_each`, `json_group_array`, `rowid` and `ON CONFLICT` clauses, and the table names. The application layer also builds statements from core: outside core, the word `SqlDatabase` appears 165 times and `SqlStatement` 57 times (in 18 non-test files), and 38 non-test files call 139 distinct statement-builder names.
 
 Consequences today:
 
