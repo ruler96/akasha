@@ -21,6 +21,9 @@ import {
   roleRecentSourcesStatement,
   visibleBoxesStatement,
   subtractDays,
+  notImportedCountStatement,
+  notImportedPageStatement,
+  type NotImportedRow,
   Tool,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -42,6 +45,7 @@ import {
   BRIEF_TEXT_MAX_CHARACTERS,
 } from './harness-constants';
 import { handoffBriefLineOf, handoffLiveSinceOf } from './handoffs';
+import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
 import { instantOf, todayIsoDate } from './time';
 
 type Commitment = { owner: string; description: string; dueDate: string };
@@ -93,7 +97,15 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const newestRow = (
         await database.all<HandoffRecord>(visibleHandoffsStatement({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince }))
       ).at(0);
-      if (enrichment === null || proposed === null || handoffSummary === null) throw new Error('Count query returned no row');
+      const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
+      const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
+      const newestNotImportedRow = (
+        await database.all<NotImportedRow>(notImportedPageStatement({ scope, since: notImportedSince, limit: 1, offset: 0 }))
+      ).at(0);
+      if (enrichment === null || proposed === null || handoffSummary === null || notImportedCounted === null)
+        throw new Error('Count query returned no row');
+      const newestNotImported =
+        newestNotImportedRow === undefined ? null : { box: newestNotImportedRow.box, reason: newestNotImportedRow.reason };
       const newestHandoff =
         newestRow === undefined
           ? null
@@ -151,6 +163,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
             newest: newestHandoff,
             line: handoffBriefLineOf({ newest: newestHandoff, now: instantOf({ clock: context.clock }) }),
           },
+          notImported: notImportedCounted.count,
+          notImportedLine: notImportedBriefLineOf({ count: notImportedCounted.count, newest: newestNotImported }),
           enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
           truncated: isTruncated,
         },

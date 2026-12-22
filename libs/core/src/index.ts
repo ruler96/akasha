@@ -14,6 +14,8 @@ export * from './graph-queries';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './handoff-statements';
+export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
+export * from './not-imported-statements';
 export * from './graph-writes';
 export * from './harness-queries';
 export * from './import-item-schema';

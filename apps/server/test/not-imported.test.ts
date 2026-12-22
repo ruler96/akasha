@@ -1,9 +1,10 @@
 import { AgentRole, Domain, MediaType, MILLISECONDS_PER_DAY, NOT_IMPORTED_LIFETIME_DAYS, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { callTool, obtainToken, toolContent, toolError } from './client';
+import { callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { mediaKeyOf } from '../src/media-key';
 import { env } from 'cloudflare:test';
 
 const HOME_BOX = 'home-personal';
@@ -31,7 +32,11 @@ async function recordNotImported({ token, items }: { token: string; items: Recor
 }
 
 async function briefOf({ token }: { token: string }): Promise<{ notImported: number; notImportedLine: string | null }> {
-  return toolContent(await callTool({ token, name: Tool.Brief, args: {} })) as { notImported: number; notImportedLine: string | null };
+  const brief = toolContent(await callTool({ token, name: Tool.Brief, args: {} })) as {
+    notImported: number;
+    notImportedLine: string | null;
+  };
+  return { notImported: brief.notImported, notImportedLine: brief.notImportedLine };
 }
 
 async function importWithMedia({ token, sha256 }: { token: string; sha256: string }): Promise<void> {
@@ -42,7 +47,7 @@ async function importWithMedia({ token, sha256 }: { token: string; sha256: strin
       items: [
         {
           externalReference: 'imported-later',
-          originalDate: '2026-12-20T10:00:00.000Z',
+          originalDate: '2026-12-20',
           box: HOME_BOX,
           sourceType: MediaType.Note,
           title: 'Foto importada depois',
@@ -76,10 +81,10 @@ describe('files the automatic folder could not import', () => {
     const owner = primaryOwner();
     const token = await ownerTokenOf({ owner });
     await recordNotImported({ token, items: [recordItem()] });
-    await withBrain({
-      owner,
-      work: () => env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId)).registerMedia({ sha256: SHA256, mime: 'image/heic', size: 2048 }),
+    await env.MEDIA.put(mediaKeyOf({ ownerId: owner.ownerId, sha256: SHA256 }), new Uint8Array([1, 2, 3]), {
+      httpMetadata: { contentType: 'image/heic' },
     });
+    await env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId)).registerMedia({ sha256: SHA256, mime: 'image/heic', size: 3 });
     await importWithMedia({ token, sha256: SHA256 });
     expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
   });
@@ -116,8 +121,10 @@ describe('files the automatic folder could not import', () => {
     expect(mentorBrief.notImported).toBe(0);
   });
 
-  it('only the owner can record them', async () => {
+  it('only the owner is offered the recording tool', async () => {
     const mentor = (await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor })).access_token;
-    expect(toolError(await recordNotImported({ token: mentor, items: [recordItem()] }))).not.toBeNull();
+    const offered = (await listTools({ token: mentor })).map((tool) => tool.name);
+    expect(offered).not.toContain(Tool.RecordNotImported);
+    expect(JSON.stringify(await recordNotImported({ token: mentor, items: [recordItem()] }))).toContain('not found');
   });
 });

@@ -48,6 +48,12 @@ import {
   type LiveSourceReference,
   type MediaJobCount,
   MEDIA_RETRY_FAILED_MAX_JOBS,
+  boxSlugSchema,
+  notImportedCountStatement,
+  notImportedPageStatement,
+  type NotImportedRow,
+  NOT_IMPORTED_LIST_LIMIT,
+  recordNotImportedStatement,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -61,6 +67,9 @@ import {
   MEDIA_ATTENTION_COUNT_FAILED_MESSAGE,
   MEDIA_AWAITING_COUNT_FAILED_MESSAGE,
   MEDIA_PENDING_COUNT_FAILED_MESSAGE,
+  MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE,
+  NOT_IMPORTED_RECORD_MAX_ITEMS,
+  NOT_IMPORTED_TEXT_MAX_LENGTH,
   MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE,
   MEDIA_QUEUED_REASON,
   MEDIA_RETRY_COUNT_FAILED_MESSAGE,
@@ -68,10 +77,12 @@ import {
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
 import type { RoleContext } from './context';
-import { simpleResult } from './envelope';
+import { errorResult, simpleResult } from './envelope';
+import { notImportedLiveSinceOf } from './not-imported';
+import { chooseBox } from './source-intake';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
-import { nowInstant } from './time';
+import { instantOf, nowInstant } from './time';
 
 type AttachmentResult = {
   externalReference: string;
@@ -80,6 +91,15 @@ type AttachmentResult = {
   reason: string | null;
   refusedMedia: RefusedMedia[];
 };
+
+const notImportedItemSchema = z.object({
+  box: boxSlugSchema,
+  name: z.string().min(1).max(NOT_IMPORTED_TEXT_MAX_LENGTH),
+  mime: z.string().min(1).max(NOT_IMPORTED_TEXT_MAX_LENGTH),
+  size: z.number().int().min(0),
+  sha256: mediaSha256Schema,
+  reason: z.string().min(1).max(NOT_IMPORTED_TEXT_MAX_LENGTH),
+});
 
 const attachmentSchema = z.object({
   externalReference: z.string().min(1).max(200),
@@ -226,6 +246,51 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
   const { database, scope } = context;
 
   server.registerTool(
+    Tool.RecordNotImported,
+    {
+      description:
+        'Records the files an automatic folder could not import, each with its box, name, mime, size, sha256 and the reason it was not imported. They show in extraction_status and in the brief until the same file is imported or 30 days pass. Owner only.',
+      inputSchema: z.object({ items: z.array(notImportedItemSchema).min(1).max(NOT_IMPORTED_RECORD_MAX_ITEMS) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ items }) => {
+      const choices = await Promise.all(items.map(async (item) => ({ item, choice: await chooseBox({ context, slug: item.box }) })));
+      const refusals = choices.flatMap(({ choice }) => (choice.box === null ? [choice.message] : []));
+      if (refusals.length > 0) return errorResult({ message: refusals.join(' ') });
+      const at = instantOf({ clock: context.clock });
+      const statements = choices.flatMap(({ item, choice }) => {
+        if (choice.box === null) return [];
+        return [
+          recordNotImportedStatement({
+            boxId: choice.box.id,
+            domain: choice.box.domain,
+            sensitivity: choice.box.sensitivity,
+            sha256: item.sha256,
+            name: item.name,
+            mime: item.mime,
+            size: item.size,
+            reason: item.reason,
+            at,
+          }),
+          auditStatement({
+            role: scope.role,
+            action: Tool.RecordNotImported,
+            table: AuditedTable.NotImported,
+            target: item.sha256,
+            detail: item.reason,
+            domain: choice.box.domain,
+            sensitivity: choice.box.sensitivity,
+            boxId: choice.box.id,
+            at,
+          }),
+        ];
+      });
+      await database.transaction(statements);
+      return simpleResult({ content: { recorded: items.length } });
+    },
+  );
+
+  server.registerTool(
     Tool.AttachMedia,
     {
       description:
@@ -252,16 +317,17 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     Tool.ExtractionStatus,
     {
       description:
-        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. unsupported lists one page of the media whose type has no text to index yet, each with its mime and the reason it is not processed, and unsupportedTotal is how many there are, so the caller pages with unsupportedOffset until it has them all. Owner only.',
+        'Counts media extraction jobs by status and lists one page of the failed, too large and held ones with their reason, so they can be acted on. A held item also tells its current box, its floor and the box that fits it. itemTotal is how many such items exist, so the caller pages with offset until it has them all. awaitingAttachment lists one page of the sources whose full text is only a pointer until its text file is attached, and awaitingAttachmentTotal is how many there are, so the caller pages with awaitingOffset until it has them all. inProgress lists the scanned PDFs still being read in batches, with the pages read of the pages to read. preparesMedia tells whether the server renders video, large media and scanned PDFs itself. pending lists one page of the jobs still waiting to run, each with the reason it waits for and when it is next tried, and pendingTotal is how many there are, so the caller pages with pendingOffset until it has them all. unsupported lists one page of the media whose type has no text to index yet, each with its mime and the reason it is not processed, and unsupportedTotal is how many there are, so the caller pages with unsupportedOffset until it has them all. notImported lists one page of the files the automatic folders could not import, each with its box, name, mime and the reason, and notImportedTotal is how many there are, so the caller pages with notImportedOffset until it has them all. Owner only.',
       inputSchema: z.object({
         offset: z.number().int().min(0).default(0),
         awaitingOffset: z.number().int().min(0).default(0),
         pendingOffset: z.number().int().min(0).default(0),
         unsupportedOffset: z.number().int().min(0).default(0),
+        notImportedOffset: z.number().int().min(0).default(0),
       }),
       annotations: READ_ANNOTATIONS,
     },
-    async ({ offset, awaitingOffset, pendingOffset, unsupportedOffset }) => {
+    async ({ offset, awaitingOffset, pendingOffset, unsupportedOffset, notImportedOffset }) => {
       const counts = await database.all<MediaJobCount>(mediaJobCountsStatement());
       const inProgress = await database.all<InProgressPreparation>(inProgressPreparationsStatement());
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
@@ -292,6 +358,12 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const unsupported = unsupportedItems.map((item) => ({ ...item, reason: unsupportedReasonOf({ mime: item.mime }) }));
       const unsupportedCounted = await database.first<{ count: number }>(unsupportedMediaJobCountStatement());
       if (unsupportedCounted === null) throw new Error(MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE);
+      const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
+      const notImported = await database.all<NotImportedRow>(
+        notImportedPageStatement({ scope, since: notImportedSince, limit: NOT_IMPORTED_LIST_LIMIT, offset: notImportedOffset }),
+      );
+      const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
+      if (notImportedCounted === null) throw new Error(MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE);
       return simpleResult({
         content: {
           counts: countByStatus,
@@ -307,6 +379,8 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           pendingTotal: pendingCounted.count,
           unsupported,
           unsupportedTotal: unsupportedCounted.count,
+          notImported,
+          notImportedTotal: notImportedCounted.count,
           preparesMedia: context.preparesMedia,
         },
       });
