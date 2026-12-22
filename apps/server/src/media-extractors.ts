@@ -39,13 +39,13 @@ import {
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
   MEDIA_VISION_MAX_COMPLETION_TOKENS,
   MEDIA_VISION_MODEL,
-  MEDIA_VISION_PROMPT,
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
 } from './constants';
 import { z } from 'zod';
 import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
+import { MEDIA_VISION_PROMPT } from './media-vision.prompt';
 
 const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
 
