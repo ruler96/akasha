@@ -440,9 +440,7 @@ function runClient({
   );
   const checks = parseChecks({ output: client.stdout });
   const problem =
-    checks.length === 0
-      ? `no results; ${spawnEndTextOf({ end: spawnEndOf({ result: client }) })}; ${client.stderr.slice(-500)}`
-      : null;
+    checks.length === 0 ? `no results; ${spawnEndTextOf({ end: spawnEndOf({ result: client }) })}; ${client.stderr.slice(-500)}` : null;
   return { image: reportLabelOf({ image }), group, checks, problem };
 }
 
@@ -560,11 +558,13 @@ async function runRealGroup({ tag, image, realServer }: { tag: string; image: Ma
         FORWARDER_PATH,
       ],
     });
-    if (started.status !== SUCCESS_STATUS) return { image: reportLabelOf({ image }), group: ScenarioGroup.Real, checks: [], problem: started.output };
+    if (started.status !== SUCCESS_STATUS)
+      return { image: reportLabelOf({ image }), group: ScenarioGroup.Real, checks: [], problem: started.output };
     const isProxyReady = await waitUntil({
       condition: () => dockerStatus({ args: ['logs', proxyName] }).output.includes(REAL_PROXY_READY_LINE),
     });
-    if (!isProxyReady) return { image: reportLabelOf({ image }), group: ScenarioGroup.Real, checks: [], problem: 'forwarder did not start' };
+    if (!isProxyReady)
+      return { image: reportLabelOf({ image }), group: ScenarioGroup.Real, checks: [], problem: 'forwarder did not start' };
     const ownerToken = issueOwnerAccessToken({ persistDirectory: realServer.persistDirectory });
     const restoreToken = issueOwnerAccessToken({ persistDirectory: realServer.persistDirectory });
     return runClient({

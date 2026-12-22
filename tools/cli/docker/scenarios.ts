@@ -116,7 +116,10 @@ function verdict({ condition, detail, outcome }: { condition: boolean; detail: s
   const hasStack = outcome.stderr.includes(STACK_LINE);
   const isPassing = condition && !hasStack;
   const evidence = isPassing ? '' : ` | stdout: ${tailOf({ text: outcome.stdout })} | stderr: ${tailOf({ text: outcome.stderr })}`;
-  return { pass: isPassing, detail: `${detail}; ${spawnEndTextOf({ end: outcome.end })}${hasStack ? '; stack trace in stderr' : ''}${evidence}` };
+  return {
+    pass: isPassing,
+    detail: `${detail}; ${spawnEndTextOf({ end: outcome.end })}${hasStack ? '; stack trace in stderr' : ''}${evidence}`,
+  };
 }
 
 function countOf({ text, label }: { text: string; label: string }): number {
