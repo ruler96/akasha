@@ -599,10 +599,10 @@ async function sourceIdOf({ ownerId, sha256 }: { ownerId: string; sha256: string
   return String(row.sourceId);
 }
 
-async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: string }): Promise<boolean> {
+async function searchFindsIn({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: SEARCH_LIMIT } })) as SearchOutcome;
   return outcome.sources.some(
-    (source) => source.sourceId === sourceId && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
+    (source) => sourceIds.includes(source.sourceId) && source.hits.some((hit) => hit.snippet.toLowerCase().includes(MARKER_TERM)),
   );
 }
 
@@ -618,7 +618,7 @@ async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; to
     renditions: 0,
     statuses: {},
     preparation: 'none',
-    searchVerified: await searchFinds({ toolbox, sourceId }),
+    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId] }),
     parts: 0,
     partSearchVerified: false,
     lastPartSearchVerified: null,
@@ -672,7 +672,7 @@ async function processFixture({
     size: fixture.size,
     importToDoneSeconds,
     ...outcome,
-    searchVerified: await searchFinds({ toolbox, sourceId }),
+    searchVerified: await searchFindsIn({ toolbox, sourceIds: [sourceId, ...partIds] }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
     lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
