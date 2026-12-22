@@ -125,11 +125,11 @@ export function pendingMediaJobCountStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE status = ?', params: [MediaJobStatus.Pending] };
 }
 
-export type UnsupportedMediaJob = { sourceId: string; sha256: string; mime: string; size: number };
+export type UnsupportedMediaJob = { sourceId: string; sha256: string; mime: string; size: number; lastError: string | null };
 
 export function unsupportedMediaJobsStatement({ offset }: { offset: number }): SqlStatement {
   return {
-    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size, j.last_error AS lastError
       FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
       WHERE j.status = ? ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
     params: [MediaJobStatus.Unsupported, MEDIA_UNSUPPORTED_LIST_LIMIT, offset],

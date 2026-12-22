@@ -32,7 +32,6 @@ import {
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
-  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NOT_SUPPORTED_YET_REASON,
   MEDIA_NOTHING_SUPPORTED_REASON,
@@ -1514,8 +1513,30 @@ describe('generic declared mime', () => {
     await runSlice({ owner, extractor: echoExtractor().extractor });
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,
-      lastError: MEDIA_UNRECOGNIZED_CONTENT_REASON,
+      lastError: 'unknown binary content (first bytes: 00 9f 92 96 …)',
     });
+  });
+
+  it('names the detected type of an octet-stream font in its refusal, not the generic one', async () => {
+    const { owner, token } = await setupOwner();
+    const woff2 = new Uint8Array([...new TextEncoder().encode('wOF2'), 0, 1, 0, 0, 0, 0, 0, 0]);
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes: woff2 });
+    const sourceId = await importWithMedia({ token, externalReference: 'octet-woff2', media: [sha] });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: 'not supported: font/woff2, the font has no text to index (detected)',
+    });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      unsupported: { sourceId: string; reason: string }[];
+    };
+    expect(content.unsupported).toEqual([
+      expect.objectContaining({
+        sourceId,
+        reason: 'not supported: font/woff2, the font has no text to index (detected)',
+      }),
+    ]);
   });
 });
 
