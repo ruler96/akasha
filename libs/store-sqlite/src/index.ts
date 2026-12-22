@@ -5,3 +5,4 @@ export { sqlIntakeDuplicates } from './intake-duplicates';
 export { sqlRoleReadModel } from './role-read-model';
 export { sqlSpendLedger } from './spend-ledger';
 export { sqlUnitOfWork, sqlWriteOperation } from './unit-of-work';
+export { sqlGraphReadModel } from './sql-graph-read-model';
