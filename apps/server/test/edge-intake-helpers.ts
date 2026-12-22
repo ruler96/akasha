@@ -13,7 +13,6 @@ import {
 } from '@akasha/core';
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
-import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
 
@@ -37,7 +36,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     vectorCache: createSourceVectorCache(),
-    pause: systemPause,
+    pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
