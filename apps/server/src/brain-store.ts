@@ -304,6 +304,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
             isEdgeExtractorConfigured: this.env.OPENROUTER_API_KEY !== undefined,
+            spendLedger: this.ownerSpendLedger(),
             random: systemRandom,
             clock: systemClock,
           },

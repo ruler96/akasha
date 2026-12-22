@@ -3,8 +3,8 @@ import {
   Domain,
   EDGE_SPEND_PROVIDER,
   EdgeJobState,
+  memorySpendLedger,
   Sensitivity,
-  sqlSpendLedger,
   systemClock,
   dayOf,
   type SqlDatabase,
@@ -38,7 +38,7 @@ describe('edge extraction status', () => {
       owner,
       work: async (database) => {
         await seedPendingJob({ database });
-        const status = await edgeExtractionStatusOf({ database, isConfigured: false, clock: systemClock });
+        const status = await edgeExtractionStatusOf({ database, isConfigured: false, clock: systemClock, spendLedger: memorySpendLedger() });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
           countByState: { [EdgeJobState.Pending]: 1, [EdgeJobState.Running]: 0, [EdgeJobState.Done]: 0, [EdgeJobState.Failed]: 0 },
@@ -53,7 +53,7 @@ describe('edge extraction status', () => {
     await withBrain({
       owner,
       work: async (database) => {
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock });
+        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger: memorySpendLedger() });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
       },
     });
@@ -69,12 +69,13 @@ describe('edge extraction status', () => {
           sql: 'UPDATE edge_jobs SET state = ?, last_error = ?, updated_at = ? WHERE source_id = ?',
           params: [EdgeJobState.Failed, 'Timeout', NOW, SOURCE_ID],
         });
-        await sqlSpendLedger({ database }).record({
+        const spendLedger = memorySpendLedger();
+        await spendLedger.record({
           provider: EDGE_SPEND_PROVIDER,
           day: dayOf({ milliseconds: systemClock.now() }),
           costUsd: 0.25,
         });
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock });
+        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,
           countByState: { [EdgeJobState.Failed]: 1 },

@@ -48,6 +48,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
+    spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,
   };

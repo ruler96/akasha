@@ -15,6 +15,7 @@ import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource } from '../src/source-intake';
+import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -34,11 +35,13 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       dimension: 1,
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
+    intakeDuplicates: sqlIntakeDuplicates({ database }),
     vectorCache: createSourceVectorCache(),
     pause: systemPause,
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
+    spendLedger: memorySpendLedger(),
     random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
     clock: systemClock,
   };

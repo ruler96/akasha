@@ -10,6 +10,7 @@ import type {
   Pause,
   Random,
   SpendCap,
+  SpendLedger,
   SqlDatabase,
 } from '@akasha/core';
 
@@ -32,6 +33,7 @@ export type RoleContext = {
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;
+  spendLedger: SpendLedger;
   random: Random;
   clock: Clock;
 };

@@ -380,6 +380,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         database,
         isConfigured: context.isEdgeExtractorConfigured,
         clock: context.clock,
+        spendLedger: context.spendLedger,
       });
       return simpleResult({
         content: {
