@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
-import { OPENROUTER_EDGE_MODEL, OPENROUTER_EDGE_URL } from './constants';
+import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
 
 const API_KEY = 'fake-key-for-tests';
+const BASE_URL = 'https://openrouter.test/api/v1';
 const TEXT = 'Helena é a esposa do dono.';
 const COST_USD = 0.002;
 const VALID_CONTENT = JSON.stringify({
@@ -28,7 +29,7 @@ function fakeFetchOf({ respond }: { respond: () => Response }): { fetcher: typeo
 
 function extractorWith({ respond }: { respond: () => Response }) {
   const { fetcher, requests } = fakeFetchOf({ respond });
-  return { extractor: openRouterEdgeExtractorOf({ apiKey: API_KEY, fetcher }), requests };
+  return { extractor: openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl: BASE_URL, fetcher }), requests };
 }
 
 function extractionOf({ respond }: { respond: () => Response }) {
@@ -43,11 +44,14 @@ describe('OpenRouter edge extractor', () => {
     expect(JSON.parse(String(requests[0]?.init.body))).toMatchObject({ max_tokens: 8192 });
   });
 
-  it('posts to the url it is given instead of OpenRouter', async () => {
+  it('posts to the base url it is given, whatever host it names', async () => {
     const { fetcher, requests } = fakeFetchOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
-    const url = 'http://127.0.0.1:9999/api/v1/chat/completions';
-    await openRouterEdgeExtractorOf({ apiKey: API_KEY, fetcher, url }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
-    expect(requests.map((request) => request.url)).toEqual([url]);
+    const baseUrl = 'http://127.0.0.1:9999/api/v1';
+    await openRouterEdgeExtractorOf({ apiKey: API_KEY, baseUrl, fetcher }).extract({
+      text: TEXT,
+      language: VerificationLanguage.Portuguese,
+    });
+    expect(requests.map((request) => request.url)).toEqual([`${baseUrl}${OPENROUTER_CHAT_COMPLETIONS_PATH}`]);
   });
 
   it('returns the validated edges and the cost of the call', async () => {
@@ -64,7 +68,7 @@ describe('OpenRouter edge extractor', () => {
     const { extractor, requests } = extractorWith({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     await extractor.extract({ text: TEXT, language: VerificationLanguage.Portuguese });
     const [request] = requests;
-    expect(request?.url).toBe(OPENROUTER_EDGE_URL);
+    expect(request?.url).toBe(`${BASE_URL}${OPENROUTER_CHAT_COMPLETIONS_PATH}`);
     expect(new Headers(request?.init.headers).get('authorization')).toBe(`Bearer ${API_KEY}`);
     const body = JSON.parse(String(request?.init.body));
     expect(body).toMatchObject({
@@ -93,12 +97,14 @@ describe('OpenRouter edge extractor', () => {
   it('reports a timeout as Timeout and a network failure as Unavailable, without the key in the outcome', async () => {
     const timeout = await openRouterEdgeExtractorOf({
       apiKey: API_KEY,
+      baseUrl: BASE_URL,
       fetcher: (async () => {
         throw Object.assign(new Error('timed out'), { name: 'TimeoutError' });
       }) as typeof fetch,
     }).extract({ text: TEXT, language: VerificationLanguage.Portuguese });
     const network = await openRouterEdgeExtractorOf({
       apiKey: API_KEY,
+      baseUrl: BASE_URL,
       fetcher: (async () => {
         throw new TypeError('fetch failed');
       }) as typeof fetch,

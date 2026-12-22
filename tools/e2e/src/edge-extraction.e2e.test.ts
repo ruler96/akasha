@@ -70,7 +70,7 @@ beforeAll(async () => {
   stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE] });
   server = await startServer({
     directory,
-    variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_EDGE_URL: stub.url },
+    variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
     ai: AiMode.Local,
   });
   browser = await openBrowser();

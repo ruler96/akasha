@@ -36,6 +36,7 @@ import type { VerificationFlight } from './context';
 import { preparationStubOf } from './brain-routing';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
+import { openRouterBaseUrlOf } from './config';
 import { OPENROUTER_EDGE_MODEL, openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
@@ -185,9 +186,10 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract pause(): Pause;
 
   protected edgeExtractor(): EdgeExtractor | null {
+    const baseUrl = openRouterBaseUrlOf({ env: this.env });
     const apiKey = this.env.OPENROUTER_API_KEY;
     if (apiKey === undefined) return null;
-    return openRouterEdgeExtractorOf({ apiKey, url: this.env.OPENROUTER_EDGE_URL });
+    return openRouterEdgeExtractorOf({ apiKey, baseUrl });
   }
 
   async runEdgeExtractionSlice(): Promise<string | null> {

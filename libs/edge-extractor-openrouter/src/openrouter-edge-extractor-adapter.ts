@@ -4,7 +4,7 @@ import {
   OPENROUTER_EDGE_MAX_TOKENS,
   OPENROUTER_EDGE_MODEL,
   OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS,
-  OPENROUTER_EDGE_URL,
+  OPENROUTER_CHAT_COMPLETIONS_PATH,
   OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
@@ -50,18 +50,18 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
 
 export function openRouterEdgeExtractorOf({
   apiKey,
+  baseUrl,
   fetcher = fetch,
-  url = OPENROUTER_EDGE_URL,
 }: {
   apiKey: string;
+  baseUrl: string;
   fetcher?: typeof fetch;
-  url?: string;
 }): EdgeExtractor {
   return {
     extract: async ({ text }): Promise<EdgeExtraction | EdgeExtractionFailure> => {
       let response: Response;
       try {
-        response = await fetcher(url, {
+        response = await fetcher(`${baseUrl}${OPENROUTER_CHAT_COMPLETIONS_PATH}`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: requestBodyOf({ text }),

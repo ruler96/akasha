@@ -1,14 +1,14 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 
 const LOOPBACK_HOST = '127.0.0.1';
-const COMPLETIONS_PATH = '/api/v1/chat/completions';
+const BASE_PATH = '/api/v1';
 const STATUS_OK = 200;
 const FAKE_COST_USD = 0.002;
 
 type OpenRouterStubRequest = { authorization: string | undefined; body: string };
 
 export type OpenRouterStub = {
-  url: string;
+  baseUrl: string;
   requests: OpenRouterStubRequest[];
   answer: ({ edges }: { edges: unknown[] }) => void;
   stop: () => Promise<void>;
@@ -41,7 +41,7 @@ export async function startOpenRouterStub({ edges }: { edges: unknown[] }): Prom
   });
   const port = await listen({ server });
   return {
-    url: `http://${LOOPBACK_HOST}:${port}${COMPLETIONS_PATH}`,
+    baseUrl: `http://${LOOPBACK_HOST}:${port}${BASE_PATH}`,
     requests,
     answer: ({ edges: nextEdges }) => {
       answeredEdges = nextEdges;
