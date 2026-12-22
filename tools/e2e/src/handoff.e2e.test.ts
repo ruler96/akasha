@@ -32,7 +32,7 @@ type Resumed = {
   sources: { sourceId: string; title: string; box: string }[];
   pickups: { model: string }[];
 };
-type Brief = { handoffs: { open: number; newest: string | null } };
+type Brief = { handoffs: { open: number; newest: { title: string } | null; line: string | null } };
 type Remembered = { sourceId: string };
 
 let directory: string;
@@ -141,7 +141,7 @@ describe('a session handed from one AI to another', () => {
     expect(JSON.stringify(listed)).not.toContain('Restricted handoff');
     expect(JSON.stringify(listed)).not.toContain(clientSourceId);
     const briefWithoutBox = await contentOfCall<Brief>({ token: noBoxConnection.accessToken, name: Tool.Brief, args: {} });
-    expect(briefWithoutBox.handoffs.newest).not.toBe('Restricted handoff');
+    expect(briefWithoutBox.handoffs.newest?.title).not.toBe('Restricted handoff');
     expect(JSON.stringify(briefWithoutBox)).not.toContain('Restricted handoff');
     const hidden = await callTool({
       token: noBoxConnection.accessToken,
@@ -165,7 +165,7 @@ describe('a session handed from one AI to another', () => {
   it('brief of client B counts the open handoffs it can see', async () => {
     const brief = await contentOfCall<Brief>({ token: otherAi.accessToken, name: Tool.Brief, args: {} });
     expect(brief.handoffs.open).toBe(1);
-    expect(brief.handoffs.newest).toBe('Roadmap handoff');
+    expect(brief.handoffs.newest?.title).toBe('Roadmap handoff');
   });
 
   it('client B closes the handoff, and it no longer lists or resumes', async () => {

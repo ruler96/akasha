@@ -202,5 +202,6 @@ export const HANDOFF_ITEM_MAX_LENGTH = 1_000;
 export const HANDOFF_SOURCE_IDS_MAX_COUNT = 20;
 export const HANDOFF_PICKUP_HISTORY_LIMIT = 20;
 export const HANDOFF_NO_CURSOR = Number.MAX_SAFE_INTEGER;
+export const HANDOFF_AGE_UNIT = 'h ago';
 export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
 export const HANDOFF_INSERT_MISSING_MESSAGE = 'Handoff insert returned no row';
