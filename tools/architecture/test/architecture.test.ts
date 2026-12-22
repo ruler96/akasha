@@ -3,16 +3,24 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  adapterFileViolationsOf,
+  castViolationsOf,
   checkRepository,
+  environmentViolationsOf,
+  fallbackViolationsOf,
   forbiddenApiViolationsOf,
+  hostRegistryViolationsOf,
   hostViolationsOf,
   importViolationsOf,
   manifestViolationsOf,
   networkViolationsOf,
-  adapterFileViolationsOf,
+  patchViolationsOf,
+  portNamesOf,
+  portShadowViolationsOf,
   processorImportViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
+  sourceFilesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   type Violation,
@@ -22,7 +30,7 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 9;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 118;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -51,6 +59,11 @@ describe('import direction rule', () => {
 
   it('flags libs/client importing a Cloudflare module', () => {
     const violations = importViolationsOf({ file: 'libs/client/src/planted.ts', text: "import { env } from 'cloudflare:workers';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags libs/core test files importing another workspace package', () => {
+    const violations = importViolationsOf({ file: 'libs/core/test/planted.test.ts', text: "import { x } from '@akasha/jev-client';" });
     expect(violations.length).toBe(1);
   });
 
@@ -131,8 +144,8 @@ describe('forbidden API rule', () => {
   });
 
   it('allows the same calls in an adapter file', () => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/jev-client/src/jev-client.ts', text: 'await fetch(url);' })).toEqual([]);
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/media-blob-store.ts', text: 'const db = env.MEDIA;' })).toEqual([]);
+    expect(forbiddenApiViolationsOf({ file: 'libs/jev-client/src/planted-adapter.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/media-blob-adapter.ts', text: 'const db = env.MEDIA;' })).toEqual([]);
   });
 
   it('allows the same calls in the composition root', () => {
@@ -143,30 +156,96 @@ describe('forbidden API rule', () => {
     expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text: '// const at = Date.now();' })).toEqual([]);
   });
 
+  it('flags an env binding read through a property', () => {
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const db = this.env.DIRECTORY;' })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.ForbiddenApi, detail: 'env binding' },
+    ]);
+  });
+
   it('ignores the test files', () => {
     expect(forbiddenApiViolationsOf({ file: 'libs/core/test/planted.test.ts', text: 'const at = Date.now();' })).toEqual([]);
   });
 });
 
+describe('forbidden API rule, by syntax tree', () => {
+  it.each([
+    ['a parameter default to Date.now', 'export function build({ clock = Date.now }: { clock?: () => number }) {}', 'Date.now'],
+    ['a parameter default to fetch', 'export function build({ fetcher = fetch }: { fetcher?: typeof fetch }) {}', 'fetch'],
+    ['a constant alias of Date.now', 'const now = Date.now;', 'Date.now'],
+    ['a continuation line that starts with a star', 'const total = 2\n  * Date.now();', 'Date.now'],
+    ['new Date with no argument', 'const at = new Date();', 'new Date()'],
+    ['crypto.getRandomValues', 'crypto.getRandomValues(bytes);', 'getRandomValues'],
+    ['crypto.subtle', 'await crypto.subtle.digest(algorithm, bytes);', 'crypto.subtle'],
+    ['AbortSignal.timeout', 'const signal = AbortSignal.timeout(1000);', 'AbortSignal.timeout'],
+    ['a lowercase env binding', 'const db = env.media;', 'env binding'],
+    ['window.fetch as a value', 'const send = window.fetch;', 'fetch'],
+  ])('flags %s', (_name, text, detail) => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text })).toEqual([
+      { file: 'libs/core/src/planted.ts', rule: Rule.ForbiddenApi, detail },
+    ]);
+  });
+
+  it.each([
+    ['new Date with an argument', 'const at = new Date(input);'],
+    ['a property named like a forbidden call', 'const fetched = response.fetch;'],
+  ])('allows %s', (_name, text) => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted.ts', text })).toEqual([]);
+  });
+
+  it.each(['tools/benchmark/src/planted.ts', 'tools/recall-eval/src/planted.ts'])('flags a forbidden call in %s', (file) => {
+    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+  });
+
+  it('allows the adapters of the benchmark and the recall evaluation', () => {
+    expect(forbiddenApiViolationsOf({ file: 'tools/benchmark/src/run-jev-benchmark-adapter.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+
+  it('does not exempt an adapter-named file outside the adapter packages', () => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text: 'const at = Date.now();' }).length).toBe(1);
+  });
+});
+
+const SYSTEM_NAMES = ['systemClock', 'systemRandom'];
+
 describe('system default rule', () => {
+  it('ignores an identifier that only looks like a system implementation', () => {
+    expect(
+      systemDefaultViolationsOf({ file: 'tools/docs-check/src/planted.ts', text: 'const systemName = "x";', systemNames: SYSTEM_NAMES }),
+    ).toEqual([]);
+  });
+
   it('flags a parameter that defaults to a system implementation outside the composition root', () => {
     const text = 'export function saveChallenge({ clock = systemClock, random = systemRandom }: { clock?: Clock; random?: Random }) {}';
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text })).toEqual([
-      { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'clock = systemClock' },
-      { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'random = systemRandom' },
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text, systemNames: SYSTEM_NAMES })).toEqual([
+      { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'systemClock' },
+      { file: 'apps/server/src/challenges.ts', rule: Rule.SystemDefault, detail: 'systemRandom' },
     ]);
   });
 
   it('allows the default in the composition roots', () => {
     const text = 'export function build({ clock = systemClock }: { clock?: Clock }) {}';
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text, systemNames: SYSTEM_NAMES })).toEqual([]);
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text, systemNames: SYSTEM_NAMES }).length).toBe(1);
   });
 
-  it('allows a system implementation assigned to a constant, and the export that defines it', () => {
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text: 'const clock = systemClock;' })).toEqual([]);
+  it('flags a system implementation assigned to a constant, and allows the export that defines it', () => {
     expect(
-      systemDefaultViolationsOf({ file: 'libs/core/src/clock.ts', text: 'export const systemClock: Clock = { now: () => 1 };' }),
+      systemDefaultViolationsOf({ file: 'apps/server/src/challenges.ts', text: 'const clock = systemClock;', systemNames: SYSTEM_NAMES })
+        .length,
+    ).toBe(1);
+    expect(
+      systemDefaultViolationsOf({
+        file: 'apps/server/src/pause-adapter.ts',
+        text: 'const clock = systemClock;',
+        systemNames: SYSTEM_NAMES,
+      }),
+    ).toEqual([]);
+    expect(
+      systemDefaultViolationsOf({
+        file: 'libs/core/src/clock.ts',
+        text: 'export const systemClock: Clock = { now: () => 1 };',
+        systemNames: SYSTEM_NAMES,
+      }),
     ).toEqual([]);
   });
 });
@@ -372,9 +451,9 @@ describe('processor import rule', () => {
     expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
   });
 
-  it('ignores the test files', () => {
+  it('flags the TypeSafe client imported from a test file outside the adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text }).length).toBe(1);
   });
 
   it('flags a processor import from a file that is only named like an adapter', () => {
@@ -406,6 +485,107 @@ describe('adapter files', () => {
   it('allows an adapter file that exports only factory functions and types', () => {
     const text = 'export type PlantedOptions = { url: string };\nexport function plantedOf({ url }: PlantedOptions) { return url; }';
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
+  });
+});
+
+describe('source scan', () => {
+  it('includes the test files in the repository scan', () => {
+    expect(sourceFilesOf({ root: REPOSITORY_ROOT })).toContain('tools/architecture/test/architecture.test.ts');
+  });
+});
+
+describe('environment binding rule', () => {
+  it.each([
+    ['NodeJS.ProcessEnv', 'export function read(env: NodeJS.ProcessEnv) {}'],
+    ['Cloudflare.Env', 'export function read(env: Cloudflare.Env) {}'],
+    ['Env', 'export function read(env: Env) {}'],
+  ])('flags a parameter typed %s outside the composition root and the adapters', (_name, text) => {
+    expect(environmentViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('allows the whole environment in the composition root and in an adapter', () => {
+    const text = 'export function read(env: Cloudflare.Env) {}';
+    expect(environmentViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(environmentViolationsOf({ file: 'apps/server/src/media-blob-adapter.ts', text })).toEqual([]);
+  });
+
+  it('allows a parameter typed with one binding', () => {
+    expect(environmentViolationsOf({ file: 'apps/server/src/planted.ts', text: 'export function read(bucket: R2Bucket) {}' })).toEqual([]);
+  });
+});
+
+describe('cast, fallback and patch rules', () => {
+  it('flags a double cast through unknown in apps and libs source', () => {
+    const text = 'const body = payload as unknown as Body;';
+    expect(castViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.Cast, detail: 'as unknown as' },
+    ]);
+    expect(castViolationsOf({ file: 'libs/client/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('allows a single cast, and a double cast in tools and tests', () => {
+    expect(castViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const body = payload as Body;' })).toEqual([]);
+    expect(castViolationsOf({ file: 'tools/cli/src/planted.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
+    expect(castViolationsOf({ file: 'apps/server/src/planted.test.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
+  });
+
+  it.each(["''", '0', '[]', '{}'])('flags a nullish fallback to the literal %s', (literal) => {
+    const text = `const label = value ?? ${literal};`;
+    expect(fallbackViolationsOf({ file: 'libs/core/src/planted.ts', text })).toEqual([
+      { file: 'libs/core/src/planted.ts', rule: Rule.Fallback, detail: literal },
+    ]);
+  });
+
+  it('allows a nullish fallback to a named value', () => {
+    expect(fallbackViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const root = path ?? Route.Root;' })).toEqual([]);
+  });
+
+  it('flags an assignment to registerTool and allows a call to it', () => {
+    expect(patchViolationsOf({ file: 'apps/server/src/planted.ts', text: 'server.registerTool = register;' })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.Patch, detail: 'registerTool' },
+    ]);
+    expect(patchViolationsOf({ file: 'apps/server/src/planted.ts', text: 'server.registerTool(name, spec);' })).toEqual([]);
+  });
+});
+
+describe('port shadow rule', () => {
+  it.each([
+    ['type', 'export type Pause = { wait: () => void };'],
+    ['interface', 'export interface Pause { wait: () => void }'],
+    ['class', 'export class Pause {}'],
+  ])('flags an exported %s named like a core port outside libs/core', (_kind, text) => {
+    expect(portShadowViolationsOf({ file: 'libs/client/src/planted.ts', text, portNames: ['Pause'] })).toEqual([
+      { file: 'libs/client/src/planted.ts', rule: Rule.PortShadow, detail: 'Pause' },
+    ]);
+  });
+
+  it('allows the port in libs/core, a name that is not a port, and an unexported type', () => {
+    const text = 'export type Pause = { wait: () => void };';
+    expect(portShadowViolationsOf({ file: 'libs/core/src/pause.ts', text, portNames: ['Pause'] })).toEqual([]);
+    expect(portShadowViolationsOf({ file: 'libs/client/src/planted.ts', text, portNames: ['Clock'] })).toEqual([]);
+    expect(portShadowViolationsOf({ file: 'libs/client/src/planted.ts', text: 'type Pause = {};', portNames: ['Pause'] })).toEqual([]);
+  });
+
+  it('finds a port as a core exported type that has a system implementation', () => {
+    const sources = [
+      { file: 'libs/core/src/pause.ts', text: 'export type Pause = { wait: () => void };\nexport type Shape = { width: number };' },
+      { file: 'apps/server/src/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => undefined };' },
+    ];
+    expect(portNamesOf({ sources })).toEqual(['Pause']);
+  });
+});
+
+describe('processor host registry', () => {
+  it('ignores an import written inside a test fixture string', () => {
+    const text = 'const fixture = "import { x } from \'@akasha/jev-client\';";';
+    expect(importViolationsOf({ file: 'libs/core/test/planted.test.ts', text })).toEqual([]);
+  });
+
+  it('flags a registered host that is not a dotted hostname', () => {
+    expect(hostRegistryViolationsOf({ hosts: ['api.typesafe.ai', 'container', 'bad host'] }).map(({ detail }) => detail)).toEqual([
+      'container',
+      'bad host',
+    ]);
   });
 });
 

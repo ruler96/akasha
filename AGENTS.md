@@ -76,6 +76,14 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
 
+## Ports and adapters
+
+- A port is a type in `libs/core` with a `system<Name>` implementation in an adapter. Ports are declared where they are consumed; `libs/core` holds the domain only: no vendor name, no SQL, no system default.
+- Only the composition roots (`apps/server/src/index.ts`, `apps/server/src/config.ts`, `apps/server/e2e/worker.ts`, `tools/cli/src/main.ts`) and the adapter files import an adapter or a `system<Name>` implementation. An adapter file is named `*-adapter.ts` or `*-adapters.ts`, lives under `apps/`, `tools/` or `libs/jev-client/`, and exports only factory functions and types.
+- A parameter never defaults to a system implementation, and only a composition root or an adapter reads the whole environment (`NodeJS.ProcessEnv`, `Env`, `Cloudflare.Env`) or `env.<binding>`.
+- In `apps/` and `libs/` source: no `as unknown as`, no `?? ''`, `?? 0`, `?? []` or `?? {}` fallback, no assignment to `registerTool`, and no exported type that repeats a core port name.
+- Enforced by the `architecture` gate's `import`, `forbidden-api`, `system-default`, `sql-now`, `network`, `host`, `processor`, `adapter-file`, `dependency`, `vendor-name`, `cast`, `fallback`, `patch`, `environment` and `port-shadow` rules. Existing exceptions are ratchet entries in `tools/architecture/allow-list.json`, each with its area; the list only shrinks.
+
 ## Tooling
 
 - `.mcp.json` (Claude, Cursor) and `.codex/config.toml` (Codex) declare the same MCP server: `context7`.
