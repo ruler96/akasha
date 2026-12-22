@@ -1,5 +1,5 @@
 import type { GrantScope } from './boxes';
-import type { Domain, MediaType, RelationKind, Sensitivity } from './contract';
+import type { Domain, MediaType, Sensitivity } from './contract';
 import type { CommitmentStatus, EnrichmentStatus, FactStatus } from './graph-enums';
 import type { ReadableSourceRow, SourceMediaRow } from './role-queries';
 
@@ -45,49 +45,7 @@ export type RoleRecentSource = { title: string; occurredAt: string | null; inges
 
 export type RoleQueuedSource = { itemId: string };
 
-export type EdgeRow = {
-  id: number;
-  fromEntityId: number;
-  toEntityId: number;
-  fromName: string;
-  toName: string;
-  relation: RelationKind;
-  label: string | null;
-  validFrom: string;
-  validTo: string | null;
-  status: string;
-  confidence: number;
-  evidence: string;
-  sourceId: string;
-};
-
 export type RoleReadModel = {
-  neighborEdges({
-    scope,
-    entityId,
-    boxId,
-    asOf,
-    limit,
-  }: {
-    scope: GrantScope;
-    entityId: number;
-    boxId: number;
-    asOf: string;
-    limit: number;
-  }): Promise<EdgeRow[]>;
-  edgesBetween({
-    scope,
-    entityId,
-    otherEntityId,
-    boxId,
-    limit,
-  }: {
-    scope: GrantScope;
-    entityId: number;
-    otherEntityId: number;
-    boxId: number;
-    limit: number;
-  }): Promise<EdgeRow[]>;
   timeline({ scope, entityId, limit }: { scope: GrantScope; entityId: number; limit: number }): Promise<RoleFact[]>;
   currentFacts({ scope, entityId, limit }: { scope: GrantScope; entityId: number; limit: number }): Promise<RoleFact[]>;
   openCommitments({

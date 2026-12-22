@@ -20,13 +20,3 @@ describe('sqlRoleReadModel on an empty brain', () => {
     expect(await readModel.recentSources({ scope: OWNER_SCOPE, boxId: 1, limit: 5 })).toEqual([]);
   });
 });
-
-describe('sqlRoleReadModel relationships on an empty brain', () => {
-  it('answers the edges of an entity and between two entities with empty lists', async () => {
-    const readModel = sqlRoleReadModel({ database: new NodeSqliteDatabase() });
-    const asOf = '2026-12-22';
-
-    expect(await readModel.neighborEdges({ scope: OWNER_SCOPE, entityId: 1, boxId: 1, asOf, limit: 5 })).toEqual([]);
-    expect(await readModel.edgesBetween({ scope: OWNER_SCOPE, entityId: 1, otherEntityId: 2, boxId: 1, limit: 5 })).toEqual([]);
-  });
-});
