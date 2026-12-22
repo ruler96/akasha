@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { notImportedItemsOf } from './watch-not-imported';
 import type { WatchedFile } from './watch-changes';
 
-const FONT: WatchedFile = { path: '/Receipts/font.ttf', sha256: 'fff', size: 10, mime: 'application/octet-stream' };
-const PDF: WatchedFile = { path: '/Receipts/receipt.pdf', sha256: 'aaa', size: 20, mime: 'application/pdf' };
+const FONT: WatchedFile = { path: '/Receipts/font.ttf', sha256: 'fff', size: 10, mime: 'application/octet-stream', modifiedDate: '2026-12-01' };
+const PDF: WatchedFile = { path: '/Receipts/receipt.pdf', sha256: 'aaa', size: 20, mime: 'application/pdf', modifiedDate: '2026-12-01' };
 
 describe('notImportedItemsOf', () => {
   it('maps refused media to the reason enum, with the mime as detail for an unsupported type', () => {

@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { mediaMimeOf } from '@akasha/media-preparer';
 import type { WatchedFile } from './watch-changes';
 
 const UNKNOWN_MIME = 'application/octet-stream';
+const ISO_DATE_LENGTH = 10;
 function declaredMimeOf({ path }: { path: string }): string {
   const mime = mediaMimeOf({ name: path });
   if (mime === null) return UNKNOWN_MIME;
@@ -13,11 +14,13 @@ function declaredMimeOf({ path }: { path: string }): string {
 
 async function watchedFileOf({ path }: { path: string }): Promise<WatchedFile> {
   const bytes = await readFile(path);
+  const { mtime } = await stat(path);
   return {
     path,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     size: bytes.length,
     mime: declaredMimeOf({ path }),
+    modifiedDate: mtime.toISOString().slice(0, ISO_DATE_LENGTH),
   };
 }
 

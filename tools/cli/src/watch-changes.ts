@@ -1,4 +1,4 @@
-export type WatchedFile = { path: string; sha256: string; size: number; mime: string };
+export type WatchedFile = { path: string; sha256: string; size: number; mime: string; modifiedDate: string };
 
 export function changedFilesOf({ seen, current }: { seen: Record<string, string>; current: WatchedFile[] }): WatchedFile[] {
   return current.filter((file) => seen[file.path] !== file.sha256);

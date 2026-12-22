@@ -45,6 +45,7 @@ export const WATCH_USAGE = 'usage: akasha watch add <folder> --box <slug> | akas
 export const WATCH_STORE_FILE = 'watch.json';
 export const WATCH_PLAN_DIRECTORY = 'watch-plans';
 export const WATCH_INTERVAL_MILLISECONDS = 60_000;
+export const WATCH_INTAKE_MODEL = 'akasha-watch-folder';
 export const NOT_IMPORTED_DETAIL_MAX_LENGTH = 200;
 export const NOT_IMPORTED_RECORD_BATCH_SIZE = 100;
 export const VERIFY_USAGE = 'usage: akasha verify --box <slug> [--dry-run] [--include-unrecorded]';
