@@ -16,9 +16,10 @@ import { Domain, ExportRecordKind, MEDIA_AUDIO_MAX_BYTES, MediaJobStatus, MediaT
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { processEnvironment, repeatEvery } from '../src/node-adapters';
+import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
 import { MEDIA_DIRECTORY, NO_REASON_LABEL, SEND_BATCHES_PHASE } from '../src/constants';
 
-type Outcome = { status: number; stdout: string; stderr: string };
+type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 
 type Scenario = { name: string; group: ScenarioGroup; run: () => Promise<Omit<CheckResult, 'name'>> };
 
@@ -78,6 +79,7 @@ function akasha({ args, environment = baseEnvironment() }: { args: string[]; env
   });
   return {
     status: result.status === null ? SIGNAL_STATUS : result.status,
+    end: spawnEndOf({ result }),
     stdout: result.stdout,
     stderr: result.stderr,
   };
@@ -114,7 +116,10 @@ function verdict({ condition, detail, outcome }: { condition: boolean; detail: s
   const hasStack = outcome.stderr.includes(STACK_LINE);
   const isPassing = condition && !hasStack;
   const evidence = isPassing ? '' : ` | stdout: ${tailOf({ text: outcome.stdout })} | stderr: ${tailOf({ text: outcome.stderr })}`;
-  return { pass: isPassing, detail: `${detail}; exit ${outcome.status}${hasStack ? '; stack trace in stderr' : ''}${evidence}` };
+  return {
+    pass: isPassing,
+    detail: `${detail}; ${spawnEndTextOf({ end: outcome.end })}${hasStack ? '; stack trace in stderr' : ''}${evidence}`,
+  };
 }
 
 function countOf({ text, label }: { text: string; label: string }): number {
