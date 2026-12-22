@@ -1,23 +1,15 @@
 import {
   addDays,
   AgentRole,
-  boxCountsStatement,
   dayOf,
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
-  handoffSummaryStatement,
-  visibleHandoffsStatement,
-  type HandoffRecord,
-  type HandoffSummary,
   type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
-  rolePendingCountStatement,
   roleOpenCommitmentsStatement,
-  roleProposedCountStatement,
   roleDescription,
-  roleRecentFactsStatement,
   roleRecentSourcesStatement,
   visibleBoxesStatement,
   subtractDays,
@@ -49,9 +41,7 @@ import { notImportedBriefLineOf, notImportedLiveSinceOf } from './not-imported';
 import { instantOf, todayIsoDate } from './time';
 
 type Commitment = { owner: string; description: string; dueDate: string };
-type Fact = { subject: string; predicate: string; object: string; validFrom: string };
 type RecentSourceRow = { title: string; occurredAt: string | null; ingestedAt: string };
-type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
 function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
@@ -66,7 +56,7 @@ async function vectorBackfillOf({ context }: { context: RoleContext }) {
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection } = context;
+  const { database, scope, connection, handoffRepository, harnessReadModel } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -87,23 +77,22 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           limit: BRIEF_COMMITMENT_LIMIT,
         }),
       );
-      const factRows = await database.all<Fact>(roleRecentFactsStatement({ scope, limit: BRIEF_FACT_LIMIT }));
-      const boxRows = await database.all<BoxCount>(boxCountsStatement({ scope }));
+      const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
+      const boxRows = await harnessReadModel.boxCounts({ scope });
       const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
-      const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
-      const proposed = await database.first<{ facts: number; relationships: number }>(roleProposedCountStatement({ scope }));
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
+      const proposed = await harnessReadModel.proposedCounts({ scope });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
-      const handoffSummary = await database.first<HandoffSummary>(handoffSummaryStatement({ scope, since: handoffSince }));
-      const newestRow = (
-        await database.all<HandoffRecord>(visibleHandoffsStatement({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince }))
-      ).at(0);
+      const openHandoffCount = await handoffRepository.openHandoffCount({ scope, since: handoffSince });
+      const newestRow = (await handoffRepository.visibleHandoffs({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince })).at(
+        0,
+      );
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
       const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
       const newestNotImportedRow = (
         await database.all<NotImportedRow>(notImportedPageStatement({ scope, since: notImportedSince, limit: 1, offset: 0 }))
       ).at(0);
-      if (enrichment === null || proposed === null || handoffSummary === null || notImportedCounted === null)
-        throw new Error('Count query returned no row');
+      if (notImportedCounted === null) throw new Error('Count query returned no row');
       const newestNotImported =
         newestNotImportedRow === undefined ? null : { box: newestNotImportedRow.box, reason: newestNotImportedRow.reason };
       const newestHandoff =
@@ -157,15 +146,15 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           recentFacts: facts.kept,
           recentSources: sources.kept,
           boxes: boxes.kept,
-          pending: { enrichment: enrichment.count, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
+          pending: { enrichment: pendingEnrichment, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
           handoffs: {
-            open: handoffSummary.open,
+            open: openHandoffCount,
             newest: newestHandoff,
             line: handoffBriefLineOf({ newest: newestHandoff, now: instantOf({ clock: context.clock }) }),
           },
           notImported: notImportedCounted.count,
           notImportedLine: notImportedBriefLineOf({ count: notImportedCounted.count, newest: newestNotImported }),
-          enrichment: enrichmentBriefLineOf({ pending: enrichment.count }),
+          enrichment: enrichmentBriefLineOf({ pending: pendingEnrichment }),
           truncated: isTruncated,
         },
       });
@@ -182,16 +171,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
     },
     async () => {
       const selection = await connection.selection();
-      const boxes = await database.all<{
-        slug: string;
-        domain: string;
-        sensitivity: string;
-        sources: number;
-        facts: number;
-        entities: number;
-      }>(boxCountsStatement({ scope }));
-      const enrichment = await database.first<{ count: number }>(rolePendingCountStatement({ scope }));
-      if (enrichment === null) throw new Error('Count query returned no row');
+      const boxes = await harnessReadModel.boxCounts({ scope });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
       const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
       return resultWithSource({
@@ -202,7 +183,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           scope: roleDescription({ role: scope.role }),
           connection: { state: connectionBoxStateOf({ selection }), selection },
           boxes,
-          pendingEnrichment: enrichment.count,
+          pendingEnrichment,
           ...(scope.role === AgentRole.Owner ? { vectorBackfill } : {}),
         },
       });

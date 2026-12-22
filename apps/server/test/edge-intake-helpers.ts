@@ -14,7 +14,16 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlEmbeddingBackfill, sqlIntakeDuplicates, sqlLexicalIndex, sqlVectorIndex } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlEmbeddingBackfill,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlIntakeDuplicates,
+  sqlLexicalIndex,
+  sqlUnitOfWork,
+  sqlVectorIndex,
+} from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 
 const INTAKE_MODEL = 'test-model';
@@ -36,6 +45,10 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
     vectorCache: createSourceVectorCache(),
     lexicalIndex: sqlLexicalIndex({ database }),
     vectorIndex: sqlVectorIndex({ database }),

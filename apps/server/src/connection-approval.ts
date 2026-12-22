@@ -3,7 +3,9 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
+import type { ApprovalRecord } from './connection-selection';
+import { d1ChallengeStoreOf } from './d1-challenge-store';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
 import { findPasskey, recordPasskeyUse } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
@@ -107,7 +109,7 @@ async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
   const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge: options.challenge,
     details: { kind: ChallengeKind.Approval, binding: approval.id, ownerId: approval.ownerId, displayName: null },
     clock,
@@ -143,8 +145,8 @@ function completeApproval({
   selection: ConnectionBoxSelection | null;
 }): Promise<boolean> {
   const at = nowInstant();
-  if (selection === null) return consumeApproval({ directory: directoryOf({ env }), approval, at });
-  return approveSelection({ directory: directoryOf({ env }), approval, selection, at });
+  if (selection === null) return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).consumeApproval({ approval, at });
+  return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).approveSelection({ approval, selection, at });
 }
 
 // NB ADR 0009: an approval completes only with a passkey of the owner of the connection, over a challenge bound to this approval id; every failure answers the same.
@@ -153,7 +155,13 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   if (body === null) return invalidApprovalJson();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidApprovalJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id, clock });
+  const record = await consumeChallenge({
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    challenge,
+    kind: ChallengeKind.Approval,
+    binding: approval.id,
+    clock,
+  });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
   const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
@@ -211,7 +219,7 @@ export async function handleConnectionApproval({
   ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: nowInstant() });
+  const approval = await d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findOpenApproval({ id, at: nowInstant() });
   const isPage = request.method === HttpMethod.Get;
   if (approval === null && isPage) return invalidApprovalPage();
   if (approval === null) return invalidApprovalJson();
