@@ -55,6 +55,7 @@ How the hybrid search works:
 - Vectors are embedded with `@cf/baai/bge-m3` on Workers AI and stored in the owner's database, int8 quantized.
 - Only the chunks the caller may see are scored. Scoring about 4,900 chunks of the local archive takes 8 ms at the median and 13 ms at the 95th percentile, measured inside the Worker. That is the scan alone, not search latency.
 - Latency end to end, from the round 6 trace (local dev, remote Workers AI for the question embedding): search took a median of 306 ms and a p95 of 1,021 ms. ai-memory took 123 ms per call. The question embedding dominates.
+- In-process search at owner size, measured outside the Worker: 18,800 chunks over 940 sources, both legs and fusion, in SQLite through `node:sqlite`, with a synthetic embedder, over 30 warm runs after one cold run. Cold 80.8 ms; warm p50 31.3 ms and p95 32.6 ms. The question embedding, the Worker and the Durable Object SQLite are not in this number, so it is not a production latency. The measurement was a temporary test and is not committed.
 - Query embeddings are cached per owner in a bounded LRU keyed by the normalized question (case, accents and punctuation folded). In round 6, 11 of 198 search calls (5.6%) repeated an earlier normalized question, so the cache saves only a few embedding calls in this workload.
 - The lexical and vector rankings are fused with reciprocal rank fusion.
 
@@ -148,4 +149,5 @@ The two rejected changes reshaped search output, and both lowered the score. Tel
 - The judge is a model. It was blind to the arm, though in a few batches source labels hinted at it. It was not checked against human scores, and re-judging the same answers moved totals by up to 2 points.
 - Seconds per question are not reported. Self-reported agent timings proved unreliable.
 - The akasha arm ran on a local instance (`wrangler dev`), not in production. Latency in production adds the network round trip.
+- The in-process search figure above is not measured in the Worker or on Durable Object SQLite, so production search latency is still unmeasured.
 - Round 6 scores 100 questions with one judge run. The other arms' answers are from earlier fresh runs, not re-run for this round.
