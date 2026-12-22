@@ -12,7 +12,8 @@ import {
   SOURCE_CHUNK_SCHEMA_SQL,
   SOURCES_INDEX_SCHEMA_SQL,
 } from '@akasha/core';
-import { unverifiedSourcesStatement } from '../src/verification-repository';
+import { sqlVerificationRepository, unverifiedSourcesStatement } from '../src/verification-repository';
+import { sqlUnitOfWork } from '../src/unit-of-work';
 import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
@@ -84,6 +85,38 @@ describe('source verification', () => {
     await database.run(sourceVerifiedStatement({ sourceId: WORK_SOURCE.id, at: NOW }));
     expect(await requested(false)).toEqual([]);
     expect(await requested(true)).toEqual([HEALTH_SOURCE.id]);
+  });
+
+  it('requestedOperation then verifiedOperation mark a source as requested then verified', async () => {
+    const database = await seeded();
+    const repository = sqlVerificationRepository({ database });
+    const unitOfWork = sqlUnitOfWork({ database });
+    await unitOfWork.commit({ operations: [repository.requestedOperation({ sourceId: WORK_SOURCE.id, at: NOW })] });
+    expect(await unverifiedIds({ database })).toEqual([HEALTH_SOURCE.id, WORK_SOURCE.id].sort());
+    await unitOfWork.commit({ operations: [repository.verifiedOperation({ sourceId: WORK_SOURCE.id, at: NOW })] });
+    expect(await unverifiedIds({ database })).toEqual([HEALTH_SOURCE.id]);
+  });
+
+  it('verifyOperation stores divergences, the injection flag and the verified mark in one commit', async () => {
+    const database = await seeded();
+    const repository = sqlVerificationRepository({ database });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.verifyOperation({
+          sourceId: WORK_SOURCE.id,
+          divergences: ['verifier-unavailable'],
+          injectionSuspected: true,
+          at: NOW,
+        }),
+      ],
+    });
+    expect(await unverifiedIds({ database })).toEqual([HEALTH_SOURCE.id]);
+    expect(
+      await database.all<{ divergences: string; injectionSuspected: number }>({
+        sql: 'SELECT divergences, injection_suspected AS injectionSuspected FROM sources WHERE id = ?',
+        params: [WORK_SOURCE.id],
+      }),
+    ).toEqual([{ divergences: '["verifier-unavailable"]', injectionSuspected: 1 }]);
   });
 
   it('forgetting a source drops its verification mark', async () => {

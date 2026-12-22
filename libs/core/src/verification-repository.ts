@@ -1,5 +1,6 @@
 import type { GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
+import type { WriteOperation } from './unit-of-work';
 
 export type UnverifiedSource = {
   sourceId: string;
@@ -30,4 +31,17 @@ export type VerificationRepository = {
     limit: number;
   }): Promise<UnverifiedSource[]>;
   recentVerifications({ since, limit }: { since: string; limit: number }): Promise<RecentVerification[]>;
+  requestedOperation({ sourceId, at }: { sourceId: string; at: string }): WriteOperation;
+  verifiedOperation({ sourceId, at }: { sourceId: string; at: string }): WriteOperation;
+  verifyOperation({
+    sourceId,
+    divergences,
+    injectionSuspected,
+    at,
+  }: {
+    sourceId: string;
+    divergences: string[];
+    injectionSuspected: boolean;
+    at: string;
+  }): WriteOperation;
 };

@@ -9,6 +9,7 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
+import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({
   scope,
@@ -52,9 +53,32 @@ function recentVerificationsStatement({ since, limit }: { since: string; limit: 
   };
 }
 
+function sourceVerificationRequestedStatement({ sourceId, at }: { sourceId: string; at: string }): SqlStatement {
+  return { sql: 'INSERT INTO source_verification (source_id, requested_at) VALUES (?, ?)', params: [sourceId, at] };
+}
+
+function sourceVerifiedStatement({ sourceId, at }: { sourceId: string; at: string }): SqlStatement {
+  return {
+    sql: 'INSERT INTO source_verification (source_id, requested_at, verified_at) VALUES (?, ?, ?) ON CONFLICT (source_id) DO UPDATE SET verified_at = excluded.verified_at',
+    params: [sourceId, at, at],
+  };
+}
+
 export function sqlVerificationRepository({ database }: { database: SqlDatabase }): VerificationRepository {
   return {
     unverifiedSources: (request) => database.all<UnverifiedSource>(unverifiedSourcesStatement(request)),
     recentVerifications: ({ since, limit }) => database.all<RecentVerification>(recentVerificationsStatement({ since, limit })),
+    requestedOperation: ({ sourceId, at }) => sqlWriteOperation({ statements: [sourceVerificationRequestedStatement({ sourceId, at })] }),
+    verifiedOperation: ({ sourceId, at }) => sqlWriteOperation({ statements: [sourceVerifiedStatement({ sourceId, at })] }),
+    verifyOperation: ({ sourceId, divergences, injectionSuspected, at }) =>
+      sqlWriteOperation({
+        statements: [
+          {
+            sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
+            params: [JSON.stringify(divergences), injectionSuspected ? 1 : 0, sourceId],
+          },
+          sourceVerifiedStatement({ sourceId, at }),
+        ],
+      }),
   };
 }
