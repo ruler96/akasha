@@ -45,8 +45,7 @@ const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
 const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
-const SYSTEM_DEFAULT_ROOTS = [...COMPOSITION_ROOTS, 'apps/server/src/brain-store.ts'];
-const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'apps/server/src/brain-store.ts', 'tools/cli/src/main.ts'];
+const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'tools/cli/src/main.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
 const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
 const SQL_NOW_LITERAL = "'now'";
@@ -109,7 +108,7 @@ function isForbiddenApiScope({ file }: { file: string }): boolean {
 }
 
 function isSystemDefaultScope({ file }: { file: string }): boolean {
-  return !TEST_PATTERN.test(file) && !SYSTEM_DEFAULT_ROOTS.includes(file);
+  return !TEST_PATTERN.test(file) && !COMPOSITION_ROOTS.includes(file);
 }
 
 function isSqlNowScope({ file }: { file: string }): boolean {

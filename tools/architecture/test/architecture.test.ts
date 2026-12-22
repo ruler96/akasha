@@ -160,7 +160,7 @@ describe('system default rule', () => {
   it('allows the default in the composition roots', () => {
     const text = 'export function build({ clock = systemClock }: { clock?: Clock }) {}';
     expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
   });
 
   it('allows a system implementation assigned to a constant, and the export that defines it', () => {
@@ -362,7 +362,7 @@ describe('processor import rule', () => {
   it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
     expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
   });
 
@@ -399,10 +399,10 @@ describe('exemptions per rule', () => {
     expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/main.ts', text: 'const at = Date.now();' }).length).toBe(1);
   });
 
-  it('lets brain-store and the CLI entry point import an adapter', () => {
+  it('lets only the CLI entry point import an adapter outside the composition roots', () => {
     const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
     expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
   });
 });
 
