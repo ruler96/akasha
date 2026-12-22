@@ -30,7 +30,7 @@ import {
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { instantBefore, nowInstant } from './time';
+import { instantBefore, instantOf } from './time';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),
@@ -75,7 +75,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
     if (decision === null) return { isVerified: false, isInjection: false };
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
     const flags = verifierDivergences({ decision, domain: source.domain, sensitivity: source.sensitivity });
-    const at = nowInstant();
+    const at = instantOf({ clock: context.clock });
     await database.transaction([
       ...verifiedSourceStatements({
         sourceId: source.sourceId,

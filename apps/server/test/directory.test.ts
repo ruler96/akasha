@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
+import { systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { redeemInvite, type NewPasskey } from '../src/directory';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 
 const ALREADY_EXPIRED_SECONDS = -60;
@@ -25,7 +26,7 @@ async function redeem({
     ownerId,
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
-    at: nowInstant(),
+    at: instantOf({ clock: systemClock }),
   });
 }
 

@@ -1,11 +1,11 @@
 import {
+  EMBEDDING_SPEND_PROVIDER,
   paidCallRecorderOf,
   systemClock,
+  systemRandom,
+  withEmbeddingSpendCap,
   withSpendCap,
-  type IntakeDuplicates,
-  type Pause,
-  type SpendLedger,
-  type Verifier,
+  type SpendCap,
 } from '@akasha/core';
 import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -13,59 +13,70 @@ import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
-import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
+import { typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './configuration';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore as CoreBrainStore } from './brain-store';
+import type { BrainDependencies } from './brain-dependencies';
 import { createDurableDatabase } from './durable-sql-database';
 import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
+import { jevLanguageOf } from './jev-language';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveRequest } from './oauth-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
+import { workersAiEmbedder } from './source-embedder';
+import { workersAiExtractor } from './media-extractors';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
+export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
+  const namespace = env.MEDIA_PREPARER;
+  if (namespace === undefined) return null;
+  return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+}
+
+export function brainDependenciesOf({ storage, env }: { storage: DurableObjectStorage; env: Cloudflare.Env }): BrainDependencies {
+  const database = createDurableDatabase({ storage });
+  const ledger = sqlSpendLedger({ database });
+  const jevVerifier = withSpendCap({
+    verifier: typeSafeJevVerifier({
+      key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
+      transportOf: () => typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }) }),
+      pause: systemPause,
+      recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
+    }),
+    spend: {
+      ledger,
+      provider: JEV_SPEND_PROVIDER,
+      capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: env.JEV_DAILY_SPEND_CAP_USD }),
+      clock: systemClock,
+    },
+  });
+  const embeddingSpend: SpendCap = {
+    ledger,
+    provider: EMBEDDING_SPEND_PROVIDER,
+    capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: env.EMBEDDING_DAILY_SPEND_CAP_USD }),
+    clock: systemClock,
+  };
+  return {
+    clock: systemClock,
+    random: systemRandom,
+    pause: systemPause,
+    jevVerifier,
+    jevLanguage: jevLanguageOf({ value: env.JEV_LANGUAGE }),
+    sourceEmbedder: withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: env.AI }), spend: embeddingSpend }),
+    embeddingSpend,
+    intakeDuplicates: sqlIntakeDuplicates({ database }),
+    mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
+    preparesMedia: env.MEDIA_PREPARER !== undefined,
+  };
+}
+
 export class BrainStore extends CoreBrainStore {
-  protected ownerSpendLedger(): SpendLedger {
-    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
-  }
-
-  protected intakeDuplicates(): IntakeDuplicates {
-    return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
-  }
-
-  protected preparationPort(): MediaPreparationPort | null {
-    const namespace = this.env.MEDIA_PREPARER;
-    if (namespace === undefined) return null;
-    return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
-  }
-
-  protected pause(): Pause {
-    return systemPause;
-  }
-
-  protected ownerJevVerifier(): Verifier {
-    const ledger = this.ownerSpendLedger();
-    return withSpendCap({
-      verifier: typeSafeJevVerifier({
-        key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
-        transportOf: () => this.jevTransport(),
-        pause: systemPause,
-        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
-      }),
-      spend: {
-        ledger,
-        provider: JEV_SPEND_PROVIDER,
-        capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
-        clock: systemClock,
-      },
-    });
-  }
-
-  private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    super(state, env, brainDependenciesOf({ storage: state.storage, env }));
   }
 }
 

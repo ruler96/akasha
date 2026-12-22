@@ -19,7 +19,7 @@ import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { boxView } from './box-tools';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const BOX_CREATED_DETAIL = 'box created';
 const BOX_RENAMED_DETAIL = 'box renamed';
@@ -50,7 +50,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
     },
     async ({ slug, name, description, domain, sensitivity, restricted }) => {
       if ((await findVisibleBox({ context, slug })) !== null) return errorResult({ message: BOX_EXISTS_MESSAGE });
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       await database.run(
         createBoxStatement({
           slug,
@@ -102,7 +102,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
           domain: box.domain,
           sensitivity: box.sensitivity,
           boxId: box.id,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { slug, name } });
@@ -131,7 +131,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
           domain: box.domain,
           sensitivity: box.sensitivity,
           boxId: box.id,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { slug, restricted } });
@@ -148,7 +148,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
     async ({ slug }) => {
       const box = await findVisibleBox({ context, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       await database.transaction([
         archiveBoxStatement({ boxId: box.id, at }),
         auditStatement({

@@ -15,7 +15,7 @@ import { readJsonBody } from './request-body';
 import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 import { directoryOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
 
@@ -137,12 +137,14 @@ function completeApproval({
   env,
   approval,
   selection,
+  clock,
 }: {
   env: Cloudflare.Env;
   approval: ApprovalRecord;
   selection: ConnectionBoxSelection | null;
+  clock: Clock;
 }): Promise<boolean> {
-  const at = nowInstant();
+  const at = instantOf({ clock });
   if (selection === null) return consumeApproval({ directory: directoryOf({ env }), approval, at });
   return approveSelection({ directory: directoryOf({ env }), approval, selection, at });
 }
@@ -169,7 +171,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalJson();
   const selection = await validatedSelectionOf({ env, approval, role: identity.role });
-  const isApproved = await completeApproval({ env, approval, selection });
+  const isApproved = await completeApproval({ env, approval, selection, clock });
   if (!isApproved) return invalidApprovalJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }
@@ -205,7 +207,7 @@ export async function handleConnectionApproval({
   ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: nowInstant() });
+  const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: instantOf({ clock }) });
   const isPage = request.method === HttpMethod.Get;
   if (approval === null && isPage) return invalidApprovalPage();
   if (approval === null) return invalidApprovalJson();

@@ -29,7 +29,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type ImportResult = {
   index: number;
@@ -190,7 +190,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
         relationships: touched.reduce((sum, source) => sum + source.relationships, 0),
       };
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       await database.transaction([
         ...acceptProposedStatements({ scope, selection }),
         ...touched.map((source) =>

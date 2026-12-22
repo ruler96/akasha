@@ -55,7 +55,7 @@ import {
 import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -248,7 +248,7 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInDurableObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, port }),
+    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
 
@@ -256,7 +256,10 @@ async function makeDueNow({ owner }: { owner: TestOwner }): Promise<void> {
   await withBrain({
     owner,
     work: (database) =>
-      database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE status = ?', params: [nowInstant(), MediaJobStatus.Pending] }),
+      database.run({
+        sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE status = ?',
+        params: [instantOf({ clock: systemClock }), MediaJobStatus.Pending],
+      }),
   });
 }
 
@@ -321,7 +324,7 @@ async function importLinked({
   boxSlug?: string;
 }): Promise<string> {
   const sourceId = await importSource({ token, externalReference, boxSlug });
-  const at = nowInstant();
+  const at = instantOf({ clock: systemClock });
   await withBrain({
     owner,
     work: async (database, storage) => {

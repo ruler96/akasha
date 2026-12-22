@@ -1,61 +1,43 @@
 import {
   AgentRole,
-  paidCallRecorderOf,
-  registerMediaStatement,
-  systemClock,
   type Clock,
   type Random,
+  registerMediaStatement,
   visibleBoxesStatement,
-  withSpendCap,
-  type BoxRecord,
-  type Verifier,
-  type MediaTextExtractor,
-  type IntakeDuplicates,
-  type SpendCap,
-  type SpendLedger,
-  withEmbeddingSpendCap,
-  type BackfillOutcome,
-  BackfillStatus,
+  invalidateChunkCache,
+  createSourceVectorCache,
   backfillSourceVectorsUnlessCapped,
   nextSourceRetryAt,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
-  invalidateChunkCache,
-  createSourceVectorCache,
-  systemRandom,
+  BackfillStatus,
+  type BackfillOutcome,
+  type BoxRecord,
   type SourceVectorCache,
-  type Embedder,
-  EMBEDDING_SPEND_PROVIDER,
-  type Pause,
+  type SqlDatabase,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
 import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
-import { preparationStubOf } from './brain-routing';
+import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
-import { workersAiEmbedder } from './source-embedder';
 import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
 import { r2MediaBlobStoreOf } from './media-blob-store';
+import { mediaVerifierOf } from './media-jev-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
-import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
-import { workersAiExtractor } from './media-extractors';
-import { jevLanguageOf } from './jev-language';
-import { mediaVerifierOf } from './media-jev-verifier';
-import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './configuration';
+import { isExtensionOriginOf } from './configuration';
 import { createToolsServer } from './server';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
 const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
-
-export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 function nextAlarmWakeOf({
   isBackfillFull,
@@ -78,15 +60,18 @@ function nextAlarmWakeOf({
 export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
+  private readonly database: SqlDatabase;
+  private readonly dependencies: BrainDependencies;
 
-  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
     super(state, env);
+    this.database = createDurableDatabase({ storage: state.storage });
+    this.dependencies = dependencies;
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const database = createDurableDatabase({ storage: this.ctx.storage });
-    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    const boxes = await this.database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
     return boxes.map((box) => box.slug);
   }
 
@@ -99,53 +84,41 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async countSources(): Promise<number> {
-    const row = await createDurableDatabase({ storage: this.ctx.storage }).first<{ count: number }>({
-      sql: 'SELECT COUNT(*) AS count FROM sources',
-      params: [],
-    });
+    const row = await this.database.first<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM sources', params: [] });
     if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
     return row.count;
   }
 
   async mediaSha256s(): Promise<string[]> {
-    const rows = await createDurableDatabase({ storage: this.ctx.storage }).all<{ sha256: string }>({
-      sql: 'SELECT sha256 FROM media',
-      params: [],
-    });
+    const rows = await this.database.all<{ sha256: string }>({ sql: 'SELECT sha256 FROM media', params: [] });
     return rows.map((row) => row.sha256);
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
-    await createDurableDatabase({ storage: this.ctx.storage }).run(
-      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: nowInstant() }),
+    await this.database.run(
+      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: instantOf({ clock: this.dependencies.clock }) }),
     );
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
     await this.ctx.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
-    await this.ctx.storage.setAlarm(systemClock.now());
+    await this.ctx.storage.setAlarm(this.dependencies.clock.now());
   }
 
   async runMediaExtractionSlice({
     extractor,
-    verify = this.jevVerifier(),
-    port = this.preparationPort(),
+    verify,
+    port,
     random,
     clock,
-  }: {
-    extractor: MediaTextExtractor;
-    verify?: MediaVerifier;
-    port?: MediaPreparationPort | null;
-    random: Random;
-    clock: Clock;
-  }): Promise<string | null> {
+  }: MediaAlarmDependencies & { verify: MediaVerifier; random: Random; clock: Clock }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
     const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       clock,
       random,
-      database: createDurableDatabase({ storage: this.ctx.storage }),
+      database: this.database,
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
@@ -162,48 +135,16 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     });
   }
 
-  protected abstract preparationPort(): MediaPreparationPort | null;
-
-  protected jevVerifier(): MediaVerifier {
-    const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({ verifier: this.ownerJevVerifier(), language });
-  }
-
-  protected abstract ownerJevVerifier(): Verifier;
-
-  protected abstract pause(): Pause;
-
-  protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return { extractor: workersAiExtractor({ ai: this.env.AI, pause: this.pause() }), port: this.preparationPort() };
-  }
-
   async scheduleSourceVectors(): Promise<void> {
-    await this.ctx.storage.setAlarm(systemClock.now());
+    await this.ctx.storage.setAlarm(this.dependencies.clock.now());
   }
-
-  protected sourceEmbedder(): Embedder {
-    return withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: this.env.AI }), spend: this.embeddingSpend() });
-  }
-
-  protected embeddingSpend(): SpendCap {
-    return {
-      ledger: this.ownerSpendLedger(),
-      provider: EMBEDDING_SPEND_PROVIDER,
-      capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: this.env.EMBEDDING_DAILY_SPEND_CAP_USD }),
-      clock: systemClock,
-    };
-  }
-
-  protected abstract ownerSpendLedger(): SpendLedger;
-
-  protected abstract intakeDuplicates(): IntakeDuplicates;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
-      database: createDurableDatabase({ storage: this.ctx.storage }),
-      embedder: this.sourceEmbedder(),
-      clock: systemClock,
-      pause: this.pause(),
+      database: this.database,
+      embedder: this.dependencies.sourceEmbedder,
+      clock: this.dependencies.clock,
+      pause: this.dependencies.pause,
     }).then(
       (outcome) => outcome,
       () => null,
@@ -211,16 +152,23 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
-    if (outcome === null) return systemClock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    if (outcome === null) return this.dependencies.clock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
-    return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+    return nextSourceRetryAt({ database: this.database });
   }
 
   async alarm(): Promise<void> {
     const outcome = await this.embedSourceVectorsOrNull();
-    const dependencies = this.mediaAlarmDependencies();
+    const mediaAlarm = this.dependencies.mediaAlarm;
     const nextWake =
-      dependencies === null ? null : await this.runMediaExtractionSlice({ ...dependencies, random: systemRandom, clock: systemClock });
+      mediaAlarm === null
+        ? null
+        : await this.runMediaExtractionSlice({
+            ...mediaAlarm,
+            verify: mediaVerifierOf({ verifier: this.dependencies.jevVerifier, language: this.dependencies.jevLanguage }),
+            random: this.dependencies.random,
+            clock: this.dependencies.clock,
+          });
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
     const wake = nextAlarmWakeOf({
@@ -228,7 +176,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
       mediaWake: nextWake,
-      nowIso: new Date(systemClock.now()).toISOString(),
+      nowIso: instantOf({ clock: this.dependencies.clock }),
     });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
@@ -256,21 +204,21 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
           context: {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
-            database: createDurableDatabase({ storage: this.ctx.storage }),
-            jevVerifier: this.ownerJevVerifier(),
-            jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
+            database: this.database,
+            jevVerifier: this.dependencies.jevVerifier,
+            jevLanguage: this.dependencies.jevLanguage,
             connection,
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
-            preparesMedia: this.env.MEDIA_PREPARER !== undefined,
-            embedder: this.sourceEmbedder(),
-            embeddingSpend: this.embeddingSpend(),
-            intakeDuplicates: this.intakeDuplicates(),
+            preparesMedia: this.dependencies.preparesMedia,
+            embedder: this.dependencies.sourceEmbedder,
+            embeddingSpend: this.dependencies.embeddingSpend,
+            intakeDuplicates: this.dependencies.intakeDuplicates,
             vectorCache: this.sourceVectorCache,
-            pause: this.pause(),
+            pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
-            random: systemRandom,
-            clock: systemClock,
+            random: this.dependencies.random,
+            clock: this.dependencies.clock,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,
