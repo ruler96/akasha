@@ -21,15 +21,18 @@ export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; fo
 }
 
 export function watchStatusLinesOf({ store }: { store: WatchStore }): string[] {
-  return store.folders.map(({ folder, box }) => {
+  const folderLines = store.folders.map(({ folder, box }) => {
     const seen = store.seen[folder];
     const seenCount = seen === undefined ? 0 : Object.keys(seen).length;
     return `${folder} -> box ${box}: ${seenCount} files seen`;
   });
+  if (store.pending.length === 0) return folderLines;
+  return [...folderLines, `${store.pending.length} not-imported pending report`];
 }
 
 type ImportFiles = (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
 type RecordItems = (args: { items: NotImportedItem[] }) => Promise<void>;
+export type WatchCycleOutcome = { store: WatchStore; recordFailure: string | null };
 
 export async function watchCycleOfAll({
   store,
@@ -41,7 +44,7 @@ export async function watchCycleOfAll({
   storePath: string;
   importFiles: ImportFiles;
   recordItems: RecordItems;
-}): Promise<WatchStore> {
+}): Promise<WatchCycleOutcome> {
   let next = store;
   for (const watch of store.folders) {
     const seenOfFolder = next.seen[watch.folder];
@@ -65,18 +68,19 @@ async function recordPendingOf({
   store: WatchStore;
   storePath: string;
   recordItems: RecordItems;
-}): Promise<WatchStore> {
-  if (store.pending.length === 0) return store;
+}): Promise<WatchCycleOutcome> {
+  if (store.pending.length === 0) return { store, recordFailure: null };
   try {
     await recordItems({ items: store.pending });
   } catch (error) {
-    throw new Error(
-      `${store.pending.length} not-imported files could not be reported to akasha: ${error instanceof Error ? error.message : String(error)}. They are kept in watch state and retried on the next cycle.`,
-    );
+    return {
+      store,
+      recordFailure: `${store.pending.length} not-imported pending report could not be sent to akasha: ${error instanceof Error ? error.message : String(error)}. It is kept in watch state and retried on the next cycle.`,
+    };
   }
   const next = { ...store, pending: [] };
   await saveWatchStore({ path: storePath, store: next });
-  return next;
+  return { store: next, recordFailure: null };
 }
 
 function importFilesOf({ planDirectory }: { planDirectory: string }): ImportFiles {
@@ -89,6 +93,17 @@ function importFilesOf({ planDirectory }: { planDirectory: string }): ImportFile
 
 function recordItemsOf(): RecordItems {
   return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession()), items });
+}
+
+async function watchCycleCommandOf({ storePath, planDirectory }: { storePath: string; planDirectory: string }): Promise<WatchCycleOutcome> {
+  const outcome = await watchCycleOfAll({
+    store: await loadWatchStore({ path: storePath }),
+    storePath,
+    importFiles: importFilesOf({ planDirectory }),
+    recordItems: recordItemsOf(),
+  });
+  process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
+  return outcome;
 }
 
 function watchPathsOf(): { storePath: string; planDirectory: string } {
@@ -111,14 +126,14 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
     process.stdout.write(`watching ${parsed.folder} into box ${parsed.box}\n`);
     return;
   }
+  if (parsed.action === WatchAction.Run && parsed.once) {
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory });
+    if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
+    return;
+  }
   while (true) {
-    const store = await watchCycleOfAll({
-      store: await loadWatchStore({ path: storePath }),
-      storePath,
-      importFiles: importFilesOf({ planDirectory }),
-      recordItems: recordItemsOf(),
-    });
-    process.stdout.write(`watch cycle done for ${store.folders.length} folders\n`);
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory });
+    if (outcome.recordFailure !== null) process.stderr.write(`${outcome.recordFailure}\n`);
     await new Promise((resolveDelay) => setTimeout(resolveDelay, WATCH_INTERVAL_MILLISECONDS));
   }
 }

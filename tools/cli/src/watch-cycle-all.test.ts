@@ -29,17 +29,17 @@ describe('watchCycleOfAll', () => {
     const { folder, storePath } = await folderWithReceipt();
     const store = { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] };
 
-    await expect(
-      watchCycleOfAll({
-        store,
-        storePath,
-        importFiles: async () => [FONT_ITEM],
-        recordItems: async () => {
-          throw new Error(RECORD_OFFLINE);
-        },
-      }),
-    ).rejects.toThrow('kept in watch state and retried on the next cycle');
+    const outcome = await watchCycleOfAll({
+      store,
+      storePath,
+      importFiles: async () => [FONT_ITEM],
+      recordItems: async () => {
+        throw new Error(RECORD_OFFLINE);
+      },
+    });
 
+    expect(outcome.recordFailure).toContain(RECORD_OFFLINE);
+    expect(outcome.recordFailure).toContain('retried on the next cycle');
     const saved = await loadWatchStore({ path: storePath });
     expect(Object.keys(saved.seen)).toEqual([folder]);
     expect(saved.pending).toEqual([FONT_ITEM]);
@@ -54,10 +54,10 @@ describe('watchCycleOfAll', () => {
       recordItems: async () => {
         throw new Error(RECORD_OFFLINE);
       },
-    }).catch(() => undefined);
+    });
     const recorded: NotImportedItem[][] = [];
 
-    const next = await watchCycleOfAll({
+    const outcome = await watchCycleOfAll({
       store: await loadWatchStore({ path: storePath }),
       storePath,
       importFiles: async () => [],
@@ -67,7 +67,8 @@ describe('watchCycleOfAll', () => {
     });
 
     expect(recorded).toEqual([[FONT_ITEM]]);
-    expect(next.pending).toEqual([]);
-    expect(await loadWatchStore({ path: storePath })).toEqual(next);
+    expect(outcome.recordFailure).toBeNull();
+    expect(outcome.store.pending).toEqual([]);
+    expect(await loadWatchStore({ path: storePath })).toEqual(outcome.store);
   });
 });

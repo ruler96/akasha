@@ -16,8 +16,9 @@ describe('parseWatchCommandLine', () => {
     expect(() => parseWatchCommandLine({ argv: ['watch', 'add', 'Receipts'] })).toThrow(WATCH_USAGE);
   });
 
-  it('reads run and status without arguments', () => {
-    expect(parseWatchCommandLine({ argv: ['watch', 'run'] })).toEqual({ action: WatchAction.Run });
+  it('reads run as a loop, and run --once as a single cycle', () => {
+    expect(parseWatchCommandLine({ argv: ['watch', 'run'] })).toEqual({ action: WatchAction.Run, once: false });
+    expect(parseWatchCommandLine({ argv: ['watch', 'run', '--once'] })).toEqual({ action: WatchAction.Run, once: true });
     expect(parseWatchCommandLine({ argv: ['watch', 'status'] })).toEqual({ action: WatchAction.Status });
   });
 });

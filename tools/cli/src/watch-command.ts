@@ -8,12 +8,18 @@ export enum WatchAction {
   Status = 'status',
 }
 
-export type WatchArguments = { action: WatchAction.Add; folder: string; box: string } | { action: WatchAction.Run | WatchAction.Status };
+export type WatchArguments =
+  | { action: WatchAction.Add; folder: string; box: string }
+  | { action: WatchAction.Run; once: boolean }
+  | { action: WatchAction.Status };
 
 export function parseWatchCommandLine({ argv }: { argv: string[] }): WatchArguments {
   const [command, action, ...rest] = argv;
   if (command !== Command.Watch) throw new Error(WATCH_USAGE);
-  if (action === WatchAction.Run) return { action: WatchAction.Run };
+  if (action === WatchAction.Run) {
+    const { values } = parseArgs({ args: rest, options: { once: { type: 'boolean' } }, strict: true });
+    return { action: WatchAction.Run, once: values.once === true };
+  }
   if (action === WatchAction.Status) return { action: WatchAction.Status };
   if (action !== WatchAction.Add) throw new Error(WATCH_USAGE);
   const { values, positionals } = parseArgs({ args: rest, options: { box: { type: 'string' } }, allowPositionals: true, strict: true });

@@ -1,3 +1,4 @@
+import { NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE } from './watch-store';
 import { addWatchFolderOf, watchStatusLinesOf } from './watch-run';
@@ -23,5 +24,14 @@ describe('watchStatusLinesOf', () => {
       pending: [],
     };
     expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 2 files seen']);
+  });
+
+  it('shows the reports still pending, so a failed record is never silent', () => {
+    const store = {
+      ...EMPTY_WATCH_STORE,
+      folders: [{ folder: '/Receipts', box: 'home' }],
+      pending: [{ box: 'home', name: 'font.ttf', mime: 'application/octet-stream', size: 10, sha256: 'fff', reason: NotImportedReason.NotSupportedYet, detail: 'application/octet-stream' }],
+    };
+    expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 0 files seen', '1 not-imported pending report']);
   });
 });
