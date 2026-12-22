@@ -5,7 +5,6 @@ import {
   Domain,
   ExportRecordKind,
   intakeStatements,
-  mediaRenditionStatement,
   MediaType,
   RelationKind,
   registerMediaStatement,
@@ -295,7 +294,10 @@ async function seedRendition({ owner }: { owner: TestOwner }): Promise<void> {
       await database.transaction([
         registerMediaStatement({ sha256: RENDITION_SHA, mime: RENDITION_MIME, size: RENDITION_BYTES.byteLength, at: RENDITION_AT }),
         ...sourceMediaStatements({ sourceId, sha256s: [RENDITION_SHA] }),
-        mediaRenditionStatement({ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }),
+        {
+          sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)',
+          params: [MEDIA_SHA, RENDITION_SHA],
+        },
       ]);
       await database.run({
         sql: `INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at)
