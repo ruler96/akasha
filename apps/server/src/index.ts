@@ -2,6 +2,7 @@ import {
   paidCallRecorderOf,
   systemClock,
   withSpendCap,
+  type EmbeddingBackfill,
   type AuditLog,
   type HandoffRepository,
   type GraphReadModel,
@@ -13,11 +14,14 @@ import {
   type ExportRepository,
   type RestoreRepository,
   type VerificationRepository,
+  type LexicalIndex,
   type Pause,
   type RoleReadModel,
   type UnitOfWork,
   type SpendLedger,
+  type Stopwatch,
   type Verifier,
+  type VectorIndex,
 } from '@akasha/core';
 import {
   sqlImportRepository,
@@ -29,14 +33,18 @@ import {
   sqlSpendLedger,
   sqlVerificationRepository,
   sqlAuditLog,
+  sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
+  sqlLexicalIndex,
   sqlRoleReadModel,
   sqlUnitOfWork,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -85,6 +93,22 @@ export class BrainStore extends CoreBrainStore {
 
   protected restoreRepository(): RestoreRepository {
     return sqlRestoreRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected lexicalIndex(): LexicalIndex {
+    return sqlLexicalIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected vectorIndex(): VectorIndex {
+    return sqlVectorIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected embeddingBackfill(): EmbeddingBackfill {
+    return sqlEmbeddingBackfill({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected stopwatch(): Stopwatch {
+    return systemStopwatch();
   }
 
   protected handoffRepository(): HandoffRepository {
@@ -140,7 +164,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+    return typeSafeTransportOf({
+      fetcher: systemFetchOf(),
+      url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
+    });
   }
 }
 
