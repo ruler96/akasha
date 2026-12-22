@@ -728,13 +728,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/account-commands.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/src/import-command.test.ts",
     "rule": "processor",
     "detail": "./import-cost-adapter",
@@ -745,13 +738,6 @@
     "file": "tools/cli/src/import-stress.test.ts",
     "rule": "processor",
     "detail": "./import-cost-adapter",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
     "area": "cli",
     "adr": "0030"
   },

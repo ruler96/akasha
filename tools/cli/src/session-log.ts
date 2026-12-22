@@ -46,17 +46,19 @@ export function createSessionLog({
   path,
   pid,
   command,
+  clock,
   maxBytes = SESSION_LOG_MAX_BYTES,
 }: {
   path: string;
   pid: number;
   command: string;
+  clock: () => number;
   maxBytes?: number;
 }): SessionLog {
   return {
     async append(facts) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      const line = JSON.stringify({ at: new Date(systemClock.now()).toISOString(), pid, command, ...facts });
+      const line = JSON.stringify({ at: new Date(clock()).toISOString(), pid, command, ...facts });
       await appendFile(path, `${line}${JSON_LINE_END}`, { mode: FILE_MODE });
       await chmod(path, FILE_MODE);
       await rotateWhenOver({ path, maxBytes });
@@ -89,6 +91,7 @@ function processSessionLogOf(): SessionLog {
     path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
     pid: process.pid,
     command: process.argv.slice(2, 3).join(''),
+    clock: systemClock.now,
   });
 }
 
