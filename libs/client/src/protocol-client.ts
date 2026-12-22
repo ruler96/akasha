@@ -16,7 +16,6 @@ import {
   SERVER_DETAIL_MAX_CHARACTERS,
 } from './constants';
 import { bodyTextOf, parseJson } from './provider-fetch';
-import { requestSignal } from './request-signal';
 import { Tool } from '@akasha/core';
 import { z } from 'zod';
 
@@ -88,7 +87,6 @@ export async function callToolText({
   const response = await fetcher(session.serverUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: MCP_ACCEPT_HEADER, authorization: `Bearer ${session.token}` },
-    signal: requestSignal({ timeoutMilliseconds }),
     timeoutMilliseconds,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: toolArguments } }),
   });

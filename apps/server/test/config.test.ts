@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicOriginOf, trustedRedirectUrisOf } from '../src/config';
+import { openRouterBaseUrlOf, publicOriginOf, trustedRedirectUrisOf } from '../src/config';
 import {
   BindingName,
   ConfigKey,
@@ -9,6 +9,7 @@ import {
   presentConfigOf,
   requiredBindingOf,
   requiredConfigOf,
+  urlConfigOf,
 } from '../src/configuration';
 
 describe('requiredConfigOf', () => {
@@ -102,5 +103,30 @@ describe('isExtensionOriginOf', () => {
 
   it('ignores a request without an origin', () => {
     expect(isExtensionOriginOf({ origin: null })).toBe(false);
+  });
+});
+
+describe('urlConfigOf', () => {
+  it('returns a configured absolute URL', () => {
+    expect(urlConfigOf({ key: ConfigKey.OpenRouterBaseUrl, value: 'https://openrouter.ai/api/v1' })).toBe('https://openrouter.ai/api/v1');
+  });
+
+  it('throws a typed configuration error for a missing OpenRouter base URL, so a deploy without it fails loudly', () => {
+    expect(() => urlConfigOf({ key: ConfigKey.OpenRouterBaseUrl, value: undefined })).toThrow(
+      `Missing configuration: ${ConfigKey.OpenRouterBaseUrl}`,
+    );
+    expect(ConfigKey.OpenRouterBaseUrl).toBe('OPENROUTER_BASE_URL');
+  });
+
+  it('refuses a value that is not an absolute URL', () => {
+    expect(() => urlConfigOf({ key: ConfigKey.OpenRouterBaseUrl, value: 'openrouter.ai/api/v1' })).toThrow(
+      `Invalid configuration: ${ConfigKey.OpenRouterBaseUrl}`,
+    );
+  });
+});
+
+describe('openRouterBaseUrlOf', () => {
+  it('fails when the OPENROUTER_BASE_URL variable is not set', () => {
+    expect(() => openRouterBaseUrlOf({ env: { OPENROUTER_BASE_URL: undefined } as unknown as Cloudflare.Env })).toThrow(ConfigurationError);
   });
 });
