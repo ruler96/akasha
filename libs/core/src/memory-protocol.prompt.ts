@@ -1,4 +1,4 @@
-import { CONNECTION_BOX_PROTOCOL } from './connection-boxes';
+import { CONNECTION_BOX_PROTOCOL } from './connection-box.prompt';
 import { Tool } from './tool';
 
 export const MEMORY_PROTOCOL_URI = 'akasha://protocol/memory';
