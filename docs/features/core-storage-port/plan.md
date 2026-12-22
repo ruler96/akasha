@@ -2,18 +2,18 @@
 
 **Spec:** [spec.md](spec.md)
 **Tier:** 🔴
-**Seam:** `libs/core/src` (42 SQL-bearing modules), `apps/server/src/brain-schema.ts`, `apps/server/src/brain-store.ts`, `apps/server/src/durable-sql-database.ts`, `apps/server/src/d1-sql-database.ts`, `tools/architecture`.
+**Seam:** `libs/core/src` (42 SQL-bearing modules on main, 43 with `edge_jobs`), `apps/server/src/brain-schema.ts`, `apps/server/src/brain-store.ts`, `apps/server/src/durable-sql-database.ts`, `apps/server/src/d1-sql-database.ts`, `tools/architecture`.
 **Phase:** 1 of 2. This document is the plan only; no code is changed by it.
 
 ## Inventory
 
-Counts come from `main` at `3abfcce`, excluding test files. "Callers" are the non-test files outside `libs/core` that import the module's exports (directly or through the `@akasha/core` barrel). The schema modules have no direct callers: they are reached only through `schema-migrations.ts`.
+Counts come from `main` at `3abfcce`, excluding test files, plus the `edge_jobs` migration that track-r lands (see the edge rows below). "Callers" are the non-test files outside `libs/core` that import the module's exports (directly or through the `@akasha/core` barrel). The schema modules have no direct callers: they are reached only through `schema-migrations.ts`.
 
-### Schema and migration (20 files)
+### Schema and migration (21 files)
 
 | File | Kind | Exports | Callers |
 | ---- | ---- | ------- | ------- |
-| `schema-migrations.ts` | migration list | `SCHEMA_MIGRATIONS` (19 ordered entries; defines the spend-ledger table inline) | 1 (`apps/server/src/brain-schema.ts`) |
+| `schema-migrations.ts` | migration list | `SCHEMA_MIGRATIONS` (19 ordered entries on main, 20 with `edge_jobs`; defines the spend-ledger table inline) | 1 (`apps/server/src/brain-schema.ts`) |
 | `boxes-schema.ts` | schema | `BOXES_SCHEMA_SQL`, `sqlList` | 0 direct |
 | `embedding-failure-schema.ts` | schema | `SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL` | 0 direct |
 | `enrichment-backfill-schema.ts` | schema | `ENRICHMENT_BACKFILL_SCHEMA_SQL` | 0 direct |
@@ -30,6 +30,7 @@ Counts come from `main` at `3abfcce`, excluding test files. "Callers" are the no
 | `source-chunk-schema.ts` | schema | `SOURCE_CHUNK_SCHEMA_SQL` | 0 direct |
 | `sources-index-schema.ts` | schema | `SOURCES_INDEX_SCHEMA_SQL` | 0 direct |
 | `title-index-schema.ts` | schema | `TITLE_INDEX_SCHEMA_SQL` (fts5) | 0 direct |
+| `edge-jobs-schema.ts` | schema | `edge_jobs` table with `CHECK` on state and attempts, unique index `edge_jobs_by_key`, index `edge_jobs_by_state`. Added by track-r's P2 PR; listed last in `SCHEMA_MIGRATIONS` | 0 direct |
 | `verification-schema.ts` | schema | `VERIFICATION_SCHEMA_SQL` | 0 direct |
 
 ### Driver and barrel (2 files)
@@ -66,7 +67,7 @@ Counts come from `main` at `3abfcce`, excluding test files. "Callers" are the no
 | `media-text-statements.ts` | write + query | `sourceTextStatement`, `indexExtractedTextStatements`, `extractedFlagStatements`, `holdReasonOf` | 3 |
 | `spend-ledger.ts` | port + SQL impl | `SpendLedger` (port), `memorySpendLedger` (core), `sqlSpendLedger` (SQL) | 5 (`brain-store.ts`, `context.ts`, `harness-tools.ts`, `typesafe-jev-verifier.ts`, `libs/jev-client`) |
 
-Totals: 20 + 2 + 22 = 42 files. Outside core, 139 distinct statement-builder names are called. The core test suite has 19 test files that contain raw SQL keywords, and `libs/core/src/media-sniff.test.ts` uses `node:sqlite` directly; `libs/core/test/node-sqlite-database.ts` is the shared test driver.
+Totals: 21 + 2 + 22 = 45 files with the edge schema. Without it (main at `3abfcce`), 20 + 2 + 22 = 44 files. The count in the table headings above is the one on main, with `edge_jobs` added. Outside core, 139 distinct statement-builder names are called. The core test suite has 19 test files that contain raw SQL keywords, and `libs/core/src/media-sniff.test.ts` uses `node:sqlite` directly; `libs/core/test/node-sqlite-database.ts` is the shared test driver.
 
 Two facts the plan depends on:
 
@@ -77,8 +78,8 @@ Two facts the plan depends on:
 
 ### 1. Migrations stay append-only and in order
 
-- The list is `SCHEMA_MIGRATIONS` (19 entries). `applyBrainSchema` tracks progress as an integer and runs `migrations.slice(applied)`. The index is the identity, so the moved list must be the same entries in the same order, byte for byte.
-- The list moves to `libs/store-sqlite/src/migrations/` in PR 1. A test pins the count (19), the order (by entry name) and a SHA-256 of each entry's text, taken from `main` before the move. Any change to the list fails that test.
+- The list is `SCHEMA_MIGRATIONS` (19 entries on main; 20 once `edge_jobs` lands). `applyBrainSchema` tracks progress as an integer and runs `migrations.slice(applied)`. The index is the identity, so the moved list must be the same entries in the same order, byte for byte.
+- The list moves to `libs/store-sqlite/src/migrations/` in PR 1. A test pins the count (20 after `edge_jobs`), the order (by entry name) and a SHA-256 of each entry's text, taken from `main` before the move. Any change to the list fails that test.
 - No migration is added, edited or reordered by this work. The next real schema change is a new entry at the end, as today.
 - `applyBrainSchema` and the `schema_version` table stay as they are; they move with the list because they are storage behaviour, not domain behaviour.
 - The spend-ledger table defined inline in `schema-migrations.ts` moves with the list.
@@ -114,11 +115,11 @@ Each PR is green on its own, leaves production behaviour identical, and keeps th
 | PR | Scope | Depends on | Notes |
 | -- | ----- | ---------- | ----- |
 | 0 | Tests only: golden-SQL capture for scripted scenarios, statement-count baseline, `EXPLAIN QUERY PLAN` snapshot, migration pin (count, order, hashes), empty contract-suite skeleton | none | No `src` change. Red if a baseline cannot be captured. |
-| 1 | Create `libs/store-sqlite`; move the 17 schema modules and `schema-migrations.ts` there, byte-identical; `brain-schema.ts` imports `BRAIN_MIGRATIONS` from store-sqlite | 0 | Migration pin must stay green. Core keeps the old files only as re-exports until PR 10 (listed in the allow-list, which shrinks). |
+| 1 | Create `libs/store-sqlite`; move the 18 schema modules (17 on main plus `edge-jobs-schema.ts`) and `schema-migrations.ts` there, byte-identical; `brain-schema.ts` imports `BRAIN_MIGRATIONS` from store-sqlite | 0 | Migration pin must stay green. Core keeps the old files only as re-exports until PR 10 (listed in the allow-list, which shrinks). |
 | 2 | Move the `SqlDatabase`/`SqlStatement`/`SqlParameter` driver types to store-sqlite; move `sqlSpendLedger` there; `memorySpendLedger` and the `SpendLedger` port stay in core | 1 | `libs/jev-client` keeps importing the `SpendLedger` port from core. |
 | 3 | Introduce `UnitOfWork` (batch of operations) and the boxes aggregate: `BoxRepository` with `boxVisibility` as a domain predicate; store-sqlite implements it; apps switch to the port | 2 | Largest surface: `visibleBoxesStatement` is referenced 21 times outside core. Transaction audit lives here. |
 | 4 | Sources and verification: `SourceRepository`, `ImportRepository`, `VerificationRepository`; `not-imported` and `source-page` | 3 | |
-| 5 | Graph: `GraphRepository` (facts, entities, edges, identity links, merges, forget); `graph-queries.ts` and `graph-writes.ts` | 4 | Uses the source reads from PR 4. |
+| 5 | Graph: `GraphRepository` (facts, entities, edges, identity links, merges, forget); `graph-queries.ts` and `graph-writes.ts`. Also the edge job port (`EdgeJobRepository`) and every edge statement module track-r adds to core (none on main yet; `edge-job.ts`, `edge-extraction.ts` and `edge-resolution.ts` are pure domain code with no SQL and stay in core) | 4 | Uses the source reads from PR 4. Any edge statement that exists when PR 5 starts moves with the graph statements. |
 | 6 | Move, restore and export: `SourceMoveRepository`, `RestoreRepository`, `ExportRepository` | 5 | `restore-statements.ts` writes across sources and graph; the unit of work carries it. |
 | 7 | Media: `MediaJobRepository`, `MediaPreparationRepository`, `MediaSplitRepository`, `MediaTextRepository`; held and attention views | 6 | Largest module (`media-job-statements.ts`, 33 factories). Split into sub-PRs if it exceeds review size. |
 | 8 | Search and vectors: `LexicalIndex`, `VectorIndex`; `search-sources`, `search-passages`, `hybrid-sources`, `source-vectors` | 7 | Rowid stays inside the adapter; the port identifies chunks by domain ids. Latency measurement required. |
