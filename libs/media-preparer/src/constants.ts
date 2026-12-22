@@ -3,6 +3,7 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 export enum MediaMime {
   Mp3 = 'audio/mpeg',
   Png = 'image/png',
+  Gif = 'image/gif',
   Jpeg = 'image/jpeg',
   Pdf = 'application/pdf',
   Heic = 'image/heic',
@@ -129,3 +130,7 @@ export const TRANSPORT_PACKETS_CHECKED = 3;
 export const SIGNATURE_READ_BYTES = TRANSPORT_PACKET_BYTES * (TRANSPORT_PACKETS_CHECKED - 1) + 1;
 export const MEDIA_TYPE_CHECK_TOOL = 'media type check';
 export const MEDIA_TYPE_CHECK_REASON_PREFIX = 'the bytes are not';
+
+export const GIF_MAX_FRAMES = 12;
+export const GIF_FRAME_COUNT_PROBE_ENTRY = 'stream=nb_read_frames';
+export const GIF_FRAMES_READ_NOTE_SUFFIX = 'frames read';

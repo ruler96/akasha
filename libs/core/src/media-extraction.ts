@@ -70,6 +70,7 @@ export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presenta
 export const CSV_MIME = 'text/csv';
 export const EMAIL_MIME = 'message/rfc822';
 const CONVERTIBLE_IMAGE_MIMES: string[] = ['image/heic', 'image/heif', 'image/tiff'];
+export const GIF_MIME = 'image/gif';
 const VIDEO_MIME_PREFIX = 'video/';
 export const ZIP_MIME = 'application/zip';
 export const GENERIC_MIME = 'application/octet-stream';
@@ -90,7 +91,7 @@ const DOCUMENT_MIMES: string[] = [
 ];
 const TEXT_MIMES: string[] = ['application/json', 'application/xml', 'image/svg+xml'];
 const TEXT_MIME_PREFIX = 'text/';
-const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', ...CONVERTIBLE_IMAGE_MIMES];
+const IMAGE_MIMES: string[] = ['image/png', 'image/jpeg', 'image/webp', GIF_MIME, ...CONVERTIBLE_IMAGE_MIMES];
 export const OGG_MIMES: string[] = ['audio/ogg', 'audio/opus'];
 const AUDIO_MIMES: string[] = ['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a', ...OGG_MIMES];
 
@@ -147,6 +148,7 @@ function isPdfOverCeilingOf({ mime, size }: { mime: string; size: number }): boo
 export function isPreparationNeeded({ mime, size }: { mime: string; size: number }): boolean {
   const kind = mediaKindOf({ mime });
   if (kind === MediaKind.Video) return true;
+  if (mime.toLowerCase() === GIF_MIME) return true;
   if (kind === MediaKind.Archive) return size <= MEDIA_ARCHIVE_MAX_BYTES;
   if (OGG_MIMES.includes(mime.toLowerCase())) return true;
   if (isTextLayerPdfOf({ mime, size })) return true;

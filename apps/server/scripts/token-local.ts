@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { AgentRole } from '@akasha/core';
+import { AgentRole, systemClock, systemRandom } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, ownerStatements } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
+import { httpFetch } from './node-adapters';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
@@ -82,7 +83,7 @@ function createLocalOwner({
     displayName: LOCAL_DISPLAY_NAME,
     credentialId: authenticator.credentialIdText,
     publicKeyHex: hexOf({ bytes: authenticator.publicKeyCose }),
-    createdAt: new Date().toISOString(),
+    createdAt: new Date(systemClock.now()).toISOString(),
   });
   execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote: false, persistTo }), {
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -90,7 +91,7 @@ function createLocalOwner({
 }
 
 async function registerClient({ origin }: { origin: string }): Promise<string> {
-  const response = await fetch(`${origin}${REGISTER_ROUTE}`, {
+  const response = await httpFetch(`${origin}${REGISTER_ROUTE}`, {
     method: 'POST',
     headers: { ...JSON_HEADERS, 'cf-connecting-ip': LOCAL_ADDRESS },
     body: JSON.stringify({
@@ -129,7 +130,7 @@ async function requestAuthorizationCode({
     resource: `${origin}${RESOURCE_ROUTE}`,
   });
   const headers = { ...JSON_HEADERS, origin, 'cf-connecting-ip': LOCAL_ADDRESS };
-  const optionsResponse = await fetch(`${origin}${AUTHORIZE_OPTIONS_ROUTE}?${parameters.toString()}`, {
+  const optionsResponse = await httpFetch(`${origin}${AUTHORIZE_OPTIONS_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
     headers,
     body: JSON.stringify({ role }),
@@ -141,7 +142,7 @@ async function requestAuthorizationCode({
     origin,
     flaws: {},
   });
-  const response = await fetch(`${origin}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
+  const response = await httpFetch(`${origin}${AUTHORIZE_ROUTE}?${parameters.toString()}`, {
     method: 'POST',
     headers,
     body: JSON.stringify({ role, response: assertion }),
@@ -161,14 +162,14 @@ async function issueToken({
   role: AgentRole;
   persistTo: string | null;
 }): Promise<IssuedToken> {
-  const ownerId = crypto.randomUUID();
+  const ownerId = systemRandom.uuid();
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
   createLocalOwner({ authenticator, ownerId, persistTo });
   const resource = `${origin}${RESOURCE_ROUTE}`;
   const clientId = await registerClient({ origin });
   const { verifier, challenge } = await generateVerifierPair();
   const code = await requestAuthorizationCode({ origin, clientId, challenge, role, authenticator });
-  const response = await fetch(`${origin}${TOKEN_ROUTE}`, {
+  const response = await httpFetch(`${origin}${TOKEN_ROUTE}`, {
     method: 'POST',
     headers: FORM_HEADERS,
     body: new URLSearchParams({

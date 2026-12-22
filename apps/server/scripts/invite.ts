@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { systemClock } from '@akasha/core';
 import { generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf, wranglerExecuteArguments } from './invite-command';
 
@@ -10,7 +11,12 @@ async function main(): Promise<void> {
   const { label, ownerId, isRemote, persistTo } = parseInviteArguments({ args: process.argv.slice(2) });
   const origin = publicOriginOf({ configuration: readFileSync(CONFIGURATION_PATH, 'utf8'), isRemote });
   const token = generateInviteToken();
-  const statement = inviteStatement({ tokenHash: await hashInviteToken({ token }), label, ownerId, createdAt: new Date() });
+  const statement = inviteStatement({
+    tokenHash: await hashInviteToken({ token }),
+    label,
+    ownerId,
+    createdAt: new Date(systemClock.now()),
+  });
   execFileSync(PACKAGE_RUNNER, wranglerExecuteArguments({ statement, isRemote, persistTo }), { stdio: ['ignore', 'ignore', 'inherit'] });
   console.log(inviteLink({ origin, token }));
 }

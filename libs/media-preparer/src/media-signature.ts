@@ -12,6 +12,7 @@ import { MediaToolFailedError } from './media-tool';
 
 export enum MediaFamily {
   Png = 'png',
+  Gif = 'gif',
   Jpeg = 'jpeg',
   Webp = 'webp',
   Heif = 'heif',
@@ -29,6 +30,8 @@ export enum MediaFamily {
 }
 
 const PNG_MAGIC = Buffer.from('89504e470d0a1a0a', 'hex');
+const GIF87_MAGIC = Buffer.from('GIF87a', 'ascii');
+const GIF89_MAGIC = Buffer.from('GIF89a', 'ascii');
 const JPEG_MAGIC = Buffer.from('ffd8ff', 'hex');
 const PDF_MAGIC = Buffer.from('%PDF-', 'ascii');
 const ZIP_MAGIC = Buffer.from('504b0304', 'hex');
@@ -56,6 +59,7 @@ const AVI_FORM = 'AVI ';
 
 const FAMILIES_BY_MIME: Partial<Record<string, MediaFamily[]>> = {
   [MediaMime.Png]: [MediaFamily.Png],
+  [MediaMime.Gif]: [MediaFamily.Gif],
   [MediaMime.Jpeg]: [MediaFamily.Jpeg],
   [MediaMime.Webp]: [MediaFamily.Webp],
   [MediaMime.Heic]: [MediaFamily.Heif],
@@ -105,6 +109,7 @@ function isTransportStream({ header }: { header: Buffer }): boolean {
 
 export function familyOf({ header }: { header: Buffer }): MediaFamily {
   if (startsWithBytes({ header, magic: PNG_MAGIC })) return MediaFamily.Png;
+  if (startsWithBytes({ header, magic: GIF87_MAGIC }) || startsWithBytes({ header, magic: GIF89_MAGIC })) return MediaFamily.Gif;
   if (startsWithBytes({ header, magic: JPEG_MAGIC })) return MediaFamily.Jpeg;
   if (startsWithBytes({ header, magic: PDF_MAGIC })) return MediaFamily.Pdf;
   if (startsWithBytes({ header, magic: OGG_MAGIC })) return MediaFamily.Ogg;
