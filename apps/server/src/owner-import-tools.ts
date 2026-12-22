@@ -11,7 +11,8 @@ import {
   proposedBySourceStatement,
   type LinkableMedia,
   registeredMediaRowsStatement,
-  unsupportedMediaReasonOf,
+  refusedMediaOf,
+  type RefusedMedia,
   Tool,
   EXTERNAL_REFERENCE_MAX_LENGTH,
   type AcceptSelection,
@@ -37,8 +38,9 @@ type ImportResult = {
   sourceId: string | null;
   reason: string | null;
   suggestedBox: string | null;
+  refusedMedia: RefusedMedia[];
 };
-type ItemVerdict = Pick<ImportResult, 'outcome' | 'sourceId' | 'reason'> & Partial<Pick<ImportResult, 'suggestedBox'>>;
+type ItemVerdict = Pick<ImportResult, 'outcome' | 'sourceId' | 'reason' | 'refusedMedia'> & Partial<Pick<ImportResult, 'suggestedBox'>>;
 
 const UNCHANGED_REASON = 'Same external reference and same content';
 const BATCH_TOO_LARGE_MESSAGE = `The items exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer items per call`;
@@ -48,8 +50,16 @@ const IMPORT_FAILED_LOG = 'Import item failed';
 
 const referenceSchema = z.object({ externalReference: z.string() });
 
-function failed({ reason, suggestedBox = null }: { reason: string; suggestedBox?: string | null }): ItemVerdict {
-  return { outcome: ImportOutcome.Error, sourceId: null, reason, suggestedBox };
+function failed({
+  reason,
+  suggestedBox = null,
+  refusedMedia = [],
+}: {
+  reason: string;
+  suggestedBox?: string | null;
+  refusedMedia?: RefusedMedia[];
+}): ItemVerdict {
+  return { outcome: ImportOutcome.Error, sourceId: null, reason, suggestedBox, refusedMedia };
 }
 
 // NB ADR 0028: an import with nothing to classify stays in the enrichment queue; only a classification that carries content completes it.
@@ -70,14 +80,16 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     const { externalReference } = item;
     const existing = await database.first<CurrentSource>(currentSourceByReferenceStatement({ boxId: box.id, externalReference }));
     const isUnchanged = existing !== null && existing.contentHash === contentHashOf({ text: item.text });
-    if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON };
+    if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
     const registered =
       item.media.length === 0 ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: item.media }));
     const registeredHashes = registered.map((row) => row.sha256);
     const missingMedia = item.media.filter((sha256) => !registeredHashes.includes(sha256));
     if (missingMedia.length > 0) return failed({ reason: `Media not uploaded: ${missingMedia.join(', ')}` });
-    const unsupportedReason = unsupportedMediaReasonOf({ media: registered });
-    if (unsupportedReason !== null) return failed({ reason: unsupportedReason });
+    const refusedMedia = refusedMediaOf({ media: registered });
+    const hasText = item.text.trim().length > 0;
+    if (!hasText && refusedMedia.length > 0) return failed({ reason: refusedMedia.map(({ reason }) => reason).join('; '), refusedMedia });
+    const supportedMedia = item.media.filter((sha256) => !refusedMedia.some((refused) => refused.sha256 === sha256));
     const outcome = await ingestSource({
       context,
       tool: Tool.ImportSources,
@@ -94,15 +106,22 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
         originalDate: item.originalDate,
         externalReference,
         supersedes: existing === null ? null : existing.id,
-        media: item.media,
+        media: supportedMedia,
       },
       shouldVerify: item.verify === true,
     });
-    if (outcome.status === IntakeStatus.Rejected) return failed({ reason: outcome.message, suggestedBox: outcome.suggestedBox });
+    if (outcome.status === IntakeStatus.Rejected)
+      return failed({ reason: outcome.message, suggestedBox: outcome.suggestedBox, refusedMedia });
     if (outcome.status === IntakeStatus.Duplicate)
-      return { outcome: ImportOutcome.Skipped, sourceId: outcome.sourceId, reason: IMPORT_DUPLICATE_REASON };
+      return { outcome: ImportOutcome.Skipped, sourceId: outcome.sourceId, reason: IMPORT_DUPLICATE_REASON, refusedMedia };
     const created = existing === null ? ImportOutcome.Created : ImportOutcome.Superseded;
-    return { outcome: created, sourceId: outcome.sourceId, reason: null };
+    const isWithExceptions = refusedMedia.length > 0;
+    return {
+      outcome: isWithExceptions ? ImportOutcome.CreatedWithExceptions : created,
+      sourceId: outcome.sourceId,
+      reason: null,
+      refusedMedia,
+    };
   }
 
   async function importRaw({ raw, index }: { raw: unknown; index: number }): Promise<ImportResult> {

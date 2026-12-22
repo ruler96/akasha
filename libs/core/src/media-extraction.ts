@@ -7,7 +7,9 @@ import {
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
-  MEDIA_UNSUPPORTED_TYPE_REASON,
+  MEDIA_FONT_MIME_PREFIX,
+  MEDIA_FONT_NO_TEXT_REASON,
+  MEDIA_NOT_SUPPORTED_YET_REASON,
   TEXT_MAX_LENGTH,
   UTC_DAY_STEP,
 } from './constants';
@@ -177,10 +179,17 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
   return MediaJobStatus.Pending;
 }
 
-export function unsupportedMediaReasonOf({ media }: { media: { mime: string; size: number }[] }): string | null {
-  const unsupported = media.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Unsupported);
-  if (unsupported.length === 0) return null;
-  return unsupported.map(({ mime }) => `not supported: ${mime}, ${MEDIA_UNSUPPORTED_TYPE_REASON}`).join('; ');
+export type RefusedMedia = { sha256: string; reason: string };
+
+function unsupportedReasonOf({ mime }: { mime: string }): string {
+  if (mime.toLowerCase().startsWith(MEDIA_FONT_MIME_PREFIX)) return `not supported: ${mime}, ${MEDIA_FONT_NO_TEXT_REASON}`;
+  return `${MEDIA_NOT_SUPPORTED_YET_REASON}: ${mime}`;
+}
+
+export function refusedMediaOf({ media }: { media: { sha256: string; mime: string; size: number }[] }): RefusedMedia[] {
+  return media
+    .filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Unsupported)
+    .map(({ sha256, mime }) => ({ sha256, reason: unsupportedReasonOf({ mime }) }));
 }
 
 export function tooLargeReasonOf({ mime, size }: { mime: string; size: number }): string | null {

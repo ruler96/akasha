@@ -9,8 +9,9 @@ import { freePortsOf } from '@akasha/free-port';
 import {
   AgentRole,
   Domain,
-  MEDIA_MISSING_TEXT_REASON,
-  MEDIA_UNSUPPORTED_TYPE_REASON,
+  ImportOutcome,
+  MEDIA_FONT_NO_TEXT_REASON,
+  MEDIA_NO_READABLE_TEXT_REASON,
   MediaJobStatus,
   MediaType,
   Sensitivity,
@@ -387,8 +388,10 @@ async function importFixture({ toolbox, fixture }: { toolbox: Toolbox; fixture: 
 }
 
 type IntakeContract = {
-  refusalReason: string | null;
-  refusalSourceId: string | null;
+  unsupportedSha256: string;
+  outcome: string;
+  sourceId: string | null;
+  refusedMedia: { sha256: string; reason: string }[];
   blankJobs: { status: string; reason: string | null }[];
 };
 
@@ -413,7 +416,7 @@ async function importOneItem({
   externalReference: string;
   text: string;
   media: string[];
-}): Promise<{ sourceId: string | null; reason: string | null }> {
+}): Promise<{ outcome: string; sourceId: string | null; reason: string | null; refusedMedia: { sha256: string; reason: string }[] }> {
   const outcome = (await toolbox.call({
     name: Tool.ImportSources,
     args: {
@@ -430,7 +433,9 @@ async function importOneItem({
         },
       ],
     },
-  })) as { results: { sourceId: string | null; reason: string | null }[] };
+  })) as {
+    results: { outcome: string; sourceId: string | null; reason: string | null; refusedMedia: { sha256: string; reason: string }[] }[];
+  };
   const [result] = outcome.results;
   if (result === undefined) throw new Error(`Import of ${externalReference} returned no result`);
   return result;
@@ -441,7 +446,7 @@ async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; ac
   const refusal = await importOneItem({
     toolbox,
     externalReference: INTAKE_UNSUPPORTED_REFERENCE,
-    text: 'Nota de teste intake sem texto',
+    text: 'Nota de teste intake com anexo',
     media: [unsupportedSha],
   });
   const blankSha = await putBytes({ bytes: INTAKE_BLANK_BYTES, mime: INTAKE_BLANK_MIME, accessToken });
@@ -459,8 +464,10 @@ async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; ac
     params: [blank.sourceId],
   });
   return {
-    refusalReason: refusal.reason,
-    refusalSourceId: refusal.sourceId,
+    unsupportedSha256: unsupportedSha,
+    outcome: refusal.outcome,
+    sourceId: refusal.sourceId,
+    refusedMedia: refusal.refusedMedia,
     blankJobs: blankJobs.map((job) => ({ status: String(job.status), reason: job.reason === null ? null : String(job.reason) })),
   };
 }
@@ -730,12 +737,17 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(reports, null, 2));
     const intake = await intakeContractOf({ toolbox, accessToken });
     console.log(JSON.stringify(intake, null, 2));
-    const expectedRefusal = `not supported: ${INTAKE_UNSUPPORTED_MIME}, ${MEDIA_UNSUPPORTED_TYPE_REASON}`;
-    if (intake.refusalReason !== expectedRefusal || intake.refusalSourceId !== null)
-      throw new Error('unsupported media was not refused explicitly');
+    const expectedRefusal = [
+      { sha256: intake.unsupportedSha256, reason: `not supported: ${INTAKE_UNSUPPORTED_MIME}, ${MEDIA_FONT_NO_TEXT_REASON}` },
+    ];
+    const isTextKeptWithRefusal =
+      intake.outcome === ImportOutcome.CreatedWithExceptions &&
+      intake.sourceId !== null &&
+      JSON.stringify(intake.refusedMedia) === JSON.stringify(expectedRefusal);
+    if (!isTextKeptWithRefusal) throw new Error('the text was not kept with its unsupported media reported');
     const [blankJob] = intake.blankJobs;
     const isBlankFailedVisibly =
-      intake.blankJobs.length === 1 && blankJob?.status === MediaJobStatus.Failed && blankJob.reason === MEDIA_MISSING_TEXT_REASON;
+      intake.blankJobs.length === 1 && blankJob?.status === MediaJobStatus.Failed && blankJob.reason === MEDIA_NO_READABLE_TEXT_REASON;
     if (!isBlankFailedVisibly) throw new Error('blank text was not failed with a visible reason');
     const textLayer = reports.find((report) => report.file === TEXT_LAYER_FIXTURE);
     const isTextLayerSplit = textLayer !== undefined && textLayer.parts >= TEXT_LAYER_MIN_PARTS && textLayer.partSearchVerified;

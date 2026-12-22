@@ -11,7 +11,9 @@ import {
   OVERSIZED_TEXT_POINTER_PREFIX,
   tooLargeReasonOf,
   AttachmentOutcome,
-  unsupportedMediaReasonOf,
+  MEDIA_NOTHING_SUPPORTED_REASON,
+  refusedMediaOf,
+  type RefusedMedia,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
@@ -66,7 +68,13 @@ import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { nowInstant } from './time';
 
-type AttachmentResult = { externalReference: string; outcome: AttachmentOutcome; sourceId: string | null; reason: string | null };
+type AttachmentResult = {
+  externalReference: string;
+  outcome: AttachmentOutcome;
+  sourceId: string | null;
+  reason: string | null;
+  refusedMedia: RefusedMedia[];
+};
 
 const attachmentSchema = z.object({
   externalReference: z.string().min(1).max(200),
@@ -80,12 +88,14 @@ function failureOf({
   externalReference,
   sourceId,
   reason,
+  refusedMedia = [],
 }: {
   externalReference: string;
   sourceId: string | null;
   reason: string;
+  refusedMedia?: RefusedMedia[];
 }): AttachmentResult {
-  return { externalReference, outcome: AttachmentOutcome.Error, sourceId, reason };
+  return { externalReference, outcome: AttachmentOutcome.Error, sourceId, reason, refusedMedia };
 }
 
 function attentionReasonOf({ item }: { item: AttentionMediaJob }): string | null {
@@ -129,7 +139,8 @@ async function linkRenditions({
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
   const at = nowInstant();
   const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
-  if (!plan.isChanged) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
+  if (!plan.isChanged)
+    return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia: [] };
   await database.transaction([
     ...plan.statements,
     ...renditions.map(({ sha256 }) => mediaRenditionStatement({ originalSha256: original.sha256, renditionSha256: sha256 })),
@@ -146,7 +157,7 @@ async function linkRenditions({
       at,
     }),
   ]);
-  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null };
+  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null, refusedMedia: [] };
 }
 
 async function attachOne({ context, attachment }: { context: RoleContext; attachment: AttachmentInput }): Promise<AttachmentResult> {
@@ -162,14 +173,26 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s }));
   if (registered.length !== sha256s.length)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOT_UPLOADED_REASON });
-  const unsupportedReason = unsupportedMediaReasonOf({ media: registered });
-  if (unsupportedReason !== null) return failureOf({ externalReference, sourceId: source.sourceId, reason: unsupportedReason });
-  if (renditionOf !== undefined) return linkRenditions({ context, source, externalReference, renditionOf, renditions: registered });
+  const refusedMedia = refusedMediaOf({ media: registered });
+  if (renditionOf !== undefined) {
+    if (refusedMedia.length > 0)
+      return failureOf({
+        externalReference,
+        sourceId: source.sourceId,
+        reason: refusedMedia.map(({ reason }) => reason).join('; '),
+        refusedMedia,
+      });
+    return linkRenditions({ context, source, externalReference, renditionOf, renditions: registered });
+  }
+  const supported = registered.filter(({ sha256 }) => !refusedMedia.some((refused) => refused.sha256 === sha256));
+  if (supported.length === 0)
+    return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOTHING_SUPPORTED_REASON, refusedMedia });
   const alreadyLinked = (await database.all<{ sha256: string }>(linkedSha256sStatement({ sourceId: source.sourceId, sha256s }))).map(
     (row) => row.sha256,
   );
-  const unlinked = registered.filter((media) => !alreadyLinked.includes(media.sha256));
-  if (unlinked.length === 0) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
+  const unlinked = supported.filter((media) => !alreadyLinked.includes(media.sha256));
+  if (unlinked.length === 0)
+    return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia };
   const at = nowInstant();
   await database.transaction([
     ...linkMediaStatements({ sourceId: source.sourceId, media: unlinked, at }),
@@ -185,7 +208,13 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
       at,
     }),
   ]);
-  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null };
+  return {
+    externalReference,
+    outcome: refusedMedia.length === 0 ? AttachmentOutcome.Attached : AttachmentOutcome.AttachedWithExceptions,
+    sourceId: source.sourceId,
+    reason: null,
+    refusedMedia,
+  };
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
@@ -206,7 +235,10 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         async (previous, attachment) => [...(await previous), await attachOne({ context, attachment })],
         Promise.resolve([]),
       );
-      if (results.some((result) => result.outcome === AttachmentOutcome.Attached)) await context.scheduleMediaExtraction();
+      const isAnythingAttached = results.some(
+        (result) => result.outcome === AttachmentOutcome.Attached || result.outcome === AttachmentOutcome.AttachedWithExceptions,
+      );
+      if (isAnythingAttached) await context.scheduleMediaExtraction();
       return simpleResult({ content: { results } });
     },
   );

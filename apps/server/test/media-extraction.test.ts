@@ -670,10 +670,10 @@ describe('attach_media', () => {
     const sha = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('pdf') });
     const args = { attachments: [{ externalReference: 'pdf-later', sha256s: [sha] }] };
     expect(toolContent(await callTool({ token, name: Tool.AttachMedia, args }))).toEqual({
-      results: [{ externalReference: 'pdf-later', outcome: 'attached', sourceId, reason: null }],
+      results: [{ externalReference: 'pdf-later', outcome: 'attached', sourceId, reason: null, refusedMedia: [] }],
     });
     expect(toolContent(await callTool({ token, name: Tool.AttachMedia, args }))).toEqual({
-      results: [{ externalReference: 'pdf-later', outcome: 'unchanged', sourceId, reason: null }],
+      results: [{ externalReference: 'pdf-later', outcome: 'unchanged', sourceId, reason: null, refusedMedia: [] }],
     });
     const jobs = await queryBrain({ owner, sql: 'SELECT COUNT(*) AS total FROM media_jobs WHERE source_id = ?', params: [sourceId] });
     expect(jobs).toEqual([{ total: 1 }]);
@@ -1444,7 +1444,7 @@ describe('intake answers for media with no text to index', () => {
     const response = await callTool({
       token,
       name: Tool.ImportSources,
-      args: { items: [importItem({ externalReference: 'import-gif-only', title: 'Gif', text: '', media: [gifSha] })] },
+      args: { items: [importItem({ externalReference: 'import-gif-only', title: 'Gif', text: ' ', media: [gifSha] })] },
     });
     const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; reason: string | null }[] }).results;
     expect(result).toMatchObject({

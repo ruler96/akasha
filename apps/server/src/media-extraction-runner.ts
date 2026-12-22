@@ -30,6 +30,7 @@ import {
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
+  MEDIA_NO_READABLE_TEXT_REASON,
   MediaKind,
   PDF_MIME,
   queueMediaPreparationStatement,
@@ -149,14 +150,14 @@ async function completeJob({
     await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: nowInstant() }));
     return;
   }
-  const hasNoText = extracted.outcome === ExtractionOutcome.NoText || extracted.text.trim().length === 0;
-  if (hasNoText) {
+  const isBlankText = extracted.outcome === ExtractionOutcome.Text && extracted.text.trim().length === 0;
+  if (extracted.outcome === ExtractionOutcome.NoText || isBlankText) {
     await finishJob({
       database,
       job,
       status: MediaJobStatus.Failed,
       attempts,
-      reason: noTextReasonOf({ kind }),
+      reason: extracted.outcome === ExtractionOutcome.NoText ? noTextReasonOf({ kind }) : MEDIA_NO_READABLE_TEXT_REASON,
       extractedCharacters: null,
     });
     return;
