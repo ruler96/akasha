@@ -7,6 +7,7 @@ import { loadGold } from './input';
 import { estimateAllModels, fetchOpenRouterModels } from './openrouter-cost';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow, runBenchmark, type BenchmarkRow } from './openrouter-benchmark';
 import { fetchAccountUsage, loadOpenRouterKey, type AccountUsage } from './openrouter';
+import { systemFetcher } from './node-adapters';
 import { HAIKU_REFERENCE_PATH, OPENROUTER_BENCHMARK_PATH, OPENROUTER_SPEND_PATH, RULES_REFERENCE_PATH } from './paths';
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
@@ -24,9 +25,9 @@ function loadCompletedRows(): BenchmarkRow[] {
 async function main(): Promise<void> {
   const { runs, capUsd, only } = readBenchmarkArguments();
   const golds = loadGold();
-  const estimates = estimateAllModels({ models: await fetchOpenRouterModels({}), golds, runs, only });
+  const estimates = estimateAllModels({ models: await fetchOpenRouterModels({ fetcher: systemFetcher() }), golds, runs, only });
   const key = loadOpenRouterKey();
-  const usageBefore = await fetchAccountUsage({ key });
+  const usageBefore = await fetchAccountUsage({ key, fetcher: systemFetcher() });
   process.stdout.write(formatAccountUsage({ label: 'before', usage: usageBefore }));
   const budget = loadBudget({ path: OPENROUTER_SPEND_PATH, capUsd, marginUsd: OPENROUTER_SAFETY_MARGIN_USD });
   const references = [
@@ -46,11 +47,11 @@ async function main(): Promise<void> {
     golds,
     key,
     budget,
-    fetcher: fetch,
+    fetcher: systemFetcher(),
   });
   save({ rows: result.rows, notExecuted: result.notExecuted });
   process.stdout.write(`${formatRanking({ rows: [...result.rows, ...references] })}\n\n${QUALITY_NOTE}\n`);
-  const usageAfter = await fetchAccountUsage({ key });
+  const usageAfter = await fetchAccountUsage({ key, fetcher: systemFetcher() });
   process.stdout.write(formatAccountUsage({ label: 'after', usage: usageAfter }));
   process.stdout.write(`Account variation: US$ ${(usageAfter.usageUsd - usageBefore.usageUsd).toFixed(COST_DECIMALS)}\n`);
   const notExecutedText = result.notExecuted.length === 0 ? 'none' : result.notExecuted.join(', ');

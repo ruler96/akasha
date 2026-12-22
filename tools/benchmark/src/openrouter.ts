@@ -29,7 +29,7 @@ const chatSchema = z.object({
 
 const keySchema = z.object({ data: z.object({ usage: z.number(), limit: z.number().nullable() }) });
 
-export async function fetchAccountUsage({ key, fetcher = fetch }: { key: string; fetcher?: typeof fetch }): Promise<AccountUsage> {
+export async function fetchAccountUsage({ key, fetcher }: { key: string; fetcher: typeof fetch }): Promise<AccountUsage> {
   const response = await fetcher(OPENROUTER_KEY_URL, { headers: { [AUTHORIZATION_HEADER]: `${BEARER_PREFIX} ${key}` } });
   const json = await response.text();
   if (!response.ok) throw new Error(`OpenRouter responded ${response.status} on /key: ${json}`);
@@ -61,14 +61,14 @@ export async function runOpenRouter({
   userMessage,
   key,
   reasoningEffort,
-  fetcher = fetch,
+  fetcher,
 }: {
   model: OpenRouterModel;
   systemInstruction: string;
   userMessage: string;
   key: string;
   reasoningEffort: ReasoningEffort | null;
-  fetcher?: typeof fetch;
+  fetcher: typeof fetch;
 }): Promise<OpenRouterResponse> {
   const startedAt = performance.now();
   const response = await fetcher(OPENROUTER_CHAT_URL, {
