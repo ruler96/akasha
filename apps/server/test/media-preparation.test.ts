@@ -12,6 +12,7 @@ import {
   MediaRenderer,
   MediaType,
   Sensitivity,
+  systemClock,
   Tool,
   type ExtractedText,
   registeredMediaRowsStatement,
@@ -941,6 +942,7 @@ describe('extraction_status preparesMedia', () => {
         awaitingOffset: number;
         pendingOffset: number;
         unsupportedOffset: number;
+        notImportedOffset: number;
       }) => Promise<{ content: { text: string }[] }>
     >();
     const server = {
@@ -952,10 +954,19 @@ describe('extraction_status preparesMedia', () => {
           awaitingOffset: number;
           pendingOffset: number;
           unsupportedOffset: number;
+          notImportedOffset: number;
         }) => Promise<{ content: { text: string }[] }>,
       ) => handlers.set(name, handler),
     } as unknown as McpServer;
-    registerOwnerMediaTools({ server, context: { database, preparesMedia } as unknown as RoleContext });
+    registerOwnerMediaTools({
+      server,
+      context: {
+        database,
+        preparesMedia,
+        clock: systemClock,
+        scope: { role: AgentRole.Owner, allowedBoxes: null },
+      } as unknown as RoleContext,
+    });
     const handler = handlers.get(Tool.ExtractionStatus);
     if (handler === undefined) throw new Error('extraction_status is not registered');
     return handler;
@@ -967,8 +978,15 @@ describe('extraction_status preparesMedia', () => {
       owner,
       work: async (database) =>
         String(
-          (await handlerOf({ preparesMedia, database })({ offset: 0, awaitingOffset: 0, pendingOffset: 0, unsupportedOffset: 0 }))
-            .content[0]?.text,
+          (
+            await handlerOf({ preparesMedia, database })({
+              offset: 0,
+              awaitingOffset: 0,
+              pendingOffset: 0,
+              unsupportedOffset: 0,
+              notImportedOffset: 0,
+            })
+          ).content[0]?.text,
         ),
     });
     expect(JSON.parse(text)).toMatchObject({ preparesMedia });

@@ -47,12 +47,12 @@ function unverifiedIds({
 
 describe('source verification', () => {
   it('is an appended migration', () => {
-    expect(SCHEMA_MIGRATIONS.at(-12)).toBe(VERIFICATION_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-11)).toBe(MEDIA_JOBS_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-10)).toBe(MEDIA_PREPARATION_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-9)).toBe(MEDIA_HELD_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-8)).toBe(SOURCE_CHUNK_SCHEMA_SQL);
-    expect(SCHEMA_MIGRATIONS.at(-7)).toBe(SOURCES_INDEX_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-13)).toBe(VERIFICATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-12)).toBe(MEDIA_JOBS_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-11)).toBe(MEDIA_PREPARATION_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-10)).toBe(MEDIA_HELD_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-9)).toBe(SOURCE_CHUNK_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS.at(-8)).toBe(SOURCES_INDEX_SCHEMA_SQL);
   });
 
   it('lists unverified sources in id order after the cursor and drops a verified one', async () => {
