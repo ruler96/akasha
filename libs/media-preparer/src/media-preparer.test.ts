@@ -66,6 +66,7 @@ const SAMPLE_HEADERS: Record<string, Buffer> = {
   [MediaMime.Heic]: Buffer.from('000000186674797068656963', 'hex'),
   [MediaMime.Tiff]: Buffer.from('49492a00', 'hex'),
   'audio/wav': Buffer.from('RIFF\0\0\0\0WAVE'),
+  'image/gif': Buffer.from('GIF89a'),
   'video/mp4': Buffer.from('00000018667479706d703432', 'hex'),
   'video/quicktime': Buffer.from('000000146674797071742020', 'hex'),
 };
@@ -331,6 +332,22 @@ describe('the shell media preparer', () => {
     expect(renditions.slice(0, 2).map(({ path }) => basename(path))).toEqual(SPEECH_FILES);
     const speech = invocations.find(({ args }) => args.includes('-vn'));
     expect(speech?.args).toEqual(expect.arrayContaining(['-ac', '1', '-ar', '16000', '-segment_time', String(SPEECH_CHUNK_SECONDS)]));
+  });
+
+  it('turns an animated gif into one jpeg keyframe per sampled frame, and cuts no speech', async () => {
+    const file = await fileOf({ name: 'loop.gif', mime: 'image/gif' });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '90' }) }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Jpeg, MediaMime.Jpeg, MediaMime.Jpeg]);
+    expect(invocations.some(({ args }) => args.includes('-vn'))).toBe(false);
+    expect(invocations.filter(({ args }) => args.includes('-frames:v')).map(({ args }) => args[args.indexOf('-ss') + 1])).toEqual([
+      '0',
+      '30',
+      '60',
+    ]);
   });
 
   it('skips the speech chunks of a screen recording without sound, and still takes its keyframes without error', async () => {
