@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
-import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
+import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { DEFAULT_PATH_DEPTH, MAX_PATH_DEPTH, MAX_RESULTS_LIMIT, NAME_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
@@ -25,7 +25,7 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
 }
 
 export function registerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, graphReadModel } = context;
+  const { database, scope, graphReadModel, boxRepository } = context;
 
   async function entityInBox({
     boxSlug,
@@ -34,7 +34,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
     boxSlug: string;
     name: string;
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
-    const box = await findVisibleBox({ context, slug: boxSlug });
+    const box = await boxRepository.visibleBoxBySlug({ scope, slug: boxSlug });
     if (box === null) return null;
     return { boxId: box.id, entity: await resolveEntity({ database, grant: scope, name, scope: { boxId: box.id } }) };
   }
