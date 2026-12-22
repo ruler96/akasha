@@ -1,7 +1,8 @@
-import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
 import { CALLBACK_DONE_PAGE, CALLBACK_PATH, HTTP_NOT_FOUND } from './auth-constants';
+import { startTimer } from './node-adapters';
 
 const HTTP_OK = 200;
 const INVALID_STATE_TEXT = 'Invalid state';
@@ -43,14 +44,14 @@ export async function startCallbackServer({
     reply({ response, status: HTTP_OK, text: CALLBACK_DONE_PAGE });
     settle.resolve(authorizationCode);
   });
-  const timer = setTimeout(() => settle.reject(new Error('Sign-in timed out')), timeoutMilliseconds);
+  const timer = startTimer({ milliseconds: timeoutMilliseconds, onElapsed: () => settle.reject(new Error('Sign-in timed out')) });
   await new Promise<void>((resolve) => server.listen(0, LOOPBACK_HOST, resolve));
   const { port } = server.address() as AddressInfo;
   return {
     redirectUri: `http://${LOOPBACK_HOST}:${port}${CALLBACK_PATH}`,
     code,
     close() {
-      clearTimeout(timer);
+      timer.cancel();
       server.close();
       server.closeAllConnections();
     },

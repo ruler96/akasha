@@ -2,7 +2,7 @@
 
 A coding agent follows these steps unattended to take a machine from nothing to a green local gate, and stops only to ask its owner for a login.
 
-1. **Get the code.** With no clone yet, run `gh repo clone dhyegocalota/akasha` and then `cd akasha` (run `gh repo fork dhyegocalota/akasha --clone --remote` instead to send a pull request). With a clone, run `git fetch origin` and `git switch -c chore/<slug> origin/main`.
+1. **Get the code.** With no clone yet, run `gh repo clone ruler96/akasha` and then `cd akasha` (run `gh repo fork ruler96/akasha --clone --remote` instead to send a pull request). With a clone, run `git fetch origin` and `git switch -c chore/<slug> origin/main`.
    Expected: the working directory holds `AGENTS.md` and `.nvmrc`, and `git status` is clean.
    If it fails: `gh` missing or not signed in is a login. Stop and ask the owner to run `gh auth login` (suggest `! gh auth login` in the session), then repeat this step.
 

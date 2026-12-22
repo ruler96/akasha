@@ -9,6 +9,7 @@ import {
   MediaJobStatus,
   Tool,
 } from '@akasha/core';
+import { pauseFor } from './node-adapters';
 
 export type FakeImportCall = { name: string; itemCount: number };
 
@@ -143,7 +144,7 @@ export function createFakeImportServer({
 
   const fetcher: Fetcher = async (input, init) => {
     answered += 1;
-    if (delayMilliseconds > 0) await new Promise((resolve) => setTimeout(resolve, delayMilliseconds));
+    if (delayMilliseconds > 0) await pauseFor({ milliseconds: delayMilliseconds });
     if (answered <= rateLimitedCalls) {
       return new Response('slow down', { status: TOO_MANY_REQUESTS, headers: retryAfter === null ? {} : { 'retry-after': retryAfter } });
     }

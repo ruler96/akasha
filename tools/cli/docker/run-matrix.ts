@@ -2,7 +2,9 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
+import { pauseFor, postJson } from '../src/node-adapters';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 
 type Faults = {
@@ -303,10 +305,10 @@ async function waitUntil({
   condition: () => boolean;
   timeoutMilliseconds?: number;
 }): Promise<boolean> {
-  const deadline = Date.now() + timeoutMilliseconds;
-  while (Date.now() < deadline) {
+  const deadline = systemClock.now() + timeoutMilliseconds;
+  while (systemClock.now() < deadline) {
     if (condition()) return true;
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, POLL_MILLISECONDS));
+    await pauseFor({ milliseconds: POLL_MILLISECONDS });
   }
   return false;
 }
@@ -482,11 +484,7 @@ async function waitForRealServer({ realServer }: { realServer: RealServer }): Pr
 async function observabilityDumpOf(): Promise<string> {
   const dumps = await Promise.all(
     OBSERVABILITY_QUERIES.map(async (sql) => {
-      const response = await fetch(`${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sql }),
-      });
+      const response = await postJson({ url: `${OBSERVABILITY_ORIGIN}${OBSERVABILITY_QUERY_PATH}`, body: { sql } });
       return `${sql}\n${await response.text()}`;
     }),
   );

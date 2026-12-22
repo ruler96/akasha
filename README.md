@@ -15,7 +15,7 @@
 <p align="center">
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/dhyegocalota/akasha?style=flat&cacheSeconds=3600)](https://github.com/dhyegocalota/akasha)
+[![GitHub stars](https://img.shields.io/github/stars/ruler96/akasha?style=flat&cacheSeconds=3600)](https://github.com/ruler96/akasha)
 [![MCP first](https://img.shields.io/badge/MCP-first-8fd3ff)](docs/connect-your-ai.md)
 [![Cloudflare Workers](https://img.shields.io/badge/runs%20on-Cloudflare%20Workers-f38020)](docs/architecture.md)
 [![invite only](https://img.shields.io/badge/sign--up-invite%20only-ff5c8a)](docs/adr/0005-invite-only-sign-up-with-passkeys-and-no-email.md)
@@ -104,7 +104,7 @@ akasha is **invite-only**. Ask the person who runs your akasha for an invite lin
 Or **run your own** on your Cloudflare account. Paste this into your coding agent and approve the logins it asks for:
 
 ```text
-Self-host akasha: follow https://raw.githubusercontent.com/dhyegocalota/akasha/main/docs/runbooks/self-host-with-an-agent.md end to end on my Cloudflare account, and stop only to ask me for logins, payments and secrets.
+Self-host akasha: follow https://raw.githubusercontent.com/ruler96/akasha/main/docs/runbooks/self-host-with-an-agent.md end to end on my Cloudflare account, and stop only to ask me for logins, payments and secrets.
 ```
 
 <details>
@@ -164,14 +164,14 @@ That is why sensitivity can only go up, and why the AI that files a memory never
 To get ready to contribute, paste this into your coding agent:
 
 ```text
-Set up akasha for development: follow https://raw.githubusercontent.com/dhyegocalota/akasha/main/docs/runbooks/set-up-for-development.md until pnpm verify is green, and stop only to ask me for logins.
+Set up akasha for development: follow https://raw.githubusercontent.com/ruler96/akasha/main/docs/runbooks/set-up-for-development.md until pnpm verify is green, and stop only to ask me for logins.
 ```
 
 <details>
 <summary>Do it by hand</summary>
 
 ```bash
-git clone https://github.com/dhyegocalota/akasha.git && cd akasha
+git clone https://github.com/ruler96/akasha.git && cd akasha
 bash .agents/hooks/doctor.sh
 pnpm install --frozen-lockfile
 pnpm verify all
