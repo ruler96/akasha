@@ -10,6 +10,10 @@ import {
   type BoxRecord,
   type Verifier,
   type MediaTextExtractor,
+  type AuditLog,
+  type RoleReadModel,
+  type HandoffRepository,
+  type HarnessReadModel,
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
@@ -17,6 +21,7 @@ import {
   type ExportRepository,
   type RestoreRepository,
   type VerificationRepository,
+  type UnitOfWork,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
@@ -249,6 +254,15 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract exportRepository(): ExportRepository;
 
   protected abstract restoreRepository(): RestoreRepository;
+  protected abstract handoffRepository(): HandoffRepository;
+
+  protected abstract harnessReadModel(): HarnessReadModel;
+
+  protected abstract auditLog(): AuditLog;
+
+  protected abstract unitOfWork(): UnitOfWork;
+
+  protected abstract roleReadModel(): RoleReadModel;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
@@ -325,6 +339,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             sourceMoveRepository: this.sourceMoveRepository(),
             exportRepository: this.exportRepository(),
             restoreRepository: this.restoreRepository(),
+            handoffRepository: this.handoffRepository(),
+            harnessReadModel: this.harnessReadModel(),
+            auditLog: this.auditLog(),
+            unitOfWork: this.unitOfWork(),
+            roleReadModel: this.roleReadModel(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

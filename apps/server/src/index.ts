@@ -2,6 +2,9 @@ import {
   paidCallRecorderOf,
   systemClock,
   withSpendCap,
+  type AuditLog,
+  type HandoffRepository,
+  type HarnessReadModel,
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
@@ -10,6 +13,8 @@ import {
   type RestoreRepository,
   type VerificationRepository,
   type Pause,
+  type RoleReadModel,
+  type UnitOfWork,
   type SpendLedger,
   type Verifier,
 } from '@akasha/core';
@@ -22,6 +27,11 @@ import {
   sqlSourceMoveRepository,
   sqlSpendLedger,
   sqlVerificationRepository,
+  sqlAuditLog,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
 } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
@@ -73,6 +83,26 @@ export class BrainStore extends CoreBrainStore {
 
   protected restoreRepository(): RestoreRepository {
     return sqlRestoreRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected handoffRepository(): HandoffRepository {
+    return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected roleReadModel(): RoleReadModel {
+    return sqlRoleReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected unitOfWork(): UnitOfWork {
+    return sqlUnitOfWork({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected auditLog(): AuditLog {
+    return sqlAuditLog({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected harnessReadModel(): HarnessReadModel {
+    return sqlHarnessReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {

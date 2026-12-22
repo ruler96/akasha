@@ -22,6 +22,11 @@ import {
   sqlRestoreRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
+  sqlAuditLog,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
 } from '@akasha/store-sqlite';
 
 const INTAKE_MODEL = 'test-model';
@@ -49,6 +54,11 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },

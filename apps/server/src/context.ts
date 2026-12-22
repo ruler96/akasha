@@ -5,6 +5,10 @@ import type {
   Embedder,
   ExportRepository,
   GrantScope,
+  AuditLog,
+  RoleReadModel,
+  HandoffRepository,
+  HarnessReadModel,
   IntakeDuplicates,
   ImportRepository,
   NotImportedRepository,
@@ -18,6 +22,7 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  UnitOfWork,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -41,6 +46,11 @@ export type RoleContext = {
   sourceMoveRepository: SourceMoveRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
+  handoffRepository: HandoffRepository;
+  harnessReadModel: HarnessReadModel;
+  auditLog: AuditLog;
+  unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
