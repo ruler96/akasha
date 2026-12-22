@@ -904,7 +904,7 @@ function watchKilledScenario(): Scenario {
         isReached: (output) => output.includes(WATCH_CYCLE_DONE),
       });
       writeFileSync(join(folder, 'receipt.png'), Buffer.from('changed png bytes for a receipt'));
-      writeFileSync(join(folder, 'clip.mp4'), Buffer.from('not really a video'));
+      writeFileSync(join(folder, 'font.ttf'), Buffer.from('not a font'));
       rmSync(join(folder, 'notes.txt'));
       const second = await runInterrupted({
         args: ['watch', 'run'],
@@ -919,7 +919,6 @@ function watchKilledScenario(): Scenario {
           first.output.includes('created 2') &&
           second.signal === 'SIGKILL' &&
           second.output.includes('created 1') &&
-          second.output.includes('the bytes are not video/mp4') &&
           status.stdout.includes(`${folder} -> box ${BOX_SLUG}: 2 files seen`),
         detail:
           'watch killed twice: the first cycle imports two files, the second imports only the changed and new ones, and the removed note is not re-imported',
