@@ -1,4 +1,4 @@
-import { ConnectionBoxMode, type ConnectionBoxSelection } from '@akasha/core';
+import { ConnectionBoxMode, type ConnectionBoxSelection, type Random } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { APPROVAL_ID_BYTES } from './constants';
@@ -21,8 +21,8 @@ function selectionOf({ row }: { row: z.infer<typeof selectionRowSchema> }): Conn
   return { mode: row.mode, boxes: boxesSchema.parse(JSON.parse(row.boxes)) };
 }
 
-function generateApprovalId(): string {
-  return isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(APPROVAL_ID_BYTES)));
+function generateApprovalId({ random }: { random: Random }): string {
+  return isoBase64URL.fromBuffer(random.bytes({ length: APPROVAL_ID_BYTES }));
 }
 
 export async function findSelection({
@@ -80,6 +80,7 @@ export async function createApproval({
   selection,
   at,
   expiresAt,
+  random,
 }: {
   directory: D1Database;
   grantId: string;
@@ -87,8 +88,9 @@ export async function createApproval({
   selection: ConnectionBoxSelection;
   at: string;
   expiresAt: string;
+  random: Random;
 }): Promise<string> {
-  const id = generateApprovalId();
+  const id = generateApprovalId({ random });
   await directory.batch([
     directory.prepare('DELETE FROM box_approvals WHERE expires_at <= ? OR consumed = ?').bind(at, CONSUMED),
     directory

@@ -35,7 +35,7 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 127;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 116;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -501,6 +501,48 @@ describe('processor import rule', () => {
   it('flags a processor import from a file that is only named like an adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+  });
+
+  it('lets an adapter be imported by its own unit test of the same basename', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text })).toEqual([]);
+  });
+
+  it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
+    const text = "import { openrouterEdgeExtractor } from '../src/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({ file: 'libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts', text }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter imported by a live test of another adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text }).length).toBe(1);
+  });
+
+  it('lets an adapter be imported by any contract test', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.contract.test.ts', text })).toEqual([]);
+  });
+
+  it('flags an adapter imported by a test of another name', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/verifier.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported by its own unit test under a different adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a source file, even one named after it', () => {
+    const text = "import { pauseOf } from './pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a file named like a contract test without the contract suffix', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text }).length).toBe(1);
   });
 });
 

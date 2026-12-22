@@ -5,6 +5,7 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
   type Clock,
+  type Random,
   systemClock,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
@@ -23,7 +24,7 @@ export type SelectionResult =
   | { outcome: SelectionOutcome.BoxNotFound }
   | { outcome: SelectionOutcome.ApprovalRequired; approvalUrl: string; boxesNeedingApproval: string[] };
 
-type ConnectionContext = { ownerId: string; grantId: string; directory: D1Database; origin: string; clock: Clock };
+type ConnectionContext = { ownerId: string; grantId: string; directory: D1Database; origin: string; clock: Clock; random: Random };
 
 function boxesOfSelection({ selection }: { selection: ConnectionBoxSelection | null }): string[] {
   if (selection === null) return [];
@@ -91,7 +92,7 @@ export class ConnectionCapability extends RpcTarget {
   }
 
   async #requestApproval({ selection }: { selection: ConnectionBoxSelection }): Promise<string> {
-    const { directory, grantId, ownerId, origin, clock } = this.#context;
+    const { directory, grantId, ownerId, origin, clock, random } = this.#context;
     const id = await createApproval({
       directory,
       grantId,
@@ -99,6 +100,7 @@ export class ConnectionCapability extends RpcTarget {
       selection,
       at: instantOf({ clock }),
       expiresAt: instantAfter({ clock, milliseconds: APPROVAL_TTL_SECONDS * MILLISECONDS_PER_SECOND }),
+      random,
     });
     return `${origin}${APPROVAL_ROUTE_PREFIX}${id}`;
   }

@@ -1,4 +1,4 @@
-import { AgentRole, allowedBoxesOf, type Clock } from '@akasha/core';
+import { AgentRole, allowedBoxesOf, type Clock, type Random } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -52,12 +52,14 @@ export async function openBrain({
   token,
   helpers,
   clock,
+  random,
 }: {
   env: Cloudflare.Env;
   props: unknown;
   token: string | null;
   helpers: OAuthHelpers;
   clock: Clock;
+  random: Random;
 }): Promise<OpenBrain | null> {
   const parsed = propsSchema.safeParse(props);
   if (!parsed.success) return null;
@@ -82,6 +84,7 @@ export async function openBrain({
     directory: directoryOf({ env }),
     origin: new URL(publicOriginOf({ env })).origin,
     clock,
+    random,
   });
   return {
     brain: brainStubOf({ env, ownerId }),

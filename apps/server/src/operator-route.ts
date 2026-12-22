@@ -23,12 +23,18 @@ const REFUSAL_STATUS: Record<OwnerDeletionRefusal, HttpStatus> = {
   [OwnerDeletionRefusal.ConfirmationMismatch]: HttpStatus.BadRequest,
 };
 
-type TimingSafeSubtleCrypto = SubtleCrypto & { timingSafeEqual(left: BufferSource, right: BufferSource): boolean };
+function sameDigest({ left, right }: { left: string; right: string }): boolean {
+  if (left.length !== right.length) return false;
+  const difference = [...left].reduce(
+    (accumulated, character, index) => accumulated | (character.charCodeAt(0) ^ right.charCodeAt(index)),
+    0,
+  );
+  return difference === 0;
+}
 
 async function tokensMatch({ presented, expected }: { presented: string; expected: string }): Promise<boolean> {
   const [presentedDigest, expectedDigest] = await Promise.all([sha256Hex({ text: presented }), sha256Hex({ text: expected })]);
-  const subtle = crypto.subtle as TimingSafeSubtleCrypto;
-  return subtle.timingSafeEqual(new TextEncoder().encode(presentedDigest), new TextEncoder().encode(expectedDigest));
+  return sameDigest({ left: presentedDigest, right: expectedDigest });
 }
 
 async function isAuthorized({ request, expected }: { request: Request; expected: string }): Promise<boolean> {

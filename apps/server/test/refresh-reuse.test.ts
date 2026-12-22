@@ -9,6 +9,7 @@ import { GrantStoreError, GrantStoreFailure, kvGrantStore, type GrantStore } fro
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
+import { testRandom } from './system-random';
 
 type Rotation = { access_token: string; refresh_token: string };
 
@@ -146,7 +147,7 @@ describe('what the guard records', () => {
 
   it('releases the claim when the provider throws, so the same token can be presented again', async () => {
     const before = await spentCount();
-    const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS });
+    const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS, random: testRandom });
     const helpers = getOAuthApi(options, env);
     const tokenRequest = (): Request =>
       new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
@@ -193,7 +194,7 @@ describe('what the guard records', () => {
     await env.DIRECTORY.prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)')
       .bind('recent-hash', 'recent-grant', 'recent-owner', withinWindow)
       .run();
-    const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS });
+    const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS, random: testRandom });
     await serveWithRefreshGuard({
       request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
         method: 'POST',
@@ -223,7 +224,7 @@ describe('a grant the guard cannot read', () => {
   it.each([GrantStoreFailure.Unavailable, GrantStoreFailure.Malformed])(
     'answers 503 on a replay when the grant store fails with %s, and revokes nothing',
     async (failure) => {
-      const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS });
+      const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS, random: testRandom });
       const helpers = getOAuthApi(options, env);
       const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });
       const chain = await rotations({ issued, count: 1 });

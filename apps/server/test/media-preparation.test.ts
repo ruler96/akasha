@@ -20,7 +20,6 @@ import {
   textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
-  systemRandom,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
@@ -58,6 +57,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
+import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
@@ -249,7 +249,7 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInDurableObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: async () => null, port }),
+    instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
 

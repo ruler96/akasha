@@ -2,7 +2,6 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   paidCallRecorderOf,
   systemClock,
-  systemRandom,
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
@@ -25,6 +24,7 @@ import { HttpStatus } from './enums';
 import { jevLanguageOf } from './jev-language';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveRequest } from './oauth-adapter';
+import { systemRandom } from './random-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { workersAiEmbedder } from './source-embedder';
@@ -63,7 +63,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   };
   return {
     clock: systemClock,
-    random: systemRandom,
+    random: systemRandom(),
     pause: systemPause,
     jevVerifier,
     jevLanguage: jevLanguageOf({ value: env.JEV_LANGUAGE }),
@@ -87,7 +87,7 @@ export { MediaPreparationDurableContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    const response = await serveRequest({ request, env, executionContext }).catch((error: unknown) => {
+    const response = await serveRequest({ request, env, executionContext, random: systemRandom() }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
       if (error instanceof RateLimiterUnavailableError)

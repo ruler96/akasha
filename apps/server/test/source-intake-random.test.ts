@@ -59,7 +59,10 @@ describe('source intake reads source ids from the injected random source', () =>
     const outcome = await withBrain({
       owner: primaryOwner(),
       work: async (database) => {
-        const context = roleContextOf({ database, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
+        const context = roleContextOf({
+          database,
+          random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
+        });
         const choice = await chooseBox({ context, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({
