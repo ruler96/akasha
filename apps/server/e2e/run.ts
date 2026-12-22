@@ -15,9 +15,11 @@ import {
   MediaJobStatus,
   MediaType,
   Sensitivity,
+  systemClock,
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
+import { httpFetch, pauseFor } from './node-adapters';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 
 const execute = promisify(execFile);
@@ -121,10 +123,6 @@ const FIXTURE_FILES = [
   SCANNED_LONG_FIXTURE,
 ];
 
-function delay({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((done) => setTimeout(done, milliseconds));
-}
-
 function flagValue({ flag }: { flag: string }): string {
   const index = process.argv.indexOf(flag);
   const value = process.argv[index + 1];
@@ -199,7 +197,7 @@ function startSampler({ sample }: { sample: () => Promise<number> }): { stop: ()
   const loop = (async () => {
     while (state.running) {
       state.peak = Math.max(state.peak, await sample().catch(() => 0));
-      await delay({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS });
+      await pauseFor({ milliseconds: SAMPLE_INTERVAL_MILLISECONDS });
     }
   })();
   return {
@@ -214,11 +212,11 @@ function startSampler({ sample }: { sample: () => Promise<number> }): { stop: ()
 async function waitForServer(): Promise<void> {
   const reachable = await Array.from({ length: SERVER_START_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
     if (await previous) return true;
-    const answered = await fetch(`${ORIGIN}/`).then(
+    const answered = await httpFetch(`${ORIGIN}/`).then(
       () => true,
       () => false,
     );
-    if (!answered) await delay({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (!answered) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
     return answered;
   }, Promise.resolve(false));
   if (!reachable) throw new Error('wrangler dev did not answer');
@@ -280,7 +278,7 @@ function toolboxOf({ accessToken, ownerId }: { accessToken: string; ownerId: str
   return {
     ownerId,
     call: async ({ name, args }) => {
-      const response = await fetch(`${ORIGIN}${RESOURCE_ROUTE}`, {
+      const response = await httpFetch(`${ORIGIN}${RESOURCE_ROUTE}`, {
         method: 'POST',
         headers: { 'content-type': JSON_TYPE, accept: `${JSON_TYPE}, text/event-stream`, authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
@@ -303,7 +301,7 @@ async function queryRows({
   sql: string;
   params: (string | number)[];
 }): Promise<Record<string, number | string>[]> {
-  const response = await fetch(`${ORIGIN}/e2e/rows`, { method: 'POST', body: JSON.stringify({ ownerId, sql, params }) });
+  const response = await httpFetch(`${ORIGIN}/e2e/rows`, { method: 'POST', body: JSON.stringify({ ownerId, sql, params }) });
   return (await response.json()) as Record<string, number | string>[];
 }
 
@@ -321,7 +319,7 @@ async function putSingle({
   accessToken: string;
 }): Promise<void> {
   const body = await readFile(join(directory, fixture.file));
-  const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}`, {
+  const response = await httpFetch(`${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}`, {
     method: 'PUT',
     headers: { ...authorized({ accessToken }), 'content-type': fixture.mime },
     body: new Uint8Array(body),
@@ -340,7 +338,7 @@ async function putMultipart({
 }): Promise<void> {
   const path = join(directory, fixture.file);
   const base = `${ORIGIN}${MEDIA_ROUTE}/${fixture.sha256}/uploads`;
-  const created = await fetch(base, { method: 'POST', headers: { ...authorized({ accessToken }), 'content-type': fixture.mime } });
+  const created = await httpFetch(base, { method: 'POST', headers: { ...authorized({ accessToken }), 'content-type': fixture.mime } });
   const { uploadId } = (await created.json()) as { uploadId: string };
   const offsets = Array.from(
     { length: Math.ceil(fixture.size / MEDIA_PREPARATION_PART_BYTES) },
@@ -349,7 +347,7 @@ async function putMultipart({
   const parts = await offsets.reduce<Promise<{ partNumber: number; etag: string }[]>>(async (previous, from, index) => {
     const finished = await previous;
     const body = await readPart({ path, from, length: Math.min(MEDIA_PREPARATION_PART_BYTES, fixture.size - from) });
-    const response = await fetch(`${base}/${encodeURIComponent(uploadId)}/${index + 1}`, {
+    const response = await httpFetch(`${base}/${encodeURIComponent(uploadId)}/${index + 1}`, {
       method: 'PUT',
       headers: authorized({ accessToken }),
       body: new Uint8Array(body),
@@ -357,7 +355,7 @@ async function putMultipart({
     if (!response.ok) throw new Error(`Part ${index + 1} failed: ${response.status}`);
     return [...finished, (await response.json()) as { partNumber: number; etag: string }];
   }, Promise.resolve([]));
-  const completed = await fetch(`${base}/${encodeURIComponent(uploadId)}/complete`, {
+  const completed = await httpFetch(`${base}/${encodeURIComponent(uploadId)}/complete`, {
     method: 'POST',
     headers: { ...authorized({ accessToken }), 'content-type': JSON_TYPE },
     body: JSON.stringify({ parts }),
@@ -403,7 +401,7 @@ type IntakeContract = {
 
 async function putBytes({ bytes, mime, accessToken }: { bytes: Buffer; mime: string; accessToken: string }): Promise<string> {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
-  const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${sha256}`, {
+  const response = await httpFetch(`${ORIGIN}${MEDIA_ROUTE}/${sha256}`, {
     method: 'PUT',
     headers: { ...authorized({ accessToken }), 'content-type': mime },
     body: new Uint8Array(bytes),
@@ -494,7 +492,7 @@ async function waitUntilSettled({ ownerId, sourceId, sha256 }: { ownerId: string
   const settled = await Array.from({ length: STATUS_POLL_ATTEMPTS }).reduce<Promise<boolean>>(async (previous) => {
     if (await previous) return true;
     const done = await isSettled({ ownerId, sourceId, sha256 });
-    if (!done) await delay({ milliseconds: STATUS_POLL_MILLISECONDS });
+    if (!done) await pauseFor({ milliseconds: STATUS_POLL_MILLISECONDS });
     return done;
   }, Promise.resolve(false));
   if (!settled) throw new Error(`Source ${sourceId} did not settle`);
@@ -576,9 +574,9 @@ async function searchFinds({ toolbox, sourceId }: { toolbox: Toolbox; sourceId: 
 }
 
 async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; toolbox: Toolbox }): Promise<FileReport> {
-  const startedAt = Date.now();
+  const startedAt = systemClock.now();
   const sourceId = await importFixture({ toolbox, fixture });
-  const importToDoneSeconds = (Date.now() - startedAt) / MILLISECONDS_PER_SECOND;
+  const importToDoneSeconds = (systemClock.now() - startedAt) / MILLISECONDS_PER_SECOND;
   return {
     file: labelOf({ fixture }),
     sourceType: fixture.sourceType,
@@ -625,10 +623,10 @@ async function processFixture({
       return containerMebibytes({ identifiers: started });
     },
   });
-  const startedAt = Date.now();
+  const startedAt = systemClock.now();
   const sourceId = await importFixture({ toolbox, fixture });
   await waitUntilSettled({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });
-  const importToDoneSeconds = (Date.now() - startedAt) / MILLISECONDS_PER_SECOND;
+  const importToDoneSeconds = (systemClock.now() - startedAt) / MILLISECONDS_PER_SECOND;
   const workerPeakMebibytes = Math.max(uploadPeak, await preparationSampler.stop());
   const containerPeakMebibytes = await containerSampler.stop();
   const outcome = await describeOutcome({ ownerId: toolbox.ownerId, sourceId, sha256: fixture.sha256 });

@@ -28,6 +28,7 @@ import {
   type MediaPreparationRow,
   type SqlDatabase,
   type SqlStatement,
+  systemClock,
 } from '@akasha/core';
 import {
   MEDIA_MISSING_OBJECT_REASON,
@@ -81,7 +82,7 @@ export function writeMediaOf({ blobs }: { blobs: MediaBlobStore }): WriteMedia {
 }
 
 function instantAfter({ milliseconds }: { milliseconds: number }): string {
-  return new Date(Date.now() + milliseconds).toISOString();
+  return new Date(systemClock.now() + milliseconds).toISOString();
 }
 
 async function saveProgress({
@@ -185,7 +186,7 @@ async function uploadParts({
   deadline: number;
 }): Promise<number> {
   const isComplete = from >= original.size;
-  if (isComplete || Date.now() >= deadline) return from;
+  if (isComplete || systemClock.now() >= deadline) return from;
   const length = Math.min(MEDIA_PREPARATION_PART_BYTES, original.size - from);
   const bytes = await environment.readRange({ sha256: original.sha256, offset: from, length });
   if (bytes === null) throw new Error(MEDIA_MISSING_OBJECT_REASON);

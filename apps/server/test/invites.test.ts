@@ -300,7 +300,7 @@ describe('the invite random source', () => {
         body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
       }),
       env,
-      random: { uuid: () => newOwnerId },
+      random: { uuid: () => newOwnerId, fraction: () => 0 },
     });
     expect(response.status).toBe(STATUS_OK);
     const row = await env.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')
