@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createBoxStatement, intakeStatements, MediaType, segmentsOf } from '@akasha/core';
 import { describeSearchStoreContract, type SearchStore, type SeedBox, type SeedSource } from '@akasha/core/test-support';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const NOW = '2026-01-01T00:00:00.000Z';
 

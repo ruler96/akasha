@@ -43,14 +43,23 @@ import {
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
 } from './constants';
+import { z } from 'zod';
 import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
 
-type WorkersAiTranscript = { text?: string };
+const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
 
-type WorkersAiVision = { choices: { finish_reason: string; message?: { content: string | null } }[] };
+const VISION_SCHEMA = z.object({
+  choices: z.array(z.object({ finish_reason: z.string(), message: z.object({ content: z.string().nullable() }).optional() })),
+});
 
-type WorkersAiMarkdown = { format: string; data?: string }[];
+const MARKDOWN_SCHEMA = z.array(z.object({ data: z.string().optional() }));
+
+function parsedAnswerOf<Schema extends z.ZodType>({ answer, schema }: { answer: unknown; schema: Schema }): z.infer<Schema> {
+  const parsed = schema.safeParse(answer);
+  if (!parsed.success) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
+  return parsed.data;
+}
 
 export function classifyAiError({ error }: { error: unknown }): Error {
   const message = error instanceof Error ? error.message : String(error);
@@ -114,7 +123,7 @@ export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: P
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     });
-    const result = (converted as WorkersAiMarkdown)[0];
+    const result = parsedAnswerOf({ answer: converted, schema: MARKDOWN_SCHEMA })[0];
     if (result === undefined || result.data === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
     if (input.mime.toLowerCase() === PDF_MIME) return textOutcome({ text: pdfBodyTextOf({ markdown: result.data }) });
     return textOutcome({ text: result.data });
@@ -126,25 +135,28 @@ export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: P
     const tooSmallReason = tooSmallReasonOf({ dimensions: imageDimensionsOf({ bytes: new Uint8Array(input.bytes) }) });
     if (tooSmallReason !== null) throw new UnsupportedMediaError(tooSmallReason);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
-    const response = (await withProviderBudget({
-      work: aiOrThrow().run(MEDIA_VISION_MODEL, {
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: MEDIA_VISION_PROMPT },
-              { type: 'image_url', image_url: { url: dataUrl } },
-            ],
-          },
-        ],
-        max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS,
-        chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
+    const response = parsedAnswerOf({
+      answer: await withProviderBudget({
+        work: aiOrThrow().run(MEDIA_VISION_MODEL, {
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: MEDIA_VISION_PROMPT },
+                { type: 'image_url', image_url: { url: dataUrl } },
+              ],
+            },
+          ],
+          max_completion_tokens: MEDIA_VISION_MAX_COMPLETION_TOKENS,
+          chat_template_kwargs: { enable_thinking: MEDIA_VISION_THINKING_ENABLED },
+        }),
+        budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+        pause,
+      }).catch((error: unknown) => {
+        throw classifyAiError({ error });
       }),
-      budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
-      pause,
-    }).catch((error: unknown) => {
-      throw classifyAiError({ error });
-    })) as WorkersAiVision;
+      schema: VISION_SCHEMA,
+    });
     const choice = response.choices[0];
     if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
     const isTruncated = choice.finish_reason === VisionFinishReason.Length;
@@ -156,13 +168,19 @@ export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: P
   }
 
   async function audioText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    const transcript = (await withProviderBudget({
-      work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
-      budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
-      pause,
-    }).catch((error: unknown) => {
-      throw classifyAiError({ error });
-    })) as WorkersAiTranscript;
+    const transcript = parsedAnswerOf({
+      answer: await withProviderBudget({
+        work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, {
+          audio: base64Of({ bytes: input.bytes }),
+          language: MEDIA_TRANSCRIPTION_LANGUAGE,
+        }),
+        budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
+        pause,
+      }).catch((error: unknown) => {
+        throw classifyAiError({ error });
+      }),
+      schema: TRANSCRIPT_SCHEMA,
+    });
     if (transcript.text === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
     return textOutcome({ text: transcript.text });
   }

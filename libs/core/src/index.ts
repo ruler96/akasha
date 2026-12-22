@@ -1,4 +1,5 @@
 export * from './boxes';
+export { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, parseBrowserLocale, parseBrowserTimeZone, type UserLocale } from './locale';
 export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
@@ -27,6 +28,7 @@ export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
 export * from './spend-ledger';
+export * from './unit-of-work';
 export * from './provider-failure';
 export * from './media-blob-port';
 export * from './media-extraction';

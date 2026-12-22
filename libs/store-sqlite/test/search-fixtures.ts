@@ -10,7 +10,7 @@ import {
   type GrantScope,
   type SqlDatabase,
 } from '@akasha/core';
-import type { NodeSqliteDatabase } from './node-sqlite-database';
+import type { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 export const NOW = '2026-12-01T00:00:00.000Z';
 

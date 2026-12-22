@@ -149,7 +149,7 @@ export function memorySearchStore(): SearchStore {
         const sourceScoreOf = (sourceId: string): number =>
           Math.max(...matched.filter(({ row }) => row.sourceId === sourceId).map(({ score }) => score));
         const orderedSourceIds = [...new Set(matched.map(({ row }) => row.sourceId))].sort(
-          (left, right) => sourceScoreOf(right) - sourceScoreOf(left) || left.localeCompare(right),
+          (left, right) => sourceScoreOf(right) - sourceScoreOf(left) || (left < right ? -1 : 1),
         );
         const orderedLines = [...matched].sort((left, right) => right.score - left.score || left.row.reference - right.row.reference);
         return orderedLines

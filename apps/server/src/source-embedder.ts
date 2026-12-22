@@ -1,7 +1,8 @@
 import { EmbedOutcomeKind, ProviderFailureKind, type Embedder, type EmbedOutcome } from '@akasha/core';
+import { z } from 'zod';
 import { MEDIA_QUOTA_EXHAUSTED_PATTERN, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from './constants';
 
-type EmbeddingResponse = { data?: number[][] };
+const EMBEDDING_RESPONSE_SCHEMA = z.object({ data: z.array(z.array(z.number())) });
 
 function failureOf({ error }: { error: unknown }): EmbedOutcome {
   const message = error instanceof Error ? error.message : String(error);
@@ -12,6 +13,11 @@ function failureOf({ error }: { error: unknown }): EmbedOutcome {
 function isSourceVector(vector: number[]): boolean {
   const hasDimension = Array.isArray(vector) && vector.length === SOURCE_EMBEDDING_DIMENSION;
   return hasDimension && vector.every(Number.isFinite) && vector.some((value) => value !== 0);
+}
+
+function vectorsOf({ response }: { response: unknown }): number[][] | undefined {
+  const parsed = EMBEDDING_RESPONSE_SCHEMA.safeParse(response);
+  return parsed.success ? parsed.data.data : undefined;
 }
 
 function outcomeOf({ vectors, textCount }: { vectors: number[][] | undefined; textCount: number }): EmbedOutcome {
@@ -27,7 +33,7 @@ export function workersAiEmbedder({ ai }: { ai: Ai }): Embedder {
     embed: async ({ texts }) =>
       ai
         .run(SOURCE_EMBEDDING_MODEL, { text: texts })
-        .then((response) => outcomeOf({ vectors: (response as EmbeddingResponse).data, textCount: texts.length }))
+        .then((response) => outcomeOf({ vectors: vectorsOf({ response }), textCount: texts.length }))
         .catch((error: unknown) => failureOf({ error })),
   };
 }

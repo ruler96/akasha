@@ -1,5 +1,6 @@
 import { AgentRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
+import { isTrustedRedirectUri } from '../src/redirect-confirmation';
 import {
   authorizationUrl,
   fetchFromNewAddress,
@@ -154,5 +155,21 @@ describe('consent for a redirect URI that is not trusted', () => {
       confirmedHost: STRANGER_HOST.toUpperCase(),
     });
     expect(response.status).toBe(200);
+  });
+});
+
+describe('trusted redirect URIs given as a value', () => {
+  const TRUSTED = 'https://claude.ai/api/mcp/auth_callback,https://claude.com/api/mcp/auth_callback';
+
+  it('trusts an exact listed address', () => {
+    expect(isTrustedRedirectUri({ trustedRedirectUris: TRUSTED, redirectUri: 'https://claude.ai/api/mcp/auth_callback' })).toBe(true);
+  });
+
+  it('does not trust an unlisted address', () => {
+    expect(isTrustedRedirectUri({ trustedRedirectUris: TRUSTED, redirectUri: 'https://claude.ai/other' })).toBe(false);
+  });
+
+  it('trusts a loopback address without a listing', () => {
+    expect(isTrustedRedirectUri({ trustedRedirectUris: '', redirectUri: 'http://localhost:9999/callback' })).toBe(true);
   });
 });
