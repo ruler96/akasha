@@ -54,4 +54,5 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0031](0031-provider-failures-are-outcomes-with-one-disposition-table.md) | Provider failures are typed outcomes with a disposition per consumer, and every provider call has a time and size bound | Accepted | 2026-12-21 |
 | [0032](0032-jev-spend-is-capped-per-owner-per-utc-day.md) | Jev spend is capped per owner per UTC day in an append-only ledger | Accepted | 2026-12-21 |
 | [0033](0033-session-handoffs-are-box-scoped-rows-in-the-owner-object.md) | Session handoffs are box-scoped rows in the owner's object, read through the same visibility as sources | Accepted | 2026-12-21 |
-| [0034](0034-no-third-party-in-the-core.md) | No third party in the core: processors are registered, reached through ports, and checked by the gate | Accepted; amends [ADR 0030](0030-dependency-rule-and-composition-root.md) | 2026-12-22 |
+| [0034](0034-the-chrome-extension-is-removed.md) | The Chrome extension is removed; the MCP route refuses every extension origin | Accepted | 2026-12-22 |
+| [0035](0035-no-third-party-in-the-core.md) | No third party in the core: processors are registered, reached through ports, and checked by the gate | Accepted; amends [ADR 0030](0030-dependency-rule-and-composition-root.md) | 2026-12-22 |

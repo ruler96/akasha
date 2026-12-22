@@ -1,4 +1,4 @@
-# 0034. No third party in the core: processors are registered, reached through ports, and checked by the gate
+# 0035. No third party in the core: processors are registered, reached through ports, and checked by the gate
 
 - Status: Accepted; amends [ADR 0030](0030-dependency-rule-and-composition-root.md)
 - Date: 2026-12-22
