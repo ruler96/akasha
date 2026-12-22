@@ -90,6 +90,9 @@ expect_exit "git add -A is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add
 expect_exit "git add . is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add .')"
 expect_exit "git add --all is blocked" 2 guard-git-add-all.sh "$(bash_call 'git add --all && git commit')"
 expect_exit "the no-verify flag is blocked" 2 guard-git-add-all.sh "$(bash_call 'git commit --no-verify -m x')"
+expect_exit "a hooks path override on commit is blocked" 2 guard-git-add-all.sh "$(bash_call 'git -c core.hooksPath=/dev/null commit -m x')"
+expect_exit "a hooks path config change is blocked" 2 guard-git-add-all.sh "$(bash_call 'git config core.hooksPath /dev/null')"
+expect_exit "writing the architecture green state by hand is blocked" 2 guard-verify-records.sh "$(bash_call 'echo abc > .git/worktrees/review/harness-architecture-green')"
 blocked_add_forms=('git add :/' 'git add -- :/' 'git add :(top)' 'git add :(top).' 'git add ./' 'git add -- .' 'git add -f .' 'git add src .' 'git add *' 'git add \".\"' 'git add .;' 'git add . && git status' 'git -C . add .' 'git add -u' 'git add --update' 'git add -Av' 'git add ..')
 for form in "${blocked_add_forms[@]}"; do
   expect_exit "claude: $form is blocked" 2 guard-git-add-all.sh "$(bash_call "$form")"
@@ -302,6 +305,122 @@ output=$(printf '%s' "$(bash_call 'git add README.md')" | guard_without_jq guard
 [[ "$status" == 2 ]] || { echo "FAIL guard-git-add-all without jq: expected exit 2, got $status"; failures=$((failures + 1)); }
 expect_match "guard-git-add-all without jq names the fix" "$output" '^Blocked: the hooks need jq\. fix: '
 rm -rf "$doctor_bin" "$doctor_home" "$guard_path"
+
+stub_directory() {
+  local directory name status
+  directory=$(mktemp -d)
+  for stub in "$@"; do
+    name=${stub%%:*}
+    status=${stub##*:}
+    printf '#!/usr/bin/env bash\nexit %s\n' "$status" > "$directory/$name"
+    chmod +x "$directory/$name"
+  done
+  echo "$directory"
+}
+
+expect_exit_with_path() {
+  local name=$1 expected=$2 path_prefix=$3 script=$4 input=$5
+  printf '%s' "$input" | PATH="$path_prefix:$PATH" "$here/$script" >/dev/null 2>&1
+  local actual=$?
+  [[ "$actual" == "$expected" ]] && return
+  echo "FAIL $name: expected exit $expected, got $actual"
+  failures=$((failures + 1))
+}
+
+red_architecture=$(stub_directory pnpm:1)
+green_architecture=$(stub_directory pnpm:0)
+red_commit=$(stub_directory pnpm:1 gitleaks:0)
+green_commit=$(stub_directory pnpm:0 gitleaks:0)
+leaking_commit=$(stub_directory pnpm:0 gitleaks:1)
+expect_exit_with_path "pre-commit: a red architecture gate blocks the commit" 1 "$red_commit" ../../.githooks/pre-commit ""
+expect_exit_with_path "pre-commit: a leaking staged file blocks the commit" 1 "$leaking_commit" ../../.githooks/pre-commit ""
+expect_exit_with_path "pre-commit: green gates let the commit through" 0 "$green_commit" ../../.githooks/pre-commit ""
+
+strict_gitleaks=$(stub_directory pnpm:0)
+printf '#!/usr/bin/env bash\n[[ "$*" == "git --staged --redact" ]]\n' > "$strict_gitleaks/gitleaks"
+chmod +x "$strict_gitleaks/gitleaks"
+expect_exit_with_path "pre-commit: gitleaks runs as git --staged --redact" 0 "$strict_gitleaks" ../../.githooks/pre-commit ""
+
+absent_gitleaks=$(mktemp -d)
+for tool in bash env dirname git; do ln -s "$(command -v "$tool")" "$absent_gitleaks/$tool"; done
+printf '#!/usr/bin/env bash\nexit 0\n' > "$absent_gitleaks/pnpm"
+chmod +x "$absent_gitleaks/pnpm"
+output=$(PATH="$absent_gitleaks" "$here/../../.githooks/pre-commit" </dev/null 2>&1); status=$?
+[[ "$status" == 1 ]] || { echo "FAIL pre-commit without gitleaks: expected exit 1, got $status"; failures=$((failures + 1)); }
+expect_match "pre-commit without gitleaks names the install" "$output" 'gitleaks is not installed'
+rm -rf "$absent_gitleaks"
+
+architecture_repo() {
+  local repository
+  repository=$(mktemp -d)
+  git -C "$repository" init -q
+  mkdir "$repository/libs" "$repository/docs"
+  echo "# readme" > "$repository/docs/readme.md"
+  git -C "$repository" add docs/readme.md
+  git -C "$repository" -c user.name=test -c user.email=test@example.com commit -q -m base
+  echo "$repository"
+}
+
+expect_exit_in_repo() {
+  local name=$1 expected=$2 repository=$3 path_prefix=$4 script=$5
+  (cd "$repository" && PATH="$path_prefix:$PATH" "$here/$script" </dev/null >/dev/null 2>&1)
+  local actual=$?
+  [[ "$actual" == "$expected" ]] && return
+  echo "FAIL $name: expected exit $expected, got $actual"
+  failures=$((failures + 1))
+}
+
+architecture_repository=$(architecture_repo)
+echo "export const first = 1;" > "$architecture_repository/libs/first.ts"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted libs file" 2 "$architecture_repository" "$red_architecture" check-architecture.sh
+expect_exit_in_repo "architecture: a green gate passes the libs file" 0 "$architecture_repository" "$green_architecture" check-architecture.sh
+expect_exit_in_repo "architecture: an unchanged libs file is not gated again" 0 "$architecture_repository" "$red_architecture" check-architecture.sh
+echo "export const first = 2;" > "$architecture_repository/libs/first.ts"
+expect_exit_in_repo "architecture: an edited libs file is gated again" 2 "$architecture_repository" "$red_architecture" check-architecture.sh
+expect_exit_in_repo "architecture: an edited libs file passes once green" 0 "$architecture_repository" "$green_architecture" check-architecture.sh
+git -C "$architecture_repository" add libs/first.ts
+git -C "$architecture_repository" -c user.name=test -c user.email=test@example.com commit -q -m libs
+echo "# changed" >> "$architecture_repository/docs/readme.md"
+expect_exit_in_repo "architecture: a docs change never runs the gate" 0 "$architecture_repository" "$red_architecture" check-architecture.sh
+rm -rf "$architecture_repository"
+
+tools_repository=$(architecture_repo)
+mkdir -p "$tools_repository/tools/cli"
+echo "export const cli = 1;" > "$tools_repository/tools/cli/main.ts"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted tools change outside architecture" 2 "$tools_repository" "$red_architecture" check-architecture.sh
+rm -rf "$tools_repository"
+
+root_repository=$(architecture_repo)
+echo "{}" > "$root_repository/package.json"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted root package.json change" 2 "$root_repository" "$red_architecture" check-architecture.sh
+rm -rf "$root_repository"
+
+unicode_repository=$(architecture_repo)
+echo "export const name = 1;" > "$unicode_repository/libs/ação.ts"
+expect_exit_in_repo "architecture: a red gate blocks an uncommitted libs file with a non-ASCII name" 2 "$unicode_repository" "$red_architecture" check-architecture.sh
+rm -rf "$unicode_repository"
+
+head_repository=$(architecture_repo)
+echo "export const head = 1;" > "$head_repository/libs/head.ts"
+expect_exit_in_repo "architecture: the head keys the green state, first run passes" 0 "$head_repository" "$green_architecture" check-architecture.sh
+echo "# more" >> "$head_repository/docs/readme.md"
+git -C "$head_repository" add docs/readme.md
+git -C "$head_repository" -c user.name=test -c user.email=test@example.com commit -q -m docs
+expect_exit_in_repo "architecture: a new head is gated again even with the same uncommitted libs file" 2 "$head_repository" "$red_architecture" check-architecture.sh
+rm -rf "$head_repository"
+
+install_repository=$(mktemp -d)
+git -C "$install_repository" init -q
+mkdir "$install_repository/scripts"
+cp "$here/../../scripts/install-git-hooks.sh" "$install_repository/scripts/"
+"$install_repository/scripts/install-git-hooks.sh"
+expect_match "install hooks: no .githooks leaves core.hooksPath unset" "$(git -C "$install_repository" config --get core.hooksPath; echo "status=$?")" '^status=1$'
+mkdir "$install_repository/.githooks"
+touch "$install_repository/.githooks/pre-commit"
+"$install_repository/scripts/install-git-hooks.sh"
+"$install_repository/scripts/install-git-hooks.sh"
+expect_match "install hooks: a checkout with .githooks points core.hooksPath at it" "$(git -C "$install_repository" config --get core.hooksPath)" '^\.githooks$'
+rm -rf "$install_repository"
 
 [[ "$failures" == 0 ]] && echo "hooks: all checks passed" && exit 0
 echo "hooks: $failures check(s) failed"

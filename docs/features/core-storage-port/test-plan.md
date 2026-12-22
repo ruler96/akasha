@@ -19,7 +19,7 @@ PR 0 records, for a fixed set of scripted scenarios, every statement the adapter
 
 ## Migration pin
 
-- PR 0 pins: the count of entries in `SCHEMA_MIGRATIONS` (19), each entry's name in order, and a SHA-256 of each entry's text.
+- PR 0 pins: the count of entries in `SCHEMA_MIGRATIONS` (20 once `edge_jobs` lands, 19 on main), each entry's name in order, and a SHA-256 of each entry's text.
 - Every PR runs the pin. It is the first test of the store-sqlite package.
 - A test applies the full list to a fresh in-memory database and to a database at each intermediate version (`applyBrainSchema` with `applied = 0..19`), and asserts the final schema equals the pre-move schema (table and index list from `sqlite_master`).
 

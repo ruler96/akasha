@@ -34,6 +34,12 @@ jobs:
               - scripts/**
               - package.json
               - pnpm-lock.yaml
+              - .agents/**
+              - .githooks/**
+              - .claude/**
+              - .codex/**
+              - AGENTS.md
+              - '*.md'
             product:
               - apps/**
               - libs/**
@@ -103,8 +109,6 @@ jobs:
       - run: pnpm audit --prod --audit-level high
 
   architecture:
-    needs: changes
-    if: needs.changes.outputs.product == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

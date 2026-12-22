@@ -72,11 +72,28 @@
             "statusMessage": "Checking code conventions"
           }
         ]
+      },
+      {
+        "matcher": "^(apply_patch|Edit|Write|Bash)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/check-architecture.sh\"",
+            "timeout": 60,
+            "statusMessage": "Running the architecture gate"
+          }
+        ]
       }
     ],
     "Stop": [
       {
         "hooks": [
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/check-architecture.sh\"",
+            "timeout": 60,
+            "statusMessage": "Running the architecture gate"
+          },
           {
             "type": "command",
             "command": "\"$(git rev-parse --show-toplevel)/.agents/hooks/remind-docs.sh\"",
