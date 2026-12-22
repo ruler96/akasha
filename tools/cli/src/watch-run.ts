@@ -106,7 +106,15 @@ export async function watchCycleLoopOf({
   }
 }
 
-function importFilesOf({ planDirectory, estimateCostUsd }: { planDirectory: string; estimateCostUsd: VerifyCostEstimator }): ImportFiles {
+function importFilesOf({
+  planDirectory,
+  estimateCostUsd,
+  clock,
+}: {
+  planDirectory: string;
+  estimateCostUsd: VerifyCostEstimator;
+  clock: () => number;
+}): ImportFiles {
   return async ({ box, files }) => {
     const identifiedFiles = files.filter(isIdentifiedFile);
     const unknownItems = unknownBinaryItemsOf({ box, files: files.filter((file) => !isIdentifiedFile(file)) });
@@ -116,30 +124,33 @@ function importFilesOf({ planDirectory, estimateCostUsd }: { planDirectory: stri
       files: identifiedFiles,
       planPath: join(planDirectory, `${box}.jsonl`),
       estimateCostUsd,
+      clock,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
 
-function recordItemsOf(): RecordItems {
-  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession()), items });
+function recordItemsOf({ clock }: { clock: () => number }): RecordItems {
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock })), items });
 }
 
 async function watchCycleCommandOf({
   storePath,
   planDirectory,
   estimateCostUsd,
+  clock,
 }: {
   storePath: string;
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
+  clock: () => number;
 }): Promise<WatchCycleOutcome> {
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd }),
-    recordItems: recordItemsOf(),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock }),
+    recordItems: recordItemsOf({ clock }),
   });
   process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
   return outcome;
@@ -150,7 +161,15 @@ function watchPathsOf(): { storePath: string; planDirectory: string } {
   return { storePath: join(directory, WATCH_STORE_FILE), planDirectory: join(directory, WATCH_PLAN_DIRECTORY) };
 }
 
-export async function watchCommand({ argv, estimateCostUsd }: { argv: string[]; estimateCostUsd: VerifyCostEstimator }): Promise<void> {
+export async function watchCommand({
+  argv,
+  estimateCostUsd,
+  clock,
+}: {
+  argv: string[];
+  estimateCostUsd: VerifyCostEstimator;
+  clock: () => number;
+}): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
@@ -181,13 +200,13 @@ export async function watchCommand({ argv, estimateCostUsd }: { argv: string[]; 
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd });
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock });
     if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
     return;
   }
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd }),
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });

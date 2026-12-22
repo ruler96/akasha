@@ -155,12 +155,15 @@ describe('runJev Retry-After', () => {
 });
 
 describe('typeSafeTransportOf', () => {
-  it('points at the url it is given', () => {
-    expect(typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }).url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+  it('points at the url and the fetcher it is given', () => {
+    const fetcher: typeof fetch = async () => new Response(null);
+    const transport = typeSafeTransportOf({ fetcher, url: TYPESAFE_SYSTEM_ONE_URL });
+    expect(transport.url).toBe(TYPESAFE_SYSTEM_ONE_URL);
+    expect(transport.fetcher).toBe(fetcher);
   });
 
   it('points at the given url, for the e2e harness stub', () => {
-    expect(typeSafeTransportOf({ url: TEST_URL }).url).toBe(TEST_URL);
+    expect(typeSafeTransportOf({ fetcher: fetch, url: TEST_URL }).url).toBe(TEST_URL);
   });
 });
 
