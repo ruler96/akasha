@@ -28,6 +28,9 @@ export const COMMAND_LINE_FLAG_PATTERN = /(--[a-z][a-z-]*)/g;
 export const COMMAND_LINE_PREFIX = 'akasha ';
 export const CLIENT_GUIDES_DIRECTORY = 'docs/clients';
 export const TOOL_NAME_IN_CODE_PATTERN = /`([a-z]+(?:_[a-z]+)+)`/g;
+export const OLD_REPOSITORY_SLUG = 'dhyegocalota/akasha';
+export const OLD_REPOSITORY_SLUG_HISTORY_MARKER = 'formerly';
+export const OLD_REPOSITORY_SLUG_DEFINITION_FILE = 'tools/docs-check/src/constants.ts';
 
 export enum GeneratedBlock {
   Processors = 'processors',
