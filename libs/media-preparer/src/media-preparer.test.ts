@@ -66,6 +66,7 @@ const SAMPLE_HEADERS: Record<string, Buffer> = {
   [MediaMime.Heic]: Buffer.from('000000186674797068656963', 'hex'),
   [MediaMime.Tiff]: Buffer.from('49492a00', 'hex'),
   'audio/wav': Buffer.from('RIFF\0\0\0\0WAVE'),
+  'audio/aac': Buffer.from('fff1508000fc', 'hex'),
   'video/mp4': Buffer.from('00000018667479706d703432', 'hex'),
   'video/quicktime': Buffer.from('000000146674797071742020', 'hex'),
 };
@@ -331,6 +332,18 @@ describe('the shell media preparer', () => {
     expect(renditions.slice(0, 2).map(({ path }) => basename(path))).toEqual(SPEECH_FILES);
     const speech = invocations.find(({ args }) => args.includes('-vn'));
     expect(speech?.args).toEqual(expect.arrayContaining(['-ac', '1', '-ar', '16000', '-segment_time', String(SPEECH_CHUNK_SECONDS)]));
+  });
+
+  it('cuts an aac recording into speech chunks and cuts no keyframes', async () => {
+    const file = await fileOf({ name: 'note.aac', mime: 'audio/aac' });
+    const invocations: Invocation[] = [];
+    const preparer = preparerOf({
+      run: scriptedRunner({ invocations, answer: videoAnswer({ audio: HAS_AUDIO, duration: '45' }) }),
+    });
+    const renditions = await preparer({ ...file, directory: await directoryOf() });
+    expect(renditions.map(({ mime }) => mime)).toEqual([MediaMime.Mp3, MediaMime.Mp3]);
+    expect(renditions.map(({ path }) => basename(path))).toEqual(SPEECH_FILES);
+    expect(invocations.some(({ args }) => args.includes('-frames:v'))).toBe(false);
   });
 
   it('skips the speech chunks of a screen recording without sound, and still takes its keyframes without error', async () => {

@@ -44,6 +44,7 @@ describe('mediaKindOf', () => {
     ['video/quicktime', MediaKind.Video],
     ['image/heic', MediaKind.Image],
     ['image/tiff', MediaKind.Image],
+    ['audio/aac', MediaKind.Audio],
     ['font/woff2', MediaKind.Unsupported],
     ['IMAGE/PNG', MediaKind.Image],
   ])('routes %s to %s', (mime, kind) => {
@@ -102,6 +103,11 @@ describe('ogg voice notes', () => {
   it('keeps an ogg or opus voice note pending for the container, which turns it into speech chunks', () => {
     expect(isPreparationNeeded({ mime: 'audio/ogg', size: 1 })).toBe(true);
     expect(isPreparationNeeded({ mime: 'audio/opus', size: 1 })).toBe(true);
+  });
+
+  it('keeps an aac recording pending for the container, which turns it into speech chunks', () => {
+    expect(isPreparationNeeded({ mime: 'audio/aac', size: 1 })).toBe(true);
+    expect(mediaJobStatusOf({ mime: 'audio/aac', size: 1 })).toBe(MediaJobStatus.Pending);
   });
 });
 
