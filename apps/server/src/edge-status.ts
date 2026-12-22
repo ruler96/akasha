@@ -36,8 +36,7 @@ export async function edgeExtractionStatusOf({
     provider: EDGE_SPEND_PROVIDER,
     day: dayOf({ milliseconds: clock.now() }),
   });
-  const countOf = (state: EdgeJobState): number =>
-    counts.filter((row) => row.state === state).reduce((total, row) => total + row.count, 0);
+  const countOf = (state: EdgeJobState): number => counts.filter((row) => row.state === state).reduce((total, row) => total + row.count, 0);
   return {
     edgeExtractor: isConfigured ? EdgeExtractorState.Configured : EdgeExtractorState.NotConfigured,
     countByState: {

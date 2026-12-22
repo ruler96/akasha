@@ -38,7 +38,12 @@ describe('edge extraction status', () => {
       owner,
       work: async (database) => {
         await seedPendingJob({ database });
-        const status = await edgeExtractionStatusOf({ database, isConfigured: false, clock: systemClock, spendLedger: memorySpendLedger() });
+        const status = await edgeExtractionStatusOf({
+          database,
+          isConfigured: false,
+          clock: systemClock,
+          spendLedger: memorySpendLedger(),
+        });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
           countByState: { [EdgeJobState.Pending]: 1, [EdgeJobState.Running]: 0, [EdgeJobState.Done]: 0, [EdgeJobState.Failed]: 0 },
