@@ -14,6 +14,7 @@ import {
   type ImportRepository,
   type NotImportedRepository,
   type SourceMoveRepository,
+  type ExportRepository,
   type VerificationRepository,
   type SpendCap,
   type SpendLedger,
@@ -243,6 +244,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract sourceMoveRepository(): SourceMoveRepository;
 
+  protected abstract exportRepository(): ExportRepository;
+
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
@@ -316,6 +319,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             importRepository: this.importRepository(),
             verificationRepository: this.verificationRepository(),
             sourceMoveRepository: this.sourceMoveRepository(),
+            exportRepository: this.exportRepository(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

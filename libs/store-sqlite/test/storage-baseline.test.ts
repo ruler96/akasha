@@ -5,7 +5,6 @@ import {
   dueMediaJobStatement,
   Domain,
   ExportRecordKind,
-  exportRowsStatement,
   roleTimelineStatement,
   Sensitivity,
   visibleBoxBySlugStatement,
@@ -15,6 +14,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { sqlSpendLedger } from '../src';
+import { exportRowsStatement } from '../src/export-repository';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const SCENARIO_AT = '2026-01-01T00:00:00.000Z';

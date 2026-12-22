@@ -3,6 +3,7 @@ import type {
   Clock,
   SourceVectorCache,
   Embedder,
+  ExportRepository,
   GrantScope,
   IntakeDuplicates,
   ImportRepository,
@@ -37,6 +38,7 @@ export type RoleContext = {
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
   sourceMoveRepository: SourceMoveRepository;
+  exportRepository: ExportRepository;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;

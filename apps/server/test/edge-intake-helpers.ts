@@ -15,6 +15,7 @@ import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
+  sqlExportRepository,
   sqlImportRepository,
   sqlIntakeDuplicates,
   sqlNotImportedRepository,
@@ -45,6 +46,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    exportRepository: sqlExportRepository({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
