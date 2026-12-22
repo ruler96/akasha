@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { RelationKind, Sensitivity } from './contract';
+import { isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
+import { RelationKind } from './contract';
+import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
+
+const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica em Curitiba.';
+
+describe('edge eligibility', () => {
+  it('accepts ordinary text in a personal box', () => {
+    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(true);
+  });
+
+  it('refuses empty or blank text', () => {
+    expect(isEligibleForEdges({ text: '   \n ', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+  });
+
+  it('refuses code', () => {
+    expect(isEligibleForEdges({ text: 'export const x = 1;\nimport { y } from "./z";', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+  });
+
+  it('refuses intimate and secret boxes', () => {
+    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Intimate, injectionSuspected: false })).toBe(false);
+    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Secret, injectionSuspected: false })).toBe(false);
+  });
+
+  it('refuses a source flagged for injection', () => {
+    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, injectionSuspected: true })).toBe(false);
+  });
+});
+
+describe('redaction before the model reads the text', () => {
+  it('replaces a CPF, a CNPJ and a phone number', () => {
+    expect(redactedTextOf({ text: 'CPF 123.456.789-09 e CNPJ 12.345.678/0001-90' })).toBe('CPF [redigido] e CNPJ [redigido]');
+    expect(redactedTextOf({ text: 'ligue para +55 41 99999-0000 amanhã' })).toBe('ligue para [redigido] amanhã');
+  });
+
+  it('replaces a run of eight or more digits and keeps a shorter number', () => {
+    expect(redactedTextOf({ text: 'conta 12345678 e lote 1234567' })).toBe('conta [redigido] e lote 1234567');
+  });
+
+  it('leaves text without personal numbers unchanged', () => {
+    expect(redactedTextOf({ text: NOTE })).toBe(NOTE);
+  });
+});
+
+describe('windows of a long text', () => {
+  it('keeps a text of exactly the window size in one window', () => {
+    expect(textWindowsOf({ text: 'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS) })).toHaveLength(1);
+  });
+
+  it('splits one character more into two windows that overlap by the overlap size', () => {
+    const text = 'a'.repeat(EDGE_WINDOW_MAX_CHARACTERS + 1);
+    const windows = textWindowsOf({ text });
+    expect(windows).toHaveLength(2);
+    expect(windows[1]).toHaveLength(EDGE_WINDOW_OVERLAP_CHARACTERS + 1);
+    expect(windows[0].slice(-EDGE_WINDOW_OVERLAP_CHARACTERS)).toBe(windows[1].slice(0, EDGE_WINDOW_OVERLAP_CHARACTERS));
+  });
+
+  it('gives no window for an empty text', () => {
+    expect(textWindowsOf({ text: '' })).toEqual([]);
+  });
+});
+
+describe('the rule filter', () => {
+  const edge = (overrides: Partial<{ from: string; to: string; evidence: string; relation: RelationKind }>) => ({
+    from: 'Helena',
+    relation: RelationKind.MemberOf,
+    label: 'member_of',
+    to: 'Brisa Tecnologia',
+    evidence: 'sócia da Brisa Tecnologia',
+    ...overrides,
+  });
+
+  it('keeps an edge whose evidence is a literal span of the window', () => {
+    expect(keptEdgesOf({ edges: [edge({})], window: NOTE })).toHaveLength(1);
+  });
+
+  it('drops an edge whose evidence is altered', () => {
+    expect(keptEdgesOf({ edges: [edge({ evidence: 'sócia da Brisa Tech' })], window: NOTE })).toEqual([]);
+  });
+
+  it('drops an edge with a placeholder on either side, with or without accents or case', () => {
+    expect(keptEdgesOf({ edges: [edge({ from: 'Ela' })], window: `Ela é sócia da Brisa Tecnologia. ${NOTE}` })).toEqual([]);
+    expect(keptEdgesOf({ edges: [edge({ to: 'Você' })], window: 'sócia da Brisa Tecnologia, você' })).toEqual([]);
+    expect(keptEdgesOf({ edges: [edge({ from: 'Sócio' })], window: NOTE })).toEqual([]);
+  });
+
+  it('drops a self-link, with names that differ only in accents or case', () => {
+    expect(keptEdgesOf({ edges: [edge({ from: 'Brisa Tecnologia', to: 'brisa tecnologia' })], window: NOTE })).toEqual([]);
+  });
+});
