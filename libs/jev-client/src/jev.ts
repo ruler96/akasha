@@ -16,7 +16,7 @@ import {
   SENSITIVITY_DANGEROUS_MINIMUM_RANK,
 } from '@akasha/core';
 import { JevQuestion, JevQuestionType } from './jev-enums';
-import { JEV_TEXTS } from './jev-texts';
+import { JEV_TEXTS } from './jev-questions.prompt';
 
 export type NoulQuestion = { type: JevQuestionType.Noul; instructions: string };
 

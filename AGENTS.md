@@ -25,7 +25,7 @@ libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifi
 libs/processors  @akasha/processors: the registry of external processors (name, hosts, adapter files, what each receives), read by the architecture and docs gates; core must not import it
 libs/client         @akasha/client: the shared HTTP and MCP client for the akasha command line and the recall evaluation: protocol calls, OAuth token refresh, rate-limit retry, request timeouts and the shared constants; uses an injected fetch and timers only in its adapter
 libs/core           @akasha/core: contract enums, policy, rules classifier, sensitivity floor, injection rules, text normalisation, graph SQL, the verifier port; no I/O
-libs/store-sqlite   @akasha/store-sqlite: the SQLite implementation of core's storage ports (spend ledger first; the rest of the SQL moves here by aggregate); only the server composes it
+libs/store-sqlite   @akasha/store-sqlite: the SQLite implementation of core's storage ports (spend ledger, intake duplicates, handoffs, the harness counts and the read audit so far; the rest of the SQL moves here by aggregate); only the server composes it
 plugins/claude-code  the Claude Code plugin: MCP connection, skills and a session-start hook, static files only
 tools/benchmark     @akasha/benchmark: the classifier benchmark, its scorer, fixtures and committed results
 tools/e2e           @akasha/e2e: the end-to-end flows against a throwaway local server with a virtual passkey, run by hand
@@ -75,7 +75,13 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 ## Tests are mandatory
 
-A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
+A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove. A red commit that the pre-commit hook refuses (the architecture suite is red by design) is never forced with `--no-verify`; its evidence is the failing test names and counts, written into the PR body's Test plan.
+
+## Prompts
+
+- Every model-facing text lives in a `*.prompt.ts` file next to its consumer: system and user prompts, instructions served to clients, and vision, extraction or classification prompts. Values inside a prompt come from constants with `${CONSTANT}` interpolation, never hard-coded.
+- A prompt file exports only text (strings, templates, objects or arrays of text, and functions that return text). It imports only constants, enums and types, and never the network.
+- The `prompt-file` rule of the `architecture` gate fails a prompt XML tag (`<role>`, `<task>`, `<rules>`, `<examples>`, `<output>`) outside a prompt file, a `system` message whose content is not from a prompt file, and a prompt file that breaks the limits above.
 
 ## Ports and adapters
 
