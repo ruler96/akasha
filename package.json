@@ -20,7 +20,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:generate": "pnpm --filter @akasha/docs-check generate",
-    "docs:check": "pnpm --filter @akasha/cli build && pnpm --filter @akasha/docs-check test"
+    "docs:check": "pnpm --filter @akasha/docs-check test"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
