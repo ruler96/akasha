@@ -16,5 +16,6 @@ describe.skipIf(API_KEY === undefined)('OpenRouter edge extractor live contract'
     expect(outcome).toMatchObject({ edges: expect.any(Array), costUsd: expect.any(Number) });
     if (!('edges' in outcome)) throw new Error('the live call failed');
     expect(outcome.costUsd).toBeLessThanOrEqual(LIVE_CALL_COST_CAP_USD);
+    expect(outcome.edges.some((edge) => LIVE_TEXT.includes(edge.evidence))).toBe(true);
   });
 });
