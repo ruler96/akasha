@@ -16,6 +16,7 @@ import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
   sqlAuditLog,
+  sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlGraphReadModel,
@@ -46,6 +47,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       dimension: 1,
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
+    boxRepository: sqlBoxRepository({ database }),
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
