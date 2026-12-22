@@ -1,3 +1,4 @@
+import { systemClock } from '@akasha/core';
 import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
@@ -223,7 +224,7 @@ describe('session attempts log and lost responses', () => {
   it('logs each refresh with its answer and keychain outcome, never the token', async () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const attempts = createFakeSessionLog();
+    const attempts = createFakeSessionLog({ clock: systemClock, pid: process.pid, command: 'login' });
     await openSession({ lock, environment: {}, origin: ORIGIN, keychain: signedInKeychain(), fetcher: server.fetcher, attempts });
     expect(attempts.entries).toEqual([
       expect.objectContaining({ answer: HTTP_OK, keychainWrite: KeychainWriteOutcome.Ok, lockState: LockState.Held }),
