@@ -3,17 +3,14 @@ import {
   EMBEDDING_PRICE_PER_MILLION_USD,
   ISO_DAY_LENGTH,
   MILLISECONDS_PER_DAY,
-  SPEND_CAP_REACHED_MESSAGE,
   TOKENS_PER_MILLION,
 } from './constants';
-import type { Embedder } from './embedder';
+import { EmbedOutcomeKind, type Embedder } from './embedder';
 import { ProviderFailureKind } from './provider-failure';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
 import type { Clock } from './clock';
 
 export type SpendProvider = string;
-
-export class SpendCapReachedError extends Error {}
 
 export type SpendLedger = {
   spentOn: ({ provider, day }: { provider: SpendProvider; day: string }) => Promise<number>;
@@ -98,7 +95,7 @@ export function withEmbeddingSpendCap({ embedder, spend }: { embedder: Embedder;
     embed: async ({ texts }) => {
       const day = dayOf({ milliseconds: spend.clock.now() });
       const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
-      if (spentUsd >= spend.capUsd) throw new SpendCapReachedError(SPEND_CAP_REACHED_MESSAGE);
+      if (spentUsd >= spend.capUsd) return { outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.BudgetExhausted };
       try {
         return await embedder.embed({ texts });
       } finally {

@@ -10,7 +10,6 @@ import {
   memorySpendLedger,
   nextUtcMidnightMilliseconds,
   paidCallRecorderOf,
-  SpendCapReachedError,
   withEmbeddingSpendCap,
   withSpendCap,
 } from '../src/spend-ledger';
@@ -144,7 +143,7 @@ describe('withEmbeddingSpendCap', () => {
     expect(await ledger.spentOn({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
   });
 
-  it('throws SpendCapReachedError without calling the embedder once the day is at the cap', async () => {
+  it('returns a BudgetExhausted failure without calling the embedder or charging the ledger once the day is at the cap', async () => {
     const ledger = memorySpendLedger();
     await ledger.record({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY, costUsd: CAP_USD });
     const embed = async (): Promise<EmbedOutcome> => ANSWER;
@@ -153,8 +152,9 @@ describe('withEmbeddingSpendCap', () => {
       withEmbeddingSpendCap({ embedder, spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).embed({
         texts: TEXTS,
       }),
-    ).rejects.toBeInstanceOf(SpendCapReachedError);
+    ).resolves.toEqual({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.BudgetExhausted });
     expect(embedder.embed).not.toHaveBeenCalled();
+    expect(await ledger.spentOn({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY })).toBe(CAP_USD);
   });
 });
 

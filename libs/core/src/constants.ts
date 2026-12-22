@@ -12,7 +12,6 @@ export const VERIFIER_CHARACTER_LIMIT = 90_000;
 export const VERIFIER_MAX_PAID_CALLS = 3;
 export const MILLISECONDS_PER_SECOND = 1_000;
 export const ISO_DAY_LENGTH = 10;
-export const SPEND_CAP_REACHED_MESSAGE = 'The daily spend cap is reached';
 export const EMBEDDING_SPEND_CAP_REASON = 'daily embedding spend cap reached';
 export const MILLISECONDS_PER_DAY = 86_400_000;
 export const MILLISECONDS_PER_HOUR = 3_600_000;

@@ -68,7 +68,7 @@ const EMBEDDING_DISPOSITION_BY_KIND: Record<ProviderFailureKind, FailureDisposit
   [ProviderFailureKind.Malformed]: FailureDisposition.Degrade,
   [ProviderFailureKind.Truncated]: FailureDisposition.Degrade,
   [ProviderFailureKind.QuotaExhausted]: FailureDisposition.Degrade,
-  [ProviderFailureKind.BudgetExhausted]: FailureDisposition.Degrade,
+  [ProviderFailureKind.BudgetExhausted]: FailureDisposition.Defer,
 };
 
 const DISPOSITION_BY_CONSUMER: Record<ProviderConsumer, Record<ProviderFailureKind, FailureDisposition>> = {

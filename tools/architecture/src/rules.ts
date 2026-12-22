@@ -21,6 +21,7 @@ export enum Rule {
   Dependency = 'dependency',
   VendorName = 'vendor-name',
   RootContent = 'root-content',
+  TestSupport = 'test-support',
 }
 
 enum UrlProtocol {
@@ -542,6 +543,15 @@ function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Stat
   return ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement);
 }
 
+const TEST_SUPPORT_SPECIFIER = '@akasha/core/test-support';
+
+export function testSupportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file)) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => specifier === TEST_SUPPORT_SPECIFIER)
+    .map((detail) => ({ file, rule: Rule.TestSupport, detail }));
+}
+
 export function rootContentViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (!COMPOSITION_ROOTS.includes(file)) return [];
   const sourceFile = sourceOf({ file, text });
@@ -566,6 +576,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...adapterFileViolationsOf({ file, text }),
       ...vendorNameViolationsOf({ file, text }),
       ...rootContentViolationsOf({ file, text }),
+      ...testSupportViolationsOf({ file, text }),
       ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ];

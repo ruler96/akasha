@@ -19,12 +19,27 @@ import {
 import { withProviderBudget } from './deadline';
 import { EmbedOutcomeKind, type Embedder } from './embedder';
 import type { Pause } from './pause';
+import { FailureDisposition, dispositionOf, ProviderConsumer, ProviderFailureKind } from './provider-failure';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
-import { nextUtcMidnightMilliseconds, SpendCapReachedError } from './spend-ledger';
+import { nextUtcMidnightMilliseconds } from './spend-ledger';
 
-export class EmbeddingFailedError extends Error {}
+export class EmbeddingFailedError extends Error {
+  readonly kind: ProviderFailureKind;
+
+  constructor({ kind }: { kind: ProviderFailureKind }) {
+    super(EMBEDDING_FAILED_MESSAGE);
+    this.kind = kind;
+  }
+}
+
+function isDeferredEmbeddingFailure({ error }: { error: unknown }): boolean {
+  return (
+    error instanceof EmbeddingFailedError &&
+    dispositionOf({ consumer: ProviderConsumer.Embedding, kind: error.kind }) === FailureDisposition.Defer
+  );
+}
 
 type UnembeddedSource = { sourceId: string; title: string };
 
@@ -92,9 +107,9 @@ async function queryVectorOf({
     return known;
   }
   const answer = await embedder.embed({ texts: [query] });
-  if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
+  if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError({ kind: answer.kind });
   const [vector] = answer.vectors;
-  if (vector === undefined) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
+  if (vector === undefined) throw new EmbeddingFailedError({ kind: ProviderFailureKind.Malformed });
   cache.queryVectors.set(key, vector);
   const [oldestKey] = cache.queryVectors.keys();
   if (cache.queryVectors.size > cache.queryCapacity && oldestKey !== undefined) cache.queryVectors.delete(oldestKey);
@@ -373,7 +388,7 @@ function groupsOf<Item>({ items, size }: { items: Item[]; size: number }): Item[
 
 function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): number[] {
   const vector = vectors[index];
-  if (vector === undefined) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
+  if (vector === undefined) throw new EmbeddingFailedError({ kind: ProviderFailureKind.Malformed });
   return vector;
 }
 
@@ -411,7 +426,7 @@ export async function backfillSourceVectorsUnlessCapped({
     const embeddedCount = await backfillSourceVectors({ database, embedder, pause, clock });
     return { status: BackfillStatus.Embedded, embeddedCount };
   } catch (error) {
-    if (!(error instanceof SpendCapReachedError)) throw error;
+    if (!isDeferredEmbeddingFailure({ error })) throw error;
     return { status: BackfillStatus.Deferred, resumeAtMilliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) };
   }
 }
@@ -439,7 +454,7 @@ async function embedBatch({
     budgetMilliseconds: EMBEDDING_BATCH_BUDGET_MILLISECONDS,
     pause,
   });
-  if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError(EMBEDDING_FAILED_MESSAGE);
+  if (answer.outcome === EmbedOutcomeKind.Failed) throw new EmbeddingFailedError({ kind: answer.kind });
   return batch.map((chunk, index) => ({ chunk, vector: vectorAt({ vectors: answer.vectors, index }) }));
 }
 
@@ -498,7 +513,7 @@ async function embedSourceOrRecordFailure({
 }): Promise<void> {
   const embeddedChunks = await embedSourceChunks({ chunks: await chunksOf({ database, source }), embedder, pause }).catch(
     (error: unknown) => {
-      if (error instanceof SpendCapReachedError) throw error;
+      if (isDeferredEmbeddingFailure({ error })) throw error;
       return recordFailureOf({ database, sourceId: source.sourceId, error, clock });
     },
   );

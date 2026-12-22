@@ -1,0 +1,1 @@
+export { describePauseContract } from './pause';

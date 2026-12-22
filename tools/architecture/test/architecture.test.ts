@@ -11,6 +11,7 @@ import {
   networkViolationsOf,
   adapterFileViolationsOf,
   rootContentViolationsOf,
+  testSupportViolationsOf,
   processorImportViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
@@ -466,6 +467,21 @@ describe('adapter files', () => {
   it('allows an adapter file that exports only factory functions and types', () => {
     const text = 'export type PlantedOptions = { url: string };\nexport function plantedOf({ url }: PlantedOptions) { return url; }';
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
+  });
+});
+
+describe('test support rule', () => {
+  it('flags a production file importing the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.TestSupport, detail: '@akasha/core/test-support' },
+    ]);
+  });
+
+  it('allows a test file to import the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/test/pause.contract.test.ts', text })).toEqual([]);
+    expect(testSupportViolationsOf({ file: 'tools/cli/test/fixture.ts', text })).toEqual([]);
   });
 });
 
