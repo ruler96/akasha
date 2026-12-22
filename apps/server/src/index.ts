@@ -1,4 +1,5 @@
-import { paidCallRecorderOf, systemClock, withSpendCap, type Pause, type Verifier } from '@akasha/core';
+import { paidCallRecorderOf, systemClock, withSpendCap, type Pause, type SpendLedger, type Verifier } from '@akasha/core';
+import { sqlSpendLedger } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -8,6 +9,7 @@ import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@aka
 import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './configuration';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore as CoreBrainStore } from './brain-store';
+import { createDurableDatabase } from './durable-sql-database';
 import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
@@ -18,6 +20,10 @@ import { textResponse, withHardenedHeaders } from './responses';
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
 export class BrainStore extends CoreBrainStore {
+  protected ownerSpendLedger(): SpendLedger {
+    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   protected preparationPort(): MediaPreparationPort | null {
     const namespace = this.env.MEDIA_PREPARER;
     if (namespace === undefined) return null;
