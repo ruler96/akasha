@@ -41,7 +41,7 @@ export type NewHandoff = {
   createdAt: string;
 };
 
-export type HandoffSummary = { open: number; newest: string | null };
+export type HandoffSummary = { open: number };
 
 const HANDOFF_COLUMNS = `h.id AS id, h.title AS title, h.goal AS goal, h.current_state AS currentState, h.decisions AS decisions,
   h.next_steps AS nextSteps, h.open_questions AS openQuestions, h.source_ids AS sourceIds, h.model AS model, h.target_hint AS targetHint,
@@ -73,31 +73,54 @@ export function insertHandoffStatement(handoff: NewHandoff): SqlStatement {
   };
 }
 
-export function visibleHandoffsStatement({ scope, beforeId, limit }: { scope: GrantScope; beforeId: number; limit: number }): SqlStatement {
+export function visibleHandoffsStatement({
+  scope,
+  beforeId,
+  limit,
+  since,
+}: {
+  scope: GrantScope;
+  beforeId: number;
+  limit: number;
+  since: string;
+}): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
   return {
     sql: `SELECT ${HANDOFF_COLUMNS}, (SELECT COUNT(*) FROM handoff_pickups p WHERE p.handoff_id = h.id) AS pickupCount ${HANDOFF_FROM}
-      WHERE h.closed_at IS NULL AND h.id < ? AND ${visibility.sql}
+      WHERE h.closed_at IS NULL AND h.created_at > ? AND h.id < ? AND ${visibility.sql}
       ORDER BY h.id DESC LIMIT ?`,
-    params: [beforeId, ...visibility.params, limit],
+    params: [since, beforeId, ...visibility.params, limit],
   };
 }
 
-export function visibleHandoffStatement({ scope, handoffId }: { scope: GrantScope; handoffId: number }): SqlStatement {
+export function visibleHandoffStatement({
+  scope,
+  handoffId,
+  since,
+}: {
+  scope: GrantScope;
+  handoffId: number;
+  since: string;
+}): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
   return {
-    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM} WHERE h.id = ? AND h.closed_at IS NULL AND ${visibility.sql}`,
-    params: [handoffId, ...visibility.params],
+    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM} WHERE h.id = ? AND h.closed_at IS NULL AND h.created_at > ? AND ${visibility.sql}`,
+    params: [handoffId, since, ...visibility.params],
   };
 }
 
-export function handoffSummaryStatement({ scope }: { scope: GrantScope }): SqlStatement {
+export function handoffSummaryStatement({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
   const visibility = scopeCondition({ scope, prefix: 'h.' });
-  const openFilter = `h.closed_at IS NULL AND ${visibility.sql}`;
   return {
-    sql: `SELECT (SELECT COUNT(*) FROM handoffs h WHERE ${openFilter}) AS open,
-        (SELECT h.title FROM handoffs h WHERE ${openFilter} ORDER BY h.id DESC LIMIT 1) AS newest`,
-    params: [...visibility.params, ...visibility.params],
+    sql: `SELECT COUNT(*) AS open FROM handoffs h WHERE h.closed_at IS NULL AND h.created_at > ? AND ${visibility.sql}`,
+    params: [since, ...visibility.params],
+  };
+}
+
+export function supersedeHandoffsStatement({ boxId, title, at }: { boxId: number; title: string; at: string }): SqlStatement {
+  return {
+    sql: 'UPDATE handoffs SET closed_at = ? WHERE box_id = ? AND title = ? AND closed_at IS NULL',
+    params: [at, boxId, title],
   };
 }
 

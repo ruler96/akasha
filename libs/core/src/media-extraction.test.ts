@@ -29,6 +29,8 @@ describe('mediaKindOf', () => {
     ['text/html', MediaKind.Document],
     ['text/csv', MediaKind.Document],
     ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', MediaKind.Document],
+    ['application/vnd.openxmlformats-officedocument.presentationml.presentation', MediaKind.Document],
+    ['application/vnd.ms-powerpoint', MediaKind.Unsupported],
     ['application/zip', MediaKind.Archive],
     ['audio/ogg', MediaKind.Audio],
     ['audio/opus', MediaKind.Audio],

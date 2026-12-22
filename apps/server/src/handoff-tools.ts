@@ -10,6 +10,7 @@ import {
   insertHandoffStatement,
   recordPickupStatements,
   Sensitivity,
+  supersedeHandoffsStatement,
   Tool,
   visibleHandoffStatement,
   visibleHandoffsStatement,
@@ -39,9 +40,17 @@ import {
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { chooseBox } from './source-intake';
-import { handoffFitMessage, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf, type HandoffListRecord } from './handoffs';
+import {
+  handoffFitMessage,
+  handoffLiveSinceOf,
+  handoffSummaryOf,
+  handoffTextOf,
+  handoffViewOf,
+  readableSourcesOf,
+  type HandoffListRecord,
+} from './handoffs';
 import { identifierSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
@@ -49,7 +58,7 @@ const handoffIdSchema = z.number().int().positive();
 const textItemsSchema = z.array(z.string().min(1).max(HANDOFF_ITEM_MAX_LENGTH)).max(HANDOFF_ITEMS_MAX_COUNT);
 
 export function registerHandoffTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, clock } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -100,6 +109,8 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
         return errorResult({ message: handoffFitMessage({ sensitivity: assessment.sensitivity, boxSlug: box.slug }) });
       }
       const readableSources = await readableSourcesOf({ database, scope, sourceIds });
+      const createdAt = instantOf({ clock });
+      await database.run(supersedeHandoffsStatement({ boxId: box.id, title, at: createdAt }));
       const inserted = await database.first<{ id: number }>(
         insertHandoffStatement({
           title,
@@ -115,7 +126,7 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
           sensitivity: assessment.sensitivity,
           boxId: box.id,
           injectionSuspected: assessment.injectionSuspected ? DATABASE_TRUE : DATABASE_FALSE,
-          createdAt: nowInstant(),
+          createdAt,
         }),
       );
       if (inserted === null) throw new Error(HANDOFF_INSERT_MISSING_MESSAGE);
@@ -129,7 +140,7 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
           domain,
           sensitivity: assessment.sensitivity,
           boxId: box.id,
-          at: nowInstant(),
+          at: instantOf({ clock }),
         }),
       );
       return simpleResult({
@@ -148,7 +159,12 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
     },
     async ({ limit, beforeId }) => {
       const records = await database.all<HandoffListRecord>(
-        visibleHandoffsStatement({ scope, beforeId: beforeId === undefined ? HANDOFF_NO_CURSOR : beforeId, limit }),
+        visibleHandoffsStatement({
+          scope,
+          beforeId: beforeId === undefined ? HANDOFF_NO_CURSOR : beforeId,
+          limit,
+          since: handoffLiveSinceOf({ clock }),
+        }),
       );
       await recordRead({ context, tool: Tool.Handoffs, count: records.length });
       const handoffs = records.map((record) => handoffSummaryOf({ record }));
@@ -167,10 +183,12 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId, model }) => {
-      const record = await database.first<HandoffRecord>(visibleHandoffStatement({ scope, handoffId }));
+      const record = await database.first<HandoffRecord>(
+        visibleHandoffStatement({ scope, handoffId, since: handoffLiveSinceOf({ clock }) }),
+      );
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
       const sources = await readableSourcesOf({ database, scope, sourceIds: JSON.parse(record.sourceIds) as string[] });
-      const at = nowInstant();
+      const at = instantOf({ clock });
       await database.transaction([
         ...recordPickupStatements({ handoffId, model, at, keep: HANDOFF_PICKUP_HISTORY_LIMIT }),
         auditStatement({
@@ -206,9 +224,11 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ handoffId }) => {
-      const record = await database.first<HandoffRecord>(visibleHandoffStatement({ scope, handoffId }));
+      const record = await database.first<HandoffRecord>(
+        visibleHandoffStatement({ scope, handoffId, since: handoffLiveSinceOf({ clock }) }),
+      );
       if (record === null) return errorResult({ message: HANDOFF_NOT_FOUND_MESSAGE });
-      const at = nowInstant();
+      const at = instantOf({ clock });
       await database.transaction([
         closeHandoffStatement({ scope, handoffId, at }),
         auditStatement({

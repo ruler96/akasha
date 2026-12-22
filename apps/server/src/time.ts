@@ -1,7 +1,7 @@
 import { ISO_DATE_LENGTH, systemClock, type Clock } from '@akasha/core';
 
 export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
+  return new Date(systemClock.now()).toISOString().slice(0, ISO_DATE_LENGTH);
 }
 
 export function instantOf({ clock }: { clock: Clock }): string {
@@ -9,7 +9,7 @@ export function instantOf({ clock }: { clock: Clock }): string {
 }
 
 export function nowInstant(): string {
-  return new Date().toISOString();
+  return new Date(systemClock.now()).toISOString();
 }
 
 export function instantAfter({ clock = systemClock, milliseconds }: { clock?: Clock; milliseconds: number }): string {
