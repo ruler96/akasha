@@ -84,6 +84,7 @@ type FakeContainer = {
   uploads: { offset: number; length: number }[];
   starts: { mime: string; size: number; extractText: boolean; fromPage: number }[];
   downloads: string[];
+  maxConcurrentDownloads: number;
   cleanups: number;
   instances: PreparationInstance[];
   restart: () => void;
@@ -123,11 +124,12 @@ function failedStatus({ reason }: { reason: string }): PreparationStatus {
 }
 
 function fakeContainer({ renditions, script }: { renditions: Rendition[]; script: PreparationStatus[] }): FakeContainer {
-  const state = { received: 0, isStarted: false };
+  const state = { received: 0, isStarted: false, inFlightDownloads: 0 };
   const container: FakeContainer = {
     uploads: [],
     starts: [],
     downloads: [],
+    maxConcurrentDownloads: 0,
     cleanups: 0,
     instances: [],
     script,
@@ -163,6 +165,10 @@ function fakeContainer({ renditions, script }: { renditions: Rendition[]; script
       async download({ instance, name }) {
         container.instances.push(instance);
         container.downloads.push(name);
+        state.inFlightDownloads += 1;
+        container.maxConcurrentDownloads = Math.max(container.maxConcurrentDownloads, state.inFlightDownloads);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        state.inFlightDownloads -= 1;
         const rendition = renditions.find((candidate) => candidate.name === name);
         if (rendition === undefined) throw new Error('unknown rendition');
         return rendition.bytes.slice().buffer;
@@ -780,6 +786,19 @@ describe('server media preparation', () => {
     expect(toolError(await callTool({ token, name: Tool.Forget, args: { sourceId } }))).toBeNull();
     const remaining = await queryBrain({ owner, sql: 'SELECT id FROM sources WHERE id IN (?, ?, ?)', params: [sourceId, ...childIds] });
     expect(remaining).toEqual([]);
+  });
+
+  it('downloads the renditions of a finished preparation one at a time, so they never sit in memory together', async () => {
+    const { owner, token } = await setupOwner();
+    const scan = await storeMedia({ owner, mime: 'application/pdf', bytes: new TextEncoder().encode('scanned pdf') });
+    await importLinked({ owner, token, externalReference: 'scan-sequential', media: [scan] });
+    const pages = [PAGE_ONE, PAGE_TWO, PAGE_THREE];
+    const container = fakeContainer({ renditions: pages, script: [doneStatus({ renditions: pages })] });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    await makeDueNow({ owner });
+    await runSlice({ owner, port: container.port, extractor: pageTextExtractor() });
+    expect(container.downloads).toHaveLength(pages.length);
+    expect(container.maxConcurrentDownloads).toBe(1);
   });
 
   it('extracts every page of a three-page scanned PDF into its source, each page once', async () => {
