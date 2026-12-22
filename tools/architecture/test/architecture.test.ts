@@ -11,6 +11,7 @@ import {
   networkViolationsOf,
   adapterFileViolationsOf,
   rootContentViolationsOf,
+  contractSuiteViolationsOf,
   testSupportViolationsOf,
   processorImportViolationsOf,
   Rule,
@@ -467,6 +468,25 @@ describe('adapter files', () => {
   it('allows an adapter file that exports only factory functions and types', () => {
     const text = 'export type PlantedOptions = { url: string };\nexport function plantedOf({ url }: PlantedOptions) { return url; }';
     expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
+  });
+});
+
+describe('contract suite rule', () => {
+  it('flags a port fake that has no contract suite beside it', () => {
+    expect(contractSuiteViolationsOf({ files: ['tools/cli/src/fake-keychain.ts'] })).toEqual([
+      { file: 'tools/cli/src/fake-keychain.ts', rule: Rule.ContractSuite, detail: 'tools/cli/src/keychain.contract.test.ts' },
+    ]);
+  });
+
+  it('passes when every port fake has its contract suite', () => {
+    const files = [
+      'tools/cli/src/fake-keychain.ts',
+      'tools/cli/src/keychain.contract.test.ts',
+      'tools/cli/src/fake-session-log.ts',
+      'tools/cli/src/session-log.contract.test.ts',
+      'tools/cli/src/fake-server.ts',
+    ];
+    expect(contractSuiteViolationsOf({ files })).toEqual([]);
   });
 });
 

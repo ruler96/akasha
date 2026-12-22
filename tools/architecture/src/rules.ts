@@ -22,6 +22,7 @@ export enum Rule {
   VendorName = 'vendor-name',
   RootContent = 'root-content',
   TestSupport = 'test-support',
+  ContractSuite = 'contract-suite',
 }
 
 enum UrlProtocol {
@@ -481,12 +482,18 @@ function wranglerConfigsOf({ root }: { root: string }): string[] {
     .map((name) => `apps/${name}`);
 }
 
-function sourceFilesOf({ root }: { root: string }): string[] {
+function sourceFilesOf({ root, includeTests = false }: { root: string; includeTests?: boolean }): string[] {
   return SOURCE_ROOTS.flatMap((sourceRoot) => {
     const directory = join(root, sourceRoot);
     if (!existsSync(directory)) return [];
     return readdirSync(directory, { recursive: true, encoding: 'utf8' })
-      .filter((name) => SOURCE_PATTERN.test(name) && !TEST_PATTERN.test(name) && !name.includes('node_modules') && !name.includes('/dist/'))
+      .filter(
+        (name) =>
+          SOURCE_PATTERN.test(name) &&
+          (includeTests || !TEST_PATTERN.test(name)) &&
+          !name.includes('node_modules') &&
+          !name.includes('/dist/'),
+      )
       .filter((name) => statSync(join(directory, name)).isFile())
       .map((name) => `${sourceRoot}/${name}`);
   });
@@ -544,6 +551,20 @@ function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Stat
 }
 
 const TEST_SUPPORT_SPECIFIER = '@akasha/core/test-support';
+const PORT_FAKE_NAMES = ['keychain', 'session-log'];
+const FAKE_SOURCE_PATTERN = /^(.*\/src\/)fake-(.+)\.ts$/;
+
+export function contractSuiteViolationsOf({ files }: { files: string[] }): Violation[] {
+  const existing = new Set(files);
+  return files.flatMap((file) => {
+    const name = file.replace(FAKE_SOURCE_PATTERN, '$2');
+    if (name === file) return [];
+    if (!PORT_FAKE_NAMES.includes(name)) return [];
+    const suite = `${file.replace(FAKE_SOURCE_PATTERN, '$1')}${name}.contract.test.ts`;
+    if (existing.has(suite)) return [];
+    return [{ file, rule: Rule.ContractSuite, detail: suite }];
+  });
+}
 
 export function testSupportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (TEST_PATTERN.test(file)) return [];
@@ -563,24 +584,28 @@ export function rootContentViolationsOf({ file, text }: { file: string; text: st
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
-  const violations = [...sourceFilesOf({ root }), ...wranglerConfigsOf({ root }), ...runtimeManifestsOf({ root })].flatMap((file) => {
-    const text = readFileSync(join(root, file), 'utf8');
-    return [
-      ...importViolationsOf({ file, text, packageDirs }),
-      ...forbiddenApiViolationsOf({ file, text }),
-      ...systemDefaultViolationsOf({ file, text }),
-      ...sqlNowViolationsOf({ file, text }),
-      ...networkViolationsOf({ file, text }),
-      ...hostViolationsOf({ file, text }),
-      ...processorImportViolationsOf({ file, text }),
-      ...adapterFileViolationsOf({ file, text }),
-      ...vendorNameViolationsOf({ file, text }),
-      ...rootContentViolationsOf({ file, text }),
-      ...testSupportViolationsOf({ file, text }),
-      ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
-      ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
-    ];
-  });
+  const sourceFiles = sourceFilesOf({ root });
+  const violations = [
+    ...contractSuiteViolationsOf({ files: sourceFilesOf({ root, includeTests: true }) }),
+    ...[...sourceFiles, ...wranglerConfigsOf({ root }), ...runtimeManifestsOf({ root })].flatMap((file) => {
+      const text = readFileSync(join(root, file), 'utf8');
+      return [
+        ...importViolationsOf({ file, text, packageDirs }),
+        ...forbiddenApiViolationsOf({ file, text }),
+        ...systemDefaultViolationsOf({ file, text }),
+        ...sqlNowViolationsOf({ file, text }),
+        ...networkViolationsOf({ file, text }),
+        ...hostViolationsOf({ file, text }),
+        ...processorImportViolationsOf({ file, text }),
+        ...adapterFileViolationsOf({ file, text }),
+        ...vendorNameViolationsOf({ file, text }),
+        ...rootContentViolationsOf({ file, text }),
+        ...testSupportViolationsOf({ file, text }),
+        ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
+        ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
+      ];
+    }),
+  ];
   const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];
   const allowed = new Set(allowList.map(allowKeyOf));
   const found = new Set(violations.map(allowKeyOf));
