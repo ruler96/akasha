@@ -2,6 +2,8 @@ export { sqlExportRepository } from './export-repository';
 export { sqlImportRepository } from './import-repository';
 export { sqlIntakeRepository } from './intake-repository';
 export { sqlMediaJobRepository } from './media-job-repository';
+export { sqlMediaPreparationRepository } from './media-preparation-repository';
+export { sqlSplitRepository } from './split-repository';
 export { sqlAuditLog } from './audit-log';
 export { sqlEntityRepository } from './entity-repository';
 export { sqlGraphRepository } from './graph-repository';

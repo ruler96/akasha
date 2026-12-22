@@ -5,6 +5,7 @@ import {
   staleChunksStatement,
   supersedeSourceStatements,
   type IntakeRepository,
+  sourceByHashStatement,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
@@ -33,5 +34,18 @@ export function sqlIntakeRepository({ database }: { database: SqlDatabase }): In
       WHERE q.source_id = ?`,
         params: [sourceId],
       }),
+    sourceIdByHash: async ({ contentHash, boxId }) => {
+      const row = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
+      if (row === null) return null;
+      return row.id;
+    },
+    sourceIdByParentHash: async ({ parentId, contentHash }) => {
+      const row = await database.first<{ id: string }>({
+        sql: 'SELECT id FROM sources WHERE part_of_source_id = ? AND content_hash = ?',
+        params: [parentId, contentHash],
+      });
+      if (row === null) return null;
+      return row.id;
+    },
   };
 }
