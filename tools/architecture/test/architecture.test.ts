@@ -835,7 +835,7 @@ describe('the repository', () => {
   });
 
   it('adds no allow-list entry over the merge base, unless its ADR is new in this change', () => {
-    const baseCommit = gitOf({ args: ['merge-base', 'HEAD', `origin/${baseBranchOf()}`] }).trim();
+    const baseCommit = baseCommitOf();
     const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${ALLOW_LIST_RELATIVE_PATH}`] })) as AllowEntry[];
     const baseAdrFiles = gitOf({ args: ['ls-tree', '--name-only', baseCommit, `${ADR_RELATIVE_DIRECTORY}/`] })
       .trim()
@@ -863,6 +863,23 @@ function baseBranchOf(): string {
   const baseRef = process.env.GITHUB_BASE_REF;
   if (baseRef === undefined || baseRef === '') return MAIN_BRANCH;
   return baseRef;
+}
+
+function refExists({ ref }: { ref: string }): boolean {
+  try {
+    gitOf({ args: ['rev-parse', '--verify', '--quiet', ref] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function baseCommitOf(): string {
+  const baseBranch = baseBranchOf();
+  const baseRef = `origin/${baseBranch}`;
+  if (!refExists({ ref: baseRef })) gitOf({ args: ['fetch', '--no-tags', 'origin', baseBranch] });
+  if (!refExists({ ref: baseRef })) throw new Error(`The base ${baseRef} is missing; fetch it with: git fetch origin ${baseBranch}`);
+  return gitOf({ args: ['merge-base', 'HEAD', baseRef] }).trim();
 }
 
 function adrNumberOf(fileName: string): string {
