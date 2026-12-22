@@ -66,9 +66,11 @@ async function statusOf({ database, sourceId }: { database: SqlDatabase; sourceI
   return row?.status;
 }
 
+const ENRICHMENT_BACKFILL_MIGRATION_INDEX = 12;
+
 describe('enrichment backfill migration', () => {
   it('is appended to the schema migrations', () => {
-    expect(SCHEMA_MIGRATIONS.at(-7)).toBe(ENRICHMENT_BACKFILL_SCHEMA_SQL);
+    expect(SCHEMA_MIGRATIONS[ENRICHMENT_BACKFILL_MIGRATION_INDEX]).toBe(ENRICHMENT_BACKFILL_SCHEMA_SQL);
   });
 
   it('queues again every imported source that has no facts and leaves the other queue items alone', async () => {
