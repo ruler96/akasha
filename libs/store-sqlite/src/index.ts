@@ -1,6 +1,9 @@
 export { sqlExportRepository } from './export-repository';
 export { sqlImportRepository } from './import-repository';
 export { sqlMediaJobRepository } from './media-job-repository';
+export { sqlAuditLog } from './audit-log';
+export { sqlHandoffRepository } from './handoff-repository';
+export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlIntakeDuplicates } from './intake-duplicates';
 export { sqlNotImportedRepository } from './not-imported-repository';
 export { sqlRestoreRepository } from './restore-repository';

@@ -15,13 +15,17 @@ import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
+  sqlAuditLog,
   sqlExportRepository,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
   sqlImportRepository,
   sqlIntakeDuplicates,
+  sqlMediaJobRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
-  sqlMediaJobRepository,
   sqlSourceMoveRepository,
+  sqlUnitOfWork,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
 
@@ -51,6 +55,10 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
