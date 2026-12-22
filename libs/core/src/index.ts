@@ -11,6 +11,7 @@ export * from './entity-pick';
 export * from './export-records';
 export * from './graph-enums';
 export * from './graph-queries';
+export * from './graph-read-model';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';

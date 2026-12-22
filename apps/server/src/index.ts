@@ -4,6 +4,7 @@ import {
   withSpendCap,
   type AuditLog,
   type HandoffRepository,
+  type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
   type ImportRepository,
@@ -29,6 +30,7 @@ import {
   sqlVerificationRepository,
   sqlAuditLog,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlRoleReadModel,
   sqlUnitOfWork,
@@ -103,6 +105,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected harnessReadModel(): HarnessReadModel {
     return sqlHarnessReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected graphReadModel(): GraphReadModel {
+    return sqlGraphReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {

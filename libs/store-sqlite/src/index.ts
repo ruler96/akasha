@@ -11,3 +11,4 @@ export { sqlRoleReadModel } from './role-read-model';
 export { sqlSpendLedger } from './spend-ledger';
 export { sqlVerificationRepository } from './verification-repository';
 export { sqlUnitOfWork, sqlWriteOperation } from './unit-of-work';
+export { sqlGraphReadModel } from './sql-graph-read-model';
