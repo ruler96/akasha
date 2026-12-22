@@ -35,7 +35,9 @@ const OTHER_EDGE = {
 type Remembered = { sourceId: string; alreadyRegistered: boolean };
 type BriefOutcome = { pending: { proposedRelationships: number } };
 type ExtractionOutcome = { edgeExtraction: { countByState: Record<EdgeJobState, number>; spendTodayUsd: number } };
-type BacklogOutcome = { enqueued: number; alreadyQueued: number; ineligible: number };
+const BACKLOG_LIMIT = 10;
+
+type BacklogOutcome = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
 
 let directory: string;
 let server: RunningServer;
@@ -112,8 +114,12 @@ describe('edge extraction with a stubbed OpenRouter', () => {
   it('never extracts the same text twice: a second remember and the backlog queue nothing', async () => {
     const again = await rememberOf({ text: COLLEAGUES_TEXT });
     expect(again.alreadyRegistered).toBe(true);
-    const backlog = await contentOfCall<BacklogOutcome>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: {} });
-    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0 });
+    const backlog = await contentOfCall<BacklogOutcome>({
+      token: owner.accessToken,
+      name: Tool.EdgeExtractionBacklog,
+      args: { limit: BACKLOG_LIMIT },
+    });
+    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, remaining: 0 });
     expect(await proposedRelationshipsOf()).toBe(1);
     expect(stub.requests).toHaveLength(1);
   });
