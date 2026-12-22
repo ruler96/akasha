@@ -6,14 +6,14 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run && vitest run --config vitest.workers.config.ts"
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@cloudflare/vitest-plugin": "1.9.0",
     "vitest": "5.0.5"
   }
 }

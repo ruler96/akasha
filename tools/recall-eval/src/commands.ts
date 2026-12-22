@@ -1,3 +1,4 @@
+import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withRateLimitRetry } from '@akasha/client';
@@ -65,7 +66,7 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
   const gateway = openGateway({
     environment: process.env,
     sessionPath: values.session === undefined ? null : resolve(values.session),
-    fetcher: withRateLimitRetry({ fetcher: fetch }),
+    fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -83,7 +84,7 @@ async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string |
   const gateway = openGateway({
     environment: process.env,
     sessionPath: resolve(required({ value: values.session })),
-    fetcher: withRateLimitRetry({ fetcher: fetch }),
+    fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: fetch }),
   });
   const server = createTraceProxy({ gateway, logPath: resolve(required({ value: values.log })) });
   const port = await listenOnLoopback({

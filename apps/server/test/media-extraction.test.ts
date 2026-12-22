@@ -1711,7 +1711,7 @@ async function sourceTextOf({ owner, sourceId }: { owner: TestOwner; sourceId: s
 async function mediaJobOf({ owner, sourceId, sha256 }: { owner: TestOwner; sourceId: string; sha256: string }): Promise<Row> {
   const [job] = await queryBrain({
     owner,
-    sql: 'SELECT status FROM media_jobs WHERE source_id = ? AND sha256 = ?',
+    sql: 'SELECT status, last_error AS lastError FROM media_jobs WHERE source_id = ? AND sha256 = ?',
     params: [sourceId, sha256],
   });
   if (job === undefined) throw new Error('no media job for the attachment');
@@ -2142,6 +2142,25 @@ describe('splitting oversized text into linked parts', () => {
     await runSlice({ owner, extractor: echoExtractor().extractor });
     expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Done });
     expect(await sourceTextOf({ owner, sourceId })).toContain(EMAIL_MARKER);
+  });
+  it('clears the reason an unsupported media carried when it is queued again, so the queue never shows a stale refusal', async () => {
+    const { owner, token } = await setupOwner();
+    const { sourceId, sha } = await unsupportedLegacyImport({
+      owner,
+      token,
+      externalReference: 'retry-stale-reason',
+      mime: 'application/x-akasha-unknown',
+    });
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE media_jobs SET last_error = ? WHERE sha256 = ?', params: ['stale refusal', sha] }),
+    });
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE media SET mime = ? WHERE sha256 = ?', params: ['text/plain', sha] }),
+    });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    expect(await mediaJobOf({ owner, sourceId, sha256: sha })).toMatchObject({ status: MediaJobStatus.Pending, lastError: null });
   });
 });
 

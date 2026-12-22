@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { RetryAdapters } from '@akasha/client';
+import { systemClock } from '@akasha/core';
 
 export type Cancelable = { cancel: () => void };
 
@@ -27,3 +29,5 @@ export function repeatEvery({ milliseconds, run }: { milliseconds: number; run: 
 export function postJson({ url, body }: { url: string; body: unknown }): Promise<Response> {
   return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
+
+export const NODE_RETRY_ADAPTERS: RetryAdapters = { pause: pauseFor, jitter: Math.random, clock: systemClock.now };
