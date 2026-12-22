@@ -7,8 +7,17 @@ import {
   withSpendCap,
   type SpendCap,
 } from '@akasha/core';
-import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlIntakeDuplicates,
+  sqlRoleReadModel,
+  sqlSpendLedger,
+  sqlUnitOfWork,
+} from '@akasha/store-sqlite';
 import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
+import { openRouterBaseUrlOf } from './config';
 import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
@@ -71,9 +80,17 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     sourceEmbedder: withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: env.AI }), spend: embeddingSpend }),
     embeddingSpend,
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
-    edgeExtractor: env.OPENROUTER_API_KEY === undefined ? null : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY }),
+    edgeExtractor:
+      env.OPENROUTER_API_KEY === undefined
+        ? null
+        : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
     spendLedger: ledger,
     toolServerOf: mcpToolServerOf,
   };

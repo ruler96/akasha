@@ -9,29 +9,21 @@ import {
   forgetSourceStatements,
   invalidateChunkCache,
   reviewFactStatement,
-  roleFactStatement,
-  roleSourceStatement,
   Tool,
-  type Domain,
-  type MediaType,
-  type Sensitivity,
 } from '@akasha/core';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
-import type { FactRow } from './fact-row';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
 import type { ToolServer } from './tool-registrar';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
-
 export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
-  const { database, scope, vectorCache } = context;
+  const { database, scope, vectorCache, roleReadModel } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -42,7 +34,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ sourceId }) => {
-      const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
+      const source = await roleReadModel.source({ scope, sourceId });
       if (source === null) throw new Error('Source not found in this scope');
       const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
       await database.transaction([
@@ -78,7 +70,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, newObject, validFrom }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
+      const fact = await roleReadModel.fact({ scope, factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Accepted || fact.validTo !== null || fact.supersededBy !== null) {
         throw new Error('Only accepted, current facts can be corrected');
@@ -128,7 +120,7 @@ export function registerOwnerDataTools({ server, context }: { server: ToolServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, verdict }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
+      const fact = await roleReadModel.fact({ scope, factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
       await database.transaction([

@@ -9,8 +9,6 @@ import {
   insertEdgeStatement,
   MediaType,
   proposedFactsStatements,
-  rolePendingStatement,
-  roleQueueItemStatement,
   Sensitivity,
   targetOfEntity,
   Tool,
@@ -31,10 +29,8 @@ import type { ToolServer } from './tool-registrar';
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
-type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
-
 export function registerWriteTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, roleReadModel } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -91,7 +87,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await database.all(rolePendingStatement({ scope, limit }));
+      const records = await roleReadModel.pending({ scope, limit });
       await recordRead({ context, tool: Tool.PendingEnrichment, count: records.length });
       return resultWithSource({ tool: Tool.PendingEnrichment, content: records });
     },
@@ -110,7 +106,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ itemId, classification, model }) => {
-      const item = await database.first<QueueRow>(roleQueueItemStatement({ scope, sourceId: itemId }));
+      const item = await roleReadModel.queueItem({ scope, sourceId: itemId });
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
         classification.facts.map((fact) => resolveEntity({ database, grant: scope, name: fact.subject, scope: item })),
