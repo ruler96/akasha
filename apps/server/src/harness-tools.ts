@@ -1,6 +1,7 @@
 import {
   addDays,
   AgentRole,
+  boxScopeOf,
   dayOf,
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
@@ -68,11 +69,11 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
         limit: BRIEF_COMMITMENT_LIMIT,
       });
-      const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
-      const boxRows = await harnessReadModel.boxCounts({ scope });
+      const factRows = await harnessReadModel.recentFacts({ boxScope: boxScopeOf({ scope }), limit: BRIEF_FACT_LIMIT });
+      const boxRows = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
       const visibleBoxes = await boxRepository.visibleBoxes({ scope });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
-      const proposed = await harnessReadModel.proposedCounts({ scope });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
+      const proposed = await harnessReadModel.proposedCounts({ boxScope: boxScopeOf({ scope }) });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
       const openHandoffCount = await handoffRepository.openHandoffCount({ scope, since: handoffSince });
       const newestRow = (await handoffRepository.visibleHandoffs({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince })).at(
@@ -163,8 +164,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
     },
     async () => {
       const selection = await connection.selection();
-      const boxes = await harnessReadModel.boxCounts({ scope });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
+      const boxes = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
       const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
       return resultWithSource({
