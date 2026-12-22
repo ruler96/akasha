@@ -22,7 +22,7 @@ import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
-import { directoryOf } from './config';
+import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
@@ -111,7 +111,7 @@ async function signInPage({
   const client = await helpers.lookupClient(authRequest.clientId);
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const consent = await helpers.describeConsent(authRequest);
-  const isTrustedHost = isTrustedRedirectUri({ env, redirectUri: authRequest.redirectUri });
+  const isTrustedHost = isTrustedRedirectUri({ trustedRedirectUris: trustedRedirectUrisOf({ env }), redirectUri: authRequest.redirectUri });
   const hostConfirmation = isTrustedHost ? '' : hostConfirmationOf({ redirectHost: consent.redirectHost });
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
@@ -142,9 +142,14 @@ ${hostConfirmation}
 async function respondWithOptions({ request, env, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
-  const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
+  const isConfirmed = await isRedirectConfirmed({
+    trustedRedirectUris: trustedRedirectUrisOf({ env }),
+    helpers,
+    authRequest,
+    confirmedHost: body.confirmedHost,
+  });
   if (!isConfirmed) return refusal();
-  const options = await createAuthenticationOptions({ env });
+  const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
     env,
     challenge: options.challenge,
@@ -163,7 +168,12 @@ async function respondWithOptions({ request, env, helpers, authRequest, clock }:
 async function respondWithSignIn({ request, env, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
-  const isConfirmed = await isRedirectConfirmed({ env, helpers, authRequest, confirmedHost: body.confirmedHost });
+  const isConfirmed = await isRedirectConfirmed({
+    trustedRedirectUris: trustedRedirectUrisOf({ env }),
+    helpers,
+    authRequest,
+    confirmedHost: body.confirmedHost,
+  });
   if (!isConfirmed) return refusal();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return refusal();
@@ -181,7 +191,12 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
   const { userHandle } = body.response.response;
   const isOtherOwnerHandle = userHandle !== undefined && isoBase64URL.toUTF8String(userHandle) !== passkey.ownerId;
   if (isOtherOwnerHandle) return refusal();
-  const counter = await verifyAuthentication({ env, response: body.response, expectedChallenge: challenge, passkey });
+  const counter = await verifyAuthentication({
+    publicOrigin: publicOriginOf({ env }),
+    response: body.response,
+    expectedChallenge: challenge,
+    passkey,
+  });
   if (counter === null) return refusal();
   const signedInAt = await recordPasskeyUse({
     directory: directoryOf({ env }),
@@ -202,7 +217,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
 }
 
 async function admitRequest({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response | null> {
-  const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, env });
+  const isCrossOriginPost = request.method === HttpMethod.Post && !isSameOrigin({ request, publicOrigin: publicOriginOf({ env }) });
   if (isCrossOriginPost) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
   if (
     await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.AuthorizeLimiter }) }), request })
