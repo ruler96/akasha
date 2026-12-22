@@ -1427,7 +1427,8 @@ describe('intake answers for media with no text to index', () => {
       name: Tool.ImportSources,
       args: { items: [importItem({ externalReference: 'import-mixed', title: 'Nota', text: 'Nota com anexo', media: [fontSha] })] },
     });
-    const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; refusedMedia: unknown[] }[] }).results;
+    const [result] = (toolContent(response) as { results: { outcome: string; sourceId: string | null; refusedMedia: unknown[] }[] })
+      .results;
     expect(result).toMatchObject({
       outcome: ImportOutcome.CreatedWithExceptions,
       refusedMedia: [{ sha256: fontSha, reason: `not supported: font/woff2, ${MEDIA_FONT_NO_TEXT_REASON}` }],
