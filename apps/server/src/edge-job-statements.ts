@@ -80,3 +80,10 @@ export function finishEdgeJobStatement({
     params: [state, attempts, lastError, costUsd, at, id],
   };
 }
+
+export function edgeSourcePlacementStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return {
+    sql: 'SELECT domain, sensitivity, box_id AS boxId FROM sources WHERE id = ?',
+    params: [sourceId],
+  };
+}
