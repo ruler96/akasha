@@ -364,13 +364,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/source-intake-random.test.ts",
-    "rule": "processor",
-    "detail": "../src/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/typesafe-jev-verifier.test.ts",
     "rule": "processor",
     "detail": "../src/typesafe-jev-verifier-adapter",
