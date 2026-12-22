@@ -1,5 +1,5 @@
 name = "akasha-local"
-main = "./worker.ts"
+main = "./worker-adapter.ts"
 compatibility_date = "2026-01-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
