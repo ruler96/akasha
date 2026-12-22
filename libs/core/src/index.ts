@@ -21,6 +21,7 @@ export * from './not-imported-statements';
 export * from './intake-duplicates';
 export * from './graph-writes';
 export * from './harness-read-model';
+export * from './role-read-model';
 export * from './import-item-schema';
 export * from './import-items';
 export * from './import-statements';
