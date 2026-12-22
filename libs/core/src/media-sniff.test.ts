@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { contentMimeOf, SniffedKind, sniffedMimeOf, unrecognizedKindOf, unrecognizedMediaReasonOf } from './media-sniff';
 import { MediaKind, mediaKindOf } from './media-extraction';
@@ -91,13 +94,23 @@ describe('identifiedMimeOf real files of a common binary type', () => {
     ['sample.woff', 'font/woff'],
     ['sample.ttf', 'font/ttf'],
     ['sample.otf', 'font/otf'],
-    ['sample.sqlite', 'application/vnd.sqlite3'],
     ['sample.mp4', 'video/mp4'],
     ['sample.mov', 'video/quicktime'],
     ['sample.heic', 'image/heic'],
   ])('identifies %s from its real bytes as %s', (fileName, mime) => {
     const bytes = new Uint8Array(readFileSync(new URL(fileName, FIXTURE_DIRECTORY)));
     expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes })).toBe(mime);
+  });
+
+  it('identifies a sqlite database created by sqlite from its real bytes', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sniff-sqlite-'));
+    const databasePath = join(directory, 'sample.sqlite');
+    const database = new DatabaseSync(databasePath);
+    database.exec('create table t(x); insert into t values(1);');
+    database.close();
+    const bytes = new Uint8Array(readFileSync(databasePath));
+    rmSync(directory, { recursive: true, force: true });
+    expect(contentMimeOf({ declaredMime: 'application/octet-stream', bytes })).toBe('application/vnd.sqlite3');
   });
 
   it('names the detected type of an unsupported file in its reason', () => {
