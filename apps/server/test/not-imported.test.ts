@@ -1,4 +1,14 @@
-import { AgentRole, Domain, MediaType, MILLISECONDS_PER_DAY, NOT_IMPORTED_LIFETIME_DAYS, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  MEDIA_SHA256_LENGTH,
+  MediaType,
+  MILLISECONDS_PER_DAY,
+  NOT_IMPORTED_LIFETIME_DAYS,
+  NOT_IMPORTED_LIST_LIMIT,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callTool, listTools, obtainToken, toolContent, toolError } from './client';
 import { callToolWithGrant } from './grant-client';
@@ -99,6 +109,42 @@ describe('files the automatic folder could not import', () => {
       work: (database) => database.run({ sql: 'UPDATE not_imported SET recorded_at = ? WHERE sha256 = ?', params: [lapsed, SHA256] }),
     });
     expect(await briefOf({ token })).toEqual({ notImported: 0, notImportedLine: null });
+  });
+
+  it('an expired entry is deleted from the table when a new one is recorded', async () => {
+    const owner = primaryOwner();
+    const token = await ownerTokenOf({ owner });
+    await recordNotImported({ token, items: [recordItem()] });
+    const lapsed = new Date(Date.now() - (NOT_IMPORTED_LIFETIME_DAYS * MILLISECONDS_PER_DAY + 1)).toISOString();
+    await withBrain({
+      owner,
+      work: (database) => database.run({ sql: 'UPDATE not_imported SET recorded_at = ? WHERE sha256 = ?', params: [lapsed, SHA256] }),
+    });
+    await recordNotImported({ token, items: [recordItem({ sha256: 'c'.repeat(MEDIA_SHA256_LENGTH) })] });
+    const remaining = await withBrain({
+      owner,
+      work: (database) =>
+        database.first<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM not_imported WHERE sha256 = ?', params: [SHA256] }),
+    });
+    expect(remaining).toEqual({ count: 0 });
+  });
+
+  it('extraction_status pages the list with notImportedOffset', async () => {
+    const token = await ownerTokenOf({ owner: primaryOwner() });
+    const items = Array.from({ length: NOT_IMPORTED_LIST_LIMIT + 1 }, (_, index) =>
+      recordItem({ sha256: index.toString(16).padStart(MEDIA_SHA256_LENGTH, '0') }),
+    );
+    await recordNotImported({ token, items });
+    const firstPage = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { notImportedOffset: 0 } })) as {
+      notImported: unknown[];
+      notImportedTotal: number;
+    };
+    const secondPage = toolContent(
+      await callTool({ token, name: Tool.ExtractionStatus, args: { notImportedOffset: NOT_IMPORTED_LIST_LIMIT } }),
+    ) as { notImported: unknown[]; notImportedTotal: number };
+    expect(firstPage.notImported).toHaveLength(NOT_IMPORTED_LIST_LIMIT);
+    expect(secondPage.notImported).toHaveLength(1);
+    expect(firstPage.notImportedTotal).toBe(NOT_IMPORTED_LIST_LIMIT + 1);
   });
 
   it('another owner does not see them', async () => {
