@@ -1,26 +1,12 @@
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
-import { runCommand } from '@akasha/media-preparer';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { processEnvironment } from './node-adapters';
-import { runWithProgress, type ProgressReporter } from './progress';
-import { readBoxDefinitions, type BoxDefinition } from './import-boxes';
-import type { FloorPolicy } from './import-floor';
-import type { Preparation } from './import-plan';
-import { localPreparerOf } from './local-preparer';
+import { runWithProgress } from './progress';
+import { readBoxDefinitions } from './import-boxes';
+import { runPlannedImport } from './planned-import';
 import { processLockOf } from './session';
 import { parseCommandLine, runExport } from './export-command';
-import {
-  ImportSourceKind,
-  type ImportPlan,
-  importReportLines,
-  parseImportCommandLine,
-  planImport,
-  preparerOf,
-  prepareImport,
-  runImport,
-  statePathOf,
-  type ImportReport,
-} from './import-command';
+import { ImportSourceKind, importReportLines, parseImportCommandLine, planImport, prepareImport, statePathOf } from './import-command';
 import { extractionReportLines, extractionRetryLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { planRestore, readRestorePreparation, runRestore, type RestoreReport } from './restore-command';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
@@ -80,40 +66,6 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
     run: async (progress) => runExport({ ...(await openProcessSession()), ...exportArguments, progress }),
   });
   process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
-}
-
-async function runPlannedImport({
-  preparation,
-  plan,
-  statePath,
-  boxes,
-  floorPolicy,
-  prepareLocally,
-  progress,
-}: {
-  preparation: Preparation;
-  plan: ImportPlan;
-  statePath: string;
-  boxes: BoxDefinition[];
-  floorPolicy: FloorPolicy;
-  prepareLocally: boolean;
-  progress: ProgressReporter;
-}): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession();
-  const localPreparer = await localPreparerOf({ run: runCommand, platform: process.platform });
-  const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
-  return runImport({
-    session,
-    fetcher,
-    preparation,
-    plan,
-    statePath,
-    boxes,
-    floorPolicy,
-    preparer,
-    progress,
-    lock: processLockOf({ environment: processEnvironment() }),
-  });
 }
 
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
