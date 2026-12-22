@@ -14,7 +14,7 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 36;
+const MAXIMUM_ALLOW_LIST_ENTRIES = 56;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -92,6 +92,17 @@ describe('forbidden API rule', () => {
 
   it('flags a forbidden call in a plain apps/server file', () => {
     expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const at = Date.now();' }).length).toBe(1);
+  });
+
+  it.each(['tools/cli/src/planted.ts', 'apps/media-container/src/planted.ts', 'apps/future-app/src/planted.ts'])(
+    'flags a forbidden call in a plain file under %s',
+    (file) => {
+      expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+    },
+  );
+
+  it('allows the same calls in a node adapters file', () => {
+    expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/node-adapters.ts', text: 'const at = Date.now();' })).toEqual([]);
   });
 
   it('allows the same calls in an adapter file', () => {

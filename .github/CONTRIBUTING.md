@@ -5,14 +5,14 @@ Thank you for helping. akasha is small and moves fast, so a short conversation f
 To get ready to contribute, paste this into your coding agent:
 
 ```text
-Set up akasha for development: follow https://raw.githubusercontent.com/dhyegocalota/akasha/main/docs/runbooks/set-up-for-development.md until pnpm verify is green, and stop only to ask me for logins.
+Set up akasha for development: follow https://raw.githubusercontent.com/ruler96/akasha/main/docs/runbooks/set-up-for-development.md until pnpm verify is green, and stop only to ask me for logins.
 ```
 
 <details>
 <summary>Do it by hand</summary>
 
 ```bash
-git clone https://github.com/dhyegocalota/akasha.git && cd akasha
+git clone https://github.com/ruler96/akasha.git && cd akasha
 bash .agents/hooks/doctor.sh
 pnpm install --frozen-lockfile
 pnpm verify all
