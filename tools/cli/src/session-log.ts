@@ -1,7 +1,8 @@
-import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { appendFile, chmod, mkdir, readFile, rename, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
+import { systemClock } from '@akasha/core';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOf } from './session-lock';
 
@@ -55,7 +56,7 @@ export function createSessionLog({
   return {
     async append(facts) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      const line = JSON.stringify({ at: new Date().toISOString(), pid, command, ...facts });
+      const line = JSON.stringify({ at: new Date(systemClock.now()).toISOString(), pid, command, ...facts });
       await appendFile(path, `${line}${JSON_LINE_END}`, { mode: FILE_MODE });
       await chmod(path, FILE_MODE);
       await rotateWhenOver({ path, maxBytes });
