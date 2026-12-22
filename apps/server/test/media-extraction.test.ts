@@ -79,6 +79,7 @@ import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { nowInstant } from '../src/time';
+import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -480,7 +481,7 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: workersAiExtractor({ ai }) });
+    await runSlice({ owner, extractor: workersAiExtractor({ ai, pause: systemPause }) });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,

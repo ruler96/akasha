@@ -45,7 +45,6 @@ import {
 } from './constants';
 import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
-import { systemPause } from './pause-adapter';
 
 type WorkersAiTranscript = { text?: string };
 
@@ -98,7 +97,7 @@ export function plainTextExtractor(): MediaTextExtractor {
   };
 }
 
-export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai | undefined; pause?: Pause }): MediaTextExtractor {
+export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: Pause }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   function aiOrThrow(): Ai {

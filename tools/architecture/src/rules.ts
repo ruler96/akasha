@@ -4,6 +4,7 @@ import { dirname, join, normalize } from 'node:path';
 export enum Rule {
   Import = 'import',
   ForbiddenApi = 'forbidden-api',
+  SystemDefault = 'system-default',
   SqlNow = 'sql-now',
 }
 
@@ -21,6 +22,8 @@ const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|impor
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
 const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
+const SYSTEM_DEFAULT_ROOTS = [...COMPOSITION_ROOTS, 'apps/server/src/brain-store.ts'];
+const SYSTEM_DEFAULT_PATTERN = /\b\w+ = system[A-Z]\w*(?=\s*[,})])/g;
 const SQL_NOW_LITERAL = "'now'";
 const CORE_DIRECTORY = 'libs/core';
 const ADAPTER_PACKAGE_PREFIXES = ['libs/', 'apps/'];
@@ -54,6 +57,10 @@ function isCompositionOrAdapter({ file }: { file: string }): boolean {
 
 function isForbiddenApiScope({ file }: { file: string }): boolean {
   return FORBIDDEN_API_SCOPE.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !isCompositionOrAdapter({ file });
+}
+
+function isSystemDefaultScope({ file }: { file: string }): boolean {
+  return !TEST_PATTERN.test(file) && !SYSTEM_DEFAULT_ROOTS.includes(file);
 }
 
 function isSqlNowScope({ file }: { file: string }): boolean {
@@ -121,6 +128,15 @@ export function forbiddenApiViolationsOf({ file, text }: { file: string; text: s
     .map(([api]) => ({ file, rule: Rule.ForbiddenApi, detail: api }));
 }
 
+export function systemDefaultViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isSystemDefaultScope({ file })) return [];
+  const codeText = text
+    .split('\n')
+    .filter((line) => !COMMENT_PATTERN.test(line))
+    .join('\n');
+  return [...codeText.matchAll(SYSTEM_DEFAULT_PATTERN)].map(([detail]) => ({ file, rule: Rule.SystemDefault, detail }));
+}
+
 export function sqlNowViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (!isSqlNowScope({ file })) return [];
   const codeText = text
@@ -173,6 +189,7 @@ export function checkRepository({ root }: { root: string }): Report {
     return [
       ...importViolationsOf({ file, text, packageDirs }),
       ...forbiddenApiViolationsOf({ file, text }),
+      ...systemDefaultViolationsOf({ file, text }),
       ...sqlNowViolationsOf({ file, text }),
     ];
   });

@@ -1,4 +1,4 @@
-import { AgentRole, ConnectionBoxMode, type ConnectionBoxSelection } from '@akasha/core';
+import { AgentRole, ConnectionBoxMode, type Clock, type ConnectionBoxSelection } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
@@ -39,7 +39,7 @@ const OWNER_ALL_BOXES_TEXT =
   'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 
-type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord };
+type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord; clock: Clock };
 
 function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });
@@ -103,12 +103,13 @@ async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<
   return approvalPage({ approval, identity });
 }
 
-async function respondWithOptions({ env, approval }: ApprovalContext): Promise<Response> {
+async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
   const options = await createAuthenticationOptions({ env });
   await saveChallenge({
     env,
     challenge: options.challenge,
     details: { kind: ChallengeKind.Approval, binding: approval.id, ownerId: approval.ownerId, displayName: null },
+    clock,
   });
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
@@ -146,12 +147,12 @@ function completeApproval({
 }
 
 // NB ADR 0009: an approval completes only with a passkey of the owner of the connection, over a challenge bound to this approval id; every failure answers the same.
-async function respondWithVerification({ request, env, helpers, approval }: ApprovalContext): Promise<Response> {
+async function respondWithVerification({ request, env, helpers, approval, clock }: ApprovalContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return invalidApprovalJson();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidApprovalJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id });
+  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id, clock });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
   const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
@@ -187,10 +188,12 @@ export async function handleConnectionApproval({
   request,
   env,
   helpers,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
+  clock: Clock;
 }): Promise<Response> {
   const match = APPROVAL_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
@@ -205,5 +208,5 @@ export async function handleConnectionApproval({
   const isPage = request.method === HttpMethod.Get;
   if (approval === null && isPage) return invalidApprovalPage();
   if (approval === null) return invalidApprovalJson();
-  return respondToStep({ context: { request, env, helpers, approval }, step: step as ApprovalStep | undefined });
+  return respondToStep({ context: { request, env, helpers, approval, clock }, step: step as ApprovalStep | undefined });
 }

@@ -1,5 +1,5 @@
 import type { GrantScope } from './boxes';
-import { systemClock, type Clock } from './clock';
+import type { Clock } from './clock';
 import {
   EMBEDDING_BATCH_BUDGET_MILLISECONDS,
   EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS,
@@ -377,7 +377,7 @@ function vectorAt({ vectors, index }: { vectors: number[][]; index: number }): n
   return vector;
 }
 
-export async function hasUnembeddedSources({ database, clock = systemClock }: { database: SqlDatabase; clock?: Clock }): Promise<boolean> {
+export async function hasUnembeddedSources({ database, clock }: { database: SqlDatabase; clock: Clock }): Promise<boolean> {
   const row = await database.first<{ found: number }>(unembeddedSourceExistsStatement({ now: clock.now() }));
   return row !== null;
 }
@@ -513,12 +513,12 @@ export async function backfillSourceVectors({
   database,
   embedder,
   pause,
-  clock = systemClock,
+  clock,
 }: {
   database: SqlDatabase;
   embedder: Embedder;
   pause: Pause;
-  clock?: Clock;
+  clock: Clock;
 }): Promise<number> {
   const sources = await database.all<UnembeddedSource>(
     unembeddedSourcesStatement({ limit: SOURCE_BACKFILL_SOURCES_PER_ALARM, now: clock.now() }),
@@ -570,7 +570,7 @@ export async function vectorSourceIds({
   limit,
   cache,
   budgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
-  clock = systemClock,
+  clock,
   cacheByteBudget = VECTOR_CACHE_BYTE_BUDGET,
 }: {
   database: SqlDatabase;
@@ -580,7 +580,7 @@ export async function vectorSourceIds({
   limit: number;
   cache: SourceVectorCache;
   budgetMilliseconds?: number;
-  clock?: Clock;
+  clock: Clock;
   cacheByteBudget?: number;
 }): Promise<string[]> {
   const deadline = deadlineOf({ clock, budgetMilliseconds });

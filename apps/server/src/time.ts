@@ -12,10 +12,10 @@ export function nowInstant(): string {
   return new Date(systemClock.now()).toISOString();
 }
 
-export function instantAfter({ clock = systemClock, milliseconds }: { clock?: Clock; milliseconds: number }): string {
+export function instantAfter({ clock, milliseconds }: { clock: Clock; milliseconds: number }): string {
   return new Date(clock.now() + milliseconds).toISOString();
 }
 
-export function instantBefore({ clock = systemClock, milliseconds }: { clock?: Clock; milliseconds: number }): string {
+export function instantBefore({ clock, milliseconds }: { clock: Clock; milliseconds: number }): string {
   return new Date(clock.now() - milliseconds).toISOString();
 }
