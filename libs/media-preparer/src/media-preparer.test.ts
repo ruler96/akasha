@@ -925,6 +925,8 @@ function gifOfColorsIn({ path }: { path: string }): void {
     'color=c=blue:s=64x64:r=1:d=1',
     '-filter_complex',
     '[0:v][1:v][2:v]concat=n=3:v=1:a=0',
+    '-r',
+    '1',
     '-y',
     path,
   ]);
