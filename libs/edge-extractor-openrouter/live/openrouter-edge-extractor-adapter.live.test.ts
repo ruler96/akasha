@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VerificationLanguage } from '@akasha/core';
-import { openRouterEdgeExtractorOf } from '../src/openrouter-edge-extractor';
+import { openRouterEdgeExtractorOf } from '../src/openrouter-edge-extractor-adapter';
 
 const API_KEY = process.env.OPENROUTER_API_KEY;
 const LIVE_CALL_COST_CAP_USD = 0.01;
