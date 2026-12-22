@@ -1,4 +1,4 @@
-import { sqlEdgeSourceCatalog, sqlEntityRepository } from '@akasha/store-sqlite';
+import { sqlAuditLog, sqlEdgeSourceCatalog, sqlEntityRepository, sqlGraphRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import {
   EDGE_ENTITY_SIMILARITY_THRESHOLD,
@@ -93,7 +93,9 @@ describe('edge entity writer', () => {
         await seedSource({ database });
         const embedder = fakeEmbedderOf({ vectorsByText: {} });
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder,
@@ -126,7 +128,9 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         const writer = edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
@@ -147,7 +151,9 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
@@ -160,7 +166,9 @@ describe('edge entity writer', () => {
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD + 0.05;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText }),
@@ -191,7 +199,9 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
@@ -204,7 +214,9 @@ describe('edge entity writer', () => {
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD - 0.3;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText }),
@@ -226,7 +238,9 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
@@ -249,7 +263,9 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         await edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {} }),
@@ -260,7 +276,9 @@ describe('edge entity writer', () => {
           edges: [{ ...HELENA_EDGE, from: 'Helena Prado' }],
         });
         const failing = edgeWriterOf({
-          database,
+          unitOfWork: sqlUnitOfWork({ database }),
+          auditLog: sqlAuditLog({ database }),
+          graphRepository: sqlGraphRepository(),
           sources: sqlEdgeSourceCatalog({ database }),
           entities: sqlEntityRepository({ database }),
           embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }),

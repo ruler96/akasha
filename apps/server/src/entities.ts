@@ -1,11 +1,10 @@
 import {
-  auditStatement,
   AuditedTable,
-  createEntityStatements,
   normalizeText,
   pickEntity,
   targetOfEntity,
   Tool,
+  type AuditLog,
   type Domain,
   type GrantScope,
   type EntityRepository,
@@ -14,7 +13,7 @@ import {
   type EntityTarget,
   type ResolvedEntity,
   type Sensitivity,
-  type SqlStatement,
+  type WriteOperation,
 } from '@akasha/core';
 
 export async function resolveEntity({
@@ -70,10 +69,11 @@ async function resolveRequest({
   return entity === undefined ? null : entity;
 }
 
-export type EnsuredEntities = { statements: SqlStatement[]; targets: Map<string, EntityTarget> };
+export type EnsuredEntities = { operations: WriteOperation[]; targets: Map<string, EntityTarget> };
 
 export async function ensureEntities({
   entities,
+  auditLog,
   grant,
   requests,
   domain,
@@ -84,6 +84,7 @@ export async function ensureEntities({
   at,
 }: {
   entities: EntityRepository;
+  auditLog: AuditLog;
   grant: GrantScope;
   requests: EntityRequest[];
   domain: Domain;
@@ -95,20 +96,22 @@ export async function ensureEntities({
 }): Promise<EnsuredEntities> {
   const unique = uniqueRequests({ requests });
   const found = await Promise.all(unique.map((request) => resolveRequest({ entities, grant, request, scope: { boxId } })));
-  const statements = unique.flatMap((request, index): SqlStatement[] => {
+  const operations = unique.flatMap((request, index): WriteOperation[] => {
     if (found[index] !== null) return [];
     return [
-      ...createEntityStatements({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
-      auditStatement({
-        role: grant.role,
-        action: Tool.Remember,
-        table: AuditedTable.Entities,
-        target: sourceId,
-        detail: `entity created by ${model}`,
-        domain,
-        sensitivity,
-        boxId,
-        at,
+      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
+      auditLog.auditOperation({
+        entry: {
+          role: grant.role,
+          action: Tool.Remember,
+          table: AuditedTable.Entities,
+          target: sourceId,
+          detail: `entity created by ${model}`,
+          domain,
+          sensitivity,
+          boxId,
+          at,
+        },
       }),
     ];
   });
@@ -122,7 +125,7 @@ export async function ensureEntities({
       return keysOf({ request }).map((key): [string, EntityTarget] => [key, target]);
     }),
   );
-  return { statements, targets };
+  return { operations, targets };
 }
 
 export function targetOfName({ targets, name }: { targets: Map<string, EntityTarget>; name: string }): EntityTarget {
