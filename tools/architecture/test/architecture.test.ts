@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import {
   checkRepository,
   forbiddenApiViolationsOf,
+  hostViolationsOf,
   importViolationsOf,
+  networkViolationsOf,
+  processorImportViolationsOf,
   Rule,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
@@ -170,6 +173,89 @@ describe('sql now rule', () => {
   it('does not flag a test file or a JavaScript clock read', () => {
     expect(sqlNowViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "strftime('now')" })).toEqual([]);
     expect(sqlNowViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const now = clock.now();' })).toEqual([]);
+  });
+});
+
+describe('network I/O rule', () => {
+  it.each([
+    "const response = await fetch(url);",
+    "const socket = new WebSocket(url);",
+    "const request = new XMLHttpRequest();",
+    "const stream = new EventSource(url);",
+    "navigator.sendBeacon(url, body);",
+    "import { request } from 'node:https';",
+  ])('flags network I/O in a library: %s', (text) => {
+    expect(networkViolationsOf({ file: 'libs/core/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags fetch passed as a value in a library', () => {
+    expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'const fetcher = fetch;' }).length).toBe(1);
+  });
+
+  it('allows a type that names fetch', () => {
+    expect(networkViolationsOf({ file: 'libs/client/src/planted.ts', text: 'export type Fetcher = typeof fetch;' })).toEqual([]);
+  });
+
+  it('allows the network I/O in the processor adapter library', () => {
+    expect(networkViolationsOf({ file: 'libs/jev-client/src/planted.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+
+  it('ignores commented-out code and the test files', () => {
+    expect(networkViolationsOf({ file: 'libs/core/src/planted.ts', text: '// await fetch(url);' })).toEqual([]);
+    expect(networkViolationsOf({ file: 'libs/core/test/planted.test.ts', text: 'await fetch(url);' })).toEqual([]);
+  });
+});
+
+describe('outbound host rule', () => {
+  it('flags an unregistered host in a server source file', () => {
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length).toBe(1);
+  });
+
+  it('flags an unregistered host in a library source file', () => {
+    expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length).toBe(1);
+  });
+
+  it('allows a registered processor host', () => {
+    expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.typesafe.ai/v1/systemone';" })).toEqual([]);
+  });
+
+  it('allows a loopback host and prose that only mentions a URL', () => {
+    const text = "const origin = 'http://localhost:8787';\nconst message = 'pass it in full, for example https://akasha.example';";
+    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([]);
+  });
+
+  it('flags an unregistered host in a wrangler configuration variable', () => {
+    const text = 'JEV_SYSTEM_ONE_URL = "https://api.unregistered.example/v1"\n';
+    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text }).length).toBe(1);
+  });
+
+  it('allows a registered host in a wrangler configuration variable', () => {
+    const text = 'JEV_SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone"\n';
+    expect(hostViolationsOf({ file: 'apps/server/wrangler.toml', text })).toEqual([]);
+  });
+});
+
+describe('processor import rule', () => {
+  it('flags the TypeSafe client imported outside the composition root', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags the TypeSafe client imported from a library or a tool', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'libs/client/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/benchmark/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier.ts', text })).toEqual([]);
+  });
+
+  it('ignores the test files', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text })).toEqual([]);
   });
 });
 
