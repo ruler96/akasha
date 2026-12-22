@@ -178,11 +178,11 @@ describe('sql now rule', () => {
 
 describe('network I/O rule', () => {
   it.each([
-    "const response = await fetch(url);",
-    "const socket = new WebSocket(url);",
-    "const request = new XMLHttpRequest();",
-    "const stream = new EventSource(url);",
-    "navigator.sendBeacon(url, body);",
+    'const response = await fetch(url);',
+    'const socket = new WebSocket(url);',
+    'const request = new XMLHttpRequest();',
+    'const stream = new EventSource(url);',
+    'navigator.sendBeacon(url, body);',
     "import { request } from 'node:https';",
   ])('flags network I/O in a library: %s', (text) => {
     expect(networkViolationsOf({ file: 'libs/core/src/planted.ts', text }).length).toBe(1);
@@ -208,11 +208,15 @@ describe('network I/O rule', () => {
 
 describe('outbound host rule', () => {
   it('flags an unregistered host in a server source file', () => {
-    expect(hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length).toBe(1);
+    expect(
+      hostViolationsOf({ file: 'apps/server/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length,
+    ).toBe(1);
   });
 
   it('flags an unregistered host in a library source file', () => {
-    expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length).toBe(1);
+    expect(hostViolationsOf({ file: 'libs/core/src/planted.ts', text: "const url = 'https://api.unregistered.example/v1';" }).length).toBe(
+      1,
+    );
   });
 
   it('allows a registered processor host', () => {
