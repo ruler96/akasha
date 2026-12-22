@@ -7,7 +7,7 @@
     "test": "vitest run",
     "estimate-cost": "tsx src/estimate-cost.ts",
     "benchmark:openrouter": "tsx src/run-openrouter-benchmark.ts",
-    "benchmark:jev": "tsx src/run-jev-benchmark.ts",
+    "benchmark:jev": "tsx src/run-jev-benchmark-adapter.ts",
     "baseline:rules": "tsx src/run-rules-baseline.ts"
   },
   "dependencies": {

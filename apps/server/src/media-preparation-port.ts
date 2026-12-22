@@ -1,4 +1,4 @@
-import { PreparationContainerStatus } from './enums';
+import { PreparationInstanceStatus } from './enums';
 
 export type PreparationInstance = { ownerId: string; sha256: string };
 
@@ -7,7 +7,7 @@ export type PreparedRenditionInfo = { name: string; mime: string; size: number }
 type PageBatch = { nextPage: number | null; pageTotal: number };
 
 export type PreparationStatus = {
-  status: PreparationContainerStatus;
+  status: PreparationInstanceStatus;
   reason: string | null;
   note: string | null;
   pageBatch: PageBatch | null;

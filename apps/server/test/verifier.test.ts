@@ -7,7 +7,7 @@ import { BASIC_INTAKE, callTool, obtainToken, toolContent } from './client';
 import { queryBrain } from './brain';
 import { primaryOwner } from './owners';
 import { systemPause } from '../src/pause-adapter';
-import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier';
+import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier-adapter';
 import { verifierKeyOf } from '../src/verifier-key';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 

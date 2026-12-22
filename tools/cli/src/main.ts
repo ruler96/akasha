@@ -1,3 +1,4 @@
+import { estimateVerifyUsd } from './import-cost-adapter';
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { processEnvironment } from './node-adapters';
@@ -78,7 +79,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
     run: async (progress) => {
       const preparation = await prepareImport({ path });
       const statePath = statePathOf({ kind, path });
-      const plan = await planImport({ preparation, statePath, dryRun, maxVerifyUsd });
+      const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun, maxVerifyUsd });
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
       return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress });
     },
@@ -131,7 +132,7 @@ async function main(): Promise<void> {
   if (command === Command.Verify) return verifyCommand({ argv });
   if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
-  if (command === Command.Watch) return watchCommand({ argv });
+  if (command === Command.Watch) return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd });
   if (command === Command.Login) return loginCommand({ argv });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand({ argv });

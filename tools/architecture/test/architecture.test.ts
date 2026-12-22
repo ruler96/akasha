@@ -9,12 +9,14 @@ import {
   importViolationsOf,
   manifestViolationsOf,
   networkViolationsOf,
+  adapterFileViolationsOf,
   processorImportViolationsOf,
   Rule,
   runtimeDependencyViolationsOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
   type Violation,
+  vendorNameViolationsOf,
 } from '../src/rules';
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
@@ -158,7 +160,7 @@ describe('system default rule', () => {
   it('allows the default in the composition roots', () => {
     const text = 'export function build({ clock = systemClock }: { clock?: Clock }) {}';
     expect(systemDefaultViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(systemDefaultViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
   });
 
   it('allows a system implementation assigned to a constant, and the export that defines it', () => {
@@ -359,13 +361,51 @@ describe('processor import rule', () => {
 
   it('allows the TypeSafe client in the composition root and in the processor adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
-    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
+  });
+
+  it('flags an adapter imported from anything but a composition root', () => {
+    const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
   });
 
   it('ignores the test files', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'tools/e2e/src/planted.test.ts', text })).toEqual([]);
+  });
+
+  it('flags a processor import from a file that is only named like an adapter', () => {
+    const text = "import { runJev } from '@akasha/jev-client';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+  });
+});
+
+describe('adapter files', () => {
+  it('flags an adapter file under libs/core', () => {
+    expect(adapterFileViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
+  });
+
+  it('flags an adapter file outside apps, tools and the adapter package', () => {
+    expect(adapterFileViolationsOf({ file: 'libs/client/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export function plantedOf() {}' })).toEqual([]);
+    expect(adapterFileViolationsOf({ file: 'libs/jev-client/src/planted-adapter.ts', text: 'export function plantedOf() {}' })).toEqual([]);
+  });
+
+  it('flags an adapter file that exports anything but a factory function', () => {
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export class Planted {}' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export const planted = 1;' }).length).toBe(1);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
+    expect(
+      adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: "export { runJev } from '@akasha/jev-client';" }).length,
+    ).toBe(1);
+  });
+
+  it('allows an adapter file that exports only factory functions and types', () => {
+    const text = 'export type PlantedOptions = { url: string };\nexport function plantedOf({ url }: PlantedOptions) { return url; }';
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
   });
 });
 
@@ -403,3 +443,46 @@ describe('the repository', () => {
 function existsAdr({ adr }: { adr: string }): boolean {
   return readdirSync(ADR_DIRECTORY).some((name) => name.startsWith(`${adr}-`));
 }
+
+describe('vendor names in the core', () => {
+  it('flags a registered processor name in an identifier of libs/core', () => {
+    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const client = new TypeSafeClient();' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a registered processor name in a string of libs/core', () => {
+    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const label = 'Cloudflare Workers AI';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a registered processor host in a string of libs/core', () => {
+    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const host = 'api.typesafe.ai';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags the registered container host only when it is the whole string', () => {
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const host = 'container';" }).length).toBe(1);
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
+  });
+
+  it('flags a vendor or model name from the token list in libs/core', () => {
+    expect(
+      vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const example = 'for example claude-app';" }).length,
+    ).toBe(1);
+    expect(
+      vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const provider = new OpenRouterClient();' }).length,
+    ).toBe(1);
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const label = 'Durable Object';" }).length).toBe(1);
+  });
+
+  it('flags the container identifier only when it is the whole name', () => {
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const container = 1;' }).length).toBe(1);
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
+  });
+
+  it('ignores core tests and other packages', () => {
+    const text = 'export const client = new TypeSafeClient();';
+    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text })).toEqual([]);
+  });
+});

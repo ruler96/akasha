@@ -1,11 +1,5 @@
 [
   {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/page-script.ts",
     "rule": "forbidden-api",
     "detail": "fetch",
@@ -51,6 +45,12 @@
     "file": "libs/core/src/media-jobs-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
+    "adr": "0030"
+  },
+  {
+    "file": "apps/server/src/brain-store.ts",
+    "rule": "forbidden-api",
+    "detail": "env binding",
     "adr": "0030"
   }
 ]

@@ -25,6 +25,7 @@ import {
   type SourceVectorCache,
   type Embedder,
   EMBEDDING_SPEND_PROVIDER,
+  type Pause,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -36,22 +37,17 @@ import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { workersAiEmbedder } from './source-embedder';
 import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
-import { systemPause } from './pause-adapter';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
 import { r2MediaBlobStoreOf } from './media-blob-store';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
-import { containerPreparationPort } from './media-preparation-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { workersAiExtractor } from './media-extractors';
 import { jevLanguageOf } from './jev-language';
 import { mediaVerifierOf } from './media-jev-verifier';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier';
-import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
-import { verifierKeyOf } from './verifier-key';
 import { createToolsServer } from './server';
 import { nowInstant } from './time';
 
@@ -79,7 +75,7 @@ function nextAlarmWakeOf({
   return Date.parse(mediaWake) < Date.parse(retryWake) ? mediaWake : retryWake;
 }
 
-export class BrainStore extends DurableObject<Cloudflare.Env> {
+export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
 
@@ -134,14 +130,14 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     extractor,
     verify = this.jevVerifier(),
     port = this.preparationPort(),
-    random = systemRandom,
-    clock = systemClock,
+    random,
+    clock,
   }: {
     extractor: MediaTextExtractor;
     verify?: MediaVerifier;
     port?: MediaPreparationPort | null;
-    random?: Random;
-    clock?: Clock;
+    random: Random;
+    clock: Clock;
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
@@ -166,41 +162,19 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
     });
   }
 
-  protected preparationPort(): MediaPreparationPort | null {
-    const namespace = this.env.MEDIA_PREPARER;
-    if (namespace === undefined) return null;
-    return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
-  }
+  protected abstract preparationPort(): MediaPreparationPort | null;
 
   protected jevVerifier(): MediaVerifier {
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
     return mediaVerifierOf({ verifier: this.ownerJevVerifier(), language });
   }
 
-  protected ownerJevVerifier(): Verifier {
-    const ledger = this.ownerSpendLedger();
-    return withSpendCap({
-      verifier: typeSafeJevVerifier({
-        key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
-        transportOf: () => this.jevTransport(),
-        pause: systemPause,
-        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
-      }),
-      spend: {
-        ledger,
-        provider: JEV_SPEND_PROVIDER,
-        capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
-        clock: systemClock,
-      },
-    });
-  }
+  protected abstract ownerJevVerifier(): Verifier;
 
-  private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
-  }
+  protected abstract pause(): Pause;
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return { extractor: workersAiExtractor({ ai: this.env.AI, pause: systemPause }), port: this.preparationPort() };
+    return { extractor: workersAiExtractor({ ai: this.env.AI, pause: this.pause() }), port: this.preparationPort() };
   }
 
   async scheduleSourceVectors(): Promise<void> {
@@ -229,7 +203,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
       database: createDurableDatabase({ storage: this.ctx.storage }),
       embedder: this.sourceEmbedder(),
       clock: systemClock,
-      pause: systemPause,
+      pause: this.pause(),
     }).then(
       (outcome) => outcome,
       () => null,
@@ -245,7 +219,8 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
   async alarm(): Promise<void> {
     const outcome = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
-    const nextWake = dependencies === null ? null : await this.runMediaExtractionSlice(dependencies);
+    const nextWake =
+      dependencies === null ? null : await this.runMediaExtractionSlice({ ...dependencies, random: systemRandom, clock: systemClock });
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
     const wake = nextAlarmWakeOf({
@@ -291,7 +266,7 @@ export class BrainStore extends DurableObject<Cloudflare.Env> {
             embedder: this.sourceEmbedder(),
             embeddingSpend: this.embeddingSpend(),
             vectorCache: this.sourceVectorCache,
-            pause: systemPause,
+            pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
             random: systemRandom,
             clock: systemClock,

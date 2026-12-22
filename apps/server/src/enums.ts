@@ -53,7 +53,7 @@ export enum ChallengeKind {
   Approval = 'approval',
 }
 
-export enum PreparationContainerStatus {
+export enum PreparationInstanceStatus {
   Idle = 'idle',
   Running = 'running',
   Done = 'done',
