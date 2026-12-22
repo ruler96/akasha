@@ -1,4 +1,5 @@
-import { paidCallRecorderOf, systemClock, systemRandom, withSpendCap, type Pause, type Verifier } from '@akasha/core';
+import { paidCallRecorderOf, systemClock, systemRandom, withSpendCap, type Pause, type SpendLedger, type Verifier } from '@akasha/core';
+import { sqlSpendLedger } from '@akasha/store-sqlite';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -11,6 +12,7 @@ import { openBrain, preparationStubOf, type OpenBrain } from './brain-routing';
 import { ConfigKey, publicOriginOf, requiredConfigOf, spendCapUsdOf } from './config';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore as CoreBrainStore } from './brain-store';
+import { createDurableDatabase } from './durable-sql-database';
 import { handleConnectionApproval } from './connection-approval';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -189,6 +191,10 @@ export function createApplication({ resource, origin }: { resource: string; orig
 }
 
 export class BrainStore extends CoreBrainStore {
+  protected ownerSpendLedger(): SpendLedger {
+    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   protected preparationPort(): MediaPreparationPort | null {
     const namespace = this.env.MEDIA_PREPARER;
     if (namespace === undefined) return null;
