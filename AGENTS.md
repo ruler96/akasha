@@ -20,6 +20,7 @@ apps/server         @akasha/server: the Worker with OAuth, passkeys, invites, th
 apps/media-container @akasha/media-container: the Cloudflare Container image (ffmpeg, poppler, ImageMagick, libheif) that the server binds to prepare media
 libs/media-preparer  @akasha/media-preparer: the Node-only preparer that turns video, long audio, scanned PDFs, HEIC/TIFF and oversized images into renditions; used by the CLI and the media container
 libs/free-port    @akasha/free-port: the free loopback ports the e2e runs use, picked at startup so two runs at once do not share one
+libs/edge-extractor-openrouter  @akasha/edge-extractor-openrouter: the OpenRouter adapter behind the EdgeExtractor port for server-side edge extraction; one bounded call per window, strict JSON schema, validated with zod
 libs/jev-client  @akasha/jev-client: the TypeSafe HTTP client for the Jev verifier; posts through an injected transport (url and fetch) and bounds the response
 libs/processors  @akasha/processors: the registry of external processors (name, hosts, adapter files, what each receives), read by the architecture and docs gates; core must not import it
 libs/client         @akasha/client: the shared HTTP and MCP client for the akasha command line and the recall evaluation: protocol calls, OAuth token refresh, rate-limit retry, request timeouts and the shared constants; uses an injected fetch and timers only in its adapter
@@ -97,6 +98,7 @@ Vendors that receive product data, generated from the processor registry:
 - **TypeSafe** (api.typesafe.ai): receives the first 90,000 characters of each text the Jev verifier checks, with its questions on domain, sensitivity and injection; only when `TYPESAFE_API_KEY` is set: on `remember`, on imported items that set `verify`, on `verify_sources`, and on the text extracted from media when verification was asked for that source.
 - **Cloudflare Workers AI** (your Cloudflare account, through its AI binding): receives document, image and audio bytes to read, and the text of every source chunk and every search query to embed; when a document, image or audio file is read, when a source chunk is embedded, and on every search.
 - **Cloudflare Containers** (your Cloudflare account, through the media container binding): receives the original bytes of video, long audio, scanned PDFs, HEIC, TIFF and oversized images to prepare as renditions; only for media that needs preparation.
+- **OpenRouter** (openrouter.ai): receives the text of each eligible source, with CPF, CNPJ, phone numbers and long digit runs replaced, one window of it per call, with the edge extraction prompt; only when `OPENROUTER_API_KEY` is set: on eligible sources of boxes that are neither intimate nor secret, after they are imported or remembered.
 <!-- /generated:processors -->
 
 - `pnpm docs:generate` rewrites the generated sections of the docs from the code; `pnpm docs:check` (the `docs` gate) fails when they, a link, a decision record or a stated fact drifts.

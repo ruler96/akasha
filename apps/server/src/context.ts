@@ -4,6 +4,7 @@ import type {
   SourceVectorCache,
   Embedder,
   GrantScope,
+  IntakeDuplicates,
   VerificationLanguage,
   Verifier,
   Pause,
@@ -26,6 +27,7 @@ export type RoleContext = {
   preparesMedia: boolean;
   embedder: Embedder;
   embeddingSpend: SpendCap;
+  intakeDuplicates: IntakeDuplicates;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
