@@ -75,6 +75,11 @@ describe('edge merge', () => {
     expect(existingEdgeOf({ edges, proposed: { fromEntityId: 1, toEntityId: 2, relation: RelationKind.MemberOf } })).toBe(11);
   });
 
+  it('finds the reverse direction of a symmetric relation', () => {
+    const spouses = [{ id: 12, fromEntityId: 1, toEntityId: 2, relation: RelationKind.Spouse }];
+    expect(existingEdgeOf({ edges: spouses, proposed: { fromEntityId: 2, toEntityId: 1, relation: RelationKind.Spouse } })).toBe(12);
+  });
+
   it('finds nothing for the reverse direction or another relation', () => {
     expect(existingEdgeOf({ edges, proposed: { fromEntityId: 2, toEntityId: 1, relation: RelationKind.MemberOf } })).toBeNull();
     expect(existingEdgeOf({ edges, proposed: { fromEntityId: 1, toEntityId: 2, relation: RelationKind.WorksAt } })).toBeNull();

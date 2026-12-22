@@ -24,6 +24,29 @@ describe('edge eligibility', () => {
     ).toBe(false);
   });
 
+  it('keeps a long note that quotes one code snippet', () => {
+    const prose = Array.from({ length: 9 }, () => 'Helena é sócia da Brisa Tecnologia desde 2024.');
+    expect(
+      isEligibleForEdges({
+        text: [...prose, 'const x = 1;'].join('\n'),
+        sensitivity: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(true);
+  });
+
+  it('refuses a file where code lines are at least the code line ratio of its lines', () => {
+    const code = Array.from({ length: 4 }, (_, index) => `const value${index} = ${index};`);
+    const prose = ['Helena é sócia da Brisa Tecnologia desde 2024.'];
+    expect(
+      isEligibleForEdges({
+        text: [...code, ...prose].join('\n'),
+        sensitivity: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
+  });
+
   it('refuses a template with unfilled placeholders', () => {
     expect(
       isEligibleForEdges({
