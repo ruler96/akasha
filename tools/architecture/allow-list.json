@@ -665,13 +665,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/media-preparer/src/media-preparer.ts",
-    "rule": "fallback",
-    "detail": "''",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
     "rule": "processor",
     "detail": "@akasha/jev-client",
