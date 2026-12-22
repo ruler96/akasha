@@ -885,6 +885,8 @@ function runInterrupted({
 }
 
 const WATCH_CYCLE_DONE = 'watch cycle done';
+const WHITE_PIXEL_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC';
+const BLACK_PIXEL_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
 const WATCH_CYCLE_TIMEOUT_MILLISECONDS = 60_000;
 
 function watchKilledScenario(): Scenario {
@@ -895,7 +897,7 @@ function watchKilledScenario(): Scenario {
       const home = workDirectory('watch-home');
       const folder = workDirectory('watch-folder');
       const environment = { ...baseEnvironment(), HOME: home };
-      writeFileSync(join(folder, 'receipt.png'), Buffer.from('fake png bytes for a receipt'));
+      writeFileSync(join(folder, 'receipt.png'), Buffer.from(WHITE_PIXEL_PNG_BASE64, 'base64'));
       writeFileSync(join(folder, 'notes.txt'), 'first note');
       const added = akasha({ args: ['watch', 'add', folder, '--box', BOX_SLUG], environment });
       const first = await runInterrupted({
@@ -903,7 +905,7 @@ function watchKilledScenario(): Scenario {
         environment,
         isReached: (output) => output.includes(WATCH_CYCLE_DONE),
       });
-      writeFileSync(join(folder, 'receipt.png'), Buffer.from('changed png bytes for a receipt'));
+      writeFileSync(join(folder, 'receipt.png'), Buffer.from(BLACK_PIXEL_PNG_BASE64, 'base64'));
       writeFileSync(join(folder, 'font.ttf'), Buffer.from('not a font'));
       rmSync(join(folder, 'notes.txt'));
       const second = await runInterrupted({
@@ -918,7 +920,7 @@ function watchKilledScenario(): Scenario {
           first.signal === 'SIGKILL' &&
           first.output.includes('created 2') &&
           second.signal === 'SIGKILL' &&
-          second.output.includes('created 1') &&
+          second.output.includes('created 2') &&
           status.stdout.includes(`${folder} -> box ${BOX_SLUG}: 2 files seen`),
         detail:
           'watch killed twice: the first cycle imports two files, the second imports only the changed and new ones, and the removed note is not re-imported',
