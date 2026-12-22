@@ -3,6 +3,7 @@ import {
   MILLISECONDS_PER_HOUR,
   readableSourceStatement,
   type GrantScope,
+  type HandoffListRecord,
   type HandoffRecord,
   type ReadableSourceRow,
   type Sensitivity,
@@ -13,8 +14,6 @@ import {
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
 import { instantBefore } from './time';
-
-export type HandoffListRecord = HandoffRecord & { pickupCount: number };
 
 export type HandoffView = {
   id: number;
