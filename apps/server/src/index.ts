@@ -3,6 +3,8 @@ import {
   systemClock,
   withSpendCap,
   type AuditLog,
+  type EdgeJobRepository,
+  type EdgeSourceCatalog,
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
@@ -29,6 +31,8 @@ import {
   sqlSpendLedger,
   sqlVerificationRepository,
   sqlAuditLog,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
   sqlHandoffRepository,
   sqlHarnessReadModel,
   sqlUnitOfWork,
@@ -91,6 +95,14 @@ export class BrainStore extends CoreBrainStore {
 
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected edgeJobRepository(): EdgeJobRepository {
+    return sqlEdgeJobRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected edgeSourceCatalog(): EdgeSourceCatalog {
+    return sqlEdgeSourceCatalog({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected unitOfWork(): UnitOfWork {

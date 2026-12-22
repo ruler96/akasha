@@ -348,7 +348,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       });
       const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
       const edgeExtraction = await edgeExtractionStatusOf({
-        database,
+        edgeJobs: context.edgeJobs,
         isConfigured: context.isEdgeExtractorConfigured,
         clock: context.clock,
         spendLedger: context.spendLedger,
@@ -413,7 +413,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant(), limit });
+      const backlog = await enqueueEdgeBacklogOf({ edgeSources: context.edgeSources, edgeJobs: context.edgeJobs, at: nowInstant(), limit });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },
