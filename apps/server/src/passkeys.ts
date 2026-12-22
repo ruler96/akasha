@@ -11,7 +11,6 @@ import type { z } from 'zod';
 import { RELYING_PARTY_NAME } from './constants';
 import type { NewPasskey, PasskeyRecord } from './directory';
 import type { authenticationResponseSchema, registrationResponseSchema } from './passkey-schemas';
-import { publicOriginOf } from './config';
 
 const USER_VERIFICATION = 'required';
 const RESIDENT_KEY = 'required';
@@ -21,22 +20,22 @@ export type RegistrationResponse = z.infer<typeof registrationResponseSchema>;
 
 export type AuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
 
-function relyingPartyId({ env }: { env: Cloudflare.Env }): string {
-  return new URL(publicOriginOf({ env })).hostname;
+function relyingPartyIdOf({ publicOrigin }: { publicOrigin: string }): string {
+  return new URL(publicOrigin).hostname;
 }
 
 export function createRegistrationOptions({
-  env,
+  publicOrigin,
   ownerId,
   displayName,
 }: {
-  env: Cloudflare.Env;
+  publicOrigin: string;
   ownerId: string;
   displayName: string;
 }): Promise<PublicKeyCredentialCreationOptionsJSON> {
   return generateRegistrationOptions({
     rpName: RELYING_PARTY_NAME,
-    rpID: relyingPartyId({ env }),
+    rpID: relyingPartyIdOf({ publicOrigin }),
     userName: displayName,
     userDisplayName: displayName,
     userID: new TextEncoder().encode(ownerId),
@@ -45,16 +44,16 @@ export function createRegistrationOptions({
   });
 }
 
-export function createAuthenticationOptions({ env }: { env: Cloudflare.Env }): Promise<PublicKeyCredentialRequestOptionsJSON> {
-  return generateAuthenticationOptions({ rpID: relyingPartyId({ env }), userVerification: USER_VERIFICATION });
+export function createAuthenticationOptions({ publicOrigin }: { publicOrigin: string }): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return generateAuthenticationOptions({ rpID: relyingPartyIdOf({ publicOrigin }), userVerification: USER_VERIFICATION });
 }
 
 export async function verifyRegistration({
-  env,
+  publicOrigin,
   response,
   expectedChallenge,
 }: {
-  env: Cloudflare.Env;
+  publicOrigin: string;
   response: RegistrationResponse;
   expectedChallenge: string;
 }): Promise<NewPasskey | null> {
@@ -62,8 +61,8 @@ export async function verifyRegistration({
     const verification = await verifyRegistrationResponse({
       response,
       expectedChallenge,
-      expectedOrigin: publicOriginOf({ env }),
-      expectedRPID: relyingPartyId({ env }),
+      expectedOrigin: publicOrigin,
+      expectedRPID: relyingPartyIdOf({ publicOrigin }),
       requireUserVerification: true,
     });
     if (!verification.verified) return null;
@@ -80,12 +79,12 @@ export async function verifyRegistration({
 }
 
 export async function verifyAuthentication({
-  env,
+  publicOrigin,
   response,
   expectedChallenge,
   passkey,
 }: {
-  env: Cloudflare.Env;
+  publicOrigin: string;
   response: AuthenticationResponse;
   expectedChallenge: string;
   passkey: PasskeyRecord;
@@ -94,8 +93,8 @@ export async function verifyAuthentication({
     const verification = await verifyAuthenticationResponse({
       response,
       expectedChallenge,
-      expectedOrigin: publicOriginOf({ env }),
-      expectedRPID: relyingPartyId({ env }),
+      expectedOrigin: publicOrigin,
+      expectedRPID: relyingPartyIdOf({ publicOrigin }),
       credential: { id: passkey.credentialId, publicKey: passkey.publicKey, counter: passkey.counter, transports: passkey.transports },
       requireUserVerification: true,
     });
