@@ -39,6 +39,10 @@ const BATCHED_FIXTURE = 'batched.pdf';
 const BATCHED_SCANNED_PAGE_COUNT = 105;
 const SCANNED_LONG_FIXTURE = 'scanned-long.pdf';
 const SCANNED_LONG_PAGE_COUNT = 105;
+const VOICE_NOTE_FIXTURE = 'voice-note.aac';
+const SPEECH_AAC_FIXTURE = 'fala.aac';
+const VOICE_NOTE_SPEECH_CHUNK_COUNT = 1;
+const MPEG_AUDIO_MIME = 'audio/mpeg';
 const SCANNED_IN_ZIP_FIXTURE = 'scanned-in-zip.zip';
 const SCANNED_LONG_PDF_FILE = 'scanned-long.pdf';
 const ANIMATED_GIF_FIXTURE = 'animated.gif';
@@ -797,6 +801,14 @@ async function main(): Promise<void> {
     const isScannedLongKept =
       scannedLong !== undefined && scannedLong.renditionMimes[PNG_MIME] === SCANNED_LONG_PAGE_COUNT && scannedLong.searchVerified;
     if (scannedLong !== undefined && !isScannedLongKept) throw new Error(`${SCANNED_LONG_FIXTURE} lost its scanned pages`);
+    const voiceNote = reports.find((report) => report.file === VOICE_NOTE_FIXTURE);
+    const isVoiceNoteSpoken =
+      voiceNote !== undefined && voiceNote.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && voiceNote.searchVerified;
+    if (voiceNote !== undefined && !isVoiceNoteSpoken) throw new Error(`${VOICE_NOTE_FIXTURE} did not become searchable speech`);
+    const speechAac = reports.find((report) => report.file === SPEECH_AAC_FIXTURE);
+    const isSpeechAacSpoken =
+      speechAac !== undefined && speechAac.renditionMimes[MPEG_AUDIO_MIME] === VOICE_NOTE_SPEECH_CHUNK_COUNT && speechAac.searchVerified;
+    if (speechAac !== undefined && !isSpeechAacSpoken) throw new Error(`${SPEECH_AAC_FIXTURE} did not become searchable speech`);
     const zipped = reports.find((report) => report.file === SCANNED_IN_ZIP_FIXTURE);
     if (zipped !== undefined) {
       const zipSha = await sha256Of({ path: join(directory, SCANNED_IN_ZIP_FIXTURE) });
