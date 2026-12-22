@@ -28,7 +28,7 @@ export * from './verifier-port';
 export * from './pause';
 export * from './spend-ledger';
 export * from './provider-failure';
-export * from './media-blob-store';
+export * from './media-blob-port';
 export * from './media-extraction';
 export * from './whatsapp-chat';
 export * from './email';

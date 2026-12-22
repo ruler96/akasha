@@ -383,6 +383,29 @@ describe('processor import rule', () => {
   });
 });
 
+describe('exemptions per rule', () => {
+  it('never exempts a libs/core file from forbidden APIs by its filename', () => {
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/clock-adapter.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-client.ts', text: "await fetch('https://example.com');" }).length).toBe(
+      1,
+    );
+  });
+
+  it('keeps brain-store and the CLI entry point out of the forbidden-API exemption', () => {
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/brain-store.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/brain-store.ts', text: "await fetch('https://example.com');" }).length).toBe(
+      1,
+    );
+    expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/main.ts', text: 'const at = Date.now();' }).length).toBe(1);
+  });
+
+  it('lets only the CLI entry point import an adapter outside the composition roots', () => {
+    const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
+  });
+});
+
 describe('adapter files', () => {
   it('flags an adapter file under libs/core', () => {
     expect(adapterFileViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
