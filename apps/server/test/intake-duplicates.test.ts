@@ -13,6 +13,12 @@ type Report = {
 };
 type Row = Record<string, unknown>;
 
+function idOf({ ids, reference }: { ids: Record<string, string>; reference: string }): string {
+  const id = ids[reference];
+  if (id === undefined) throw new Error(`No source for ${reference}`);
+  return id;
+}
+
 const WORK_BOX = 'work-personal';
 const HOME_BOX = 'home-personal';
 const UNSUPPORTED_DETAIL = 'image/heic';
@@ -71,10 +77,12 @@ describe('intake_duplicates', () => {
       ],
     });
     const group = (await report({ token })).contentHashes.groups.find((candidate) =>
-      candidate.sourceIds.includes(ids['dup-same-text-work']),
+      candidate.sourceIds.includes(idOf({ ids, reference: 'dup-same-text-work' })),
     );
     expect(group).toBeDefined();
-    expect([...(group?.sourceIds ?? [])].sort()).toEqual([ids['dup-same-text-work'], ids['dup-same-text-home']].sort());
+    expect([...(group?.sourceIds ?? [])].sort()).toEqual(
+      [idOf({ ids, reference: 'dup-same-text-work' }), idOf({ ids, reference: 'dup-same-text-home' })].sort(),
+    );
     expect([...(group?.boxSlugs ?? [])].sort()).toEqual([HOME_BOX, WORK_BOX].sort());
   });
 
@@ -119,7 +127,7 @@ describe('intake_duplicates', () => {
       items: [itemOf({ reference: 'unique-alone-in-box', box: WORK_BOX, text: 'Anotação única que não se repete em nenhuma caixa.' })],
     });
     const everyGroup = (await report({ token })).contentHashes.groups.flatMap((group) => group.sourceIds);
-    expect(everyGroup).not.toContain(ids['unique-alone-in-box']);
+    expect(everyGroup).not.toContain(idOf({ ids, reference: 'unique-alone-in-box' }));
   });
 
   it('is read-only', async () => {
@@ -133,12 +141,17 @@ describe('intake_duplicates', () => {
 
   it('bounds the groups with the limit and reports the full counts', async () => {
     const token = await ownerToken();
+    await importItems({
+      token,
+      items: [
+        itemOf({ reference: 'bound-first-work', box: WORK_BOX, text: 'Primeira nota repetida nas duas caixas.' }),
+        itemOf({ reference: 'bound-first-home', box: HOME_BOX, text: 'Primeira nota repetida nas duas caixas.' }),
+        itemOf({ reference: 'bound-second-work', box: WORK_BOX, text: 'Segunda nota repetida nas duas caixas.' }),
+        itemOf({ reference: 'bound-second-home', box: HOME_BOX, text: 'Segunda nota repetida nas duas caixas.' }),
+      ],
+    });
     const limited = await report({ token, limit: 1 });
     expect(limited.contentHashes.groups).toHaveLength(1);
-    const totalGroups = await countOf({
-      sql: 'SELECT COUNT(*) AS total FROM (SELECT content_hash FROM sources GROUP BY content_hash HAVING COUNT(DISTINCT box_id) > 1)',
-    });
-    expect(limited.contentHashes.count).toBe(totalGroups);
-    expect(totalGroups).toBeGreaterThan(1);
+    expect(limited.contentHashes.count).toBe(2);
   });
 });

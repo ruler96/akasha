@@ -10,6 +10,7 @@ import { registerHarnessTools } from './harness-tools';
 import { registerOwnerBoxTools } from './owner-box-tools';
 import { registerOwnerDataTools } from './owner-data-tools';
 import { registerOwnerExportTools } from './owner-export-tools';
+import { registerOwnerIntakeTools } from './owner-intake-tools';
 import { registerOwnerImportTools } from './owner-import-tools';
 import { registerOwnerMoveTools } from './owner-move-tools';
 import { registerOwnerMediaTools } from './owner-media-tools';
@@ -49,6 +50,7 @@ export function createToolsServer({
   registerOwnerDataTools({ server, context });
   registerOwnerBoxTools({ server, context });
   registerOwnerExportTools({ server, context });
+  registerOwnerIntakeTools({ server, context });
   registerOwnerImportTools({ server, context });
   registerOwnerMediaTools({ server, context });
   registerOwnerVerificationTools({ server, context });

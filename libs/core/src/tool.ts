@@ -32,6 +32,7 @@ export enum Tool {
   Brief = 'brief',
   Status = 'status',
   ExportRecords = 'export_records',
+  IntakeDuplicates = 'intake_duplicates',
   ImportSources = 'import_sources',
   AcceptFacts = 'accept_facts',
   RestoreRecords = 'restore_records',
