@@ -1,9 +1,6 @@
 {
   "ignore": [".agents/**", "scripts/fixtures/**"],
   "ignoreBinaries": ["say", "ffmpeg", "wrangler", "akasha"],
-  "ignoreIssues": {
-    "tools/architecture/src/rules.ts": ["exports", "types"]
-  },
   "workspaces": {
     "apps/server": {
       "entry": ["e2e/worker.ts", "e2e/pdf-fixtures.ts", "e2e/totality-fixtures.ts", "test/worker-entry.ts", "live/*.test.ts"],

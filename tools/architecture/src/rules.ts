@@ -15,19 +15,19 @@ export enum Rule {
   Dependency = 'dependency',
 }
 
-export enum UrlProtocol {
+enum UrlProtocol {
   Http = 'http:',
   Https = 'https:',
 }
 
-export enum LoopbackHost {
+enum LoopbackHost {
   Localhost = 'localhost',
   Ipv4Loopback = '127.0.0.1',
 }
 
 export type Violation = { file: string; rule: Rule; detail: string };
 
-export type AllowEntry = { file: string; rule: Rule; detail: string; adr: string };
+type AllowEntry = { file: string; rule: Rule; detail: string; adr: string };
 
 export type Report = { unallowed: Violation[]; staleEntries: AllowEntry[] };
 
@@ -371,7 +371,7 @@ export function processorImportViolationsOf({ file, text }: { file: string; text
     .map((detail) => ({ file, rule: Rule.Processor, detail }));
 }
 
-export const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
+const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   core: 'libs/core',
   client: 'libs/client',
   'jev-client': 'libs/jev-client',
