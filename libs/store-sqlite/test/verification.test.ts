@@ -12,9 +12,9 @@ import {
   MEDIA_PREPARATION_SCHEMA_SQL,
   SOURCE_CHUNK_SCHEMA_SQL,
   SOURCES_INDEX_SCHEMA_SQL,
-} from '../src';
-import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const LIMIT = 10;
 
