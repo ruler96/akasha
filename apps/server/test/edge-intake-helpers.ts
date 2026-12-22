@@ -21,6 +21,7 @@ import {
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlLexicalIndex,
+  sqlRoleReadModel,
   sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
@@ -49,6 +50,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     harnessReadModel: sqlHarnessReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
     lexicalIndex: sqlLexicalIndex({ database }),
     vectorIndex: sqlVectorIndex({ database }),

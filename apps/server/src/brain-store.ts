@@ -11,6 +11,7 @@ import {
   type Verifier,
   type MediaTextExtractor,
   type AuditLog,
+  type RoleReadModel,
   type HandoffRepository,
   type HarnessReadModel,
   type IntakeDuplicates,
@@ -256,6 +257,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract unitOfWork(): UnitOfWork;
 
+  protected abstract roleReadModel(): RoleReadModel;
+
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
       embeddings: this.embeddingBackfill(),
@@ -329,6 +332,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             harnessReadModel: this.harnessReadModel(),
             auditLog: this.auditLog(),
             unitOfWork: this.unitOfWork(),
+            roleReadModel: this.roleReadModel(),
             vectorCache: this.sourceVectorCache,
             lexicalIndex: this.lexicalIndex(),
             vectorIndex: this.vectorIndex(),

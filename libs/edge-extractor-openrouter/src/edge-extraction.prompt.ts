@@ -26,3 +26,5 @@ Texto: "export const x = 1" -> {edges: []}
 <output>JSON: {edges: [{from, relation, label, to, evidence}]}</output>
 `;
 }
+
+export const EDGE_EXTRACTION_PROMPT_VERSION = 'v1';

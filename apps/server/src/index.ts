@@ -9,6 +9,7 @@ import {
   type IntakeDuplicates,
   type LexicalIndex,
   type Pause,
+  type RoleReadModel,
   type UnitOfWork,
   type SpendLedger,
   type Stopwatch,
@@ -22,6 +23,7 @@ import {
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlLexicalIndex,
+  sqlRoleReadModel,
   sqlSpendLedger,
   sqlUnitOfWork,
   sqlVectorIndex,
@@ -73,6 +75,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected roleReadModel(): RoleReadModel {
+    return sqlRoleReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected unitOfWork(): UnitOfWork {
