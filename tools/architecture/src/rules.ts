@@ -19,7 +19,7 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts'];
+const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
 const SQL_NOW_LITERAL = "'now'";
 const CORE_DIRECTORY = 'libs/core';
@@ -31,7 +31,7 @@ const WORKSPACE_SCOPE = '@akasha/';
 const CORE_FORBIDDEN_MODULE_PREFIXES = ['node:', 'cloudflare:'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
-  fetch: /(?<![\w.])fetch\(/,
+  fetch: /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(/,
   setTimeout: /(?<![\w.])setTimeout\(/,
   setInterval: /(?<![\w.])setInterval\(/,
   'Date.now': /\bDate\.now\(/,
