@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SplitPhase, type SplitProgress, type WriteOperation } from '@akasha/core';
 import { sqlSplitRepository } from '../src/split-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
+import { CLIENT_BOX, boxIdBySlug, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
@@ -76,5 +77,34 @@ describe('split repository', () => {
         params: [HEALTH_SOURCE.id],
       }),
     ).toEqual({ parentId: WORK_SOURCE.id, partIndex: 2 });
+  });
+});
+
+const RESTRICTED_SOURCE_ID = `source-${CLIENT_BOX.slug}-Marta`;
+
+describe('split repository in a restricted box', () => {
+  it('reads and writes progress and parts without any box filter, as the raw builders did', async () => {
+    const database = await seeded();
+    await seedBoxes({ database, boxes: [CLIENT_BOX] });
+    await seedBoxEntity({ database, box: CLIENT_BOX, name: 'Marta', fact: 'signed the contract' });
+    const repository = sqlSplitRepository({ database });
+    const key = { sourceId: RESTRICTED_SOURCE_ID, sha256: SHA256 };
+    expect(await repository.parentOf({ sourceId: RESTRICTED_SOURCE_ID })).toMatchObject({
+      boxId: await boxIdBySlug({ database, slug: CLIENT_BOX.slug }),
+      domain: CLIENT_BOX.domain,
+      sensitivity: CLIENT_BOX.sensitivity,
+    });
+    expect(await repository.progressOf(key)).toBeNull();
+    await commitOf({ database, operation: repository.saveProgressOperation({ ...key, progress: PROGRESS }) });
+    expect(await repository.progressOf(key)).toEqual(PROGRESS);
+    await commitOf({
+      database,
+      operation: repository.partLinkOperation({ partId: RESTRICTED_SOURCE_ID, parentId: WORK_SOURCE.id, partIndex: 1 }),
+    });
+    expect(
+      await database.first({ sql: 'SELECT part_of_source_id AS parentId FROM sources WHERE id = ?', params: [RESTRICTED_SOURCE_ID] }),
+    ).toEqual({ parentId: WORK_SOURCE.id });
+    await commitOf({ database, operation: repository.deleteProgressOperation(key) });
+    expect(await repository.progressOf(key)).toBeNull();
   });
 });

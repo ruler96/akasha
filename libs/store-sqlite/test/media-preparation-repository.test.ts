@@ -3,6 +3,7 @@ import { MediaJobStatus, MediaPreparationStatus, MediaRenderer, registerMediaSta
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlMediaPreparationRepository } from '../src/media-preparation-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
+import { CLIENT_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { NOW, sourceStatements, WORK_SOURCE } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
@@ -180,5 +181,73 @@ describe('media preparation repository', () => {
       }),
     });
     expect(await repository.inProgressPreparations()).toEqual([{ sourceId: WORK_SOURCE.id, pagesRendered: 2, pagesTotal: 9 }]);
+  });
+});
+
+const RESTRICTED_SOURCE_ID = `source-${CLIENT_BOX.slug}-Marta`;
+
+async function seededRestricted(): Promise<NodeSqliteDatabase> {
+  const database = new NodeSqliteDatabase();
+  await seedBoxes({ database, boxes: [CLIENT_BOX] });
+  await seedBoxEntity({ database, box: CLIENT_BOX, name: 'Marta', fact: 'signed the contract' });
+  await database.transaction([
+    registerMediaStatement({ sha256: MEDIA.sha256, mime: MEDIA.mime, size: MEDIA.size, at: NOW }),
+    registerMediaStatement({ sha256: RENDITION.sha256, mime: RENDITION.mime, size: RENDITION.size, at: NOW }),
+  ]);
+  await sqlUnitOfWork({ database }).commit({
+    operations: [sqlMediaJobRepository({ database }).linkOperation({ sourceId: RESTRICTED_SOURCE_ID, media: [MEDIA], at: NOW })],
+  });
+  return database;
+}
+
+describe('media preparation repository in a restricted box', () => {
+  it('reads by sha256 and source without any box filter, as the raw builders did', async () => {
+    const database = await seededRestricted();
+    const repository = sqlMediaPreparationRepository({ database });
+    expect(await repository.sourcesLinkingMedia({ sha256: MEDIA.sha256 })).toEqual([RESTRICTED_SOURCE_ID]);
+    expect(await repository.linkedMediaOfSource({ sourceId: RESTRICTED_SOURCE_ID })).toEqual([MEDIA.sha256]);
+    expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toBeNull();
+    expect(await repository.activeCount()).toBe(0);
+    expect(await repository.inProgressPreparations()).toEqual([]);
+  });
+
+  it('writes the preparation of media linked to a restricted source and lists it as in progress', async () => {
+    const database = await seededRestricted();
+    const repository = sqlMediaPreparationRepository({ database });
+    await commitOf({ database, operation: repository.queueOperation({ sha256: MEDIA.sha256, at: NOW }) });
+    await commitOf({
+      database,
+      operation: repository.progressOperation({
+        sha256: MEDIA.sha256,
+        status: MediaPreparationStatus.Running,
+        attempts: 0,
+        uploadedBytes: 10,
+        nextAttemptAt: NOW,
+        reason: null,
+        batch: BATCH,
+        at: NOW,
+      }),
+    });
+    await commitOf({
+      database,
+      operation: repository.renditionOperation({ originalSha256: MEDIA.sha256, renditionSha256: RENDITION.sha256 }),
+    });
+    expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Running });
+    expect(await repository.activeCount()).toBe(1);
+    expect(await repository.inProgressPreparations()).toEqual([{ sourceId: RESTRICTED_SOURCE_ID, pagesRendered: 2, pagesTotal: 9 }]);
+    expect(await repository.renditionsOf({ originalSha256: MEDIA.sha256 })).toEqual([RENDITION]);
+  });
+
+  it('marks done, client rendered and retries failed preparations of a restricted source', async () => {
+    const database = await seededRestricted();
+    const repository = sqlMediaPreparationRepository({ database });
+    await commitOf({ database, operation: repository.clientRenderedOperation({ sha256: MEDIA.sha256, at: NOW }) });
+    expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ renderedBy: MediaRenderer.Client });
+    await database.run({ sql: 'UPDATE media_preparations SET status = ?', params: [MediaPreparationStatus.Failed] });
+    await database.run({ sql: 'UPDATE media_jobs SET status = ?', params: [MediaJobStatus.Failed] });
+    await commitOf({ database, operation: repository.retryFailedOperation({ at: LATER }) });
+    expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Pending });
+    await commitOf({ database, operation: repository.doneOperation({ sha256: MEDIA.sha256, at: LATER }) });
+    expect(await repository.preparationOf({ sha256: MEDIA.sha256 })).toMatchObject({ status: MediaPreparationStatus.Done });
   });
 });
