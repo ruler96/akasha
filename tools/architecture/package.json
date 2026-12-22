@@ -4,13 +4,11 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "sql-inventory": "tsx src/print-sql-inventory.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "smol-toml": "1.9.1",
-    "tsx": "4.23.15",
     "typescript-ast": "npm:typescript@5.9.3",
     "vitest": "5.0.5"
   }

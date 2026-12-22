@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
   adapterFileViolationsOf,
@@ -611,20 +610,6 @@ describe('no SQL in the core rule', () => {
   it('is limited to non-test core source', () => {
     expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
     expect(noSqlInCoreViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
-  });
-});
-
-describe('SQL inventory by storage PR', () => {
-  it('names the storage PR that removes a core SQL module, and the schema PR for a schema', () => {
-    expect(storagePrLabelOf({ file: 'libs/core/src/graph-writes.ts' })).toBe('PR 4');
-    expect(storagePrLabelOf({ file: 'libs/core/src/boxes-schema.ts' })).toBe('PR 9');
-    expect(storagePrLabelOf({ file: 'libs/core/src/schema-migrations.ts' })).toBe('PR 9');
-    expect(storagePrLabelOf({ file: 'libs/core/src/brand-new-statements.ts' })).toBe('unassigned');
-  });
-
-  it('gives every SQL-bearing core module a storage PR', () => {
-    const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
-    expect(unassigned).toEqual([]);
   });
 });
 
