@@ -422,8 +422,16 @@ function runClient({
     { encoding: 'utf8', timeout: CLIENT_TIMEOUT_MILLISECONDS, maxBuffer: MAX_OUTPUT_BYTES },
   );
   const checks = parseChecks({ output: client.stdout });
-  const problem = checks.length === 0 ? `no results; ${client.stderr.slice(-500)}` : null;
+  const problem =
+    checks.length === 0
+      ? `no results; ${exitTextOf({ status: client.status, signal: client.signal })}; ${client.stderr.slice(-500)}`
+      : null;
   return { image: image.label, group, checks, problem };
+}
+
+function exitTextOf({ status, signal }: { status: number | null; signal: NodeJS.Signals | null }): string {
+  if (signal !== null) return `killed by ${signal}`;
+  return `exit ${status}`;
 }
 
 function runGroup({ tag, image, groupRun }: { tag: string; image: MatrixImage; groupRun: GroupRun }): GroupResult {

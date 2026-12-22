@@ -1,4 +1,10 @@
-import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MEDIA_RETRY_FAILED_MAX_JOBS, MEDIA_SHA256_LENGTH } from './constants';
+import {
+  MEDIA_ATTENTION_LIST_LIMIT,
+  MEDIA_PENDING_LIST_LIMIT,
+  MEDIA_RETRY_FAILED_MAX_JOBS,
+  MEDIA_SHA256_LENGTH,
+  MEDIA_UNSUPPORTED_LIST_LIMIT,
+} from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
 import { MediaPreparationStatus } from './media-preparation';
@@ -117,6 +123,21 @@ export function pendingMediaJobsStatement({ offset }: { offset: number }): SqlSt
 
 export function pendingMediaJobCountStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE status = ?', params: [MediaJobStatus.Pending] };
+}
+
+export type UnsupportedMediaJob = { sourceId: string; sha256: string; mime: string; size: number };
+
+export function unsupportedMediaJobsStatement({ offset }: { offset: number }): SqlStatement {
+  return {
+    sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size
+      FROM media_jobs j JOIN media m ON m.sha256 = j.sha256
+      WHERE j.status = ? ORDER BY j.source_id, j.sha256 LIMIT ? OFFSET ?`,
+    params: [MediaJobStatus.Unsupported, MEDIA_UNSUPPORTED_LIST_LIMIT, offset],
+  };
+}
+
+export function unsupportedMediaJobCountStatement(): SqlStatement {
+  return { sql: 'SELECT COUNT(*) AS count FROM media_jobs WHERE status = ?', params: [MediaJobStatus.Unsupported] };
 }
 
 export type AwaitingAttachment = { sourceId: string; sha256: string };
