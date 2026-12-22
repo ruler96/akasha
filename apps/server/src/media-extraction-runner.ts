@@ -3,6 +3,9 @@ import {
   backoffMillisecondsOf,
   dueMediaJobStatement,
   isEmailOf,
+  isGenericMimeOf,
+  MEDIA_SNIFF_HEAD_BYTES,
+  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   parseEmailOf,
   heldMediaJobsStatement,
   holdMediaJobStatement,
@@ -27,6 +30,7 @@ import {
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
+  MEDIA_NO_READABLE_TEXT_REASON,
   MediaKind,
   PDF_MIME,
   queueMediaPreparationStatement,
@@ -41,6 +45,7 @@ import {
   isSplitJobOf,
   TransientExtractionError,
   TransientVerificationError,
+  UnsupportedMediaError,
   RejectedVerificationError,
   VERIFIER_UNAVAILABLE_MESSAGE,
   extractWithTilesOf,
@@ -145,18 +150,18 @@ async function completeJob({
     await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: nowInstant() }));
     return;
   }
-  if (extracted.outcome === ExtractionOutcome.NoText) {
+  const isBlankText = extracted.outcome === ExtractionOutcome.Text && extracted.text.trim().length === 0;
+  if (extracted.outcome === ExtractionOutcome.NoText || isBlankText) {
     await finishJob({
       database,
       job,
       status: MediaJobStatus.Failed,
       attempts,
-      reason: noTextReasonOf({ kind }),
+      reason: extracted.outcome === ExtractionOutcome.NoText ? noTextReasonOf({ kind }) : MEDIA_NO_READABLE_TEXT_REASON,
       extractedCharacters: null,
     });
     return;
   }
-  const isVerifiable = extracted.text.length > 0;
   const requested = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   if (requested === null) {
     await finishJob({
@@ -169,7 +174,7 @@ async function completeJob({
     });
     return;
   }
-  const isVerificationAsked = isVerifiable && requested.isVerificationRequested === DATABASE_TRUE;
+  const isVerificationAsked = requested.isVerificationRequested === DATABASE_TRUE;
   const decision = isVerificationAsked ? await decisionOrUnavailable({ verify, text: extracted.text }) : null;
   const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
   const at = nowInstant();
@@ -184,7 +189,7 @@ async function completeJob({
     });
     return;
   }
-  const holdReason = isVerifiable ? holdReasonOf({ current, extracted: extracted.text }) : null;
+  const holdReason = holdReasonOf({ current, extracted: extracted.text });
   if (holdReason !== null) {
     await database.run(
       holdMediaJobStatement({
@@ -199,9 +204,7 @@ async function completeJob({
     );
     return;
   }
-  const indexStatements = isVerifiable
-    ? indexExtractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text, decision, at })
-    : [];
+  const indexStatements = indexExtractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
   await database.transaction([
     ...indexStatements,
     finishMediaJobStatement({
@@ -275,6 +278,17 @@ function failureKindOf({ error }: { error: unknown }): ProviderFailureKind | nul
 }
 
 async function failJob({ database, job, error }: { database: SqlDatabase; job: DueMediaJob; error: unknown }): Promise<void> {
+  if (error instanceof UnsupportedMediaError) {
+    await finishJob({
+      database,
+      job,
+      status: MediaJobStatus.Unsupported,
+      attempts: job.attempts + 1,
+      reason: reasonOf({ error }),
+      extractedCharacters: null,
+    });
+    return;
+  }
   const failureKind = failureKindOf({ error });
   const disposition =
     failureKind === null ? FailureDisposition.Permanent : dispositionOf({ consumer: ProviderConsumer.Extraction, kind: failureKind });
@@ -361,6 +375,47 @@ async function runSplitJob({
     }
   } catch (error) {
     await failJob({ database, job, error });
+  }
+}
+
+async function sniffedJobOf({
+  database,
+  job,
+  readMedia,
+}: {
+  database: SqlDatabase;
+  job: DueMediaJob;
+  readMedia: ReadMedia;
+}): Promise<DueMediaJob | null> {
+  try {
+    const head = await readMedia({ sha256: job.sha256, range: { offset: 0, length: MEDIA_SNIFF_HEAD_BYTES } });
+    if (head === null) {
+      await finishJob({
+        database,
+        job,
+        status: MediaJobStatus.Failed,
+        attempts: job.attempts + 1,
+        reason: MEDIA_MISSING_OBJECT_REASON,
+        extractedCharacters: null,
+      });
+      return null;
+    }
+    const mime = contentMimeOf({ declaredMime: job.mime, bytes: new Uint8Array(head) });
+    if (mediaKindOf({ mime }) === MediaKind.Unsupported) {
+      await finishJob({
+        database,
+        job,
+        status: MediaJobStatus.Unsupported,
+        attempts: job.attempts,
+        reason: MEDIA_UNRECOGNIZED_CONTENT_REASON,
+        extractedCharacters: null,
+      });
+      return null;
+    }
+    return { ...job, mime };
+  } catch (error) {
+    await failJob({ database, job, error });
+    return null;
   }
 }
 
@@ -451,9 +506,10 @@ export async function runExtractionSlice({
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
     if (Date.now() >= deadline) return;
-    const [job] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
-    if (job === undefined) return;
-    await runJob({ database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
+    const [declaredJob] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: nowInstant(), limit: 1 }));
+    if (declaredJob === undefined) return;
+    const job = isGenericMimeOf({ mime: declaredJob.mime }) ? await sniffedJobOf({ database, job: declaredJob, readMedia }) : declaredJob;
+    if (job !== null) await runJob({ database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
     return drain();
   }
   await drain();

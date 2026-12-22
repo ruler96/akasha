@@ -17,8 +17,9 @@ The server had no USD ceiling on Jev. A single import can fan out to many verifi
 - `withSpendCap` decorates `JevVerifier`. Before a verification it reads the day's total; at or above `JEV_DAILY_SPEND_CAP_USD` it returns `Failed{BudgetExhausted}` without calling Jev.
 - The media path maps `BudgetExhausted` to `BudgetExhaustedError`, which the extraction runner defers (ADR 0031). Verification sources report it as unavailable and store the item unverified, as for any failed verification.
 - The ledger is per owner, because it lives in the owner's object. It is not a global counter.
-- `JEV_DAILY_SPEND_CAP_USD` is 2 USD per owner per UTC day, per the owner.
-- Embeddings are not capped in this change. A follow-up caps them with a cost estimate from input tokens.
+- Both caps are required configuration (`JEV_DAILY_SPEND_CAP_USD` = 2, `EMBEDDING_DAILY_SPEND_CAP_USD` = 2, USD per owner per UTC day), set in `apps/server/wrangler.toml`. A missing or non-numeric value fails the request.
+- At the embedding cap the backfill defers, not fails: the sources stay pending, the alarm resumes at the next UTC midnight, and the owner's `status` reports `vectorBackfill` with `pendingSources`, `spentTodayUsd`, `capUsd` and the reason `daily embedding spend cap reached`.
+- Embeddings are capped at `EMBEDDING_DAILY_SPEND_CAP_USD` (2 USD per owner per UTC day). Workers AI does not return a cost for an embedding, so each embed call records an estimate: the input characters divided by `CHARACTERS_PER_TOKEN`, priced at `EMBEDDING_PRICE_PER_MILLION_USD` (0.012 USD per million input tokens for `@cf/baai/bge-m3`, from the [Workers AI pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/)). `withEmbeddingSpendCap` throws `SpendCapReachedError` at the cap without calling the model; hybrid search reads that as an unavailable vector leg and answers from the lexical leg (ADR 0031).
 
 ## Consequences
 
@@ -28,5 +29,5 @@ The server had no USD ceiling on Jev. A single import can fan out to many verifi
 
 ## Revisit when
 
-- Embedding spend is capped in the follow-up (`EMBEDDING_DAILY_SPEND_CAP_USD`).
+- Workers AI returns a cost for an embedding, so the estimate can be replaced by the billed cost.
 - A global budget is required, which needs a new ADR.

@@ -6,9 +6,14 @@ export * from '../src/index';
 export { default } from '../src/index';
 
 let armedDependencies: MediaAlarmDependencies | null = null;
+let armedSourceEmbedder: Embedder = HASHING_EMBEDDER;
 
 export function armMediaAlarm({ dependencies }: { dependencies: MediaAlarmDependencies | null }): void {
   armedDependencies = dependencies;
+}
+
+export function armSourceEmbedder({ embedder }: { embedder: Embedder }): void {
+  armedSourceEmbedder = embedder;
 }
 
 export class BrainStore extends ProductionBrainStore {
@@ -17,6 +22,6 @@ export class BrainStore extends ProductionBrainStore {
   }
 
   protected sourceEmbedder(): Embedder {
-    return HASHING_EMBEDDER;
+    return armedSourceEmbedder;
   }
 }

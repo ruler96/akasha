@@ -36,6 +36,8 @@ export type ImportArguments = {
 
 export type ImportFailure = { externalReference: string | null; reason: string };
 
+export type ImportRefusal = { externalReference: string | null; sha256: string; reason: string };
+
 export type ImportReport = {
   dryRun: boolean;
   planned: number;
@@ -46,7 +48,9 @@ export type ImportReport = {
   created: number;
   skipped: number;
   superseded: number;
+  withExceptions: number;
   failures: ImportFailure[];
+  refusedMedia: ImportRefusal[];
   moved: BoxMove[];
   boxesCreated: string[];
   boxesDiffering: string[];
@@ -57,10 +61,10 @@ export type ImportReport = {
   attachFailures: AttachFailure[];
 };
 
-type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'failures' | 'moved'>;
+type Totals = Pick<ImportReport, 'created' | 'skipped' | 'superseded' | 'withExceptions' | 'failures' | 'refusedMedia' | 'moved'>;
 
 const importAnswerSchema = z.object({ results: z.array(itemAnswerSchema) });
-const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, failures: [], moved: [] };
+const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, withExceptions: 0, failures: [], refusedMedia: [], moved: [] };
 const NO_BOXES_REPORT = { boxesCreated: NO_BOXES_OUTCOME.created, boxesDiffering: NO_BOXES_OUTCOME.differing };
 const NO_ATTACHMENTS = { attached: 0, renditionFailures: [], attachFailures: [] };
 const FLOOR_OPTION = 'on-floor-above-box';
@@ -149,7 +153,7 @@ export function importReportLines({ report }: { report: ImportReport }): string[
     ...(report.dryRun
       ? []
       : [
-          `created ${report.created}, skipped ${report.skipped}, superseded ${report.superseded}, moved ${report.moved.length}, failed ${report.failures.length}`,
+          `created ${report.created}, created with exceptions ${report.withExceptions}, skipped ${report.skipped}, superseded ${report.superseded}, moved ${report.moved.length}, failed ${report.failures.length}`,
           `boxes created ${report.boxesCreated.length}, different from the boxes file ${report.boxesDiffering.length}`,
           `attached ${report.attached} of ${report.attachable} items, rendition failures ${report.renditionFailures.length}, attach failures ${report.attachFailures.length}`,
         ]),
@@ -157,6 +161,7 @@ export function importReportLines({ report }: { report: ImportReport }): string[
     ...report.boxesDiffering.map((difference) => `box differs, left unchanged: ${difference}`),
     ...report.moved.map((move) => `moved ${shortReferenceOf({ reference: move.externalReference })}: ${move.from} -> ${move.to}`),
     ...report.failures.map((failure) => failureLineOf({ failure })),
+    ...report.refusedMedia.map((refusal) => refusedLineOf({ refusal })),
     ...report.renditionFailures.map((failure) => `rendition failed for media ${failure.sha256}: ${failure.reason}`),
     ...report.attachFailures.map(
       (failure) =>
@@ -167,6 +172,11 @@ export function importReportLines({ report }: { report: ImportReport }): string[
         `not attached ${shortReferenceOf({ reference: externalReference })}: its content is already registered under another reference`,
     ),
   ];
+}
+
+function refusedLineOf({ refusal }: { refusal: ImportRefusal }): string {
+  if (refusal.externalReference === null) return `refused media on an item: ${refusal.reason}`;
+  return `refused media for ${shortReferenceOf({ reference: refusal.externalReference })}: ${refusal.reason}`;
 }
 
 function failureLineOf({ failure }: { failure: ImportFailure }): string {
@@ -258,6 +268,10 @@ async function sendBatch({
       created: countOf(ImportOutcome.Created),
       skipped: countOf(ImportOutcome.Skipped),
       superseded: countOf(ImportOutcome.Superseded),
+      withExceptions: countOf(ImportOutcome.CreatedWithExceptions),
+      refusedMedia: results.flatMap((result) =>
+        result.refusedMedia.map(({ sha256, reason }) => ({ externalReference: result.externalReference, sha256, reason })),
+      ),
       failures: failed.map((result) => ({
         externalReference: result.externalReference,
         reason: result.reason === null ? ImportOutcome.Error : result.reason,
@@ -280,6 +294,8 @@ function addTotals({ first, second }: { first: Totals; second: Totals }): Totals
     created: first.created + second.created,
     skipped: first.skipped + second.skipped,
     superseded: first.superseded + second.superseded,
+    withExceptions: first.withExceptions + second.withExceptions,
+    refusedMedia: [...first.refusedMedia, ...second.refusedMedia],
     failures: [...first.failures, ...second.failures],
     moved: [...first.moved, ...second.moved],
   };

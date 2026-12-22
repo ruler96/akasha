@@ -6,7 +6,18 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { freePortsOf } from '@akasha/free-port';
-import { AgentRole, Domain, MediaType, Sensitivity, Tool, type SearchOutcome } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  ImportOutcome,
+  MEDIA_FONT_NO_TEXT_REASON,
+  MEDIA_NO_READABLE_TEXT_REASON,
+  MediaJobStatus,
+  MediaType,
+  Sensitivity,
+  Tool,
+  type SearchOutcome,
+} from '@akasha/core';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 
 const execute = promisify(execFile);
@@ -34,6 +45,12 @@ const KEEP_FLAG = '--keep';
 const TOTALITY_FLAG = '--totality';
 const TOTALITY_MANIFEST_FILE_NAME = 'totality-manifest.json';
 const INLINE_LABEL_SUFFIX = ' (inline text)';
+const INTAKE_UNSUPPORTED_MIME = 'font/woff2';
+const INTAKE_UNSUPPORTED_BYTES = Buffer.from('font');
+const INTAKE_BLANK_MIME = 'text/plain';
+const INTAKE_BLANK_BYTES = Buffer.from(' \n\t ');
+const INTAKE_UNSUPPORTED_REFERENCE = 'e2e-intake-unsupported';
+const INTAKE_BLANK_REFERENCE = 'e2e-intake-blank';
 const MANIFEST_FILE_NAME = 'manifest.json';
 const STATE_PREFIX = 'akasha-e2e-';
 const SAMPLE_INTERVAL_MILLISECONDS = 1000;
@@ -54,9 +71,16 @@ const EVENT_DATA_PREFIX = 'data:';
 
 type ManifestEntry = { file: string; mime: string; size: number };
 
-type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string };
+type TotalityEntry = { sourceType: MediaType; file: string | null; mime: string; lastPartTerm?: string };
 
-type Fixture = { sourceType: MediaType; file: string | null; mime: string; size: number; sha256: string | null };
+type Fixture = {
+  sourceType: MediaType;
+  file: string | null;
+  mime: string;
+  size: number;
+  sha256: string | null;
+  lastPartTerm?: string;
+};
 
 type MediaFixture = Fixture & { file: string; sha256: string };
 
@@ -73,6 +97,7 @@ type FileReport = {
   searchVerified: boolean;
   parts: number;
   partSearchVerified: boolean;
+  lastPartSearchVerified: boolean | null;
   renditionMimes: Record<string, number>;
   jobReasons: Record<string, string>;
   workerPeakMebibytes: number;
@@ -364,6 +389,91 @@ async function importFixture({ toolbox, fixture }: { toolbox: Toolbox; fixture: 
   return result.sourceId;
 }
 
+type IntakeContract = {
+  unsupportedSha256: string;
+  outcome: string;
+  sourceId: string | null;
+  refusedMedia: { sha256: string; reason: string }[];
+  blankJobs: { status: string; reason: string | null }[];
+};
+
+async function putBytes({ bytes, mime, accessToken }: { bytes: Buffer; mime: string; accessToken: string }): Promise<string> {
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  const response = await fetch(`${ORIGIN}${MEDIA_ROUTE}/${sha256}`, {
+    method: 'PUT',
+    headers: { ...authorized({ accessToken }), 'content-type': mime },
+    body: new Uint8Array(bytes),
+  });
+  if (!response.ok) throw new Error(`Upload of ${mime} failed: ${response.status} ${await response.text()}`);
+  return sha256;
+}
+
+async function importOneItem({
+  toolbox,
+  externalReference,
+  text,
+  media,
+}: {
+  toolbox: Toolbox;
+  externalReference: string;
+  text: string;
+  media: string[];
+}): Promise<{ outcome: string; sourceId: string | null; reason: string | null; refusedMedia: { sha256: string; reason: string }[] }> {
+  const outcome = (await toolbox.call({
+    name: Tool.ImportSources,
+    args: {
+      items: [
+        {
+          externalReference,
+          originalDate: ORIGINAL_DATE,
+          box: BOX.slug,
+          sourceType: MediaType.Note,
+          title: `Nota ${externalReference}`,
+          text,
+          model: 'e2e',
+          media,
+        },
+      ],
+    },
+  })) as {
+    results: { outcome: string; sourceId: string | null; reason: string | null; refusedMedia: { sha256: string; reason: string }[] }[];
+  };
+  const [result] = outcome.results;
+  if (result === undefined) throw new Error(`Import of ${externalReference} returned no result`);
+  return result;
+}
+
+async function intakeContractOf({ toolbox, accessToken }: { toolbox: Toolbox; accessToken: string }): Promise<IntakeContract> {
+  const unsupportedSha = await putBytes({ bytes: INTAKE_UNSUPPORTED_BYTES, mime: INTAKE_UNSUPPORTED_MIME, accessToken });
+  const refusal = await importOneItem({
+    toolbox,
+    externalReference: INTAKE_UNSUPPORTED_REFERENCE,
+    text: 'Nota de teste intake com anexo',
+    media: [unsupportedSha],
+  });
+  const blankSha = await putBytes({ bytes: INTAKE_BLANK_BYTES, mime: INTAKE_BLANK_MIME, accessToken });
+  const blank = await importOneItem({
+    toolbox,
+    externalReference: INTAKE_BLANK_REFERENCE,
+    text: 'Nota de teste intake vazio',
+    media: [blankSha],
+  });
+  if (blank.sourceId === null) throw new Error(`Import of the blank text failed: ${blank.reason}`);
+  await waitUntilSettled({ ownerId: toolbox.ownerId, sourceId: blank.sourceId, sha256: blankSha });
+  const blankJobs = await queryRows({
+    ownerId: toolbox.ownerId,
+    sql: 'SELECT status, last_error AS reason FROM media_jobs WHERE source_id = ?',
+    params: [blank.sourceId],
+  });
+  return {
+    unsupportedSha256: unsupportedSha,
+    outcome: refusal.outcome,
+    sourceId: refusal.sourceId,
+    refusedMedia: refusal.refusedMedia,
+    blankJobs: blankJobs.map((job) => ({ status: String(job.status), reason: job.reason === null ? null : String(job.reason) })),
+  };
+}
+
 async function isSettled({ ownerId, sourceId, sha256 }: { ownerId: string; sourceId: string; sha256: string }): Promise<boolean> {
   const [row] = await queryRows({
     ownerId,
@@ -412,6 +522,28 @@ async function describeOutcome({ ownerId, sourceId, sha256 }: { ownerId: string;
 async function searchFindsAny({ toolbox, sourceIds }: { toolbox: Toolbox; sourceIds: string[] }): Promise<boolean> {
   const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [MARKER_TERM], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
   return outcome.sources.some((source) => sourceIds.includes(source.sourceId));
+}
+
+async function lastPartSearchVerifiedOf({
+  toolbox,
+  ownerId,
+  sourceId,
+  term,
+}: {
+  toolbox: Toolbox;
+  ownerId: string;
+  sourceId: string;
+  term: string | undefined;
+}): Promise<boolean | null> {
+  if (term === undefined) return null;
+  const [lastPart] = await queryRows({
+    ownerId,
+    sql: 'SELECT id FROM sources WHERE part_of_source_id = ? ORDER BY part_index DESC LIMIT 1',
+    params: [sourceId],
+  });
+  if (lastPart === undefined) return false;
+  const outcome = (await toolbox.call({ name: Tool.Search, args: { terms: [term], limit: PART_SEARCH_LIMIT } })) as SearchOutcome;
+  return outcome.sources.some((source) => source.sourceId === String(lastPart.id));
 }
 
 async function jobReasonsOf({ ownerId, sourceId }: { ownerId: string; sourceId: string }): Promise<Record<string, string>> {
@@ -481,6 +613,7 @@ async function processInlineFixture({ fixture, toolbox }: { fixture: Fixture; to
     searchVerified: await searchFinds({ toolbox, sourceId }),
     parts: 0,
     partSearchVerified: false,
+    lastPartSearchVerified: null,
     renditionMimes: {},
     jobReasons: {},
     workerPeakMebibytes: 0,
@@ -534,6 +667,7 @@ async function processFixture({
     searchVerified: await searchFinds({ toolbox, sourceId }),
     parts: partIds.length,
     partSearchVerified: partIds.length > 0 && (await searchFindsAny({ toolbox, sourceIds: partIds })),
+    lastPartSearchVerified: await lastPartSearchVerifiedOf({ toolbox, ownerId: toolbox.ownerId, sourceId, term: fixture.lastPartTerm }),
     renditionMimes: await renditionMimesOf({ ownerId: toolbox.ownerId, sha256: fixture.sha256 }),
     jobReasons: await jobReasonsOf({ ownerId: toolbox.ownerId, sourceId }),
     workerPeakMebibytes,
@@ -630,6 +764,20 @@ async function main(): Promise<void> {
       Promise.resolve([]),
     );
     console.log(JSON.stringify(reports, null, 2));
+    const intake = await intakeContractOf({ toolbox, accessToken });
+    console.log(JSON.stringify(intake, null, 2));
+    const expectedRefusal = [
+      { sha256: intake.unsupportedSha256, reason: `not supported: ${INTAKE_UNSUPPORTED_MIME}, ${MEDIA_FONT_NO_TEXT_REASON}` },
+    ];
+    const isTextKeptWithRefusal =
+      intake.outcome === ImportOutcome.CreatedWithExceptions &&
+      intake.sourceId !== null &&
+      JSON.stringify(intake.refusedMedia) === JSON.stringify(expectedRefusal);
+    if (!isTextKeptWithRefusal) throw new Error('the text was not kept with its unsupported media reported');
+    const [blankJob] = intake.blankJobs;
+    const isBlankFailedVisibly =
+      intake.blankJobs.length === 1 && blankJob?.status === MediaJobStatus.Failed && blankJob.reason === MEDIA_NO_READABLE_TEXT_REASON;
+    if (!isBlankFailedVisibly) throw new Error('blank text was not failed with a visible reason');
     const textLayer = reports.find((report) => report.file === TEXT_LAYER_FIXTURE);
     const isTextLayerSplit = textLayer !== undefined && textLayer.parts >= TEXT_LAYER_MIN_PARTS && textLayer.partSearchVerified;
     if (textLayer !== undefined && !isTextLayerSplit) throw new Error(`${TEXT_LAYER_FIXTURE} did not split into searchable parts`);

@@ -5,7 +5,10 @@ import {
   PDF_MIME,
   QuotaExhaustedError,
   TransientExtractionError,
+  UnsupportedMediaError,
   VisionTruncatedError,
+  imageDimensionsOf,
+  type ImageDimensions,
   type ExtractedText,
   type ExtractionInput,
   type MediaTextExtractor,
@@ -13,6 +16,7 @@ import {
   DeadlineExceededError,
   normalizeChatText,
   withDeadline,
+  withProviderBudget,
 } from '@akasha/core';
 import {
   PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
@@ -20,11 +24,15 @@ import {
   PDF_MARKDOWN_PAGE_HEADING_PATTERN,
   PDF_MARKDOWN_TITLE_PATTERN,
   MEDIA_BASE64_CHUNK_BYTES,
+  MEDIA_AI_NOT_CONFIGURED_MESSAGE,
   MEDIA_CONVERSION_FAILED_MESSAGE,
+  MEDIA_MALFORMED_ANSWER_MESSAGE,
   MEDIA_PROVIDER_BUDGET_MILLISECONDS,
   MEDIA_QUOTA_EXHAUSTED_PATTERN,
   MEDIA_DATA_URL_PREFIX,
   MEDIA_HTML_MIMES,
+  MEDIA_IMAGE_TOO_SMALL_MESSAGE,
+  MEDIA_VISION_MIN_DIMENSION_PIXELS,
   MEDIA_TRANSCRIPTION_LANGUAGE,
   MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
@@ -40,9 +48,9 @@ import { VisionFinishReason } from './enums';
 import { htmlTextOf } from './html-text';
 import { systemPause } from './pause-adapter';
 
-type WorkersAiTranscript = { text: string };
+type WorkersAiTranscript = { text?: string };
 
-type WorkersAiVision = { choices: { finish_reason: string; message: { content: string | null } }[] };
+type WorkersAiVision = { choices: { finish_reason: string; message?: { content: string | null } }[] };
 
 type WorkersAiMarkdown = { format: string; data?: string }[];
 
@@ -52,6 +60,13 @@ export function classifyAiError({ error }: { error: unknown }): Error {
   if (MEDIA_QUOTA_EXHAUSTED_PATTERN.test(message)) return new QuotaExhaustedError(message);
   if (MEDIA_TRANSIENT_ERROR_PATTERN.test(message)) return new TransientExtractionError(message);
   return error instanceof Error ? error : new Error(message);
+}
+
+function tooSmallReasonOf({ dimensions }: { dimensions: ImageDimensions | null }): string | null {
+  if (dimensions === null) return null;
+  const isBelowVisionMinimum = Math.min(dimensions.width, dimensions.height) < MEDIA_VISION_MIN_DIMENSION_PIXELS;
+  if (!isBelowVisionMinimum) return null;
+  return `${MEDIA_IMAGE_TOO_SMALL_MESSAGE} (${dimensions.width}x${dimensions.height})`;
 }
 
 export function base64Of({ bytes }: { bytes: ArrayBuffer }): string {
@@ -84,13 +99,18 @@ export function plainTextExtractor(): MediaTextExtractor {
   };
 }
 
-export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?: Pause }): MediaTextExtractor {
+export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai | undefined; pause?: Pause }): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
+
+  function aiOrThrow(): Ai {
+    if (ai === undefined) throw new Error(MEDIA_AI_NOT_CONFIGURED_MESSAGE);
+    return ai;
+  }
 
   async function documentText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
     if (MEDIA_HTML_MIMES.includes(input.mime.toLowerCase())) return textOutcome({ text: await htmlTextOf({ bytes: input.bytes }) });
-    const converted = await withDeadline({
-      work: ai.toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
+    const converted = await withProviderBudget({
+      work: aiOrThrow().toMarkdown([{ name: input.name, blob: new Blob([input.bytes], { type: input.mime }) }]),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
       pause,
     }).catch((error: unknown) => {
@@ -105,9 +125,11 @@ export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?
   async function imageText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
     const unrecognizedKind = unrecognizedKindOf({ bytes: new Uint8Array(input.bytes) });
     if (unrecognizedKind !== null) throw new Error(`${MEDIA_UNRECOGNIZED_CONTENT_PREFIX}${unrecognizedKind}`);
+    const tooSmallReason = tooSmallReasonOf({ dimensions: imageDimensionsOf({ bytes: new Uint8Array(input.bytes) }) });
+    if (tooSmallReason !== null) throw new UnsupportedMediaError(tooSmallReason);
     const dataUrl = `${MEDIA_DATA_URL_PREFIX}${input.mime};base64,${base64Of({ bytes: input.bytes })}`;
-    const response = (await withDeadline({
-      work: ai.run(MEDIA_VISION_MODEL, {
+    const response = (await withProviderBudget({
+      work: aiOrThrow().run(MEDIA_VISION_MODEL, {
         messages: [
           {
             role: 'user',
@@ -129,19 +151,21 @@ export function workersAiExtractor({ ai, pause = systemPause }: { ai: Ai; pause?
     if (choice === undefined) throw new Error(MEDIA_CONVERSION_FAILED_MESSAGE);
     const isTruncated = choice.finish_reason === VisionFinishReason.Length;
     if (isTruncated) throw new VisionTruncatedError(MEDIA_VISION_TRUNCATED_MESSAGE);
+    if (choice.message === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
     const answer = choice.message.content;
     if (answer === null) return { outcome: ExtractionOutcome.NoText };
     return textOutcome({ text: answer });
   }
 
   async function audioText({ input }: { input: ExtractionInput }): Promise<ExtractedText> {
-    const transcript = (await withDeadline({
-      work: ai.run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
+    const transcript = (await withProviderBudget({
+      work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, { audio: base64Of({ bytes: input.bytes }), language: MEDIA_TRANSCRIPTION_LANGUAGE }),
       budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
       pause,
     }).catch((error: unknown) => {
       throw classifyAiError({ error });
     })) as WorkersAiTranscript;
+    if (transcript.text === undefined) throw new Error(MEDIA_MALFORMED_ANSWER_MESSAGE);
     return textOutcome({ text: transcript.text });
   }
 

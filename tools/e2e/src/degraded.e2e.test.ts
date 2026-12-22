@@ -7,7 +7,7 @@ import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { connect, type Connection } from './oauth';
-import { directoryRowsOf, migrateDatabase, startServer, type RunningServer } from './server';
+import { directoryRowsOf, migrateDatabase, AiMode, startServer, type RunningServer } from './server';
 
 const MCP_ROUTE = '/mcp';
 const OWNERS_TABLE = 'owners';
@@ -31,7 +31,7 @@ function listToolsWith({ token }: { token: string }): Promise<Response> {
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  server = await startServer({ directory });
+  server = await startServer({ directory, ai: AiMode.Local });
   browser = await openBrowser();
   const mcpAddress = await enrollPasskey({ page: browser.page, inviteAddress: await createInvite({ directory, label: 'e2e degraded' }) });
   expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);

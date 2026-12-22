@@ -185,6 +185,30 @@ describe('what the guard records', () => {
     expect(old?.total).toBe(0);
   });
 
+  it('keeps a spent token that is inside the idle window of the injected clock', async () => {
+    const clockedAt = Date.UTC(2026, 0, 1);
+    const withinWindow = new Date(clockedAt - (REFRESH_TOKEN_IDLE_SECONDS - 60) * MILLISECONDS_PER_SECOND).toISOString();
+    await env.DIRECTORY.prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?)')
+      .bind('recent-hash', 'recent-grant', 'recent-owner', withinWindow)
+      .run();
+    const options = createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS });
+    await serveWithRefreshGuard({
+      request: new Request(`${ORIGIN_ADDRESS}${TOKEN_ROUTE}`, {
+        method: 'POST',
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
+      }),
+      env,
+      helpers: getOAuthApi(options, env),
+      grants: kvGrantStore({ namespace: env.OAUTH_KV }),
+      serve: () => Promise.resolve(new Response('ok')),
+      clock: { now: () => clockedAt },
+    });
+    const kept = await env.DIRECTORY.prepare("SELECT COUNT(*) AS total FROM spent_refresh_tokens WHERE token_hash = 'recent-hash'").first<{
+      total: number;
+    }>();
+    expect(kept?.total).toBe(1);
+  });
+
   it('passes through a token endpoint request that is not a refresh', async () => {
     const before = await spentCount();
     const issued = await obtainToken({ owner: primaryOwner(), role: AgentRole.Mentor });

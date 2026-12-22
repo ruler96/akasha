@@ -7,6 +7,7 @@ import {
   MEDIA_JOB_BACKOFF_BASE_MILLISECONDS,
   MEDIA_JOB_BACKOFF_MAX_MILLISECONDS,
   MEDIA_PDF_MAX_BYTES,
+  MEDIA_MAX_BYTES,
   MEDIA_TEXT_CEILING_BYTES,
 } from './constants';
 import {
@@ -28,6 +29,8 @@ describe('mediaKindOf', () => {
     ['text/html', MediaKind.Document],
     ['text/csv', MediaKind.Document],
     ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', MediaKind.Document],
+    ['application/vnd.openxmlformats-officedocument.presentationml.presentation', MediaKind.Document],
+    ['application/vnd.ms-powerpoint', MediaKind.Unsupported],
     ['application/zip', MediaKind.Archive],
     ['audio/ogg', MediaKind.Audio],
     ['audio/opus', MediaKind.Audio],
@@ -54,7 +57,7 @@ describe('mediaJobStatusOf', () => {
   });
 
   it('marks text and documents over their limit as too large', () => {
-    expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
+    expect(mediaJobStatusOf({ mime: 'text/plain', size: MEDIA_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
     expect(mediaJobStatusOf({ mime: 'text/plain', size: 20 * 1024 * 1024 })).toBe(MediaJobStatus.Pending);
     expect(mediaJobStatusOf({ mime: 'application/pdf', size: MEDIA_PDF_MAX_BYTES + 1 })).toBe(MediaJobStatus.TooLarge);
   });
@@ -87,7 +90,7 @@ describe('isPreparationNeeded', () => {
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES + 1, true],
     ['image/png', MEDIA_IMAGE_MAX_BYTES, false],
     ['audio/mpeg', MEDIA_AUDIO_MAX_BYTES, false],
-    ['text/plain', MEDIA_TEXT_CEILING_BYTES + 1, false],
+    ['text/plain', MEDIA_MAX_BYTES + 1, false],
     ['application/pdf', MEDIA_DOCUMENT_MAX_BYTES + 1, true],
     ['font/woff2', 10, false],
   ])('answers %s of %d bytes with %s', (mime, size, expected) => {
@@ -137,6 +140,14 @@ describe('oversized CSV', () => {
   });
 });
 
+const TEXT_OVER_THIRTY_TWO_MIB_BYTES = 33 * 1024 * 1024;
+
+describe('large text', () => {
+  it('keeps a text over 32 MiB pending, so its job splits it into parts', () => {
+    expect(mediaJobStatusOf({ mime: 'text/plain', size: TEXT_OVER_THIRTY_TWO_MIB_BYTES })).toBe(MediaJobStatus.Pending);
+  });
+});
+
 describe('unpreparedJobStatusOf', () => {
   it('keeps video and convertible images unsupported and oversized media too large', () => {
     expect(unpreparedJobStatusOf({ mime: 'video/mp4' })).toBe(MediaJobStatus.Unsupported);
@@ -156,8 +167,8 @@ describe('backoffMillisecondsOf', () => {
 
 describe('tooLargeReasonOf', () => {
   it('names the kind, its size and the limit when the media is over its limit', () => {
-    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_TEXT_CEILING_BYTES + 1 })).toBe(
-      `text of ${MEDIA_TEXT_CEILING_BYTES + 1} bytes is over the ${MEDIA_TEXT_CEILING_BYTES} bytes limit`,
+    expect(tooLargeReasonOf({ mime: 'text/plain', size: MEDIA_MAX_BYTES + 1 })).toBe(
+      `text of ${MEDIA_MAX_BYTES + 1} bytes is over the ${MEDIA_MAX_BYTES} bytes limit`,
     );
   });
 

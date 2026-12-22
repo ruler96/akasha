@@ -11,6 +11,9 @@ import {
   OVERSIZED_TEXT_POINTER_PREFIX,
   tooLargeReasonOf,
   AttachmentOutcome,
+  MEDIA_NOTHING_SUPPORTED_REASON,
+  refusedMediaOf,
+  type RefusedMedia,
   AuditedTable,
   clientRenderedMediaPreparationStatement,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
@@ -24,8 +27,8 @@ import {
   mediaJobCountsStatement,
   requeueMediaJobStatement,
   retryableFailedMediaJobCountStatement,
-  tooLargeMediaJobsStatement,
-  type TooLargeMediaJob,
+  mediaJobsWithStatusStatement,
+  type MediaJobWithMedia,
   mediaJobStatusOf,
   retryFailedMediaJobsStatement,
   retryFailedMediaPreparationsStatement,
@@ -65,7 +68,13 @@ import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
 import { nowInstant } from './time';
 
-type AttachmentResult = { externalReference: string; outcome: AttachmentOutcome; sourceId: string | null; reason: string | null };
+type AttachmentResult = {
+  externalReference: string;
+  outcome: AttachmentOutcome;
+  sourceId: string | null;
+  reason: string | null;
+  refusedMedia: RefusedMedia[];
+};
 
 const attachmentSchema = z.object({
   externalReference: z.string().min(1).max(200),
@@ -79,12 +88,14 @@ function failureOf({
   externalReference,
   sourceId,
   reason,
+  refusedMedia = [],
 }: {
   externalReference: string;
   sourceId: string | null;
   reason: string;
+  refusedMedia?: RefusedMedia[];
 }): AttachmentResult {
-  return { externalReference, outcome: AttachmentOutcome.Error, sourceId, reason };
+  return { externalReference, outcome: AttachmentOutcome.Error, sourceId, reason, refusedMedia };
 }
 
 function attentionReasonOf({ item }: { item: AttentionMediaJob }): string | null {
@@ -128,7 +139,8 @@ async function linkRenditions({
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
   const at = nowInstant();
   const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
-  if (!plan.isChanged) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
+  if (!plan.isChanged)
+    return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia: [] };
   await database.transaction([
     ...plan.statements,
     ...renditions.map(({ sha256 }) => mediaRenditionStatement({ originalSha256: original.sha256, renditionSha256: sha256 })),
@@ -145,7 +157,7 @@ async function linkRenditions({
       at,
     }),
   ]);
-  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null };
+  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null, refusedMedia: [] };
 }
 
 async function attachOne({ context, attachment }: { context: RoleContext; attachment: AttachmentInput }): Promise<AttachmentResult> {
@@ -161,12 +173,26 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s }));
   if (registered.length !== sha256s.length)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOT_UPLOADED_REASON });
-  if (renditionOf !== undefined) return linkRenditions({ context, source, externalReference, renditionOf, renditions: registered });
+  const refusedMedia = refusedMediaOf({ media: registered });
+  if (renditionOf !== undefined) {
+    if (refusedMedia.length > 0)
+      return failureOf({
+        externalReference,
+        sourceId: source.sourceId,
+        reason: refusedMedia.map(({ reason }) => reason).join('; '),
+        refusedMedia,
+      });
+    return linkRenditions({ context, source, externalReference, renditionOf, renditions: registered });
+  }
+  const supported = registered.filter(({ sha256 }) => !refusedMedia.some((refused) => refused.sha256 === sha256));
+  if (supported.length === 0)
+    return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_NOTHING_SUPPORTED_REASON, refusedMedia });
   const alreadyLinked = (await database.all<{ sha256: string }>(linkedSha256sStatement({ sourceId: source.sourceId, sha256s }))).map(
     (row) => row.sha256,
   );
-  const unlinked = registered.filter((media) => !alreadyLinked.includes(media.sha256));
-  if (unlinked.length === 0) return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null };
+  const unlinked = supported.filter((media) => !alreadyLinked.includes(media.sha256));
+  if (unlinked.length === 0)
+    return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia };
   const at = nowInstant();
   await database.transaction([
     ...linkMediaStatements({ sourceId: source.sourceId, media: unlinked, at }),
@@ -182,7 +208,13 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
       at,
     }),
   ]);
-  return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null };
+  return {
+    externalReference,
+    outcome: refusedMedia.length === 0 ? AttachmentOutcome.Attached : AttachmentOutcome.AttachedWithExceptions,
+    sourceId: source.sourceId,
+    reason: null,
+    refusedMedia,
+  };
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
@@ -203,7 +235,10 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         async (previous, attachment) => [...(await previous), await attachOne({ context, attachment })],
         Promise.resolve([]),
       );
-      if (results.some((result) => result.outcome === AttachmentOutcome.Attached)) await context.scheduleMediaExtraction();
+      const isAnythingAttached = results.some(
+        (result) => result.outcome === AttachmentOutcome.Attached || result.outcome === AttachmentOutcome.AttachedWithExceptions,
+      );
+      if (isAnythingAttached) await context.scheduleMediaExtraction();
       return simpleResult({ content: { results } });
     },
   );
@@ -269,7 +304,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
   server.registerTool(
     Tool.ExtractionRetryFailed,
     {
-      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too. Owner only.`,
+      description: `Runs up to ${MEDIA_RETRY_FAILED_MAX_JOBS} failed media extraction jobs again from their first attempt, through the same background runner, so their text becomes searchable. A job whose media preparation failed is prepared again too, and so is an unsupported media whose type is now supported. Owner only.`,
       inputSchema: z.object({}),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -277,14 +312,17 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
       const at = nowInstant();
-      const tooLarge = await database.all<TooLargeMediaJob>(tooLargeMediaJobsStatement());
+      const tooLarge = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.TooLarge }));
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
+      const unsupported = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.Unsupported }));
+      const nowSupported = unsupported.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) !== MediaJobStatus.Unsupported);
+      const requeued = [...restorable, ...nowSupported];
       await database.transaction([
         retryFailedMediaPreparationsStatement({ at }),
         retryFailedMediaJobsStatement({ at }),
-        ...restorable.map(({ sourceId, sha256 }) => requeueMediaJobStatement({ sourceId, sha256, nextAttemptAt: at, at })),
+        ...requeued.map(({ sourceId, sha256 }) => requeueMediaJobStatement({ sourceId, sha256, nextAttemptAt: at, at })),
       ]);
-      const retried = counted.count + restorable.length;
+      const retried = counted.count + requeued.length;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
     },

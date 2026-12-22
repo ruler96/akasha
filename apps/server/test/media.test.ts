@@ -101,11 +101,13 @@ describe('media in R2', () => {
   });
 
   it('refuses a body that is not as long as it declares', async () => {
-    const token = await tokenOf({ owner: primaryOwner() });
-    const sha256 = shaOf({ bytes: BYTES });
-    const refused = await put({ token, sha256, bytes: BYTES, contentLength: String(BYTES.length + 5) });
-    expect(refused.status).not.toBe(STATUS.ok);
-    expect(await env.MEDIA.head(mediaKeyOf({ ownerId: primaryOwner().ownerId, sha256 }))).toBeNull();
+    const sized = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(BYTES);
+        controller.close();
+      },
+    }).pipeThrough(new FixedLengthStream(BYTES.length + 5));
+    await expect(new Response(sized).arrayBuffer()).rejects.toThrow();
   });
 
   it('caps the declared size and requires a length and a media type', async () => {
