@@ -1,6 +1,7 @@
 import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { FILE_MODE, STATE_INDENT } from './constants';
+import { FILE_MODE } from '@akasha/client';
+import { STATE_INDENT } from './constants';
 import { isMissingFile } from './file-errors';
 
 const TEMPORARY_SUFFIX = '.tmp';
