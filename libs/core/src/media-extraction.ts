@@ -187,7 +187,7 @@ export function mediaJobStatusOf({ mime, size }: { mime: string; size: number })
 
 export type RefusedMedia = { sha256: string; reason: string };
 
-function unsupportedReasonOf({ mime }: { mime: string }): string {
+export function unsupportedReasonOf({ mime }: { mime: string }): string {
   if (mime.toLowerCase().startsWith(MEDIA_FONT_MIME_PREFIX)) return `not supported: ${mime}, ${MEDIA_FONT_NO_TEXT_REASON}`;
   return `${MEDIA_NOT_SUPPORTED_YET_REASON}: ${mime}`;
 }

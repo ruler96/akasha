@@ -1,5 +1,7 @@
 import {
   type MediaBlobStore,
+  MediaKind,
+  mediaKindOf,
   MediaBlobOutcomeKind,
   activeMediaPreparationCountStatement,
   backoffMillisecondsOf,
@@ -44,6 +46,7 @@ import {
 } from './constants';
 import { MEDIA_WRITE_FAILED_MESSAGE } from './constants';
 import { PreparationContainerStatus } from './enums';
+import { linkAttachmentStatementsOf } from './media-attachments';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError, type MediaPreparationPort, type PreparationInstance } from './media-preparation-port';
 import { batchLinkStatementsOf, renditionPlanOf } from './media-renditions';
@@ -240,6 +243,41 @@ async function upload({
   });
 }
 
+async function downloadMediaOf({
+  environment,
+  original,
+  names,
+}: {
+  environment: PreparationEnvironment;
+  original: DueMediaJob;
+  names: { name: string; mime: string; size: number }[];
+}): Promise<LinkableMedia[]> {
+  const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
+  return names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime, size }) => {
+    const bytes = await environment.port.download({ instance, name, size });
+    const sha256 = await bytesSha256Hex({ bytes });
+    await environment.writeMedia({ sha256, mime, bytes });
+    return [...(await previous), { sha256, mime, size: bytes.byteLength }];
+  }, Promise.resolve([]));
+}
+
+async function linkEntriesOf({
+  database,
+  environment,
+  original,
+  names,
+}: {
+  database: SqlDatabase;
+  environment: PreparationEnvironment;
+  original: DueMediaJob;
+  names: { name: string; mime: string; size: number }[];
+}): Promise<void> {
+  const entries = await downloadMediaOf({ environment, original, names });
+  const at = nowInstant();
+  const links = await linkAttachmentStatementsOf({ database, original, attachments: entries, at });
+  await database.transaction([...entries.map(({ sha256, mime, size }) => registerMediaStatement({ sha256, mime, size, at })), ...links]);
+}
+
 async function storeRenditions({
   database,
   environment,
@@ -251,13 +289,7 @@ async function storeRenditions({
   original: DueMediaJob;
   names: { name: string; mime: string; size: number }[];
 }): Promise<LinkableMedia[]> {
-  const instance = { ownerId: environment.ownerId, sha256: original.sha256 };
-  const stored = await names.reduce<Promise<LinkableMedia[]>>(async (previous, { name, mime, size }) => {
-    const bytes = await environment.port.download({ instance, name, size });
-    const sha256 = await bytesSha256Hex({ bytes });
-    await environment.writeMedia({ sha256, mime, bytes });
-    return [...(await previous), { sha256, mime, size: bytes.byteLength }];
-  }, Promise.resolve([]));
+  const stored = await downloadMediaOf({ environment, original, names });
   const at = nowInstant();
   await database.transaction(
     stored.flatMap(({ sha256, mime, size }): SqlStatement[] => [
@@ -360,6 +392,12 @@ async function poll({
     if (status.reason === null) throw new Error(MEDIA_PREPARATION_WITHOUT_REASON_MESSAGE);
     await environment.port.cleanup({ instance }).catch(() => undefined);
     await failPermanently({ database, row, attempts: row.attempts + 1, reason: status.reason });
+    return;
+  }
+  if (mediaKindOf({ mime: original.mime }) === MediaKind.Archive) {
+    await linkEntriesOf({ database, environment, original, names: status.renditions });
+    await renderSources({ database, original, note: status.note });
+    await environment.port.cleanup({ instance }).catch(() => undefined);
     return;
   }
   if (status.renditions.length === 0) {

@@ -1134,6 +1134,30 @@ describe('held extracted text in an open box', () => {
     STRESS_TIMEOUT_MILLISECONDS,
   );
 
+  it('lists the unsupported media with its mime, size and reason, and says how many there are', async () => {
+    const { owner, token } = await setupOwner();
+    const { sourceId, sha } = await unsupportedLegacyImport({
+      owner,
+      token,
+      externalReference: 'listed-unsupported',
+      mime: 'application/vnd.ms-powerpoint',
+    });
+    const content = toolContent(await callTool({ token, name: Tool.ExtractionStatus, args: { offset: 0 } })) as {
+      unsupported: unknown[];
+      unsupportedTotal: number;
+    };
+    expect(content.unsupportedTotal).toBe(1);
+    expect(content.unsupported).toEqual([
+      {
+        sourceId,
+        sha256: sha,
+        mime: 'application/vnd.ms-powerpoint',
+        size: expect.any(Number),
+        reason: `${MEDIA_NOT_SUPPORTED_YET_REASON}: application/vnd.ms-powerpoint`,
+      },
+    ]);
+  });
+
   it('lists a job waiting on a transient failure with that failure as its pending reason', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('transient photo') });
