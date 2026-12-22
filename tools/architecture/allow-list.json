@@ -574,16 +574,23 @@
     "adr": "0030"
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts",
-    "rule": "forbidden-api",
-    "detail": "AbortSignal.timeout",
+    "file": "libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts",
+    "rule": "processor",
+    "detail": "../src/openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
     "adr": "0030"
   },
   {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
+    "file": "libs/edge-extractor-openrouter/src/index.ts",
+    "rule": "processor",
+    "detail": "./openrouter-edge-extractor-adapter",
+    "area": "edge-extractor-openrouter",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor-adapter.test.ts",
+    "rule": "processor",
+    "detail": "./openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
     "adr": "0030"
   },

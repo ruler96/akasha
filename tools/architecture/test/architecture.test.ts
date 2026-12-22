@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  adapterDirectoriesOf,
   adapterFileViolationsOf,
   castViolationsOf,
   checkRepository,
@@ -16,6 +17,7 @@ import {
   networkViolationsOf,
   patchViolationsOf,
   portNamesOf,
+  packageRoleViolationsOf,
   portShadowViolationsOf,
   processorImportViolationsOf,
   Rule,
@@ -30,7 +32,8 @@ import {
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
-const MAXIMUM_ALLOW_LIST_ENTRIES = 120;
+const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
+const MAXIMUM_ALLOW_LIST_ENTRIES = 121;
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -140,12 +143,30 @@ describe('forbidden API rule', () => {
   );
 
   it('allows the same calls in a node adapters file', () => {
-    expect(forbiddenApiViolationsOf({ file: 'tools/cli/src/node-adapters.ts', text: 'const at = Date.now();' })).toEqual([]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'tools/cli/src/node-adapters.ts',
+        text: 'const at = Date.now();',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
   });
 
   it('allows the same calls in an adapter file', () => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/jev-client/src/planted-adapter.ts', text: 'await fetch(url);' })).toEqual([]);
-    expect(forbiddenApiViolationsOf({ file: 'apps/server/src/media-blob-adapter.ts', text: 'const db = env.MEDIA;' })).toEqual([]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/jev-client/src/planted-adapter.ts',
+        text: 'await fetch(url);',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'apps/server/src/media-blob-adapter.ts',
+        text: 'const db = env.MEDIA;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
   });
 
   it('allows the same calls in the composition root', () => {
@@ -197,11 +218,23 @@ describe('forbidden API rule, by syntax tree', () => {
   });
 
   it('allows the adapters of the benchmark and the recall evaluation', () => {
-    expect(forbiddenApiViolationsOf({ file: 'tools/benchmark/src/run-jev-benchmark-adapter.ts', text: 'await fetch(url);' })).toEqual([]);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'tools/benchmark/src/run-jev-benchmark-adapter.ts',
+        text: 'await fetch(url);',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
   });
 
   it('does not exempt an adapter-named file outside the adapter packages', () => {
-    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text: 'const at = Date.now();' }).length).toBe(1);
+    expect(
+      forbiddenApiViolationsOf({
+        file: 'libs/core/src/planted-adapter.ts',
+        text: 'const at = Date.now();',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
   });
 });
 
@@ -238,6 +271,7 @@ describe('system default rule', () => {
         file: 'apps/server/src/pause-adapter.ts',
         text: 'const clock = systemClock;',
         systemNames: SYSTEM_NAMES,
+        adapterDirectories: ADAPTER_DIRECTORIES,
       }),
     ).toEqual([]);
     expect(
@@ -442,7 +476,13 @@ describe('processor import rule', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
     expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
-    expect(processorImportViolationsOf({ file: 'apps/server/src/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
+    expect(
+      processorImportViolationsOf({
+        file: 'apps/server/src/typesafe-jev-verifier-adapter.ts',
+        text,
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
   });
 
   it('flags an adapter imported from anything but a composition root', () => {
@@ -464,27 +504,75 @@ describe('processor import rule', () => {
 
 describe('adapter files', () => {
   it('flags an adapter file under libs/core', () => {
-    expect(adapterFileViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'libs/core/src/planted-adapter.ts',
+        text: 'export function plantedOf() {}',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
   });
 
   it('flags an adapter file outside apps, tools and the adapter package', () => {
-    expect(adapterFileViolationsOf({ file: 'libs/client/src/planted-adapter.ts', text: 'export function plantedOf() {}' }).length).toBe(1);
-    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export function plantedOf() {}' })).toEqual([]);
-    expect(adapterFileViolationsOf({ file: 'libs/jev-client/src/planted-adapter.ts', text: 'export function plantedOf() {}' })).toEqual([]);
+    expect(
+      adapterFileViolationsOf({
+        file: 'libs/client/src/planted-adapter.ts',
+        text: 'export function plantedOf() {}',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/planted-adapter.ts',
+        text: 'export function plantedOf() {}',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
+    expect(
+      adapterFileViolationsOf({
+        file: 'libs/jev-client/src/planted-adapter.ts',
+        text: 'export function plantedOf() {}',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }),
+    ).toEqual([]);
   });
 
   it('flags an adapter file that exports anything but a factory function', () => {
-    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export class Planted {}' }).length).toBe(1);
-    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export const planted = 1;' }).length).toBe(1);
-    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: 'export enum Planted { A = "a" }' }).length).toBe(1);
     expect(
-      adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text: "export { runJev } from '@akasha/jev-client';" }).length,
+      adapterFileViolationsOf({
+        file: 'apps/server/src/planted-adapter.ts',
+        text: 'export class Planted {}',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/planted-adapter.ts',
+        text: 'export const planted = 1;',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/planted-adapter.ts',
+        text: 'export enum Planted { A = "a" }',
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
+    ).toBe(1);
+    expect(
+      adapterFileViolationsOf({
+        file: 'apps/server/src/planted-adapter.ts',
+        text: "export { runJev } from '@akasha/jev-client';",
+        adapterDirectories: ADAPTER_DIRECTORIES,
+      }).length,
     ).toBe(1);
   });
 
   it('allows an adapter file that exports only factory functions and types', () => {
     const text = 'export type PlantedOptions = { url: string };\nexport function plantedOf({ url }: PlantedOptions) { return url; }';
-    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text })).toEqual([]);
+    expect(adapterFileViolationsOf({ file: 'apps/server/src/planted-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES })).toEqual(
+      [],
+    );
   });
 });
 
@@ -506,7 +594,9 @@ describe('environment binding rule', () => {
   it('allows the whole environment in the composition root and in an adapter', () => {
     const text = 'export function read(env: Cloudflare.Env) {}';
     expect(environmentViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
-    expect(environmentViolationsOf({ file: 'apps/server/src/media-blob-adapter.ts', text })).toEqual([]);
+    expect(
+      environmentViolationsOf({ file: 'apps/server/src/media-blob-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES }),
+    ).toEqual([]);
   });
 
   it('allows a parameter typed with one binding', () => {
@@ -586,6 +676,50 @@ describe('processor host registry', () => {
       'container',
       'bad host',
     ]);
+  });
+});
+
+describe('adapter role', () => {
+  it('gives no exemption to an adapter-named file in a library that does not declare the role', () => {
+    const text = 'const at = Date.now();';
+    expect(
+      forbiddenApiViolationsOf({ file: 'libs/new-lib/src/planted-adapter.ts', text, adapterDirectories: ['libs/store-sqlite'] }).length,
+    ).toBe(1);
+  });
+
+  it('exempts an adapter-named file in a library that declares the role', () => {
+    const text = 'const at = Date.now();';
+    expect(
+      forbiddenApiViolationsOf({ file: 'libs/store-sqlite/src/planted-adapter.ts', text, adapterDirectories: ['libs/store-sqlite'] }),
+    ).toEqual([]);
+  });
+
+  it('never exempts libs/core, even when it declares the role', () => {
+    const text = 'const at = Date.now();';
+    expect(forbiddenApiViolationsOf({ file: 'libs/core/src/planted-adapter.ts', text, adapterDirectories: ['libs/core'] }).length).toBe(1);
+  });
+
+  it('flags an adapter-named file placed in a library that does not declare the role', () => {
+    expect(
+      adapterFileViolationsOf({
+        file: 'libs/new-lib/src/planted-adapter.ts',
+        text: 'export function plantedOf() {}',
+        adapterDirectories: [],
+      }).length,
+    ).toBe(1);
+  });
+
+  it('reads the adapter directories from the manifests that declare the role', () => {
+    const manifests = [
+      { file: 'libs/store-sqlite/package.json', text: '{ "akasha": { "role": "adapter" } }' },
+      { file: 'libs/processors/package.json', text: '{ "name": "@akasha/processors" }' },
+    ];
+    expect(adapterDirectoriesOf({ manifests })).toEqual(['libs/store-sqlite']);
+  });
+
+  it('flags libs/core declaring the adapter role, and allows other packages to declare it', () => {
+    expect(packageRoleViolationsOf({ file: 'libs/core/package.json', text: '{ "akasha": { "role": "adapter" } }' }).length).toBe(1);
+    expect(packageRoleViolationsOf({ file: 'libs/store-sqlite/package.json', text: '{ "akasha": { "role": "adapter" } }' })).toEqual([]);
   });
 });
 

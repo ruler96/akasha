@@ -37,7 +37,7 @@ export const EXTERNAL_PROCESSOR_DISCLOSURES: Record<ExternalProcessor, ExternalP
     where: 'openrouter.ai',
     hosts: ['openrouter.ai'],
     bindings: [],
-    adapterFiles: ['libs/edge-extractor-openrouter/src/openrouter-edge-extractor.ts'],
+    adapterFiles: ['libs/edge-extractor-openrouter/src/openrouter-edge-extractor-adapter.ts'],
     receives:
       'the text of each eligible source, with CPF, CNPJ, phone numbers and long digit runs replaced, one window of it per call, with the edge extraction prompt',
     when: 'only when `OPENROUTER_API_KEY` is set: on eligible sources of boxes that are neither intimate nor secret, after they are imported or remembered',
