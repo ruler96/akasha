@@ -4,6 +4,7 @@ import {
   sqlExportRepository,
   sqlImportRepository,
   sqlNotImportedRepository,
+  sqlRestoreRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
@@ -23,6 +24,7 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
   };
 }
 

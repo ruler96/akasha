@@ -19,6 +19,7 @@ import {
   sqlImportRepository,
   sqlIntakeDuplicates,
   sqlNotImportedRepository,
+  sqlRestoreRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
@@ -47,6 +48,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
     vectorCache: createSourceVectorCache(),
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },

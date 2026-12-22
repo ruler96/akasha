@@ -14,6 +14,7 @@ import type {
   Verifier,
   Pause,
   Random,
+  RestoreRepository,
   SpendCap,
   SpendLedger,
   SqlDatabase,
@@ -39,6 +40,7 @@ export type RoleContext = {
   verificationRepository: VerificationRepository;
   sourceMoveRepository: SourceMoveRepository;
   exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
   vectorCache: SourceVectorCache;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
