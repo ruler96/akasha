@@ -1,7 +1,8 @@
-import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
+import { DATABASE_FALSE } from './constants';
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import type { SqlParameter, SqlStatement } from './sql-database';
+import type { auditStatement } from './role-queries';
 
 export type GrantScope = { role: AgentRole; allowedBoxes: string[] | null };
 
@@ -36,9 +37,6 @@ export type BoxRecord = {
   archivedAt: string | null;
 };
 
-const BOX_COLUMNS = `b.id AS id, b.slug AS slug, b.name AS name, b.description AS description, b.domain AS domain,
-  b.sensitivity AS sensitivity, b.restricted AS restricted, b.archived_at AS archivedAt`;
-
 function placeholders({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
 }
@@ -64,25 +62,7 @@ export function boxVisibility({ scope, alias }: { scope: GrantScope; alias: stri
   return { sql: conditions.map((condition) => condition.sql).join(' AND '), params: conditions.flatMap((condition) => condition.params) };
 }
 
-export function visibleBoxesStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const visibility = boxVisibility({ scope, alias: 'b.' });
-  return { sql: `SELECT ${BOX_COLUMNS} FROM boxes b WHERE ${visibility.sql} ORDER BY b.id`, params: visibility.params };
-}
-
-export function visibleBoxBySlugStatement({ scope, slug }: { scope: GrantScope; slug: string }): SqlStatement {
-  const visibility = boxVisibility({ scope, alias: 'b.' });
-  return { sql: `SELECT ${BOX_COLUMNS} FROM boxes b WHERE b.slug = ? AND ${visibility.sql}`, params: [slug, ...visibility.params] };
-}
-
-export function createBoxStatement({
-  slug,
-  name,
-  description,
-  domain,
-  sensitivity,
-  restricted,
-  at,
-}: {
+export type NewBox = {
   slug: string;
   name: string;
   description: string | null;
@@ -90,21 +70,15 @@ export function createBoxStatement({
   sensitivity: Sensitivity;
   restricted: boolean;
   at: string;
-}): SqlStatement {
-  return {
-    sql: 'INSERT INTO boxes (slug, name, description, domain, sensitivity, restricted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    params: [slug, name, description, domain, sensitivity, restricted ? DATABASE_TRUE : DATABASE_FALSE, at],
-  };
-}
+};
 
-export function renameBoxStatement({ boxId, name }: { boxId: number; name: string }): SqlStatement {
-  return { sql: 'UPDATE boxes SET name = ? WHERE id = ?', params: [name, boxId] };
-}
+export type BoxAudit = Parameters<typeof auditStatement>[0];
 
-export function setBoxRestrictionStatement({ boxId, restricted }: { boxId: number; restricted: boolean }): SqlStatement {
-  return { sql: 'UPDATE boxes SET restricted = ? WHERE id = ?', params: [restricted ? DATABASE_TRUE : DATABASE_FALSE, boxId] };
-}
-
-export function archiveBoxStatement({ boxId, at }: { boxId: number; at: string }): SqlStatement {
-  return { sql: 'UPDATE boxes SET archived_at = ? WHERE id = ?', params: [at, boxId] };
-}
+export type BoxRepository = {
+  visibleBoxes({ scope }: { scope: GrantScope }): Promise<BoxRecord[]>;
+  visibleBoxBySlug({ scope, slug }: { scope: GrantScope; slug: string }): Promise<BoxRecord | null>;
+  createBox(box: NewBox): Promise<void>;
+  renameBox({ boxId, name, audit }: { boxId: number; name: string; audit: BoxAudit }): Promise<void>;
+  setBoxRestriction({ boxId, restricted, audit }: { boxId: number; restricted: boolean; audit: BoxAudit }): Promise<void>;
+  archiveBox({ boxId, at, audit }: { boxId: number; at: string; audit: BoxAudit }): Promise<void>;
+};
