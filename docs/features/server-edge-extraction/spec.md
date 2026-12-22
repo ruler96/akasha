@@ -55,7 +55,7 @@ A job row per key: `pending`, `running`, `done`, `failed`, with `attempts`, `las
 - Timeout per request (`EDGE_REQUEST_TIMEOUT_MILLISECONDS`).
 - 429 and 5xx: bounded exponential backoff through the existing Pause, Clock and Random ports. No sleep.
 - Concurrency bounded by `EDGE_CONCURRENCY`.
-- Daily spend cap through the spend ledger (US$2 per UTC day, `EDGE_DAILY_SPEND_LIMIT_USD`). At the cap the job stops, the items stay `pending`, and they resume the next UTC day.
+- Daily spend cap in its own spend category of the ledger (US$2 per owner per UTC day, `EDGE_DAILY_SPEND_LIMIT_USD`), separate from Jev's cap (ADR 0032). The total daily exposure is the sum of the caps. At the cap the job stops, the items stay `pending`, and they resume the next UTC day.
 
 ### Triggers
 
@@ -99,7 +99,7 @@ Adapter package `libs/edge-extractor-openrouter`: the only code that calls the n
 | -------- | ------- | -------------- | ---- |
 | The benchmark's `verifier` option: was the 0.56 F1 measured with a second-pass verifier? | (a) no verifier, the spec above; (b) verifier added as a second call | pending | |
 | Where the placeholder list lives | (a) core constants, because the rule filter is core; (b) the adapter, as the team lead wrote | pending | |
-| Daily cap: a separate US$2 for this feature, or shared with Jev's cap (ADR 0032) | (a) separate ledger category; (b) shared | pending | |
+| Daily cap: a separate US$2 for this feature, or shared with Jev's cap (ADR 0032) | (a) separate ledger category; (b) shared | decided: (a) separate category, total exposure is the sum of caps (team lead, 2026-12-22) | |
 | bge-m3 threshold value | (a) calibrated on the gold set before merge; (b) owner picks a value | pending | |
 | Pending proposals: existing `edges` rows with a review status, or a new table | (a) existing; (b) new `edge_proposals` | pending | |
 

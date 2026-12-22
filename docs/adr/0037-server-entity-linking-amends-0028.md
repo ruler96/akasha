@@ -16,7 +16,7 @@ ADR 0028 rejected a server-side model at import: cost, and a model in the privac
 2. **Intimate and secret boxes stay on the client path.** The server never sends text from those boxes, and ADR 0028's `pending_enrichment` and `submit_enrichment` path is unchanged for them.
 3. **The core holds a neutral port, not a vendor.** `EdgeExtractor` lives in `libs/core` with its enums and the pure rules. The hosted model is an adapter package that is the only code making the call, wired at the composition root, and registered in `libs/processors` with its disclosure.
 4. **Idempotency by key.** The key is `(sourceId, content sha256, prompt version, model)`. A `done` key is never re-run or re-charged.
-5. **Spend is capped per owner per UTC day** through the existing spend ledger, and the work resumes the next day without marking items failed.
+5. **Spend is capped per owner per UTC day in its own category** of the existing spend ledger: edge extraction has its own cap (US$2, `EDGE_DAILY_SPEND_LIMIT_USD`), separate from Jev's cap (ADR 0032). The total daily exposure is the sum of the caps, and the work resumes the next day without marking items failed.
 
 ## Alternatives considered
 
