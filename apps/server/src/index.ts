@@ -66,6 +66,7 @@ export class BrainStore extends CoreBrainStore {
 
   private jevTransport(): JevTransport {
     return typeSafeTransportOf({
+      clock: systemClock,
       fetcher: systemFetchOf(),
       url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
     });
