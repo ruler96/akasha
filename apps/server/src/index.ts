@@ -5,6 +5,7 @@ import {
   type EmbeddingBackfill,
   type AuditLog,
   type HandoffRepository,
+  type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
   type LexicalIndex,
@@ -20,6 +21,7 @@ import {
   sqlAuditLog,
   sqlEmbeddingBackfill,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlLexicalIndex,
@@ -91,6 +93,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected harnessReadModel(): HarnessReadModel {
     return sqlHarnessReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected graphReadModel(): GraphReadModel {
+    return sqlGraphReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {
