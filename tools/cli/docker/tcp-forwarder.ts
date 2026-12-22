@@ -1,9 +1,10 @@
 import { createServer, connect } from 'node:net';
+import { processEnvironment } from '../src/node-adapters';
 
 const READY_LINE = 'forwarder listening\n';
 
 function requiredVariable({ name }: { name: string }): string {
-  const value = process.env[name];
+  const value = processEnvironment()[name];
   if (value === undefined) throw new Error(`${name} is not set`);
   return value;
 }

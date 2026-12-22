@@ -6,7 +6,7 @@ import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { installPlugin, parseSetupCommandLine, runSetup } from './setup-command';
 
-const MARKETPLACE = 'dhyegocalota/akasha';
+const MARKETPLACE = 'ruler96/akasha';
 
 type Claude = { runner: CommandRunner; calls: string[]; marketplaces: string[]; plugins: string[] };
 

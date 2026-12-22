@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,7 +13,9 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { DIRECTORY_MODE, FILE_MODE } from './constants';
+import { systemClock } from '@akasha/core';
 import { isMissingFile } from './file-errors';
+import { pauseFor, randomToken, repeatEvery } from './node-adapters';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
 
@@ -36,10 +37,6 @@ const TAKEOVER_SUFFIX = 'takeover';
 
 function isExistingFile({ error }: { error: unknown }): boolean {
   return error instanceof Error && 'code' in error && error.code === FILE_EXISTS_CODE;
-}
-
-function pause({ milliseconds }: { milliseconds: number }): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 async function staleHolderOf({
@@ -101,7 +98,7 @@ async function waitForGuard({
   clock: () => number;
 }): Promise<void> {
   const deadGuard = await staleHolderOf({ path: guardPath, staleMilliseconds, clock });
-  if (deadGuard === null) return pause({ milliseconds: retryMilliseconds });
+  if (deadGuard === null) return pauseFor({ milliseconds: retryMilliseconds });
   await rm(guardPath, { force: true });
 }
 
@@ -110,7 +107,7 @@ async function takeOver({ options, staleHolder }: { options: LockOptions; staleH
   const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
-  const guardToken = randomUUID();
+  const guardToken = randomToken();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken });
   if (!isGuarded) {
     await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock });
@@ -146,7 +143,7 @@ async function acquire({
   if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock });
   if (staleHolder === null) {
-    await pause({ milliseconds: retryMilliseconds });
+    await pauseFor({ milliseconds: retryMilliseconds });
     return acquire({ options, startedAt, token });
   }
   const isRemoved = await takeOver({ options, staleHolder });
@@ -162,7 +159,7 @@ export function createFileLock({
   timeoutMilliseconds = SESSION_LOCK_TIMEOUT_MILLISECONDS,
   beforeTakeOver = async () => undefined,
   touchFile = touch,
-  clock = Date.now,
+  clock = systemClock.now,
 }: {
   path: string;
   staleMilliseconds?: number;
@@ -176,22 +173,25 @@ export function createFileLock({
   return {
     async run(work) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      const token = randomUUID();
+      const token = randomToken();
       const startedAt = clock();
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
-      const heartbeat = setInterval(() => {
-        touchFile({ path, at: new Date(clock()) }).catch((error: unknown) => {
-          heartbeatFailure = error;
-          clearInterval(heartbeat);
-        });
-      }, staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW);
+      const heartbeat = repeatEvery({
+        milliseconds: staleMilliseconds / SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
+        run: () => {
+          touchFile({ path, at: new Date(clock()) }).catch((error: unknown) => {
+            heartbeatFailure = error;
+            heartbeat.cancel();
+          });
+        },
+      });
       try {
         const result = await work({ waitedMilliseconds: clock() - startedAt, isTakenOver });
         if (heartbeatFailure !== null) throw new Error(SESSION_LOCK_HEARTBEAT_MESSAGE, { cause: heartbeatFailure });
         return result;
       } finally {
-        clearInterval(heartbeat);
+        heartbeat.cancel();
         await release({ path, token });
       }
     },
