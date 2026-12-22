@@ -1,4 +1,6 @@
 import {
+  edgesBetweenStatement,
+  neighborEdgesStatement,
   readableSourceStatement,
   roleCurrentFactsStatement,
   roleFactStatement,
@@ -11,6 +13,7 @@ import {
   roleTimelineStatement,
   sourceMediaStatement,
   type ReadableSourceRow,
+  type EdgeRow,
   type RoleCommitment,
   type RoleFact,
   type RoleFactDetail,
@@ -26,6 +29,10 @@ import {
 
 export function sqlRoleReadModel({ database }: { database: SqlDatabase }): RoleReadModel {
   return {
+    neighborEdges: ({ scope, entityId, boxId, asOf, limit }) =>
+      database.all<EdgeRow>(neighborEdgesStatement({ entityId, boxId, asOf, limit, scope })),
+    edgesBetween: ({ scope, entityId, otherEntityId, boxId, limit }) =>
+      database.all<EdgeRow>(edgesBetweenStatement({ entityId, otherEntityId, boxId, limit, scope })),
     timeline: ({ scope, entityId, limit }) => database.all<RoleFact>(roleTimelineStatement({ scope, entityId, limit })),
     currentFacts: ({ scope, entityId, limit }) => database.all<RoleFact>(roleCurrentFactsStatement({ scope, entityId, limit })),
     openCommitments: ({ scope, entityId, from, until, limit }) =>

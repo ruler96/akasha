@@ -1,13 +1,13 @@
 import {
   boxSlugSchema,
   DEFAULT_LIMIT,
-  edgesBetweenStatement,
   edgesByIdsStatement,
   identityLinksOfStatement,
   neighborEdgesStatement,
   pathsStatement,
   RelationKind,
   Tool,
+  type EdgeRow,
   type ResolvedEntity,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -19,7 +19,7 @@ import { DEFAULT_PATH_DEPTH, MAX_PATH_DEPTH, MAX_RESULTS_LIMIT, NAME_MAX_LENGTH 
 import type { RoleContext } from './context';
 import { resolveEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
-import { relationshipView, type EdgeRow } from './relationships';
+import { relationshipView } from './relationships';
 import { todayIsoDate } from './time';
 
 const PATH_RESULT_LIMIT = 1;
@@ -39,7 +39,7 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
 }
 
 export function registerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, roleReadModel } = context;
 
   async function entityInBox({
     boxSlug,
@@ -159,9 +159,13 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         return resultWithSource({ tool: Tool.RelationshipTimeline, content: { entity: first.entity, relationships: [] } });
       }
       const viewpointEntityId = first.entity.entityId;
-      const edges = await database.all<EdgeRow>(
-        edgesBetweenStatement({ entityId: viewpointEntityId, otherEntityId: second.entity.entityId, boxId: first.boxId, limit, scope }),
-      );
+      const edges = await roleReadModel.edgesBetween({
+        scope,
+        entityId: viewpointEntityId,
+        otherEntityId: second.entity.entityId,
+        boxId: first.boxId,
+        limit,
+      });
       await recordRead({ context, tool: Tool.RelationshipTimeline, count: edges.length });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId }));
       return resultWithSource({ tool: Tool.RelationshipTimeline, content: { entity: first.entity, relationships } });
