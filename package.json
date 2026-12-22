@@ -21,7 +21,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "docs:generate": "pnpm --filter @akasha/docs-check generate",
-    "docs:check": "pnpm --filter @akasha/docs-check test"
+    "docs:check": "pnpm --filter @akasha/docs-check test",
+    "prepare": "bash scripts/install-git-hooks.sh"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

@@ -8,8 +8,8 @@ import { generatedBlocksIn } from './markers';
 
 const HARNESS_DOCUMENT = '.claude/HARNESS.md';
 const PULL_REQUEST_TEMPLATE = '.github/pull_request_template.md';
-const RULE_LINE_PATTERN = /\brules?\b/;
-const NAMED_RULE_PATTERN = /`([a-z-]+)`(?=,| and | or | rules?\b)/g;
+const RULE_PHRASE_PATTERN = /((?:`[a-z-]+`(?:, | and | or )?)+) rules?\b/g;
+const BACKTICKED_NAME_PATTERN = /`([a-z-]+)`/g;
 const PULL_REQUEST_CHECKS = [
   '- [ ] No vendor or infrastructure name in `libs/core`',
   '- [ ] No SQL in `libs/core`',
@@ -18,11 +18,15 @@ const PULL_REQUEST_CHECKS = [
 
 const textOf = ({ path }: { path: string }): string => readFileSync(join(REPOSITORY_ROOT, path), 'utf8');
 
+const capturedTextOf = ({ match }: { match: RegExpMatchArray }): string[] =>
+  match.slice(1).filter((captured): captured is string => captured !== undefined);
+
 const ruleNamesIn = ({ text }: { text: string }): string[] =>
-  text
-    .split('\n')
-    .filter((line) => RULE_LINE_PATTERN.test(line))
-    .flatMap((line) => [...line.matchAll(NAMED_RULE_PATTERN)].map((match) => match[1]));
+  [...text.matchAll(RULE_PHRASE_PATTERN)].flatMap((phraseMatch) =>
+    capturedTextOf({ match: phraseMatch }).flatMap((phrase) =>
+      [...phrase.matchAll(BACKTICKED_NAME_PATTERN)].flatMap((nameMatch) => capturedTextOf({ match: nameMatch })),
+    ),
+  );
 
 describe('harness consistency', () => {
   it.each(Object.values(Rule))('AGENTS.md names the %s architecture rule', (rule) => {

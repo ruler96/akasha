@@ -87,6 +87,15 @@
             "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/warn-conventions.sh"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/check-architecture-edit.sh"
+          }
+        ]
       }
     ],
     "Stop": [

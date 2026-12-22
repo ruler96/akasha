@@ -137,6 +137,8 @@ Claude Code invokes a skill as `/<name>` with `$ARGUMENTS`; Codex as `$<name>` f
 | `guard-secrets.sh` | PreToolUse Edit/Write, Bash | blocks edits to `.env*` except `*.example`, and shell commands that name such a file unless they are one plain read |
 | `guard-git-add-all.sh` | PreToolUse Bash | blocks `git add -A`, `git add .`, `--no-verify` |
 | `guard-architecture.sh` | PreToolUse Bash | before `git commit`, runs `pnpm --filter @akasha/architecture test` and blocks the commit when it fails; CI `architecture` stays the final guard |
+| `check-architecture-edit.sh` | PostToolUse Edit/Write/MultiEdit | after an edit under `libs/`, `apps/` or `tools/architecture/`, runs `pnpm --filter @akasha/architecture test` and reports the violations when it fails |
+| `.githooks/pre-commit` | git pre-commit, set by `pnpm install` through `core.hooksPath` | runs the architecture gate, `pnpm dead-code` and gitleaks on the staged files and blocks the commit when one fails |
 | `guard-verify-records.sh` | PreToolUse Bash, Edit/Write | blocks writing records of green commits by hand; only `scripts/verify.sh` writes them |
 | `doctor.sh` | SessionStart; `/verify` gate 0; CI `checks` | one line per tool the harness needs (`ok`, `missing` or `skipped`, required or optional, what is lost, the `fix:`); exit 1 when a required tool is missing |
 | `warn-conventions.sh` | PostToolUse Edit/Write | warns on `?? `, `.js'` imports, `sleep`, comments other than `// NB ADR NNNN:`, `else {` in `.ts`/`.tsx` |

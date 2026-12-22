@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+repository_root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$repository_root" || exit 1
+
+if ! pnpm --filter @akasha/architecture test; then
+  echo "Blocked: the architecture gate failed. Fix the import direction or the forbidden API before committing." >&2
+  exit 1
+fi
+if ! pnpm dead-code; then
+  echo "Blocked: the dead-code gate failed. Remove the unused code before committing." >&2
+  exit 1
+fi
+if ! gitleaks protect --staged --redact; then
+  echo "Blocked: gitleaks found a secret in the staged files." >&2
+  exit 1
+fi
+exit 0

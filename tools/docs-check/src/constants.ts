@@ -61,6 +61,7 @@ export const UNIT_DIVISORS: Record<LimitUnit, number> = {
 
 export const REQUIRED_GENERATED_BLOCKS: { file: string; block: GeneratedBlock }[] = [
   { file: 'README.md', block: GeneratedBlock.Processors },
+  { file: 'AGENTS.md', block: GeneratedBlock.Processors },
   { file: 'README.md', block: GeneratedBlock.SignInRedirects },
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.Tools },
   { file: 'docs/connect-your-ai.md', block: GeneratedBlock.ExportRecordKind },

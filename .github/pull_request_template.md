@@ -61,6 +61,9 @@ flowchart LR
 - [ ] 🧪 Tests for every behaviour, red first
 - [ ] 🌍 Everything in English; no comments, no `?? default`, no `else`
 - [ ] 📚 `/docs-sweep` run: its table is under Docs sweep, and `pnpm docs:check` is green
+- [ ] No vendor or infrastructure name in `libs/core`
+- [ ] No SQL in `libs/core`
+- [ ] Every new outbound host is registered as a processor
 
 ## Human checklist
 
