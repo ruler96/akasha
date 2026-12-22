@@ -5,6 +5,26 @@ import type { SqlParameter, SqlStatement } from './sql-database';
 
 export type GrantScope = { role: AgentRole; allowedBoxes: string[] | null };
 
+export type BoxScope = {
+  domains: Domain[];
+  sensitivities: Sensitivity[];
+  allowedSlugs: string[] | null;
+  hidesRestricted: boolean;
+  hidesArchived: boolean;
+};
+
+export function boxScopeOf({ scope }: { scope: GrantScope }): BoxScope {
+  const { role, allowedBoxes } = scope;
+  const isOwner = role === AgentRole.Owner;
+  return {
+    domains: domainsAllowedFor({ role }),
+    sensitivities: sensitivitiesAllowedFor({ role }),
+    allowedSlugs: allowedBoxes,
+    hidesRestricted: !isOwner && allowedBoxes === null,
+    hidesArchived: !isOwner,
+  };
+}
+
 export type BoxRecord = {
   id: number;
   slug: string;
