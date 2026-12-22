@@ -14,6 +14,7 @@ import {
   type MediaTextExtractor,
   type Pause,
   DeadlineExceededError,
+  normalizeChatText,
   withProviderBudget,
 } from '@akasha/core';
 import {
@@ -92,7 +93,7 @@ function textOutcome({ text }: { text: string }): ExtractedText {
 export function plainTextExtractor(): MediaTextExtractor {
   return {
     async extract({ bytes }: ExtractionInput): Promise<ExtractedText> {
-      return { outcome: ExtractionOutcome.Text, text: new TextDecoder('utf-8').decode(bytes) };
+      return { outcome: ExtractionOutcome.Text, text: normalizeChatText({ text: new TextDecoder('utf-8').decode(bytes) }) };
     },
   };
 }
