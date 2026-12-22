@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +36,11 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.json');
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
-const MAXIMUM_ALLOW_LIST_ENTRIES = 132;
+const MAIN_BRANCH = 'main';
+const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
+const ADR_RELATIVE_DIRECTORY = 'docs/adr';
+
+type AllowEntry = { file: string; rule: string; detail: string; area: string; adr: string };
 
 function keysOf({ violations }: { violations: Violation[] }): string[] {
   return violations.map(({ file, rule, detail }) => `${file} ${rule} ${detail}`);
@@ -829,15 +834,77 @@ describe('the repository', () => {
     expect(violations.staleEntries).toEqual([]);
   });
 
-  it('keeps the ratchet equal to the allow-list length', () => {
-    const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as unknown[];
-    expect(allowList.length).toBe(MAXIMUM_ALLOW_LIST_ENTRIES);
+  it('adds no allow-list entry over the merge base, unless its ADR is new in this change', () => {
+    const baseCommit = gitOf({ args: ['merge-base', 'HEAD', `origin/${baseBranchOf()}`] }).trim();
+    const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${ALLOW_LIST_RELATIVE_PATH}`] })) as AllowEntry[];
+    const baseAdrFiles = gitOf({ args: ['ls-tree', '--name-only', baseCommit, `${ADR_RELATIVE_DIRECTORY}/`] })
+      .trim()
+      .split('\n')
+      .map((path) => path.slice(path.lastIndexOf('/') + 1));
+    const currentEntries = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as AllowEntry[];
+    const newAdrNumbers = readdirSync(ADR_DIRECTORY)
+      .filter((name) => !baseAdrFiles.includes(name))
+      .map(adrNumberOf);
+    expect(unapprovedEntriesOf({ baseEntries, currentEntries, newAdrNumbers })).toEqual([]);
   });
 
   it('gives every allow-list entry an ADR that exists', () => {
     const allowList = JSON.parse(readFileSync(ALLOW_LIST_PATH, 'utf8')) as { adr: string }[];
     const missing = allowList.filter(({ adr }) => !existsAdr({ adr }));
     expect(missing).toEqual([]);
+  });
+});
+
+function gitOf({ args }: { args: string[] }): string {
+  return execFileSync('git', args, { cwd: REPOSITORY_ROOT, encoding: 'utf8' });
+}
+
+function baseBranchOf(): string {
+  const baseRef = process.env.GITHUB_BASE_REF;
+  if (baseRef === undefined || baseRef === '') return MAIN_BRANCH;
+  return baseRef;
+}
+
+function adrNumberOf(fileName: string): string {
+  return fileName.slice(0, fileName.indexOf('-'));
+}
+
+function entryKeyOf({ entry }: { entry: AllowEntry }): string {
+  return JSON.stringify([entry.file, entry.rule, entry.detail]);
+}
+
+function unapprovedEntriesOf({
+  baseEntries,
+  currentEntries,
+  newAdrNumbers,
+}: {
+  baseEntries: AllowEntry[];
+  currentEntries: AllowEntry[];
+  newAdrNumbers: string[];
+}): AllowEntry[] {
+  const baseKeys = new Set(baseEntries.map((entry) => entryKeyOf({ entry })));
+  return currentEntries.filter((entry) => !baseKeys.has(entryKeyOf({ entry })) && !newAdrNumbers.includes(entry.adr));
+}
+
+describe('the allow-list ratchet over the merge base', () => {
+  const baseEntry: AllowEntry = { file: 'libs/a.ts', rule: 'fetch', detail: 'fetch', area: 'libs', adr: '0030' };
+  const addedEntry: AllowEntry = { file: 'libs/b.ts', rule: 'fetch', detail: 'fetch', area: 'libs', adr: '0030' };
+
+  it('flags an entry added over the base with no new ADR', () => {
+    expect(unapprovedEntriesOf({ baseEntries: [baseEntry], currentEntries: [baseEntry, addedEntry], newAdrNumbers: [] })).toEqual([
+      addedEntry,
+    ]);
+  });
+
+  it('passes when an entry is removed from the base', () => {
+    expect(unapprovedEntriesOf({ baseEntries: [baseEntry, addedEntry], currentEntries: [baseEntry], newAdrNumbers: [] })).toEqual([]);
+  });
+
+  it('passes an added entry tagged with an ADR that is new in this change', () => {
+    const taggedEntry: AllowEntry = { ...addedEntry, adr: '0099' };
+    expect(unapprovedEntriesOf({ baseEntries: [baseEntry], currentEntries: [baseEntry, taggedEntry], newAdrNumbers: ['0099'] })).toEqual(
+      [],
+    );
   });
 });
 
