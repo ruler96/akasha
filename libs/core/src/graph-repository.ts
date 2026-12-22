@@ -3,7 +3,6 @@ import type {
   forgetSourceStatements,
   insertEdgeStatement,
   linkIdentityStatement,
-  mergeEntitiesStatements,
   proposedFactsStatements,
   reviewEdgeStatement,
   reviewFactStatement,
@@ -11,7 +10,6 @@ import type {
 import type { WriteOperation } from './unit-of-work';
 
 export type GraphRepository = {
-  mergeEntitiesOperation(request: Parameters<typeof mergeEntitiesStatements>[0]): WriteOperation;
   correctFactOperation(request: Parameters<typeof correctFactStatements>[0]): WriteOperation;
   reviewFactOperation(request: Parameters<typeof reviewFactStatement>[0]): WriteOperation;
   reviewEdgeOperation(request: Parameters<typeof reviewEdgeStatement>[0]): WriteOperation;

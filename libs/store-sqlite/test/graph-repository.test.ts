@@ -30,38 +30,6 @@ async function auditCount({ database, target }: { database: NodeSqliteDatabase; 
 }
 
 describe('sqlGraphRepository', () => {
-  it('merges one entity into another as one unit with its audit row', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedSources({ database, sources: [WORK_SOURCE] });
-    const fromEntityId = await seedEntity({ database, name: 'Rafael', aliases: [], source: WORK_SOURCE });
-    const intoEntityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
-    const unitOfWork = sqlUnitOfWork({ database });
-    const graphRepository = sqlGraphRepository();
-    const auditLog = sqlAuditLog({ database });
-
-    await unitOfWork.commit({
-      operations: [
-        graphRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
-        auditLog.auditOperation({
-          entry: {
-            role: ROLE,
-            action: Tool.MergeEntities,
-            table: AuditedTable.Entities,
-            target: `${fromEntityId}->${intoEntityId}`,
-            detail: 'entities merged',
-            domain: WORK_SOURCE.domain,
-            sensitivity: WORK_SOURCE.sensitivity,
-            boxId: boxIdOf({ source: WORK_SOURCE }),
-            at: LATER,
-          },
-        }),
-      ],
-    });
-
-    expect(await database.first({ sql: 'SELECT id FROM entities WHERE id = ?', params: [fromEntityId] })).toBeNull();
-    expect(await auditCount({ database, target: `${fromEntityId}->${intoEntityId}` })).toBe(1);
-  });
-
   it('reviews a proposed fact and writes the audit row in the same unit', async () => {
     const database = new NodeSqliteDatabase();
     await seedSources({ database, sources: [WORK_SOURCE] });

@@ -4,7 +4,6 @@ import {
   forgetSourceStatements,
   insertEdgeStatement,
   linkIdentityStatement,
-  mergeEntitiesStatements,
   proposedFactsStatements,
   reviewEdgeStatement,
   reviewFactStatement,
@@ -14,7 +13,6 @@ import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlGraphRepository(): GraphRepository {
   return {
-    mergeEntitiesOperation: (request) => sqlWriteOperation({ statements: mergeEntitiesStatements(request) }),
     correctFactOperation: (request) => sqlWriteOperation({ statements: correctFactStatements(request) }),
     forgetSourceOperation: (request) => sqlWriteOperation({ statements: forgetSourceStatements(request) }),
     reviewFactOperation: (request) => sqlWriteOperation({ statements: [reviewFactStatement(request)] }),

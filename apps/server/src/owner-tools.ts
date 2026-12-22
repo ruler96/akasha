@@ -32,7 +32,7 @@ export function registerOwnerTools({
   context: RoleContext;
   account: AccountCapability;
 }): void {
-  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
+  const { database, scope, auditLog, entityRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -52,7 +52,7 @@ export function registerOwnerTools({
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });
       await unitOfWork.commit({
         operations: [
-          graphRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
+          entityRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
           auditLog.auditOperation({
             entry: {
               role,

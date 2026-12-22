@@ -3,6 +3,7 @@ import {
   systemClock,
   withSpendCap,
   type AuditLog,
+  type EntityRepository,
   type GraphRepository,
   type HandoffRepository,
   type HarnessReadModel,
@@ -14,6 +15,7 @@ import {
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlEntityRepository,
   sqlGraphRepository,
   sqlHandoffRepository,
   sqlHarnessReadModel,
@@ -51,6 +53,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected entityRepository(): EntityRepository {
+    return sqlEntityRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected graphRepository(): GraphRepository {
