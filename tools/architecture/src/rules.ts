@@ -551,19 +551,56 @@ function isDomainExportStatement({ statement, sourceFile }: { statement: ts.Stat
 }
 
 const TEST_SUPPORT_SPECIFIER = '@akasha/core/test-support';
-const PORT_FAKE_NAMES = ['keychain', 'session-log'];
-const FAKE_SOURCE_PATTERN = /^(.*\/src\/)fake-(.+)\.ts$/;
+const FAKE_MODULE_PATTERN = /(^|\/)fake-[^/]+\.ts$/;
+const FAKE_FACTORY_PATTERN = /^export function (?:fake|memory)\w*\(.*\)\s*:\s*(\w+)/gm;
+const EXPORTED_TYPE_NAME_PATTERN = /^export (?:type|interface) (\w+)/gm;
+const CONTRACT_TEST_PATTERN = /\.contract\.test\.ts$/;
+const NO_CONTRACT_SUITE_DETAIL = 'no contract suite';
+const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
+  { file: 'tools/cli/docker/fake-akasha-server.ts', reason: 'HTTP test double for the docker end-to-end run' },
+  { file: 'tools/cli/src/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
+  { file: 'tools/cli/src/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
+  { file: 'tools/cli/src/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
+  { file: 'tools/cli/src/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
+  { file: 'tools/cli/src/fake-server.ts', reason: 'HTTP test double for command-level tests' },
+  { file: 'tools/cli/src/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
+  { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
+  { file: 'tools/e2e/src/fake-jev-answers.ts', reason: 'JEV answers fixture for the end-to-end run' },
+  { file: 'tools/cli/src/fake-media-preparer.ts', reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg' },
+  { file: 'tools/cli/src/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
+];
 
-export function contractSuiteViolationsOf({ files }: { files: string[] }): Violation[] {
-  const existing = new Set(files);
-  return files.flatMap((file) => {
-    const name = file.replace(FAKE_SOURCE_PATTERN, '$2');
-    if (name === file) return [];
-    if (!PORT_FAKE_NAMES.includes(name)) return [];
-    const suite = `${file.replace(FAKE_SOURCE_PATTERN, '$1')}${name}.contract.test.ts`;
-    if (existing.has(suite)) return [];
-    return [{ file, rule: Rule.ContractSuite, detail: suite }];
+function exportedTypeNamesOf({ text }: { text: string }): string[] {
+  return [...text.matchAll(EXPORTED_TYPE_NAME_PATTERN)].map((match) => match.at(1)).filter((name): name is string => name !== undefined);
+}
+
+function isContractCandidate({ file, text, portTypeNames }: { file: string; text: string; portTypeNames: string[] }): boolean {
+  if (FAKE_MODULE_PATTERN.test(file)) return true;
+  return [...text.matchAll(FAKE_FACTORY_PATTERN)].some((match) => {
+    const returnType = match.at(1);
+    return returnType !== undefined && portTypeNames.includes(returnType);
   });
+}
+
+export function contractSuiteViolationsOf({
+  files,
+  textOf,
+  portTypeNames,
+}: {
+  files: string[];
+  textOf: (file: string) => string;
+  portTypeNames: string[];
+}): Violation[] {
+  const contractTexts = files.filter((file) => CONTRACT_TEST_PATTERN.test(file)).map((file) => textOf(file));
+  return files
+    .filter((file) => isContractCandidate({ file, text: textOf(file), portTypeNames }))
+    .filter((file) => !CONTRACT_SUITE_EXCLUSIONS.some((exclusion) => exclusion.file === file))
+    .filter((file) => !contractTexts.some((text) => text.includes(`/${basenameOf({ file })}'`)))
+    .map((file) => ({ file, rule: Rule.ContractSuite, detail: NO_CONTRACT_SUITE_DETAIL }));
+}
+
+function basenameOf({ file }: { file: string }): string {
+  return file.replace(/^.*\//, '').replace(/\.ts$/, '');
 }
 
 export function testSupportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
@@ -585,8 +622,13 @@ export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
   const sourceFiles = sourceFilesOf({ root });
+  const allSourceFiles = sourceFilesOf({ root, includeTests: true });
+  const textOf = (file: string): string => readFileSync(join(root, file), 'utf8');
+  const portTypeNames = allSourceFiles
+    .filter((file) => file.startsWith('libs/'))
+    .flatMap((file) => exportedTypeNamesOf({ text: textOf(file) }));
   const violations = [
-    ...contractSuiteViolationsOf({ files: sourceFilesOf({ root, includeTests: true }) }),
+    ...contractSuiteViolationsOf({ files: allSourceFiles, textOf, portTypeNames }),
     ...[...sourceFiles, ...wranglerConfigsOf({ root }), ...runtimeManifestsOf({ root })].flatMap((file) => {
       const text = readFileSync(join(root, file), 'utf8');
       return [

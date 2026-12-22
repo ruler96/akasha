@@ -472,21 +472,60 @@ describe('adapter files', () => {
 });
 
 describe('contract suite rule', () => {
-  it('flags a port fake that has no contract suite beside it', () => {
-    expect(contractSuiteViolationsOf({ files: ['tools/cli/src/fake-keychain.ts'] })).toEqual([
-      { file: 'tools/cli/src/fake-keychain.ts', rule: Rule.ContractSuite, detail: 'tools/cli/src/keychain.contract.test.ts' },
+  const PORT_TYPES = ['SpendLedger'];
+
+  function textsOf(fixtures: Record<string, string>): (file: string) => string {
+    return (file) => {
+      const text = fixtures[file];
+      if (text === undefined) throw new Error(`no fixture for ${file}`);
+      return text;
+    };
+  }
+
+  it('flags a new fake with no contract suite that imports it', () => {
+    const files = ['tools/cli/src/fake-planted.ts'];
+    const textOf = textsOf({ 'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}' });
+    expect(contractSuiteViolationsOf({ files, textOf, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
     ]);
   });
 
-  it('passes when every port fake has its contract suite', () => {
-    const files = [
-      'tools/cli/src/fake-keychain.ts',
-      'tools/cli/src/keychain.contract.test.ts',
-      'tools/cli/src/fake-session-log.ts',
-      'tools/cli/src/session-log.contract.test.ts',
-      'tools/cli/src/fake-server.ts',
-    ];
-    expect(contractSuiteViolationsOf({ files })).toEqual([]);
+  it('passes a fake whose contract suite imports it', () => {
+    const files = ['tools/cli/src/fake-planted.ts', 'tools/cli/src/planted.contract.test.ts'];
+    const textOf = textsOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.contract.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ files, textOf, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('does not count an ordinary test that imports the fake as its contract suite', () => {
+    const files = ['tools/cli/src/fake-planted.ts', 'tools/cli/src/planted.test.ts'];
+    const textOf = textsOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ files, textOf, portTypeNames: PORT_TYPES })).toHaveLength(1);
+  });
+
+  it('flags a fake or memory factory whose return type is an exported port with no contract suite', () => {
+    const files = ['libs/planted/src/ledger.ts'];
+    const textOf = textsOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger({ name }: { name: string }): SpendLedger {}' });
+    expect(contractSuiteViolationsOf({ files, textOf, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'libs/planted/src/ledger.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('ignores a factory whose return type is not an exported port', () => {
+    const files = ['libs/planted/src/ledger.ts'];
+    const textOf = textsOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger(): Plain {}' });
+    expect(contractSuiteViolationsOf({ files, textOf, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('skips a fake that is on the explicit exclusion list', () => {
+    const files = ['tools/cli/src/fake-server.ts'];
+    const textOf = textsOf({ 'tools/cli/src/fake-server.ts': 'export function createFakeServer() {}' });
+    expect(contractSuiteViolationsOf({ files, textOf, portTypeNames: PORT_TYPES })).toEqual([]);
   });
 });
 
