@@ -318,12 +318,12 @@ describe('passkey sign-in at /authorize', () => {
 });
 
 describe('the sign-in page language', () => {
-  it('declares en-US and keeps the English text when the browser asks for Portuguese, since no Portuguese text exists yet', async () => {
+  it('declares en-US and keeps the English text when the browser asks for a language with no catalogue', async () => {
     const clientId = await registerClient();
     const { challenge } = await generateVerifierPair();
     const response = await fetchFromNewAddress({
       url: authorizationUrl({ clientId, challenge, resource: RESOURCE_ADDRESS }),
-      init: { headers: { 'accept-language': 'pt-BR,pt;q=0.9' } },
+      init: { headers: { 'accept-language': 'fr-FR,fr;q=0.9' } },
     });
     const page = await response.text();
     expect(page).toContain('<html lang="en-US" data-text-fallback="no-text-for-locale">');

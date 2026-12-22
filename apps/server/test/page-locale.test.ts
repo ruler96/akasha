@@ -8,13 +8,22 @@ import { inviteUrl, seedOpenInvite } from './invite-client';
 import { primaryOwner } from './owners';
 
 const PORTUGUESE_ACCEPT_LANGUAGE = 'pt-BR,pt;q=0.9';
+const FRENCH_ACCEPT_LANGUAGE = 'fr-FR,fr;q=0.9';
 const FALLBACK_ATTRIBUTE = 'data-text-fallback="no-text-for-locale"';
 const ENGLISH_LANG = '<html lang="en-US"';
 
 describe('the invite page language', () => {
-  it('reads the browser language, declares en-US and records the no-text fallback for Portuguese', async () => {
+  it('reads the browser language and serves the Portuguese text with no fallback', async () => {
     const { token } = await seedOpenInvite({ ownerId: null });
     const response = await SELF.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': PORTUGUESE_ACCEPT_LANGUAGE } });
+    const page = await response.text();
+    expect(page).toContain('<html lang="pt-BR">');
+    expect(page).toContain('<title>Crie sua chave de acesso</title>');
+  });
+
+  it('declares en-US and records the no-text fallback for a language with no catalogue', async () => {
+    const { token } = await seedOpenInvite({ ownerId: null });
+    const response = await SELF.fetch(inviteUrl({ token, step: '' }), { headers: { 'accept-language': FRENCH_ACCEPT_LANGUAGE } });
     const page = await response.text();
     expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);
     expect(page).toContain('<title>Create your passkey</title>');
@@ -22,8 +31,16 @@ describe('the invite page language', () => {
 });
 
 describe('the approval page language', () => {
-  it('uses the owner stored locale: a Portuguese owner gets the no-text fallback', async () => {
+  it('uses the owner stored locale: a Portuguese owner gets the Portuguese text', async () => {
     await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'pt-BR', timeZone: 'America/Sao_Paulo' });
+    const id = await pendingApprovalId();
+    const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
+    expect(page).toContain('<html lang="pt-BR">');
+    expect(page).toContain('<title>Aprovar acesso à caixa</title>');
+  });
+
+  it('uses the owner stored locale: a French owner gets the no-text fallback', async () => {
+    await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'fr-FR', timeZone: 'Europe/Paris' });
     const id = await pendingApprovalId();
     const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
     expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);

@@ -1,4 +1,5 @@
 export const DEFAULT_LOCALE = 'en-US';
+export const PORTUGUESE_LOCALE = 'pt-BR';
 export const DEFAULT_TIME_ZONE = 'UTC';
 
 export enum LocaleSource {

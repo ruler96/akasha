@@ -4,7 +4,7 @@
 - [x] Add `OutputTextKey`, the English catalogue and `outputTextOf`.
 - [x] Add `localeOfAcceptLanguage` and export it.
 - [x] Sign-in page reads `Accept-Language` and renders the catalogue; `pageResponse` declares `language`.
-- [ ] Part 2: pt-BR copy for the same keys, after the wording is approved.
+- [x] Part 2: pt-BR copy for the same keys (`libs/core/src/output-text.ts`).
 - [x] Invite and approval titles move to the catalogue; invite reads the header, approval reads the owner's stored locale.
 - [ ] Error and refusal bodies move to the catalogue.
 

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE } from './locale';
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from './locale';
 
 export enum OutputTextKey {
   SignInTitle = 'signInTitle',
@@ -34,7 +34,20 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.InvalidApprovalTitle]: 'Approval not valid',
 };
 
-const TEXTS_BY_LOCALE: Record<string, OutputTexts | undefined> = { [DEFAULT_LOCALE]: ENGLISH_TEXTS };
+const PORTUGUESE_TEXTS: OutputTexts = {
+  [OutputTextKey.SignInTitle]: 'Entrar no akasha',
+  [OutputTextKey.SignInHeading]: 'Entre com sua chave de acesso',
+  [OutputTextKey.AppNameLabel]: 'Nome do app',
+  [OutputTextKey.ClientIdLabel]: 'ID do cliente',
+  [OutputTextKey.ResourceLabel]: 'Recurso',
+  [OutputTextKey.ReturnsTo]: 'Retorna para',
+  [OutputTextKey.InviteTitle]: 'Crie sua chave de acesso',
+  [OutputTextKey.InvalidInviteTitle]: 'Convite inválido',
+  [OutputTextKey.ApproveTitle]: 'Aprovar acesso à caixa',
+  [OutputTextKey.InvalidApprovalTitle]: 'Aprovação inválida',
+};
+
+const TEXTS_BY_LOCALE: Record<string, OutputTexts | undefined> = { [DEFAULT_LOCALE]: ENGLISH_TEXTS, [PORTUGUESE_LOCALE]: PORTUGUESE_TEXTS };
 
 export function outputTextOf({ key, locale }: { key: OutputTextKey; locale: string }): OutputText {
   const texts = TEXTS_BY_LOCALE[locale];
