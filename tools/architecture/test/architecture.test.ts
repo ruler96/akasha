@@ -851,6 +851,11 @@ describe('vendor names in the core', () => {
     expect(violations.length).toBe(1);
   });
 
+  it('flags a vendor name in a core test file', () => {
+    const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const label = 'Cloudflare Workers AI';" });
+    expect(violations.length).toBe(1);
+  });
+
   it('flags a registered processor name in a string of libs/core', () => {
     const violations = vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: "export const label = 'Cloudflare Workers AI';" });
     expect(violations.length).toBe(1);
@@ -881,9 +886,8 @@ describe('vendor names in the core', () => {
     expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.ts', text: 'export const containerId = 1;' })).toEqual([]);
   });
 
-  it('ignores core tests and other packages', () => {
+  it('ignores other packages', () => {
     const text = 'export const client = new TypeSafeClient();';
-    expect(vendorNameViolationsOf({ file: 'libs/core/src/planted.test.ts', text })).toEqual([]);
     expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text })).toEqual([]);
   });
 });
