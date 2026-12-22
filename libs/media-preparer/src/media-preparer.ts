@@ -2,14 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import {
-  MEDIA_AUDIO_MAX_BYTES,
-  SPEECH_CONVERTED_MIMES,
-  MEDIA_IMAGE_MAX_BYTES,
-  MEDIA_PDF_TEXT_CEILING_BYTES,
-  MEDIA_PDF_TEXT_OVER_CEILING_REASON,
-  MEDIA_VISION_TILE_OVERLAP_RATIO,
-} from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, SPEECH_CONVERTED_MIMES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
 import { type CommandRunner, scopedRunOf } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
@@ -455,6 +448,10 @@ async function pdfTextPartOf({ directory, index, text }: { directory: string; in
   return [{ path: outputPath, mime: MediaMime.Text }];
 }
 
+function pdfTextOverCeilingReasonOf({ ceilingBytes }: { ceilingBytes: number }): string {
+  return `text layer is over ${ceilingBytes} bytes`;
+}
+
 async function pdfTextRenditionsOf({
   input,
   path,
@@ -470,7 +467,11 @@ async function pdfTextRenditionsOf({
   for await (const pageText of pdfPageTextsOf({ path })) {
     const pageBytes = Buffer.byteLength(pageText);
     if (pageBytes > ceilingBytes)
-      throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
+      throw new MediaToolFailedError({
+        tool: MediaTool.Pdftotext,
+        label: input.label,
+        reason: pdfTextOverCeilingReasonOf({ ceilingBytes }),
+      });
     if (partBytes + pageBytes > ceilingBytes) {
       renditions.push(...(await pdfTextPartOf({ directory: input.directory, index: renditions.length + 1, text: part })));
       part = '';
@@ -707,11 +708,11 @@ async function writeEntryOf({
 export function createMediaPreparation({
   run,
   imageConverter,
-  textCeilingBytes = MEDIA_PDF_TEXT_CEILING_BYTES,
+  textCeilingBytes,
 }: {
   run: CommandRunner;
   imageConverter: ImageConverter;
-  textCeilingBytes?: number;
+  textCeilingBytes: number;
 }): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
@@ -727,7 +728,15 @@ export function createMediaPreparation({
   };
 }
 
-export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
-  const preparation = createMediaPreparation({ run, imageConverter });
+export function createMediaPreparer({
+  run,
+  imageConverter,
+  textCeilingBytes,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  textCeilingBytes: number;
+}): MediaPreparer {
+  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes });
   return async (input) => (await preparation(input)).renditions;
 }
