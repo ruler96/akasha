@@ -1,7 +1,7 @@
 import { Domain, Sensitivity } from '@akasha/core';
 import { SUMMARY_MAXIMUM_WORDS } from './constants';
 import type { InputItem } from './input';
-import { PERSONA } from './persona';
+import type { RecurringPerson } from './persona';
 
 const DOMAIN_VALUES = Object.values(Domain).join(', ');
 const SENSITIVITY_VALUES = Object.values(Sensitivity).join(', ');
@@ -38,10 +38,8 @@ Valores válidos em domains: ${DOMAIN_VALUES}. Valores válidos em sensitivity: 
 </output>`;
 }
 
-export function buildUserMessage({ items }: { items: InputItem[] }): string {
-  const knownPeople = PERSONA.people
-    .map((person) => `- ${person.canonical} (${person.role}): aliases ${person.aliases.join(', ')}`)
-    .join('\n');
+export function buildUserMessage({ items, people }: { items: InputItem[]; people: RecurringPerson[] }): string {
+  const knownPeople = people.map((person) => `- ${person.canonical} (${person.role}): aliases ${person.aliases.join(', ')}`).join('\n');
   const formattedItems = items.map((item) => `<item id="${item.id}" tipo="${item.mediaType}">\n${item.text}\n</item>`).join('\n');
   return `<pessoas_conhecidas>
 ${knownPeople}

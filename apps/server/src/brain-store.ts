@@ -10,6 +10,11 @@ import {
   type BoxRecord,
   type Verifier,
   type MediaTextExtractor,
+  type AuditLog,
+  type RoleReadModel,
+  type HandoffRepository,
+  type GraphReadModel,
+  type HarnessReadModel,
   type IntakeDuplicates,
   type ImportRepository,
   type NotImportedRepository,
@@ -18,6 +23,7 @@ import {
   type ExportRepository,
   type RestoreRepository,
   type VerificationRepository,
+  type UnitOfWork,
   type SpendCap,
   type SpendLedger,
   withEmbeddingSpendCap,
@@ -27,6 +33,10 @@ import {
   nextSourceRetryAt,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   invalidateChunkCache,
+  type EmbeddingBackfill,
+  type LexicalIndex,
+  type Stopwatch,
+  type VectorIndex,
   createSourceVectorCache,
   systemRandom,
   type SourceVectorCache,
@@ -252,10 +262,29 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract exportRepository(): ExportRepository;
 
   protected abstract restoreRepository(): RestoreRepository;
+  protected abstract lexicalIndex(): LexicalIndex;
+
+  protected abstract vectorIndex(): VectorIndex;
+
+  protected abstract embeddingBackfill(): EmbeddingBackfill;
+
+  protected abstract stopwatch(): Stopwatch;
+
+  protected abstract handoffRepository(): HandoffRepository;
+
+  protected abstract harnessReadModel(): HarnessReadModel;
+
+  protected abstract graphReadModel(): GraphReadModel;
+
+  protected abstract auditLog(): AuditLog;
+
+  protected abstract unitOfWork(): UnitOfWork;
+
+  protected abstract roleReadModel(): RoleReadModel;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
-      database: createDurableDatabase({ storage: this.ctx.storage }),
+      embeddings: this.embeddingBackfill(),
       embedder: this.sourceEmbedder(),
       clock: systemClock,
       pause: this.pause(),
@@ -268,7 +297,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
     if (outcome === null) return systemClock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
-    return nextSourceRetryAt({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+    return nextSourceRetryAt({ embeddings: this.embeddingBackfill() });
   }
 
   async alarm(): Promise<void> {
@@ -329,7 +358,17 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             mediaJobRepository: this.mediaJobRepository(),
             exportRepository: this.exportRepository(),
             restoreRepository: this.restoreRepository(),
+            handoffRepository: this.handoffRepository(),
+            harnessReadModel: this.harnessReadModel(),
+            graphReadModel: this.graphReadModel(),
+            auditLog: this.auditLog(),
+            unitOfWork: this.unitOfWork(),
+            roleReadModel: this.roleReadModel(),
             vectorCache: this.sourceVectorCache,
+            lexicalIndex: this.lexicalIndex(),
+            vectorIndex: this.vectorIndex(),
+            embeddingBackfill: this.embeddingBackfill(),
+            stopwatch: this.stopwatch(),
             pause: this.pause(),
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
             isEdgeExtractorConfigured: this.env.OPENROUTER_API_KEY !== undefined,

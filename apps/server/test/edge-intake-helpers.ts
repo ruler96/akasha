@@ -23,7 +23,17 @@ import {
   sqlMediaJobRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
+  sqlAuditLog,
+  sqlEmbeddingBackfill,
+  sqlHandoffRepository,
+  sqlGraphReadModel,
+  sqlHarnessReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -51,7 +61,17 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     scheduleSourceVectors: () => Promise.resolve(),

@@ -82,8 +82,6 @@ export const MEDIA_PROVIDER_BUDGET_MILLISECONDS = 120_000;
 export const MEDIA_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
 export const MEDIA_TRANSCRIPTION_LANGUAGE = 'pt';
-export const MEDIA_VISION_PROMPT =
-  'Transcreva literalmente todo o texto visível nesta imagem, linha por linha, sem corrigir acentos. Depois, em uma frase, descreva a imagem. Responda só com a transcrição e a descrição.';
 export const MEDIA_VISION_MAX_COMPLETION_TOKENS = 4096;
 export const MEDIA_VISION_TRUNCATED_MESSAGE = 'Vision answer was cut at the completion limit';
 export const MEDIA_VISION_THINKING_ENABLED = false;
@@ -209,4 +207,3 @@ export const HANDOFF_PICKUP_HISTORY_LIMIT = 20;
 export const HANDOFF_NO_CURSOR = Number.MAX_SAFE_INTEGER;
 export const HANDOFF_AGE_UNIT = 'h ago';
 export const HANDOFF_NOT_FOUND_MESSAGE = 'Handoff not found';
-export const HANDOFF_INSERT_MISSING_MESSAGE = 'Handoff insert returned no row';
