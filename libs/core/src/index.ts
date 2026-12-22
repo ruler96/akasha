@@ -75,6 +75,7 @@ export * from './edge-extraction';
 export * from './edge-extraction-run';
 export * from './edge-extractor-port';
 export * from './edge-resolution';
+export * from './edge-retry';
 export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
