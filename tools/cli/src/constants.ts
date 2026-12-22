@@ -15,6 +15,7 @@ export enum Command {
   Verify = 'verify',
   Extraction = 'extraction',
   Move = 'move',
+  Watch = 'watch',
 }
 
 export enum ExportFileName {
