@@ -95,6 +95,13 @@ describe('OpenRouter edge extractor', () => {
     expect(JSON.stringify([timeout, network])).not.toContain(API_KEY);
   });
 
+  it('reports a rejected key as Unauthorized, which is never retried', async () => {
+    const unauthorized = await extractionOf({ respond: () => new Response('{}', { status: 401 }) });
+    const forbidden = await extractionOf({ respond: () => new Response('{}', { status: 403 }) });
+    expect(unauthorized).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
+    expect(forbidden).toEqual({ reason: EdgeExtractionFailureReason.Unauthorized });
+  });
+
   it('reports content that is not JSON as InvalidResponse', async () => {
     const outcome = await extractionOf({ respond: () => completionOf({ content: 'não é json', costUsd: COST_USD }) });
     expect(outcome).toEqual({ reason: EdgeExtractionFailureReason.InvalidResponse });
