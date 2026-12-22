@@ -38,5 +38,8 @@
     "vite": "8.4.4",
     "vitest": "5.0.5",
     "wrangler": "4.175.0"
+  },
+  "akasha": {
+    "role": "adapter"
   }
 }
