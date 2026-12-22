@@ -1,12 +1,14 @@
+import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SESSION_LOCK_DIRECTORY } from './auth-constants';
-import { WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
+import { Command, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE_FILE } from './constants';
 import { homeDirectoryOf } from './session-lock';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession } from './account-commands';
 import { pauseFor } from './node-adapters';
+import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
 import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
@@ -138,6 +140,21 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
+  if (parsed.action === WatchAction.Install) {
+    const invokedPath = process.argv[1];
+    if (invokedPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
+    const scriptPath = realpathSync(invokedPath);
+    const userId = process.getuid?.();
+    if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
+    const outcome = await installLaunchAgentOf({
+      home: homeDirectoryOf(),
+      userId,
+      programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
+      runLaunchctl,
+    });
+    process.stdout.write(`${outcome.steps.join('\n')}\n`);
+    return;
+  }
   if (parsed.action === WatchAction.Status) {
     const store = await loadWatchStore({ path: storePath });
     process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);

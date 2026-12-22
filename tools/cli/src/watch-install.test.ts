@@ -1,0 +1,54 @@
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { installLaunchAgentOf, type LaunchctlResult } from './watch-install';
+
+const PROGRAM_ARGUMENTS = ['/usr/local/bin/node', '/usr/local/bin/akasha', 'watch', 'run'];
+const USER_ID = 501;
+const NOT_LOADED_STDERR = 'Boot-out failed: 3: No such process';
+const BOOTSTRAP_FAILED_STDERR = 'Bootstrap failed: 5: Input/output error';
+const SUCCESS: LaunchctlResult = { succeeded: true, stderr: '' };
+
+async function installWith({ bootout, bootstrap }: { bootout: LaunchctlResult; bootstrap: LaunchctlResult }) {
+  const home = await mkdtemp(join(tmpdir(), 'akasha-install-'));
+  const calls: string[][] = [];
+  const outcome = await installLaunchAgentOf({
+    home,
+    userId: USER_ID,
+    programArguments: PROGRAM_ARGUMENTS,
+    runLaunchctl: (args) => {
+      calls.push(args);
+      return args[0] === 'bootout' ? bootout : bootstrap;
+    },
+  });
+  return { home, outcome, calls };
+}
+
+describe('installLaunchAgentOf', () => {
+  it('writes the plist, unloads the running agent, loads the new one, and reports both steps', async () => {
+    const { home, outcome, calls } = await installWith({ bootout: SUCCESS, bootstrap: SUCCESS });
+
+    expect(outcome.path).toBe(join(home, 'Library', 'LaunchAgents', 'dev.akasha.watch.plist'));
+    expect(calls).toEqual([
+      ['bootout', `gui/${USER_ID}/dev.akasha.watch`],
+      ['bootstrap', `gui/${USER_ID}`, outcome.path],
+    ]);
+    expect(outcome.steps).toEqual(['unloaded the running watch agent', `loaded dev.akasha.watch from ${outcome.path}`]);
+    const plist = await readFile(outcome.path, 'utf8');
+    expect(plist).toContain('<string>/usr/local/bin/akasha</string>');
+  });
+
+  it('ignores a bootout that finds no running agent, and still loads the new one', async () => {
+    const { outcome } = await installWith({ bootout: { succeeded: false, stderr: NOT_LOADED_STDERR }, bootstrap: SUCCESS });
+
+    expect(outcome.steps).toEqual(['no running watch agent to unload', `loaded dev.akasha.watch from ${outcome.path}`]);
+  });
+
+  it('fails with the real launchctl error and the command to run by hand when the load fails', async () => {
+    const failure = installWith({ bootout: SUCCESS, bootstrap: { succeeded: false, stderr: BOOTSTRAP_FAILED_STDERR } });
+
+    await expect(failure).rejects.toThrow(BOOTSTRAP_FAILED_STDERR);
+    await expect(failure).rejects.toThrow(`launchctl bootstrap gui/${USER_ID} `);
+  });
+});

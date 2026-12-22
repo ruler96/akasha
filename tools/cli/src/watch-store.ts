@@ -2,7 +2,7 @@ import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
 import { NotImportedReason } from '@akasha/core';
 import { FILE_MODE } from '@akasha/client';
 import { z } from 'zod';
-import { STATE_INDENT } from './constants';
+import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE, STATE_INDENT } from './constants';
 import { isMissingFile } from './file-errors';
 
 const TEMPORARY_SUFFIX = '.tmp';
@@ -17,9 +17,11 @@ const notImportedItemSchema = z.object({
   reason: z.enum(NotImportedReason),
   detail: z.string().nullable(),
 });
+const seenFileSchema = z.object({ sha256: z.string(), size: z.number().int().min(0), modifiedAt: z.number() });
+const legacySeenFileSchema = z.string().transform((sha256) => ({ sha256, size: LEGACY_SEEN_SIZE, modifiedAt: LEGACY_SEEN_MODIFIED_AT }));
 const watchStoreSchema = z.object({
   folders: z.array(watchFolderSchema),
-  seen: z.record(z.string(), z.record(z.string(), z.string())),
+  seen: z.record(z.string(), z.record(z.string(), z.union([seenFileSchema, legacySeenFileSchema]))),
   pending: z.array(notImportedItemSchema),
 });
 

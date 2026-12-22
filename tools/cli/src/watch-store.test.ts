@@ -1,7 +1,8 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LEGACY_SEEN_MODIFIED_AT, LEGACY_SEEN_SIZE } from './constants';
 import { EMPTY_WATCH_STORE, loadWatchStore, saveWatchStore } from './watch-store';
 
 describe('watch store', () => {
@@ -9,7 +10,7 @@ describe('watch store', () => {
     const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'watch.json');
     const store = {
       folders: [{ folder: '/Users/someone/Receipts', box: 'home' }],
-      seen: { '/Users/someone/Receipts': { '/Users/someone/Receipts/a.pdf': 'aaa' } },
+      seen: { '/Users/someone/Receipts': { '/Users/someone/Receipts/a.pdf': { sha256: 'aaa', size: 1, modifiedAt: 0 } } },
       pending: [],
     };
 
@@ -21,5 +22,27 @@ describe('watch store', () => {
   it('starts empty when nothing was saved yet', async () => {
     const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'missing.json');
     expect(await loadWatchStore({ path })).toEqual(EMPTY_WATCH_STORE);
+  });
+
+  it('loads a store written before the seen entries carried size and modification time, and marks them for one rehash', async () => {
+    const path = join(await mkdtemp(join(tmpdir(), 'akasha-watch-')), 'watch.json');
+    await writeFile(
+      path,
+      JSON.stringify({
+        folders: [{ folder: '/Receipts', box: 'home' }],
+        seen: { '/Receipts': { '/Receipts/a.pdf': 'aaa' } },
+        pending: [],
+      }),
+    );
+
+    expect(await loadWatchStore({ path })).toEqual({
+      folders: [{ folder: '/Receipts', box: 'home' }],
+      seen: {
+        '/Receipts': {
+          '/Receipts/a.pdf': { sha256: 'aaa', size: LEGACY_SEEN_SIZE, modifiedAt: LEGACY_SEEN_MODIFIED_AT },
+        },
+      },
+      pending: [],
+    });
   });
 });
