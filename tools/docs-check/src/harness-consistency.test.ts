@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +20,8 @@ const INSTALL_HOOKS_SCRIPT = 'scripts/install-git-hooks.sh';
 const ARCHITECTURE_HOOK = 'check-architecture.sh';
 const GUARD_HOOKS = ['guard-secrets.sh', 'guard-git-add-all.sh', 'guard-verify-records.sh', 'guard-architecture.sh'];
 const PRE_COMMIT_GATES = ['pnpm --filter @akasha/architecture test', 'pnpm dead-code', 'gitleaks git --staged --redact'];
+const EXECUTABLE_MODE = '100755';
+const MODE_LENGTH = 6;
 const HOOK_SHA256 = [
   '82e607e8af3731943682051febafbb07656825a3d49aa7ec501b503c4ce25d07',
   '9cb199f5e39ea02f89cd093f4364170b2c63fcc8db9121270dea40157ced8974',
@@ -120,6 +123,16 @@ describe('harness consistency', () => {
 
   it('prepare installs the git hooks', () => {
     expect(JSON.parse(textOf({ path: PACKAGE_MANIFEST })).scripts.prepare).toBe(`bash ${INSTALL_HOOKS_SCRIPT}`);
+  });
+
+  it('every pinned hook file is executable in the git index', () => {
+    const modes = Object.fromEntries(
+      execFileSync('git', ['ls-files', '-s', '--', ...hookScriptsOf()], { cwd: REPOSITORY_ROOT, encoding: 'utf8' })
+        .trim()
+        .split('\n')
+        .map((line) => [line.slice(line.indexOf('\t') + 1), line.slice(0, MODE_LENGTH)]),
+    );
+    expect(hookScriptsOf().filter((path) => modes[path] !== EXECUTABLE_MODE)).toEqual([]);
   });
 
   it('pins the content of every hook script, in name order', () => {
