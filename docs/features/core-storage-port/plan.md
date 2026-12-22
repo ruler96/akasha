@@ -11,6 +11,8 @@ Counts come from `main` at `3abfcce`, excluding test files, plus the `edge_jobs`
 
 ### Schema and migration (21 files)
 
+Only DDL moves. `import-item-schema.ts` and `path-schemas.ts` are zod validators (`factSchema`, `boxSlugSchema`, `mediaSha256Schema` and others) that server, client, CLI and core read; they stay in core and are not in the table below.
+
 | File | Kind | Exports | Callers |
 | ---- | ---- | ------- | ------- |
 | `schema-migrations.ts` | migration list | `SCHEMA_MIGRATIONS` (19 ordered entries on main, 20 with `edge_jobs`; defines the spend-ledger table inline) | 1 (`apps/server/src/brain-schema.ts`) |
@@ -123,7 +125,7 @@ Each PR is green on its own, leaves production behaviour identical, and keeps th
 | 6 | Media: `MediaJobRepository`, `MediaPreparationRepository`, `MediaSplitRepository`, `MediaTextRepository`; held and attention views; their SQLite tests move | 5 | Largest module (`media-job-statements.ts`, 33 factories). Split into sub-PRs if it exceeds review size. |
 | 7 | Search and vectors: `LexicalIndex`, `VectorIndex`; `search-sources`, `search-passages`, `hybrid-sources`, `source-vectors` and their SQLite tests move | 6 | Rowid stays inside the adapter; the port identifies chunks by domain ids. Latency measurement required. |
 | 8 | Read models, audit and handoffs: `RoleReadModel`, `HarnessReadModel`, `AuditLog`, `HandoffRepository`; `role-queries.ts`, `harness-queries.ts`, `handoff-statements.ts` and their SQLite tests move | 7 | Last aggregate PR, since these join every aggregate. |
-| 9 | Schema and migration list: every `*-schema.ts`, `schema-migrations.ts` (including the inline spend-ledger table) and `edge-jobs-schema.ts` move to `libs/store-sqlite`, byte-identical; `brain-schema.ts` imports `BRAIN_MIGRATIONS` from the store package; the migration pin moves with them | 8 | Only possible now: once no core test needs a database, nothing in core reads the list. The migration pin, the schema-equivalence test and the golden snapshot must stay green. |
+| 9 | Schema and migration list: every `*-schema.ts` that holds DDL (`import-item-schema.ts` and `path-schemas.ts` are zod validators used by server, client, CLI and core, and stay in core), `schema-migrations.ts` (including the inline spend-ledger table) and `edge-jobs-schema.ts` move to `libs/store-sqlite`, byte-identical; `brain-schema.ts` imports `BRAIN_MIGRATIONS` from the store package; the migration pin moves with them | 8 | Only possible now: once no core test needs a database, nothing in core reads the list. The migration pin, the schema-equivalence test and the golden snapshot must stay green. |
 | 10 | Driver types: `SqlDatabase`, `SqlStatement`, `SqlParameter` and `node-sqlite-database.ts` leave core; `libs/core/src` has no SQL module and no driver import | 9 | |
 | 11 | Gate `no-sql-in-core`: failing fixtures first (red commit), then the rule passing on `main` | 10 | Lands last so it can fail the build when SQL returns. |
 | 12 | Apps SQL outside core: `apps/server/src/directory.ts`, `challenges.ts`, `connection-selection.ts`, `owner-deletion-stores.ts`, `brain-schema.ts` (after PR 9) and the D1 migrations, through the same ports | 11 | Follow-up named in the spec; after the gate so all SQL ends in `libs/store-sqlite`. |
