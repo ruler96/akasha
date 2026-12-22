@@ -1,71 +1,5 @@
 [
   {
-    "file": "apps/server/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/e2e/run.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/e2e/worker.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/e2e/worker.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/delete-owner.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/delete-owner.ts",
-    "rule": "forbidden-api",
-    "detail": "process.env",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/invite.ts",
-    "rule": "forbidden-api",
-    "detail": "new Date()",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "forbidden-api",
-    "detail": "new Date()",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "forbidden-api",
-    "detail": "randomUUID",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "forbidden-api",
     "detail": "env binding",
@@ -99,6 +33,24 @@
     "file": "libs/core/src/random.ts",
     "rule": "forbidden-api",
     "detail": "randomUUID",
+    "adr": "0030"
+  },
+  {
+    "file": "apps/server/src/directory.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/core/src/boxes-schema.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
+    "adr": "0030"
+  },
+  {
+    "file": "libs/core/src/media-jobs-schema.ts",
+    "rule": "sql-now",
+    "detail": "'now'",
     "adr": "0030"
   }
 ]

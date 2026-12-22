@@ -4,6 +4,7 @@ import { dirname, join, normalize } from 'node:path';
 export enum Rule {
   Import = 'import',
   ForbiddenApi = 'forbidden-api',
+  SqlNow = 'sql-now',
 }
 
 export type Violation = { file: string; rule: Rule; detail: string };
@@ -18,8 +19,9 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const IMPORT_PATTERN = /(?:import|export)\s[^'"`]*?from\s+['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 const ADAPTER_FILE_PATTERN = /(-adapters?|-client|-container|-blob-store|command-runner)\.ts$/;
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts'];
+const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/'];
+const SQL_NOW_LITERAL = "'now'";
 const CORE_DIRECTORY = 'libs/core';
 const ADAPTER_PACKAGE_PREFIXES = ['libs/', 'apps/'];
 const PRODUCT_LIB_PREFIX = 'libs/';
@@ -31,7 +33,7 @@ const RUNTIME_NEUTRAL_DIRECTORIES = [CORE_DIRECTORY, CLIENT_DIRECTORY];
 const RUNTIME_FORBIDDEN_MODULE_PREFIXES = ['node:', 'cloudflare:'];
 
 const FORBIDDEN_APIS: Record<string, RegExp> = {
-  fetch: /(?<![\w.])fetch\(/,
+  fetch: /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(/,
   setTimeout: /(?<![\w.])setTimeout\(/,
   setInterval: /(?<![\w.])setInterval\(/,
   'Date.now': /\bDate\.now\(/,
@@ -54,6 +56,10 @@ function isCompositionOrAdapter({ file }: { file: string }): boolean {
 
 function isForbiddenApiScope({ file }: { file: string }): boolean {
   return FORBIDDEN_API_SCOPE.some((prefix) => file.startsWith(prefix)) && !TEST_PATTERN.test(file) && !isCompositionOrAdapter({ file });
+}
+
+function isSqlNowScope({ file }: { file: string }): boolean {
+  return (file.startsWith('libs/') || file.startsWith('apps/')) && !TEST_PATTERN.test(file);
 }
 
 function specifiersOf({ text }: { text: string }): string[] {
@@ -117,6 +123,15 @@ export function forbiddenApiViolationsOf({ file, text }: { file: string; text: s
     .map(([api]) => ({ file, rule: Rule.ForbiddenApi, detail: api }));
 }
 
+export function sqlNowViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isSqlNowScope({ file })) return [];
+  const codeText = text
+    .split('\n')
+    .filter((line) => !COMMENT_PATTERN.test(line))
+    .join('\n');
+  return codeText.includes(SQL_NOW_LITERAL) ? [{ file, rule: Rule.SqlNow, detail: SQL_NOW_LITERAL }] : [];
+}
+
 export const DEFAULT_PACKAGE_DIRS: Record<string, string> = {
   core: 'libs/core',
   client: 'libs/client',
@@ -158,7 +173,11 @@ export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const violations = sourceFilesOf({ root }).flatMap((file) => {
     const text = readFileSync(join(root, file), 'utf8');
-    return [...importViolationsOf({ file, text, packageDirs }), ...forbiddenApiViolationsOf({ file, text })];
+    return [
+      ...importViolationsOf({ file, text, packageDirs }),
+      ...forbiddenApiViolationsOf({ file, text }),
+      ...sqlNowViolationsOf({ file, text }),
+    ];
   });
   const allowList = JSON.parse(readFileSync(join(root, 'tools/architecture/allow-list.json'), 'utf8')) as AllowEntry[];
   const allowed = new Set(allowList.map(allowKeyOf));

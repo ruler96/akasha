@@ -7,6 +7,7 @@ import {
   registerClient,
   type IssuedTokens,
 } from '@akasha/client';
+import { systemClock } from '@akasha/core';
 import { createCodeChallenge, randomStateOf } from './code-challenge';
 import {
   ACCESS_TOKEN_REFRESH_MARGIN_MILLISECONDS,
@@ -39,7 +40,8 @@ export async function signIn(): Promise<void> {
 export async function accessTokenOf(): Promise<string> {
   const accessToken = await sessionValueOf<string>({ key: StorageKey.AccessToken });
   const expiresAt = await sessionValueOf<number>({ key: StorageKey.AccessTokenExpiresAt });
-  const isFresh = accessToken !== undefined && expiresAt !== undefined && Date.now() < expiresAt - ACCESS_TOKEN_REFRESH_MARGIN_MILLISECONDS;
+  const isFresh =
+    accessToken !== undefined && expiresAt !== undefined && systemClock.now() < expiresAt - ACCESS_TOKEN_REFRESH_MARGIN_MILLISECONDS;
   if (isFresh) return accessToken;
   return refreshedAccessTokenOf();
 }
@@ -66,7 +68,7 @@ async function refreshedAccessTokenOf(): Promise<string> {
 }
 
 async function storeTokens({ tokens }: { tokens: IssuedTokens }): Promise<void> {
-  const expiresAt = Date.now() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;
+  const expiresAt = systemClock.now() + tokens.expiresInSeconds * MILLISECONDS_PER_SECOND;
   await chrome.storage.session.set({ [StorageKey.AccessToken]: tokens.accessToken, [StorageKey.AccessTokenExpiresAt]: expiresAt });
   await chrome.storage.local.set({ [StorageKey.RefreshToken]: tokens.refreshToken });
 }
