@@ -5,7 +5,6 @@ import {
   isEmailOf,
   isGenericMimeOf,
   MEDIA_SNIFF_HEAD_BYTES,
-  MEDIA_UNRECOGNIZED_CONTENT_REASON,
   parseEmailOf,
   heldMediaJobsStatement,
   holdMediaJobStatement,
@@ -36,6 +35,7 @@ import {
   queueMediaPreparationStatement,
   mediaJobStatusOf,
   contentMimeOf,
+  unrecognizedMediaReasonOf,
   mediaKindOf,
   MediaJobStatus,
   nextMediaJobAttemptStatement,
@@ -409,7 +409,7 @@ async function sniffedJobOf({
         job,
         status: MediaJobStatus.Unsupported,
         attempts: job.attempts,
-        reason: MEDIA_UNRECOGNIZED_CONTENT_REASON,
+        reason: unrecognizedMediaReasonOf({ mime, bytes: new Uint8Array(head) }),
         extractedCharacters: null,
       });
       return null;

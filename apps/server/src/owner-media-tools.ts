@@ -289,7 +289,10 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const pendingCounted = await database.first<{ count: number }>(pendingMediaJobCountStatement());
       if (pendingCounted === null) throw new Error(MEDIA_PENDING_COUNT_FAILED_MESSAGE);
       const unsupportedItems = await database.all<UnsupportedMediaJob>(unsupportedMediaJobsStatement({ offset: unsupportedOffset }));
-      const unsupported = unsupportedItems.map((item) => ({ ...item, reason: unsupportedReasonOf({ mime: item.mime }) }));
+      const unsupported = unsupportedItems.map(({ lastError, ...item }) => ({
+        ...item,
+        reason: lastError === null ? unsupportedReasonOf({ mime: item.mime }) : lastError,
+      }));
       const unsupportedCounted = await database.first<{ count: number }>(unsupportedMediaJobCountStatement());
       if (unsupportedCounted === null) throw new Error(MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE);
       return simpleResult({
