@@ -10,6 +10,7 @@ import {
   AgentRole,
   Domain,
   ImportOutcome,
+  NotImportedReason,
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
   MediaJobStatus,
@@ -63,6 +64,11 @@ const INTAKE_BLANK_MIME = 'text/plain';
 const INTAKE_BLANK_BYTES = Buffer.from(' \n\t ');
 const INTAKE_UNSUPPORTED_REFERENCE = 'e2e-intake-unsupported';
 const INTAKE_BLANK_REFERENCE = 'e2e-intake-blank';
+const NOT_IMPORTED_FILE_NAME = 'foto-e2e.heic';
+const NOT_IMPORTED_MIME = 'image/heic';
+const NOT_IMPORTED_SIZE = 2048;
+const NOT_IMPORTED_REASON = NotImportedReason.NotSupportedYet;
+const NOT_IMPORTED_SHA256 = createHash('sha256').update(NOT_IMPORTED_FILE_NAME).digest('hex');
 const MANIFEST_FILE_NAME = 'manifest.json';
 const STATE_PREFIX = 'akasha-e2e-';
 const SAMPLE_INTERVAL_MILLISECONDS = 1000;
@@ -788,6 +794,26 @@ async function main(): Promise<void> {
     const isBlankFailedVisibly =
       intake.blankJobs.length === 1 && blankJob?.status === MediaJobStatus.Failed && blankJob.reason === MEDIA_NO_READABLE_TEXT_REASON;
     if (!isBlankFailedVisibly) throw new Error('blank text was not failed with a visible reason');
+    await toolbox.call({
+      name: Tool.RecordNotImported,
+      args: {
+        items: [
+          {
+            box: BOX.slug,
+            name: NOT_IMPORTED_FILE_NAME,
+            mime: NOT_IMPORTED_MIME,
+            size: NOT_IMPORTED_SIZE,
+            sha256: NOT_IMPORTED_SHA256,
+            reason: NOT_IMPORTED_REASON,
+            detail: NOT_IMPORTED_MIME,
+          },
+        ],
+      },
+    });
+    const brief = (await toolbox.call({ name: Tool.Brief, args: {} })) as { notImported: number; notImportedLine: string | null };
+    const isNotImportedInBrief =
+      brief.notImported >= 1 && brief.notImportedLine !== null && brief.notImportedLine.includes(`em ${BOX.slug}: ${NOT_IMPORTED_REASON}`);
+    if (!isNotImportedInBrief) throw new Error('the file recorded as not imported did not show in the brief');
     const textLayer = reports.find((report) => report.file === TEXT_LAYER_FIXTURE);
     const isTextLayerSplit = textLayer !== undefined && textLayer.parts >= TEXT_LAYER_MIN_PARTS && textLayer.partSearchVerified;
     if (textLayer !== undefined && !isTextLayerSplit) throw new Error(`${TEXT_LAYER_FIXTURE} did not split into searchable parts`);
