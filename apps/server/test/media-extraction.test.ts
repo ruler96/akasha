@@ -1517,6 +1517,28 @@ describe('generic declared mime', () => {
     });
   });
 
+  it('gives a requeued octet-stream refusal its detected type from the real bytes', async () => {
+    const { owner, token } = await setupOwner();
+    const woff2 = new Uint8Array([...new TextEncoder().encode('wOF2'), 0, 1, 0, 0, 0, 0, 0, 0]);
+    const sha = await storeMedia({ owner, mime: 'application/octet-stream', bytes: woff2 });
+    const sourceId = await importWithMedia({ token, externalReference: 'requeue-octet-woff2', media: [sha] });
+    await withBrain({
+      owner,
+      work: (database) =>
+        database.run({
+          sql: 'UPDATE media_jobs SET status = ?, last_error = ? WHERE source_id = ?',
+          params: [MediaJobStatus.Unsupported, 'The content is not a type with text to index', sourceId],
+        }),
+    });
+    expect(toolContent(await callTool({ token, name: Tool.ExtractionRetryFailed, args: {} }))).toEqual({ retried: 1 });
+    await makeDueNow({ owner, sourceId });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({
+      status: MediaJobStatus.Unsupported,
+      lastError: 'not supported: font/woff2, the font has no text to index (detected)',
+    });
+  });
+
   it('names the detected type of an octet-stream font in its refusal, not the generic one', async () => {
     const { owner, token } = await setupOwner();
     const woff2 = new Uint8Array([...new TextEncoder().encode('wOF2'), 0, 1, 0, 0, 0, 0, 0, 0]);
