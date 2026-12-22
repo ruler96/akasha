@@ -1,7 +1,7 @@
 import { EmbedOutcomeKind, ProviderFailureKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_EMBEDDING_DIMENSION } from '../src/constants';
-import { workersAiEmbedder } from '../src/source-embedder';
+import { workersAiEmbedder } from '../src/index';
 
 const TEXTS = ['primeiro trecho', 'segundo trecho'];
 

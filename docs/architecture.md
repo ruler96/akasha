@@ -114,8 +114,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
-| Media extraction and preparation     | `apps/server/src/media-extractors.ts`, `media-preparation-container.ts`, `apps/media-container` |
-| Source embeddings                    | `apps/server/src/source-embedder.ts`, `libs/core/src/source-vectors.ts`        |
+| Media extraction and preparation     | `apps/server/src/workers-ai-extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Source embeddings                    | `apps/server/src/workers-ai-embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
 | Body caps                            | `apps/server/src/request-body.ts`                                              |
