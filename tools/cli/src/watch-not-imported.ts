@@ -8,11 +8,16 @@ import {
   Tool,
 } from '@akasha/core';
 import { z } from 'zod';
-import { NOT_IMPORTED_DETAIL_MAX_LENGTH, NOT_IMPORTED_RECORD_BATCH_SIZE } from './constants';
+import {
+  NOT_IMPORTED_DETAIL_MAX_LENGTH,
+  NOT_IMPORTED_RECORD_BATCH_SIZE,
+  WATCH_UNIDENTIFIED_BINARY_MIME,
+  WATCH_UNKNOWN_BINARY_DETAIL,
+} from './constants';
 import type { ImportFailure, ImportRefusal } from './import-command';
 import type { RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
-import type { WatchedFile } from './watch-changes';
+import { isIdentifiedFile, type IdentifiedFile, type WatchedFile } from './watch-changes';
 import { WATCH_REFERENCE_PREFIX } from './watch-plan';
 
 export type NotImportedItem = {
@@ -33,9 +38,9 @@ export type WatchImportOutcome = {
 
 const recordAnswerSchema = z.object({ recorded: z.number().int().min(0) });
 
-function fileOfSha({ files, sha256 }: { files: WatchedFile[]; sha256: string }): WatchedFile {
-  const file = files.find((candidate) => candidate.sha256 === sha256);
-  if (file === undefined) throw new Error(`no watched file has sha256 ${sha256}`);
+function fileOfSha({ files, sha256 }: { files: WatchedFile[]; sha256: string }): IdentifiedFile {
+  const file = files.filter(isIdentifiedFile).find((candidate) => candidate.sha256 === sha256);
+  if (file === undefined) throw new Error(`no identified watched file has sha256 ${sha256}`);
   return file;
 }
 
@@ -50,7 +55,7 @@ function itemOf({
   detail,
 }: {
   box: string;
-  file: WatchedFile;
+  file: IdentifiedFile;
   reason: NotImportedReason;
   detail: string | null;
 }): NotImportedItem {
@@ -95,6 +100,20 @@ export function notImportedItemsOf({
     ...outcome.renditionFailures.map((failure) => renditionItemOf({ box, files, failure })),
     ...outcome.failures.flatMap((failure) => failureItemOf({ box, files, failure })),
   ];
+}
+
+export function unknownBinaryItemsOf({ box, files }: { box: string; files: WatchedFile[] }): NotImportedItem[] {
+  return files
+    .filter((file) => file.mime === null)
+    .map((file) => ({
+      box,
+      name: basename(file.path),
+      mime: WATCH_UNIDENTIFIED_BINARY_MIME,
+      size: file.size,
+      sha256: file.sha256,
+      reason: NotImportedReason.NotSupportedYet,
+      detail: WATCH_UNKNOWN_BINARY_DETAIL,
+    }));
 }
 
 function batchesOf({ items }: { items: NotImportedItem[] }): NotImportedItem[][] {

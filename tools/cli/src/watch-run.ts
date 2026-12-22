@@ -8,11 +8,11 @@ import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession } from './account-commands';
 import { pauseFor } from './node-adapters';
 import { importReportLines } from './import-command';
-import { notImportedItemsOf, recordNotImportedOf, type NotImportedItem } from './watch-not-imported';
+import { notImportedItemsOf, recordNotImportedOf, unknownBinaryItemsOf, type NotImportedItem } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore, type WatchStore } from './watch-store';
-import type { WatchedFile } from './watch-changes';
+import { isIdentifiedFile, type WatchedFile } from './watch-changes';
 
 export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
   const existing = store.folders.find((watched) => watched.folder === folder);
@@ -105,9 +105,12 @@ export async function watchCycleLoopOf({
 
 function importFilesOf({ planDirectory }: { planDirectory: string }): ImportFiles {
   return async ({ box, files }) => {
-    const report = await importWatchedFilesOf({ box, files, planPath: join(planDirectory, `${box}.jsonl`) });
+    const identifiedFiles = files.filter(isIdentifiedFile);
+    const unknownItems = unknownBinaryItemsOf({ box, files: files.filter((file) => !isIdentifiedFile(file)) });
+    if (identifiedFiles.length === 0) return unknownItems;
+    const report = await importWatchedFilesOf({ box, files: identifiedFiles, planPath: join(planDirectory, `${box}.jsonl`) });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
-    return notImportedItemsOf({ box, files, outcome: report });
+    return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
 
