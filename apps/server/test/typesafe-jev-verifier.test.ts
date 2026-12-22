@@ -2,7 +2,6 @@ import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
-  memorySpendLedger,
   withSpendCap,
   type Verifier,
   type SpendLedger,
@@ -16,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/configuration';
 import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier-adapter';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const STATUS_OK = 200;
 const SPEND_CAP_USD = 5;

@@ -1,20 +1,11 @@
-import {
-  defaultBoxSlug,
-  Domain,
-  EDGE_SPEND_PROVIDER,
-  EdgeJobState,
-  memorySpendLedger,
-  Sensitivity,
-  systemClock,
-  dayOf,
-  type SqlDatabase,
-} from '@akasha/core';
+import { defaultBoxSlug, Domain, EDGE_SPEND_PROVIDER, EdgeJobState, Sensitivity, systemClock, dayOf, type SqlDatabase } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeJobStatement } from '../src/edge-job-statements';
 import { edgeExtractionStatusOf } from '../src/edge-status';
 import { EdgeExtractorState } from '../src/enums';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const SOURCE_ID = 'source-status';
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });

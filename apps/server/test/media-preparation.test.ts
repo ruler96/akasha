@@ -12,7 +12,6 @@ import {
   MediaRenderer,
   MediaType,
   Sensitivity,
-  memorySpendLedger,
   systemClock,
   Tool,
   type ExtractedText,
@@ -58,6 +57,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { nowInstant } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;

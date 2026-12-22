@@ -4,7 +4,6 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   Tool,
@@ -28,6 +27,7 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const INTAKE_MODEL = 'test-model';
 

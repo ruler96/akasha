@@ -7,7 +7,6 @@ import { ProviderFailureKind } from '../src/provider-failure';
 import {
   dayOf,
   embeddingCostUsd,
-  memorySpendLedger,
   nextUtcMidnightMilliseconds,
   paidCallRecorderOf,
   SpendCapReachedError,
@@ -15,6 +14,7 @@ import {
   withSpendCap,
 } from '../src/spend-ledger';
 import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, TOKENS_PER_MILLION, EMBEDDING_SPEND_PROVIDER } from '../src/constants';
+import { memorySpendLedger } from './memory-spend-ledger';
 
 const DAY = '2026-12-21';
 const NEXT_DAY = '2026-12-22';

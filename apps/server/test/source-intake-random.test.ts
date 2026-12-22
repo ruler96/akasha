@@ -4,7 +4,6 @@ import {
   EmbedOutcomeKind,
   VerificationLanguage,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   type Random,
@@ -33,6 +32,7 @@ import {
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { withBrain } from './brain';
 import { primaryOwner } from './owners';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const WORK_BOX = 'work-personal';
 const INTAKE_MODEL = 'test-model';
