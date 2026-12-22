@@ -12,6 +12,7 @@ export enum MediaRenderer {
 
 export enum AttachmentOutcome {
   Attached = 'attached',
+  AttachedWithExceptions = 'attached_with_exceptions',
   Unchanged = 'unchanged',
   Error = 'error',
 }
