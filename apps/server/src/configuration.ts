@@ -3,6 +3,7 @@ export enum ConfigKey {
   TrustedRedirectUris = 'TRUSTED_REDIRECT_URIS',
   JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL',
   JevDailySpendCapUsd = 'JEV_DAILY_SPEND_CAP_USD',
+  OpenRouterBaseUrl = 'OPENROUTER_BASE_URL',
   EmbeddingDailySpendCapUsd = 'EMBEDDING_DAILY_SPEND_CAP_USD',
 }
 
@@ -25,6 +26,12 @@ export function presentConfigOf({ key, value }: { key: ConfigKey; value: string 
 export function requiredConfigOf({ key, value }: { key: ConfigKey; value: string | undefined }): string {
   const configured = presentConfigOf({ key, value });
   if (configured.length === 0) throw new ConfigurationError(`Empty configuration: ${key}`);
+  return configured;
+}
+
+export function urlConfigOf({ key, value }: { key: ConfigKey; value: string | undefined }): string {
+  const configured = requiredConfigOf({ key, value });
+  if (!URL.canParse(configured)) throw new ConfigurationError(`Invalid configuration: ${key}`);
   return configured;
 }
 

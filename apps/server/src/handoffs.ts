@@ -1,20 +1,18 @@
 import {
   DATABASE_TRUE,
   MILLISECONDS_PER_HOUR,
-  readableSourceStatement,
   type GrantScope,
+  type HandoffListRecord,
   type HandoffRecord,
   type ReadableSourceRow,
+  type RoleReadModel,
   type Sensitivity,
-  type SqlDatabase,
   HANDOFF_LIFETIME_DAYS,
   MILLISECONDS_PER_DAY,
   type Clock,
 } from '@akasha/core';
 import { HANDOFF_AGE_UNIT } from './constants';
 import { instantBefore } from './time';
-
-export type HandoffListRecord = HandoffRecord & { pickupCount: number };
 
 export type HandoffView = {
   id: number;
@@ -97,17 +95,15 @@ export function handoffSummaryOf({ record }: { record: HandoffListRecord }): Han
 }
 
 export async function readableSourcesOf({
-  database,
+  roleReadModel,
   scope,
   sourceIds,
 }: {
-  database: SqlDatabase;
+  roleReadModel: RoleReadModel;
   scope: GrantScope;
   sourceIds: string[];
 }): Promise<ReadableSourceRow[]> {
-  const rows = await Promise.all(
-    sourceIds.map((sourceId) => database.first<ReadableSourceRow>(readableSourceStatement({ scope, sourceId }))),
-  );
+  const rows = await Promise.all(sourceIds.map((sourceId) => roleReadModel.readableSource({ scope, sourceId })));
   return rows.filter((row): row is ReadableSourceRow => row !== null);
 }
 

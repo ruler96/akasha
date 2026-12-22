@@ -8,6 +8,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { firstRowOf } from './first-row';
 
 type SourceRow = { groupKey: string; sourceId: string; boxSlug: string };
 type RecordRow = { groupKey: string; boxSlug: string };
@@ -104,8 +105,7 @@ function recordGroupsOf({ rows }: { rows: RecordRow[] }): DuplicateRecordGroup[]
 }
 
 async function countOf({ database, statement }: { database: SqlDatabase; statement: SqlStatement }): Promise<number> {
-  const row = await database.first<TotalRow>(statement);
-  if (row === null) throw new Error(INTAKE_COUNT_FAILED_MESSAGE);
+  const row = await firstRowOf<TotalRow>({ database, statement, message: INTAKE_COUNT_FAILED_MESSAGE });
   return row.total;
 }
 
