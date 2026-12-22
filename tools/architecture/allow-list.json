@@ -154,7 +154,7 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/directory.ts",
+    "file": "apps/server/src/d1-directory-store.ts",
     "rule": "sql-now",
     "detail": "'now'",
     "area": "server",

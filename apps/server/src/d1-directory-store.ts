@@ -1,0 +1,269 @@
+import type { AuthenticatorTransport } from '@simplewebauthn/server';
+import { LocaleSource, type UserLocale } from '@akasha/core';
+import type { DirectoryStore, InviteRecord, NewPasskey, OwnerRecord, PasskeyRecord, PasskeySummary } from './directory';
+
+type OwnerRow = {
+  id: string;
+  display_name: string;
+  suspended_at: string | null;
+  sessions_valid_after: string | null;
+  locale: string;
+  locale_source: LocaleSource;
+  time_zone: string;
+  time_zone_source: LocaleSource;
+};
+
+type PasskeyRow = {
+  credential_id: string;
+  owner_id: string;
+  public_key: ArrayBuffer | number[];
+  counter: number;
+  transports: string;
+  suspended_at: string | null;
+};
+
+type PasskeySummaryRow = { credential_id: string; created_at: string; last_used_at: string | null };
+
+type InviteRow = { token_hash: string; label: string; owner_id: string | null };
+
+const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source';
+const DATABASE_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+const SINGLE_CHANGE = 1;
+
+async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
+  const row = await directory.prepare(`SELECT ${OWNER_COLUMNS} FROM owners WHERE id = ?`).bind(ownerId).first<OwnerRow>();
+  if (row === null) return null;
+  return {
+    id: row.id,
+    displayName: row.display_name,
+    suspendedAt: row.suspended_at,
+    sessionsValidAfter: row.sessions_valid_after,
+    userLocale: {
+      locale: row.locale,
+      timeZone: row.time_zone,
+      localeSource: row.locale_source,
+      timeZoneSource: row.time_zone_source,
+    },
+  };
+}
+
+const REFRESH_LOCALE_ASSIGNMENTS = `locale = CASE WHEN locale_source = '${LocaleSource.OwnerSet}' THEN locale ELSE ? END,
+  locale_source = CASE WHEN locale_source = '${LocaleSource.OwnerSet}' THEN locale_source ELSE ? END,
+  time_zone = CASE WHEN time_zone_source = '${LocaleSource.OwnerSet}' THEN time_zone ELSE ? END,
+  time_zone_source = CASE WHEN time_zone_source = '${LocaleSource.OwnerSet}' THEN time_zone_source ELSE ? END`;
+
+function refreshLocaleBindings({ userLocale }: { userLocale: UserLocale }): string[] {
+  return [userLocale.locale, userLocale.localeSource, userLocale.timeZone, userLocale.timeZoneSource];
+}
+
+async function refreshUserLocale({
+  directory,
+  ownerId,
+  userLocale,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  userLocale: UserLocale;
+}): Promise<void> {
+  await directory
+    .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ?`)
+    .bind(...refreshLocaleBindings({ userLocale }), ownerId)
+    .run();
+}
+
+async function setOwnerLocale({
+  directory,
+  ownerId,
+  locale,
+  timeZone,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  locale: string;
+  timeZone: string;
+}): Promise<void> {
+  await directory
+    .prepare('UPDATE owners SET locale = ?, locale_source = ?, time_zone = ?, time_zone_source = ? WHERE id = ?')
+    .bind(locale, LocaleSource.OwnerSet, timeZone, LocaleSource.OwnerSet, ownerId)
+    .run();
+}
+
+async function findPasskey({ directory, credentialId }: { directory: D1Database; credentialId: string }): Promise<PasskeyRecord | null> {
+  const row = await directory
+    .prepare(
+      `SELECT passkeys.credential_id, passkeys.owner_id, passkeys.public_key, passkeys.counter, passkeys.transports, owners.suspended_at
+       FROM passkeys JOIN owners ON owners.id = passkeys.owner_id WHERE passkeys.credential_id = ?`,
+    )
+    .bind(credentialId)
+    .first<PasskeyRow>();
+  if (row === null) return null;
+  return {
+    credentialId: row.credential_id,
+    ownerId: row.owner_id,
+    publicKey: Uint8Array.from(row.public_key as number[]),
+    counter: row.counter,
+    transports: JSON.parse(row.transports) as AuthenticatorTransport[],
+    ownerSuspendedAt: row.suspended_at,
+  };
+}
+
+async function listPasskeys({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<PasskeySummary[]> {
+  const { results } = await directory
+    .prepare('SELECT credential_id, created_at, last_used_at FROM passkeys WHERE owner_id = ? ORDER BY created_at, credential_id')
+    .bind(ownerId)
+    .all<PasskeySummaryRow>();
+  return results.map((row) => ({ credentialId: row.credential_id, createdAt: row.created_at, lastUsedAt: row.last_used_at }));
+}
+
+async function deletePasskey({
+  directory,
+  ownerId,
+  credentialId,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  credentialId: string;
+}): Promise<boolean> {
+  const results = await directory.batch([
+    directory
+      .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
+      .bind(credentialId, ownerId, ownerId),
+    directory
+      .prepare(
+        `UPDATE owners SET sessions_valid_after = ${DATABASE_NOW} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ?)`,
+      )
+      .bind(ownerId, credentialId),
+  ]);
+  const deletion = results[0];
+  return deletion !== undefined && deletion.meta.changes === SINGLE_CHANGE;
+}
+
+async function recordPasskeyUse({
+  directory,
+  credentialId,
+  previousCounter,
+  counter,
+}: {
+  directory: D1Database;
+  credentialId: string;
+  previousCounter: number;
+  counter: number;
+}): Promise<string | null> {
+  const row = await directory
+    .prepare(
+      `UPDATE passkeys SET counter = ?, last_used_at = ${DATABASE_NOW} WHERE credential_id = ? AND counter = ? RETURNING last_used_at`,
+    )
+    .bind(counter, credentialId, previousCounter)
+    .first<{ last_used_at: string }>();
+  if (row === null) return null;
+  return row.last_used_at;
+}
+
+async function findOpenInvite({
+  directory,
+  tokenHash,
+  at,
+}: {
+  directory: D1Database;
+  tokenHash: string;
+  at: string;
+}): Promise<InviteRecord | null> {
+  const row = await directory
+    .prepare('SELECT token_hash, label, owner_id FROM invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(tokenHash, at)
+    .first<InviteRow>();
+  if (row === null) return null;
+  return { tokenHash: row.token_hash, label: row.label, ownerId: row.owner_id };
+}
+
+const OPEN_INVITE_CONDITION = 'EXISTS (SELECT 1 FROM invites WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?)';
+
+async function redeemInvite({
+  directory,
+  invite,
+  ownerId,
+  displayName,
+  passkey,
+  userLocale,
+  at,
+}: {
+  directory: D1Database;
+  invite: InviteRecord;
+  ownerId: string;
+  displayName: string;
+  passkey: NewPasskey;
+  userLocale: UserLocale;
+  at: string;
+}): Promise<boolean> {
+  const { tokenHash } = invite;
+  const insertOwner = directory
+    .prepare(
+      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source)
+       SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
+    )
+    .bind(ownerId, displayName, at, ...refreshLocaleBindings({ userLocale }), tokenHash, at);
+  const insertPasskey = directory
+    .prepare(
+      `INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at)
+       SELECT ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
+    )
+    .bind(passkey.credentialId, ownerId, passkey.publicKey, passkey.counter, JSON.stringify(passkey.transports), at, tokenHash, at);
+  const refreshLocale = directory
+    .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ? AND ${OPEN_INVITE_CONDITION}`)
+    .bind(...refreshLocaleBindings({ userLocale }), ownerId, tokenHash, at);
+  const consumeInvite = directory
+    .prepare('UPDATE invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(at, tokenHash, at);
+  const statements = invite.ownerId === null ? [insertOwner, insertPasskey, consumeInvite] : [insertPasskey, refreshLocale, consumeInvite];
+  const results = await directory.batch(statements);
+  const consumed = results[statements.length - 1];
+  return consumed !== undefined && consumed.meta.changes === SINGLE_CHANGE;
+}
+
+async function claimRefreshToken({
+  directory,
+  tokenHash,
+  grantId,
+  ownerId,
+  at,
+  spentBefore,
+}: {
+  directory: D1Database;
+  tokenHash: string;
+  grantId: string;
+  ownerId: string;
+  at: string;
+  spentBefore: string;
+}): Promise<boolean> {
+  const results = await directory.batch([
+    directory.prepare('DELETE FROM spent_refresh_tokens WHERE spent_at <= ?').bind(spentBefore),
+    directory
+      .prepare('INSERT INTO spent_refresh_tokens (token_hash, grant_id, owner_id, spent_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING')
+      .bind(tokenHash, grantId, ownerId, at),
+  ]);
+  const insertion = results[1];
+  return insertion !== undefined && insertion.meta.changes === SINGLE_CHANGE;
+}
+
+async function releaseRefreshToken({ directory, tokenHash }: { directory: D1Database; tokenHash: string }): Promise<void> {
+  await directory.prepare('DELETE FROM spent_refresh_tokens WHERE token_hash = ?').bind(tokenHash).run();
+}
+
+export function d1DirectoryStoreOf({ directory }: { directory: D1Database }): DirectoryStore {
+  return {
+    findOwner: ({ ownerId }) => findOwner({ directory, ownerId }),
+    refreshUserLocale: ({ ownerId, userLocale }) => refreshUserLocale({ directory, ownerId, userLocale }),
+    setOwnerLocale: ({ ownerId, locale, timeZone }) => setOwnerLocale({ directory, ownerId, locale, timeZone }),
+    findPasskey: ({ credentialId }) => findPasskey({ directory, credentialId }),
+    listPasskeys: ({ ownerId }) => listPasskeys({ directory, ownerId }),
+    deletePasskey: ({ ownerId, credentialId }) => deletePasskey({ directory, ownerId, credentialId }),
+    recordPasskeyUse: ({ credentialId, previousCounter, counter }) =>
+      recordPasskeyUse({ directory, credentialId, previousCounter, counter }),
+    findOpenInvite: ({ tokenHash, at }) => findOpenInvite({ directory, tokenHash, at }),
+    redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, at }) =>
+      redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, at }),
+    claimRefreshToken: ({ tokenHash, grantId, ownerId, at, spentBefore }) =>
+      claimRefreshToken({ directory, tokenHash, grantId, ownerId, at, spentBefore }),
+    releaseRefreshToken: ({ tokenHash }) => releaseRefreshToken({ directory, tokenHash }),
+  };
+}

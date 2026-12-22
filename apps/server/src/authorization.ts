@@ -10,7 +10,7 @@ import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
-import { findPasskey, recordPasskeyUse, refreshUserLocale } from './directory';
+
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
 import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
@@ -24,6 +24,7 @@ import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -186,7 +187,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     clock,
   });
   if (record === null) return refusal();
-  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
+  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
   if (passkey === null) return refusal();
   if (passkey.ownerSuspendedAt !== null) return refusal();
   const { userHandle } = body.response.response;
@@ -199,15 +200,13 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     passkey,
   });
   if (counter === null) return refusal();
-  const signedInAt = await recordPasskeyUse({
-    directory: directoryOf({ env }),
+  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
   });
   if (signedInAt === null) return refusal();
-  await refreshUserLocale({
-    directory: directoryOf({ env }),
+  await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).refreshUserLocale({
     ownerId: passkey.ownerId,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
   });

@@ -4,7 +4,7 @@ import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
 import { findSelection } from './connection-selection';
 import { issuedTokenPartsOf } from './issued-token';
-import { DirectoryUnavailableError, findOwner } from './directory';
+import { DirectoryUnavailableError } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, requiredBindingOf } from './configuration';
@@ -12,6 +12,7 @@ import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import type { MediaPreparationDurableContainer } from './media-preparation-container';
 import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 
@@ -65,7 +66,7 @@ export async function openBrain({
   const issued = issuedTokenPartsOf({ token });
   if (issued === null || issued.ownerId !== ownerId) return null;
   const [owner, selection] = await Promise.all([
-    findOwner({ directory: directoryOf({ env }), ownerId }),
+    d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId }),
     findSelection({ directory: directoryOf({ env }), grantId: issued.grantId }),
   ]).catch(() => {
     throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);

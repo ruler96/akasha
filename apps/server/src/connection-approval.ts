@@ -5,7 +5,7 @@ import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
 import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { grantIdentityOf, type GrantIdentity } from './grants';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
@@ -18,6 +18,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { nowInstant } from './time';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum ApprovalStep {
   Options = 'options',
@@ -155,7 +156,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   if (challenge === null) return invalidApprovalJson();
   const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id, clock });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
+  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
   const counter = await verifyAuthentication({
     publicOrigin: publicOriginOf({ env }),
@@ -164,8 +165,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     passkey,
   });
   if (counter === null) return invalidApprovalJson();
-  const signedInAt = await recordPasskeyUse({
-    directory: directoryOf({ env }),
+  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
