@@ -7,10 +7,11 @@ import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
 import { openProcessSession } from './account-commands';
 import { importReportLines } from './import-command';
-import { notImportedItemsOf, recordNotImportedOf } from './watch-not-imported';
+import { notImportedItemsOf, recordNotImportedOf, type NotImportedItem } from './watch-not-imported';
 import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore, type WatchStore } from './watch-store';
+import type { WatchedFile } from './watch-changes';
 
 export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
   const existing = store.folders.find((watched) => watched.folder === folder);
@@ -27,33 +28,67 @@ export function watchStatusLinesOf({ store }: { store: WatchStore }): string[] {
   });
 }
 
+type ImportFiles = (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
+type RecordItems = (args: { items: NotImportedItem[] }) => Promise<void>;
+
 export async function watchCycleOfAll({
   store,
   storePath,
-  planDirectory,
+  importFiles,
+  recordItems,
 }: {
   store: WatchStore;
   storePath: string;
-  planDirectory: string;
+  importFiles: ImportFiles;
+  recordItems: RecordItems;
 }): Promise<WatchStore> {
   let next = store;
   for (const watch of store.folders) {
     const seenOfFolder = next.seen[watch.folder];
     const seen = seenOfFolder === undefined ? {} : seenOfFolder;
-    const result = await runWatchCycleOf({
-      watch,
-      seen,
-      importFiles: async ({ box, files }) => {
-        const report = await importWatchedFilesOf({ box, files, planPath: join(planDirectory, `${box}.jsonl`) });
-        process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
-        const items = notImportedItemsOf({ box, files, outcome: report });
-        if (items.length > 0) await recordNotImportedOf({ ...(await openProcessSession()), items });
-      },
-    });
-    next = { ...next, seen: { ...next.seen, [watch.folder]: result.seen } };
+    const result = await runWatchCycleOf({ watch, seen, importFiles });
+    next = {
+      ...next,
+      seen: { ...next.seen, [watch.folder]: result.seen },
+      pending: [...next.pending, ...result.notImported],
+    };
     await saveWatchStore({ path: storePath, store: next });
   }
+  return recordPendingOf({ store: next, storePath, recordItems });
+}
+
+async function recordPendingOf({
+  store,
+  storePath,
+  recordItems,
+}: {
+  store: WatchStore;
+  storePath: string;
+  recordItems: RecordItems;
+}): Promise<WatchStore> {
+  if (store.pending.length === 0) return store;
+  try {
+    await recordItems({ items: store.pending });
+  } catch (error) {
+    throw new Error(
+      `${store.pending.length} not-imported files could not be reported to akasha: ${error instanceof Error ? error.message : String(error)}. They are kept in watch state and retried on the next cycle.`,
+    );
+  }
+  const next = { ...store, pending: [] };
+  await saveWatchStore({ path: storePath, store: next });
   return next;
+}
+
+function importFilesOf({ planDirectory }: { planDirectory: string }): ImportFiles {
+  return async ({ box, files }) => {
+    const report = await importWatchedFilesOf({ box, files, planPath: join(planDirectory, `${box}.jsonl`) });
+    process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
+    return notImportedItemsOf({ box, files, outcome: report });
+  };
+}
+
+function recordItemsOf(): RecordItems {
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession()), items });
 }
 
 function watchPathsOf(): { storePath: string; planDirectory: string } {
@@ -77,7 +112,12 @@ export async function watchCommand({ argv }: { argv: string[] }): Promise<void> 
     return;
   }
   while (true) {
-    const store = await watchCycleOfAll({ store: await loadWatchStore({ path: storePath }), storePath, planDirectory });
+    const store = await watchCycleOfAll({
+      store: await loadWatchStore({ path: storePath }),
+      storePath,
+      importFiles: importFilesOf({ planDirectory }),
+      recordItems: recordItemsOf(),
+    });
     process.stdout.write(`watch cycle done for ${store.folders.length} folders\n`);
     await new Promise((resolveDelay) => setTimeout(resolveDelay, WATCH_INTERVAL_MILLISECONDS));
   }

@@ -10,6 +10,7 @@ describe('watch store', () => {
     const store = {
       folders: [{ folder: '/Users/someone/Receipts', box: 'home' }],
       seen: { '/Users/someone/Receipts': { '/Users/someone/Receipts/a.pdf': 'aaa' } },
+      pending: [],
     };
 
     await saveWatchStore({ path, store });

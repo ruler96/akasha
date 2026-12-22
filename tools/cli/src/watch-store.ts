@@ -1,20 +1,31 @@
 import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
-import { z } from 'zod';
+import { NotImportedReason } from '@akasha/core';
 import { FILE_MODE } from '@akasha/client';
+import { z } from 'zod';
 import { STATE_INDENT } from './constants';
 import { isMissingFile } from './file-errors';
 
 const TEMPORARY_SUFFIX = '.tmp';
 
 const watchFolderSchema = z.object({ folder: z.string().min(1), box: z.string().min(1) });
+const notImportedItemSchema = z.object({
+  box: z.string().min(1),
+  name: z.string(),
+  mime: z.string(),
+  size: z.number().int().min(0),
+  sha256: z.string(),
+  reason: z.enum(NotImportedReason),
+  detail: z.string().nullable(),
+});
 const watchStoreSchema = z.object({
   folders: z.array(watchFolderSchema),
   seen: z.record(z.string(), z.record(z.string(), z.string())),
+  pending: z.array(notImportedItemSchema),
 });
 
 export type WatchStore = z.infer<typeof watchStoreSchema>;
 
-export const EMPTY_WATCH_STORE: WatchStore = { folders: [], seen: {} };
+export const EMPTY_WATCH_STORE: WatchStore = { folders: [], seen: {}, pending: [] };
 
 export async function loadWatchStore({ path }: { path: string }): Promise<WatchStore> {
   try {

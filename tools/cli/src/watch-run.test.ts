@@ -20,6 +20,7 @@ describe('watchStatusLinesOf', () => {
     const store = {
       folders: [{ folder: '/Receipts', box: 'home' }],
       seen: { '/Receipts': { '/Receipts/a.pdf': 'aaa', '/Receipts/b.png': 'bbb' } },
+      pending: [],
     };
     expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 2 files seen']);
   });

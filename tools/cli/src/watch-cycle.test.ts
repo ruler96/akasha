@@ -21,6 +21,7 @@ describe('runWatchCycleOf', () => {
       seen: {},
       importFiles: async ({ box, files }) => {
         imported.push({ box, files });
+        return [];
       },
     });
 
@@ -33,7 +34,7 @@ describe('runWatchCycleOf', () => {
 
   it('imports only the files not yet seen, and reports removed files without deleting anything', async () => {
     const folder = await folderWith({ files: { 'receipt.pdf': 'receipt' } });
-    const first = await runWatchCycleOf({ watch: { folder, box: 'home' }, seen: {}, importFiles: async () => undefined });
+    const first = await runWatchCycleOf({ watch: { folder, box: 'home' }, seen: {}, importFiles: async () => [] });
     await rm(join(folder, 'receipt.pdf'));
     await writeFile(join(folder, 'other.txt'), 'other');
     const calls: number[] = [];
@@ -43,6 +44,7 @@ describe('runWatchCycleOf', () => {
       seen: first.seen,
       importFiles: async ({ files }) => {
         calls.push(files.length);
+        return [];
       },
     });
 
