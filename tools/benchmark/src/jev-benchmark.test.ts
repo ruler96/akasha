@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, JevLanguage } from '@akasha/core';
+import { Domain, VerificationLanguage } from '@akasha/core';
 import { JevQuestion, domainQuestionId, runJev, typeSafeTransportOf } from '@akasha/jev-client';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
@@ -76,12 +76,18 @@ describe('runJevBenchmark', () => {
   it('makes one request per item and sums the actual cost of the responses', async () => {
     const { fetcher, bodies } = simulatedFetch({});
     const budget = temporaryBudget({ limitUsd: 1 });
-    const run = await runJevBenchmark({ golds, language: JevLanguage.Portuguese, key: 'k', budget, callJev: callJevWith({ fetcher }) });
+    const run = await runJevBenchmark({
+      golds,
+      language: VerificationLanguage.Portuguese,
+      key: 'k',
+      budget,
+      callJev: callJevWith({ fetcher }),
+    });
     expect(bodies).toHaveLength(golds.length);
     expect(JSON.parse(required({ value: bodies[0], name: 'first body' })).state).toBe(
       required({ value: golds[0], name: 'first gold' }).groundTruthText,
     );
-    expect(run.row.name).toBe(jevRowName({ language: JevLanguage.Portuguese }));
+    expect(run.row.name).toBe(jevRowName({ language: VerificationLanguage.Portuguese }));
     expect(run.row.origin).toBe(ModelOrigin.Hybrid);
     expect(run.row.invalidJson).toBe(0);
     expect(run.row.totalCostUsd).toBeCloseTo(COST_PER_RESPONSE_USD * golds.length, 10);
@@ -94,7 +100,7 @@ describe('runJevBenchmark', () => {
     const { fetcher } = simulatedFetch({ complete: false });
     const run = await runJevBenchmark({
       golds,
-      language: JevLanguage.English,
+      language: VerificationLanguage.English,
       key: 'k',
       budget: temporaryBudget({ limitUsd: 1 }),
       callJev: callJevWith({ fetcher }),
@@ -108,7 +114,7 @@ describe('runJevBenchmark', () => {
     await expect(
       runJevBenchmark({
         golds,
-        language: JevLanguage.Portuguese,
+        language: VerificationLanguage.Portuguese,
         key: 'k',
         budget: temporaryBudget({ limitUsd: 1e-9 }),
         callJev: callJevWith({ fetcher }),

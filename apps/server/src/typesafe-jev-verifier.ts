@@ -5,15 +5,15 @@ import {
   decisionWithRefusalRetry,
   type JevTransport,
 } from '@akasha/jev-client';
+import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   VerificationVerdictStatus,
   ProviderFailureKind,
   sanitizeTextOf,
   sliceTextOf,
   VERIFIER_MAX_PAID_CALLS,
-  VERIFIER_UNAVAILABLE_MESSAGE,
   verifiedWithRetry,
-  type JevLanguage,
+  type VerificationLanguage,
   type VerificationVerdict,
   type PaidCallRecorder,
   type Verifier,
@@ -66,7 +66,7 @@ async function verdictOf({
   recordPaidCall,
 }: {
   text: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   key: string | null;
   transportOf: () => JevTransport;
   budget: PaidCallBudget;

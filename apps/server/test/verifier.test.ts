@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, decisionOf, Divergence, Domain, JevLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
+import { AgentRole, decisionOf, Divergence, Domain, VerificationLanguage, Sensitivity, Tool, verifierDivergences } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { typeSafeTransportOf } from '@akasha/jev-client';
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ describe('Jev verifier through the worker', () => {
       pause: systemPause,
     }).verify({
       text: 'Ask for the painting quote.',
-      language: JevLanguage.Portuguese,
+      language: VerificationLanguage.Portuguese,
     });
     const decision = decisionOf({ verdict });
     expect(decision).toEqual({

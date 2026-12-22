@@ -11,7 +11,6 @@ import {
   KeyRejectedVerificationError,
   MediaJobStatus,
   RejectedVerificationError,
-  VERIFIER_UNAVAILABLE_MESSAGE,
   partLinkStatement,
   progressMediaJobStatement,
   saveSplitProgressStatement,
@@ -37,6 +36,7 @@ import {
   type Random,
   type VerificationDecision,
 } from '@akasha/core';
+import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
   MEDIA_CSV_HEADER_MAX_BYTES,

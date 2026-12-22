@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { JEV_MODEL } from './constants';
-import { Domain, Sensitivity, JevLanguage } from '@akasha/core';
+import { Domain, Sensitivity, VerificationLanguage } from '@akasha/core';
 import { buildJevBody, decideByJev, domainQuestionId, raiseToFloor } from './jev';
 import { JevQuestion, JevQuestionType } from './jev-enums';
 
@@ -27,7 +27,7 @@ function simulatedAnswers({
 
 describe('buildJevBody', () => {
   it('sends one question per domain plus sensitivity, injection and commitment in a single body', () => {
-    const body = buildJevBody({ text: 'item text', language: JevLanguage.Portuguese });
+    const body = buildJevBody({ text: 'item text', language: VerificationLanguage.Portuguese });
     expect(body.model).toBe(JEV_MODEL);
     expect(body.state).toBe('item text');
     expect(Object.keys(body.questions)).toHaveLength(Object.values(Domain).length + 3);
@@ -37,8 +37,8 @@ describe('buildJevBody', () => {
   });
 
   it('changes only the language of the instructions', () => {
-    const portuguese = buildJevBody({ text: 't', language: JevLanguage.Portuguese });
-    const english = buildJevBody({ text: 't', language: JevLanguage.English });
+    const portuguese = buildJevBody({ text: 't', language: VerificationLanguage.Portuguese });
+    const english = buildJevBody({ text: 't', language: VerificationLanguage.English });
     expect(Object.keys(english.questions)).toEqual(Object.keys(portuguese.questions));
     expect(english.questions[JevQuestion.Injection]?.instructions).not.toBe(portuguese.questions[JevQuestion.Injection]?.instructions);
   });

@@ -12,7 +12,7 @@ import {
   sliceTextOf,
   VERIFIER_CHARACTER_LIMIT,
   type BoundedBody,
-  type JevLanguage,
+  type VerificationLanguage,
   type PaidCallRecorder,
 } from '@akasha/core';
 import { decideByJev, type JevBody } from './jev';
@@ -107,7 +107,7 @@ async function decisionWithinLimit({
 }: {
   text: string;
   key: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   transport: JevTransport;
   characterLimit: number;
   recordPaidCall: PaidCallRecorder;
@@ -126,7 +126,7 @@ export async function decisionWithRefusalRetry({
 }: {
   text: string;
   key: string;
-  language: JevLanguage;
+  language: VerificationLanguage;
   transport: JevTransport;
   budget: PaidCallBudget;
   recordPaidCall: PaidCallRecorder;

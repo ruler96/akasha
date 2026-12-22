@@ -5,12 +5,12 @@ import {
   ProviderFailureKind,
   RejectedVerificationError,
   TransientVerificationError,
-  VERIFIER_FAILED_MESSAGE,
-  type JevLanguage,
+  type VerificationLanguage,
   type VerificationVerdict,
   type Verifier,
   type VerificationDecision,
 } from '@akasha/core';
+import { VERIFIER_FAILED_MESSAGE } from '@akasha/processors';
 import type { MediaVerifier } from './media-extraction-runner';
 
 const TRANSIENT_FAILURE_KINDS: ProviderFailureKind[] = [
@@ -20,7 +20,7 @@ const TRANSIENT_FAILURE_KINDS: ProviderFailureKind[] = [
   ProviderFailureKind.Network,
 ];
 
-export function mediaVerifierOf({ verifier, language }: { verifier: Verifier; language: JevLanguage }): MediaVerifier {
+export function mediaVerifierOf({ verifier, language }: { verifier: Verifier; language: VerificationLanguage }): MediaVerifier {
   return async ({ text }) => decisionOrThrow({ verdict: await verifier.verify({ text, language }) });
 }
 

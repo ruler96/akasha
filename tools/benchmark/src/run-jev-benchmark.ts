@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { JevLanguage } from '@akasha/core';
+import { VerificationLanguage } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { runJev, typeSafeTransportOf } from '@akasha/jev-client';
 import { loadBudget } from './budget';
@@ -28,7 +28,7 @@ async function main(): Promise<void> {
       transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
       recordPaidCall: async () => undefined,
     });
-  const runs = await Object.values(JevLanguage).reduce<Promise<JevRun[]>>(
+  const runs = await Object.values(VerificationLanguage).reduce<Promise<JevRun[]>>(
     async (accumulated, language) => [...(await accumulated), await runJevBenchmark({ golds, language, key, budget, callJev })],
     Promise.resolve([]),
   );

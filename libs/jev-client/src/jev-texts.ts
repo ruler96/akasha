@@ -1,4 +1,4 @@
-import { Domain, Sensitivity, JevLanguage } from '@akasha/core';
+import { Domain, Sensitivity, VerificationLanguage } from '@akasha/core';
 
 export type JevTexts = {
   domains: Record<Domain, string>;
@@ -7,8 +7,8 @@ export type JevTexts = {
   commitment: string;
 };
 
-export const JEV_TEXTS: Record<JevLanguage, JevTexts> = {
-  [JevLanguage.Portuguese]: {
+export const JEV_TEXTS: Record<VerificationLanguage, JevTexts> = {
+  [VerificationLanguage.Portuguese]: {
     domains: {
       [Domain.Mind]:
         'O texto trata da vida mental e emocional de uma pessoa: diário, humor, ansiedade, sono, metas pessoais, terapia ou sentimentos?',
@@ -40,7 +40,7 @@ export const JEV_TEXTS: Record<JevLanguage, JevTexts> = {
     commitment:
       'Alguém no texto assume um compromisso ou promessa com outra pessoa, com uma ação a cumprir, como pagar, enviar, entregar, confirmar, agendar ou ligar?',
   },
-  [JevLanguage.English]: {
+  [VerificationLanguage.English]: {
     domains: {
       [Domain.Mind]:
         "Is the text about a person's mental and emotional life: journaling, mood, anxiety, sleep, personal goals, therapy or feelings?",

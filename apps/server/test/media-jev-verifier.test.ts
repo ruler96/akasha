@@ -1,6 +1,6 @@
 import {
   BudgetExhaustedError,
-  JevLanguage,
+  VerificationLanguage,
   VerificationVerdictStatus,
   KeyRejectedVerificationError,
   ProviderFailureKind,
@@ -21,7 +21,7 @@ function verifierReturning({ verdict }: { verdict: VerificationVerdict }): Verif
 }
 
 function verifyWith({ verdict }: { verdict: VerificationVerdict }): Promise<unknown> {
-  return mediaVerifierOf({ verifier: verifierReturning({ verdict }), language: JevLanguage.Portuguese })({ text: TEXT });
+  return mediaVerifierOf({ verifier: verifierReturning({ verdict }), language: VerificationLanguage.Portuguese })({ text: TEXT });
 }
 
 const DECISION = { domains: [VERIFIER_CONFIRMED_DOMAIN], sensitivity: VERIFIER_SENSITIVITY, injection: false, commitment: false };
