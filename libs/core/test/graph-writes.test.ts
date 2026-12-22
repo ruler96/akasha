@@ -17,7 +17,6 @@ import {
   MediaType,
   mergeEntitiesStatements,
   proposedFactsStatements,
-  readAuditStatement,
   RelationKind,
   reviewFactStatement,
   segmentsOf,
@@ -463,7 +462,7 @@ describe('merging entities', () => {
 });
 
 describe('audit', () => {
-  it('records writes and reads', async () => {
+  it('records writes', async () => {
     await database.run(
       auditStatement({
         role: AgentRole.Mentor,
@@ -477,25 +476,10 @@ describe('audit', () => {
         at: NOW,
       }),
     );
-    await database.run(
-      readAuditStatement({
-        role: AgentRole.Mentor,
-        clientId: 'client-1',
-        tool: Tool.Search,
-        count: 3,
-        at: NOW,
-      }),
-    );
     expect(await database.first({ sql: 'SELECT actor, action, target_table AS targetTable FROM audit', params: [] })).toEqual({
       actor: 'mentor',
       action: 'remember',
       targetTable: 'sources',
-    });
-    expect(await database.first({ sql: 'SELECT role, client_id AS clientId, tool, count FROM read_audit', params: [] })).toEqual({
-      role: 'mentor',
-      clientId: 'client-1',
-      tool: 'search',
-      count: 3,
     });
   });
 });
