@@ -14,6 +14,7 @@ import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provid
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE, UNTRUSTED_TAG } from '../src/constants';
 import { createAuthorizationOptions } from '../src/oauth-adapter';
+import { testRandom } from './system-random';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
 
@@ -51,7 +52,7 @@ export async function generateVerifierPair(): Promise<VerifierPair> {
 }
 
 export function oauthHelpers(): OAuthHelpers {
-  return getOAuthApi(createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS }), env);
+  return getOAuthApi(createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS, random: testRandom }), env);
 }
 
 function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {

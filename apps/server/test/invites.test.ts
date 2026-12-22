@@ -1,5 +1,5 @@
 import { env, SELF } from 'cloudflare:test';
-import { AgentRole, systemClock, systemRandom, Tool } from '@akasha/core';
+import { AgentRole, systemClock, Tool } from '@akasha/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHALLENGE_TTL_SECONDS, INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, RE_ENROLL_USER_NAME } from '../src/constants';
 import { callTool, nextClientAddress, obtainToken, ORIGIN_ADDRESS, sourcesOf, toolContent } from './client';
@@ -17,6 +17,7 @@ import {
 } from './invite-client';
 import { createOwner } from './owners';
 import { handleInvite } from '../src/invites';
+import { testRandom } from './system-random';
 
 const STATUS_BAD_REQUEST = 400;
 const STATUS_FORBIDDEN = 403;
@@ -60,7 +61,7 @@ describe('the invite clock', () => {
     const invite = await seedOpenInvite({ ownerId: null });
     const pastExpiry = Date.now() + INVITE_TTL_SECONDS * MILLISECONDS_PER_SECOND + MINUTE_MS;
     const page = (clock: { now: () => number }): Promise<Response> =>
-      handleInvite({ request: new Request(inviteUrl({ token: invite.token, step: '' })), env, clock, random: systemRandom });
+      handleInvite({ request: new Request(inviteUrl({ token: invite.token, step: '' })), env, clock, random: testRandom });
     expect((await page({ now: () => Date.now() })).status).toBe(STATUS_OK);
     expect((await page({ now: () => pastExpiry })).status).toBe(STATUS_NOT_FOUND);
   });
@@ -301,7 +302,7 @@ describe('the invite random source', () => {
         body: JSON.stringify({ displayName: TEST_DISPLAY_NAME }),
       }),
       env,
-      random: { uuid: () => newOwnerId, fraction: () => 0 },
+      random: { uuid: () => newOwnerId, fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
     });
     expect(response.status).toBe(STATUS_OK);
     const row = await env.DIRECTORY.prepare('SELECT owner_id AS ownerId FROM challenges WHERE binding = ?')

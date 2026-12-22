@@ -21,7 +21,6 @@ import {
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   invalidateChunkCache,
   createSourceVectorCache,
-  systemRandom,
   type SourceVectorCache,
   type Embedder,
   type EdgeExtractor,
@@ -184,6 +183,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract pause(): Pause;
 
+  protected abstract randomPort(): Random;
+
   protected edgeExtractor(): EdgeExtractor | null {
     const apiKey = this.env.OPENROUTER_API_KEY;
     if (apiKey === undefined) return null;
@@ -201,7 +202,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       writer: edgeWriterOf({ database, embedder: this.sourceEmbedder(), clock: systemClock, originModel: OPENROUTER_EDGE_MODEL }),
       spendLedger: this.ownerSpendLedger(),
       clock: systemClock,
-      random: systemRandom,
+      random: this.randomPort(),
       pause: this.pause(),
     });
   }
@@ -253,7 +254,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     const outcome = await this.embedSourceVectorsOrNull();
     const dependencies = this.mediaAlarmDependencies();
     const nextWake =
-      dependencies === null ? null : await this.runMediaExtractionSlice({ ...dependencies, random: systemRandom, clock: systemClock });
+      dependencies === null ? null : await this.runMediaExtractionSlice({ ...dependencies, random: this.randomPort(), clock: systemClock });
     const edgeWake = await this.runEdgeExtractionSlice();
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
@@ -305,7 +306,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
             isEdgeExtractorConfigured: this.env.OPENROUTER_API_KEY !== undefined,
             spendLedger: this.ownerSpendLedger(),
-            random: systemRandom,
+            random: this.randomPort(),
             clock: systemClock,
           },
           account,

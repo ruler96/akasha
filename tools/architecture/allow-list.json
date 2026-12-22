@@ -91,13 +91,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-routing.ts",
     "rule": "system-default",
     "detail": "systemClock",
@@ -122,13 +115,6 @@
     "file": "apps/server/src/brain-store.ts",
     "rule": "system-default",
     "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
     "area": "server",
     "adr": "0030"
   },
@@ -458,20 +444,6 @@
     "file": "libs/core/src/media-sniff.test.ts",
     "rule": "import",
     "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/random.ts",
-    "rule": "forbidden-api",
-    "detail": "Math.random",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/random.ts",
-    "rule": "forbidden-api",
-    "detail": "randomUUID",
     "area": "core",
     "adr": "0030"
   },

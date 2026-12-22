@@ -47,4 +47,5 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Server-side entity linking](server-edge-extraction/spec.md) | Edges proposed on the server by a hosted model behind a neutral port, reviewed by the owner, idempotent and spend-capped | In review |
 | [Provider answers validated](provider-answers-validated/spec.md) | Workers AI and media container answers are parsed with schemas at the adapter; a mismatch is the typed malformed failure | In review |
 | [Adapter tests import their adapter](adapter-tests-import-adapter/spec.md) | An adapter is importable by its own `<name>-adapter.test.ts` and by any contract test; other imports stay flagged; stale ratchet entries removed | In review |
+| [Random bytes port](random-bytes-port/spec.md) | The Random port gives bytes; the system implementation is a server adapter with a contract test; stale ratchet entries removed | In review |
 | [Per-user language and timezone](user-locale/spec.md) | Each user's language and timezone, captured from the browser at invite acceptance, followed by prompts, day math, caps and output | Approved (plan), code pending |

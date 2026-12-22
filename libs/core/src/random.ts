@@ -1,3 +1,1 @@
-export type Random = { uuid: () => string; fraction: () => number };
-
-export const systemRandom: Random = { uuid: () => crypto.randomUUID(), fraction: () => Math.random() };
+export type Random = { uuid: () => string; fraction: () => number; bytes: ({ length }: { length: number }) => Uint8Array };

@@ -1,7 +1,8 @@
-import type { Embedder } from '@akasha/core';
+import type { Embedder, Random } from '@akasha/core';
 import type { MediaAlarmDependencies } from '../src/brain-store';
 import { BrainStore as ProductionBrainStore } from '../src/index';
 import { HASHING_EMBEDDER } from './hashing-embedder';
+import { testRandom } from './system-random';
 
 export * from '../src/index';
 export { default } from '../src/index';
@@ -18,6 +19,10 @@ export function armSourceEmbedder({ embedder }: { embedder: Embedder }): void {
 }
 
 export class BrainStore extends ProductionBrainStore {
+  protected randomPort(): Random {
+    return testRandom;
+  }
+
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
     return armedDependencies;
   }

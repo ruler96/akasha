@@ -4,10 +4,12 @@ import {
   withSpendCap,
   type IntakeDuplicates,
   type Pause,
+  type Random,
   type SpendLedger,
   type Verifier,
 } from '@akasha/core';
 import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
+import { systemRandom } from './random-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -28,6 +30,10 @@ import { textResponse, withHardenedHeaders } from './responses';
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
 export class BrainStore extends CoreBrainStore {
+  protected randomPort(): Random {
+    return systemRandom();
+  }
+
   protected ownerSpendLedger(): SpendLedger {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
@@ -73,7 +79,7 @@ export { MediaPreparationDurableContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    const response = await serveRequest({ request, env, executionContext }).catch((error: unknown) => {
+    const response = await serveRequest({ request, env, executionContext, random: systemRandom() }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
       if (error instanceof RateLimiterUnavailableError)

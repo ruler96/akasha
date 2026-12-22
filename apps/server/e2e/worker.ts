@@ -8,6 +8,7 @@ import {
   type ExtractionInput,
   type Embedder,
   type MediaTextExtractor,
+  type Random,
   type SqlParameter,
   type VerificationDecision,
 } from '@akasha/core';
@@ -17,6 +18,7 @@ import type { MediaAlarmDependencies } from '../src/brain-store';
 import { BrainStore as ProductionBrainStore } from '../src/index';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { createDurableDatabase } from '../src/durable-sql-database';
+import { systemRandom } from '../src/random-adapter';
 
 export * from '../src/index';
 
@@ -36,6 +38,10 @@ const markerExtractor: MediaTextExtractor = {
 };
 
 export class BrainStore extends ProductionBrainStore {
+  protected randomPort(): Random {
+    return systemRandom();
+  }
+
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
     return { extractor: markerExtractor, port: this.preparationPort() };
   }
