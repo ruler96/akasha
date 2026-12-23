@@ -346,7 +346,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         attention.map(async (item) => ({
           ...item,
           reason: attentionReasonOf({ item }),
-          hold: await mediaHoldOf({ database, scope, item }),
+          hold: await mediaHoldOf({ database, scope, item, boxRepository: context.boxRepository }),
         })),
       );
       const attentionCounted = await database.first<{ count: number }>(attentionMediaJobCountStatement({ statuses: attentionStatuses }));
