@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind, Sensitivity } from './contract';
-import { isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
+import {
+  edgeEligibilityOf,
+  EdgeEligibility,
+  keptEdgesOf,
+  redactedTextOf,
+  textWindowsOf,
+  type EdgeEligibilityInput,
+} from './edge-extraction';
+
+function isEligibleForEdges(input: EdgeEligibilityInput): boolean {
+  return edgeEligibilityOf(input) === EdgeEligibility.Eligible;
+}
 import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
 
 const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica em Curitiba.';
@@ -101,6 +112,50 @@ describe('edge eligibility', () => {
     expect(
       isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: true }),
     ).toBe(false);
+  });
+});
+
+describe('edge eligibility reason', () => {
+  const PERSONAL_SOURCE = { sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: false };
+
+  it.each([
+    [EdgeEligibility.Eligible, { ...PERSONAL_SOURCE, text: NOTE }],
+    [EdgeEligibility.EmptyText, { ...PERSONAL_SOURCE, text: '   \n ' }],
+    [EdgeEligibility.AboveCeiling, { ...PERSONAL_SOURCE, text: NOTE, sensitivity: Sensitivity.Intimate }],
+    [EdgeEligibility.InjectionSuspected, { ...PERSONAL_SOURCE, text: NOTE, injectionSuspected: true }],
+    [EdgeEligibility.CodeShaped, { ...PERSONAL_SOURCE, text: 'export const x = 1;\nimport { y } from "./z";' }],
+    [EdgeEligibility.TemplatePlaceholder, { ...PERSONAL_SOURCE, text: `${NOTE} {{nome}}` }],
+    [EdgeEligibility.TechnicalSpec, { ...PERSONAL_SOURCE, text: '{"$schema": "https://json-schema.org/draft/2020-12/schema"}' }],
+  ])('reports %s', (expected, source) => {
+    expect(
+      edgeEligibilityOf({
+        text: source.text,
+        sensitivity: source.sensitivity,
+        ceiling: source.ceiling,
+        injectionSuspected: source.injectionSuspected,
+      }),
+    ).toBe(expected);
+  });
+
+  it('reports the first failing check, in the order of the checks', () => {
+    const code = 'export const x = 1;\nimport { y } from "./z";';
+    expect(edgeEligibilityOf({ text: '  ', sensitivity: Sensitivity.Secret, ceiling: Sensitivity.Public, injectionSuspected: true })).toBe(
+      EdgeEligibility.EmptyText,
+    );
+    expect(edgeEligibilityOf({ text: NOTE, sensitivity: Sensitivity.Secret, ceiling: Sensitivity.Public, injectionSuspected: true })).toBe(
+      EdgeEligibility.AboveCeiling,
+    );
+    expect(
+      edgeEligibilityOf({ text: code, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: true }),
+    ).toBe(EdgeEligibility.InjectionSuspected);
+    expect(
+      edgeEligibilityOf({
+        text: `${code} {{nome}}`,
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(EdgeEligibility.CodeShaped);
   });
 });
 
