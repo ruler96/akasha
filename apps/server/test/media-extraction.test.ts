@@ -22,6 +22,7 @@ import {
   EmbedOutcomeKind,
   Domain,
   ExportRecordKind,
+  EdgeJobState,
   ExtractionOutcome,
   ImportOutcome,
   restoreBatchesOf,
@@ -2251,6 +2252,37 @@ describe('media intake', () => {
     const sha = await registerMediaMetadata({ owner, mime: 'Application/PDF', size: TEN_MEGABYTES });
     expect(await queryBrain({ owner, sql: 'SELECT mime FROM media WHERE sha256 = ?', params: [sha] })).toEqual([
       { mime: 'application/pdf' },
+    ]);
+  });
+});
+
+const EDGE_BACKLOG_LIMIT = 10;
+
+describe('edges follow media text', () => {
+  it('queues one edge job for the media text of a source whose edges ran, and queues nothing for that text again', async () => {
+    const { owner, token } = await setupOwner();
+    const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('Fatura de cartão') });
+    const sourceId = await importWithMedia({ token, externalReference: 'edge-media-text', media: [sha] });
+    await withBrain({
+      owner,
+      work: (database) =>
+        database.run({ sql: 'UPDATE edge_jobs SET state = ? WHERE source_id = ?', params: [EdgeJobState.Done, sourceId] }),
+    });
+    await runSlice({ owner, extractor: echoExtractor().extractor });
+    expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
+    const edgeJobs = await queryBrain({
+      owner,
+      sql: 'SELECT state, content_sha256 AS contentSha256 FROM edge_jobs WHERE source_id = ? ORDER BY id',
+      params: [sourceId],
+    });
+    expect(edgeJobs).toEqual([
+      { state: EdgeJobState.Done, contentSha256: expect.any(String) },
+      { state: EdgeJobState.Pending, contentSha256: expect.any(String) },
+    ]);
+    expect(edgeJobs[0]?.contentSha256).not.toEqual(edgeJobs[1]?.contentSha256);
+    await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: EDGE_BACKLOG_LIMIT } });
+    expect(await queryBrain({ owner, sql: 'SELECT COUNT(*) AS total FROM edge_jobs WHERE source_id = ?', params: [sourceId] })).toEqual([
+      { total: 2 },
     ]);
   });
 });

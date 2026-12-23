@@ -60,6 +60,7 @@ import { runPreparation, type PreparationEnvironment, type WriteMedia } from './
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
+import { contentHashOf } from './source-intake';
 
 type MediaRange = { offset: number; length: number };
 
@@ -80,6 +81,8 @@ export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
 type MediaRunnerRepositories = Pick<
   RoleContext,
   | 'auditLog'
+  | 'edgeJobs'
+  | 'edgeJobIdentity'
   | 'intakeRepository'
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
@@ -99,9 +102,16 @@ function extractedTextOperationsOf({
   plan: ExtractedTextPlan;
   at: string;
 }): WriteOperation[] {
-  const { auditLog, intakeRepository, verificationRepository } = repositories;
+  const { auditLog, edgeJobs, edgeJobIdentity, intakeRepository, verificationRepository } = repositories;
   return [
     intakeRepository.appendTextOperation({ sourceId: current.sourceId, text: plan.text.appended }),
+    edgeJobs.enqueueOperation({
+      sourceId: current.sourceId,
+      contentSha256: contentHashOf({ text: `${current.text}${plan.text.appended}` }),
+      promptVersion: edgeJobIdentity.promptVersion,
+      model: edgeJobIdentity.model,
+      at,
+    }),
     intakeRepository.clearChunksOperation({ sourceId: current.sourceId }),
     intakeRepository.indexExcerptsOperation({
       sourceId: current.sourceId,

@@ -143,6 +143,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       ownerTimeZone: this.dependencies.ownerTimeZone,
       repositories: {
         auditLog: this.dependencies.auditLog,
+        edgeJobs: this.dependencies.edgeJobRepository,
+        edgeJobIdentity: this.dependencies.edgeJobIdentity,
         intakeRepository: this.dependencies.intakeRepository,
         mediaJobRepository: this.dependencies.mediaJobRepository,
         mediaPreparationRepository: this.dependencies.mediaPreparationRepository,

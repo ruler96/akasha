@@ -3,17 +3,19 @@ import {
   EdgeEligibility,
   edgeEligibilityOf,
   judgedKindCountsOf,
-  type ChunkJudgmentIdentity,
   type ChunkJudgmentRepository,
   type KindVisibilityCounts,
   type EdgeBacklogCursor,
   type EdgeBacklogSource,
   type EdgeIneligibility,
+  type EdgeJobKey,
   type EdgeJobRepository,
+  type ChunkJudgmentIdentity,
   type EdgeSourceCatalog,
   type Sensitivity,
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
+import { contentHashOf } from './source-intake';
 
 export type EdgeBacklog = {
   enqueued: number;
@@ -38,6 +40,10 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
 
 const EMPTY_TALLY: BacklogTally = { ineligibleByReason: NO_INELIGIBLE, alreadyQueued: 0, pendingCount: 0, pending: [] };
 
+function edgeKeyOf({ sourceId, contentSha256 }: EdgeJobKey): string {
+  return `${sourceId}/${contentSha256}`;
+}
+
 function ineligibleTotalOf({ ineligibleByReason }: { ineligibleByReason: Record<EdgeIneligibility, number> }): number {
   return Object.values(ineligibleByReason).reduce((total, count) => total + count, 0);
 }
@@ -45,13 +51,13 @@ function ineligibleTotalOf({ ineligibleByReason }: { ineligibleByReason: Record<
 function tallyOf({
   tally,
   page,
-  queuedSourceIds,
+  queuedKeys,
   limit,
   ceiling,
 }: {
   tally: BacklogTally;
   page: EdgeBacklogSource[];
-  queuedSourceIds: Set<string>;
+  queuedKeys: Set<string>;
   limit: number;
   ceiling: Sensitivity;
 }): BacklogTally {
@@ -67,7 +73,10 @@ function tallyOf({
         ineligibleByReason: { ...accumulated.ineligibleByReason, [eligibility]: accumulated.ineligibleByReason[eligibility] + 1 },
       };
     }
-    if (queuedSourceIds.has(source.sourceId)) return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
+    const isQueued =
+      queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: contentHashOf({ text: source.text }) })) ||
+      queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: source.contentHash }));
+    if (isQueued) return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
     return {
       ...accumulated,
       pendingCount: accumulated.pendingCount + 1,
@@ -78,26 +87,26 @@ function tallyOf({
 
 async function scanBacklogOf({
   edgeSources,
-  queuedSourceIds,
+  queuedKeys,
   limit,
   ceiling,
   after,
   tally,
 }: {
   edgeSources: EdgeSourceCatalog;
-  queuedSourceIds: Set<string>;
+  queuedKeys: Set<string>;
   limit: number;
   ceiling: Sensitivity;
   after: EdgeBacklogCursor | null;
   tally: BacklogTally;
 }): Promise<BacklogTally> {
   const page = await edgeSources.backlogPage({ after, limit: EDGE_BACKLOG_PAGE_SIZE });
-  const next = tallyOf({ tally, page, queuedSourceIds, limit, ceiling });
+  const next = tallyOf({ tally, page, queuedKeys, limit, ceiling });
   const lastSource = page.at(-1);
   if (page.length < EDGE_BACKLOG_PAGE_SIZE || lastSource === undefined) return next;
   return scanBacklogOf({
     edgeSources,
-    queuedSourceIds,
+    queuedKeys,
     limit,
     ceiling,
     after: { ingestedAt: lastSource.ingestedAt, sourceId: lastSource.sourceId },
@@ -124,14 +133,14 @@ export async function enqueueEdgeBacklogOf({
   chunkJudgments: ChunkJudgmentRepository;
   ignoredChunkKinds: ChunkKind[];
 }): Promise<EdgeBacklog> {
-  const queuedSourceIds = new Set(
-    await edgeJobs.queuedSourceIds({ promptVersion: edgeJobIdentity.promptVersion, model: edgeJobIdentity.model }),
+  const queuedKeys = new Set(
+    (await edgeJobs.queuedKeys({ promptVersion: edgeJobIdentity.promptVersion, model: edgeJobIdentity.model })).map(edgeKeyOf),
   );
-  const tally = await scanBacklogOf({ edgeSources, queuedSourceIds, limit, ceiling, after: null, tally: EMPTY_TALLY });
+  const tally = await scanBacklogOf({ edgeSources, queuedKeys, limit, ceiling, after: null, tally: EMPTY_TALLY });
   await edgeJobs.enqueueAll({
     jobs: tally.pending.map((source) => ({
       sourceId: source.sourceId,
-      contentSha256: source.contentHash,
+      contentSha256: contentHashOf({ text: source.text }),
       promptVersion: edgeJobIdentity.promptVersion,
       model: edgeJobIdentity.model,
       at,

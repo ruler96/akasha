@@ -27,6 +27,7 @@ import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
+import { contentHashOf } from '../src/source-intake';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
@@ -142,14 +143,54 @@ async function withOwnerBrain(work: (database: SqlDatabase) => Promise<void>): P
 }
 
 const PERSONAL_TEXT = 'Helena é sócia da Brisa Tecnologia.';
+const GROWN_TEXT = `${PERSONAL_TEXT}\n\nTranscrição do áudio: a Helena confirmou a sociedade.`;
+const UNKNOWN_CONTENT_HASH = 'b'.repeat(64);
 
 describe('chunk edge runner', () => {
+  it('answers a pending job keyed by the raw intake hash with the job of the grown text, at no cost, when the grown text is queued', async () => {
+    await withOwnerBrain(async (database) => {
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = memoryEdgeJobRepository();
+      await edgeJobs.enqueueAll({ jobs: [jobOf(), { ...jobOf(), contentSha256: contentHashOf({ text: GROWN_TEXT }) }] });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        source: { text: GROWN_TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal },
+      });
+      expect(extractor.calls).toBe(1);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 2 }]);
+    });
+  });
+
+  it('finishes a job whose key matches neither the current text nor the raw intake hash, without judging it', async () => {
+    await withOwnerBrain(async (database) => {
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = memoryEdgeJobRepository();
+      await edgeJobs.enqueueAll({ jobs: [{ ...jobOf(), contentSha256: UNKNOWN_CONTENT_HASH }] });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        source: { text: GROWN_TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal },
+      });
+      expect(extractor.calls + extractor.judged).toBe(0);
+      expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
+    });
+  });
+
   it('makes one full call for a one-chunk source and writes its edges', async () => {
     await withOwnerBrain(async (database) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = await seededJobsOf();
       const writer = recordingWriter();
-      await runWith({ database, edgeJobs, extractor, writer, source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal } });
+      await runWith({
+        database,
+        edgeJobs,
+        extractor,
+        writer,
+        source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
+      });
       expect(extractor.calls).toBe(1);
       expect(writer.writes).toEqual([{ sourceId: SOURCE_ID, edges: [] }]);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
@@ -166,7 +207,7 @@ describe('chunk edge runner', () => {
         edgeJobs,
         extractor,
         writer,
-        source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal },
+        source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(extractor.judged).toBe(6);
       expect(extractor.calls).toBe(0);
@@ -181,7 +222,7 @@ describe('chunk edge runner', () => {
       const edgeJobs = await seededJobsOf();
       const judgments = memoryChunkJudgmentRepository();
       const judgmentPolicy = memoryJudgmentPolicyOf();
-      const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal };
+      const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH };
       await runWith({ database, edgeJobs, extractor, source, judgments, judgmentPolicy });
       await runWith({ database, edgeJobs, extractor, source, judgments, judgmentPolicy, ignoredKinds: [] });
       expect(extractor.calls).toBe(6);
@@ -194,7 +235,7 @@ describe('chunk edge runner', () => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
       const edgeJobs = await seededJobsOf();
       const judgmentPolicy = memoryJudgmentPolicyOf();
-      const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal };
+      const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH };
       await runWith({ database, edgeJobs, extractor, source, judgmentPolicy });
       await runWith({ database, edgeJobs, extractor, source, judgmentPolicy });
       expect(extractor.calls).toBe(0);
@@ -225,7 +266,7 @@ describe('chunk edge runner', () => {
           extractor,
           writer: failingWriter,
           judgments,
-          source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal },
+          source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
         }),
       ).rejects.toThrow(EDGE_WRITE_FAILURE_MESSAGE);
       const windowSha256 = await windowSha256Of({ text: PERSONAL_TEXT });
@@ -257,7 +298,7 @@ describe('chunk edge runner', () => {
         database,
         edgeJobs,
         extractor: failingExtractor(),
-        source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal },
+        source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal, contentHash: CONTENT_HASH },
       });
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Failed, count: 1 }]);
     });

@@ -2,6 +2,10 @@ const IGNORED_LINE_PATTERN = /^WEBVTT$|-->/;
 
 export type Excerpt = { quote: string; spanStart: number; spanEnd: number };
 
+export function queuedTextOf({ excerpts }: { excerpts: Excerpt[] }): string {
+  return excerpts.map(({ quote }) => quote).join('\n');
+}
+
 export function segmentsOf({ text }: { text: string }): Excerpt[] {
   return text.split('\n').reduce<{ offset: number; excerpts: Excerpt[] }>(
     (accumulated, line) => {

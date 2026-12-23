@@ -9,6 +9,7 @@ import {
   type ChunkJudgmentTally,
   type EdgeBacklogSource,
   type EdgeIneligibility,
+  type EdgeJobKey,
   type EdgeJobRepository,
   type EdgeSourceCatalog,
   type NewEdgeJob,
@@ -16,8 +17,11 @@ import {
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeBacklogOf } from '../src/edge-backlog';
 import { EDGE_BACKLOG_PAGE_SIZE } from '../src/constants';
+import { contentHashOf } from '../src/source-intake';
 
 const ELIGIBLE_TEXT = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
+const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revisar o orcamento.`;
+const RAW_INTAKE_HASH = 'd'.repeat(64);
 const AT = '2026-12-22T10:00:00.000Z';
 const LIMIT = 5;
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
@@ -62,9 +66,13 @@ function pagedCatalogOf({
   };
 }
 
-function jobRepositoryOf({ queuedIds, enqueued }: { queuedIds: string[]; enqueued: string[] }): EdgeJobRepository {
+function keyOf({ sourceId, text }: { sourceId: string; text: string }): EdgeJobKey {
+  return { sourceId, contentSha256: contentHashOf({ text }) };
+}
+
+function jobRepositoryOf({ queuedKeys, enqueued }: { queuedKeys: EdgeJobKey[]; enqueued: string[] }): EdgeJobRepository {
   return {
-    queuedSourceIds: () => Promise.resolve(queuedIds),
+    queuedKeys: () => Promise.resolve(queuedKeys),
     enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => {
       enqueued.push(...jobs.map((job) => job.sourceId));
       return Promise.resolve();
@@ -88,7 +96,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits, largestPage }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -121,7 +129,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [sourceIdOf({ index: 0 })], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -150,7 +158,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Secret,
@@ -170,6 +178,76 @@ describe('enqueueEdgeBacklogOf', () => {
     expect(enqueued).toEqual([sourceIdOf({ index: 0 }), sourceIdOf({ index: 1 })]);
   });
 
+  it('queues a source again when its text grew, and not when the grown text is already queued', async () => {
+    const sources = [sourceOf({ index: 0, text: GROWN_TEXT })];
+    const enqueued: string[] = [];
+
+    const grown = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+    expect(grown).toEqual({
+      enqueued: 1,
+      alreadyQueued: 0,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
+    expect(enqueued).toEqual([sourceIdOf({ index: 0 })]);
+
+    const queued = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+    expect(queued).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
+  });
+
+  it('counts a source as queued when its job carries the raw intake hash', async () => {
+    const sources = [{ ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), contentHash: RAW_INTAKE_HASH }];
+    const enqueued: string[] = [];
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [{ sourceId: sourceIdOf({ index: 0 }), contentSha256: RAW_INTAKE_HASH }], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+
+    expect(backlog).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
+    expect(enqueued).toEqual([]);
+  });
+
   it('counts the intimate and secret sources as ineligible under the default personal ceiling', async () => {
     const sources = [
       { ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Intimate },
@@ -179,7 +257,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -211,7 +289,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -238,7 +316,7 @@ describe('enqueueEdgeBacklogOf', () => {
   it('counts the judged kinds of the winning judgments as visible or ignored under the owner ignored kinds', async () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued: [] }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
