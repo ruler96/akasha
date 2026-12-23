@@ -17,6 +17,7 @@ import { SERVER_SCHEMA_SQL } from './server-schema';
 import { SOURCE_CHUNK_SCHEMA_SQL } from './source-chunk-schema';
 import { UNIFIED_ENTITIES_MIGRATION_SQL } from './unified-entities-migration-schema';
 import { UNIFIED_ENTITIES_SCHEMA_SQL } from './unified-entities-schema';
+import { OWNER_EDGES_SCHEMA_SQL } from './owner-edges-schema';
 import { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
 import { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 import { VERIFICATION_SCHEMA_SQL } from './verification-schema';
@@ -54,5 +55,6 @@ export const SCHEMA_MIGRATIONS: string[] = [
   EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL,
   RELATIONSHIP_REVIEW_SCHEMA_SQL,
   UNIFIED_ENTITIES_SCHEMA_SQL,
+  OWNER_EDGES_SCHEMA_SQL,
   UNIFIED_ENTITIES_MIGRATION_SQL,
 ];

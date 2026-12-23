@@ -1,5 +1,15 @@
 import { expect, it } from 'vitest';
-import { AgentRole, boxScopeOf, Domain, FactStatus, RelationKind, Sensitivity, type BoxScope, type GraphReadModel } from '../../src';
+import {
+  AgentRole,
+  boxScopeOf,
+  Domain,
+  FactStatus,
+  HIDDEN_OWNER_NAME,
+  RelationKind,
+  Sensitivity,
+  type BoxScope,
+  type GraphReadModel,
+} from '../../src';
 
 export type GraphSeedBox = {
   slug: string;
@@ -249,6 +259,30 @@ export function runGraphReadModelContract({ createStore }: { createStore: () => 
       boxId: boxes.career,
     });
     expect(await store.graphReadModel.edgeAccess({ edgeId: careerEdge + clientEdge + 1000, boxScope: OWNER })).toBeNull();
+  });
+
+  it('shows an endpoint name only when the box of that endpoint is visible to the scope', async () => {
+    const store = await createStore();
+    const boxes = await seedBoxes(store);
+    const ana = await store.seedEntity({ name: 'Ana', boxId: boxes.career });
+    const duda = await store.seedEntity({ name: 'Duda', boxId: boxes.client });
+    const careerEdge = await store.seedEdge({
+      fromEntityId: ana,
+      toEntityId: duda,
+      relation: RelationKind.ClientOf,
+      validFrom: '2025-01-01',
+      validTo: null,
+      status: FactStatus.Accepted,
+      boxId: boxes.career,
+    });
+    const [mentorRow] = await store.graphReadModel.edgesByIds({
+      edgeIds: [careerEdge],
+      boxScope: visibleTo({ role: AgentRole.Mentor }),
+      ignoredChunkKinds: [],
+    });
+    const [ownerRow] = await store.graphReadModel.edgesByIds({ edgeIds: [careerEdge], boxScope: OWNER, ignoredChunkKinds: [] });
+    expect(mentorRow).toMatchObject({ fromName: 'Ana', toName: HIDDEN_OWNER_NAME });
+    expect(ownerRow).toMatchObject({ fromName: 'Ana', toName: 'Duda' });
   });
 
   it('hides archived boxes from every role but the owner', async () => {

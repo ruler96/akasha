@@ -1,5 +1,7 @@
 import {
   ChunkKind,
+  EdgeJobState,
+  memoryEdgeJobRepository,
   DEFAULT_IGNORED_CHUNK_KINDS,
   EdgeEligibility,
   JUDGED_CHUNK_KINDS,
@@ -17,7 +19,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeBacklogOf } from '../src/edge-backlog';
 import { EDGE_BACKLOG_PAGE_SIZE } from '../src/constants';
-import { contentHashOf } from '../src/adapters/content-hash';
+import { sha256Hex } from '../src/sha256-hex';
 
 const ELIGIBLE_TEXT = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
 const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revisar o orcamento.`;
@@ -66,8 +68,8 @@ function pagedCatalogOf({
   };
 }
 
-function keyOf({ sourceId, text }: { sourceId: string; text: string }): EdgeJobKey {
-  return { sourceId, contentSha256: contentHashOf({ text }) };
+async function keyOf({ sourceId, text }: { sourceId: string; text: string }): Promise<EdgeJobKey> {
+  return { sourceId, contentSha256: await sha256Hex({ text }) };
 }
 
 function jobRepositoryOf({ queuedKeys, enqueued }: { queuedKeys: EdgeJobKey[]; enqueued: string[] }): EdgeJobRepository {
@@ -129,7 +131,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -184,7 +186,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const grown = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -204,7 +206,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const queued = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -220,6 +222,43 @@ describe('enqueueEdgeBacklogOf', () => {
       remaining: 0,
       byJudgedKind: NO_JUDGED_KINDS,
     });
+  });
+
+  it('does not queue again a source already queued under an older prompt version', async () => {
+    const sources = [sourceOf({ index: 0, text: ELIGIBLE_TEXT })];
+    const edgeJobs = memoryEdgeJobRepository();
+    await edgeJobs.enqueueAll({
+      jobs: [
+        {
+          sourceId: sourceIdOf({ index: 0 }),
+          contentSha256: await sha256Hex({ text: ELIGIBLE_TEXT }),
+          promptVersion: 'older-prompt',
+          model: 'fixture-model',
+          at: AT,
+        },
+      ],
+    });
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs,
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v3' },
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+
+    expect(backlog).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
+    expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 1 }]);
   });
 
   it('counts a source as queued when its job carries the raw intake hash', async () => {

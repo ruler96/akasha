@@ -1,17 +1,13 @@
 import type { Clock } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
-
 import { HttpMethod, HttpStatus } from './enums';
-import { revokeGrantWithBoxes } from './grants';
-import { GrantStoreError, type GrantStore } from './adapters/grant-store';
+import { GrantStoreError, revokeGrantWithBoxes, type GrantStore } from './grants';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { instantBefore, instantOf } from './time';
-import { directoryOf } from './config';
-import { d1ConnectionSelectionStoreOf } from './adapters/d1-connection-selection-store';
-import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
+import type { ServerStores } from './server-stores';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
@@ -50,12 +46,12 @@ async function isIssuedToken({ grants, presented }: { grants: GrantStore; presen
 }
 
 async function replyToReuse({
-  env,
+  stores,
   helpers,
   grants,
   presented,
 }: {
-  env: Cloudflare.Env;
+  stores: ServerStores;
   helpers: OAuthHelpers;
   grants: GrantStore;
   presented: PresentedToken;
@@ -65,7 +61,7 @@ async function replyToReuse({
     if (isIssued)
       await revokeGrantWithBoxes({
         helpers,
-        selections: d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }),
+        selections: stores.connectionSelections,
         grantId: presented.grantId,
         ownerId: presented.ownerId,
       });
@@ -79,14 +75,14 @@ async function replyToReuse({
 // NB ADR 0006: a refresh token is accepted once; presenting it again revokes the grant only when the token is one the grant issued, so a forged token cannot revoke anyone's grant.
 export async function serveWithRefreshGuard({
   request,
-  env,
+  stores,
   helpers,
   grants,
   serve,
   clock,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  stores: ServerStores;
   helpers: OAuthHelpers;
   grants: GrantStore;
   serve: (request: Request) => Promise<Response>;
@@ -94,16 +90,15 @@ export async function serveWithRefreshGuard({
 }): Promise<Response> {
   const presented = await presentedTokenOf({ request });
   if (presented === null) return serve(request);
-  const isFirstUse = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).claimRefreshToken({
+  const isFirstUse = await stores.directory.claimRefreshToken({
     tokenHash: presented.tokenHash,
     grantId: presented.grantId,
     ownerId: presented.ownerId,
     at: instantOf({ clock }),
     spentBefore: instantBefore({ clock, milliseconds: REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND }),
   });
-  if (!isFirstUse) return replyToReuse({ env, helpers, grants, presented });
-  const releaseClaim = (): Promise<void> =>
-    d1DirectoryStoreOf({ directory: directoryOf({ env }) }).releaseRefreshToken({ tokenHash: presented.tokenHash });
+  if (!isFirstUse) return replyToReuse({ stores, helpers, grants, presented });
+  const releaseClaim = (): Promise<void> => stores.directory.releaseRefreshToken({ tokenHash: presented.tokenHash });
   const response = await serve(request).catch(async (error: unknown) => {
     await releaseClaim();
     throw error;

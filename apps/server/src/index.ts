@@ -50,7 +50,7 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import {
-  EDGE_EXTRACTION_PROMPT_VERSION,
+  CHUNK_EDGE_PROMPT_VERSION,
   OPENROUTER_EDGE_MODEL,
   openRouterChunkEdgeExtractorOf,
   openRouterChunkKindJudgeOf,
@@ -172,7 +172,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
       port: preparationPortOf({ env }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
-    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: EDGE_EXTRACTION_PROMPT_VERSION },
+    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
     chunkEdgeModels:
       env.OPENROUTER_API_KEY === undefined
         ? null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
+import { EdgeConfidence, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
 
@@ -8,7 +8,17 @@ const BASE_URL = 'https://openrouter.test/api/v1';
 const TEXT = 'Helena é a esposa do dono.';
 const COST_USD = 0.002;
 const VALID_CONTENT = JSON.stringify({
-  edges: [{ from: 'dono', relation: RelationKind.Spouse, label: RelationKind.Spouse, to: 'Helena', evidence: 'Helena é a esposa do dono' }],
+  edges: [
+    {
+      from: 'dono',
+      relation: RelationKind.Spouse,
+      label: RelationKind.Spouse,
+      to: 'Helena',
+      evidence: 'Helena é a esposa do dono',
+      validFrom: null,
+      confidence: 'implied',
+    },
+  ],
 });
 
 function completionOf({ content, costUsd }: { content: string; costUsd: number }): Response {
@@ -58,7 +68,15 @@ describe('OpenRouter edge extractor', () => {
     const outcome = await extractionOf({ respond: () => completionOf({ content: VALID_CONTENT, costUsd: COST_USD }) });
     expect(outcome).toEqual({
       edges: [
-        { from: 'dono', relation: RelationKind.Spouse, label: RelationKind.Spouse, to: 'Helena', evidence: 'Helena é a esposa do dono' },
+        {
+          from: 'dono',
+          relation: RelationKind.Spouse,
+          label: RelationKind.Spouse,
+          to: 'Helena',
+          evidence: 'Helena é a esposa do dono',
+          validFrom: null,
+          confidence: EdgeConfidence.Implied,
+        },
       ],
       costUsd: COST_USD,
     });

@@ -13,6 +13,7 @@ import {
   Tool,
   AuditedTable,
   factIndexText,
+  EntityRole,
 } from '@akasha/core';
 import {
   completeQueueStatement,
@@ -126,6 +127,7 @@ describe('entities', () => {
         sensitivity: Sensitivity.Personal,
         boxId: boxIdOf({ source: WORK_SOURCE }),
         originSourceId: WORK_SOURCE.id,
+        role: EntityRole.None,
       }),
     );
     expect(await count({ table: 'entities', where: "canonical_name = 'Maria Souza'" })).toBe(1);
@@ -161,6 +163,7 @@ describe('entities created inside the intake transaction', () => {
         sensitivity,
         boxId,
         originSourceId: WORK_SOURCE.id,
+        role: EntityRole.None,
       }),
       ...proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
@@ -194,6 +197,7 @@ describe('entities created inside the intake transaction', () => {
         sensitivity,
         boxId,
         originSourceId: WORK_SOURCE.id,
+        role: EntityRole.None,
       }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,

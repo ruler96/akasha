@@ -35,7 +35,7 @@ import {
   type SpendLedger,
 } from '@akasha/core';
 
-import { contentHashOf } from './adapters/content-hash';
+import { sha256Hex } from './sha256-hex';
 
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 
@@ -92,7 +92,7 @@ async function isQueuedUnder({
   job: DueEdgeJob;
   contentSha256: string;
 }): Promise<boolean> {
-  const keys = await edgeJobs.queuedKeys({ promptVersion: job.promptVersion, model: job.model });
+  const keys = await edgeJobs.queuedKeys({ model: job.model });
   return keys.some((key) => key.sourceId === job.sourceId && key.contentSha256 === contentSha256);
 }
 
@@ -119,7 +119,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
-  await edgeJobs.claim({ id: job.id, at });
+  await edgeJobs.claim({ id: job.id, at, promptVersion: extractionIdentity.promptVersion, model: extractionIdentity.model });
   const source = await sources.readSource({ sourceId: job.sourceId });
   if (source === null) {
     await edgeJobs.finish({
@@ -132,7 +132,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  const currentContentSha256 = contentHashOf({ text: source.text });
+  const currentContentSha256 = await sha256Hex({ text: source.text });
   const isCurrentText = job.contentSha256 === currentContentSha256 || job.contentSha256 === source.contentHash;
   const isSupersededLegacy =
     isCurrentText &&

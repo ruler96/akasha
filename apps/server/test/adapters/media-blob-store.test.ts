@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { env } from 'cloudflare:test';
 import { MediaBlobOutcomeKind, type MediaBlobStore } from '@akasha/core';
 import { describe, expect, it, vi } from 'vitest';
-import { storeMediaBlob } from '../../src/adapters/media-blob-store';
+import { storeMediaBlob } from '../../src/media';
 import { r2MediaBlobStoreOf } from '../../src/adapters/media-blob-store';
 import { mediaKeyOf } from '../../src/media-key';
 

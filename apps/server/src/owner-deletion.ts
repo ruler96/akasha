@@ -1,17 +1,21 @@
-import type { Clock, MediaBlobStore } from '@akasha/core';
+import type { Clock } from '@akasha/core';
 import { type OwnerRecord } from './directory';
 import { OwnerDeletionRefusal } from './enums';
-import { brainMediaSha256sOf, brainSourceCountOf, destroyPreparationsOf, eraseBrain } from './adapters/owner-deletion-stores';
-import { d1OwnerDeletionStoreOf } from './adapters/d1-owner-deletion-store';
-import type { OwnerDirectoryCounts } from './adapters/owner-deletion-stores';
+import type { ServerStores } from './server-stores';
 import { instantOf } from './time';
-import { directoryOf } from './config';
-import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 const NOTHING_LEFT = 0;
 const BRAIN_NOT_ERASED_MESSAGE = 'Owner brain still holds sources after the erase; run the deletion again';
 const OWNER_ROW_NOT_DELETED_MESSAGE = 'Owner row was not deleted; the owner is no longer suspended or was already deleted';
+
+export type OwnerDirectoryCounts = {
+  passkeys: number;
+  invites: number;
+  connectionBoxes: number;
+  boxApprovals: number;
+  spentRefreshTokens: number;
+  challenges: number;
+};
 
 export type OwnerDeletionCounts = OwnerDirectoryCounts & {
   brainSources: number;
@@ -20,14 +24,30 @@ export type OwnerDeletionCounts = OwnerDirectoryCounts & {
   oauthKeys: number;
 };
 
-export type OwnerDeletionStores = {
-  mediaBlobStoreOf: ({ ownerId }: { ownerId: string }) => MediaBlobStore;
-  oauthState: OauthStateStore;
+export type OwnerDeletionStore = {
+  countOwnerDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<OwnerDirectoryCounts>;
+  deleteDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<void>;
+  deleteOwnerRow: ({ ownerId }: { ownerId: string }) => Promise<boolean>;
+  startOwnerDeletionAudit: ({ ownerId, removed, at }: { ownerId: string; removed: string; at: string }) => Promise<number>;
+  finishOwnerDeletionAudit: ({ auditId, at }: { auditId: number; at: string }) => Promise<void>;
 };
 
 export type OauthStateStore = {
   keysOf: ({ ownerId }: { ownerId: string }) => Promise<string[]>;
   deleteAll: ({ ownerId }: { ownerId: string }) => Promise<number>;
+};
+
+export type BrainDeletionStore = {
+  sourceCount: ({ ownerId }: { ownerId: string }) => Promise<number>;
+  mediaSha256s: ({ ownerId }: { ownerId: string }) => Promise<string[]>;
+  destroyPreparations: ({ ownerId, sha256s }: { ownerId: string; sha256s: string[] }) => Promise<void>;
+  erase: ({ ownerId }: { ownerId: string }) => Promise<void>;
+};
+
+export type OwnerDeletionStores = {
+  rows: OwnerDeletionStore;
+  oauthState: OauthStateStore;
+  brain: BrainDeletionStore;
 };
 
 export type OwnerDeletionResult = { refusal: OwnerDeletionRefusal; counts: null } | { refusal: null; counts: OwnerDeletionCounts };
@@ -39,21 +59,14 @@ function refusalOf({ owner, confirmation }: { owner: OwnerRecord | null; confirm
   return null;
 }
 
-export async function countOwnerData({
-  env,
-  stores,
-  ownerId,
-}: {
-  env: Cloudflare.Env;
-  stores: OwnerDeletionStores;
-  ownerId: string;
-}): Promise<OwnerDeletionCounts> {
+export async function countOwnerData({ stores, ownerId }: { stores: ServerStores; ownerId: string }): Promise<OwnerDeletionCounts> {
+  const deletion = stores.ownerDeletion();
   const [brainSources, mediaSha256s, storedObjects, oauthKeys, directoryCounts] = await Promise.all([
-    brainSourceCountOf({ env, ownerId }),
-    brainMediaSha256sOf({ env, ownerId }),
+    deletion.brain.sourceCount({ ownerId }),
+    deletion.brain.mediaSha256s({ ownerId }),
     stores.mediaBlobStoreOf({ ownerId }).count(),
-    stores.oauthState.keysOf({ ownerId }),
-    d1OwnerDeletionStoreOf({ directory: directoryOf({ env }) }).countOwnerDirectoryRows({ ownerId }),
+    deletion.oauthState.keysOf({ ownerId }),
+    deletion.rows.countOwnerDirectoryRows({ ownerId }),
   ]);
   return {
     brainSources,
@@ -65,72 +78,66 @@ export async function countOwnerData({
 }
 
 async function refusedOrCounted({
-  env,
   stores,
   ownerId,
   confirmation,
 }: {
-  env: Cloudflare.Env;
-  stores: OwnerDeletionStores;
+  stores: ServerStores;
   ownerId: string;
   confirmation: string;
 }): Promise<OwnerDeletionResult> {
-  const refusal = refusalOf({ owner: await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId }), confirmation });
+  const refusal = refusalOf({ owner: await stores.directory.findOwner({ ownerId }), confirmation });
   if (refusal !== null) return { refusal, counts: null };
-  return { refusal: null, counts: await countOwnerData({ env, stores, ownerId }) };
+  return { refusal: null, counts: await countOwnerData({ stores, ownerId }) };
 }
 
 export function planOwnerDeletion({
-  env,
   stores,
   ownerId,
   confirmation,
 }: {
-  env: Cloudflare.Env;
-  stores: OwnerDeletionStores;
+  stores: ServerStores;
   ownerId: string;
   confirmation: string;
 }): Promise<OwnerDeletionResult> {
-  return refusedOrCounted({ env, stores, ownerId, confirmation });
+  return refusedOrCounted({ stores, ownerId, confirmation });
 }
 
 // NB ADR 0023: a write admitted before suspension can land after the erase, so the brain is checked again and a run that finds it non-empty fails and is run again.
-async function assertBrainErased({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<void> {
-  const sources = await brainSourceCountOf({ env, ownerId });
+async function assertBrainErased({ stores, ownerId }: { stores: ServerStores; ownerId: string }): Promise<void> {
+  const sources = await stores.ownerDeletion().brain.sourceCount({ ownerId });
   if (sources !== NOTHING_LEFT) throw new Error(BRAIN_NOT_ERASED_MESSAGE);
 }
 
 // NB ADR 0023: the steps run in the order the ADR gives, and each one is safe to repeat, so an interrupted deletion is resumed by running it again.
 export async function deleteOwner({
-  env,
   stores,
   ownerId,
   confirmation,
   clock,
 }: {
-  env: Cloudflare.Env;
-  stores: OwnerDeletionStores;
+  stores: ServerStores;
   ownerId: string;
   confirmation: string;
   clock: Clock;
 }): Promise<OwnerDeletionResult> {
-  const planned = await refusedOrCounted({ env, stores, ownerId, confirmation });
+  const planned = await refusedOrCounted({ stores, ownerId, confirmation });
   if (planned.counts === null) return planned;
-  const ownerDeletionStore = d1OwnerDeletionStoreOf({ directory: directoryOf({ env }) });
-  const auditId = await ownerDeletionStore.startOwnerDeletionAudit({
+  const deletion = stores.ownerDeletion();
+  const auditId = await deletion.rows.startOwnerDeletionAudit({
     ownerId,
     removed: JSON.stringify(planned.counts),
     at: instantOf({ clock }),
   });
-  const mediaSha256s = await brainMediaSha256sOf({ env, ownerId });
-  await destroyPreparationsOf({ namespace: optionalBindingOf({ env, name: BindingName.MediaPreparer }), ownerId, sha256s: mediaSha256s });
-  await eraseBrain({ env, ownerId });
+  const mediaSha256s = await deletion.brain.mediaSha256s({ ownerId });
+  await deletion.brain.destroyPreparations({ ownerId, sha256s: mediaSha256s });
+  await deletion.brain.erase({ ownerId });
   await stores.mediaBlobStoreOf({ ownerId }).deleteAll();
-  await ownerDeletionStore.deleteDirectoryRows({ ownerId });
-  await stores.oauthState.deleteAll({ ownerId });
-  await assertBrainErased({ env, ownerId });
-  const isOwnerRowDeleted = await ownerDeletionStore.deleteOwnerRow({ ownerId });
+  await deletion.rows.deleteDirectoryRows({ ownerId });
+  await deletion.oauthState.deleteAll({ ownerId });
+  await assertBrainErased({ stores, ownerId });
+  const isOwnerRowDeleted = await deletion.rows.deleteOwnerRow({ ownerId });
   if (!isOwnerRowDeleted) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);
-  await ownerDeletionStore.finishOwnerDeletionAudit({ auditId, at: instantOf({ clock }) });
+  await deletion.rows.finishOwnerDeletionAudit({ auditId, at: instantOf({ clock }) });
   return planned;
 }

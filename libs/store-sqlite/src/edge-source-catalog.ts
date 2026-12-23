@@ -1,5 +1,6 @@
 import {
   DATABASE_TRUE,
+  EvidenceKind,
   type EdgeBacklogCursor,
   type EdgeBacklogSource,
   type EdgeSourceCatalog,
@@ -28,8 +29,10 @@ export function sqlEdgeSourceCatalog({ database }: { database: SqlDatabase }): E
   return {
     placementOf: ({ sourceId }) =>
       database.first<EdgeSourcePlacement>({
-        sql: 'SELECT domain, sensitivity, box_id AS boxId FROM sources WHERE id = ?',
-        params: [sourceId],
+        sql: `SELECT s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId,
+          (SELECT MIN(d.iso_date) FROM evidence d WHERE d.source_id = s.id AND d.kind = ?) AS sourceDate
+          FROM sources s WHERE s.id = ?`,
+        params: [EvidenceKind.Date, sourceId],
       }),
     backlogPage: async ({ after, limit }) => {
       const rows = await database.all<BacklogSourceRow>(

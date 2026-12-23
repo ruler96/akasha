@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { OpenBrain } from './brain-routing';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_UPLOAD_ID_MAX_LENGTH, MEDIA_UPLOADS_SEGMENT } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
-import { r2MediaBlobStoreOf } from './adapters/media-blob-store';
+import type { ServerStores } from './server-stores';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 
@@ -95,30 +95,30 @@ function uploadNotFound(): Response {
 
 async function createUpload({
   request,
-  env,
+  stores,
   ownerId,
   sha256,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  stores: ServerStores;
   ownerId: string;
   sha256: string;
 }): Promise<Response> {
   const mime = request.headers.get(HttpHeader.ContentType);
   const isMime = mime !== null && mime.length <= MEDIA_MIME_MAX_LENGTH && MEDIA_MIME_PATTERN.test(mime);
   if (!isMime) return textResponse({ text: INVALID_TYPE_TEXT, status: HttpStatus.BadRequest });
-  const uploadId = await r2MediaBlobStoreOf({ env, ownerId }).startUpload({ sha256, mime });
+  const uploadId = await stores.mediaBlobStoreOf({ ownerId }).startUpload({ sha256, mime });
   return jsonResponse({ body: { uploadId }, status: HttpStatus.Ok });
 }
 
 async function putPart({
   request,
-  env,
+  stores,
   ownerId,
   route,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  stores: ServerStores;
   ownerId: string;
   route: UploadRoute;
 }): Promise<Response> {
@@ -128,7 +128,7 @@ async function putPart({
   const size = declaredPartSizeOf({ request });
   if (size instanceof Response) return size;
   const body = request.body.pipeThrough(new FixedLengthStream(size));
-  const part = await r2MediaBlobStoreOf({ env, ownerId }).uploadPart({ sha256, uploadId, partNumber, body });
+  const part = await stores.mediaBlobStoreOf({ ownerId }).uploadPart({ sha256, uploadId, partNumber, body });
   if (part === null) return uploadNotFound();
   return jsonResponse({ body: { partNumber: part.partNumber, etag: part.etag }, status: HttpStatus.Ok });
 }
@@ -136,13 +136,13 @@ async function putPart({
 // NB ADR 0010: a multipart object is streamed once from its staging key to the media key with the sha256 in the path, which the storage verifies on write, so no unverified bytes ever sit under a media key.
 async function completeUpload({
   request,
-  env,
+  stores,
   ownerId,
   brain,
   route,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  stores: ServerStores;
   ownerId: string;
   brain: OpenBrain['brain'];
   route: UploadRoute;
@@ -151,7 +151,7 @@ async function completeUpload({
   const body = await readJsonBody({ request, schema: completeBodySchema });
   if (uploadId === null) return uploadNotFound();
   if (body === null) return textResponse({ text: INVALID_PARTS_TEXT, status: HttpStatus.BadRequest });
-  const blobs = r2MediaBlobStoreOf({ env, ownerId });
+  const blobs = stores.mediaBlobStoreOf({ ownerId });
   const isAssembled = await blobs.completeUpload({ sha256, uploadId, parts: body.parts });
   if (!isAssembled) return uploadNotFound();
   const stored = await blobs.openStaged({ sha256 });
@@ -173,30 +173,30 @@ async function completeUpload({
   return jsonResponse({ body: { sha256, size: outcome.size }, status: HttpStatus.Ok });
 }
 
-async function abortUpload({ env, ownerId, route }: { env: Cloudflare.Env; ownerId: string; route: UploadRoute }): Promise<Response> {
+async function abortUpload({ stores, ownerId, route }: { stores: ServerStores; ownerId: string; route: UploadRoute }): Promise<Response> {
   const { sha256, uploadId } = route;
   if (uploadId === null) return uploadNotFound();
-  const isAborted = await r2MediaBlobStoreOf({ env, ownerId }).abortUpload({ sha256, uploadId });
+  const isAborted = await stores.mediaBlobStoreOf({ ownerId }).abortUpload({ sha256, uploadId });
   if (!isAborted) return uploadNotFound();
   return jsonResponse({ body: { aborted: true }, status: HttpStatus.Ok });
 }
 
 export function serveUpload({
   request,
-  env,
+  stores,
   opened,
   prefix,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  stores: ServerStores;
   opened: OpenBrain;
   prefix: string;
 }): Promise<Response> {
   const { ownerId, brain } = opened;
   const route = uploadRouteOf({ pathname: new URL(request.url).pathname, prefix, method: request.method });
   if (route === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (route.step === UploadStep.Create) return createUpload({ request, env, ownerId, sha256: route.sha256 });
-  if (route.step === UploadStep.Part) return putPart({ request, env, ownerId, route });
-  if (route.step === UploadStep.Complete) return completeUpload({ request, env, ownerId, brain, route });
-  return abortUpload({ env, ownerId, route });
+  if (route.step === UploadStep.Create) return createUpload({ request, stores, ownerId, sha256: route.sha256 });
+  if (route.step === UploadStep.Part) return putPart({ request, stores, ownerId, route });
+  if (route.step === UploadStep.Complete) return completeUpload({ request, stores, ownerId, brain, route });
+  return abortUpload({ stores, ownerId, route });
 }

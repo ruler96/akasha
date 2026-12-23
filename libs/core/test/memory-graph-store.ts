@@ -1,5 +1,6 @@
 import {
   FactStatus,
+  HIDDEN_OWNER_NAME,
   ReviewOrigin,
   type BoxScope,
   type GraphReadModel,
@@ -66,13 +67,18 @@ export function memoryGraphStore(): GraphStore {
     return left.id - right.id;
   }
 
-  function edgeRowOf(edge: MemoryEdge): EdgeRow {
+  function nameOf({ entityId, boxScope }: { entityId: number; boxScope: BoxScope | undefined }): string {
+    const entity = entityOf({ entityId });
+    return visible({ boxScope, boxId: entity.boxId }) ? entity.name : HIDDEN_OWNER_NAME;
+  }
+
+  function edgeRowOf({ edge, boxScope }: { edge: MemoryEdge; boxScope: BoxScope | undefined }): EdgeRow {
     return {
       id: edge.id,
       fromEntityId: edge.fromEntityId,
       toEntityId: edge.toEntityId,
-      fromName: entityOf({ entityId: edge.fromEntityId }).name,
-      toName: entityOf({ entityId: edge.toEntityId }).name,
+      fromName: nameOf({ entityId: edge.fromEntityId, boxScope }),
+      toName: nameOf({ entityId: edge.toEntityId, boxScope }),
       relation: edge.relation,
       label: null,
       validFrom: edge.validFrom,
@@ -149,7 +155,7 @@ export function memoryGraphStore(): GraphStore {
         .filter((edge) => edgeVisible({ edge, boxScope }))
         .sort(byStart)
         .slice(0, limit)
-        .map(edgeRowOf),
+        .map((edge) => edgeRowOf({ edge, boxScope })),
     edgesBetween: async ({ entityId, otherEntityId, boxId, limit, boxScope }) =>
       edges
         .filter((edge) => edge.boxId === boxId && edge.status !== FactStatus.Rejected)
@@ -161,12 +167,12 @@ export function memoryGraphStore(): GraphStore {
         .filter((edge) => edgeVisible({ edge, boxScope }))
         .sort(byStart)
         .slice(0, limit)
-        .map(edgeRowOf),
+        .map((edge) => edgeRowOf({ edge, boxScope })),
     edgesByIds: async ({ edgeIds, boxScope }) =>
       edges
         .filter((edge) => edgeIds.includes(edge.id) && edgeVisible({ edge, boxScope }))
         .sort((left, right) => left.id - right.id)
-        .map(edgeRowOf),
+        .map((edge) => edgeRowOf({ edge, boxScope })),
     edgeAccess: async ({ edgeId, boxScope }) => {
       const edge = edges.find((candidate) => candidate.id === edgeId && edgeVisible({ edge: candidate, boxScope }));
       if (edge === undefined) return null;

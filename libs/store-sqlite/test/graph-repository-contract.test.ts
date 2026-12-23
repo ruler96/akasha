@@ -1,4 +1,4 @@
-import { normalizeText } from '@akasha/core';
+import { normalizeText, EntityRole } from '@akasha/core';
 import { createEntityStatements, insertEdgeStatement, insertFactStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from '../../core/test/contract/graph-repository-contract';
@@ -19,7 +19,9 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
       await database.transaction(sourceIntakeStatements({ id, boxId, domain, sensitivity, injectionSuspected: false }));
     },
     entity: async ({ name, boxId, domain, sensitivity, originSourceId }) => {
-      await database.transaction(createEntityStatements({ request: { name, aliases: [] }, domain, sensitivity, boxId, originSourceId }));
+      await database.transaction(
+        createEntityStatements({ request: { name, aliases: [] }, domain, sensitivity, boxId, originSourceId, role: EntityRole.None }),
+      );
       const row = await database.first<{ id: number }>({
         sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
         params: [name, boxId],

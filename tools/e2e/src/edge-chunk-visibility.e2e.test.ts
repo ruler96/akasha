@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  EdgeConfidence,
   AgentRole,
   ChunkKind,
   ConnectionBoxMode,
@@ -34,6 +35,8 @@ const COLLEAGUES_EDGE = {
   label: RelationKind.WorksWith,
   to: 'João',
   evidence: 'Marta trabalha com João',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 const NO_KINDS: ChunkKind[] = [];
 const IGNORED_CONVERSATIONS: ChunkKind[] = [ChunkKind.Conversation];

@@ -10,9 +10,23 @@ import {
   EDGE_WINDOW_OVERLAP_CHARACTERS,
 } from './constants';
 import { SENSITIVITY_ORDER } from './policy';
+import { EdgeConfidence } from './graph-enums';
 import { normalizeText } from './text';
 
-export type ProposedEdge = { from: string; relation: RelationKind; label: string; to: string; evidence: string };
+export const EDGE_CONFIDENCE_BY_KIND: Record<EdgeConfidence, number> = {
+  [EdgeConfidence.Explicit]: 0.9,
+  [EdgeConfidence.Implied]: 0.6,
+};
+
+export type ProposedEdge = {
+  from: string;
+  relation: RelationKind;
+  label: string;
+  to: string;
+  evidence: string;
+  validFrom: string | null;
+  confidence: EdgeConfidence;
+};
 
 const REDACTION_PATTERNS: RegExp[] = [EDGE_CNPJ_PATTERN, EDGE_CPF_PATTERN, EDGE_PHONE_PATTERN, EDGE_LONG_DIGIT_RUN_PATTERN];
 

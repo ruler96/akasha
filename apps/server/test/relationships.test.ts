@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Divergence, Domain, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Divergence, Domain, EntityRole, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -22,6 +22,7 @@ type Identity = { entity: { name: string } | null; sameAs: { name: string; box: 
 type Remembered = { sourceId: string; divergences: Divergence[] };
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
+const FAMILY = { slug: 'family', name: 'Family', domain: Domain.Relationships, sensitivity: Sensitivity.Intimate };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const BOX_NOT_FOUND = 'Box not found';
 
@@ -274,6 +275,40 @@ describe('reviewing and reading relationships', () => {
     expect(toolError(await callTool({ token, name: Tool.Path, args: { ...args, maxDepth: 5 } }))).not.toBeNull();
   });
 
+  it('path answers from the owner through a partner to the partner of the partner', async () => {
+    const token = await ownerToken();
+    await call({ token, name: Tool.CreateBox, args: FAMILY });
+    await rememberIn({
+      token,
+      box: FAMILY,
+      text: 'Helena é a esposa do dono. Marcos é o marido da Helena.',
+      people: ['dono', 'Helena', 'Marcos'],
+      relationships: [
+        relationship({ from: 'dono', relation: RelationKind.Spouse, label: 'spouse', to: 'Helena', evidence: 'Helena é a esposa do dono' }),
+        relationship({
+          from: 'Helena',
+          relation: RelationKind.Spouse,
+          label: 'spouse',
+          to: 'Marcos',
+          evidence: 'Marcos é o marido da Helena',
+        }),
+      ],
+    });
+    await acceptAll({ token });
+    const owners = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT e.role AS role, b.slug AS box FROM entities e JOIN boxes b ON b.id = e.box_id WHERE e.role = ?',
+      params: [EntityRole.Owner],
+    });
+    expect(owners).toEqual([{ role: EntityRole.Owner, box: FAMILY.slug }]);
+    const path = (await call({ token, name: Tool.Path, args: { box: FAMILY.slug, from: 'dono', to: 'Marcos' } })) as Path;
+    expect(path.found).toBe(true);
+    expect(path.hops.map((hop) => [hop.other, hop.relation])).toEqual([
+      ['Helena', RelationKind.Spouse],
+      ['Marcos', RelationKind.Spouse],
+    ]);
+  });
+
   it('relationship_timeline lists accepted and proposed edges between two entities', async () => {
     const token = await ownerToken();
     await seedCareer({ token });
@@ -347,9 +382,8 @@ describe('relationships respect boxes', () => {
       people: [],
       relationships: [relationship({ from: 'Marta Dias', relation: RelationKind.Knows, to: 'Lais Prado' })],
     });
-    expect(
-      ((await call({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } })) as Neighbors).entity,
-    ).toBeNull();
+    const response = await callTool({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } });
+    expect(toolError(response)).toBe('Entity not found');
     expect(await queryBrain({ owner: primaryOwner(), sql: "SELECT id FROM edges WHERE relation = 'knows'", params: [] })).toEqual([]);
   });
 });
@@ -458,5 +492,71 @@ describe('accepting relationships automatically', () => {
     expect(toolError(response)).not.toBeNull();
     const row = await env.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
     expect(row).toEqual({ relationship_review: RelationshipReview.OwnerReviews });
+  });
+});
+
+describe('reading relationships without a box, and failing loudly', () => {
+  it('person names the box slugs an entity is seen in', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+
+    const person = (await call({ token, name: Tool.Person, args: { name: 'Marta Dias' } })) as { entity: { boxSlugs: string[] } | null };
+
+    expect(person.entity?.boxSlugs).toEqual([CAREER.slug]);
+  });
+
+  it('neighbors works without a box and reads the boxes the connection can see', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    await acceptAll({ token });
+
+    const marta = (await call({ token, name: Tool.Neighbors, args: { entity: 'Marta Dias' } })) as Neighbors;
+
+    expect(marta.neighbors.map((neighbor) => neighbor.other)).toContain('Paulo Reis');
+  });
+
+  it('relationship_timeline works without a box', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    await acceptAll({ token });
+
+    const timeline = (await call({
+      token,
+      name: Tool.RelationshipTimeline,
+      args: { entity: 'Marta Dias', other: 'Paulo Reis' },
+    })) as Timeline;
+
+    expect(timeline.relationships.length).toBeGreaterThan(0);
+  });
+
+  it('neighbors of an unknown person is an explicit error, not an empty result', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+
+    const response = await callTool({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Nobody Here' } });
+
+    expect(toolError(response)).toBe('Entity not found');
+  });
+
+  it('person of an unknown name is an explicit error, not an empty profile', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+
+    const response = await callTool({ token, name: Tool.Person, args: { name: 'Nobody Here' } });
+
+    expect(toolError(response)).toBe('Entity not found');
+  });
+
+  it('relationship_timeline with an unknown other is an explicit error', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+
+    const response = await callTool({
+      token,
+      name: Tool.RelationshipTimeline,
+      args: { box: CAREER.slug, entity: 'Marta Dias', other: 'Nobody Here' },
+    });
+
+    expect(toolError(response)).toBe('Entity not found');
   });
 });

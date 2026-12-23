@@ -1,5 +1,7 @@
 import {
   AuditedTable,
+  EntityRole,
+  isOwnerAliasOf,
   normalizeText,
   pickEntity,
   targetOfEntity,
@@ -15,6 +17,8 @@ import {
   type Sensitivity,
   type WriteOperation,
 } from '@akasha/core';
+
+export const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
 
 export async function resolveEntity({
   entities,
@@ -99,7 +103,14 @@ export async function ensureEntities({
   const operations = unique.flatMap((request, index): WriteOperation[] => {
     if (found[index] !== null) return [];
     return [
-      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
+      entities.createEntityOperation({
+        request,
+        domain,
+        sensitivity,
+        boxId,
+        originSourceId: sourceId,
+        role: isOwnerAliasOf({ name: request.name }) ? EntityRole.Owner : EntityRole.None,
+      }),
       auditLog.auditOperation({
         entry: {
           role: grant.role,
