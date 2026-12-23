@@ -17,7 +17,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeBacklogOf } from '../src/edge-backlog';
 import { EDGE_BACKLOG_PAGE_SIZE } from '../src/constants';
-import { contentHashOf } from '../src/adapters/content-hash';
+import { sha256Hex } from '../src/sha256-hex';
 
 const ELIGIBLE_TEXT = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
 const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revisar o orcamento.`;
@@ -66,8 +66,8 @@ function pagedCatalogOf({
   };
 }
 
-function keyOf({ sourceId, text }: { sourceId: string; text: string }): EdgeJobKey {
-  return { sourceId, contentSha256: contentHashOf({ text }) };
+async function keyOf({ sourceId, text }: { sourceId: string; text: string }): Promise<EdgeJobKey> {
+  return { sourceId, contentSha256: await sha256Hex({ text }) };
 }
 
 function jobRepositoryOf({ queuedKeys, enqueued }: { queuedKeys: EdgeJobKey[]; enqueued: string[] }): EdgeJobRepository {
@@ -129,7 +129,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -184,7 +184,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const grown = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
@@ -204,7 +204,7 @@ describe('enqueueEdgeBacklogOf', () => {
 
     const queued = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [await keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
       edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,

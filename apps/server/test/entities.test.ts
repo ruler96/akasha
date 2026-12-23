@@ -313,8 +313,8 @@ describe('forget erases the entities its intake created', () => {
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE origin_source_id = ?', [sourceId])).toEqual([
       { total: 0 },
     ]);
-    const found = toolContent(await callTool({ token, name: Tool.Person, args: { name: 'Maria Lopes' } })) as Profile;
-    expect(found.entity).toBeNull();
+    const response = await callTool({ token, name: Tool.Person, args: { name: 'Maria Lopes' } });
+    expect(toolError(response)).toBe('Entity not found');
   });
 
   it('keeps the entity while another source still references it', async () => {

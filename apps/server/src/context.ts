@@ -1,4 +1,4 @@
-import type { ConnectionCapability } from './adapters/connection-capability';
+import type { ConnectionCapabilityPort } from './capabilities';
 import type {
   Clock,
   OwnerEdgeCeiling,
@@ -60,7 +60,7 @@ export type RoleContext = {
   boxRepository: BoxRepository;
   sourceVerifier: Verifier;
   ownerLanguage: OwnerLanguage;
-  connection: ConnectionCapability;
+  connection: ConnectionCapabilityPort;
   verificationFlight: VerificationFlight;
   scheduleMediaExtraction: () => Promise<void>;
   preparesMedia: boolean;

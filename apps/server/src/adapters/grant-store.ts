@@ -1,27 +1,8 @@
 import { z } from 'zod';
 import { TOKEN_PART_SEPARATOR } from '../issued-token';
+import { GrantStoreError, GrantStoreFailure, type GrantStore } from '../grants';
 
 const GRANT_KEY_PREFIX = 'grant';
-
-export enum GrantStoreFailure {
-  Unavailable = 'unavailable',
-  Malformed = 'malformed',
-}
-
-export class GrantStoreError extends Error {
-  readonly failure: GrantStoreFailure;
-
-  constructor({ failure }: { failure: GrantStoreFailure }) {
-    super(failure);
-    this.failure = failure;
-  }
-}
-
-type GrantTokenIds = { refreshTokenId?: string; previousRefreshTokenId?: string };
-
-export type GrantStore = {
-  refreshTokenIdsOf: (input: { ownerId: string; grantId: string }) => Promise<GrantTokenIds | null>;
-};
 
 const storedGrantSchema = z.object({ refreshTokenId: z.string().optional(), previousRefreshTokenId: z.string().optional() });
 

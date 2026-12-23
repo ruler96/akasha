@@ -46,7 +46,7 @@ describe('sqlEdgeOriginRepository', () => {
           return { boxId: box.id, from: { entityId: from }, to: { entityId: to } };
         },
         originCount: async () => {
-          const row = await database.first<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] });
+          const row = await database.first<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] });
           if (row === null) throw new Error('No origin count');
           return row.total;
         },

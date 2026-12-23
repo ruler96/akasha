@@ -1,5 +1,6 @@
 import { Domain, RelationKind, Sensitivity } from './contract';
 import { sqlList } from './boxes-schema';
+import { edgeOriginKindsViewSql } from './chunk-judgment-schema';
 import {
   CandidateReason,
   CandidateStatus,
@@ -265,6 +266,8 @@ CREATE TABLE IF NOT EXISTS edge_origins_unified (
   window_index INTEGER CHECK (window_index >= 0),
   window_sha256 TEXT
 );
+DROP VIEW edge_origin_kinds;
+${edgeOriginKindsViewSql({ origins: 'edge_origins_unified' })}
 `;
 }
 

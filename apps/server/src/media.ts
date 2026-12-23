@@ -1,8 +1,16 @@
-import { AgentRole, MEDIA_MAX_BYTES, MEDIA_SHA256_PATTERN, MediaBlobOutcomeKind } from '@akasha/core';
+import {
+  AgentRole,
+  MEDIA_MAX_BYTES,
+  MEDIA_SHA256_PATTERN,
+  MediaBlobOutcomeKind,
+  type MediaBlobBody,
+  type MediaBlobWriteOutcome,
+  type MediaBlobWriter,
+} from '@akasha/core';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import type { OpenBrain } from './brain-routing';
-import { r2MediaBlobStoreOf, storeMediaBlob } from './adapters/media-blob-store';
+import type { ServerStores } from './server-stores';
 import { isUploadPath, serveUpload } from './media-multipart';
 import { jsonResponse, textResponse } from './responses';
 
@@ -38,15 +46,34 @@ function declaredSizeOf({ request }: { request: Request }): number | Response {
   return size;
 }
 
+export async function storeMediaBlob({
+  blobs,
+  sha256,
+  mime,
+  body,
+  register,
+}: {
+  blobs: MediaBlobWriter;
+  sha256: string;
+  mime: string;
+  body: MediaBlobBody;
+  register: ({ size }: { size: number }) => Promise<void>;
+}): Promise<MediaBlobWriteOutcome> {
+  const outcome = await blobs.write({ sha256, mime, body });
+  if (outcome.kind !== MediaBlobOutcomeKind.Stored) return outcome;
+  await register({ size: outcome.size });
+  return outcome;
+}
+
 async function putMedia({
   request,
-  env,
+  stores,
   ownerId,
   brain,
   sha256,
 }: {
   request: Request;
-  env: Cloudflare.Env;
+  stores: ServerStores;
   ownerId: string;
   brain: OpenBrain['brain'];
   sha256: string;
@@ -58,7 +85,7 @@ async function putMedia({
   if (request.body === null && size > 0) return textResponse({ text: EMPTY_BODY_TEXT, status: HttpStatus.BadRequest });
   const body = request.body === null ? null : request.body.pipeThrough(new FixedLengthStream(size));
   const outcome = await storeMediaBlob({
-    blobs: r2MediaBlobStoreOf({ env, ownerId }),
+    blobs: stores.mediaBlobStoreOf({ ownerId }),
     sha256,
     mime,
     body,
@@ -74,8 +101,8 @@ function isMediaMimeOf({ mime }: { mime: string }): boolean {
   return mime.length <= MEDIA_MIME_MAX_LENGTH && MEDIA_MIME_PATTERN.test(mime);
 }
 
-async function getMedia({ env, ownerId, sha256 }: { env: Cloudflare.Env; ownerId: string; sha256: string }): Promise<Response> {
-  const object = await r2MediaBlobStoreOf({ env, ownerId }).open({ sha256 });
+async function getMedia({ stores, ownerId, sha256 }: { stores: ServerStores; ownerId: string; sha256: string }): Promise<Response> {
+  const object = await stores.mediaBlobStoreOf({ ownerId }).open({ sha256 });
   if (object === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
   if (object.mime === null) throw new Error(CORRUPT_MEDIA_MESSAGE);
   return new Response(object.body, {
@@ -89,17 +116,17 @@ async function getMedia({ env, ownerId, sha256 }: { env: Cloudflare.Env; ownerId
   });
 }
 
-export function serveMedia({ request, env, opened }: { request: Request; env: Cloudflare.Env; opened: OpenBrain }): Promise<Response> {
+export function serveMedia({ request, stores, opened }: { request: Request; stores: ServerStores; opened: OpenBrain }): Promise<Response> {
   const { ownerId, brain, grant } = opened;
   if (grant.role !== AgentRole.Owner) return Promise.resolve(textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden }));
   const isLimitedOwner = grant.allowedBoxes !== null;
   if (isLimitedOwner) return Promise.resolve(textResponse({ text: OWNER_SELECTION_LIMITED_MESSAGE, status: HttpStatus.Forbidden }));
   if (isUploadPath({ pathname: new URL(request.url).pathname, prefix: MEDIA_PATH_PREFIX })) {
-    return serveUpload({ request, env, opened, prefix: MEDIA_PATH_PREFIX });
+    return serveUpload({ request, stores, opened, prefix: MEDIA_PATH_PREFIX });
   }
   const sha256 = sha256Of({ request });
   if (sha256 === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (request.method === HttpMethod.Put) return putMedia({ request, env, ownerId, brain, sha256 });
-  if (request.method === HttpMethod.Get) return getMedia({ env, ownerId, sha256 });
+  if (request.method === HttpMethod.Put) return putMedia({ request, stores, ownerId, brain, sha256 });
+  if (request.method === HttpMethod.Get) return getMedia({ stores, ownerId, sha256 });
   return Promise.resolve(textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed }));
 }

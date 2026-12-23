@@ -4,7 +4,6 @@ import { runGraphReadModelContract, type GraphStore } from '../../core/test/cont
 import { NOW, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlGraphReadModel } from '../src';
-import { linkIdentityStatement } from '../src/graph-statements';
 import { createBoxStatement } from '../src/boxes';
 
 const CONTRACT_SOURCE_ID = 'contract-source';
@@ -80,8 +79,15 @@ async function createSqlStore(): Promise<GraphStore> {
         params: [edge.fromEntityId, edge.toEntityId, edge.relation, edge.validFrom],
       });
     },
-    seedIdentityLink: async ({ entityAId, entityBId }) => {
-      await database.transaction([linkIdentityStatement({ entityAId, entityBId, at: NOW })]);
+    seedNameInBox: async ({ entityId, name, boxId }) => {
+      await database.transaction([
+        {
+          sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+            SELECT ?, ?, ?, n.kind, n.origin_source_id, ?, b.domain, b.sensitivity, b.id FROM entity_names n JOIN boxes b ON b.id = ?
+            WHERE n.entity_id = ? ORDER BY n.id LIMIT 1`,
+          params: [entityId, name, normalizeText({ text: name }), NOW, boxId, entityId],
+        },
+      ]);
     },
     graphReadModel: sqlGraphReadModel({ database }),
   };

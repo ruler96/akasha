@@ -126,8 +126,10 @@ describe('restricted box operations', () => {
         }),
       ],
     });
-    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM facts WHERE source_id = ?', params: [SOURCE_ID] })).toEqual([{ boxId }]);
-    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM entities WHERE canonical_name = ?', params: [entityName] })).toEqual([
+    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM facts_unified WHERE source_id = ?', params: [SOURCE_ID] })).toEqual([
+      { boxId },
+    ]);
+    expect(await database.all({ sql: 'SELECT box_id AS boxId FROM entity_names WHERE name = ?', params: [entityName] })).toEqual([
       { boxId },
     ]);
   });

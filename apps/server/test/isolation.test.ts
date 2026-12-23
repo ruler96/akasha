@@ -1,4 +1,5 @@
 import { AgentRole, Domain, FactStatus, Sensitivity, systemClock, Tool } from '@akasha/core';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { env } from 'cloudflare:test';
@@ -75,8 +76,8 @@ describe('owner isolation through every tool', () => {
     await remember({ token: rivalToken, args: { text: 'Zeno founded Zanzibar Ltd.', classification: OTHER_CLASSIFICATION } });
     const rivalProfile = (await call({ token: rivalToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
     expect(rivalProfile.entity?.name).toBe(OTHER_PERSON);
-    const ownProfile = (await call({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
-    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
+    const ownProfile = await callTool({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } });
+    expect(toolError(ownProfile)).toBe('Entity not found');
     expect(await call({ token: ownToken, name: Tool.Timeline, args: { entity: OTHER_PERSON } })).toEqual({ entity: null, facts: [] });
   });
 
@@ -224,7 +225,15 @@ describe('routing refuses owners that are suspended or gone', () => {
     const role = AgentRole.Owner;
     const token = `${primaryOwner().ownerId}:grant-one:secret`;
     const open = (props: unknown, presented: string | null = token) =>
-      openBrain({ env, helpers: oauthHelpers(), props, token: presented, clock: systemClock, random: testRandom });
+      openBrain({
+        env,
+        stores: serverStoresOf({ env }),
+        helpers: oauthHelpers(),
+        props,
+        token: presented,
+        clock: systemClock,
+        random: testRandom,
+      });
     expect(await open({ role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: 'not-a-uuid', role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: crypto.randomUUID(), role, clientId: 'client' })).toBeNull();

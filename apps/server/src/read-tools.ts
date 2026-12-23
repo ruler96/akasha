@@ -29,7 +29,7 @@ import { recordRead } from './audit';
 import { MAX_RESULTS_LIMIT, NAME_MAX_LENGTH, SOURCE_NOT_FOUND_MESSAGE, TERM_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { enrichmentHintsOf } from './enrichment-hints';
-import { resolveEntity } from './entities';
+import { ENTITY_NOT_FOUND_MESSAGE, resolveEntity } from './entities';
 import { searchRetryAfterSeconds } from './search-rate-limit';
 import { relationshipView } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
@@ -43,6 +43,7 @@ const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAU
 type ReadToolsContext = Pick<
   RoleContext,
   | 'auditLog'
+  | 'boxRepository'
   | 'clientId'
   | 'clock'
   | 'database'
@@ -225,8 +226,9 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
           tool: Tool.Person,
           count: 0,
         });
-        return resultWithSource({ tool: Tool.Person, content: { entity: null, currentFacts: [], openCommitments: [], relationships: [] } });
+        return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       }
+      const boxSlugs = (await context.boxRepository.visibleBoxes({ scope })).filter((box) => box.id === found.boxId).map((box) => box.slug);
       const currentFacts = await roleReadModel.currentFacts({ scope, entityId: found.entityId, limit });
       const openCommitments = await roleReadModel.openCommitments({
         scope,
@@ -255,7 +257,10 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         tool: Tool.Person,
         count: currentFacts.length + openCommitments.length + relationships.length,
       });
-      return resultWithSource({ tool: Tool.Person, content: { entity: found, currentFacts, openCommitments, relationships } });
+      return resultWithSource({
+        tool: Tool.Person,
+        content: { entity: { ...found, boxSlugs }, currentFacts, openCommitments, relationships },
+      });
     },
   );
 

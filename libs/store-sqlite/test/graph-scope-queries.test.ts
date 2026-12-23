@@ -30,7 +30,7 @@ beforeEach(async () => {
     source: LEGAL_SOURCE,
   });
   await seedFact({ database, entityId: henriqueId, predicate: 'dose', object: '10 mg', validFrom: '2026-02-03', source: HEALTH_SOURCE });
-  await database.run({ sql: "UPDATE facts SET valid_to = '2026-05-12' WHERE object_text = '10 mg'", params: [] });
+  await database.run({ sql: "UPDATE facts_unified SET valid_to = '2026-05-12' WHERE object_text = '10 mg'", params: [] });
   await seedFact({ database, entityId: henriqueId, predicate: 'dose', object: '15 mg', validFrom: '2026-05-12', source: HEALTH_SOURCE });
   await seedFact({
     database,
