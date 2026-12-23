@@ -13,7 +13,6 @@ import {
   MediaRenderer,
   MediaType,
   Sensitivity,
-  memorySpendLedger,
   systemClock,
   Tool,
   type ExtractedText,
@@ -68,6 +67,7 @@ import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/pause-adapter';
 import { testRandom } from './system-random';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
