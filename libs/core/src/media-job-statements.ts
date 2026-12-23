@@ -1,7 +1,6 @@
 import { MEDIA_RETRY_FAILED_MAX_JOBS } from './constants';
 import type { Domain, Sensitivity } from './contract';
 import { MediaJobStatus, mediaJobStatusOf } from './media-extraction';
-import { MediaPreparationStatus } from './media-preparation';
 import type { SqlStatement } from './sql-database';
 
 export type LinkableMedia = { sha256: string; mime: string; size: number };
@@ -150,14 +149,6 @@ export function retryableFailedMediaJobCountStatement(): SqlStatement {
   return {
     sql: `SELECT COUNT(*) AS count FROM (${FAILED_JOB_KEYS_CAPPED})`,
     params: [MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
-  };
-}
-
-export function retryFailedMediaPreparationsStatement({ at }: { at: string }): SqlStatement {
-  return {
-    sql: `UPDATE media_preparations SET status = ?, attempts = 0, uploaded_bytes = 0, next_attempt_at = ?, last_error = NULL, updated_at = ?
-      WHERE status = ? AND original_sha256 IN (SELECT sha256 FROM (${FAILED_JOB_KEYS_CAPPED}))`,
-    params: [MediaPreparationStatus.Pending, at, at, MediaPreparationStatus.Failed, MediaJobStatus.Failed, MEDIA_RETRY_FAILED_MAX_JOBS],
   };
 }
 
