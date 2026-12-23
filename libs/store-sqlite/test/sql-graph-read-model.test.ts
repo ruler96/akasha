@@ -4,7 +4,7 @@ import { runGraphReadModelContract, type GraphStore } from '../../core/test/cont
 import { NOW, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlGraphReadModel } from '../src';
-import { linkIdentityStatement } from '../src/graph-statements';
+import { linkIdentityStatements } from '../src/entity-merge-statements';
 import { createBoxStatement } from '../src/boxes';
 
 const CONTRACT_SOURCE_ID = 'contract-source';
@@ -81,7 +81,7 @@ async function createSqlStore(): Promise<GraphStore> {
       });
     },
     seedIdentityLink: async ({ entityAId, entityBId }) => {
-      await database.transaction([linkIdentityStatement({ entityAId, entityBId, at: NOW })]);
+      await database.transaction(linkIdentityStatements({ entityAId, entityBId, at: NOW }));
     },
     graphReadModel: sqlGraphReadModel({ database }),
   };

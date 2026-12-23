@@ -46,3 +46,17 @@ CREATE VIEW edge_origin_kinds AS
   );
 
 ${LEGACY_EDGE_ORIGINS_SQL}`;
+
+export const EDGE_ORIGIN_KINDS_UNIFIED_SQL = `DROP VIEW edge_origin_kinds;
+
+CREATE VIEW edge_origin_kinds AS
+  SELECT o.id AS origin_id, o.edge_id AS edge_id,
+    COALESCE(j.kind, '${ChunkKind.Unjudged}') AS kind,
+    COALESCE(j.injection_signal, ${DATABASE_FALSE}) AS injection_signal
+  FROM edge_origins_unified o
+  LEFT JOIN edge_chunk_judgments j ON j.id = (
+    SELECT w.id FROM edge_chunk_judgments w
+    WHERE w.source_id = o.source_id AND w.window_index = o.window_index AND w.window_sha256 = o.window_sha256
+    ORDER BY w.stage = '${ChunkJudgmentStage.Full}' DESC
+    LIMIT 1
+  );`;

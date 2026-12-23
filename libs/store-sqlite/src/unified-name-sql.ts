@@ -7,7 +7,6 @@ const NAME_REFERENCES: [string, string][] = [
   ['edges_unified', 'to_entity_id'],
   ['commitments_unified', 'owner_entity_id'],
   ['evidence_unified', 'entity_id'],
-  ['entity_aliases_unified', 'entity_id'],
 ];
 
 export function nameReferencedSql({ entityColumn, boxColumn }: { entityColumn: string; boxColumn: string }): string {

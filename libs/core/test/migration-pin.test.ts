@@ -29,8 +29,9 @@ const MIGRATION_SHA256 = [
   '40ffb0bc27879aea1ab5d49db2570e80de78bc12f630874866d4eeef2196ee73',
   '9939729ee15bfeeb8f55b0cf62987d123bbad06b4254357c240ac5debfcc68bd',
   'e3814d627a3db42ed11ec64f54aa8bb1177d599b92e4c8f8f8c8fa16d20cad19',
+  '5a5769c4ed92c310894720d79aa3b1ea43eacb98969a0bf1d835867eb1cd5e09',
 ];
-const MIGRATION_COUNT = 26;
+const MIGRATION_COUNT = 27;
 describe('migration pin', () => {
   it('keeps the same number of entries in the same order with the same text', () => {
     expect(SCHEMA_MIGRATIONS).toHaveLength(MIGRATION_COUNT);

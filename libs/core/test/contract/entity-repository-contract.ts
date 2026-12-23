@@ -127,7 +127,7 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
     const intoEntityId = visibleBefore.find(({ name }) => name === 'Paulo Souza')?.entityId;
     if (fromEntityId === undefined || intoEntityId === undefined) throw new Error('Entities not created');
 
-    await unitOfWork.commit({ operations: [repository.mergeEntitiesOperation({ fromEntityId, intoEntityId })] });
+    await unitOfWork.commit({ operations: [repository.mergeEntitiesOperation({ fromEntityId, intoEntityId, at: NOW })] });
 
     const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulinho' }) });
     expect(byAlias.map(({ entityId }) => entityId)).toEqual([intoEntityId]);

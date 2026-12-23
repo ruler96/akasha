@@ -12,7 +12,8 @@ import {
   boxScopeOf,
 } from '@akasha/core';
 import { forgetSourceStatements, insertEdgeStatement } from '../src/graph-statements';
-import { linkIdentityStatement, mergeEntitiesStatements, reviewEdgeStatement } from '../src/graph-statements';
+import { linkIdentityStatements, ownerMergeStatements } from '../src/entity-merge-statements';
+import { reviewEdgeStatement } from '../src/graph-statements';
 
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
@@ -261,7 +262,7 @@ describe('reading relationships', () => {
 
 describe('identity across boxes', () => {
   it('links two entities with the lower id first and returns it only when the reader sees both boxes', async () => {
-    await database.transaction([linkIdentityStatement({ entityAId: lais, entityBId: marta, at: NOW })]);
+    await database.transaction(linkIdentityStatements({ entityAId: lais, entityBId: marta, at: NOW }));
     expect(await database.all<Row>({ sql: 'SELECT entity_a_id AS a, entity_b_id AS b FROM identity_links', params: [] })).toEqual([
       { a: marta, b: lais },
     ]);
@@ -278,14 +279,14 @@ describe('identity across boxes', () => {
   });
 
   it('linking twice stays one link', async () => {
-    await database.transaction([linkIdentityStatement({ entityAId: marta, entityBId: lais, at: NOW })]);
-    await database.transaction([linkIdentityStatement({ entityAId: lais, entityBId: marta, at: NOW })]);
+    await database.transaction(linkIdentityStatements({ entityAId: marta, entityBId: lais, at: NOW }));
+    await database.transaction(linkIdentityStatements({ entityAId: lais, entityBId: marta, at: NOW }));
     expect(await database.all<Row>({ sql: 'SELECT * FROM identity_links', params: [] })).toHaveLength(1);
   });
 
   it('merging two entities of one box keeps the identity link of the removed one', async () => {
-    await database.transaction([linkIdentityStatement({ entityAId: paulo, entityBId: lais, at: NOW })]);
-    await database.transaction(mergeEntitiesStatements({ fromEntityId: paulo, intoEntityId: marta }));
+    await database.transaction(linkIdentityStatements({ entityAId: paulo, entityBId: lais, at: NOW }));
+    await database.transaction(ownerMergeStatements({ fromEntityId: paulo, intoEntityId: marta, at: NOW }));
     expect(await database.all<Row>({ sql: 'SELECT entity_a_id AS a, entity_b_id AS b FROM identity_links', params: [] })).toEqual([
       { a: marta, b: lais },
     ]);

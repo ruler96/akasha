@@ -36,35 +36,6 @@ export function reviewFactStatement({ factId, status }: { factId: number; status
   return { sql: 'UPDATE facts_unified SET status = ? WHERE id = ?', params: [status, factId] };
 }
 
-export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEntityId: number; intoEntityId: number }): SqlStatement[] {
-  const move: SqlParameter[] = [intoEntityId, fromEntityId];
-  return [
-    { sql: 'UPDATE OR IGNORE entity_aliases SET entity_id = ? WHERE entity_id = ?', params: move },
-    { sql: 'DELETE FROM entity_aliases WHERE entity_id = ?', params: [fromEntityId] },
-    { sql: 'UPDATE facts SET subject_entity_id = ? WHERE subject_entity_id = ?', params: move },
-    { sql: 'UPDATE facts SET object_entity_id = ? WHERE object_entity_id = ?', params: move },
-    { sql: 'UPDATE commitments SET owner_entity_id = ? WHERE owner_entity_id = ?', params: move },
-    { sql: 'UPDATE evidence SET entity_id = ? WHERE entity_id = ?', params: move },
-    { sql: 'UPDATE OR IGNORE edges SET from_entity_id = ? WHERE from_entity_id = ?', params: move },
-    { sql: 'UPDATE OR IGNORE edges SET to_entity_id = ? WHERE to_entity_id = ?', params: move },
-    {
-      sql: 'DELETE FROM edge_origins WHERE edge_id IN (SELECT id FROM edges WHERE from_entity_id = ? OR to_entity_id = ? OR (from_entity_id = ? AND to_entity_id = ?))',
-      params: [fromEntityId, fromEntityId, intoEntityId, intoEntityId],
-    },
-    { sql: 'DELETE FROM edges WHERE from_entity_id = ? OR to_entity_id = ?', params: [fromEntityId, fromEntityId] },
-    { sql: 'DELETE FROM edges WHERE from_entity_id = ? AND to_entity_id = ?', params: [intoEntityId, intoEntityId] },
-    {
-      sql: `INSERT OR IGNORE INTO identity_links (entity_a_id, entity_b_id, confirmed_at)
-        SELECT MIN(?, CASE WHEN entity_a_id = ? THEN entity_b_id ELSE entity_a_id END),
-          MAX(?, CASE WHEN entity_a_id = ? THEN entity_b_id ELSE entity_a_id END), confirmed_at
-        FROM identity_links WHERE (entity_a_id = ? OR entity_b_id = ?) AND entity_a_id <> ? AND entity_b_id <> ?`,
-      params: [intoEntityId, fromEntityId, intoEntityId, fromEntityId, fromEntityId, fromEntityId, intoEntityId, intoEntityId],
-    },
-    { sql: 'DELETE FROM identity_links WHERE entity_a_id = ? OR entity_b_id = ?', params: [fromEntityId, fromEntityId] },
-    { sql: 'DELETE FROM entities WHERE id = ?', params: [fromEntityId] },
-  ];
-}
-
 export function reviewEdgeStatement({ edgeId, status }: { edgeId: number; status: FactStatus }): SqlStatement {
   return { sql: 'UPDATE edges_unified SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
 }
@@ -73,13 +44,6 @@ export function acceptAutomaticallyStatement({ limit }: { limit: number }): SqlS
   return {
     sql: `UPDATE edges_unified SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges_unified WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
     params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, limit],
-  };
-}
-
-export function linkIdentityStatement({ entityAId, entityBId, at }: { entityAId: number; entityBId: number; at: string }): SqlStatement {
-  return {
-    sql: 'INSERT OR IGNORE INTO identity_links (entity_a_id, entity_b_id, confirmed_at) VALUES (MIN(?, ?), MAX(?, ?), ?)',
-    params: [entityAId, entityBId, entityAId, entityBId, at],
   };
 }
 
@@ -315,6 +279,15 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
   return { sql: 'DELETE FROM source_chunks WHERE source_id = ?', params: [sourceId] };
 }
 
+function referencingRowsSql(): string {
+  return `SELECT source_id, subject_entity_id AS entity_id, box_id FROM facts_unified
+    UNION ALL SELECT source_id, object_entity_id, box_id FROM facts_unified
+    UNION ALL SELECT source_id, owner_entity_id, box_id FROM commitments_unified
+    UNION ALL SELECT source_id, entity_id, box_id FROM evidence_unified
+    UNION ALL SELECT source_id, from_entity_id, box_id FROM edges_unified
+    UNION ALL SELECT source_id, to_entity_id, box_id FROM edges_unified`;
+}
+
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
@@ -356,6 +329,20 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
           AND ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
           AND EXISTS (SELECT 1 FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ?)`,
       params: [sourceId, sourceId, sourceId, sourceId, sourceId],
+    },
+    {
+      sql: `UPDATE entity_names
+        SET origin_source_id = (
+          SELECT referencing.source_id FROM (${referencingRowsSql()}) referencing
+          WHERE referencing.entity_id = entity_names.entity_id AND referencing.box_id = entity_names.box_id
+          LIMIT 1
+        )
+        WHERE entity_names.origin_source_id = ?
+          AND EXISTS (
+            SELECT 1 FROM (${referencingRowsSql()}) referencing
+            WHERE referencing.entity_id = entity_names.entity_id AND referencing.box_id = entity_names.box_id
+          )`,
+      params: [sourceId],
     },
     { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
     {

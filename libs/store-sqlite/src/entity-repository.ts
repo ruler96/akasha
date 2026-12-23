@@ -1,5 +1,6 @@
 import { boxScopeOf, type EntityCandidate, type EntityRepository, type EntityScopeRecord, type SqlDatabase } from '@akasha/core';
-import { createEntityStatements, mergeEntitiesStatements } from './graph-statements';
+import { createEntityStatements } from './graph-statements';
+import { ownerMergeStatements } from './entity-merge-statements';
 import { entitiesInScopeStatement, entityByAliasStatement } from './role-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
@@ -15,6 +16,6 @@ export function sqlEntityRepository({ database }: { database: SqlDatabase }): En
     visibleEntities: ({ grant }) => database.all<EntityCandidate>(entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: grant }) })),
     createEntityOperation: ({ request, domain, sensitivity, boxId, originSourceId, at, aliasMatches }) =>
       sqlWriteOperation({ statements: createEntityStatements({ request, domain, sensitivity, boxId, originSourceId, at, aliasMatches }) }),
-    mergeEntitiesOperation: (request) => sqlWriteOperation({ statements: mergeEntitiesStatements(request) }),
+    mergeEntitiesOperation: (request) => sqlWriteOperation({ statements: ownerMergeStatements(request) }),
   };
 }

@@ -17,7 +17,7 @@ export type CreateEntityRequest = {
   aliasMatches: EntityAliasMatch[];
 };
 
-export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number };
+export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number; at: string };
 
 export type EntityRepository = {
   entityScope({ entityId }: { entityId: number }): Promise<EntityScopeRecord | null>;
