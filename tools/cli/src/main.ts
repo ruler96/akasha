@@ -86,7 +86,20 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
       const statePath = statePathOf({ kind, path });
       const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun, maxVerifyUsd });
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
-      return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress, clock });
+      return dryRun
+        ? plan.report
+        : runPlannedImport({
+            preparation,
+            plan,
+            statePath,
+            boxes,
+            floorPolicy,
+            prepareLocally,
+            progress,
+            clock,
+            environment: processEnvironment(),
+            platform: process.platform,
+          });
     },
   });
   process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
@@ -141,7 +154,8 @@ async function main(): Promise<void> {
   if (command === Command.Verify) return verifyCommand({ argv });
   if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
-  if (command === Command.Watch) return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd, clock });
+  if (command === Command.Watch)
+    return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd, clock, environment: processEnvironment(), platform: process.platform });
   if (command === Command.Login) return loginCommand({ argv, clock });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand({ argv, clock });
