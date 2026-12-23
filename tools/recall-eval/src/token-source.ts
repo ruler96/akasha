@@ -21,12 +21,12 @@ export function fileTokenSource({
   path,
   origin,
   fetcher,
-  clock = Date.now,
+  clock,
 }: {
   path: string;
   origin: string;
   fetcher: Fetcher;
-  clock?: () => number;
+  clock: () => number;
 }): TokenSource {
   let accessToken: string | null = null;
   let expiresAt = 0;

@@ -1,27 +1,49 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   Tool,
   VerificationLanguage,
   type SqlDatabase,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
   sqlAuditLog,
+  sqlExportRepository,
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
+  sqlNotImportedRepository,
+  sqlRestoreRepository,
+  sqlMediaJobRepository,
+  sqlIntakeRepository,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlSourceMoveRepository,
+  sqlVerificationRepository,
+  sqlBoxRepository,
+  sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlHarnessReadModel,
-  sqlIntakeDuplicates,
-  sqlRoleReadModel,
   sqlUnitOfWork,
+  sqlGraphReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -41,26 +63,54 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       dimension: 1,
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
+    boxRepository: sqlBoxRepository({ database }),
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
+    notImportedRepository: sqlNotImportedRepository({ database }),
+    importRepository: sqlImportRepository({ database }),
+    verificationRepository: sqlVerificationRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
+    intakeRepository: sqlIntakeRepository({ database }),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
-    random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
+    random: { uuid: () => crypto.randomUUID(), fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }
 
 export async function rememberIn({ database, slug, text }: { database: SqlDatabase; slug: string; text: string }) {
   const context = roleContextOf({ database });
-  const choice = await chooseBox({ context, slug });
+  const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
   if (choice.box === null) throw new Error(choice.message);
   return ingestSource({
     context,

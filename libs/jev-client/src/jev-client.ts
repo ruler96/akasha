@@ -2,12 +2,14 @@ import {
   AUTHORIZATION_HEADER,
   BEARER_PREFIX,
   BoundedBodyStatus,
+  type Clock,
   CONTENT_TYPE_HEADER,
   NO_CONTENT_TYPE_LABEL,
   RETRY_AFTER_HEADER,
   type PaidCallBudget,
   type VerificationDecision,
   readBoundedText,
+  retryAfterMillisecondsOf,
   sanitizeTextOf,
   sliceTextOf,
   VERIFIER_CHARACTER_LIMIT,
@@ -25,19 +27,12 @@ import {
   VERIFIER_REFUSED_RETRY_MESSAGE,
 } from './constants';
 import { JEV_CALL_ESTIMATED_COST_USD } from './constants';
-import {
-  JevResponseOversizedError,
-  parseJevResponse,
-  retryAfterMillisecondsOf,
-  typeSafeStatusErrorOf,
-  type JevResponse,
-  TypeSafeStatusError,
-} from './typesafe';
+import { JevResponseOversizedError, parseJevResponse, typeSafeStatusErrorOf, type JevResponse, TypeSafeStatusError } from './typesafe';
 
-export type JevTransport = { url: string; fetcher: typeof fetch };
+export type JevTransport = { url: string; fetcher: typeof fetch; clock: Clock };
 
-export function typeSafeTransportOf({ fetcher = fetch, url }: { fetcher?: typeof fetch; url: string }): JevTransport {
-  return { url, fetcher };
+export function typeSafeTransportOf({ clock, fetcher, url }: { clock: Clock; fetcher: typeof fetch; url: string }): JevTransport {
+  return { clock, url, fetcher };
 }
 
 function contentTypeOf({ response }: { response: Response }): string {
@@ -71,7 +66,7 @@ export async function runJev({
 
 async function requestJev({ body, key, transport }: { body: JevBody; key: string; transport: JevTransport }): Promise<JevResponse> {
   const startedAt = performance.now();
-  const { url, fetcher } = transport;
+  const { url, fetcher, clock } = transport;
   const response = await fetcher(url, {
     method: 'POST',
     headers: { [AUTHORIZATION_HEADER]: `${BEARER_PREFIX} ${key}`, [CONTENT_TYPE_HEADER]: 'application/json' },
@@ -86,7 +81,10 @@ async function requestJev({ body, key, transport }: { body: JevBody; key: string
       status: response.status,
       json: text,
       contentType: contentTypeOf({ response }),
-      retryAfterMilliseconds: retryAfterMillisecondsOf({ header: response.headers.get(RETRY_AFTER_HEADER) }),
+      retryAfterMilliseconds: retryAfterMillisecondsOf({
+        header: response.headers.get(RETRY_AFTER_HEADER),
+        nowMilliseconds: clock.now(),
+      }),
     });
   }
   if (bounded.status === BoundedBodyStatus.Oversized) throw new JevResponseOversizedError();

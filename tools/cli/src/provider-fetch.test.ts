@@ -1,4 +1,4 @@
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeRetryAdapters } from './node-adapters';
 import {
   NOT_JSON_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,
@@ -6,7 +6,6 @@ import {
   TIMEOUT_ERROR_NAME,
   HTTP_TOO_MANY_REQUESTS,
   PROVIDER_FAILURE_LIMIT,
-  RETRY_AFTER_HEADER,
   PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_UNAVAILABLE_MESSAGE,
   jsonOf,
@@ -14,6 +13,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
+import { RETRY_AFTER_HEADER } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { HTTP_OK } from './auth-constants';
 
@@ -79,7 +79,7 @@ describe('providerFetcherOf', () => {
       return new Response('ok', { status: HTTP_OK });
     };
     const fetcher = providerFetcherOf({
-      ...NODE_RETRY_ADAPTERS,
+      ...nodeRetryAdapters(),
       fetcher: inner,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);
@@ -92,7 +92,7 @@ describe('providerFetcherOf', () => {
 
   it('names an unreachable server after the retry wrapper', async () => {
     const fetcher = providerFetcherOf({
-      ...NODE_RETRY_ADAPTERS,
+      ...nodeRetryAdapters(),
       fetcher: rejecting({ error: new TypeError('fetch failed') }),
       pause: NO_PAUSE,
     });
@@ -109,7 +109,7 @@ describe('providerFetcherOf circuit', () => {
       if (outcome === 'ok') return new Response('ok', { status: HTTP_OK });
       throw new TypeError('fetch failed');
     };
-    return { fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
+    return { fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: inner, pause: NO_PAUSE }), calls: () => calls };
   }
 
   it('stops sending after several failures in a row and names the stop', async () => {

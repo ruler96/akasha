@@ -1,5 +1,5 @@
-import { DATABASE_TRUE, Tool, visibleBoxesStatement, type BoxRecord } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import { DATABASE_TRUE, Tool, type BoxRecord } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -18,8 +18,8 @@ export function boxView({ box }: { box: BoxRecord }) {
   };
 }
 
-export function registerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+export function registerBoxTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { boxRepository, scope } = context;
 
   server.registerTool(
     Tool.ListBoxes,
@@ -30,8 +30,15 @@ export function registerBoxTools({ server, context }: { server: McpServer; conte
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
-      await recordRead({ context, tool: Tool.ListBoxes, count: boxes.length });
+      const boxes = await boxRepository.visibleBoxes({ scope });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ListBoxes,
+        count: boxes.length,
+      });
       return resultWithSource({ tool: Tool.ListBoxes, content: boxes.map((box) => boxView({ box })) });
     },
   );

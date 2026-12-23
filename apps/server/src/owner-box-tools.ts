@@ -1,17 +1,5 @@
-import {
-  archiveBoxStatement,
-  boxSlugSchema,
-  auditStatement,
-  AuditedTable,
-  BOX_EXISTS_MESSAGE,
-  createBoxStatement,
-  Domain,
-  renameBoxStatement,
-  Sensitivity,
-  setBoxRestrictionStatement,
-  Tool,
-} from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import { boxSlugSchema, auditStatement, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { BOX_DESCRIPTION_MAX_LENGTH, BOX_NAME_MAX_LENGTH } from './constants';
@@ -19,7 +7,7 @@ import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { boxView } from './box-tools';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const BOX_CREATED_DETAIL = 'box created';
 const BOX_RENAMED_DETAIL = 'box renamed';
@@ -29,8 +17,8 @@ const BOX_ARCHIVED_DETAIL = 'box archived';
 
 const boxNameSchema = z.string().min(1).max(BOX_NAME_MAX_LENGTH);
 
-export function registerOwnerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+export function registerOwnerBoxTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, boxRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -49,20 +37,19 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, name, description, domain, sensitivity, restricted }) => {
-      if ((await findVisibleBox({ context, slug })) !== null) return errorResult({ message: BOX_EXISTS_MESSAGE });
-      const at = nowInstant();
-      await database.run(
-        createBoxStatement({
-          slug,
-          name,
-          description: description === undefined ? null : description,
-          domain,
-          sensitivity,
-          restricted,
-          at,
-        }),
-      );
-      const box = await findVisibleBox({ context, slug });
+      if ((await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug })) !== null)
+        return errorResult({ message: BOX_EXISTS_MESSAGE });
+      const at = instantOf({ clock: context.clock });
+      await boxRepository.createBox({
+        slug,
+        name,
+        description: description === undefined ? null : description,
+        domain,
+        sensitivity,
+        restricted,
+        at,
+      });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) throw new Error(`Box was not stored: ${slug}`);
       await database.run(
         auditStatement({
@@ -89,11 +76,12 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, name }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      await database.transaction([
-        renameBoxStatement({ boxId: box.id, name }),
-        auditStatement({
+      await boxRepository.renameBox({
+        boxId: box.id,
+        name,
+        audit: {
           role,
           action: Tool.RenameBox,
           table: AuditedTable.Boxes,
@@ -102,9 +90,9 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
           domain: box.domain,
           sensitivity: box.sensitivity,
           boxId: box.id,
-          at: nowInstant(),
-        }),
-      ]);
+          at: instantOf({ clock: context.clock }),
+        },
+      });
       return simpleResult({ content: { slug, name } });
     },
   );
@@ -118,11 +106,12 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, restricted }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      await database.transaction([
-        setBoxRestrictionStatement({ boxId: box.id, restricted }),
-        auditStatement({
+      await boxRepository.setBoxRestriction({
+        boxId: box.id,
+        restricted,
+        audit: {
           role,
           action: Tool.SetBoxRestriction,
           table: AuditedTable.Boxes,
@@ -131,9 +120,9 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
           domain: box.domain,
           sensitivity: box.sensitivity,
           boxId: box.id,
-          at: nowInstant(),
-        }),
-      ]);
+          at: instantOf({ clock: context.clock }),
+        },
+      });
       return simpleResult({ content: { slug, restricted } });
     },
   );
@@ -146,12 +135,13 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ slug }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      const at = nowInstant();
-      await database.transaction([
-        archiveBoxStatement({ boxId: box.id, at }),
-        auditStatement({
+      const at = instantOf({ clock: context.clock });
+      await boxRepository.archiveBox({
+        boxId: box.id,
+        at,
+        audit: {
           role,
           action: Tool.ArchiveBox,
           table: AuditedTable.Boxes,
@@ -161,8 +151,8 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
           sensitivity: box.sensitivity,
           boxId: box.id,
           at,
-        }),
-      ]);
+        },
+      });
       return simpleResult({ content: { slug, archived: true } });
     },
   );

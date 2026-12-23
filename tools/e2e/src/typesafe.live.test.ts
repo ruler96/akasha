@@ -1,5 +1,5 @@
 import { buildJevBody, estimateJevCostUsd, typeSafeTransportOf } from '@akasha/jev-client';
-import { VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
+import { systemClock, VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
 import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier-adapter';
@@ -7,7 +7,7 @@ import { systemPause } from '../../../apps/server/src/pause-adapter';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });
-const LIVE_TRANSPORT = typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL });
+const LIVE_TRANSPORT = typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL });
 const LIVE_TEXT = 'Pedir o orcamento da pintura da sala ao fornecedor.';
 const LIVE_TEXT_MAX_CHARACTERS = 500;
 const LIVE_SPEND_CAP_USD = 0.01;

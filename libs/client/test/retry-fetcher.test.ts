@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HTTP_TOO_MANY_REQUESTS, HTTP_OK, RETRY_AFTER_HEADER, RATE_LIMIT_MAX_RETRIES } from '../src/constants';
-import { withRateLimitRetry, type Pause } from '../src/retry-fetcher';
+import { HTTP_TOO_MANY_REQUESTS, HTTP_OK, RATE_LIMIT_MAX_RETRIES } from '../src/constants';
+import { RETRY_AFTER_HEADER, type Pause } from '@akasha/core';
+import { withRateLimitRetry } from '../src/retry-fetcher';
 import type { Fetcher } from '../src/protocol-client';
 
 const RETRY_AFTER_SECONDS = '2';
@@ -36,6 +37,28 @@ describe('rate limit retry', () => {
 
     expect(response.status).toBe(HTTP_OK);
     expect(waits).toEqual([Number(RETRY_AFTER_SECONDS) * SECOND_MILLISECONDS]);
+  });
+
+  it('hands the wait a signal it can observe, as the core pause contract requires', async () => {
+    const signals: AbortSignal[] = [];
+    const pause: Pause = async ({ signal }) => {
+      signals.push(signal);
+    };
+    const fetcher = withRateLimitRetry({
+      fetcher: responsesOf([
+        { status: HTTP_TOO_MANY_REQUESTS, headers: { [RETRY_AFTER_HEADER]: RETRY_AFTER_SECONDS } },
+        { status: HTTP_OK },
+      ]),
+      pause,
+      jitter: () => 0,
+      clock: () => 0,
+    });
+
+    await fetcher(URL_ADDRESS);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+    expect(signals[0]?.aborted).toBe(false);
   });
 
   it('gives up after the maximum number of retries and returns the rate limited response', async () => {
