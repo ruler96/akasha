@@ -595,20 +595,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/benchmark/src/openrouter-cost.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "tools",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
     "file": "tools/benchmark/src/openrouter.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
@@ -619,13 +605,6 @@
     "file": "tools/benchmark/src/rules-baseline.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/run-openrouter-benchmark.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
     "area": "benchmark",
     "adr": "0030"
   },
@@ -724,20 +703,6 @@
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "forbidden-api",
     "detail": "process.env",
-    "area": "recall-eval",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/token-source.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "tools",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/trace-proxy.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
     "area": "recall-eval",
     "adr": "0030"
   }
