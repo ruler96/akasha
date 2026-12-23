@@ -18,13 +18,16 @@ import {
   nextEdgeJobStateOf,
   nextLocalMidnightMilliseconds,
   type ChunkEdgeExtractor,
+  type ChunkJudgmentIdentity,
   type ChunkJudgmentRepository,
+  type ChunkKindJudge,
   type Clock,
   type DueEdgeJob,
   type EdgeJobRepository,
   type OwnerEdgeCeiling,
   type OwnerIgnoredChunkKinds,
   type OwnerTimeZone,
+  type UnitOfWork,
   type Pause,
   type Random,
   type SpendLedger,
@@ -49,8 +52,10 @@ export type JudgmentPolicyMemory = {
 
 type EdgeRunEnvironment = {
   language: VerificationLanguage;
-  promptVersion: string;
-  model: string;
+  judge: ChunkKindJudge;
+  judgeIdentity: ChunkJudgmentIdentity;
+  extractionIdentity: ChunkJudgmentIdentity;
+  unitOfWork: UnitOfWork;
   edgeJobs: EdgeJobRepository;
   spendLedger: SpendLedger;
   extractor: ChunkEdgeExtractor;
@@ -74,8 +79,10 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
   const {
     language,
-    promptVersion,
-    model,
+    judge,
+    judgeIdentity,
+    extractionIdentity,
+    unitOfWork,
     edgeJobs,
     spendLedger,
     extractor,
@@ -121,11 +128,12 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     sourceId: job.sourceId,
     text: source.text,
     language,
-    promptVersion,
-    model,
     judgedAt: at,
     ignoredKinds: await ownerIgnoredChunkKinds.current(),
+    judge,
+    judgeIdentity,
     extractor,
+    extractionIdentity,
     judgments,
     windowSha256Of,
   });
@@ -136,9 +144,10 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       costUsd: outcome.costUsd,
     });
   }
-  if (outcome.status === ChunkRunStatus.Judged) {
+  if (outcome.status === ChunkRunStatus.Judged)
     await writer.write({ sourceId: job.sourceId, edges: outcome.chunks.flatMap((chunk) => chunk.edges) });
-    await Promise.all(outcome.chunks.map((chunk) => judgments.save(chunk.judgment)));
+  await unitOfWork.commit({ operations: outcome.newJudgments.map((judgment) => judgments.saveOperation(judgment)) });
+  if (outcome.status === ChunkRunStatus.Judged) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
