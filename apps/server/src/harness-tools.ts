@@ -61,6 +61,7 @@ type HarnessToolsContext = Pick<
   | 'notImportedRepository'
   | 'roleReadModel'
   | 'scope'
+  | 'userLocale'
 >;
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: HarnessToolsContext }): void {
@@ -75,7 +76,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const today = todayIsoDate({ clock: context.clock });
+      const today = todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone });
       const commitmentRows = await roleReadModel.openCommitments({
         scope,
         entityId: undefined,

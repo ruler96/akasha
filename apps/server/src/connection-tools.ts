@@ -34,10 +34,7 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-type ConnectionToolsContext = Pick<
-  RoleContext,
-  'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'
->;
+type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'>;
 
 export function registerConnectionTools({ server, context }: { server: McpServer; context: ConnectionToolsContext }): void {
   const { database, scope, connection, boxRepository } = context;

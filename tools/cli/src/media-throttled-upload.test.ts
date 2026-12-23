@@ -4,7 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeImportServer, type FakeImportServer } from './fake-import-server';
 import { TOKEN } from './fake-server';
-import { describeMemoryFile, uploadMedia, type MediaLimits } from './media-client';
+import { describeMemoryFile } from './media-file';
+import { uploadMedia, type MediaLimits } from './media-client';
 import type { Session } from './session';
 
 const THROTTLED_BYTES_PER_SECOND = 200 * 1000;

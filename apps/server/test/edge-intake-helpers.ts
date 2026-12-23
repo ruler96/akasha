@@ -16,21 +16,33 @@ import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
   sqlAuditLog,
-  sqlBoxRepository,
-  sqlEmbeddingBackfill,
-  sqlGraphReadModel,
-  sqlHandoffRepository,
-  sqlHarnessReadModel,
+  sqlExportRepository,
   sqlImportRepository,
   sqlIntakeDuplicates,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
   sqlNotImportedRepository,
-  sqlRoleReadModel,
-  sqlUnitOfWork,
+  sqlRestoreRepository,
+  sqlMediaJobRepository,
+  sqlIntakeRepository,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlSourceMoveRepository,
   sqlVerificationRepository,
+  sqlBoxRepository,
+  sqlEmbeddingBackfill,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlUnitOfWork,
+  sqlGraphReadModel,
   sqlLexicalIndex,
+  sqlRoleReadModel,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -52,10 +64,21 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     },
     boxRepository: sqlBoxRepository({ database }),
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
-    handoffRepository: sqlHandoffRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
+    intakeRepository: sqlIntakeRepository({ database }),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
@@ -73,6 +96,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     spendLedger: memorySpendLedger(),
     random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
   };
 }
 

@@ -6,7 +6,6 @@ import {
   importBatchBytes,
   ImportOutcome,
   type LinkableMedia,
-  registeredMediaRowsStatement,
   refusedMediaOf,
   type RefusedMedia,
   Tool,
@@ -67,7 +66,29 @@ function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-export function registerOwnerImportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerImportToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'importRepository'
+  | 'intakeRepository'
+  | 'jevLanguage'
+  | 'jevVerifier'
+  | 'mediaJobRepository'
+  | 'random'
+  | 'scheduleMediaExtraction'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'unitOfWork'
+  | 'verificationRepository'
+>;
+
+export function registerOwnerImportTools({ server, context }: { server: McpServer; context: OwnerImportToolsContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
@@ -77,8 +98,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });
     const isUnchanged = existing !== null && existing.contentHash === contentHashOf({ text: item.text });
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
-    const registered =
-      item.media.length === 0 ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: item.media }));
+    const registered = item.media.length === 0 ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: item.media });
     const registeredHashes = registered.map((row) => row.sha256);
     const missingMedia = item.media.filter((sha256) => !registeredHashes.includes(sha256));
     if (missingMedia.length > 0) return failed({ reason: `Media not uploaded: ${missingMedia.join(', ')}` });

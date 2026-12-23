@@ -1,6 +1,5 @@
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
-import { processEnvironment } from './node-adapters';
 import { type BoxDefinition } from './import-boxes';
 import { FloorPolicy } from './import-floor';
 import { preparerOf, type ImportPlan, runImport } from './import-command';
@@ -19,6 +18,8 @@ export async function runPlannedImport({
   prepareLocally,
   progress,
   clock,
+  environment,
+  platform,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -28,9 +29,11 @@ export async function runPlannedImport({
   prepareLocally: boolean;
   progress: ProgressReporter;
   clock: () => number;
+  environment: NodeJS.ProcessEnv;
+  platform: string;
 }): Promise<ImportReport> {
   const { session, fetcher } = await openProcessSession({ clock });
-  const localPreparer = await localPreparerOf({ run: runCommand, platform: process.platform });
+  const localPreparer = await localPreparerOf({ run: runCommand, platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
     session,
@@ -42,6 +45,6 @@ export async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
-    lock: processLockOf({ environment: processEnvironment(), clock }),
+    lock: processLockOf({ environment, clock }),
   });
 }

@@ -7,10 +7,10 @@ import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPOR
 import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
 
-export type OwnerExportToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'database' | 'scope'>;
+type OwnerExportToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'exportRepository' | 'scope'>;
 
 export function registerOwnerExportTools({ server, context }: { server: McpServer; context: OwnerExportToolsContext }): void {
-  const { database, scope } = context;
+  const { exportRepository, scope } = context;
 
   server.registerTool(
     Tool.ExportRecords,
@@ -25,7 +25,7 @@ export function registerOwnerExportTools({ server, context }: { server: McpServe
     },
     async ({ cursor, limit }) => {
       const page = await exportPage({
-        database,
+        repository: exportRepository,
         scope,
         cursor: cursor === undefined ? null : cursor,
         limit,

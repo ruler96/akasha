@@ -23,7 +23,9 @@ function returnedRowsOf({ report }: { report: IntakeDuplicateReport }): number {
   );
 }
 
-export function registerOwnerIntakeTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerIntakeToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'intakeDuplicates' | 'scope'>;
+
+export function registerOwnerIntakeTools({ server, context }: { server: McpServer; context: OwnerIntakeToolsContext }): void {
   server.registerTool(
     Tool.IntakeDuplicates,
     {

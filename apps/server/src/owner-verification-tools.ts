@@ -63,7 +63,7 @@ export async function verificationRetryAfterSeconds({
   return Math.max(1, Math.ceil((releaseInstant - clock.now()) / MILLISECONDS_PER_SECOND));
 }
 
-export type OwnerVerificationToolsContext = Pick<
+type OwnerVerificationToolsContext = Pick<
   RoleContext,
   'boxRepository' | 'clock' | 'database' | 'jevLanguage' | 'jevVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
 >;
