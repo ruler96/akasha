@@ -3,9 +3,9 @@ import {
   type Clock,
   type Random,
   registerMediaStatement,
-  visibleBoxesStatement,
   invalidateChunkCache,
   createSourceVectorCache,
+  type BoxRepository,
   backfillSourceVectorsUnlessCapped,
   nextSourceRetryAt,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
@@ -81,7 +81,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const boxes = await this.database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
     return boxes.map((box) => box.slug);
   }
 
@@ -231,6 +231,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: this.database,
+            boxRepository: this.dependencies.boxRepository,
             jevVerifier: this.dependencies.jevVerifier,
             jevLanguage: this.dependencies.jevLanguage,
             connection,

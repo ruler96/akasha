@@ -6,9 +6,11 @@ import {
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
+  type BoxRepository,
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlGraphReadModel,
@@ -93,6 +95,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     roleReadModel: sqlRoleReadModel({ database }),
+    boxRepository: sqlBoxRepository({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     lexicalIndex: sqlLexicalIndex({ database }),
     vectorIndex: sqlVectorIndex({ database }),

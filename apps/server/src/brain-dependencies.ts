@@ -1,5 +1,6 @@
 import type {
   AuditLog,
+  BoxRepository,
   Clock,
   EdgeExtractor,
   EmbeddingBackfill,
@@ -31,6 +32,7 @@ export type BrainDependencies = {
   pause: Pause;
   jevVerifier: Verifier;
   jevLanguage: VerificationLanguage;
+  boxRepository: BoxRepository;
   sourceEmbedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
