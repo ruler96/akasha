@@ -22,6 +22,7 @@ import {
   portShadowViolationsOf,
   processorImportViolationsOf,
   localeViolationsOf,
+  contractSuiteViolationsOf,
   rootContentViolationsOf,
   promptFileViolationsOf,
   Rule,
@@ -29,6 +30,7 @@ import {
   sourceFilesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
+  testSupportViolationsOf,
   type Violation,
   vendorNameViolationsOf,
 } from '../src/rules';
@@ -38,6 +40,7 @@ const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.jso
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
 const MAIN_BRANCH = 'main';
+const MERGE_HEAD_REF = 'MERGE_HEAD';
 const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
 
@@ -510,6 +513,48 @@ describe('processor import rule', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
   });
+
+  it('lets an adapter be imported by its own unit test of the same basename', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text })).toEqual([]);
+  });
+
+  it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
+    const text = "import { openrouterEdgeExtractor } from '../src/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({ file: 'libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts', text }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter imported by a live test of another adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text }).length).toBe(1);
+  });
+
+  it('lets an adapter be imported by any contract test', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.contract.test.ts', text })).toEqual([]);
+  });
+
+  it('flags an adapter imported by a test of another name', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/verifier.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported by its own unit test under a different adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a source file, even one named after it', () => {
+    const text = "import { pauseOf } from './pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a file named like a contract test without the contract suffix', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text }).length).toBe(1);
+  });
 });
 
 describe('composition root content', () => {
@@ -893,12 +938,22 @@ function refExists({ ref }: { ref: string }): boolean {
   }
 }
 
+function mergeHeadOf(): string | null {
+  if (!refExists({ ref: MERGE_HEAD_REF })) return null;
+  return gitOf({ args: ['rev-parse', MERGE_HEAD_REF] }).trim();
+}
+
+function mergeBaseArgsOf({ mergeHead, baseRef }: { mergeHead: string | null; baseRef: string }): string[] {
+  if (mergeHead === null) return ['merge-base', 'HEAD', baseRef];
+  return ['merge-base', mergeHead, baseRef];
+}
+
 function baseCommitOf(): string {
   const baseBranch = baseBranchOf();
   const baseRef = `origin/${baseBranch}`;
   if (!refExists({ ref: baseRef })) gitOf({ args: ['fetch', '--no-tags', 'origin', baseBranch] });
   if (!refExists({ ref: baseRef })) throw new Error(`The base ${baseRef} is missing; fetch it with: git fetch origin ${baseBranch}`);
-  return gitOf({ args: ['merge-base', 'HEAD', baseRef] }).trim();
+  return gitOf({ args: mergeBaseArgsOf({ mergeHead: mergeHeadOf(), baseRef }) }).trim();
 }
 
 function adrNumberOf(fileName: string): string {
@@ -1162,5 +1217,78 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
       text: 'const environment = process.env;\nexport const text = `${environment}`;',
     });
     expect(violations.length).toBe(1);
+  });
+});
+
+describe('merge base of the allow-list ratchet', () => {
+  it('compares with the branch point when no merge is in progress', () => {
+    expect(mergeBaseArgsOf({ mergeHead: null, baseRef: 'origin/main' })).toEqual(['merge-base', 'HEAD', 'origin/main']);
+  });
+
+  it('compares with the merge head while a merge is in progress, so the approved main entries are not new', () => {
+    expect(mergeBaseArgsOf({ mergeHead: 'abc123', baseRef: 'origin/main' })).toEqual(['merge-base', 'abc123', 'origin/main']);
+  });
+});
+
+describe('contract suite rule', () => {
+  const PORT_TYPES = ['SpendLedger'];
+
+  function sourcesOf(fixtures: Record<string, string>): { file: string; text: string }[] {
+    return Object.entries(fixtures).map(([file, text]) => ({ file, text }));
+  }
+
+  it('flags a new fake with no contract suite that imports it', () => {
+    const sources = sourcesOf({ 'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('passes a fake whose contract suite imports it', () => {
+    const sources = sourcesOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.contract.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('does not count an ordinary test that imports the fake as its contract suite', () => {
+    const sources = sourcesOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toHaveLength(1);
+  });
+
+  it('flags a fake or memory factory whose return type is an exported port with no contract suite', () => {
+    const sources = sourcesOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger({ name }: { name: string }): SpendLedger {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'libs/planted/src/ledger.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('ignores a factory whose return type is not an exported port', () => {
+    const sources = sourcesOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger(): Plain {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('skips a fake that is on the explicit exclusion list', () => {
+    const sources = sourcesOf({ 'tools/cli/src/fake-server.ts': 'export function createFakeServer() {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+});
+
+describe('test support rule', () => {
+  it('flags a production file importing the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.TestSupport, detail: '@akasha/core/test-support' },
+    ]);
+  });
+
+  it('allows a test file to import the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/test/pause.contract.test.ts', text })).toEqual([]);
+    expect(testSupportViolationsOf({ file: 'tools/cli/test/fixture.ts', text })).toEqual([]);
   });
 });

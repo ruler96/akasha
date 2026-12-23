@@ -91,44 +91,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-routing.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "environment",
     "detail": "Cloudflare.Env",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
     "area": "server",
     "adr": "0030"
   },
@@ -140,51 +105,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/connection-selection.ts",
-    "rule": "forbidden-api",
-    "detail": "getRandomValues",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/constants.ts",
     "rule": "host",
     "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/directory.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/harness-tools.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "server",
-    "adr": "0038"
-  },
-  {
-    "file": "apps/server/src/invite-token.ts",
-    "rule": "forbidden-api",
-    "detail": "getRandomValues",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/limited-owner.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/limited-owner.ts",
-    "rule": "patch",
-    "detail": "registerTool",
     "area": "server",
     "adr": "0030"
   },
@@ -203,44 +126,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/operator-route.ts",
-    "rule": "forbidden-api",
-    "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/responses.ts",
-    "rule": "forbidden-api",
-    "detail": "getRandomValues",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/setup-hint.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/setup-hint.ts",
-    "rule": "patch",
-    "detail": "registerTool",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/time.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
     "area": "server",
     "adr": "0030"
   },
@@ -301,13 +189,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/media-preparation-adapter.test.ts",
-    "rule": "processor",
-    "detail": "../src/media-preparation-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/media-preparation.test.ts",
     "rule": "processor",
     "detail": "../src/media-preparation-adapter",
@@ -343,13 +224,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/pause-adapter.test.ts",
-    "rule": "processor",
-    "detail": "../src/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/refresh-reuse.test.ts",
     "rule": "processor",
     "detail": "../src/oauth-adapter",
@@ -358,13 +232,6 @@
   },
   {
     "file": "apps/server/test/seed.ts",
-    "rule": "processor",
-    "detail": "../src/pause-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/source-intake-random.test.ts",
     "rule": "processor",
     "detail": "../src/pause-adapter",
     "area": "server",
@@ -462,25 +329,12 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/random.ts",
-    "rule": "forbidden-api",
-    "detail": "Math.random",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/random.ts",
-    "rule": "forbidden-api",
-    "detail": "randomUUID",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/verification-language.ts",
     "rule": "locale",
     "detail": "pt-BR",
     "area": "core",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/core/test/box-fixture.ts",
@@ -504,37 +358,9 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/edge-jobs-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/enrichment-backfill-migration.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/graph-fixture.ts",
     "rule": "import",
     "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/import.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/media-preparation-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
     "area": "core",
     "adr": "0030"
   },
@@ -553,28 +379,7 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/title-index-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts",
-    "rule": "processor",
-    "detail": "../src/openrouter-edge-extractor-adapter",
-    "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
     "file": "libs/edge-extractor-openrouter/src/index.ts",
-    "rule": "processor",
-    "detail": "./openrouter-edge-extractor-adapter",
-    "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor-adapter.test.ts",
     "rule": "processor",
     "detail": "./openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
@@ -620,40 +425,29 @@
     "rule": "locale",
     "detail": "en",
     "area": "media-preparer",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "processors",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "tools/architecture/src/rules.ts",
     "rule": "locale",
     "detail": "UTC",
     "area": "architecture",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "none: the rule constant"
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
     "rule": "processor",
     "detail": "@akasha/jev-client",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter-cost.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
-    "area": "tools",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/openrouter.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
     "area": "benchmark",
     "adr": "0030"
   },
@@ -668,13 +462,6 @@
     "file": "tools/benchmark/src/rules-baseline.ts",
     "rule": "forbidden-api",
     "detail": "performance.now",
-    "area": "benchmark",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/benchmark/src/run-openrouter-benchmark.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
     "area": "benchmark",
     "adr": "0030"
   },
@@ -707,18 +494,12 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/watch-scan.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "cli",
-    "adr": "0038"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "docs-check",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L7"
   },
   {
     "file": "tools/docs-check/src/harness-consistency.test.ts",
@@ -780,27 +561,6 @@
     "file": "tools/recall-eval/src/commands.ts",
     "rule": "forbidden-api",
     "detail": "process.env",
-    "area": "recall-eval",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "recall-eval",
-    "adr": "0038"
-  },
-  {
-    "file": "tools/recall-eval/src/token-source.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "tools",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/trace-proxy.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
     "area": "recall-eval",
     "adr": "0030"
   }

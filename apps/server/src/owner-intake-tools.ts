@@ -1,11 +1,11 @@
 import { type DuplicateRecordGroup, type DuplicateSourceGroup, Tool, type IntakeDuplicateReport } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
+import type { ToolServer } from './tool-registrar';
 
 function sourceMembersOf({ groups }: { groups: DuplicateSourceGroup[] }): number {
   return groups.reduce((total, group) => total + group.sourceIds.length, 0);
@@ -23,7 +23,7 @@ function returnedRowsOf({ report }: { report: IntakeDuplicateReport }): number {
   );
 }
 
-export function registerOwnerIntakeTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerIntakeTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   server.registerTool(
     Tool.IntakeDuplicates,
     {
@@ -36,7 +36,14 @@ export function registerOwnerIntakeTools({ server, context }: { server: McpServe
     },
     async ({ limit }) => {
       const report = await context.intakeDuplicates.report({ scope: context.scope, limit });
-      await recordRead({ context, tool: Tool.IntakeDuplicates, count: returnedRowsOf({ report }) });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.IntakeDuplicates,
+        count: returnedRowsOf({ report }),
+      });
       return simpleResult({ content: report });
     },
   );

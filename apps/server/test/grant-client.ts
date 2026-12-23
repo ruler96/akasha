@@ -2,7 +2,8 @@ import { env } from 'cloudflare:test';
 import { systemClock, type AgentRole } from '@akasha/core';
 import { ConnectionCapability } from '../src/connection-capability';
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
-import type { TestOwner } from './owners';
+import { TEST_USER_LOCALE, type TestOwner } from './owners';
+import { testRandom } from './system-random';
 
 const GRANT_CLIENT_ID = 'grant-test-client';
 
@@ -30,9 +31,17 @@ export async function callToolWithGrant({
     grantId: crypto.randomUUID(),
     directory: env.DIRECTORY,
     origin: new URL(env.PUBLIC_ORIGIN).origin,
+    random: testRandom,
     clock: systemClock,
   });
   const grant = { role, clientId: GRANT_CLIENT_ID, allowedBoxes, isSetupNeeded: false };
-  const response = await brain.serveMcp({ request, grant, account: null, connection, ownerId: owner.ownerId });
+  const response = await brain.serveMcp({
+    request,
+    grant,
+    account: null,
+    connection,
+    ownerId: owner.ownerId,
+    userLocale: TEST_USER_LOCALE,
+  });
   return readProtocolBody(response);
 }

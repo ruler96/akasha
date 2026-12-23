@@ -9,7 +9,6 @@ import {
   assessIntake,
   boxSlugSchema,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -32,13 +31,14 @@ import { chooseBox } from './source-intake';
 import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 const handoffIdSchema = z.number().int().positive();
 const textItemsSchema = z.array(z.string().min(1).max(HANDOFF_ITEM_MAX_LENGTH)).max(HANDOFF_ITEMS_MAX_COUNT);
 
-export function registerHandoffTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerHandoffTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { scope, clock, handoffRepository, auditLog, unitOfWork, roleReadModel } = context;
   const { role } = scope;
 
@@ -77,7 +77,7 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
       domain,
       sensitivity: proposedSensitivity,
     }) => {
-      const { box, message } = await chooseBox({ context, slug: boxSlug });
+      const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: boxSlug });
       if (box === null) return errorResult({ message });
       if (box.domain !== domain) return errorResult({ message: `Box ${box.slug} is for domain ${box.domain}` });
       const assessment = assessIntake({
@@ -144,7 +144,14 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
         limit,
         since: handoffLiveSinceOf({ clock }),
       });
-      await recordRead({ context, tool: Tool.Handoffs, count: records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Handoffs,
+        count: records.length,
+      });
       const handoffs = records.map((record) => handoffSummaryOf({ record }));
       const lastHandoff = handoffs.at(-1);
       const nextCursor = lastHandoff !== undefined && handoffs.length === limit ? lastHandoff.id : null;
@@ -184,7 +191,14 @@ export function registerHandoffTools({ server, context }: { server: McpServer; c
         ],
       });
       const pickups = await handoffRepository.pickups({ handoffId });
-      await recordRead({ context, tool: Tool.ResumeHandoff, count: 1 });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ResumeHandoff,
+        count: 1,
+      });
       return resultWithSource({
         tool: Tool.ResumeHandoff,
         content: {
