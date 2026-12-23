@@ -73,3 +73,28 @@ export enum Divergence {
   VerifierUnavailable = 'verifier_unavailable',
   UnresolvedEndpoint = 'unresolved_endpoint',
 }
+
+export enum MergeOrigin {
+  IdentityConfirmed = 'identity_confirmed',
+  ExactFullName = 'exact_full_name',
+  OwnerApproved = 'owner_approved',
+}
+
+export enum ReviewState {
+  MergedAutomaticallyNotReviewed = 'merged_automatically_not_reviewed',
+  ReviewedByOwner = 'reviewed_by_owner',
+  NotApplicable = 'not_applicable',
+}
+
+export enum CandidateReason {
+  SingleTokenName = 'single_token_name',
+  AliasOnly = 'alias_only',
+  Organization = 'organization',
+  Ambiguous = 'ambiguous',
+}
+
+export enum CandidateStatus {
+  Pending = 'pending',
+  Approved = 'approved',
+  Rejected = 'rejected',
+}

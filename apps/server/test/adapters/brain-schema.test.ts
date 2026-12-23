@@ -108,6 +108,10 @@ describe('brain schema inside the Durable Object', () => {
 const VERSION_BEFORE_BOXES = 2;
 const VERSION_WITH_BOXES = 3;
 const PREVIOUS_SHAPE_TABLES = [
+  'merged_edge_archive',
+  'entity_merge_candidates',
+  'entity_redirects',
+  'entity_names',
   'edge_origins',
   'edge_chunk_judgments',
   'edge_jobs',
@@ -291,6 +295,10 @@ describe('migrating a brain of the previous version to boxes', () => {
       owner: primaryOwner(),
       work: async (database, storage) => {
         [
+          'DROP TABLE merged_edge_archive',
+          'DROP TABLE entity_merge_candidates',
+          'DROP TABLE entity_redirects',
+          'DROP TABLE entity_names',
           ...RESTORE_TABLES.map((table) => `DROP TABLE ${table}`),
           'DROP INDEX sources_by_external_reference',
           'DROP TABLE media_renditions',
