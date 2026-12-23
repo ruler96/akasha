@@ -79,7 +79,7 @@ const COMPOSITION_ROOTS = [
   'apps/media-container/e2e/tool-limits-probe.ts',
 ];
 const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'tools/cli/src/main.ts'];
-const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/'];
+const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
 const SYSTEM_PREFIX = 'system';
 const CORE_TYPE_EXPORT_PATTERN = /^export (?:type|interface) (\w+)/gm;
