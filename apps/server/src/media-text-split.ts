@@ -22,7 +22,6 @@ import {
   type Random,
   type VerificationDecision,
 } from '@akasha/core';
-import { intakeStatements } from '@akasha/store-sqlite';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { RoleContext } from './context';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
