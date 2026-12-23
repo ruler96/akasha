@@ -1,22 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  EDGE_CONCURRENCY,
-  EDGE_DAILY_SPEND_LIMIT_USD,
-  EDGE_JOB_STALE_MILLISECONDS,
-  EDGE_MAX_ATTEMPTS,
-  EDGE_RETRY_BASE_MILLISECONDS,
-  EDGE_SPEND_PROVIDER,
-  EdgeExtractionFailureReason,
-  EdgeJobState,
-  Domain,
-  RelationKind,
-  Sensitivity,
-  defaultBoxSlug,
-  type EdgeExtraction,
-  type EdgeExtractionFailure,
-  type EdgeExtractor,
-  type SqlDatabase,
-} from '@akasha/core';
+import { DEFAULT_TIME_ZONE, defaultBoxSlug, Domain, EDGE_CONCURRENCY, EDGE_DAILY_SPEND_LIMIT_USD, EDGE_JOB_STALE_MILLISECONDS, EDGE_MAX_ATTEMPTS, EDGE_RETRY_BASE_MILLISECONDS, EDGE_SPEND_PROVIDER, EdgeExtractionFailureReason, EdgeJobState, RelationKind, Sensitivity, type EdgeExtraction, type EdgeExtractionFailure, type EdgeExtractor, type SqlDatabase } from '@akasha/core';
 import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
@@ -127,6 +110,7 @@ async function runWith({
   return runEdgeSlice({
     database,
     spendLedger: sqlSpendLedger({ database }),
+    timeZone: DEFAULT_TIME_ZONE,
     extractor,
     sources: readerOf({ source }),
     writer,

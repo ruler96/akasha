@@ -1,17 +1,4 @@
-import {
-  AgentRole,
-  createSourceVectorCache,
-  EmbedOutcomeKind,
-  VerificationLanguage,
-  MediaType,
-  memorySpendLedger,
-  Sensitivity,
-  systemClock,
-  type Random,
-  type SqlDatabase,
-  Tool,
-  EMBEDDING_SPEND_PROVIDER,
-} from '@akasha/core';
+import { AgentRole, createSourceVectorCache, DEFAULT_TIME_ZONE, EMBEDDING_SPEND_PROVIDER, EmbedOutcomeKind, MediaType, memorySpendLedger, Sensitivity, systemClock, Tool, type Random, type SqlDatabase, VerificationLanguage } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
@@ -44,7 +31,7 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     },
     vectorCache: createSourceVectorCache(),
     pause: systemPause,
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock, timeZone: DEFAULT_TIME_ZONE },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,

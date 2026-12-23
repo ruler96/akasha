@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { EMBEDDING_SPEND_PROVIDER } from '../src/constants';
+import { DEFAULT_TIME_ZONE } from '../src/locale';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
@@ -1001,7 +1002,7 @@ describe('unembedded sources', () => {
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
     const capped = withEmbeddingSpendCap({
       embedder,
-      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 0, clock },
+      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 0, clock, timeZone: DEFAULT_TIME_ZONE },
     });
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     const outcome = await backfillSourceVectorsUnlessCapped({
@@ -1009,6 +1010,7 @@ describe('unembedded sources', () => {
       embedder: capped,
       clock,
       pause: timerPause,
+      timeZone: DEFAULT_TIME_ZONE,
     });
     expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22) });
     expect(await hasUnembeddedSources({ clock: systemClock, database: database as SqlDatabase })).toBe(true);
@@ -1024,7 +1026,7 @@ describe('unembedded sources', () => {
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
     const uncapped = withEmbeddingSpendCap({
       embedder,
-      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock },
+      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock, timeZone: DEFAULT_TIME_ZONE },
     });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
     const outcome = await backfillSourceVectorsUnlessCapped({
@@ -1032,6 +1034,7 @@ describe('unembedded sources', () => {
       embedder: uncapped,
       clock,
       pause: timerPause,
+      timeZone: DEFAULT_TIME_ZONE,
     });
     expect(outcome).toEqual({ status: BackfillStatus.Embedded, embeddedCount: 1 });
   });

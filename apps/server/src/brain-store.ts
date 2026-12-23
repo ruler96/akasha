@@ -41,7 +41,13 @@ import { OPENROUTER_EDGE_MODEL, openRouterEdgeExtractorOf } from '@akasha/edge-e
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
-import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import {
+  EXTENSION_ORIGIN_REFUSED_TEXT,
+  MEDIA_OWNER_ID_KEY,
+  OWNER_TIME_ZONE_KEY,
+  RESOURCE_ROUTE,
+  SOURCE_BACKFILL_RETRY_MILLISECONDS,
+} from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
@@ -140,7 +146,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   async runMediaExtractionSlice({
     extractor,
-    verify = this.jevVerifier(),
+    verify,
     port = this.preparationPort(),
     random,
     clock,
@@ -153,14 +159,17 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
+    const timeZone = await this.ownerTimeZoneOrNull();
+    if (timeZone === null) return null;
     const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       clock,
       random,
+      timeZone,
       database: createDurableDatabase({ storage: this.ctx.storage }),
       extractor,
       readMedia: readMediaOf({ blobs }),
-      verify,
+      verify: verify === undefined ? this.jevVerifier(timeZone) : verify,
       writeMedia: writeMediaOf({ blobs }),
       preparation:
         port === null
@@ -176,12 +185,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract preparationPort(): MediaPreparationPort | null;
 
-  protected jevVerifier(): MediaVerifier {
+  protected jevVerifier(timeZone: string): MediaVerifier {
     const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({ verifier: this.ownerJevVerifier(), language });
+    return mediaVerifierOf({ verifier: this.ownerJevVerifier(timeZone), language });
   }
 
-  protected abstract ownerJevVerifier(): Verifier;
+  protected abstract ownerJevVerifier(timeZone: string): Verifier;
 
   protected abstract pause(): Pause;
 
@@ -194,17 +203,26 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   async runEdgeExtractionSlice(): Promise<string | null> {
     const extractor = this.edgeExtractor();
     if (extractor === null) return null;
+    const timeZone = await this.ownerTimeZoneOrNull();
+    if (timeZone === null) return null;
     const database = createDurableDatabase({ storage: this.ctx.storage });
     return runEdgeSlice({
       database,
       extractor,
       sources: edgeSourceReaderOf({ database }),
-      writer: edgeWriterOf({ database, embedder: this.sourceEmbedder(), clock: systemClock, originModel: OPENROUTER_EDGE_MODEL }),
+      writer: edgeWriterOf({ database, embedder: this.sourceEmbedder(timeZone), clock: systemClock, originModel: OPENROUTER_EDGE_MODEL }),
       spendLedger: this.ownerSpendLedger(),
       clock: systemClock,
       random: systemRandom,
       pause: this.pause(),
+      timeZone,
     });
+  }
+
+  protected async ownerTimeZoneOrNull(): Promise<string | null> {
+    const timeZone = await this.ctx.storage.get<string>(OWNER_TIME_ZONE_KEY);
+    if (timeZone === undefined) return null;
+    return timeZone;
   }
 
   protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
@@ -215,16 +233,17 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.setAlarm(systemClock.now());
   }
 
-  protected sourceEmbedder(): Embedder {
-    return withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: this.env.AI }), spend: this.embeddingSpend() });
+  protected sourceEmbedder(timeZone: string): Embedder {
+    return withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: this.env.AI }), spend: this.embeddingSpend(timeZone) });
   }
 
-  protected embeddingSpend(): SpendCap {
+  protected embeddingSpend(timeZone: string): SpendCap {
     return {
       ledger: this.ownerSpendLedger(),
       provider: EMBEDDING_SPEND_PROVIDER,
       capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: this.env.EMBEDDING_DAILY_SPEND_CAP_USD }),
       clock: systemClock,
+      timeZone,
     };
   }
 
@@ -233,11 +252,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract intakeDuplicates(): IntakeDuplicates;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
+    const timeZone = await this.ownerTimeZoneOrNull();
+    if (timeZone === null) return null;
     return backfillSourceVectorsUnlessCapped({
       database: createDurableDatabase({ storage: this.ctx.storage }),
-      embedder: this.sourceEmbedder(),
+      embedder: this.sourceEmbedder(timeZone),
       clock: systemClock,
       pause: this.pause(),
+      timeZone,
     }).then(
       (outcome) => outcome,
       () => null,
@@ -287,6 +309,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
+    await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -294,14 +317,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
-            jevVerifier: this.ownerJevVerifier(),
+            jevVerifier: this.ownerJevVerifier(userLocale.timeZone),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
             preparesMedia: this.env.MEDIA_PREPARER !== undefined,
-            embedder: this.sourceEmbedder(),
-            embeddingSpend: this.embeddingSpend(),
+            embedder: this.sourceEmbedder(userLocale.timeZone),
+            embeddingSpend: this.embeddingSpend(userLocale.timeZone),
             intakeDuplicates: this.intakeDuplicates(),
             vectorCache: this.sourceVectorCache,
             pause: this.pause(),

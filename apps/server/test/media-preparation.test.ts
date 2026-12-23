@@ -28,7 +28,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { createOwner, primaryOwner, TEST_USER_LOCALE, type TestOwner } from './owners';
 import { preparationInstanceNameOf, preparationStubOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
 import {
@@ -1080,6 +1080,7 @@ describe('extraction_status preparesMedia', () => {
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
+        userLocale: TEST_USER_LOCALE,
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });

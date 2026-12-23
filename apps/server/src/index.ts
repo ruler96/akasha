@@ -46,20 +46,21 @@ export class BrainStore extends CoreBrainStore {
     return systemPause;
   }
 
-  protected ownerJevVerifier(): Verifier {
+  protected ownerJevVerifier(timeZone: string): Verifier {
     const ledger = this.ownerSpendLedger();
     return withSpendCap({
       verifier: typeSafeJevVerifier({
         key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
         transportOf: () => this.jevTransport(),
         pause: systemPause,
-        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
+        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock, timeZone }),
       }),
       spend: {
         ledger,
         provider: JEV_SPEND_PROVIDER,
         capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
         clock: systemClock,
+        timeZone,
       },
     });
   }

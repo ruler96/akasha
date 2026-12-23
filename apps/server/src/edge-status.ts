@@ -2,7 +2,7 @@ import {
   EDGE_SPEND_PROVIDER,
   EDGE_STATUS_FAILURE_LIMIT,
   EdgeJobState,
-  dayOf,
+  localDayOf,
   type Clock,
   type SpendLedger,
   type SqlDatabase,
@@ -24,17 +24,19 @@ export async function edgeExtractionStatusOf({
   isConfigured,
   clock,
   spendLedger,
+  timeZone,
 }: {
   database: SqlDatabase;
   isConfigured: boolean;
   clock: Clock;
   spendLedger: SpendLedger;
+  timeZone: string;
 }): Promise<EdgeExtractionStatus> {
   const counts = await database.all<{ state: EdgeJobState; count: number }>(edgeJobCountsStatement());
   const failures = await database.all<EdgeFailure>(failedEdgeJobsStatement({ limit: EDGE_STATUS_FAILURE_LIMIT }));
   const spendTodayUsd = await spendLedger.spentOn({
     provider: EDGE_SPEND_PROVIDER,
-    day: dayOf({ milliseconds: clock.now() }),
+    day: localDayOf({ milliseconds: clock.now(), timeZone }),
   });
   const countOf = (state: EdgeJobState): number => counts.filter((row) => row.state === state).reduce((total, row) => total + row.count, 0);
   return {

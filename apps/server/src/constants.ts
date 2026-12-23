@@ -97,6 +97,7 @@ export const MEDIA_TRANSIENT_ERROR_PATTERN =
 export const MEDIA_MISSING_OBJECT_REASON = 'Media object is missing from storage';
 export const MEDIA_WRITE_FAILED_MESSAGE = 'Media object could not be written';
 export const MEDIA_OWNER_ID_KEY = 'mediaOwnerId';
+export const OWNER_TIME_ZONE_KEY = 'ownerTimeZone';
 export const MEDIA_NOT_UPLOADED_REASON = 'Media is not uploaded';
 export const MEDIA_SOURCE_NOT_FOUND_REASON = 'No live source has this external reference';
 export const MEDIA_SOURCE_AMBIGUOUS_REASON = 'More than one live source has this external reference';

@@ -6,6 +6,7 @@ export {
   DEFAULT_TIME_ZONE,
   localDayOf,
   LocaleSource,
+  nextLocalMidnightMilliseconds,
   parseBrowserLocale,
   parseBrowserTimeZone,
   userLocaleOf,

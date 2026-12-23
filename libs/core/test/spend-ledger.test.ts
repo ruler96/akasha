@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { VerificationLanguage } from '../src/verification-language';
 import { Sensitivity } from '../src/contract';
+import { DEFAULT_TIME_ZONE, localDayOf, nextLocalMidnightMilliseconds } from '../src/locale';
 import { EmbedOutcomeKind, type Embedder, type EmbedOutcome } from '../src/embedder';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from '../src/verifier-port';
 import { ProviderFailureKind } from '../src/provider-failure';
 import {
-  dayOf,
   embeddingCostUsd,
   memorySpendLedger,
-  nextUtcMidnightMilliseconds,
   paidCallRecorderOf,
   SpendCapReachedError,
   withEmbeddingSpendCap,
@@ -40,9 +39,9 @@ describe('memorySpendLedger', () => {
   });
 });
 
-describe('dayOf', () => {
+describe('localDayOf', () => {
   it('names the UTC day of a timestamp', () => {
-    expect(dayOf({ milliseconds: Date.UTC(2026, 11, 21, 23, 59) })).toBe(DAY);
+    expect(localDayOf({ milliseconds: Date.UTC(2026, 11, 21, 23, 59), timeZone: DEFAULT_TIME_ZONE })).toBe(DAY);
   });
 });
 
@@ -71,7 +70,10 @@ describe('withSpendCap', () => {
   it('calls the verifier while the day is under the cap', async () => {
     const ledger = memorySpendLedger();
     const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
-    const verdict = await withSpendCap({ verifier, spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).verify({
+    const verdict = await withSpendCap({
+      verifier,
+      spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock: CLOCK, timeZone: DEFAULT_TIME_ZONE },
+    }).verify({
       text: 'text',
       language: VerificationLanguage.Portuguese,
     });
@@ -79,11 +81,49 @@ describe('withSpendCap', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('keys the cap on the owner local day, so a day spent in the owner zone blocks even before UTC rolls over', async () => {
+    const ledger = memorySpendLedger();
+    const clock = { now: () => Date.parse('2026-12-22T02:30:00Z') };
+    await ledger.record({ provider: VERIFIER_PROVIDER, day: '2026-12-21', costUsd: CAP_USD });
+    const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
+    const verdict = await withSpendCap({
+      verifier,
+      spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock, timeZone: 'America/Sao_Paulo' },
+    }).verify({ text: 'text', language: VerificationLanguage.Portuguese });
+    expect(verdict).toMatchObject({ failureKind: ProviderFailureKind.BudgetExhausted });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('reopens the cap at the owner local midnight, not at the UTC midnight', async () => {
+    const ledger = memorySpendLedger();
+    let nowMilliseconds = Date.parse('2026-12-22T02:59:59Z');
+    const clock = { now: () => nowMilliseconds };
+    await ledger.record({ provider: VERIFIER_PROVIDER, day: '2026-12-21', costUsd: CAP_USD });
+    const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
+    const capped = withSpendCap({
+      verifier,
+      spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock, timeZone: 'America/Sao_Paulo' },
+    });
+    const beforeMidnight = await capped.verify({ text: 'text', language: VerificationLanguage.Portuguese });
+    nowMilliseconds = Date.parse('2026-12-22T03:00:00Z');
+    const afterMidnight = await capped.verify({ text: 'text', language: VerificationLanguage.Portuguese });
+    expect(beforeMidnight).toMatchObject({ failureKind: ProviderFailureKind.BudgetExhausted });
+    expect(afterMidnight).toEqual(DECIDED);
+    expect(calls).toHaveLength(1);
+  });
+
   it('returns BudgetExhausted without calling the verifier once the cap is reached', async () => {
     const ledger = memorySpendLedger();
-    await ledger.record({ provider: VERIFIER_PROVIDER, day: dayOf({ milliseconds: CLOCK.now() }), costUsd: CAP_USD });
+    await ledger.record({
+      provider: VERIFIER_PROVIDER,
+      day: localDayOf({ milliseconds: CLOCK.now(), timeZone: DEFAULT_TIME_ZONE }),
+      costUsd: CAP_USD,
+    });
     const { verifier, calls } = verifierCalledWith({ verdict: DECIDED });
-    const verdict = await withSpendCap({ verifier, spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).verify({
+    const verdict = await withSpendCap({
+      verifier,
+      spend: { ledger, provider: VERIFIER_PROVIDER, capUsd: CAP_USD, clock: CLOCK, timeZone: DEFAULT_TIME_ZONE },
+    }).verify({
       text: 'text',
       language: VerificationLanguage.Portuguese,
     });
@@ -101,7 +141,7 @@ describe('paidCallRecorderOf', () => {
   it('records each paid call on the UTC day of the clock', async () => {
     const ledger = memorySpendLedger();
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
-    const record = paidCallRecorderOf({ ledger, provider: VERIFIER_PROVIDER, clock });
+    const record = paidCallRecorderOf({ ledger, provider: VERIFIER_PROVIDER, clock, timeZone: DEFAULT_TIME_ZONE });
     await record({ costUsd: 0.5 });
     await record({ costUsd: 0.25 });
     expect(await ledger.spentOn({ provider: VERIFIER_PROVIDER, day: '2026-12-21' })).toBe(0.75);
@@ -121,7 +161,7 @@ describe('withEmbeddingSpendCap', () => {
     const embedder: Embedder = { model: 'm', dimension: 1, embed: async () => ANSWER };
     const answer = await withEmbeddingSpendCap({
       embedder,
-      spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK },
+      spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK, timeZone: DEFAULT_TIME_ZONE },
     }).embed({ texts: TEXTS });
     expect(answer).toEqual(ANSWER);
     expect(await ledger.spentOn({ provider: EMBEDDING_SPEND_PROVIDER, day: TODAY })).toBe(embeddingCostUsd({ texts: TEXTS }));
@@ -137,7 +177,10 @@ describe('withEmbeddingSpendCap', () => {
       },
     };
     await expect(
-      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).embed({
+      withEmbeddingSpendCap({
+        embedder,
+        spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK, timeZone: DEFAULT_TIME_ZONE },
+      }).embed({
         texts: TEXTS,
       }),
     ).rejects.toThrow('provider down');
@@ -150,7 +193,10 @@ describe('withEmbeddingSpendCap', () => {
     const embed = async (): Promise<EmbedOutcome> => ANSWER;
     const embedder = { model: 'm', dimension: 1, embed: vi.fn(embed) };
     await expect(
-      withEmbeddingSpendCap({ embedder, spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK } }).embed({
+      withEmbeddingSpendCap({
+        embedder,
+        spend: { ledger, provider: EMBEDDING_SPEND_PROVIDER, capUsd: CAP_USD, clock: CLOCK, timeZone: DEFAULT_TIME_ZONE },
+      }).embed({
         texts: TEXTS,
       }),
     ).rejects.toBeInstanceOf(SpendCapReachedError);
@@ -165,8 +211,22 @@ describe('embeddingCostUsd', () => {
   });
 });
 
-describe('nextUtcMidnightMilliseconds', () => {
-  it('names the start of the next UTC day', () => {
-    expect(nextUtcMidnightMilliseconds({ milliseconds: Date.UTC(2026, 11, 21, 23, 30) })).toBe(Date.UTC(2026, 11, 22));
+describe('nextLocalMidnightMilliseconds', () => {
+  it('names the start of the next UTC day in the default zone', () => {
+    expect(nextLocalMidnightMilliseconds({ milliseconds: Date.UTC(2026, 11, 21, 23, 30), timeZone: DEFAULT_TIME_ZONE })).toBe(
+      Date.UTC(2026, 11, 22),
+    );
+  });
+
+  it('names the start of the next local day for a zone behind UTC', () => {
+    expect(nextLocalMidnightMilliseconds({ milliseconds: Date.parse('2026-12-22T02:30:00Z'), timeZone: 'America/Sao_Paulo' })).toBe(
+      Date.parse('2026-12-22T03:00:00Z'),
+    );
+  });
+
+  it('names the start of the next local day for a zone ahead of UTC', () => {
+    expect(nextLocalMidnightMilliseconds({ milliseconds: Date.parse('2026-12-22T12:00:00Z'), timeZone: 'Pacific/Kiritimati' })).toBe(
+      Date.parse('2026-12-23T10:00:00Z'),
+    );
   });
 });

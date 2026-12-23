@@ -15,6 +15,7 @@ export const ISO_DAY_LENGTH = 10;
 export const SPEND_CAP_REACHED_MESSAGE = 'The daily spend cap is reached';
 export const EMBEDDING_SPEND_CAP_REASON = 'daily embedding spend cap reached';
 export const MILLISECONDS_PER_DAY = 86_400_000;
+export const UTC_MIDNIGHT_SUFFIX = 'T00:00:00Z';
 export const MILLISECONDS_PER_HOUR = 3_600_000;
 export const HANDOFF_LIFETIME_DAYS = 7;
 export const NOT_IMPORTED_LIFETIME_DAYS = 30;

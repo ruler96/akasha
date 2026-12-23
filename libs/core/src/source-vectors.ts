@@ -22,7 +22,8 @@ import type { Pause } from './pause';
 import { scopeClause } from './graph-queries';
 import { chunkText, decodeQuantizedVector, encodeVector, quantizeVector } from './source-chunks';
 import type { SqlDatabase, SqlStatement } from './sql-database';
-import { nextUtcMidnightMilliseconds, SpendCapReachedError } from './spend-ledger';
+import { nextLocalMidnightMilliseconds } from './locale';
+import { SpendCapReachedError } from './spend-ledger';
 
 export class EmbeddingFailedError extends Error {}
 
@@ -401,18 +402,23 @@ export async function backfillSourceVectorsUnlessCapped({
   embedder,
   clock,
   pause,
+  timeZone,
 }: {
   database: SqlDatabase;
   embedder: Embedder;
   clock: Clock;
   pause: Pause;
+  timeZone: string;
 }): Promise<BackfillOutcome> {
   try {
     const embeddedCount = await backfillSourceVectors({ database, embedder, pause, clock });
     return { status: BackfillStatus.Embedded, embeddedCount };
   } catch (error) {
     if (!(error instanceof SpendCapReachedError)) throw error;
-    return { status: BackfillStatus.Deferred, resumeAtMilliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) };
+    return {
+      status: BackfillStatus.Deferred,
+      resumeAtMilliseconds: nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone }),
+    };
   }
 }
 

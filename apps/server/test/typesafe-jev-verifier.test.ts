@@ -1,16 +1,7 @@
 import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
-import {
-  memorySpendLedger,
-  withSpendCap,
-  type Verifier,
-  type SpendLedger,
-  VERIFIER_CHARACTER_LIMIT,
-  VerificationLanguage,
-  VerificationVerdictStatus,
-  ProviderFailureKind,
-} from '@akasha/core';
+import { DEFAULT_TIME_ZONE, memorySpendLedger, ProviderFailureKind, type SpendLedger, type Verifier, VerificationLanguage, VerificationVerdictStatus, VERIFIER_CHARACTER_LIMIT, withSpendCap } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/configuration';
@@ -42,7 +33,7 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
       key: 'key',
       transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
     }),
-    spend: { ledger, provider: JEV_SPEND_PROVIDER, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
+    spend: { ledger, provider: JEV_SPEND_PROVIDER, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK, timeZone: DEFAULT_TIME_ZONE },
   });
 }
 

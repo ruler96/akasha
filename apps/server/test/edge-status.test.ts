@@ -1,12 +1,13 @@
 import {
+  DEFAULT_TIME_ZONE,
   defaultBoxSlug,
   Domain,
   EDGE_SPEND_PROVIDER,
   EdgeJobState,
+  localDayOf,
   memorySpendLedger,
   Sensitivity,
   systemClock,
-  dayOf,
   type SqlDatabase,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +44,7 @@ describe('edge extraction status', () => {
           isConfigured: false,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
+          timeZone: DEFAULT_TIME_ZONE,
         });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
@@ -58,8 +60,36 @@ describe('edge extraction status', () => {
     await withBrain({
       owner,
       work: async (database) => {
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger: memorySpendLedger() });
+        const status = await edgeExtractionStatusOf({
+          database,
+          isConfigured: true,
+          clock: systemClock,
+          spendLedger: memorySpendLedger(),
+          timeZone: DEFAULT_TIME_ZONE,
+        });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
+      },
+    });
+  });
+
+  it('counts the spend of the owner local day, not the UTC day', async () => {
+    const owner = await createOwner();
+    const SAO_PAULO = 'America/Sao_Paulo';
+    const beforeUtcMidnight = { now: () => Date.parse('2026-12-22T02:30:00Z') };
+    await withBrain({
+      owner,
+      work: async (database) => {
+        const spendLedger = memorySpendLedger();
+        await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: '2026-12-21', costUsd: 0.25 });
+        await spendLedger.record({ provider: EDGE_SPEND_PROVIDER, day: '2026-12-22', costUsd: 0.5 });
+        const status = await edgeExtractionStatusOf({
+          database,
+          isConfigured: true,
+          clock: beforeUtcMidnight,
+          spendLedger,
+          timeZone: SAO_PAULO,
+        });
+        expect(status.spendTodayUsd).toBe(0.25);
       },
     });
   });
@@ -77,10 +107,16 @@ describe('edge extraction status', () => {
         const spendLedger = memorySpendLedger();
         await spendLedger.record({
           provider: EDGE_SPEND_PROVIDER,
-          day: dayOf({ milliseconds: systemClock.now() }),
+          day: localDayOf({ milliseconds: systemClock.now(), timeZone: DEFAULT_TIME_ZONE }),
           costUsd: 0.25,
         });
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger });
+        const status = await edgeExtractionStatusOf({
+          database,
+          isConfigured: true,
+          clock: systemClock,
+          spendLedger,
+          timeZone: DEFAULT_TIME_ZONE,
+        });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,
           countByState: { [EdgeJobState.Failed]: 1 },
