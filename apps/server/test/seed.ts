@@ -13,10 +13,12 @@ import {
   segmentsOf,
   Sensitivity,
   subtractDays,
+  DEFAULT_TIME_ZONE,
   systemClock,
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { sqlEmbeddingBackfill } from '@akasha/store-sqlite';
 import { systemPause } from '../src/pause-adapter';
 import { todayIsoDate } from '../src/time';
 import { defaultBoxIdOf } from './default-boxes';
@@ -246,7 +248,7 @@ function factStatements(): SqlStatement[] {
 }
 
 function commitmentStatements(): SqlStatement[] {
-  const today = todayIsoDate();
+  const today = todayIsoDate({ clock: systemClock, timeZone: DEFAULT_TIME_ZONE });
   const inDays = (days: number): string => subtractDays({ iso: today, days: -days });
   const commitments = [
     { id: 1, owner: 1, description: 'Send the Vento Sul report', dueDate: inDays(4), source: SOURCES.rafaelWork },
@@ -332,6 +334,11 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
 }
 
 export async function embedEverySource({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<void> {
-  const embeddedCount = await backfillSourceVectors({ clock: systemClock, database, embedder, pause: systemPause });
+  const embeddedCount = await backfillSourceVectors({
+    clock: systemClock,
+    embeddings: sqlEmbeddingBackfill({ database }),
+    embedder,
+    pause: systemPause,
+  });
   if (embeddedCount > 0) await embedEverySource({ database, embedder });
 }

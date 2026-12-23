@@ -1,3 +1,4 @@
+import { systemClock, systemRandom } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
@@ -12,10 +13,11 @@ describe('whoami', () => {
     const keychain = createFakeKeychain();
     keychain.items.set('akasha.example', { url: ORIGIN, clientId: CLIENT_IDENTIFIER, refreshToken: 'refresh-0' });
     const { session, fetcher } = await openSession({
+      clock: systemClock.now,
       environment: {},
       origin: ORIGIN,
       keychain,
-      lock: await createTemporaryLock(),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
       fetcher: server.fetcher,
     });
     expect(whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) })).toEqual([

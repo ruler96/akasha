@@ -1,19 +1,15 @@
 import {
-  auditStatement,
   AuditedTable,
   boxSlugSchema,
-  completeQueueStatement,
   DEFAULT_LIMIT,
   Domain,
   EnrichmentStatus,
-  insertEdgeStatement,
   MediaType,
-  proposedFactsStatements,
   Sensitivity,
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -24,13 +20,13 @@ import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
-export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, roleReadModel } = context;
+export function registerWriteTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -109,7 +105,9 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const item = await roleReadModel.queueItem({ scope, sourceId: itemId });
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
-        classification.facts.map((fact) => resolveEntity({ database, grant: scope, name: fact.subject, scope: item })),
+        classification.facts.map((fact) =>
+          resolveEntity({ entities: context.entityRepository, grant: scope, name: fact.subject, scope: item }),
+        ),
       );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
       if (withoutEntity.length > 0) throw new Error(`Subject without entity in this scope: ${withoutEntity.join(', ')}`);
@@ -117,8 +115,8 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const endpoints = await Promise.all(
         relationships.map(async (relationship) => ({
           relationship,
-          from: await resolveEntity({ database, grant: scope, name: relationship.from, scope: item }),
-          to: await resolveEntity({ database, grant: scope, name: relationship.to, scope: item }),
+          from: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.from, scope: item }),
+          to: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.to, scope: item }),
         })),
       );
       const unresolved = endpoints.filter(({ from, to }) => from === null || to === null || from.entityId === to.entityId);
@@ -127,10 +125,10 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
           `Relationship endpoint without entity in this scope: ${unresolved.map(({ relationship }) => relationship.from).join(', ')}`,
         );
       }
-      const relationshipStatements = endpoints.flatMap(({ relationship, from, to }) => {
+      const edges = endpoints.flatMap(({ relationship, from, to }) => {
         if (from === null || to === null) return [];
         return [
-          insertEdgeStatement({
+          {
             from: { entityId: from.entityId },
             to: { entityId: to.entityId },
             relationship: proposedRelationshipOf({ relationship }),
@@ -139,34 +137,36 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
             domain: item.domain,
             sensitivity: item.sensitivity,
             boxId: item.boxId,
-          }),
+          },
         ];
       });
-      const factStatements = proposedFactsStatements({
-        facts: classification.facts,
-        entities: entities.filter((entity) => entity !== null).map((entity) => targetOfEntity({ entity })),
-        model,
-        sourceId: itemId,
-        domain: item.domain,
-        sensitivity: item.sensitivity,
-        boxId: item.boxId,
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.submitClassificationOperation({
+            sourceId: itemId,
+            facts: classification.facts,
+            entities: entities.filter((entity) => entity !== null).map((entity) => targetOfEntity({ entity })),
+            model,
+            domain: item.domain,
+            sensitivity: item.sensitivity,
+            boxId: item.boxId,
+            edges,
+          }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.SubmitEnrichment,
+              table: AuditedTable.EnrichmentQueue,
+              target: itemId,
+              detail: `${classification.facts.length} facts and ${relationships.length} relationships proposed by ${model}`,
+              domain: item.domain,
+              sensitivity: item.sensitivity,
+              boxId: item.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
       });
-      await database.transaction([
-        ...factStatements,
-        ...relationshipStatements,
-        completeQueueStatement({ sourceId: itemId }),
-        auditStatement({
-          role,
-          action: Tool.SubmitEnrichment,
-          table: AuditedTable.EnrichmentQueue,
-          target: itemId,
-          detail: `${classification.facts.length} facts and ${relationships.length} relationships proposed by ${model}`,
-          domain: item.domain,
-          sensitivity: item.sensitivity,
-          boxId: item.boxId,
-          at: nowInstant(),
-        }),
-      ]);
       return simpleResult({ content: { itemId, proposedFacts: classification.facts.length } });
     },
   );

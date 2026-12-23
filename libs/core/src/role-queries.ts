@@ -133,10 +133,6 @@ export function sourceMediaStatement({ sourceId }: { sourceId: string }): SqlSta
   };
 }
 
-export function sourceByHashStatement({ contentHash, boxId }: { contentHash: string; boxId: number }): SqlStatement {
-  return { sql: 'SELECT id FROM sources WHERE content_hash = ? AND box_id = ?', params: [contentHash, boxId] };
-}
-
 export function roleQueueItemStatement({ scope, sourceId }: { scope: GrantScope; sourceId: string }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 'q.' });
   return {
