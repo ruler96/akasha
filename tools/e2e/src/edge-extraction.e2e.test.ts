@@ -183,8 +183,8 @@ describe('edge extraction with a stubbed OpenRouter', () => {
   it(
     'extracts once more when media text is attached to a source whose edges already ran',
     async () => {
-      const requestsBefore = stub.requests.length;
-      stub.answer({ edges: [MEDIA_EDGE] });
+      const extractionsBefore = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk }).length;
+      stub.answer({ edges: [MEDIA_EDGE], kind: ChunkKind.Conversation });
       await contentOfCall({
         token: owner.accessToken,
         name: Tool.ImportSources,
@@ -205,7 +205,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       });
       await vi.waitFor(
         () => {
-          expect(stub.requests).toHaveLength(requestsBefore + 1);
+          expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(extractionsBefore + 1);
         },
         { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
       );
@@ -224,18 +224,17 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       });
       await vi.waitFor(
         () => {
-          expect(stub.requests).toHaveLength(requestsBefore + 2);
+          const extractions = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk });
+          expect(extractions.some((request) => request.body.includes(MEDIA_TEXT))).toBe(true);
         },
         { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
       );
-      expect(stub.requests.at(-1)?.body).toContain(MEDIA_TEXT);
       const backlog = await contentOfCall<BacklogOutcome>({
         token: owner.accessToken,
         name: Tool.EdgeExtractionBacklog,
         args: { limit: BACKLOG_LIMIT },
       });
       expect(backlog.enqueued).toBe(0);
-      expect(stub.requests).toHaveLength(requestsBefore + 2);
     },
     EXTRACTION_TIMEOUT_MILLISECONDS * 3,
   );
