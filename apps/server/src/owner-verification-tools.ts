@@ -4,9 +4,7 @@ import {
   boxSlugSchema,
   decisionOf,
   Divergence,
-  recentVerificationsStatement,
   Tool,
-  unverifiedSourcesStatement,
   verifiedSourceStatements,
   verifierDivergences,
   verificationRateLimitMessage,
@@ -14,9 +12,10 @@ import {
   VERIFY_SOURCES_RATE_LIMIT,
   VERIFY_SOURCES_RATE_WINDOW_MS,
   type Clock,
-  type SqlDatabase,
   type UnverifiedSource,
+  type VerificationRepository,
 } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
@@ -30,7 +29,6 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { instantBefore, instantOf } from './time';
-import type { ToolServer } from './tool-registrar';
 
 const verifyInputSchema = z.object({
   maxSources: z.number().int().min(1).max(VERIFY_SOURCES_MAX_COUNT),
@@ -48,15 +46,15 @@ const SOURCE_VERIFIED_DETAIL = 'verified by Jev after storage';
 
 export async function verificationRetryAfterSeconds({
   clock,
-  database,
+  verificationRepository,
   batchSize,
 }: {
   clock: Clock;
-  database: SqlDatabase;
+  verificationRepository: VerificationRepository;
   batchSize: number;
 }): Promise<number | null> {
   const since = instantBefore({ clock, milliseconds: VERIFY_SOURCES_RATE_WINDOW_MS });
-  const recent = await database.all<{ happenedAt: string }>(recentVerificationsStatement({ since, limit: VERIFY_SOURCES_RATE_LIMIT }));
+  const recent = await verificationRepository.recentVerifications({ since, limit: VERIFY_SOURCES_RATE_LIMIT });
   const runsToRelease = recent.length + batchSize - VERIFY_SOURCES_RATE_LIMIT;
   if (runsToRelease <= 0) return null;
   const releasingRun = recent[runsToRelease - 1];
@@ -103,18 +101,22 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
       return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
     }
     const retryAfterSeconds =
-      dryRun === true ? null : await verificationRetryAfterSeconds({ clock: context.clock, database, batchSize: maxSources });
+      dryRun === true
+        ? null
+        : await verificationRetryAfterSeconds({
+            clock: context.clock,
+            verificationRepository: context.verificationRepository,
+            batchSize: maxSources,
+          });
     if (retryAfterSeconds !== null) return errorResult({ message: verificationRateLimitMessage({ retryAfterSeconds }) });
-    const sources = await database.all<UnverifiedSource>(
-      unverifiedSourcesStatement({
-        scope,
-        boxSlug: boxSlug === undefined ? null : boxSlug,
-        sourceIds: sourceIds === undefined ? [] : sourceIds,
-        afterSourceId: cursor === undefined ? null : cursor,
-        includeUnrecorded: includeUnrecorded === true,
-        limit: maxSources,
-      }),
-    );
+    const sources = await context.verificationRepository.unverifiedSources({
+      scope,
+      boxSlug: boxSlug === undefined ? null : boxSlug,
+      sourceIds: sourceIds === undefined ? [] : sourceIds,
+      afterSourceId: cursor === undefined ? null : cursor,
+      includeUnrecorded: includeUnrecorded === true,
+      limit: maxSources,
+    });
     const last = sources.at(-1);
     const nextCursor = sources.length === maxSources && last !== undefined ? last.sourceId : null;
     const estimatedUsd = context.jevVerifier.estimateCostUsd({

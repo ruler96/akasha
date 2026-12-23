@@ -1,14 +1,10 @@
 import {
-  acceptProposedStatements,
-  auditStatement,
   AuditedTable,
-  currentSourceByReferenceStatement,
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
   IMPORT_DUPLICATE_REASON,
   importBatchBytes,
   ImportOutcome,
-  proposedBySourceStatement,
   type LinkableMedia,
   registeredMediaRowsStatement,
   refusedMediaOf,
@@ -21,6 +17,7 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
@@ -29,7 +26,6 @@ import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
-import type { ToolServer } from './tool-registrar';
 
 type ImportResult = {
   index: number;
@@ -78,7 +74,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
     const { box, message } = await chooseBox({ context, slug: item.box });
     if (box === null) return failed({ reason: message });
     const { externalReference } = item;
-    const existing = await database.first<CurrentSource>(currentSourceByReferenceStatement({ boxId: box.id, externalReference }));
+    const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });
     const isUnchanged = existing !== null && existing.contentHash === contentHashOf({ text: item.text });
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
     const registered =
@@ -181,7 +177,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
         sourceIds: sourceIds === undefined ? [] : sourceIds,
         externalReferencePrefix: externalReferencePrefix === undefined ? null : externalReferencePrefix,
       };
-      const touched = (await database.all<ProposedBySource>(proposedBySourceStatement({ scope, selection }))).filter(
+      const touched = (await context.importRepository.proposedBySource({ scope, selection })).filter(
         (source) => source.facts + source.relationships > 0,
       );
       const totals = {
@@ -191,22 +187,21 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
       };
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
       const at = instantOf({ clock: context.clock });
-      await database.transaction([
-        ...acceptProposedStatements({ scope, selection }),
-        ...touched.map((source) =>
-          auditStatement({
-            role: scope.role,
-            action: Tool.AcceptFacts,
-            table: AuditedTable.Sources,
-            target: source.sourceId,
-            detail: `${source.facts} facts and ${source.relationships} relationships: ${FACTS_ACCEPTED_DETAIL}`,
-            domain: source.domain,
-            sensitivity: source.sensitivity,
-            boxId: source.boxId,
-            at,
-          }),
-        ),
-      ]);
+      await context.importRepository.acceptProposed({
+        scope,
+        selection,
+        audits: touched.map((source) => ({
+          role: scope.role,
+          action: Tool.AcceptFacts,
+          table: AuditedTable.Sources,
+          target: source.sourceId,
+          detail: `${source.facts} facts and ${source.relationships} relationships: ${FACTS_ACCEPTED_DETAIL}`,
+          domain: source.domain,
+          sensitivity: source.sensitivity,
+          boxId: source.boxId,
+          at,
+        })),
+      });
       return simpleResult({ content: { ...totals, accepted: true } });
     },
   );

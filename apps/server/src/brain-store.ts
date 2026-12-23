@@ -3,9 +3,9 @@ import {
   type Clock,
   type Random,
   registerMediaStatement,
-  visibleBoxesStatement,
   invalidateChunkCache,
   createSourceVectorCache,
+  type BoxRepository,
   backfillSourceVectorsUnlessCapped,
   nextSourceRetryAt,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
@@ -40,8 +40,6 @@ import { createToolsServer } from './server';
 import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
-
-const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {
@@ -81,7 +79,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const boxes = await this.database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
     return boxes.map((box) => box.slug);
   }
 
@@ -94,14 +92,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async countSources(): Promise<number> {
-    const row = await this.database.first<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM sources', params: [] });
-    if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
-    return row.count;
+    return this.dependencies.brainInventory.sourceCount();
   }
 
   async mediaSha256s(): Promise<string[]> {
-    const rows = await this.database.all<{ sha256: string }>({ sql: 'SELECT sha256 FROM media', params: [] });
-    return rows.map((row) => row.sha256);
+    return this.dependencies.brainInventory.mediaSha256s();
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
@@ -166,7 +161,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
-      database: this.database,
+      embeddings: this.dependencies.embeddingBackfill,
       embedder: this.dependencies.sourceEmbedder,
       clock: this.dependencies.clock,
       pause: this.dependencies.pause,
@@ -179,7 +174,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
     if (outcome === null) return this.dependencies.clock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
-    return nextSourceRetryAt({ database: this.database });
+    return nextSourceRetryAt({ embeddings: this.dependencies.embeddingBackfill });
   }
 
   async alarm(): Promise<void> {
@@ -231,6 +226,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: this.database,
+            boxRepository: this.dependencies.boxRepository,
             jevVerifier: this.dependencies.jevVerifier,
             jevLanguage: this.dependencies.jevLanguage,
             connection,
@@ -245,6 +241,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             auditLog: this.dependencies.auditLog,
             unitOfWork: this.dependencies.unitOfWork,
             roleReadModel: this.dependencies.roleReadModel,
+            graphReadModel: this.dependencies.graphReadModel,
+            lexicalIndex: this.dependencies.lexicalIndex,
+            vectorIndex: this.dependencies.vectorIndex,
+            embeddingBackfill: this.dependencies.embeddingBackfill,
+            stopwatch: this.dependencies.stopwatch,
+            notImportedRepository: this.dependencies.notImportedRepository,
+            importRepository: this.dependencies.importRepository,
+            verificationRepository: this.dependencies.verificationRepository,
             vectorCache: this.sourceVectorCache,
             pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),

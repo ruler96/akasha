@@ -17,6 +17,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { sqlEmbeddingBackfill } from '@akasha/store-sqlite';
 import { systemPause } from '../src/pause-adapter';
 import { todayIsoDate } from '../src/time';
 import { defaultBoxIdOf } from './default-boxes';
@@ -332,6 +333,11 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
 }
 
 export async function embedEverySource({ database, embedder }: { database: SqlDatabase; embedder: Embedder }): Promise<void> {
-  const embeddedCount = await backfillSourceVectors({ clock: systemClock, database, embedder, pause: systemPause });
+  const embeddedCount = await backfillSourceVectors({
+    clock: systemClock,
+    embeddings: sqlEmbeddingBackfill({ database }),
+    embedder,
+    pause: systemPause,
+  });
   if (embeddedCount > 0) await embedEverySource({ database, embedder });
 }

@@ -1,12 +1,15 @@
 import {
   auditStatement,
   AuditedTable,
+  canonicalLocaleOf,
+  canonicalTimeZoneOf,
   entityScopeStatement,
   mergeEntitiesStatements,
   Tool,
   type Domain,
   type Sensitivity,
 } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -14,7 +17,6 @@ import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants'
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
-import type { ToolServer } from './tool-registrar';
 
 type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
@@ -25,6 +27,7 @@ const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
 const CONNECTION_NOT_FOUND_MESSAGE = 'Connection not found';
 const PASSKEY_NOT_FOUND_MESSAGE = 'Passkey not found';
 const LAST_PASSKEY_MESSAGE = 'The last passkey cannot be revoked';
+const INVALID_LOCALE_MESSAGE = 'Choose a valid language tag and time zone';
 
 const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevocation.Revoked>, string> = {
   [PasskeyRevocation.NotFound]: PASSKEY_NOT_FOUND_MESSAGE,
@@ -109,6 +112,22 @@ export function registerOwnerTools({
       annotations: READ_ANNOTATIONS,
     },
     async () => simpleResult({ content: await account.listPasskeys() }),
+  );
+
+  server.registerTool(
+    Tool.SetUserLocale,
+    {
+      description: 'Sets the language tag and IANA time zone of this owner, used for dates and output. Owner only.',
+      inputSchema: z.object({ locale: z.string().min(1), timeZone: z.string().min(1) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ locale, timeZone }) => {
+      const canonicalLocale = canonicalLocaleOf({ candidate: locale });
+      const canonicalTimeZone = canonicalTimeZoneOf({ candidate: timeZone });
+      if (canonicalLocale === null || canonicalTimeZone === null) return errorResult({ message: INVALID_LOCALE_MESSAGE });
+      await account.setUserLocale({ locale: canonicalLocale, timeZone: canonicalTimeZone });
+      return simpleResult({ content: { locale: canonicalLocale, timeZone: canonicalTimeZone } });
+    },
   );
 
   server.registerTool(

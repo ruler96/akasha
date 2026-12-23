@@ -2,7 +2,6 @@ import {
   AgentRole,
   DEFAULT_LIMIT,
   OVERDUE_WINDOW_DAYS,
-  neighborEdgesStatement,
   READ_SOURCES_MAX_COUNT,
   hybridSearchSources,
   vectorQueryOf,
@@ -21,7 +20,9 @@ import {
   UNBOUNDED_DATE,
   VectorLegStatus,
   QUESTION_MAX_LENGTH,
+  boxScopeOf,
 } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -30,11 +31,10 @@ import type { RoleContext } from './context';
 import { enrichmentHintsOf } from './enrichment-hints';
 import { resolveEntity } from './entities';
 import { searchRetryAfterSeconds } from './search-rate-limit';
-import { relationshipView, type EdgeRow } from './relationships';
+import { relationshipView } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
 import { identifierSchema, readingQuerySchema } from './schemas';
 import { todayIsoDate } from './time';
-import type { ToolServer } from './tool-registrar';
 
 const VECTOR_LEG_UNAVAILABLE_LOG = 'Search answered with the lexical sources only: the vector leg is unavailable';
 
@@ -62,7 +62,9 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       const retryAfterSeconds = await searchRetryAfterSeconds({ clock: context.clock, auditLog: context.auditLog });
       if (retryAfterSeconds !== null) return errorResult({ message: searchRateLimitMessage({ retryAfterSeconds }) });
       const outcome = await hybridSearchSources({
-        database,
+        lexicalIndex: context.lexicalIndex,
+        vectorIndex: context.vectorIndex,
+        stopwatch: context.stopwatch,
         terms: words,
         vectorQuery: vectorQueryOf({ question, terms }),
         kind,
@@ -73,7 +75,8 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         clock: context.clock,
         pause: context.pause,
       });
-      if (await hasUnembeddedSources({ clock: context.clock, database })) await context.scheduleSourceVectors();
+      if (await hasUnembeddedSources({ clock: context.clock, embeddings: context.embeddingBackfill }))
+        await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
       const { timings, ...outcomeWithoutTimings } = outcome;
@@ -175,15 +178,13 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         until: UNBOUNDED_DATE,
         limit,
       });
-      const edges = await database.all<EdgeRow>(
-        neighborEdgesStatement({
-          entityId: found.entityId,
-          boxId: found.boxId,
-          asOf: todayIsoDate({ clock: context.clock }),
-          limit,
-          scope,
-        }),
-      );
+      const edges = await context.graphReadModel.neighborEdges({
+        entityId: found.entityId,
+        boxId: found.boxId,
+        asOf: todayIsoDate({ clock: context.clock }),
+        limit,
+        boxScope: boxScopeOf({ scope }),
+      });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({ context, tool: Tool.Person, count: currentFacts.length + openCommitments.length + relationships.length });
       return resultWithSource({ tool: Tool.Person, content: { entity: found, currentFacts, openCommitments, relationships } });
