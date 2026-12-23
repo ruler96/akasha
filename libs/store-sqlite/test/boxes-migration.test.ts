@@ -14,7 +14,6 @@ import {
   TermMatch,
   type SqlDatabase,
   type SqlStatement,
-  boxScopeOf,
 } from '@akasha/core';
 import { roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxesStatement } from '../src/boxes';
