@@ -20,7 +20,7 @@ What the code does today, read from `libs/core/src/boxes-schema.ts`, `libs/store
 | `evidence` | `box_id` | `entity_id` | id |
 | `identity_links` | none | `entity_a_id`, `entity_b_id` | (a, b), a < b |
 
-Writes attach to the entity of their own box by name (`ENTITY_BY_LOCATOR_SQL`). `merge_entities` refuses entities in different boxes. `move_sources` copies the entities a source references into the target box and repoints them. `forget` deletes the source's rows, then the entities nothing references.
+The entity key is case-sensitive: "Carlos Lima" and "carlos lima" can both exist in one box. Writes attach to the entity of their own box by name (`ENTITY_BY_LOCATOR_SQL`). `merge_entities` refuses entities in different boxes. `move_sources` copies the entities a source references into the target box and repoints them. `forget` deletes the source's rows, then the entities nothing references.
 
 Reads filter by box with `rowScopeClauseSql` (`libs/store-sqlite/src/box-scope-sql.ts`). Two reads take names from the entity row itself, so a name from a box the reader cannot see can surface: edge `fromName` and `toName` (`EDGE_COLUMNS`), and `owner` in the open and owner commitment reads.
 
@@ -34,6 +34,8 @@ Reads filter by box with `rowScopeClauseSql` (`libs/store-sqlite/src/box-scope-s
 - `entity_merge_candidates(id, entity_a_id, box_a_id, entity_b_id, box_b_id, reason, status)`: the review list. `reason` is `single_token_name`, `alias_only`, `organization` or `ambiguous`; `status` is `pending`, `approved` or `rejected`.
 - `merged_edge_archive(id, legacy_edge, merge_id)`: self-loop edges removed by a merge, kept whole so `unmerge` can restore them.
 - `identity_links`: dropped after the migration.
+
+Uniqueness uses the normalized name everywhere in the new model: `entity_names` is unique on (entity_id, box_id, normalized_name), and the migration's one-entity-per-box check groups by normalized name, so a case variant in one box is one group, never two people.
 
 Invariant: every reference from box B to an entity has a name row for (entity, B). A reader sees an entity through a name row in a box the reader can see, and never through anything else.
 
@@ -71,13 +73,26 @@ Rule for counts: a count is taken over rows that pass the filter. A count never 
 - `move_sources` moves the source's rows to the target box and moves the name rows whose `origin_source_id` is the source to the target box. It then removes name rows nothing references and deletes persons with no rows left.
 - `forget` deletes the source's rows and name rows, then deletes persons with no rows left.
 
+## Kind
+
+Today every entity is written as `person`: `createEntityStatements` sets it, and `EntityRequest` has no kind. A company can't be stored as one, and `works_at` and `client_of` edges point at organizations.
+
+Rule:
+
+- `EntityRequest` gains a `kind` (`EntityKind`), set by the proposal. A request without a kind is rejected; there is no default.
+- The target of `works_at`, `client_of`, `founded` and `member_of` is an organization. When the proposal says person for that target, the write keeps the proposal's kind and records a divergence for the owner to decide; the relation never changes a kind silently.
+- Kind is per name row. A company and a person with one name in two boxes stay two rows.
+- The migration does not change kinds. Existing organization targets are a question for the owner's review, not an automatic change.
+
+Red test (store, before the code): a write with `works_at` to a new organization target stores that target with kind `company`. It fails today, because every target is stored as `person`.
+
 ## Migration
 
 Runs once, in one transaction, on the pattern of ADR 0008 (backup, drop, rebuild, restore). The new `entities` table uses `AUTOINCREMENT`, and its sequence starts above the largest legacy id, so a legacy id is never reused. Every step is idempotent: a re-run finds the redirects it already wrote and skips them.
 
 1. Copy every table aside and rebuild the new tables.
 2. Identity merges. Each `identity_links` row merges its two entities, with the lower id as survivor. Redirect: `merge_origin = identity_confirmed`, `review_state = not_applicable`.
-3. Exact full name merges. Among entities not merged in step 2, group the person-kind entities by normalized canonical name (case and accents removed, whitespace collapsed). A group merges when it has at least two tokens, spans at least two boxes, and no box holds two entities of the group. Redirect: `merge_origin = exact_full_name`, `review_state = merged_automatically_not_reviewed`.
+3. Exact full name merges. Among entities not merged in step 2, group the person-kind entities by normalized canonical name (case and accents removed, whitespace collapsed). The grouping and the one-entity-per-box check both use the normalized name, never the stored `canonical_name`, whose key is case-sensitive. A group merges when it has at least two tokens, spans at least two boxes, and no box holds two entities of the group. Redirect: `merge_origin = exact_full_name`, `review_state = merged_automatically_not_reviewed`.
 4. Review list. Everything else goes to `entity_merge_candidates` with a `reason`: `single_token_name`, `alias_only`, `organization`, or `ambiguous` (a group that breaks the rule in step 3). Nothing in this list merges until the owner approves it.
 5. Name rows. Each entity row becomes a name row for its own box with `created_at`, kind, domain and sensitivity. Aliases move with their box.
 6. Repoint references to the survivor and write their redirects. Facts, edges, commitments and evidence keep their `box_id`.
