@@ -204,40 +204,49 @@ export async function watchCommand({
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
-  if (parsed.action === WatchAction.Install) {
-    const invokedPath = process.argv[1];
-    if (invokedPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
-    const scriptPath = realpathSync(invokedPath);
-    const userId = process.getuid?.();
-    if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
-    const outcome = await installLaunchAgentOf({
-      home: homeDirectoryOf(),
-      userId,
-      programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
-      runLaunchctl,
-    });
-    process.stdout.write(`${outcome.steps.join('\n')}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Status) {
-    const store = await loadWatchStore({ path: storePath });
-    process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Add) {
-    const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
-    await saveWatchStore({ path: storePath, store });
-    process.stdout.write(`watching ${parsed.folder} into box ${parsed.box}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain });
-    if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
-    return;
-  }
+  if (parsed.action === WatchAction.Install) return installWatchAgentCommand();
+  if (parsed.action === WatchAction.Status) return statusWatchCommand({ storePath });
+  if (parsed.action === WatchAction.Add) return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box });
+  const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain });
+  if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
+  return runLoopCommand({ runCycle });
+}
+
+async function installWatchAgentCommand(): Promise<void> {
+  const invokedPath = process.argv[1];
+  if (invokedPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
+  const scriptPath = realpathSync(invokedPath);
+  const userId = process.getuid?.();
+  if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
+  const outcome = await installLaunchAgentOf({
+    home: homeDirectoryOf(),
+    userId,
+    programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
+    runLaunchctl,
+  });
+  process.stdout.write(`${outcome.steps.join('\n')}\n`);
+}
+
+async function statusWatchCommand({ storePath }: { storePath: string }): Promise<void> {
+  const store = await loadWatchStore({ path: storePath });
+  process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
+}
+
+async function addWatchFolderCommand({ storePath, folder, box }: { storePath: string; folder: string; box: string }): Promise<void> {
+  const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
+  await saveWatchStore({ path: storePath, store });
+  process.stdout.write(`watching ${folder} into box ${box}\n`);
+}
+
+export async function runOnceCommand({ runCycle }: { runCycle: () => Promise<WatchCycleOutcome> }): Promise<void> {
+  const outcome = await runCycle();
+  if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
+}
+
+async function runLoopCommand({ runCycle }: { runCycle: () => Promise<WatchCycleOutcome> }): Promise<void> {
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain }),
+      runCycle,
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
