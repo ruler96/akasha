@@ -1,12 +1,12 @@
 import { resolve } from 'node:path';
 
 export const REPOSITORY_ROOT = resolve(import.meta.dirname, '../../..');
-export const CLI_BINARY = resolve(REPOSITORY_ROOT, 'tools/cli/dist/akasha.js');
-export const CLI_HELP_FLAG = '--help';
 export const CLI_USAGE_LINE_PATTERN = /usage: akasha (\S+)/g;
 export const DECISION_RECORDS_DIRECTORY = 'docs/adr';
 export const DECISION_RECORD_TEMPLATE_NAME = '_template.md';
 export const DECISION_RECORD_INDEX_FILE = 'docs/adr/README.md';
+export const FEATURES_DIRECTORY = 'docs/features';
+export const FEATURES_INDEX_FILE = 'docs/features/README.md';
 export const SERVER_ENVIRONMENT_FILE = 'apps/server/src/env.d.ts';
 export const ARCHITECTURE_FILE = 'docs/architecture.md';
 export const CONFIGURATION_HEADING = '## Configuration';

@@ -1,11 +1,12 @@
 import { callTool, type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, Tool } from '@akasha/core';
+import { IMPORT_DUPLICATE_REASON, importBatchesOf, ImportOutcome, outputTemplateOf, OutputTextKey, Tool } from '@akasha/core';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { z } from 'zod';
-import { Command, EXPORT_STATE_FILE, IMPORT_USAGE, SEND_BATCHES_PHASE, STATE_FILE_SUFFIX } from './constants';
-import { ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition } from './import-boxes';
+import { dryRunPrefixOf } from './report-output';
+import { Command, EXPORT_STATE_FILE, SEND_BATCHES_PHASE, STATE_FILE_SUFFIX } from './constants';
+import { boxDifferenceTextOf, ensureBoxes, NO_BOXES_OUTCOME, type BoxDefinition, type BoxDifference } from './import-boxes';
 import { runExtractionStatus } from './extraction-command';
 import { FloorPolicy, itemAnswerSchema, reroutesOf, type BoxMove, type ItemAnswer } from './import-floor';
 import { readPlan, type Preparation, type PreparedItem } from './import-plan';
@@ -18,6 +19,7 @@ import { ProgressUnit, SILENT_PROGRESS, type ProgressReporter } from './progress
 import { attachRenditions, type AttachFailure, type AttachWork, type RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
 import type { SessionLock } from './session-lock';
+import { CommandFailure } from './command-failure';
 
 export enum ImportSourceKind {
   Plan = 'plan',
@@ -53,7 +55,7 @@ export type ImportReport = {
   refusedMedia: ImportRefusal[];
   moved: BoxMove[];
   boxesCreated: string[];
-  boxesDiffering: string[];
+  boxesDiffering: BoxDifference[];
   attachable: number;
   duplicatesNotAttached: string[];
   attached: number;
@@ -68,18 +70,19 @@ const NO_TOTALS: Totals = { created: 0, skipped: 0, superseded: 0, withException
 const NO_BOXES_REPORT = { boxesCreated: NO_BOXES_OUTCOME.created, boxesDiffering: NO_BOXES_OUTCOME.differing };
 const NO_ATTACHMENTS = { attached: 0, renditionFailures: [], attachFailures: [] };
 const FLOOR_OPTION = 'on-floor-above-box';
+const COST_DIGITS = 4;
 const SERVER_PREPARES_MEDIA: MediaPreparer = async () => [];
 
 function floorPolicyOf({ value }: { value: string | undefined }): FloorPolicy {
   if (value === undefined) return FloorPolicy.Suggested;
   const policy = Object.values(FloorPolicy).find((candidate) => candidate === value);
-  if (policy === undefined) throw new Error(IMPORT_USAGE);
+  if (policy === undefined) throw new CommandFailure({ key: OutputTextKey.UsageImport, values: {} });
   return policy;
 }
 
 export function parseImportCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ImportArguments } {
   const [command, ...rest] = argv;
-  if (command !== Command.Import) throw new Error(IMPORT_USAGE);
+  if (command !== Command.Import) throw new CommandFailure({ key: OutputTextKey.UsageImport, values: {} });
   const { values } = parseArgs({
     args: rest,
     options: {
@@ -96,9 +99,9 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
   const plan = values.plan;
   const fromExport = values['from-export'];
   const hasOneSource = (plan === undefined) !== (fromExport === undefined);
-  if (!hasOneSource) throw new Error(IMPORT_USAGE);
+  if (!hasOneSource) throw new CommandFailure({ key: OutputTextKey.UsageImport, values: {} });
   const cap = values['max-verify-usd'] === undefined ? null : Number(values['max-verify-usd']);
-  if (cap !== null && !(Number.isFinite(cap) && cap >= 0)) throw new Error(IMPORT_USAGE);
+  if (cap !== null && !(Number.isFinite(cap) && cap >= 0)) throw new CommandFailure({ key: OutputTextKey.UsageImport, values: {} });
   const dryRun = values['dry-run'] === true;
   const prepareLocally = values['prepare-locally'] === true;
   const floorPolicy = floorPolicyOf({ value: values[FLOOR_OPTION] });
@@ -109,7 +112,7 @@ export function parseImportCommandLine({ argv }: { argv: string[] }): { command:
       arguments: { kind: ImportSourceKind.Plan, path: resolve(plan), dryRun, maxVerifyUsd: cap, boxesPath, floorPolicy, prepareLocally },
     };
   }
-  if (fromExport === undefined || boxesPath !== null) throw new Error(IMPORT_USAGE);
+  if (fromExport === undefined || boxesPath !== null) throw new CommandFailure({ key: OutputTextKey.UsageImport, values: {} });
   return {
     command,
     arguments: {
@@ -145,44 +148,84 @@ export function statePathOf({ kind, path }: { kind: ImportSourceKind; path: stri
   return resolve(path, EXPORT_STATE_FILE);
 }
 
-export function importReportLines({ report }: { report: ImportReport }): string[] {
-  const prefix = report.dryRun ? 'Dry run: ' : '';
+export function importReportLines({ report, locale }: { report: ImportReport; locale: string }): string[] {
+  const prefix = dryRunPrefixOf({ dryRun: report.dryRun, locale });
+  const textOf = (key: OutputTextKey, values: Record<string, string | number>): string => outputTemplateOf({ key, locale, values }).text;
   return [
-    `${prefix}${report.planned} items, ${report.alreadyDone} already done, ${report.batches} batches, ${report.mediaToUpload} media files to upload`,
-    `${prefix}estimated verification cost US$${report.estimatedVerifyUsd.toFixed(6)}`,
+    textOf(OutputTextKey.ImportSummary, {
+      prefix,
+      planned: report.planned,
+      alreadyDone: report.alreadyDone,
+      batches: report.batches,
+      mediaToUpload: report.mediaToUpload,
+    }),
+    textOf(OutputTextKey.ImportCost, { prefix, cost: report.estimatedVerifyUsd.toFixed(6) }),
     ...(report.dryRun
       ? []
       : [
-          `created ${report.created}, created with exceptions ${report.withExceptions}, skipped ${report.skipped}, superseded ${report.superseded}, moved ${report.moved.length}, failed ${report.failures.length}`,
-          `boxes created ${report.boxesCreated.length}, different from the boxes file ${report.boxesDiffering.length}`,
-          `attached ${report.attached} of ${report.attachable} items, rendition failures ${report.renditionFailures.length}, attach failures ${report.attachFailures.length}`,
+          textOf(OutputTextKey.ImportCounts, {
+            created: report.created,
+            withExceptions: report.withExceptions,
+            skipped: report.skipped,
+            superseded: report.superseded,
+            moved: report.moved.length,
+            failed: report.failures.length,
+          }),
+          textOf(OutputTextKey.ImportBoxes, { boxesCreated: report.boxesCreated.length, boxesDiffering: report.boxesDiffering.length }),
+          textOf(OutputTextKey.ImportAttachments, {
+            attached: report.attached,
+            attachable: report.attachable,
+            renditionFailures: report.renditionFailures.length,
+            attachFailures: report.attachFailures.length,
+          }),
         ]),
-    `${prefix}${report.attachable} items to attach renditions and media`,
-    ...report.boxesDiffering.map((difference) => `box differs, left unchanged: ${difference}`),
-    ...report.moved.map((move) => `moved ${shortReferenceOf({ reference: move.externalReference })}: ${move.from} -> ${move.to}`),
-    ...report.failures.map((failure) => failureLineOf({ failure })),
-    ...report.refusedMedia.map((refusal) => refusedLineOf({ refusal })),
-    ...report.renditionFailures.map((failure) => `rendition failed for media ${failure.sha256}: ${failure.reason}`),
-    ...report.attachFailures.map(
-      (failure) =>
-        `attach failed for ${shortReferenceOf({ reference: failure.externalReference })}: ${redactedReasonOf({ reason: failure.reason, reference: failure.externalReference })}`,
+    textOf(OutputTextKey.ImportAttachable, { prefix, attachable: report.attachable }),
+    ...report.boxesDiffering.map((difference) =>
+      textOf(OutputTextKey.ImportBoxDiffers, { difference: boxDifferenceTextOf({ difference, locale }) }),
     ),
-    ...report.duplicatesNotAttached.map(
-      (externalReference) =>
-        `not attached ${shortReferenceOf({ reference: externalReference })}: its content is already registered under another reference`,
+    ...report.moved.map((move) =>
+      textOf(OutputTextKey.ImportMoved, {
+        reference: shortReferenceOf({ reference: move.externalReference }),
+        from: move.from,
+        to: move.to,
+      }),
+    ),
+    ...report.failures.map((failure) => failureLineOf({ failure, locale })),
+    ...report.refusedMedia.map((refusal) => refusedLineOf({ refusal, locale })),
+    ...report.renditionFailures.map((failure) =>
+      textOf(OutputTextKey.ImportRenditionFailed, { sha256: failure.sha256, reason: failure.reason }),
+    ),
+    ...report.attachFailures.map((failure) =>
+      textOf(OutputTextKey.ImportAttachFailed, {
+        reference: shortReferenceOf({ reference: failure.externalReference }),
+        reason: redactedReasonOf({ reason: failure.reason, reference: failure.externalReference }),
+      }),
+    ),
+    ...report.duplicatesNotAttached.map((externalReference) =>
+      textOf(OutputTextKey.ImportNotAttached, { reference: shortReferenceOf({ reference: externalReference }) }),
     ),
   ];
 }
 
-function refusedLineOf({ refusal }: { refusal: ImportRefusal }): string {
-  if (refusal.externalReference === null) return `refused media on an item: ${refusal.reason}`;
-  return `refused media for ${shortReferenceOf({ reference: refusal.externalReference })}: ${refusal.reason}`;
+function refusedLineOf({ refusal, locale }: { refusal: ImportRefusal; locale: string }): string {
+  if (refusal.externalReference === null)
+    return outputTemplateOf({ key: OutputTextKey.ImportRefusedOnItem, locale, values: { reason: refusal.reason } }).text;
+  return outputTemplateOf({
+    key: OutputTextKey.ImportRefusedFor,
+    locale,
+    values: { reference: shortReferenceOf({ reference: refusal.externalReference }), reason: refusal.reason },
+  }).text;
 }
 
-function failureLineOf({ failure }: { failure: ImportFailure }): string {
-  if (failure.externalReference === null) return `failed item: ${failure.reason}`;
+function failureLineOf({ failure, locale }: { failure: ImportFailure; locale: string }): string {
+  if (failure.externalReference === null)
+    return outputTemplateOf({ key: OutputTextKey.ImportFailedItem, locale, values: { reason: failure.reason } }).text;
   const reference = failure.externalReference;
-  return `failed ${shortReferenceOf({ reference })}: ${redactedReasonOf({ reason: failure.reason, reference })}`;
+  return outputTemplateOf({
+    key: OutputTextKey.ImportFailedFor,
+    locale,
+    values: { reference: shortReferenceOf({ reference }), reason: redactedReasonOf({ reason: failure.reason, reference }) },
+  }).text;
 }
 
 export function prepareImport({ path }: { path: string }): Promise<Preparation> {
@@ -322,9 +365,10 @@ export async function planImport({
   const pending = preparation.items.filter((prepared) => isPending({ prepared, state }));
   const estimatedVerifyUsd = estimateCostUsd({ items: pending });
   if (maxVerifyUsd !== null && estimatedVerifyUsd > maxVerifyUsd) {
-    throw new Error(
-      `Estimated verification cost US$${estimatedVerifyUsd.toFixed(4)} is above --max-verify-usd ${maxVerifyUsd}; nothing was sent`,
-    );
+    throw new CommandFailure({
+      key: OutputTextKey.ImportCostAboveCap,
+      values: { cost: estimatedVerifyUsd.toFixed(COST_DIGITS), cap: maxVerifyUsd },
+    });
   }
   const batches = batchesOf({ items: pending });
   const unattached = preparation.items.filter((prepared) => !state.attached.includes(completionKey(prepared)));

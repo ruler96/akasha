@@ -6,7 +6,6 @@ import {
   TIMEOUT_ERROR_NAME,
   HTTP_TOO_MANY_REQUESTS,
   PROVIDER_FAILURE_LIMIT,
-  RETRY_AFTER_HEADER,
   PROVIDER_OVERSIZED_MESSAGE,
   PROVIDER_UNAVAILABLE_MESSAGE,
   jsonOf,
@@ -14,6 +13,7 @@ import {
   withProviderErrors,
   type Fetcher,
 } from '@akasha/client';
+import { RETRY_AFTER_HEADER } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { HTTP_OK } from './auth-constants';
 

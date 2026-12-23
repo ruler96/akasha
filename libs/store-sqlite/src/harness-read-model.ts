@@ -11,17 +11,17 @@ import { boxCountsStatement, rolePendingCountStatement, roleProposedCountStateme
 
 export function sqlHarnessReadModel({ database }: { database: SqlDatabase }): HarnessReadModel {
   return {
-    recentFacts: ({ scope, limit }) => database.all<RecentFact>(roleRecentFactsStatement({ scope, limit })),
-    boxCounts: ({ scope }) => database.all<BoxCount>(boxCountsStatement({ scope })),
-    pendingEnrichmentCount: async ({ scope }) => {
+    recentFacts: ({ boxScope, limit }) => database.all<RecentFact>(roleRecentFactsStatement({ boxScope, limit })),
+    boxCounts: ({ boxScope }) => database.all<BoxCount>(boxCountsStatement({ boxScope })),
+    pendingEnrichmentCount: async ({ boxScope }) => {
       const row = await firstRowOf<{ count: number }>({
         database,
-        statement: rolePendingCountStatement({ scope }),
+        statement: rolePendingCountStatement({ boxScope }),
         message: HARNESS_COUNT_MISSING_MESSAGE,
       });
       return row.count;
     },
-    proposedCounts: ({ scope }) =>
-      firstRowOf<ProposedCounts>({ database, statement: roleProposedCountStatement({ scope }), message: HARNESS_COUNT_MISSING_MESSAGE }),
+    proposedCounts: ({ boxScope }) =>
+      firstRowOf<ProposedCounts>({ database, statement: roleProposedCountStatement({ boxScope }), message: HARNESS_COUNT_MISSING_MESSAGE }),
   };
 }

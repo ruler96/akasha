@@ -7,8 +7,10 @@ export {
   localDayOf,
   LocaleSource,
   nextLocalMidnightMilliseconds,
+  localeOfAcceptLanguage,
   parseBrowserLocale,
   parseBrowserTimeZone,
+  PORTUGUESE_LOCALE,
   userLocaleOf,
   type UserLocale,
 } from './locale';
@@ -29,6 +31,9 @@ export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
 export * from './entity-repository';
 export * from './graph-repository';
+export * from './memory-audit-log';
+export * from './memory-entity-repository';
+export * from './memory-handoff-repository';
 export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
@@ -46,6 +51,7 @@ export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, typ
 export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
+export * from './retry-after';
 export * from './owner-time-zone';
 export * from './spend-ledger';
 export * from './unit-of-work';
@@ -93,7 +99,9 @@ export * from './search-sources';
 export * from './source-chunk-schema';
 export * from './source-chunks';
 export * from './clock';
+export * from './output-text';
 export * from './random';
+export * from './timing-safe-comparer';
 export * from './source-vectors';
 export * from './source-page';
 export * from './source-passages';

@@ -13,7 +13,6 @@ import {
   MediaRenderer,
   MediaType,
   Sensitivity,
-  memorySpendLedger,
   systemClock,
   Tool,
   type ExtractedText,
@@ -21,7 +20,6 @@ import {
   type LinkableMedia,
   type MediaTextExtractor,
   type WriteOperation,
-  systemRandom,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
@@ -29,6 +27,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
   sqlMediaJobRepository,
   sqlMediaPreparationRepository,
   sqlNotImportedRepository,
@@ -63,10 +62,12 @@ import {
 } from '../src/media-preparation-port';
 import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
-import { workersAiExtractor } from '../src/media-extractors';
+import { workersAiExtractor } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/pause-adapter';
+import { testRandom } from './system-random';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
@@ -258,7 +259,7 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInDurableObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: async () => null, port }),
+    instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
 
@@ -982,7 +983,7 @@ describe('media preparation batches', () => {
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,
           clock: systemClock,
-          random: systemRandom,
+          random: testRandom,
         });
       },
     });
@@ -1132,6 +1133,7 @@ describe('extraction_status preparesMedia', () => {
         mediaJobRepository: sqlMediaJobRepository({ database }),
         mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
         edgeJobs: sqlEdgeJobRepository({ database }),
+        edgeSources: sqlEdgeSourceCatalog({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),

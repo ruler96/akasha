@@ -1,4 +1,4 @@
-import { MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
+import { DEFAULT_LOCALE, MEDIA_ATTENTION_LIST_LIMIT, MEDIA_PENDING_LIST_LIMIT, MediaJobStatus, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { extractionReportLines, runExtractionRetryFailed, runExtractionStatus } from './extraction-command';
 import { createFakeImportServer, type FakeExtractionItem } from './fake-import-server';
@@ -38,7 +38,7 @@ describe('akasha extraction', () => {
     const server = createFakeImportServer({ extractionItems: EXTRACTION_ITEMS });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
     expect(report.counts).toEqual({ pending: 0, done: 0, held: 0, failed: 1, rendered: 0, unsupported: 0, too_large: 1 });
-    expect(extractionReportLines({ report })).toEqual([
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
       'extraction: pending 0, done 0, held 0, failed 1, rendered 0, unsupported 0, too_large 1, awaiting attachment 0',
       `failed source-scan-0001 ${FAILED_SHA} application/pdf: vision model timed out`,
       `too_large source-clip-0002 ${LARGE_SHA} video/mp4: no reason given`,
@@ -48,7 +48,7 @@ describe('akasha extraction', () => {
   it('shows a held item with its current box, its floor and the box that fits it', async () => {
     const server = createFakeImportServer({ extractionItems: [HELD_ITEM] });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
-    expect(extractionReportLines({ report })).toEqual([
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
       'extraction: pending 0, done 0, held 1, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
       `held source-held-0004 ${HELD_SHA} text/plain: ${HELD_REASON}; box career, floor intimate, box that fits: work-intimate`,
     ]);
@@ -59,7 +59,7 @@ describe('akasha extraction', () => {
       extractionItems: [{ ...HELD_ITEM, hold: { currentBox: 'career', floor: 'intimate', suggestedBox: null } }],
     });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
-    expect(extractionReportLines({ report })[1]).toContain('box that fits: no visible box fits');
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })[1]).toContain('box that fits: no visible box fits');
   });
 
   it('pages through every item when there are more than one page, and lists all of them', async () => {
@@ -134,7 +134,7 @@ describe('akasha extraction', () => {
     const server = createFakeImportServer({ pending });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
     expect(report.pending).toEqual(pending);
-    expect(extractionReportLines({ report })).toContain(
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })).toContain(
       `pending source-pending-0 ${String(0).padStart(64, '0')} image/png: Queued for extraction, next attempt 2026-12-21T12:00:00.000Z`,
     );
   });
@@ -142,7 +142,7 @@ describe('akasha extraction', () => {
   it('counts and lists the sources whose full text still waits for its attachment', async () => {
     const server = createFakeImportServer({ awaitingAttachment: [{ sourceId: 'source-long-0003', sha256: AWAITING_SHA }] });
     const report = await runExtractionStatus({ session: SESSION, fetcher: server.fetcher, progress: SILENT_PROGRESS });
-    expect(extractionReportLines({ report })).toEqual([
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
       'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 1',
       `awaiting attachment source-long-0003 ${AWAITING_SHA}: its full text is not attached yet`,
     ]);
@@ -151,14 +151,14 @@ describe('akasha extraction', () => {
   it('reads a server that does not report preparesMedia as one that cannot prepare media', async () => {
     const report = await runExtractionStatus({ session: SESSION, fetcher: createFakeImportServer({}).fetcher, progress: SILENT_PROGRESS });
     expect(report.preparesMedia).toBeUndefined();
-    expect(extractionReportLines({ report })).toEqual([
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
       'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
     ]);
   });
 
   it('answers with nothing to act on when every input is searchable', async () => {
     const report = await runExtractionStatus({ session: SESSION, fetcher: createFakeImportServer({}).fetcher, progress: SILENT_PROGRESS });
-    expect(extractionReportLines({ report })).toEqual([
+    expect(extractionReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
       'extraction: pending 0, done 0, held 0, failed 0, rendered 0, unsupported 0, too_large 0, awaiting attachment 0',
     ]);
   });

@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
-import { CLI_BINARY, CLI_HELP_FLAG, CLI_USAGE_LINE_PATTERN } from './constants';
+import { OutputTextKey, outputTextOf } from '@akasha/core';
+import { CLI_USAGE_LINE_PATTERN, LOCALE } from './constants';
 
 export function cliUsageText(): string {
-  return execFileSync(process.execPath, [CLI_BINARY, CLI_HELP_FLAG], { encoding: 'utf8' }).trimEnd();
+  return outputTextOf({ key: OutputTextKey.UsageOverview, locale: LOCALE }).text;
 }
 
 export function cliCommandsOf({ usage }: { usage: string }): string[] {

@@ -1,5 +1,5 @@
 import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Tool, type Domain, type Sensitivity } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -22,13 +22,18 @@ const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevo
   [PasskeyRevocation.LastPasskey]: LAST_PASSKEY_MESSAGE,
 };
 
+type OwnerToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'unitOfWork'
+>;
+
 export function registerOwnerTools({
   server,
   context,
   account,
 }: {
-  server: McpServer;
-  context: RoleContext;
+  server: ToolServer;
+  context: OwnerToolsContext;
   account: AccountCapability;
 }): void {
   const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;

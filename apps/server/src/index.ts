@@ -2,7 +2,6 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   paidCallRecorderOf,
   systemClock,
-  systemRandom,
   withEmbeddingSpendCap,
   withSpendCap,
   type SpendCap,
@@ -51,6 +50,7 @@ import {
 import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { openRouterBaseUrlOf } from './config';
 import { systemStopwatch } from './stopwatch-adapter';
+import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './owner-language-adapter';
@@ -68,10 +68,15 @@ import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveRequest } from './oauth-adapter';
+import { systemRandom } from './random-adapter';
+import { systemTimingSafeComparer } from './timing-safe-comparer-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
-import { workersAiEmbedder } from './source-embedder';
-import { workersAiExtractor } from './media-extractors';
+import { workersAiEmbedder } from './workers-ai-embedder-adapter';
+import { workersAiExtractor } from './workers-ai-extractor-adapter';
+
+export { classifyAiError, plainTextExtractor, workersAiExtractor } from './workers-ai-extractor-adapter';
+export { workersAiEmbedder } from './workers-ai-embedder-adapter';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
@@ -90,6 +95,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       transportOf: () =>
         typeSafeTransportOf({
+          clock: systemClock,
           fetcher: systemFetchOf(),
           url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }),
         }),
@@ -113,7 +119,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   };
   return {
     clock: systemClock,
-    random: systemRandom,
+    random: systemRandom(),
     pause: systemPause,
     jevVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: env.AI }), spend: embeddingSpend }),
@@ -145,6 +151,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
+    toolServerOf: mcpToolServerOf,
     mediaAlarm: {
       extractor: workersAiExtractor({ ai: env.AI, pause: systemPause, ownerLanguage: storedOwnerLanguageOf({ storage }) }),
       port: preparationPortOf({ env }),
@@ -169,7 +176,13 @@ export { MediaPreparationDurableContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    const response = await serveRequest({ request, env, executionContext }).catch((error: unknown) => {
+    const response = await serveRequest({
+      request,
+      env,
+      executionContext,
+      random: systemRandom(),
+      timingSafeComparer: systemTimingSafeComparer(),
+    }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
       if (error instanceof RateLimiterUnavailableError)

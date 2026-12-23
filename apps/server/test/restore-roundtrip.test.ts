@@ -4,7 +4,6 @@ import {
   AgentRole,
   Domain,
   ExportRecordKind,
-  intakeStatements,
   MediaType,
   RelationKind,
   registerMediaStatement,
@@ -18,8 +17,8 @@ import {
   type MediaTextExtractor,
   type RestoreRecord,
   systemClock,
-  systemRandom,
 } from '@akasha/core';
+import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';
@@ -28,6 +27,7 @@ import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolCon
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
 import { createOwner, type TestOwner } from './owners';
+import { testRandom } from './system-random';
 
 type Restored = { restored: number; finished: boolean };
 type Row = Record<string, unknown>;
@@ -257,26 +257,28 @@ async function seedExtras({ owner }: { owner: TestOwner }): Promise<void> {
         sql: "UPDATE enrichment_queue SET status = 'done' WHERE source_id IN (SELECT id FROM sources WHERE title = 'Garden')",
         params: [],
       });
-      await database.transaction(
-        intakeStatements({
-          sourceId: FLOOR_SOURCE_ID,
-          mediaType: MediaType.Note,
-          contentHash: createHash('sha256').update(FLOOR_TEXT).digest('hex'),
-          domain: Domain.Home,
-          sensitivity: Sensitivity.Personal,
-          boxId: defaultBoxIdOf({ domain: Domain.Home, sensitivity: Sensitivity.Personal }),
-          at: '2020-01-01T00:00:00.000Z',
-          excerpts: segmentsOf({ text: FLOOR_TEXT }),
-          title: 'Legacy',
-          occurredAt: null,
-          url: null,
-          intakeModel: 'legacy',
-          injectionSuspected: false,
-          divergences: [],
-          originalDate: null,
-          externalReference: null,
-        }),
-      );
+      await sqlUnitOfWork({ database }).commit({
+        operations: [
+          sqlIntakeRepository({ database }).insertOperation({
+            sourceId: FLOOR_SOURCE_ID,
+            mediaType: MediaType.Note,
+            contentHash: createHash('sha256').update(FLOOR_TEXT).digest('hex'),
+            domain: Domain.Home,
+            sensitivity: Sensitivity.Personal,
+            boxId: defaultBoxIdOf({ domain: Domain.Home, sensitivity: Sensitivity.Personal }),
+            at: '2020-01-01T00:00:00.000Z',
+            excerpts: segmentsOf({ text: FLOOR_TEXT }),
+            title: 'Legacy',
+            occurredAt: null,
+            url: null,
+            intakeModel: 'legacy',
+            injectionSuspected: false,
+            divergences: [],
+            originalDate: null,
+            externalReference: null,
+          }),
+        ],
+      });
     },
   });
 }
@@ -546,7 +548,7 @@ describe('restore_records', () => {
     };
     await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: refusingExtractor,
         verify: async () => null,

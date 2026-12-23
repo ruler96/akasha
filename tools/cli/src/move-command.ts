@@ -1,15 +1,16 @@
 import { callTool, type Fetcher } from '@akasha/client';
-import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, Tool } from '@akasha/core';
+import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, outputTemplateOf, OutputTextKey, Tool, outputTextOf } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { Command, MOVE_PHASE, MOVE_USAGE } from './constants';
+import { Command, MOVE_PHASE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
 import type { Session } from './session';
+import { CommandFailure } from './command-failure';
 
 export type MoveArguments = { toBox: string; sourceIds: string[]; externalReferences: string[] };
 
-type MoveFailure = { requested: string; reason: string };
+type MoveFailure = { requested: string; reason: string | null };
 
 export type MoveReport = { moved: number; unchanged: number; failures: MoveFailure[] };
 
@@ -19,7 +20,6 @@ const movePageSchema = z.object({
   ),
 });
 
-const MISSING_REASON = 'no reason reported';
 const EMPTY_REPORT: MoveReport = { moved: 0, unchanged: 0, failures: [] };
 
 function chunksOf<Item>({ items, size }: { items: Item[]; size: number }): Item[][] {
@@ -28,7 +28,7 @@ function chunksOf<Item>({ items, size }: { items: Item[]; size: number }): Item[
 
 export function parseMoveCommandLine({ argv }: { argv: string[] }): MoveArguments {
   const [command, ...rest] = argv;
-  if (command !== Command.Move) throw new Error(MOVE_USAGE);
+  if (command !== Command.Move) throw new CommandFailure({ key: OutputTextKey.UsageMove, values: {} });
   const { values } = parseArgs({
     args: rest,
     options: { to: { type: 'string' }, 'source-id': { type: 'string', multiple: true }, reference: { type: 'string', multiple: true } },
@@ -37,7 +37,7 @@ export function parseMoveCommandLine({ argv }: { argv: string[] }): MoveArgument
   const sourceIds = values['source-id'] === undefined ? [] : values['source-id'];
   const externalReferences = values.reference === undefined ? [] : values.reference;
   const hasSelection = sourceIds.length + externalReferences.length > 0;
-  if (values.to === undefined || !hasSelection) throw new Error(MOVE_USAGE);
+  if (values.to === undefined || !hasSelection) throw new CommandFailure({ key: OutputTextKey.UsageMove, values: {} });
   return { toBox: values.to, sourceIds, externalReferences };
 }
 
@@ -76,9 +76,7 @@ export async function runMove({
       failures: [
         ...report.failures,
         ...page.results.flatMap((result) =>
-          result.outcome === MoveOutcome.Error
-            ? [{ requested: result.requested, reason: result.reason === null ? MISSING_REASON : result.reason }]
-            : [],
+          result.outcome === MoveOutcome.Error ? [{ requested: result.requested, reason: result.reason }] : [],
         ),
       ],
     };
@@ -93,12 +91,18 @@ export async function runMove({
   }, Promise.resolve(EMPTY_REPORT));
 }
 
-export function moveReportLines({ report }: { report: MoveReport }): string[] {
+function failureReasonOf({ failure, locale }: { failure: MoveFailure; locale: string }): string {
+  if (failure.reason === null) return outputTextOf({ key: OutputTextKey.MoveNoReasonReported, locale }).text;
+  return redactedReasonOf({ reason: failure.reason, reference: failure.requested });
+}
+
+export function moveReportLines({ report, locale }: { report: MoveReport; locale: string }): string[] {
   return [
-    `moved ${report.moved}, ${report.unchanged} already in the box, ${report.failures.length} failed`,
-    ...report.failures.map(
-      (failure) =>
-        `${shortReferenceOf({ reference: failure.requested })}: ${redactedReasonOf({ reason: failure.reason, reference: failure.requested })}`,
-    ),
+    outputTemplateOf({
+      key: OutputTextKey.MoveSummary,
+      locale,
+      values: { moved: report.moved, unchanged: report.unchanged, failed: report.failures.length },
+    }).text,
+    ...report.failures.map((failure) => `${shortReferenceOf({ reference: failure.requested })}: ${failureReasonOf({ failure, locale })}`),
   ];
 }

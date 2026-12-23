@@ -15,7 +15,7 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
@@ -63,7 +63,12 @@ export async function verificationRetryAfterSeconds({
   return Math.max(1, Math.ceil((releaseInstant - clock.now()) / MILLISECONDS_PER_SECOND));
 }
 
-export function registerOwnerVerificationTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerVerificationToolsContext = Pick<
+  RoleContext,
+  'boxRepository' | 'clock' | 'database' | 'ownerLanguage' | 'jevVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
+>;
+
+export function registerOwnerVerificationTools({ server, context }: { server: ToolServer; context: OwnerVerificationToolsContext }): void {
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
@@ -97,7 +102,10 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
   }
 
   async function verifyPage({ maxSources, boxSlug, sourceIds, cursor, dryRun, includeUnrecorded }: VerifyInput) {
-    if (boxSlug !== undefined && (await findVisibleBox({ context, slug: boxSlug })) === null) {
+    if (
+      boxSlug !== undefined &&
+      (await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug: boxSlug })) === null
+    ) {
       return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
     }
     const retryAfterSeconds =

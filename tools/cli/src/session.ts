@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import {
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
@@ -12,63 +13,82 @@ import {
   TokenRequestRefusedError,
   type Fetcher,
 } from '@akasha/client';
-import {
-  DEFAULT_URL,
-  HTTP_OK,
-  KEYCHAIN_SERVICE,
-  LOST_RESPONSE_MESSAGE,
-  NOT_SIGNED_IN_MESSAGE,
-  OPEN_PROGRAM,
-  SESSION_ENDED_MESSAGE,
-} from './auth-constants';
+import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import type { Keychain, StoredCredentials } from './keychain';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
 import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey } from '@akasha/core';
 
 export type Session = { serverUrl: string; token: string };
 
 export type OpenedSession = { session: Session; fetcher: Fetcher };
 
-function requiredVariable({ environment, variable }: { environment: NodeJS.ProcessEnv; variable: EnvironmentVariable }): string {
+export type SessionEnvironment = Partial<Record<EnvironmentVariable, string>>;
+
+function requiredVariable({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): string {
   const value = environment[variable];
-  if (value === undefined || value.length === 0) throw new Error(`${variable} is not set`);
+  if (value === undefined || value.length === 0)
+    throw new CommandFailure({ key: OutputTextKey.EnvironmentVariableNotSet, values: { variable } });
   return value;
 }
 
-function isSet({ environment, variable }: { environment: NodeJS.ProcessEnv; variable: EnvironmentVariable }): boolean {
+function isSet({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): boolean {
   const value = environment[variable];
   return value !== undefined && value.length > 0;
 }
 
-export function hasEnvironmentToken({ environment }: { environment: NodeJS.ProcessEnv }): boolean {
+export function hasEnvironmentToken({ environment }: { environment: SessionEnvironment }): boolean {
   return isSet({ environment, variable: EnvironmentVariable.Token });
 }
 
 const UNLOCKED: SessionLock = { run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
-export function processLockOf({ environment, clock }: { environment: NodeJS.ProcessEnv; clock: () => number }): SessionLock {
+export function processLockOf({
+  environment,
+  clock,
+  random,
+}: {
+  environment: SessionEnvironment;
+  clock: () => number;
+  random: Random;
+}): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
-  return createProcessLock({ clock });
+  return createProcessLock({ clock, random });
 }
 
-export function sessionFromEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): Session {
+export async function hasSession({
+  environment,
+  origin,
+  keychain,
+}: {
+  environment: SessionEnvironment;
+  origin: string;
+  keychain: Keychain;
+}): Promise<boolean> {
+  if (hasEnvironmentToken({ environment })) return true;
+  if (!keychain.isAvailable) return false;
+  return (await keychain.read({ host: new URL(origin).host })) !== null;
+}
+
+export function sessionFromEnvironment({ environment }: { environment: SessionEnvironment }): Session {
   return {
     serverUrl: resourceOf({ origin: originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }) }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
-export function originOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+export function originOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
   return originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
-export function keychainServiceOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+export function keychainServiceOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.KeychainService })) return KEYCHAIN_SERVICE;
   return requiredVariable({ environment, variable: EnvironmentVariable.KeychainService });
 }
 
-export function openProgramOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+export function openProgramOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.OpenProgram })) return OPEN_PROGRAM;
   return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
@@ -85,8 +105,8 @@ function answerOf({ error }: { error: unknown }): number | RefreshTimeout | null
 
 function sessionErrorOf({ error }: { error: unknown }): unknown {
   if (!(error instanceof TokenRequestRefusedError)) return error;
-  const message = error.isAfterLostResponse ? LOST_RESPONSE_MESSAGE : SESSION_ENDED_MESSAGE;
-  return new Error(message, { cause: error });
+  const key = error.isAfterLostResponse ? OutputTextKey.SessionLostResponse : OutputTextKey.SessionEnded;
+  return new CommandFailure({ key, values: {}, cause: error });
 }
 
 function markAfterLostResponse(error: unknown): never {
@@ -135,13 +155,13 @@ export async function authorizedSession({
     };
     try {
       const stored = await keychain.read({ host });
-      if (stored === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
+      if (stored === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
       const tokens = await refreshAfterLostResponse({ stored, fetcher });
       facts.answer = HTTP_OK;
       const rotated = { ...stored, refreshToken: tokens.refreshToken };
       facts.keychainWrite = KeychainWriteOutcome.Failed;
       await keychain.write({ host, credentials: rotated }).catch((error: unknown) => {
-        throw new Error(SESSION_ENDED_MESSAGE, { cause: error });
+        throw new CommandFailure({ key: OutputTextKey.SessionEnded, values: {}, cause: error });
       });
       facts.keychainWrite = KeychainWriteOutcome.Ok;
       current = rotated;
@@ -184,7 +204,7 @@ export async function authorizedSession({
     token: string;
   }): Promise<Response> {
     const headers = new Headers(init?.headers);
-    headers.set('authorization', `Bearer ${token}`);
+    headers.set('authorization', `${BEARER_SCHEME} ${token}`);
     return fetcher(input, { ...init, headers });
   }
 
@@ -207,7 +227,7 @@ export async function openSession({
   clock,
   attempts = DISCARDING_SESSION_LOG,
 }: {
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   origin: string;
   keychain: Keychain;
   lock: SessionLock;
@@ -219,6 +239,6 @@ export async function openSession({
     return { session: sessionFromEnvironment({ environment }), fetcher };
   }
   const credentials = await keychain.read({ host: new URL(origin).host });
-  if (credentials === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
+  if (credentials === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
   return authorizedSession({ credentials, keychain, lock, fetcher, clock, attempts });
 }

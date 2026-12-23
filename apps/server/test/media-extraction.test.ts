@@ -26,8 +26,6 @@ import {
   ImportOutcome,
   restoreBatchesOf,
   restoreRecordSchema,
-  intakeStatements,
-  linkMediaStatements,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
@@ -56,8 +54,8 @@ import {
   type Random,
   type VerificationDecision,
   systemClock,
-  systemRandom,
 } from '@akasha/core';
+import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -67,7 +65,7 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifyAiError, workersAiExtractor } from '../src/media-extractors';
+import { classifyAiError, workersAiExtractor } from '../src/index';
 import {
   MEDIA_IMAGE_TOO_SMALL_MESSAGE,
   MEDIA_QUEUED_REASON,
@@ -82,6 +80,7 @@ import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
+import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -250,7 +249,7 @@ function runSlice({
   extractor,
   port = null,
   verify = cleanVerifier,
-  random = systemRandom,
+  random = testRandom,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
@@ -622,8 +621,11 @@ describe('media text extraction', () => {
         const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
         const at = instantOf({ clock: systemClock });
         const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
-        const statements = ids.flatMap((sourceId, index) => [
-          ...intakeStatements({
+        const database = createDurableDatabase({ storage: state.storage });
+        const intakeRepository = sqlIntakeRepository({ database });
+        const mediaJobRepository = sqlMediaJobRepository({ database });
+        const operations = ids.flatMap((sourceId, index) => [
+          intakeRepository.insertOperation({
             sourceId,
             mediaType: MediaType.Note,
             contentHash: `stress-hash-${index}`,
@@ -641,9 +643,9 @@ describe('media text extraction', () => {
             originalDate: null,
             externalReference: null,
           }),
-          ...linkMediaStatements({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
+          mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
         ]);
-        await createDurableDatabase({ storage: state.storage }).transaction(statements);
+        await sqlUnitOfWork({ database }).commit({ operations });
         return ids;
       });
       expect(sourceIds).toHaveLength(STRESS_SOURCE_COUNT);
@@ -741,7 +743,7 @@ describe('Jev on extracted text', () => {
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -775,7 +777,7 @@ describe('Jev on extracted text', () => {
     };
     const { extractor, calls } = echoExtractor();
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
+      instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
     );
     expect(calls).toHaveLength(1);
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -793,7 +795,7 @@ describe('Jev on extracted text', () => {
     };
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify: rejectingVerify,
@@ -817,7 +819,7 @@ describe('Jev on extracted text', () => {
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -837,7 +839,7 @@ describe('Jev on extracted text', () => {
     const { verify } = recordingVerifier(null);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -1269,7 +1271,7 @@ describe('held extracted text in an open box', () => {
     const calls: string[] = [];
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: psychiatristExtractor(),
         verify: async ({ text }) => {
@@ -1861,6 +1863,7 @@ describe('splitting oversized text into linked parts', () => {
         return `fake-part-${partsCreated}`;
       },
       fraction: () => 0,
+      bytes: ({ length }) => new Uint8Array(length),
     };
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, random });
     const parts = await partsOfSourceOf({ owner, sourceId });

@@ -1,0 +1,97 @@
+import {
+  AgentRole,
+  constantOwnerTimeZoneOf,
+  createSourceVectorCache,
+  EMBEDDING_SPEND_PROVIDER,
+  EmbedOutcomeKind,
+  ownerLanguageOf,
+  systemClock,
+  type Random,
+  type SqlDatabase,
+  type Verifier,
+} from '@akasha/core';
+import {
+  sqlAuditLog,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlIntakeDuplicates,
+  sqlUnitOfWork,
+  sqlEmbeddingBackfill,
+  sqlGraphReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlVectorIndex,
+} from '@akasha/store-sqlite';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
+import type { RoleContext } from '../src/context';
+import type { ConnectionCapability } from '../src/connection-capability';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
+import type { TestRepositories } from './brain';
+import { TEST_USER_LOCALE } from './owners';
+
+export const INTAKE_MODEL = 'test-model';
+
+export function intakeRoleContextOf({
+  database,
+  repositories,
+  random,
+  jevVerifier,
+}: {
+  database: SqlDatabase;
+  repositories: TestRepositories;
+  random: Random;
+  jevVerifier: Verifier;
+}): RoleContext {
+  return {
+    scope: { role: AgentRole.Owner, allowedBoxes: null },
+    clientId: 'random-test-client',
+    database,
+    ...repositories,
+    jevVerifier,
+    ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
+    connection: {} as ConnectionCapability,
+    verificationFlight: { isRunning: false },
+    scheduleMediaExtraction: () => Promise.resolve(),
+    preparesMedia: false,
+    embedder: {
+      model: INTAKE_MODEL,
+      dimension: 1,
+      embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
+    },
+    vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
+    pause: () => Promise.resolve(),
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
+    intakeDuplicates: sqlIntakeDuplicates({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
+    scheduleSourceVectors: () => Promise.resolve(),
+    isEdgeExtractorConfigured: false,
+    spendLedger: memorySpendLedger(),
+    random,
+    clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+  };
+}

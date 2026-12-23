@@ -16,7 +16,7 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
@@ -66,11 +66,33 @@ function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-export function registerOwnerImportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerImportToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'importRepository'
+  | 'intakeRepository'
+  | 'ownerLanguage'
+  | 'jevVerifier'
+  | 'mediaJobRepository'
+  | 'random'
+  | 'scheduleMediaExtraction'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'unitOfWork'
+  | 'verificationRepository'
+>;
+
+export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: OwnerImportToolsContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
-    const { box, message } = await chooseBox({ context, slug: item.box });
+    const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box });
     if (box === null) return failed({ reason: message });
     const { externalReference } = item;
     const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });

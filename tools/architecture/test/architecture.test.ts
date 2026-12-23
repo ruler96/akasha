@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
   adapterFileViolationsOf,
@@ -14,6 +15,7 @@ import {
   hostRegistryViolationsOf,
   hostViolationsOf,
   importViolationsOf,
+  statementImportViolationsOf,
   manifestViolationsOf,
   networkViolationsOf,
   patchViolationsOf,
@@ -22,6 +24,9 @@ import {
   portShadowViolationsOf,
   processorImportViolationsOf,
   localeViolationsOf,
+  userTextViolationsOf,
+  noSqlInCoreViolationsOf,
+  contractSuiteViolationsOf,
   rootContentViolationsOf,
   promptFileViolationsOf,
   Rule,
@@ -29,6 +34,7 @@ import {
   sourceFilesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
+  testSupportViolationsOf,
   type Violation,
   vendorNameViolationsOf,
 } from '../src/rules';
@@ -38,6 +44,7 @@ const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.jso
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
 const MAIN_BRANCH = 'main';
+const MERGE_HEAD_REF = 'MERGE_HEAD';
 const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
 
@@ -143,12 +150,15 @@ describe('forbidden API rule', () => {
     expect(forbiddenApiViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const at = Date.now();' }).length).toBe(1);
   });
 
-  it.each(['tools/cli/src/planted.ts', 'apps/media-container/src/planted.ts', 'apps/future-app/src/planted.ts'])(
-    'flags a forbidden call in a plain file under %s',
-    (file) => {
-      expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
-    },
-  );
+  it.each([
+    'tools/cli/src/move-command.ts',
+    'tools/cli/src/planted.ts',
+    'tools/docs-check/src/planted.ts',
+    'apps/media-container/src/planted.ts',
+    'apps/future-app/src/planted.ts',
+  ])('flags a forbidden call in a plain file under %s', (file) => {
+    expect(forbiddenApiViolationsOf({ file, text: 'const at = Date.now();' }).length).toBe(1);
+  });
 
   it('allows the same calls in a node adapters file', () => {
     expect(
@@ -495,7 +505,7 @@ describe('processor import rule', () => {
 
   it('flags an adapter imported from anything but a composition root', () => {
     const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
-    expect(processorImportViolationsOf({ file: 'tools/cli/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/move-command.ts', text }).length).toBe(1);
     expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
   });
 
@@ -507,6 +517,48 @@ describe('processor import rule', () => {
   it('flags a processor import from a file that is only named like an adapter', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
+  });
+
+  it('lets an adapter be imported by its own unit test of the same basename', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text })).toEqual([]);
+  });
+
+  it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
+    const text = "import { openrouterEdgeExtractor } from '../src/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({ file: 'libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts', text }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter imported by a live test of another adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text }).length).toBe(1);
+  });
+
+  it('lets an adapter be imported by any contract test', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.contract.test.ts', text })).toEqual([]);
+  });
+
+  it('flags an adapter imported by a test of another name', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/verifier.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported by its own unit test under a different adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a source file, even one named after it', () => {
+    const text = "import { pauseOf } from './pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a file named like a contract test without the contract suffix', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text }).length).toBe(1);
   });
 });
 
@@ -569,6 +621,106 @@ describe('locale literals and calls', () => {
 
   it('ignores the test files', () => {
     expect(localeViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "const zone = 'UTC';" })).toEqual([]);
+  });
+});
+
+describe('user-facing text in the command line', () => {
+  it('flags a prose literal in any command line module', () => {
+    expect(
+      userTextViolationsOf({
+        file: 'tools/cli/src/setup-command.ts',
+        text: "function install() { throw new Error('Plugin install failed'); }",
+      }),
+    ).toEqual([{ file: 'tools/cli/src/setup-command.ts', rule: 'user-text', detail: 'Plugin install failed' }]);
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/progress.ts', text: 'const label = `${count} files are seen`;' }).length,
+    ).toBeGreaterThan(0);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/constants.ts', text: "export const USAGE = 'usage: akasha whoami';" }).length).toBe(
+      1,
+    );
+  });
+
+  it('allows machine tokens, identifiers and catalogue lookups', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "const flag = '--dry-run'; const type = 'string';" }),
+    ).toEqual([]);
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const t = outputTemplateOf({ key, locale, values }).text;' }),
+    ).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const line = `${status}: ${sourceId}`;' })).toEqual([]);
+  });
+
+  it('ignores type literals, test files, test doubles, markdown export content and the launchd plist', () => {
+    expect(userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "type Mode = 'Plugin install failed';" })).toEqual([]);
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/setup-command.test.ts', text: "throw new Error('Plugin install failed');" }),
+    ).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/fake-server.ts', text: "const reply = 'Source not found';" })).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/markdown.ts', text: "const line = 'Entity is not in the export';" })).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/watch-launchd.ts', text: 'const xml = \'<plist version="1.0">\';' })).toEqual([]);
+    expect(userTextViolationsOf({ file: 'apps/server/src/setup-command.ts', text: "throw new Error('Plugin install failed');" })).toEqual(
+      [],
+    );
+  });
+});
+
+describe('no SQL in the core rule', () => {
+  const CORE_FILE = 'libs/core/src/planted.ts';
+
+  it('flags an uppercase SQL keyword in a string or template literal', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'SELECT id FROM sources';" })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'SELECT' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'CREATE TABLE IF NOT EXISTS boxes (id TEXT)';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+  });
+
+  it('flags lowercase SQL whose shape is a statement', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'select id from sources where id = ?';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'update facts set status = ?';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'with recent as (select 1)';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'pragma table_info(boxes)';" }).length).toBe(1);
+  });
+
+  it('does not flag prose that happens to start with a verb', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'select a box';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'delete the source';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'update the fact';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: '// TODO: SELECT the boxes\nconst a = 1;' })).toEqual([]);
+  });
+
+  it('flags a value import of the SQL driver types and an import of the store package', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "import { SqlStatement } from './sql-database';" })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'SqlStatement' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "import { sqlSpendLedger } from '@akasha/store-sqlite';" }).length).toBe(1);
+  });
+
+  it('flags a call to prepare on a database, and not a RegExp exec', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'database.prepare(statement).run();' })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'prepare' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'const match = pattern.exec(value);' })).toEqual([]);
+  });
+
+  it('is limited to non-test core source', () => {
+    expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+  });
+});
+
+describe('SQL inventory by storage PR', () => {
+  it('names the storage PR that removes a core SQL module, and the schema PR for a schema', () => {
+    expect(storagePrLabelOf({ file: 'libs/core/src/graph-writes.ts' })).toBe('PR 4');
+    expect(storagePrLabelOf({ file: 'libs/core/src/boxes-schema.ts' })).toBe('PR 9');
+    expect(storagePrLabelOf({ file: 'libs/core/src/schema-migrations.ts' })).toBe('PR 9');
+    expect(storagePrLabelOf({ file: 'libs/core/src/brand-new-statements.ts' })).toBe('unassigned');
+  });
+
+  it('gives every SQL-bearing core module a storage PR', () => {
+    const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
+    expect(unassigned).toEqual([]);
   });
 });
 
@@ -708,7 +860,7 @@ describe('cast, fallback and patch rules', () => {
 
   it('allows a single cast, and a double cast in tools and tests', () => {
     expect(castViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const body = payload as Body;' })).toEqual([]);
-    expect(castViolationsOf({ file: 'tools/cli/src/planted.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
+    expect(castViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
     expect(castViolationsOf({ file: 'apps/server/src/planted.test.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
   });
 
@@ -828,6 +980,26 @@ describe('cli composition root', () => {
   });
 });
 
+describe('statement import rule', () => {
+  it('flags an app importing a statement builder from the store, type-only or not', () => {
+    const text = "import { intakeStatements, type insertFactStatements } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text }).map(({ detail }) => detail)).toEqual([
+      '@akasha/store-sqlite intakeStatements',
+      '@akasha/store-sqlite insertFactStatements',
+    ]);
+  });
+
+  it('allows an app to import a repository factory or an operation from the store', () => {
+    const text = "import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text })).toEqual([]);
+  });
+
+  it('does not check libs, which own the statements', () => {
+    const text = "import { intakeStatements } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'libs/store-sqlite/test/planted.ts', text })).toEqual([]);
+  });
+});
+
 describe('the repository', () => {
   const violations = checkRepository({ root: REPOSITORY_ROOT });
 
@@ -841,6 +1013,10 @@ describe('the repository', () => {
 
   it('has no prompt outside a prompt file', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.PromptFile) })).toEqual([]);
+  });
+
+  it('has no statement builder imported into an app', () => {
+    expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.StatementImport) })).toEqual([]);
   });
 
   it('has no SQL clock read outside the allow-list', () => {
@@ -891,12 +1067,22 @@ function refExists({ ref }: { ref: string }): boolean {
   }
 }
 
+function mergeHeadOf(): string | null {
+  if (!refExists({ ref: MERGE_HEAD_REF })) return null;
+  return gitOf({ args: ['rev-parse', MERGE_HEAD_REF] }).trim();
+}
+
+function mergeBaseArgsOf({ mergeHead, baseRef }: { mergeHead: string | null; baseRef: string }): string[] {
+  if (mergeHead === null) return ['merge-base', 'HEAD', baseRef];
+  return ['merge-base', mergeHead, baseRef];
+}
+
 function baseCommitOf(): string {
   const baseBranch = baseBranchOf();
   const baseRef = `origin/${baseBranch}`;
   if (!refExists({ ref: baseRef })) gitOf({ args: ['fetch', '--no-tags', 'origin', baseBranch] });
   if (!refExists({ ref: baseRef })) throw new Error(`The base ${baseRef} is missing; fetch it with: git fetch origin ${baseBranch}`);
-  return gitOf({ args: ['merge-base', 'HEAD', baseRef] }).trim();
+  return gitOf({ args: mergeBaseArgsOf({ mergeHead: mergeHeadOf(), baseRef }) }).trim();
 }
 
 function adrNumberOf(fileName: string): string {
@@ -1160,5 +1346,78 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
       text: 'const environment = process.env;\nexport const text = `${environment}`;',
     });
     expect(violations.length).toBe(1);
+  });
+});
+
+describe('merge base of the allow-list ratchet', () => {
+  it('compares with the branch point when no merge is in progress', () => {
+    expect(mergeBaseArgsOf({ mergeHead: null, baseRef: 'origin/main' })).toEqual(['merge-base', 'HEAD', 'origin/main']);
+  });
+
+  it('compares with the merge head while a merge is in progress, so the approved main entries are not new', () => {
+    expect(mergeBaseArgsOf({ mergeHead: 'abc123', baseRef: 'origin/main' })).toEqual(['merge-base', 'abc123', 'origin/main']);
+  });
+});
+
+describe('contract suite rule', () => {
+  const PORT_TYPES = ['SpendLedger'];
+
+  function sourcesOf(fixtures: Record<string, string>): { file: string; text: string }[] {
+    return Object.entries(fixtures).map(([file, text]) => ({ file, text }));
+  }
+
+  it('flags a new fake with no contract suite that imports it', () => {
+    const sources = sourcesOf({ 'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('passes a fake whose contract suite imports it', () => {
+    const sources = sourcesOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.contract.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('does not count an ordinary test that imports the fake as its contract suite', () => {
+    const sources = sourcesOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toHaveLength(1);
+  });
+
+  it('flags a fake or memory factory whose return type is an exported port with no contract suite', () => {
+    const sources = sourcesOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger({ name }: { name: string }): SpendLedger {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'libs/planted/src/ledger.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('ignores a factory whose return type is not an exported port', () => {
+    const sources = sourcesOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger(): Plain {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('skips a fake that is on the explicit exclusion list', () => {
+    const sources = sourcesOf({ 'tools/cli/src/fake-server.ts': 'export function createFakeServer() {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+});
+
+describe('test support rule', () => {
+  it('flags a production file importing the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.TestSupport, detail: '@akasha/core/test-support' },
+    ]);
+  });
+
+  it('allows a test file to import the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/test/pause.contract.test.ts', text })).toEqual([]);
+    expect(testSupportViolationsOf({ file: 'tools/cli/test/fixture.ts', text })).toEqual([]);
   });
 });

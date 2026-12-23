@@ -313,6 +313,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,
+          toolServerOf: this.dependencies.toolServerOf,
         }),
       { route: RESOURCE_ROUTE },
     );

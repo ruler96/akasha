@@ -3,7 +3,6 @@ import { MEMORY_PROTOCOL } from '@akasha/core';
 export const SECONDS_PER_DAY = 86400;
 export const MILLISECONDS_PER_SECOND = 1000;
 export const RESOURCE_ROUTE = '/mcp';
-export const DECLARED_APP_NAME_SUFFIX = ' (name declared by the app)';
 export const EXTENSION_ORIGIN_REFUSED_TEXT = 'Chrome extension origins are not served';
 export const MEDIA_ROUTE = `${RESOURCE_ROUTE}/media`;
 export const AUTHORIZE_ROUTE = '/authorize';
@@ -190,6 +189,7 @@ export const OAUTH_GRANT_KEY_PREFIX = 'grant';
 export const OAUTH_TOKEN_KEY_PREFIX = 'token';
 export const OBJECT_DELETE_MAX_KEYS = 1000;
 export const EDGE_BACKLOG_MAX_LIMIT = 500;
+export const EDGE_BACKLOG_PAGE_SIZE = 200;
 
 export const MEDIA_TEXT_WINDOW_BYTES = 8 * 1024 * 1024;
 export const MEDIA_TEXT_SPLIT_PARTS_PER_SLICE = 8;

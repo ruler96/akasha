@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  intakeStatements,
   MediaType,
   READ_SOURCES_BUDGET_BYTES,
   READ_SOURCES_MAX_COUNT,
@@ -14,8 +13,9 @@ import {
   type SourcePage,
   type SourcePassage,
 } from '@akasha/core';
-import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
-import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { intakeStatements } from '../src/graph-statements';
+import { CAREER_BOX, CLIENT_BOX, OLD_BOX, boxIdBySlug, seedBoxes, type BoxSeed } from './box-fixture';
+import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlRoleReadModel } from '../src';
 

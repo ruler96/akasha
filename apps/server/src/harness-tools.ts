@@ -1,6 +1,7 @@
 import {
   addDays,
   AgentRole,
+  boxScopeOf,
   localDayOf,
   nextLocalMidnightMilliseconds,
   EMBEDDING_SPEND_CAP_REASON,
@@ -13,7 +14,7 @@ import {
   DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -39,7 +40,7 @@ function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
 }
 
-async function vectorBackfillOf({ context }: { context: RoleContext }) {
+async function vectorBackfillOf({ context }: { context: Pick<RoleContext, 'embeddingBackfill' | 'embeddingSpend' | 'ownerTimeZone'> }) {
   const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
   const timeZone = await context.ownerTimeZone.current();
@@ -49,7 +50,27 @@ async function vectorBackfillOf({ context }: { context: RoleContext }) {
   return { pendingSources, spentTodayUsd, capUsd, reason, resetsAt };
 }
 
-export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type HarnessToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clientId'
+  | 'clock'
+  | 'connection'
+  | 'database'
+  | 'embeddingBackfill'
+  | 'embeddingSpend'
+  | 'handoffRepository'
+  | 'harnessReadModel'
+  | 'notImportedRepository'
+  | 'ownerLanguage'
+  | 'ownerTimeZone'
+  | 'roleReadModel'
+  | 'scope'
+  | 'userLocale'
+>;
+
+export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
   const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(
@@ -69,11 +90,11 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         until: addDays({ iso: today, days: BRIEF_COMMITMENT_WINDOW_DAYS }),
         limit: BRIEF_COMMITMENT_LIMIT,
       });
-      const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
-      const boxRows = await harnessReadModel.boxCounts({ scope });
+      const factRows = await harnessReadModel.recentFacts({ boxScope: boxScopeOf({ scope }), limit: BRIEF_FACT_LIMIT });
+      const boxRows = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
       const visibleBoxes = await boxRepository.visibleBoxes({ scope });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
-      const proposed = await harnessReadModel.proposedCounts({ scope });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
+      const proposed = await harnessReadModel.proposedCounts({ boxScope: boxScopeOf({ scope }) });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
       const openHandoffCount = await handoffRepository.openHandoffCount({ scope, since: handoffSince });
       const newestRow = (await handoffRepository.visibleHandoffs({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince })).at(
@@ -129,7 +150,14 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         facts.kept.length < factRows.length ||
         boxes.kept.length < boxRows.filter((row) => row.sources > 0).length ||
         sources.kept.length < sourceRows.length;
-      await recordRead({ context, tool: Tool.Brief, count: commitments.kept.length + facts.kept.length + sources.kept.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Brief,
+        count: commitments.kept.length + facts.kept.length + sources.kept.length,
+      });
       return resultWithSource({
         tool: Tool.Brief,
         content: {
@@ -163,10 +191,17 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
     },
     async () => {
       const selection = await connection.selection();
-      const boxes = await harnessReadModel.boxCounts({ scope });
-      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
+      const boxes = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
+      const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
       const vectorBackfill = await vectorBackfillOf({ context });
-      await recordRead({ context, tool: Tool.Status, count: boxes.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Status,
+        count: boxes.length,
+      });
       return resultWithSource({
         tool: Tool.Status,
         content: {
@@ -176,6 +211,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           connection: { state: connectionBoxStateOf({ selection }), selection },
           boxes,
           pendingEnrichment,
+          userLocale: context.userLocale,
           ...(scope.role === AgentRole.Owner ? { vectorBackfill, language: context.ownerLanguage } : {}),
         },
       });

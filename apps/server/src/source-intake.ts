@@ -10,7 +10,9 @@ import {
   SENSITIVITY_ORDER,
   verifierDivergences,
   type BoxRecord,
+  type BoxRepository,
   type Domain,
+  type GrantScope,
   type MediaType,
   type Sensitivity,
   type Tool,
@@ -44,8 +46,16 @@ export function contentHashOf({ text }: { text: string }): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-export async function chooseBox({ context, slug }: { context: RoleContext; slug: string }): Promise<BoxChoice> {
-  const box = await findVisibleBox({ context, slug });
+export async function chooseBox({
+  boxRepository,
+  scope,
+  slug,
+}: {
+  boxRepository: BoxRepository;
+  scope: GrantScope;
+  slug: string;
+}): Promise<BoxChoice> {
+  const box = await findVisibleBox({ boxRepository, scope, slug });
   if (box === null) return { box: null, message: BOX_NOT_FOUND_MESSAGE };
   if (box.archivedAt !== null) return { box: null, message: ARCHIVED_BOX_MESSAGE };
   return { box, message: null };
@@ -75,6 +85,27 @@ function fittingBoxMessage({ box, sensitivity, fitting }: { box: BoxRecord; sens
 }
 
 // NB ADR 0010: remember and import_sources share this one intake; Jev reads the text of any box, restricted included, when the caller asks.
+type IngestSourceContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'intakeRepository'
+  | 'ownerLanguage'
+  | 'jevVerifier'
+  | 'mediaJobRepository'
+  | 'random'
+  | 'scheduleMediaExtraction'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'unitOfWork'
+  | 'verificationRepository'
+>;
+
 export async function ingestSource({
   context,
   tool,
@@ -90,7 +121,7 @@ export async function ingestSource({
   provenance,
   shouldVerify,
 }: {
-  context: RoleContext;
+  context: IngestSourceContext;
   tool: Tool;
   box: BoxRecord;
   text: string;

@@ -6,6 +6,8 @@ import type { ExportRecordKind } from '@akasha/core';
 import { ExportFileName, TEMPORARY_DIRECTORY_PREFIX } from './constants';
 import type { ExportFile } from './export-files';
 import { isMissingFile } from './file-errors';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey } from '@akasha/core';
 
 type ManifestFile = { path: string; sha256: string; bytes: number };
 export type Manifest = { counts: Record<ExportRecordKind, number>; files: ManifestFile[] };
@@ -23,7 +25,7 @@ async function isNonEmptyDirectory({ directory }: { directory: string }): Promis
 
 export async function assertWritable({ directory, force }: { directory: string; force: boolean }): Promise<void> {
   const isBlocked = !force && (await isNonEmptyDirectory({ directory }));
-  if (isBlocked) throw new Error(`${directory} is not empty; pass --force to replace it`);
+  if (isBlocked) throw new CommandFailure({ key: OutputTextKey.ExportDirectoryNotEmpty, values: { directory } });
 }
 
 function manifestOf({ files, counts }: { files: ExportFile[]; counts: Record<ExportRecordKind, number> }): Manifest {

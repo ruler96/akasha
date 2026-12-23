@@ -9,7 +9,7 @@ import {
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -25,7 +25,30 @@ import { instantOf } from './time';
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
-export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type WriteToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clientId'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'intakeRepository'
+  | 'ownerLanguage'
+  | 'jevVerifier'
+  | 'mediaJobRepository'
+  | 'random'
+  | 'roleReadModel'
+  | 'scheduleMediaExtraction'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'unitOfWork'
+  | 'verificationRepository'
+>;
+
+export function registerWriteTools({ server, context }: { server: ToolServer; context: WriteToolsContext }): void {
   const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
@@ -49,7 +72,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ text, sourceType, title, occurredAt, url, model, box: boxSlug, domain, sensitivity: proposedSensitivity, classification }) => {
-      const { box, message } = await chooseBox({ context, slug: boxSlug });
+      const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: boxSlug });
       if (box === null) return errorResult({ message });
       if (box.domain !== domain) return errorResult({ message: `Box ${box.slug} is for domain ${box.domain}` });
       const outcome = await ingestSource({
@@ -84,7 +107,14 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
     },
     async ({ limit }) => {
       const records = await roleReadModel.pending({ scope, limit });
-      await recordRead({ context, tool: Tool.PendingEnrichment, count: records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.PendingEnrichment,
+        count: records.length,
+      });
       return resultWithSource({ tool: Tool.PendingEnrichment, content: records });
     },
   );

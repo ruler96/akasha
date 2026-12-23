@@ -5,21 +5,19 @@ import {
   MEDIA_NOT_SUPPORTED_YET_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
   NotImportedReason,
+  outputTextOf,
+  OutputTextKey,
   Tool,
 } from '@akasha/core';
 import { z } from 'zod';
-import {
-  NOT_IMPORTED_DETAIL_MAX_LENGTH,
-  NOT_IMPORTED_RECORD_BATCH_SIZE,
-  WATCH_UNIDENTIFIED_BINARY_MIME,
-  WATCH_UNKNOWN_BINARY_DETAIL,
-} from './constants';
+import { NOT_IMPORTED_DETAIL_MAX_LENGTH, NOT_IMPORTED_RECORD_BATCH_SIZE, WATCH_UNIDENTIFIED_BINARY_MIME } from './constants';
 import type { ImportFailure, ImportRefusal } from './import-command';
 import { chunksOf } from './watch-batches';
 import type { RenditionFailure } from './rendition-attach';
 import type { Session } from './session';
 import { isIdentifiedFile, type IdentifiedFile, type WatchedFile } from './watch-changes';
 import { WATCH_REFERENCE_PREFIX } from './watch-plan';
+import { CommandFailure } from './command-failure';
 
 export type NotImportedItem = {
   box: string;
@@ -41,7 +39,7 @@ const recordAnswerSchema = z.object({ recorded: z.number().int().min(0) });
 
 function fileOfSha({ files, sha256 }: { files: WatchedFile[]; sha256: string }): IdentifiedFile {
   const file = files.filter(isIdentifiedFile).find((candidate) => candidate.sha256 === sha256);
-  if (file === undefined) throw new Error(`no identified watched file has sha256 ${sha256}`);
+  if (file === undefined) throw new CommandFailure({ key: OutputTextKey.WatchFileNotIdentified, values: { sha256 } });
   return file;
 }
 
@@ -103,7 +101,7 @@ export function notImportedItemsOf({
   ];
 }
 
-export function unknownBinaryItemsOf({ box, files }: { box: string; files: WatchedFile[] }): NotImportedItem[] {
+export function unknownBinaryItemsOf({ box, files, locale }: { box: string; files: WatchedFile[]; locale: string }): NotImportedItem[] {
   return files
     .filter((file) => file.mime === null)
     .map((file) => ({
@@ -113,7 +111,7 @@ export function unknownBinaryItemsOf({ box, files }: { box: string; files: Watch
       size: file.size,
       sha256: file.sha256,
       reason: NotImportedReason.NotSupportedYet,
-      detail: WATCH_UNKNOWN_BINARY_DETAIL,
+      detail: outputTextOf({ key: OutputTextKey.WatchUnknownBinary, locale }).text,
     }));
 }
 

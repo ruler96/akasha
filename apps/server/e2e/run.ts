@@ -20,9 +20,10 @@ import {
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
-import { httpFetch, pauseFor } from './node-adapters';
+import { httpFetchOf, pauseFor } from './node-adapters';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 
+const httpFetch = httpFetchOf();
 const execute = promisify(execFile);
 
 const [PORT, INSPECTOR_PORT] = await freePortsOf({ count: 2 });
@@ -200,10 +201,11 @@ async function containerMebibytes({ identifiers }: { identifiers: string[] }): P
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => {
-      const [, amount, unit] = /^([\d.]+)([A-Za-z]+)/.exec(line) ?? [];
-      const factor = STAT_UNITS[unit ?? ''];
-      if (amount === undefined || factor === undefined) throw new Error(`Unreadable memory usage: ${line}`);
-      return Number(amount) * factor;
+      const match = /^([\d.]+)([A-Za-z]+)/.exec(line);
+      if (match === null) throw new Error(`Unreadable memory usage: ${line}`);
+      const [, amount, unit] = match;
+      if (amount === undefined || unit === undefined || STAT_UNITS[unit] === undefined) throw new Error(`Unreadable memory usage: ${line}`);
+      return Number(amount) * STAT_UNITS[unit];
     });
   return Math.max(0, ...usages);
 }

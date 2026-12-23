@@ -4,7 +4,8 @@ import { createWriteStream } from 'node:fs';
 import { chmod, mkdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { ExportRecordKind } from '@akasha/core';
+import { ExportRecordKind, OutputTextKey } from '@akasha/core';
+import { CommandFailure } from './command-failure';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY, MEDIA_DOWNLOAD_PHASE } from './constants';
 import { DIGEST_ENCODING, HASH_ALGORITHM } from './media-file';
 import { authorization, DEFAULT_MEDIA_LIMITS, mediaAddress, transferTimeoutOf } from './media-client';
@@ -25,7 +26,7 @@ function hashingOf({ hash }: { hash: Hash }): (source: AsyncIterable<Uint8Array>
 }
 
 async function writeVerifiedDownload({ response, sha256, file }: { response: Response; sha256: string; file: string }): Promise<void> {
-  if (response.body === null) throw new Error(`Media ${sha256} arrived empty`);
+  if (response.body === null) throw new CommandFailure({ key: OutputTextKey.MediaArrivedEmpty, values: { sha256 } });
   const partial = `${file}${PARTIAL_SUFFIX}`;
   const hash = createHash(HASH_ALGORITHM);
   await rm(partial, { force: true });
@@ -39,7 +40,7 @@ async function writeVerifiedDownload({ response, sha256, file }: { response: Res
   }
   if (hash.digest(DIGEST_ENCODING) !== sha256) {
     await rm(partial, { force: true });
-    throw new Error(`Media ${sha256} arrived altered`);
+    throw new CommandFailure({ key: OutputTextKey.MediaArrivedAltered, values: { sha256 } });
   }
   await rename(partial, file);
   await chmod(file, FILE_MODE);

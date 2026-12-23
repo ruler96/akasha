@@ -1,4 +1,5 @@
 import type { SpawnSyncReturns } from 'node:child_process';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 
 export type SpawnEnd = { status: number | null; signal: NodeJS.Signals | null; errorText: string | null };
 
@@ -6,10 +7,10 @@ export function spawnEndOf({ result }: { result: Pick<SpawnSyncReturns<string>, 
   return { status: result.status, signal: result.signal, errorText: errorTextOf({ error: result.error }) };
 }
 
-export function spawnEndTextOf({ end }: { end: SpawnEnd }): string {
-  if (end.errorText !== null) return `spawn error ${end.errorText}`;
-  if (end.signal !== null) return `killed by ${end.signal}`;
-  return `exit ${end.status}`;
+export function spawnEndTextOf({ end, locale }: { end: SpawnEnd; locale: string }): string {
+  if (end.errorText !== null) return outputTemplateOf({ key: OutputTextKey.SpawnError, locale, values: { detail: end.errorText } }).text;
+  if (end.signal !== null) return outputTemplateOf({ key: OutputTextKey.SpawnKilled, locale, values: { signal: end.signal } }).text;
+  return outputTemplateOf({ key: OutputTextKey.SpawnExit, locale, values: { status: String(end.status) } }).text;
 }
 
 function errorTextOf({ error }: { error: Error | undefined }): string | null {

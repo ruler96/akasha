@@ -1,20 +1,20 @@
+import type { Random } from '@akasha/core';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
+import { OutputTextKey } from '@akasha/core';
 import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
-  NO_HOME_DIRECTORY_MESSAGE,
   SESSION_LOCK_DIRECTORY,
   SESSION_LOCK_FILE,
   SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
-  SESSION_LOCK_HEARTBEAT_MESSAGE,
-  SESSION_LOCK_TIMEOUT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { isMissingFile } from './file-errors';
-import { pauseFor, randomToken, repeatEvery } from './node-adapters';
+import { pauseFor, repeatEvery } from './node-adapters';
+import { CommandFailure } from './command-failure';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
 
@@ -28,6 +28,7 @@ type LockOptions = {
   beforeTakeOver: () => Promise<void>;
   touchFile: (target: { path: string; at: Date }) => Promise<void>;
   clock: () => number;
+  random: Random;
 };
 
 const FILE_EXISTS_CODE = 'EEXIST';
@@ -103,10 +104,10 @@ async function waitForGuard({
 
 // NB ADR 0011: a stale lock is taken over under a takeover guard that only one process holds; the holder removes the lock only if it still holds the stale token it checked, so a fresh lock is never removed and two takeovers never both create one.
 async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
-  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock } = options;
+  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
-  const guardToken = randomToken();
+  const guardToken = random.uuid();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken });
   if (!isGuarded) {
     await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock });
@@ -139,7 +140,7 @@ async function acquire({
   const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock } = options;
   if (await tryCreate({ path, token })) return { isTakenOver: false };
   const isTimedOut = clock() - startedAt > timeoutMilliseconds;
-  if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
+  if (isTimedOut) throw new CommandFailure({ key: OutputTextKey.SessionLockBusy, values: {} });
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock });
   if (staleHolder === null) {
     await pauseFor({ milliseconds: retryMilliseconds });
@@ -159,6 +160,7 @@ export function createFileLock({
   beforeTakeOver = async () => undefined,
   touchFile = touch,
   clock,
+  random,
 }: {
   path: string;
   staleMilliseconds?: number;
@@ -167,12 +169,13 @@ export function createFileLock({
   beforeTakeOver?: () => Promise<void>;
   touchFile?: (target: { path: string; at: Date }) => Promise<void>;
   clock: () => number;
+  random: Random;
 }): SessionLock {
-  const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock };
+  const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock, random };
   return {
     async run(work) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      const token = randomToken();
+      const token = random.uuid();
       const startedAt = clock();
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
@@ -187,7 +190,8 @@ export function createFileLock({
       });
       try {
         const result = await work({ waitedMilliseconds: clock() - startedAt, isTakenOver });
-        if (heartbeatFailure !== null) throw new Error(SESSION_LOCK_HEARTBEAT_MESSAGE, { cause: heartbeatFailure });
+        if (heartbeatFailure !== null)
+          throw new CommandFailure({ key: OutputTextKey.SessionLockLost, values: {}, cause: heartbeatFailure });
         return result;
       } finally {
         heartbeat.cancel();
@@ -205,14 +209,14 @@ export function homeDirectoryOf(): string {
   try {
     return homedir();
   } catch {
-    throw new Error(NO_HOME_DIRECTORY_MESSAGE);
+    throw new CommandFailure({ key: OutputTextKey.NoHomeDirectory, values: {} });
   }
 }
 
-export function createProcessLock({ clock }: { clock: () => number }): SessionLock {
+export function createProcessLock({ clock, random }: { clock: () => number; random: Random }): SessionLock {
   return {
     async run(work) {
-      return createFileLock({ path: processLockPathOf(), clock }).run(work);
+      return createFileLock({ path: processLockPathOf(), clock, random }).run(work);
     },
   };
 }

@@ -1,14 +1,15 @@
 import { LINE_SEPARATOR, recordsOfKind, type ExportedRecord } from '@akasha/client';
-import { ExportRecordKind } from '@akasha/core';
+import { ExportRecordKind, OutputTextKey } from '@akasha/core';
 import { ExportFileName, ISO_DATE_LENGTH, MARKDOWN_EXTENSION, SHORT_IDENTIFIER_LENGTH, SLUG_SEPARATOR } from './constants';
 import { renderEntityDocument, renderSourceDocument } from './markdown';
 import { slugify, uniquePath } from './slug';
+import { CommandFailure } from './command-failure';
 
 export type ExportFile = { path: string; content: string };
 
-function requiredOf<Item>({ lookup, key, label }: { lookup: Map<number, Item>; key: number; label: string }): Item {
+function requiredBoxOf<Item>({ lookup, key }: { lookup: Map<number, Item>; key: number }): Item {
   const item = lookup.get(key);
-  if (item === undefined) throw new Error(`${label} ${key} is not in the export`);
+  if (item === undefined) throw new CommandFailure({ key: OutputTextKey.ExportBoxMissing, values: { id: key } });
   return item;
 }
 
@@ -23,7 +24,7 @@ export function buildExportFiles({ records }: { records: ExportedRecord[] }): Ex
   const takenPaths = new Set<string>();
 
   const sourceFiles = recordsOfKind({ records, kind: ExportRecordKind.Source }).map((source): ExportFile => {
-    const box = requiredOf({ lookup: boxes, key: source.boxId, label: 'Box' });
+    const box = requiredBoxOf({ lookup: boxes, key: source.boxId });
     const date = slugify({ text: source.occurredAt === null ? source.ingestedAt.slice(0, ISO_DATE_LENGTH) : source.occurredAt });
     const base = [date, slugify({ text: source.title })].filter((part) => part !== '').join(SLUG_SEPARATOR);
     const name = uniquePath({
@@ -45,7 +46,7 @@ export function buildExportFiles({ records }: { records: ExportedRecord[] }): Ex
   });
 
   const entityFiles = entities.map((entity): ExportFile => {
-    const box = requiredOf({ lookup: boxes, key: entity.boxId, label: 'Box' });
+    const box = requiredBoxOf({ lookup: boxes, key: entity.boxId });
     const name = uniquePath({
       directory: `${ExportFileName.EntitiesDirectory}/${box.slug}`,
       base: slugify({ text: entity.canonicalName }),

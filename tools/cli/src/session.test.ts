@@ -16,6 +16,7 @@ import { KeychainWriteOutcome, LockState } from './session-log';
 import { createTemporaryLock } from './fake-session-lock';
 import {
   hasEnvironmentToken,
+  hasSession,
   keychainServiceOfEnvironment,
   openProgramOfEnvironment,
   openSession,
@@ -23,6 +24,7 @@ import {
   sessionFromEnvironment,
 } from './session';
 import type { SessionLock } from './session-lock';
+import { fakeRandom } from './fake-random';
 
 const HOST = 'akasha.example';
 const NO_PAUSE = async (): Promise<void> => undefined;
@@ -38,7 +40,7 @@ function signedInKeychain() {
 let lock: SessionLock;
 
 beforeEach(async () => {
-  lock = await createTemporaryLock({ clock: systemClock.now });
+  lock = await createTemporaryLock({ clock: systemClock.now, random: fakeRandom });
 });
 
 describe('session', () => {
@@ -256,11 +258,29 @@ describe('session', () => {
   });
 });
 
+describe('whether a session exists', () => {
+  const ENVIRONMENT_TOKEN = { AKASHA_URL: ORIGIN, AKASHA_TOKEN: 'token' };
+
+  it('is true with a token in the environment, without reading the keychain', async () => {
+    const keychain = createFakeKeychain();
+    expect(await hasSession({ environment: ENVIRONMENT_TOKEN, origin: ORIGIN, keychain })).toBe(true);
+    expect(keychain.events).toEqual([]);
+  });
+
+  it('is true when the keychain holds the refresh token of the origin', async () => {
+    expect(await hasSession({ environment: {}, origin: ORIGIN, keychain: signedInKeychain() })).toBe(true);
+  });
+
+  it('is false with no token in the environment and nothing in the keychain', async () => {
+    expect(await hasSession({ environment: {}, origin: ORIGIN, keychain: createFakeKeychain() })).toBe(false);
+  });
+});
+
 describe('session attempts log and lost responses', () => {
   it('logs each refresh with its answer and keychain outcome, never the token', async () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const attempts = createFakeSessionLog();
+    const attempts = createFakeSessionLog({ clock: systemClock, pid: process.pid, command: 'login' });
     await openSession({
       clock: systemClock.now,
       lock,

@@ -62,7 +62,6 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Name | Kind | Meaning |
 | ---- | ---- | ------- |
 | `PUBLIC_ORIGIN` | var | the origin users see; the passkey relying party id is its hostname and the expected origin of every ceremony |
-| `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `JEV_DAILY_SPEND_CAP_USD` | var | required: the owner's daily USD cap on Jev calls (UTC day); at the cap verification defers |
 | `EMBEDDING_DAILY_SPEND_CAP_USD` | var | required: the owner's daily USD cap on embedding calls (UTC day); at the cap the backfill defers to the next day |
 | `JEV_SYSTEM_ONE_URL` | var | required: the TypeSafe System One URL the Jev verifier posts to; the e2e harness overrides it with a local Jev stub, and a missing value fails with a configuration error |
@@ -116,8 +115,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
-| Media extraction and preparation     | `apps/server/src/media-extractors.ts`, `media-preparation-container.ts`, `apps/media-container` |
-| Source embeddings                    | `apps/server/src/source-embedder.ts`, `libs/core/src/source-vectors.ts`        |
+| Media extraction and preparation     | `apps/server/src/workers-ai-extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Source embeddings                    | `apps/server/src/workers-ai-embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
 | Body caps                            | `apps/server/src/request-body.ts`                                              |

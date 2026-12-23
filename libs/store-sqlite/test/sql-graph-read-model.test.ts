@@ -1,9 +1,10 @@
 import { describe } from 'vitest';
-import { Domain, EntityKind, linkIdentityStatement, Sensitivity } from '@akasha/core';
+import { Domain, EntityKind, Sensitivity } from '@akasha/core';
 import { runGraphReadModelContract, type GraphStore } from '../../core/test/contract/graph-read-model-contract';
-import { NOW, seedSources } from '../../core/test/graph-fixture';
+import { NOW, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { sqlGraphReadModel } from '../src';
+import { linkIdentityStatement } from '../src/graph-statements';
 import { createBoxStatement } from '../src/boxes';
 
 const CONTRACT_SOURCE_ID = 'contract-source';

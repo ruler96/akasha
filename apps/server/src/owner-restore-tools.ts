@@ -8,7 +8,7 @@ import {
   type ExportRecordKind,
   type RestoreReference,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -36,7 +36,9 @@ function missingMessage({ missing }: { missing: RestoreReference[] }): string {
   return `References not restored yet: ${missing.map((entry) => `${entry.kind} ${entry.oldId}`).join(', ')}; send them in an earlier batch`;
 }
 
-export function registerOwnerRestoreTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerRestoreToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'restoreRepository' | 'scope'>;
+
+export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: OwnerRestoreToolsContext }): void {
   const { restoreRepository } = context;
 
   async function missingReferences({ references }: { references: RestoreReference[] }): Promise<RestoreReference[]> {
@@ -83,7 +85,14 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
         const isPending = await restoreRepository.hasPendingSupersessions();
         if (isLastBatch && isPending) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
         if (isLastBatch) await restoreRepository.close();
-        await recordRead({ context, tool: Tool.RestoreRecords, count: parsed.data.length });
+        await recordRead({
+          auditLog: context.auditLog,
+          scope: context.scope,
+          clientId: context.clientId,
+          clock: context.clock,
+          tool: Tool.RestoreRecords,
+          count: parsed.data.length,
+        });
         return simpleResult({ content: { restored: parsed.data.length, finished: isLastBatch } });
       } catch {
         console.error(RESTORE_FAILED_LOG);

@@ -1,5 +1,5 @@
 import { boxSlugSchema, auditStatement, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { BOX_DESCRIPTION_MAX_LENGTH, BOX_NAME_MAX_LENGTH } from './constants';
@@ -17,7 +17,9 @@ const BOX_ARCHIVED_DETAIL = 'box archived';
 
 const boxNameSchema = z.string().min(1).max(BOX_NAME_MAX_LENGTH);
 
-export function registerOwnerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerBoxToolsContext = Pick<RoleContext, 'boxRepository' | 'clock' | 'database' | 'scope'>;
+
+export function registerOwnerBoxTools({ server, context }: { server: ToolServer; context: OwnerBoxToolsContext }): void {
   const { database, scope, boxRepository } = context;
   const { role } = scope;
 
@@ -37,7 +39,8 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, name, description, domain, sensitivity, restricted }) => {
-      if ((await findVisibleBox({ context, slug })) !== null) return errorResult({ message: BOX_EXISTS_MESSAGE });
+      if ((await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug })) !== null)
+        return errorResult({ message: BOX_EXISTS_MESSAGE });
       const at = instantOf({ clock: context.clock });
       await boxRepository.createBox({
         slug,
@@ -48,7 +51,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
         restricted,
         at,
       });
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) throw new Error(`Box was not stored: ${slug}`);
       await database.run(
         auditStatement({
@@ -75,7 +78,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, name }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       await boxRepository.renameBox({
         boxId: box.id,
@@ -105,7 +108,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ slug, restricted }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       await boxRepository.setBoxRestriction({
         boxId: box.id,
@@ -134,7 +137,7 @@ export function registerOwnerBoxTools({ server, context }: { server: McpServer; 
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ slug }) => {
-      const box = await findVisibleBox({ context, slug });
+      const box = await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
       if (box === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       const at = instantOf({ clock: context.clock });
       await boxRepository.archiveBox({
