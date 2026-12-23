@@ -18,7 +18,9 @@ CREATE TABLE restore_pending (
 `;
 
 // NB a restore stages its records here until its last batch commits them in one transaction; an abandoned restore drops them.
-export const RESTORE_BUFFER_SCHEMA_SQL = `CREATE TABLE restore_buffer (
+export const RESTORE_BUFFER_SCHEMA_SQL = `ALTER TABLE restore_session ADD COLUMN format_version INTEGER;
+
+CREATE TABLE restore_buffer (
   position INTEGER PRIMARY KEY,
   record_json TEXT NOT NULL,
   kind TEXT NOT NULL,

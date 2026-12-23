@@ -233,3 +233,43 @@ export const restoreRecordSchema = z.discriminatedUnion('record', [
 
 export type RestoreRecord = z.infer<typeof restoreRecordSchema>;
 export type RestoreRecordOf<Kind extends ExportRecordKind> = Extract<RestoreRecord, { record: Kind }>;
+
+export enum LegacyExportRecordKind {
+  IdentityLink = 'identity_link',
+}
+
+const restoreLegacyEntitySchema = z.strictObject({
+  record: z.literal(ExportRecordKind.Entity),
+  id: identifier,
+  canonicalName: z.string(),
+  entityKind: z.enum(EntityKind),
+  originSourceId: z.string(),
+  ...scope,
+});
+const restoreLegacyIdentityLinkSchema = z.strictObject({
+  record: z.literal(LegacyExportRecordKind.IdentityLink),
+  entityAId: identifier,
+  entityBId: identifier,
+  confirmedAt: z.string(),
+});
+const restoreLegacyEdgeSchema = restoreEdgeSchema.omit({ reviewOrigin: true });
+
+export const restoreLegacyRecordSchema = z.discriminatedUnion('record', [
+  restoreBoxSchema,
+  restoreSourceSchema,
+  restoreEvidenceSchema,
+  restoreLegacyEntitySchema,
+  restoreAliasSchema,
+  restoreLegacyIdentityLinkSchema,
+  restoreFactSchema,
+  restoreLegacyEdgeSchema,
+  restoreCommitmentSchema,
+  restoreSourceMediaSchema,
+  restoreMediaJobSchema,
+  restoreMediaPreparationSchema,
+  restoreMediaRenditionSchema,
+  restoreHandoffSchema,
+  restoreHandoffPickupSchema,
+]);
+export type LegacyRestoreRecord = z.infer<typeof restoreLegacyRecordSchema>;
+export type AnyRestoreRecord = RestoreRecord | LegacyRestoreRecord;

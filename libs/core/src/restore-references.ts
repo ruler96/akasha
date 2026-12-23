@@ -1,12 +1,13 @@
 import { ExportRecordKind } from './export-records';
-import type { RestoreRecord } from './restore-records';
+import { LegacyExportRecordKind, type AnyRestoreRecord } from './restore-records';
 
 export type RestoreReference = { kind: ExportRecordKind; oldId: number };
 
-const RESTORE_ORDER = [
+const RESTORE_ORDER: (ExportRecordKind | LegacyExportRecordKind)[] = [
   ExportRecordKind.Box,
   ExportRecordKind.Source,
   ExportRecordKind.Entity,
+  LegacyExportRecordKind.IdentityLink,
   ExportRecordKind.EntityName,
   ExportRecordKind.Evidence,
   ExportRecordKind.Alias,
@@ -31,7 +32,7 @@ const MAPPED_KINDS = [
   ExportRecordKind.Handoff,
 ];
 
-function boxReferenceOf({ record }: { record: Extract<RestoreRecord, { boxId: number }> }): RestoreReference {
+function boxReferenceOf({ record }: { record: Extract<AnyRestoreRecord, { boxId: number }> }): RestoreReference {
   return { kind: ExportRecordKind.Box, oldId: record.boxId };
 }
 
@@ -43,7 +44,8 @@ function evidenceReferences({ ids }: { ids: (number | null)[] }): RestoreReferen
   return ids.flatMap((oldId) => (oldId === null ? [] : [{ kind: ExportRecordKind.Evidence, oldId }]));
 }
 
-function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[] {
+function referencesOf({ record }: { record: AnyRestoreRecord }): RestoreReference[] {
+  if (record.record === LegacyExportRecordKind.IdentityLink) return entityReferences({ ids: [record.entityAId, record.entityBId] });
   if (
     record.record === ExportRecordKind.Box ||
     record.record === ExportRecordKind.Entity ||
@@ -72,7 +74,8 @@ function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[]
   return [box];
 }
 
-function definitionOf({ record }: { record: RestoreRecord }): RestoreReference[] {
+function definitionOf({ record }: { record: AnyRestoreRecord }): RestoreReference[] {
+  if (record.record === LegacyExportRecordKind.IdentityLink) return [];
   const isMapped = MAPPED_KINDS.includes(record.record);
   if (!isMapped || !('id' in record) || typeof record.id !== 'number') return [];
   return [{ kind: record.record, oldId: record.id }];
@@ -82,11 +85,11 @@ function keyOf({ kind, oldId }: RestoreReference): string {
   return `${kind}:${oldId}`;
 }
 
-export function restoreOrdered({ records }: { records: RestoreRecord[] }): RestoreRecord[] {
+export function restoreOrdered<Item extends AnyRestoreRecord>({ records }: { records: Item[] }): Item[] {
   return RESTORE_ORDER.flatMap((kind) => records.filter((record) => record.record === kind));
 }
 
-export function restoreExternalReferences({ records }: { records: RestoreRecord[] }): RestoreReference[] {
+export function restoreExternalReferences({ records }: { records: AnyRestoreRecord[] }): RestoreReference[] {
   const defined = new Set(records.flatMap((record) => definitionOf({ record })).map((entry) => keyOf(entry)));
   const needed = new Map(
     records

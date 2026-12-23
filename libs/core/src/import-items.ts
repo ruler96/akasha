@@ -9,7 +9,7 @@ import {
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, type ExportRecord } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
-import type { RestoreRecord } from './restore-records';
+import type { AnyRestoreRecord } from './restore-records';
 import { restoreOrdered } from './restore-references';
 
 const nullableText = z.string().nullable();
@@ -255,12 +255,12 @@ export function importBatchesOf<Item>({ items }: { items: Item[] }): Item[][] {
   return batchesOf({ items, maxItems: IMPORT_BATCH_MAX_ITEMS });
 }
 
-export function restoreBatchesOf({
+export function restoreBatchesOf<Item extends AnyRestoreRecord>({
   records,
   maxRecords = RESTORE_BATCH_MAX_RECORDS,
 }: {
-  records: RestoreRecord[];
+  records: Item[];
   maxRecords?: number;
-}): RestoreRecord[][] {
+}): Item[][] {
   return batchesOf({ items: restoreOrdered({ records }), maxItems: maxRecords });
 }
