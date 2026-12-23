@@ -14,9 +14,6 @@ import {
   type MediaType,
   type Sensitivity,
   type Tool,
-  type VerificationDecision,
-  type VerificationVerdict,
-  VerificationVerdictStatus,
   type WriteOperation,
 } from '@akasha/core';
 import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
@@ -81,12 +78,6 @@ function fittingBoxMessage({ box, sensitivity, fitting }: { box: BoxRecord; sens
   const reason = `The content needs sensitivity ${sensitivity}, which does not fit box ${box.slug}`;
   if (fitting === null) return `${reason}; no visible box fits`;
   return `${reason}; use box ${fitting.slug}`;
-}
-
-function decisionUnlessFailedOf({ verdict }: { verdict: VerificationVerdict | null }): VerificationDecision | null {
-  if (verdict === null) return null;
-  if (verdict.status === VerificationVerdictStatus.Failed) return null;
-  return decisionOf({ verdict });
 }
 
 // NB ADR 0010: remember and import_sources share this one intake; Jev reads the text of any box, restricted included, when the caller asks.
@@ -161,8 +152,7 @@ export async function ingestSource({
   const contentHash = contentHashOf({ text });
   const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
   if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
-  const verdict = shouldVerify ? await context.jevVerifier.verify({ text, language: context.jevLanguage }) : null;
-  const decision = decisionUnlessFailedOf({ verdict });
+  const decision = shouldVerify ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.jevLanguage }) }) : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
