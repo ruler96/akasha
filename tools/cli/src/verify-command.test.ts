@@ -44,6 +44,7 @@ describe('runVerify', () => {
       ],
     });
     const report = await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -66,6 +67,7 @@ describe('runVerify', () => {
     });
     const updates: ProgressState[] = [];
     await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -80,6 +82,7 @@ describe('runVerify', () => {
   it('sends includeUnrecorded when asked', async () => {
     const server = createFakeVerifyServer({ pages: [{ sources: 1, nextCursor: null }] });
     await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -98,6 +101,7 @@ describe('runVerify', () => {
       ],
     });
     const report = await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -122,6 +126,7 @@ describe('runVerify', () => {
       },
     });
     const report = await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher,
       boxSlug: 'work-vault',

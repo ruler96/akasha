@@ -34,10 +34,10 @@ describe('a failed verification leaves the source unverified on intake', () => {
   it('stores the source with its verification requested and not verified', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database, _storage, boxRepository) => {
+      work: async (database, _storage, repositories) => {
         const context = intakeRoleContextOf({
           database,
-          boxRepository,
+          repositories,
           random: { uuid: () => SOURCE_ID, fraction: () => 0 },
           jevVerifier: verifierReturning({ verdict: FAILED_VERDICT }),
         });

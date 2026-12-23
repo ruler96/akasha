@@ -98,37 +98,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/brain-routing.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "environment",
     "detail": "Cloudflare.Env",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
     "area": "server",
     "adr": "0030"
   },
@@ -154,37 +126,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/directory.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/harness-tools.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "server",
-    "adr": "0038"
-  },
-  {
     "file": "apps/server/src/invite-token.ts",
     "rule": "forbidden-api",
     "detail": "getRandomValues",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/limited-owner.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/limited-owner.ts",
-    "rule": "patch",
-    "detail": "registerTool",
     "area": "server",
     "adr": "0030"
   },
@@ -217,30 +161,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/setup-hint.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/setup-hint.ts",
-    "rule": "patch",
-    "detail": "registerTool",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/time.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
     "area": "server",
     "adr": "0030"
   },
@@ -473,7 +396,8 @@
     "rule": "locale",
     "detail": "pt-BR",
     "area": "core",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/core/test/box-fixture.ts",
@@ -512,13 +436,6 @@
   },
   {
     "file": "libs/core/test/graph-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/import.test.ts",
     "rule": "import",
     "detail": "node:crypto",
     "area": "core",
@@ -613,21 +530,24 @@
     "rule": "locale",
     "detail": "en",
     "area": "media-preparer",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "processors",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "tools/architecture/src/rules.ts",
     "rule": "locale",
     "detail": "UTC",
     "area": "architecture",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "none: the rule constant"
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
@@ -700,18 +620,12 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/watch-scan.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "cli",
-    "adr": "0038"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "docs-check",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L7"
   },
   {
     "file": "tools/docs-check/src/harness-consistency.test.ts",
@@ -775,13 +689,6 @@
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "recall-eval",
-    "adr": "0038"
   },
   {
     "file": "tools/recall-eval/src/token-source.ts",

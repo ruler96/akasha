@@ -1,53 +1,56 @@
 import {
   AgentRole,
+  constantOwnerTimeZoneOf,
   createSourceVectorCache,
+  EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   VerificationLanguage,
-  memorySpendLedger,
   systemClock,
-  type BoxRepository,
   type Random,
   type SqlDatabase,
   type Verifier,
-  EMBEDDING_SPEND_PROVIDER,
 } from '@akasha/core';
 import {
   sqlAuditLog,
-  sqlEmbeddingBackfill,
-  sqlGraphReadModel,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
   sqlHandoffRepository,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlUnitOfWork,
+  sqlEmbeddingBackfill,
+  sqlGraphReadModel,
   sqlLexicalIndex,
   sqlRoleReadModel,
-  sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import type { RoleContext } from '../src/context';
 import type { ConnectionCapability } from '../src/connection-capability';
-import type { Pause } from '@akasha/core';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
+import type { TestRepositories } from './brain';
+import { TEST_USER_LOCALE } from './owners';
 
 export const INTAKE_MODEL = 'test-model';
 
-const UNUSED_PAUSE: Pause = () => Promise.reject(new Error('intake never pauses'));
-
 export function intakeRoleContextOf({
   database,
+  repositories,
   random,
   jevVerifier,
-  boxRepository,
 }: {
   database: SqlDatabase;
+  repositories: TestRepositories;
   random: Random;
   jevVerifier: Verifier;
-  boxRepository: BoxRepository;
 }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
-    boxRepository,
+    ...repositories,
     jevVerifier,
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
@@ -64,10 +67,20 @@ export function intakeRoleContextOf({
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
-    pause: UNUSED_PAUSE,
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    pause: () => Promise.resolve(),
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
     harnessReadModel: sqlHarnessReadModel({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
@@ -78,5 +91,7 @@ export function intakeRoleContextOf({
     spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }

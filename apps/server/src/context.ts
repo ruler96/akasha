@@ -1,19 +1,34 @@
 import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
+  OwnerTimeZone,
   SourceVectorCache,
   Embedder,
+  ExportRepository,
   GrantScope,
   AuditLog,
+  EdgeJobRepository,
+  EdgeSourceCatalog,
+  EntityRepository,
+  GraphRepository,
   RoleReadModel,
   HandoffRepository,
   GraphReadModel,
   HarnessReadModel,
   IntakeDuplicates,
+  ImportRepository,
+  NotImportedRepository,
+  MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
+  SourceMoveRepository,
+  IntakeRepository,
+  VerificationRepository,
   VerificationLanguage,
   Verifier,
   Pause,
   Random,
+  RestoreRepository,
   SpendCap,
   SpendLedger,
   SqlDatabase,
@@ -23,6 +38,7 @@ import type {
   Stopwatch,
   VectorIndex,
   UnitOfWork,
+  UserLocale,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -41,7 +57,21 @@ export type RoleContext = {
   embedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
+  intakeRepository: IntakeRepository;
+  sourceMoveRepository: SourceMoveRepository;
+  mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
+  exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
+  edgeJobs: EdgeJobRepository;
+  edgeSources: EdgeSourceCatalog;
+  entityRepository: EntityRepository;
+  graphRepository: GraphRepository;
   harnessReadModel: HarnessReadModel;
   graphReadModel: GraphReadModel;
   auditLog: AuditLog;
@@ -58,4 +88,6 @@ export type RoleContext = {
   spendLedger: SpendLedger;
   random: Random;
   clock: Clock;
+  userLocale: UserLocale;
+  ownerTimeZone: OwnerTimeZone;
 };

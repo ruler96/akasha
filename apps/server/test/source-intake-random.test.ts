@@ -1,8 +1,8 @@
 import { MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
-import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
 import { withBrain } from './brain';
+import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
 import { primaryOwner } from './owners';
 
 const WORK_BOX = 'work-personal';
@@ -14,10 +14,10 @@ describe('source intake reads source ids from the injected random source', () =>
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database, _storage, boxRepository) => {
+      work: async (database, _storage, repositories) => {
         const context = intakeRoleContextOf({
           database,
-          boxRepository,
+          repositories,
           random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 },
           jevVerifier: UNUSED_VERIFIER,
         });
