@@ -450,7 +450,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
     Tool.EdgeExtractionBacklog,
     {
       description:
-        'Queues the edge extraction of the existing sources that are eligible and not queued yet, oldest first, at most limit per call (1 to 500). It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued), how many are not eligible (ineligible), with the reason each one is out (ineligibleByReason: above_ceiling, empty_text, injection_suspected, code_shaped, template_placeholder, technical_spec), and how many eligible ones still wait (remaining). Call it again to continue. Owner only.',
+        'Queues the edge extraction of the existing sources that are eligible and not queued yet, oldest first, at most limit per call (1 to 500). It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued), how many are not eligible (ineligible), with the reason each one is out (ineligibleByReason: above_ceiling, empty_text), and how many eligible ones still wait (remaining). Call it again to continue. Owner only.',
       inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT) }),
       annotations: WRITE_ANNOTATIONS,
     },

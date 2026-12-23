@@ -17,10 +17,6 @@ const LIMIT = 5;
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
-  [EdgeEligibility.InjectionSuspected]: 0,
-  [EdgeEligibility.CodeShaped]: 0,
-  [EdgeEligibility.TemplatePlaceholder]: 0,
-  [EdgeEligibility.TechnicalSpec]: 0,
 };
 const SOURCE_COUNT = EDGE_BACKLOG_PAGE_SIZE * 5 + 7;
 
@@ -167,7 +163,7 @@ describe('enqueueEdgeBacklogOf', () => {
     expect(enqueued).toEqual([]);
   });
 
-  it('counts the ineligible sources by the reason each one is out', async () => {
+  it('counts the ineligible sources by the reason each one is out, and queues code and injected text for the judge', async () => {
     const sources = [
       { ...sourceOf({ index: 0, text: '   ' }) },
       { ...sourceOf({ index: 1, text: 'export const x = 1;\nimport { y } from "./z";' }) },
@@ -186,18 +182,16 @@ describe('enqueueEdgeBacklogOf', () => {
     });
 
     expect(backlog).toEqual({
-      enqueued: 1,
+      enqueued: 3,
       alreadyQueued: 0,
-      ineligible: 4,
+      ineligible: 2,
       ineligibleByReason: {
         ...NO_INELIGIBLE,
         [EdgeEligibility.EmptyText]: 1,
-        [EdgeEligibility.CodeShaped]: 1,
-        [EdgeEligibility.InjectionSuspected]: 1,
         [EdgeEligibility.AboveCeiling]: 1,
       },
       remaining: 0,
     });
-    expect(enqueued).toEqual([sourceIdOf({ index: 4 })]);
+    expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 }), sourceIdOf({ index: 4 })]);
   });
 });

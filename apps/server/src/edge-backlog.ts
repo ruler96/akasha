@@ -29,10 +29,6 @@ type BacklogTally = {
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
-  [EdgeEligibility.InjectionSuspected]: 0,
-  [EdgeEligibility.CodeShaped]: 0,
-  [EdgeEligibility.TemplatePlaceholder]: 0,
-  [EdgeEligibility.TechnicalSpec]: 0,
 };
 
 const EMPTY_TALLY: BacklogTally = { ineligibleByReason: NO_INELIGIBLE, alreadyQueued: 0, pendingCount: 0, pending: [] };
@@ -59,7 +55,6 @@ function tallyOf({
       text: source.text,
       sensitivity: source.sensitivity,
       ceiling,
-      injectionSuspected: source.injectionSuspected,
     });
     if (eligibility !== EdgeEligibility.Eligible) {
       return {

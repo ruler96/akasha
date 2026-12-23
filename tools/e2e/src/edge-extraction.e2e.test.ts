@@ -52,10 +52,6 @@ const BACKLOG_LIMIT = 10;
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
-  [EdgeEligibility.InjectionSuspected]: 0,
-  [EdgeEligibility.CodeShaped]: 0,
-  [EdgeEligibility.TemplatePlaceholder]: 0,
-  [EdgeEligibility.TechnicalSpec]: 0,
 };
 
 type BacklogOutcome = {
