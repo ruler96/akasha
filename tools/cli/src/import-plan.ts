@@ -5,7 +5,7 @@ import { importItemSchema, MEDIA_SHA256_PATTERN, OVERSIZED_TEXT_POINTER_PREFIX, 
 import { z } from 'zod';
 import { MediaMime } from '@akasha/media-preparer';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR } from './constants';
-import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-client';
+import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
 
 export type PreparedItem = {
   item: Record<string, unknown>;

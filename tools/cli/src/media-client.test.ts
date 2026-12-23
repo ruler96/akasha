@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
-import { describeMemoryFile, downloadExportMedia, uploadMedia } from './media-client';
+import { describeMemoryFile } from './media-file';
+import { downloadExportMedia } from './media-download';
+import { uploadMedia } from './media-client';
 
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
 const INJECTED_BASE_MILLISECONDS = 1000;
