@@ -55,8 +55,8 @@ const BOX_COLUMNS = `${DOMAIN_COLUMN},
   box_id INTEGER NOT NULL,
   FOREIGN KEY (box_id, domain, sensitivity) REFERENCES boxes (id, domain, sensitivity)`;
 const FACT_STATUS_IN = `CHECK (status IN (${sqlList({ values: Object.values(FactStatus) })}))`;
-const MOVED_TABLE_IN = `CHECK (moved_table IN (${sqlList({ values: Object.values(MovedTable) })}))`;
-const MOVE_ACTION_IN = `CHECK (action IN (${sqlList({ values: Object.values(MoveAction) })}))`;
+const MOVED_TABLE_IN = `CHECK (moved_table IN (${sqlList({ values: [MovedTable.Entities, MovedTable.EntityNames, MovedTable.EntityAliases, MovedTable.Evidence, MovedTable.Facts, MovedTable.Commitments, MovedTable.Edges] })}))`;
+const MOVE_ACTION_IN = `CHECK (action IN (${sqlList({ values: [MoveAction.Repointed, MoveAction.Removed] })}))`;
 
 const FACT_COLUMNS = [
   'id',

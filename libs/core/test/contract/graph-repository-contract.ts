@@ -494,7 +494,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
 
     await unitOfWork.commit({ operations: [repository.forgetSourceOperation({ sourceId: 'source-origin' })] });
 
-    expect(await inspect.entities()).toMatchObject([{ id: entityId, canonicalName: 'Rafa', originSourceId: 'source-origin' }]);
+    expect(await inspect.entities()).toMatchObject([{ id: entityId, canonicalName: 'Rafa', originSourceId: 'source-later' }]);
     expect(await inspect.aliases()).toMatchObject([{ alias: 'Rafa', originSourceId: 'source-later' }]);
   });
 

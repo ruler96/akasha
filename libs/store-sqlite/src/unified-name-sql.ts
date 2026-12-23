@@ -29,6 +29,15 @@ export function nameReferencedSql({ entityColumn, boxColumn }: { entityColumn: s
   return referencedSql({ references: [...RECORD_REFERENCES, ...ALIAS_REFERENCES], entityColumn, boxColumn });
 }
 
+export function recordNameReferencedSql({ entityColumn, boxColumn }: { entityColumn: string; boxColumn: string }): string {
+  return referencedSql({ references: RECORD_REFERENCES, entityColumn, boxColumn });
+}
+
+export function entityReferencedSql({ entityColumn }: { entityColumn: string }): string {
+  const conditions = RECORD_REFERENCES.map(([table, column]) => `EXISTS (SELECT 1 FROM ${table} r WHERE r.${column} = ${entityColumn})`);
+  return `(${conditions.join(' OR ')})`;
+}
+
 export function sourceEntityIdsStatement({ sourceId }: { sourceId: string }): SqlStatement {
   return {
     sql: `(SELECT subject_entity_id AS id FROM facts_unified WHERE source_id = ?

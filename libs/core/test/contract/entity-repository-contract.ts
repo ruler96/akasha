@@ -132,6 +132,8 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
 
     const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulinho' }) });
     expect(byAlias.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
+    const byLoserName = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulo' }) });
+    expect(byLoserName.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
     expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Paulo Souza']);
   });
 

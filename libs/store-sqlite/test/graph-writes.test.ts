@@ -35,6 +35,7 @@ import {
   LEGAL_SOURCE,
   boxIdOf,
   NOW,
+  type SeedSource,
   seedCommitment,
   seedEntity,
   seedFact,
@@ -45,6 +46,13 @@ import {
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
+
+const WORK_SIBLING_SOURCE: SeedSource = {
+  id: 'source-work-sibling',
+  text: 'Rafael reviews the Acme roadmap.',
+  domain: WORK_SOURCE.domain,
+  sensitivity: WORK_SOURCE.sensitivity,
+};
 
 let database: NodeSqliteDatabase;
 
@@ -362,6 +370,21 @@ describe('erasure of entities', () => {
     return entityId;
   }
 
+  async function seedAliasInBox({ entityId, alias, source }: { entityId: number; alias: string; source: SeedSource }): Promise<void> {
+    await database.run({
+      sql: 'INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      params: [
+        alias.toLowerCase(),
+        alias,
+        entityId,
+        source.id,
+        WORK_SOURCE.domain,
+        WORK_SOURCE.sensitivity,
+        boxIdOf({ source: WORK_SOURCE }),
+      ],
+    });
+  }
+
   async function seedAliasOfOtherSource({ entityId, alias }: { entityId: number; alias: string }): Promise<void> {
     await database.run({
       sql: "INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?, ?)",
@@ -378,10 +401,12 @@ describe('erasure of entities', () => {
     expect(await count({ table: 'entities_unified' })).toBe(0);
   });
 
-  it('renames a still referenced entity to the oldest alias another source gave it', async () => {
+  it('renames a still referenced entity to the oldest alias of another source in its own box', async () => {
+    await seedSources({ database, sources: [WORK_SIBLING_SOURCE] });
     const entityId = await seedReferencedEntity();
-    await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
-    await seedAliasOfOtherSource({ entityId, alias: 'Mari Gama' });
+    await seedAliasInBox({ entityId, alias: 'Mari Beta', source: WORK_SIBLING_SOURCE });
+    await seedAliasInBox({ entityId, alias: 'Mari Gama', source: WORK_SIBLING_SOURCE });
+    await seedAliasOfOtherSource({ entityId, alias: 'Mari Delta' });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await database.all({ sql: 'SELECT name FROM entity_names', params: [] })).toEqual([{ name: 'Mari Beta' }]);
   });

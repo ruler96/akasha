@@ -37,7 +37,7 @@ async function rowCount({ sql }: { sql: string }): Promise<number> {
   return row.total;
 }
 
-async function seedGraph(): Promise<{ survivorId: number; mergedId: number; otherId: number }> {
+async function seedGraph(): Promise<{ survivorId: number; mergedId: number; otherId: number; earlierId: number }> {
   await seedSources({ database, sources: [WORK_SOURCE] });
   const survivorId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
   const mergedId = await seedEntity({ database, name: 'Maria Lima', aliases: ['Maria', 'Mari'], source: WORK_SOURCE });
@@ -51,7 +51,17 @@ async function seedGraph(): Promise<{ survivorId: number; mergedId: number; othe
   });
   await addEdge({ database, fromId: mergedId, toId: otherId });
   await addEdge({ database, fromId: survivorId, toId: mergedId });
-  return { survivorId, mergedId, otherId };
+  await database.run({
+    sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256)
+      SELECT id, source_id, 0, 'sha-window' FROM edges_unified WHERE from_entity_id = ? AND to_entity_id = ?`,
+    params: [survivorId, mergedId],
+  });
+  const earlierId = await seedEntity({ database, name: 'Mari Antiga', aliases: [], source: WORK_SOURCE });
+  await database.run({
+    sql: 'INSERT INTO entity_redirects (from_entity_id, to_entity_id, merge_origin, review_state, migration_run, created_at) VALUES (?, ?, ?, ?, 0, ?)',
+    params: [earlierId, mergedId, MergeOrigin.OwnerApproved, ReviewState.ReviewedByOwner, AT],
+  });
+  return { survivorId, mergedId, otherId, earlierId };
 }
 
 async function addEdge({ database: db, fromId, toId }: { database: SqlDatabase; fromId: number; toId: number }): Promise<void> {
@@ -96,7 +106,12 @@ describe('merging entities through the ledger', () => {
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM facts_unified WHERE subject_entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM commitments_unified WHERE owner_entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM evidence_unified WHERE entity_id = ${survivorId}` })).toBe(1);
-    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ${survivorId}` })).toBe(2);
+    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ${survivorId}` })).toBe(1);
+    expect(
+      await rowCount({
+        sql: `SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE entity_id = ${survivorId} AND alias = 'Maria Lima'`,
+      }),
+    ).toBe(1);
     expect(
       await rowCount({
         sql: `SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ${survivorId} AND to_entity_id = ${otherId}`,
@@ -109,6 +124,90 @@ describe('merging entities through the ledger', () => {
       toId: survivorId,
       mergeOrigin: MergeOrigin.OwnerApproved,
     });
+  });
+
+  it('repoints the redirects of the merged entity to the survivor and gives them back on unmerge', async () => {
+    const { survivorId, mergedId, earlierId } = await seedGraph();
+    const repository = sqlUnifiedEntityRepository({ database });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
+    expect(
+      await rowCount({
+        sql: `SELECT COUNT(*) AS total FROM entity_redirects WHERE from_entity_id = ${earlierId} AND to_entity_id = ${survivorId}`,
+      }),
+    ).toBe(1);
+
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] });
+    expect(
+      await rowCount({
+        sql: `SELECT COUNT(*) AS total FROM entity_redirects WHERE from_entity_id = ${earlierId} AND to_entity_id = ${mergedId}`,
+      }),
+    ).toBe(1);
+  });
+
+  it('gives back the origins of an edge the merge removed as a self loop', async () => {
+    const { survivorId, mergedId } = await seedGraph();
+    const originsBefore = await rowCount({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified' });
+    const repository = sqlUnifiedEntityRepository({ database });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
+    expect(await rowCount({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified' })).toBe(originsBefore - 1);
+
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] });
+    expect(await rowCount({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified' })).toBe(originsBefore);
+  });
+
+  it('refuses to undo an older merge while a later merge holds one of its rows, and undoes in last in first out order', async () => {
+    const { survivorId, mergedId, otherId } = await seedGraph();
+    const repository = sqlUnifiedEntityRepository({ database });
+    const before = await snapshotOf();
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: otherId,
+          mergedEntityId: survivorId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
+
+    await expect(
+      sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] }),
+    ).rejects.toThrow('undo that merge first');
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: survivorId })] });
+    await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] });
+    expect(await snapshotOf()).toEqual(before);
   });
 
   it('unmerging after a merge gives back exactly the rows it had', async () => {

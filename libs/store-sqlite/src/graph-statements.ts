@@ -1,4 +1,4 @@
-import { nameReferencedSql } from './unified-name-sql';
+import { entityReferencedSql, recordNameReferencedSql } from './unified-name-sql';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -282,13 +282,22 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
   return { sql: 'DELETE FROM source_chunks WHERE source_id = ?', params: [sourceId] };
 }
 
-function referencingRowsSql(): string {
-  return `SELECT source_id, subject_entity_id AS entity_id, box_id FROM facts_unified
-    UNION ALL SELECT source_id, object_entity_id, box_id FROM facts_unified
-    UNION ALL SELECT source_id, owner_entity_id, box_id FROM commitments_unified
-    UNION ALL SELECT source_id, entity_id, box_id FROM evidence_unified
-    UNION ALL SELECT source_id, from_entity_id, box_id FROM edges_unified
-    UNION ALL SELECT source_id, to_entity_id, box_id FROM edges_unified`;
+function keptNameCondition(): string {
+  return `(${recordNameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
+    OR (NOT EXISTS (SELECT 1 FROM entity_names other WHERE other.entity_id = entity_names.entity_id AND other.id <> entity_names.id)
+      AND ${entityReferencedSql({ entityColumn: 'entity_names.entity_id' })}))`;
+}
+
+function referencingSourceSql(): string {
+  return `COALESCE(
+    (SELECT source_id FROM facts_unified WHERE subject_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM facts_unified WHERE object_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM commitments_unified WHERE owner_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM evidence_unified WHERE entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM edges_unified WHERE from_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM edges_unified WHERE to_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT origin_source_id FROM entity_aliases_unified WHERE entity_id = entity_names.entity_id AND origin_source_id <> ? LIMIT 1)
+  )`;
 }
 
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
@@ -329,27 +338,20 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
           normalized_name = (SELECT alias.normalized_alias FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1),
           origin_source_id = (SELECT alias.origin_source_id FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1)
         WHERE entity_names.origin_source_id = ?
-          AND ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
+          AND ${keptNameCondition()}
           AND EXISTS (SELECT 1 FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ?)`,
       params: [sourceId, sourceId, sourceId, sourceId, sourceId],
     },
     {
       sql: `UPDATE entity_names
-        SET origin_source_id = (
-          SELECT referencing.source_id FROM (${referencingRowsSql()}) referencing
-          WHERE referencing.entity_id = entity_names.entity_id AND referencing.box_id = entity_names.box_id
-          LIMIT 1
-        )
+        SET origin_source_id = ${referencingSourceSql()}
         WHERE entity_names.origin_source_id = ?
-          AND EXISTS (
-            SELECT 1 FROM (${referencingRowsSql()}) referencing
-            WHERE referencing.entity_id = entity_names.entity_id AND referencing.box_id = entity_names.box_id
-          )`,
-      params: [sourceId],
+          AND ${keptNameCondition()}`,
+      params: [sourceId, sourceId],
     },
     { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
     {
-      sql: `DELETE FROM entity_names WHERE entity_names.origin_source_id = ? AND NOT ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      sql: `DELETE FROM entity_names WHERE entity_names.origin_source_id = ? AND NOT ${keptNameCondition()}`,
       params: [sourceId],
     },
     {
