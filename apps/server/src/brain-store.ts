@@ -12,8 +12,13 @@ import {
   BackfillStatus,
   type BackfillOutcome,
   type BoxRecord,
+  type Embedder,
+  type EdgeExtractor,
+  EMBEDDING_SPEND_PROVIDER,
+  type Pause,
   type SourceVectorCache,
   type SqlDatabase,
+  type UserLocale,
 } from '@akasha/core';
 import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
@@ -226,12 +231,14 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     account,
     connection,
     ownerId,
+    userLocale,
   }: {
     request: Request;
     grant: BrainGrant;
     account: AccountCapability | null;
     connection: ConnectionCapability;
     ownerId: string;
+    userLocale: UserLocale;
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
@@ -284,6 +291,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             spendLedger: this.dependencies.spendLedger,
             random: this.dependencies.random,
             clock: this.dependencies.clock,
+            userLocale,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,

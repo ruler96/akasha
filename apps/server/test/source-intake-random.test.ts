@@ -31,7 +31,7 @@ import {
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { withBrain, type TestRepositories } from './brain';
-import { primaryOwner } from './owners';
+import { primaryOwner, TEST_USER_LOCALE } from './owners';
 
 const WORK_BOX = 'work-personal';
 const INTAKE_MODEL = 'test-model';
@@ -82,6 +82,7 @@ function roleContextOf({
     spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
   };
 }
 

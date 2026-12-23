@@ -33,6 +33,12 @@ export function canonicalTimeZoneOf({ candidate }: { candidate: unknown }): stri
   }
 }
 
+const ISO_DATE_LOCALE = 'en-CA';
+
+export function localDayOf({ milliseconds, timeZone }: { milliseconds: number; timeZone: string }): string {
+  return new Intl.DateTimeFormat(ISO_DATE_LOCALE, { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(milliseconds);
+}
+
 export function parseBrowserLocale({ candidate }: { candidate: unknown }): { locale: string; source: LocaleSource } {
   const locale = canonicalLocaleOf({ candidate });
   if (locale === null) return { locale: DEFAULT_LOCALE, source: LocaleSource.Fallback };
