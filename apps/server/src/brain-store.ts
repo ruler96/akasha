@@ -308,6 +308,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             ownerEdgeCeiling: this.dependencies.ownerEdgeCeiling,
             storeOwnerEdgeCeiling: this.dependencies.storeOwnerEdgeCeiling,
             ownerIgnoredChunkKinds: this.dependencies.ownerIgnoredChunkKinds,
+            chunkJudgments: this.dependencies.chunkJudgmentRepository,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
             database: this.database,

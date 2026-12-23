@@ -236,9 +236,11 @@ type OwnerMediaToolsContext = Pick<
   | 'intakeRepository'
   | 'isEdgeExtractorConfigured'
   | 'mediaJobRepository'
+  | 'chunkJudgments'
   | 'mediaPreparationRepository'
   | 'notImportedRepository'
   | 'ownerEdgeCeiling'
+  | 'ownerIgnoredChunkKinds'
   | 'ownerTimeZone'
   | 'preparesMedia'
   | 'scheduleMediaExtraction'
@@ -450,7 +452,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
     Tool.EdgeExtractionBacklog,
     {
       description:
-        'Queues the edge extraction of the existing sources that are eligible and not queued yet, oldest first, at most limit per call (1 to 500). It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued), how many are not eligible (ineligible), with the reason each one is out (ineligibleByReason: above_ceiling, empty_text), and how many eligible ones still wait (remaining). Call it again to continue. Owner only.',
+        'Queues the edge extraction of the existing sources that are eligible and not queued yet, oldest first, at most limit per call (1 to 500). It only queues: the background runner reads them within the daily spend cap, and the extraction_status edgeExtraction block shows the progress. It returns how many were queued now (enqueued), how many were already queued (alreadyQueued), how many are not eligible (ineligible), with the reason each one is out (ineligibleByReason: above_ceiling, empty_text), how many eligible ones still wait (remaining), and for each judged kind how many chunks are visible and how many are ignored (byJudgedKind: {kind: {visible, ignored}}), counted over the winning judgment of every chunk in the brain. Call it again to continue. Owner only.',
       inputSchema: z.object({ limit: z.number().int().min(1).max(EDGE_BACKLOG_MAX_LIMIT) }),
       annotations: WRITE_ANNOTATIONS,
     },
@@ -461,6 +463,8 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         at: instantOf({ clock: context.clock }),
         limit,
         ceiling: await context.ownerEdgeCeiling.current(),
+        chunkJudgments: context.chunkJudgments,
+        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
       });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

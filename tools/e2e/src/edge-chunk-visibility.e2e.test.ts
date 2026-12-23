@@ -1,7 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ChunkKind, ConnectionBoxMode, Domain, FactStatus, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ChunkKind,
+  ConnectionBoxMode,
+  Domain,
+  FactStatus,
+  KindVisibility,
+  MediaType,
+  RelationKind,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -33,6 +44,8 @@ type PersonOutcome = { relationships: Neighbor[] };
 type PathOutcome = { found: boolean };
 type TimelineOutcome = { relationships: Neighbor[] };
 type BriefOutcome = { pending: { proposedRelationships: number } };
+type JudgedKinds = Record<ChunkKind, Record<KindVisibility, number>>;
+type BacklogOutcome = { byJudgedKind: JudgedKinds };
 
 let directory: string;
 let server: RunningServer;
@@ -79,6 +92,11 @@ async function timelineOf({ entity, other }: { entity: string; other: string }):
 async function proposedRelationshipsOf(): Promise<number> {
   const brief = await contentOfCall<BriefOutcome>({ token: owner.accessToken, name: Tool.Brief, args: {} });
   return brief.pending.proposedRelationships;
+}
+
+async function judgedKindCountOf({ kind, visibility }: { kind: ChunkKind; visibility: KindVisibility }): Promise<number> {
+  const outcome = await contentOfCall<BacklogOutcome>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } });
+  return outcome.byJudgedKind[kind][visibility];
 }
 
 function extractorCallsOf(): number {
@@ -135,6 +153,7 @@ describe('ignoring a chunk kind hides its edges from every read, with no extract
       args: { edgeId: FIRST_EDGE_ID, verdict: FactStatus.Accepted },
     });
     expect(extractorCallsOf()).toBe(1);
+    expect(await judgedKindCountOf({ kind: ChunkKind.Conversation, visibility: KindVisibility.Visible })).toBe(1);
     expect(await neighborsOf({ entity: 'Marta' })).toEqual([{ relation: RelationKind.WorksWith, other: 'João' }]);
     expect(await personOf({ name: 'Marta' })).toEqual([{ relation: RelationKind.WorksWith, other: 'João' }]);
     expect(await pathFoundOf({ from: 'Marta', to: 'João' })).toBe(true);
@@ -148,11 +167,15 @@ describe('ignoring a chunk kind hides its edges from every read, with no extract
     expect(await pathFoundOf({ from: 'Marta', to: 'João' })).toBe(false);
     expect(await timelineOf({ entity: 'Marta', other: 'João' })).toEqual([]);
     expect(await proposedRelationshipsOf()).toBe(0);
+    expect(await judgedKindCountOf({ kind: ChunkKind.Conversation, visibility: KindVisibility.Ignored })).toBe(1);
+    expect(await judgedKindCountOf({ kind: ChunkKind.Conversation, visibility: KindVisibility.Visible })).toBe(0);
     expect(extractorCallsOf()).toBe(1);
   });
 
   it('shows the edge again when the kind is un-ignored, without calling the extractor', async () => {
     await setIgnoredKinds({ kinds: NO_KINDS });
+    expect(await judgedKindCountOf({ kind: ChunkKind.Conversation, visibility: KindVisibility.Visible })).toBe(1);
+    expect(await judgedKindCountOf({ kind: ChunkKind.Conversation, visibility: KindVisibility.Ignored })).toBe(0);
     expect(await neighborsOf({ entity: 'Marta' })).toEqual([{ relation: RelationKind.WorksWith, other: 'João' }]);
     expect(await personOf({ name: 'Marta' })).toEqual([{ relation: RelationKind.WorksWith, other: 'João' }]);
     expect(await pathFoundOf({ from: 'Marta', to: 'João' })).toBe(true);

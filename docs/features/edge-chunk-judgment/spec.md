@@ -88,9 +88,12 @@ An edge is hidden only when every origin is ignored. An origin counts as ignored
 - **Full, visible chunks only.** `ChunkEdgeExtractor` reads each visible chunk that has no full judgment, and returns the kind and the edges. The judgment is stored with stage `full`.
 - **Skipped.** A source whose chunks are all ignored is `judged-skipped`. No full extraction runs.
 - **Un-ignore.** Chunks that became visible get a full extraction; chunks already judged are not read again.
+- **One commit per chunk, not per source.** A chunk's judgment, its edges and their origins are written in one unit of work. A crash between chunks leaves the chunks already written, and the next slice judges the rest again. Replays add no edges and no origins. Known gap, by design: no single commit covers a whole source.
 - **Benchmark numbers (team, 2026-12).** Judging every chunk costs about US$0.001 more per 300 chunks than the three-sample stage, and loses no source: 15 of the 22 sources that the three-sample stage skipped had a visible chunk. This is why the sample stage is dropped.
 
 When the owner changes the policy, the backlog re-queues the `judged-skipped` sources that are no longer all ignored. Their stored judgments are reused.
+
+The backlog also reports `byJudgedKind`: for each judged kind, how many chunks are visible and how many are ignored. Each chunk counts once, under its winning judgment (the full stage when it exists, otherwise the sample). A chunk with an injection signal counts as ignored when either its kind or `manipulation-attempt` is ignored, as in the visibility rule.
 
 ### Eligibility
 
