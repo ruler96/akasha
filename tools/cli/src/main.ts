@@ -1,5 +1,5 @@
 import { estimateVerifyUsd } from './import-cost-adapter';
-import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
+import { loginCommand, logoutCommand, openProcessSession, processUserLocale, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { processEnvironment } from './node-adapters';
 import { runWithProgress } from './progress';
@@ -15,6 +15,8 @@ import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import { dryRunPrefixOf, writeReportOf } from './report-output';
 
 const VERSION_FLAG = '--version';
 
@@ -28,14 +30,26 @@ function announceVersion(): void {
   process.stdout.write(`${packageDescriptor.version}\n`);
 }
 
-function restoreReportLines({ report }: { report: RestoreReport }): string[] {
-  const prefix = report.dryRun ? 'Dry run: ' : '';
+function restoreReportLines({ report, locale }: { report: RestoreReport; locale: string }): string[] {
+  const prefix = dryRunPrefixOf({ dryRun: report.dryRun, locale });
   return [
-    `${prefix}${report.records} records, ${report.batches} batches, ${report.alreadyDone} already done, ${report.mediaToUpload} media files to upload`,
+    outputTemplateOf({
+      key: OutputTextKey.RestoreSummary,
+      locale,
+      values: {
+        prefix,
+        records: report.records,
+        batches: report.batches,
+        alreadyDone: report.alreadyDone,
+        mediaToUpload: report.mediaToUpload,
+      },
+    }).text,
     ...(report.mediaMissing === 0
       ? []
-      : [`${report.mediaMissing} media files are not in the export; the records point to them but the files stay missing`]),
-    ...(report.dryRun ? [] : [`restored ${report.restored} records`]),
+      : [outputTemplateOf({ key: OutputTextKey.RestoreMediaMissing, locale, values: { mediaMissing: report.mediaMissing } }).text]),
+    ...(report.dryRun
+      ? []
+      : [outputTemplateOf({ key: OutputTextKey.RestoreRestored, locale, values: { restored: report.restored } }).text]),
   ];
 }
 
@@ -58,7 +72,8 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
       });
     },
   });
-  process.stdout.write(`${restoreReportLines({ report: finished }).join('\n')}\n`);
+  const { locale } = await processUserLocale();
+  writeReportOf({ lines: restoreReportLines({ report: finished, locale }), locale });
 }
 
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -67,7 +82,17 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Export,
     run: async (progress) => runExport({ ...(await openProcessSession()), ...exportArguments, progress }),
   });
-  process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
+  const { locale } = await processUserLocale();
+  writeReportOf({
+    lines: [
+      outputTemplateOf({
+        key: OutputTextKey.ExportDone,
+        locale,
+        values: { files: manifest.files.length, directory: exportArguments.directory },
+      }).text,
+    ],
+    locale,
+  });
 }
 
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -84,7 +109,8 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
       return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress });
     },
   });
-  process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
+  const { locale } = await processUserLocale();
+  writeReportOf({ lines: importReportLines({ report, locale }), locale });
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
@@ -94,14 +120,16 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
       label: Command.Extraction,
       run: async (progress) => runExtractionRetryFailed({ ...(await openProcessSession()), progress }),
     });
-    process.stdout.write(`${extractionRetryLines({ retried }).join('\n')}\n`);
+    const { locale } = await processUserLocale();
+    writeReportOf({ lines: extractionRetryLines({ retried, locale }), locale });
     return;
   }
   const report = await runWithProgress({
     label: Command.Extraction,
     run: async (progress) => runExtractionStatus({ ...(await openProcessSession()), progress }),
   });
-  process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
+  const { locale } = await processUserLocale();
+  writeReportOf({ lines: extractionReportLines({ report, locale }), locale });
 }
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -110,7 +138,8 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Verify,
     run: async (progress) => runVerify({ ...(await openProcessSession()), boxSlug, dryRun, includeUnrecorded, progress }),
   });
-  process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
+  const { locale } = await processUserLocale();
+  writeReportOf({ lines: verifyReportLines({ report, dryRun, locale }), locale });
 }
 
 async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -119,7 +148,8 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Move,
     run: async (progress) => runMove({ ...(await openProcessSession()), toBox, sourceIds, externalReferences, progress }),
   });
-  process.stdout.write(`${moveReportLines({ report }).join('\n')}\n`);
+  const { locale } = await processUserLocale();
+  writeReportOf({ lines: moveReportLines({ report, locale }), locale });
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 

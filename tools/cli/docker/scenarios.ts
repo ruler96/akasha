@@ -17,7 +17,8 @@ import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from '.
 import { NOT_JSON_MESSAGE, PROVIDER_UNREACHABLE_MESSAGE } from '@akasha/client';
 import { processEnvironment, repeatEvery } from '../src/node-adapters';
 import { spawnEndOf, spawnEndTextOf, type SpawnEnd } from '../src/spawn-outcome';
-import { MEDIA_DIRECTORY, NO_REASON_LABEL, SEND_BATCHES_PHASE } from '../src/constants';
+import { MEDIA_DIRECTORY, SEND_BATCHES_PHASE } from '../src/constants';
+import { DEFAULT_LOCALE, OutputTextKey, outputTextOf } from '@akasha/core';
 
 type Outcome = { status: number; end: SpawnEnd; stdout: string; stderr: string };
 
@@ -1179,7 +1180,7 @@ function extractionJobLinesOf({ stdout }: { stdout: string }): string[] {
 }
 
 function isReasonPrinted({ line }: { line: string }): boolean {
-  return !line.endsWith(`: ${NO_REASON_LABEL}`);
+  return !line.endsWith(`: ${outputTextOf({ key: OutputTextKey.NoReasonGiven, locale: DEFAULT_LOCALE }).text}`);
 }
 
 function realScenarios(): Scenario[] {

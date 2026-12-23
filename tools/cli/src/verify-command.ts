@@ -1,11 +1,12 @@
 import { MILLISECONDS_PER_SECOND, callTool, type Fetcher, type Pause } from '@akasha/client';
-import { Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
+import { outputTemplateOf, OutputTextKey, Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { pauseFor } from './node-adapters';
 import type { Session } from './session';
+import { dryRunPrefixOf } from './report-output';
 
 export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
 
@@ -116,7 +117,20 @@ export async function runVerify({
   return step({ cursor: null, report: EMPTY_REPORT });
 }
 
-export function verifyReportLines({ report, dryRun }: { report: VerifyReport; dryRun: boolean }): string[] {
-  if (dryRun) return [`Dry run: ${report.sources} sources to verify, estimated cost US$${report.estimatedUsd.toFixed(6)}`];
-  return [`verified ${report.verified} of ${report.sources} sources, ${report.unavailable} unavailable and left for the next run`];
+export function verifyReportLines({ report, dryRun, locale }: { report: VerifyReport; dryRun: boolean; locale: string }): string[] {
+  if (dryRun)
+    return [
+      outputTemplateOf({
+        key: OutputTextKey.VerifyDry,
+        locale,
+        values: { prefix: dryRunPrefixOf({ dryRun, locale }), sources: report.sources, cost: report.estimatedUsd.toFixed(6) },
+      }).text,
+    ];
+  return [
+    outputTemplateOf({
+      key: OutputTextKey.VerifyDone,
+      locale,
+      values: { verified: report.verified, sources: report.sources, unavailable: report.unavailable },
+    }).text,
+  ];
 }

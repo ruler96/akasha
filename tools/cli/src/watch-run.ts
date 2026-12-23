@@ -7,7 +7,7 @@ import { Command, WATCH_INTERVAL_MILLISECONDS, WATCH_PLAN_DIRECTORY, WATCH_STORE
 import { homeDirectoryOf } from './session-lock';
 import { loadWatchStore } from './watch-store';
 import { parseWatchCommandLine, WatchAction } from './watch-command';
-import { openProcessSession } from './account-commands';
+import { openProcessSession, processUserLocale } from './account-commands';
 import { pauseFor } from './node-adapters';
 import { installLaunchAgentOf, runLaunchctl } from './watch-install';
 import { importReportLines } from './import-command';
@@ -16,6 +16,8 @@ import { importWatchedFilesOf } from './watch-import';
 import { runWatchCycleOf } from './watch-cycle';
 import { saveWatchStore, type WatchStore } from './watch-store';
 import { isIdentifiedFile, type WatchedFile } from './watch-changes';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import { writeReportOf } from './report-output';
 
 export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; folder: string; box: string }): WatchStore {
   const existing = store.folders.find((watched) => watched.folder === folder);
@@ -24,14 +26,14 @@ export function addWatchFolderOf({ store, folder, box }: { store: WatchStore; fo
   return { ...store, folders: [...store.folders, { folder, box }] };
 }
 
-export function watchStatusLinesOf({ store }: { store: WatchStore }): string[] {
+export function watchStatusLinesOf({ store, locale }: { store: WatchStore; locale: string }): string[] {
   const folderLines = store.folders.map(({ folder, box }) => {
     const seen = store.seen[folder];
     const seenCount = seen === undefined ? 0 : Object.keys(seen).length;
-    return `${folder} -> box ${box}: ${seenCount} files seen`;
+    return outputTemplateOf({ key: OutputTextKey.WatchFolderSeen, locale, values: { folder, box, seen: seenCount } }).text;
   });
   if (store.pending.length === 0) return folderLines;
-  return [...folderLines, `${store.pending.length} not-imported pending report`];
+  return [...folderLines, outputTemplateOf({ key: OutputTextKey.WatchPending, locale, values: { pending: store.pending.length } }).text];
 }
 
 type ImportFiles = (args: { box: string; files: WatchedFile[] }) => Promise<NotImportedItem[]>;
@@ -117,7 +119,8 @@ function importFilesOf({ planDirectory, estimateCostUsd }: { planDirectory: stri
       planPath: join(planDirectory, `${box}.jsonl`),
       estimateCostUsd,
     });
-    process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
+    const { locale } = await processUserLocale();
+    writeReportOf({ lines: importReportLines({ report, locale }), locale });
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
@@ -141,7 +144,10 @@ async function watchCycleCommandOf({
     importFiles: importFilesOf({ planDirectory, estimateCostUsd }),
     recordItems: recordItemsOf(),
   });
-  process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
+  const { locale } = await processUserLocale();
+  process.stdout.write(
+    `${outputTemplateOf({ key: OutputTextKey.WatchCycleDone, locale, values: { folders: outcome.store.folders.length } }).text}\n`,
+  );
   return outcome;
 }
 
@@ -171,13 +177,17 @@ export async function watchCommand({ argv, estimateCostUsd }: { argv: string[]; 
   }
   if (parsed.action === WatchAction.Status) {
     const store = await loadWatchStore({ path: storePath });
-    process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
+    const { locale } = await processUserLocale();
+    writeReportOf({ lines: watchStatusLinesOf({ store, locale }), locale });
     return;
   }
   if (parsed.action === WatchAction.Add) {
     const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
     await saveWatchStore({ path: storePath, store });
-    process.stdout.write(`watching ${parsed.folder} into box ${parsed.box}\n`);
+    const { locale } = await processUserLocale();
+    process.stdout.write(
+      `${outputTemplateOf({ key: OutputTextKey.WatchAdded, locale, values: { folder: parsed.folder, box: parsed.box } }).text}\n`,
+    );
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {

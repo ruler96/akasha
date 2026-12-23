@@ -1,4 +1,4 @@
-import { MOVE_SOURCES_MAX_COUNT } from '@akasha/core';
+import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { Command, MOVE_USAGE } from './constants';
 import { createFakeMoveServer } from './fake-move-server';
@@ -38,7 +38,10 @@ describe('runMove', () => {
       { toBox: 'work-vault', sourceIds: ['a'], externalReferences: ['notion:1', 'already-there', 'missing'] },
     ]);
     expect(report).toEqual({ moved: 2, unchanged: 1, failures: [{ requested: 'missing', reason: 'Source not found' }] });
-    expect(moveReportLines({ report })).toEqual(['moved 2, 1 already in the box, 1 failed', 'missing: Source not found']);
+    expect(moveReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
+      'moved 2, 1 already in the box, 1 failed',
+      'missing: Source not found',
+    ]);
   });
 
   it('splits a large selection into server-sized calls', async () => {

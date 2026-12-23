@@ -28,6 +28,7 @@ export enum Rule {
   PortShadow = 'port-shadow',
   RootContent = 'root-content',
   Locale = 'locale',
+  UserText = 'user-text',
 }
 
 enum PackageRole {
@@ -831,6 +832,44 @@ function localeDetailsOf({ node, sourceFile }: { node: ts.Node; sourceFile: ts.S
   return [];
 }
 
+const CLI_REPORT_SOURCES = [
+  'tools/cli/src/import-command.ts',
+  'tools/cli/src/extraction-command.ts',
+  'tools/cli/src/verify-command.ts',
+  'tools/cli/src/move-command.ts',
+  'tools/cli/src/watch-run.ts',
+  'tools/cli/src/whoami-command.ts',
+  'tools/cli/src/main.ts',
+  'tools/cli/src/report-output.ts',
+];
+const REPORT_LINES_FUNCTION_PATTERN = /^(?!parse).*Lines?(Of)?$/;
+const LETTER_PATTERN = /[A-Za-z]/;
+
+function isReportLinesFunction({ node }: { node: ts.Node }): boolean {
+  return ts.isFunctionDeclaration(node) && node.name !== undefined && REPORT_LINES_FUNCTION_PATTERN.test(node.name.text);
+}
+
+function literalTextOf({ node }: { node: ts.Node }): string | null {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) return node.text;
+  return null;
+}
+
+export function userTextViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!CLI_REPORT_SOURCES.includes(file)) return [];
+  const sourceFile = sourceOf({ file, text });
+  const details: string[] = [];
+  const visit = (node: ts.Node, insideReportLines: boolean): void => {
+    if (ts.isTypeNode(node)) return;
+    const isInside = insideReportLines || isReportLinesFunction({ node });
+    const literal = literalTextOf({ node });
+    if (isInside && literal !== null && LETTER_PATTERN.test(literal)) details.push(literal);
+    ts.forEachChild(node, (child) => visit(child, isInside));
+  };
+  visit(sourceFile, false);
+  return details.map((detail) => ({ file, rule: Rule.UserText, detail }));
+}
+
 export function localeViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (!isLocaleScope({ file })) return [];
   const sourceFile = sourceOf({ file, text });
@@ -910,5 +949,6 @@ function typeScriptViolationsOf({
     ...portShadowViolationsOf({ file, text, portNames }),
     ...rootContentViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
+    ...userTextViolationsOf({ file, text }),
   ];
 }

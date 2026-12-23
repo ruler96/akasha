@@ -1,3 +1,4 @@
+import type { UserLocale } from '@akasha/core';
 import { NODE_FETCHER, NODE_RETRY_ADAPTERS, processEnvironment } from './node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
@@ -9,7 +10,7 @@ import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnviron
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
-import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-command';
+import { fetchWhoami, parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
 
 const keychain = createKeychain({
   platform: process.platform,
@@ -24,6 +25,10 @@ function announce(line: string): void {
 
 function openProcessBrowser({ address }: { address: string }): Promise<void> {
   return openBrowser({ program: openProgramOfEnvironment({ environment: processEnvironment() }), address, runner: runCommand });
+}
+
+export async function processUserLocale(): Promise<UserLocale> {
+  return userLocaleOfSession(await openProcessSession());
 }
 
 export function openProcessSession(): Promise<OpenedSession> {

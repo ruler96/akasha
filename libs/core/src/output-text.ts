@@ -62,6 +62,7 @@ export enum OutputTextKey {
   WatchAdded = 'watchAdded',
   WhoamiRole = 'whoamiRole',
   WhoamiBoxes = 'whoamiBoxes',
+  ExportDone = 'exportDone',
   FallbackNote = 'fallbackNote',
 }
 
@@ -141,6 +142,7 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.WatchAdded]: 'watching {folder} into box {box}',
   [OutputTextKey.WhoamiRole]: 'role: {role} ({scope})',
   [OutputTextKey.WhoamiBoxes]: '{boxes} boxes visible, {pending} waiting for enrichment',
+  [OutputTextKey.ExportDone]: 'exported {files} files to {directory}',
   [OutputTextKey.FallbackNote]: 'no text for {locale}, showing English',
 };
 
@@ -212,6 +214,7 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.WatchAdded]: 'observando {folder} para a caixa {box}',
   [OutputTextKey.WhoamiRole]: 'papel: {role} ({scope})',
   [OutputTextKey.WhoamiBoxes]: '{boxes} caixas visíveis, {pending} aguardando enriquecimento',
+  [OutputTextKey.ExportDone]: 'exportados {files} arquivos para {directory}',
   [OutputTextKey.FallbackNote]: 'sem texto para {locale}, mostrando inglês',
 };
 

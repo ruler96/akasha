@@ -6,7 +6,14 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind, IMPORT_BATCH_MAX_ITEMS, OVERSIZED_TEXT_POINTER_PREFIX, Tool, TEXT_MAX_LENGTH } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  ExportRecordKind,
+  IMPORT_BATCH_MAX_ITEMS,
+  OVERSIZED_TEXT_POINTER_PREFIX,
+  Tool,
+  TEXT_MAX_LENGTH,
+} from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MediaMime } from '@akasha/media-preparer';
 import { Command, EXPORT_STATE_FILE, STATE_FILE_SUFFIX } from './constants';
@@ -632,6 +639,7 @@ describe('akasha import with the server preparing media', () => {
 describe('akasha import report lines', () => {
   it('counts an item created with exceptions apart and names each refused media', () => {
     const lines = importReportLines({
+      locale: DEFAULT_LOCALE,
       report: {
         dryRun: false,
         planned: 1,
