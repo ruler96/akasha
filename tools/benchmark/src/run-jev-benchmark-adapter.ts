@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { VerificationLanguage } from '@akasha/core';
+import { systemClock, VerificationLanguage } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { buildJevBody, decideByJev, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
 import { loadBudget } from './budget';
@@ -27,7 +27,7 @@ async function main(): Promise<void> {
       runJev({
         body: buildJevBody({ text, language }),
         key: callKey,
-        transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
+        transport: typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
         recordPaidCall: jevSpendRecorderOf({ budget }),
       }),
     estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
