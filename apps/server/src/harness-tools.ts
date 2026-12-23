@@ -58,7 +58,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const today = todayIsoDate();
+      const today = todayIsoDate({ clock: context.clock });
       const commitmentRows = await roleReadModel.openCommitments({
         scope,
         entityId: undefined,

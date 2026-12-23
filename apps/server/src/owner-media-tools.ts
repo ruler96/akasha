@@ -81,7 +81,7 @@ import { edgeExtractionStatusOf } from './edge-status';
 import { enqueueEdgeBacklogOf } from './edge-backlog';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
-import { instantOf, nowInstant } from './time';
+import { instantOf } from './time';
 
 type AttachmentResult = {
   externalReference: string;
@@ -162,7 +162,7 @@ async function linkRenditions({
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON });
   const isRenditionTypeUnknown = renditions.some((rendition) => !RENDITION_MIMES.includes(rendition.mime));
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
-  const at = nowInstant();
+  const at = instantOf({ clock: context.clock });
   const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
   if (!plan.isChanged)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia: [] };
@@ -218,7 +218,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   const unlinked = supported.filter((media) => !alreadyLinked.includes(media.sha256));
   if (unlinked.length === 0)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia };
-  const at = nowInstant();
+  const at = instantOf({ clock: context.clock });
   await database.transaction([
     ...linkMediaStatements({ sourceId: source.sourceId, media: unlinked, at }),
     auditStatement({
@@ -415,7 +415,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     async () => {
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       const tooLarge = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.TooLarge }));
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
       const unsupported = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.Unsupported }));
@@ -441,7 +441,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant(), limit });
+      const backlog = await enqueueEdgeBacklogOf({ database, at: instantOf({ clock: context.clock }), limit });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },

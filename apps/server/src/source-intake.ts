@@ -29,7 +29,7 @@ import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { enqueueEdgeJobStatement } from './edge-job-statements';
 import type { RoleContext } from './context';
 import { classificationStatements, type ClassificationOutcome, type ReviewedClassification } from './intake';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 export enum IntakeStatus {
   Rejected = 'rejected',
@@ -138,7 +138,7 @@ export async function ingestSource({
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
   const sourceId = context.random.uuid();
-  const at = nowInstant();
+  const at = instantOf({ clock: context.clock });
   const media = provenance === null ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: provenance.media }));
   const classified =
     classification === null
