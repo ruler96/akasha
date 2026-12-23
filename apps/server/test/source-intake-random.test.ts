@@ -14,9 +14,10 @@ describe('source intake reads source ids from the injected random source', () =>
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database) => {
+      work: async (database, _storage, boxRepository) => {
         const context = intakeRoleContextOf({
           database,
+          boxRepository,
           random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 },
           jevVerifier: UNUSED_VERIFIER,
         });

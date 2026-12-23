@@ -5,6 +5,7 @@ import {
   VerificationLanguage,
   memorySpendLedger,
   systemClock,
+  type BoxRepository,
   type Random,
   type SqlDatabase,
   type Verifier,
@@ -35,15 +36,18 @@ export function intakeRoleContextOf({
   database,
   random,
   jevVerifier,
+  boxRepository,
 }: {
   database: SqlDatabase;
   random: Random;
   jevVerifier: Verifier;
+  boxRepository: BoxRepository;
 }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
+    boxRepository,
     jevVerifier,
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
