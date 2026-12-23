@@ -4,18 +4,17 @@ import {
   MediaKind,
   PDF_MIME,
   TEXT_LAYER_MIME,
+  VerificationVerdictStatus,
   type ExtractedText,
   type ExtractionInput,
-  type Embedder,
   type MediaTextExtractor,
   type SqlParameter,
   type VerificationDecision,
+  type Verifier,
 } from '@akasha/core';
-import index from '../src/index';
+import index, { brainDependenciesOf, preparationPortOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
-import type { MediaAlarmDependencies } from '../src/brain-store';
-import { BrainStore as ProductionBrainStore } from '../src/index';
-import type { MediaVerifier } from '../src/media-extraction-runner';
+import { BrainStore as CoreBrainStore } from '../src/brain-store';
 import { createDurableDatabase } from '../src/durable-sql-database';
 
 export * from '../src/index';
@@ -26,6 +25,11 @@ const CLEAN_DECISION: VerificationDecision = { domains: [], sensitivity: Sensiti
 
 type RowsRequest = { ownerId: string; sql: string; params: SqlParameter[] };
 
+const cleanVerifier: Verifier = {
+  verify: async () => ({ status: VerificationVerdictStatus.Decided, decision: CLEAN_DECISION }),
+  estimateCostUsd: () => 0,
+};
+
 const markerExtractor: MediaTextExtractor = {
   async extract(input: ExtractionInput): Promise<ExtractedText> {
     const isScannedDocument = input.kind === MediaKind.Document && input.mime === PDF_MIME;
@@ -35,17 +39,14 @@ const markerExtractor: MediaTextExtractor = {
   },
 };
 
-export class BrainStore extends ProductionBrainStore {
-  protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return { extractor: markerExtractor, port: this.preparationPort() };
-  }
-
-  protected sourceEmbedder(): Embedder {
-    return HASHING_EMBEDDER;
-  }
-
-  protected jevVerifier(): MediaVerifier {
-    return async () => CLEAN_DECISION;
+export class BrainStore extends CoreBrainStore {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    super(state, env, {
+      ...brainDependenciesOf({ storage: state.storage, env }),
+      mediaAlarm: { extractor: markerExtractor, port: preparationPortOf({ env }) },
+      sourceEmbedder: HASHING_EMBEDDER,
+      jevVerifier: cleanVerifier,
+    });
   }
 
   rows({ sql, params }: { sql: string; params: SqlParameter[] }): Promise<Record<string, unknown>[]> {

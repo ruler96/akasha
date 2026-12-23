@@ -1,3 +1,5 @@
+import { startCallbackServer } from './callback-server';
+import { systemClock, systemRandom } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
@@ -44,7 +46,13 @@ const changingCalls = (claude: Claude): string[] => claude.calls.filter((call) =
 describe('setup', () => {
   it('adds the marketplace and installs the plugin once, however often it runs', async () => {
     const claude = fakeClaude();
-    const options = { runner: claude.runner, marketplace: MARKETPLACE, isInteractive: true, announce: () => undefined };
+    const options = {
+      runner: claude.runner,
+      marketplace: MARKETPLACE,
+      isInteractive: true,
+      announce: () => undefined,
+      startCallback: startCallbackServer,
+    };
     await installPlugin(options);
     await installPlugin(options);
     expect(changingCalls(claude)).toEqual([`claude plugin marketplace add ${MARKETPLACE}`, 'claude plugin install akasha@akasha']);
@@ -80,12 +88,14 @@ describe('setup', () => {
       arguments: { marketplace: MARKETPLACE, url: ORIGIN },
       runner: claude.runner,
       keychain,
-      lock: await createTemporaryLock(),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+      clock: systemClock.now,
       fetcher: server.fetcher,
       environment: {},
       isInteractive: true,
       openBrowser,
       announce: (line: string) => lines.push(line),
+      startCallback: startCallbackServer,
     };
     await runSetup(options);
     await runSetup(options);

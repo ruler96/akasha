@@ -1,70 +1,65 @@
-import {
-  linkedMediaOfSourceStatement,
-  linkMediaStatements,
-  mediaJobStatusStatement,
-  MediaJobStatus,
-  renderedMediaJobStatement,
-  type LinkableMedia,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { MediaJobStatus, type LinkableMedia, type WriteOperation } from '@akasha/core';
+import type { RoleContext } from './context';
 
-export type RenditionPlan = { statements: SqlStatement[]; isChanged: boolean };
+export type RenditionRepositories = Pick<RoleContext, 'mediaJobRepository' | 'mediaPreparationRepository'>;
+
+export type RenditionPlan = { operations: WriteOperation[]; isChanged: boolean };
 
 async function unlinkedMediaOf({
-  database,
+  repositories,
   sourceId,
   original,
   renditions,
 }: {
-  database: SqlDatabase;
+  repositories: RenditionRepositories;
   sourceId: string;
   original: LinkableMedia;
   renditions: LinkableMedia[];
 }): Promise<LinkableMedia[]> {
-  const linked = (await database.all<{ sha256: string }>(linkedMediaOfSourceStatement({ sourceId }))).map((row) => row.sha256);
+  const linked = await repositories.mediaPreparationRepository.linkedMediaOfSource({ sourceId });
   return [original, ...renditions].filter((media) => !linked.includes(media.sha256));
 }
 
-export async function batchLinkStatementsOf({
-  database,
+export async function batchLinkOperationsOf({
+  repositories,
   sourceId,
   original,
   renditions,
   at,
 }: {
-  database: SqlDatabase;
+  repositories: RenditionRepositories;
   sourceId: string;
   original: LinkableMedia;
   renditions: LinkableMedia[];
   at: string;
-}): Promise<SqlStatement[]> {
-  const unlinked = await unlinkedMediaOf({ database, sourceId, original, renditions });
-  return linkMediaStatements({ sourceId, media: unlinked, at });
+}): Promise<WriteOperation[]> {
+  const unlinked = await unlinkedMediaOf({ repositories, sourceId, original, renditions });
+  return [repositories.mediaJobRepository.linkOperation({ sourceId, media: unlinked, at })];
 }
 
 export async function renditionPlanOf({
-  database,
+  repositories,
   sourceId,
   original,
   renditions,
   at,
   note,
 }: {
-  database: SqlDatabase;
+  repositories: RenditionRepositories;
   sourceId: string;
   original: LinkableMedia;
   renditions: LinkableMedia[];
   at: string;
   note: string | null;
 }): Promise<RenditionPlan> {
-  const unlinked = await unlinkedMediaOf({ database, sourceId, original, renditions });
-  const [job] = await database.all<{ status: MediaJobStatus }>(mediaJobStatusStatement({ sourceId, sha256: original.sha256 }));
-  const isRendered = job !== undefined && job.status === MediaJobStatus.Rendered;
+  const { mediaJobRepository } = repositories;
+  const unlinked = await unlinkedMediaOf({ repositories, sourceId, original, renditions });
+  const jobStatus = await mediaJobRepository.mediaJobStatusOf({ sourceId, sha256: original.sha256 });
+  const isRendered = jobStatus === MediaJobStatus.Rendered;
   const isNoteUnchanged = isRendered && note === null;
-  const renderedStatements = isNoteUnchanged ? [] : [renderedMediaJobStatement({ sourceId, sha256: original.sha256, at, note })];
+  const renderedOperations = isNoteUnchanged ? [] : [mediaJobRepository.renderedOperation({ sourceId, sha256: original.sha256, at, note })];
   return {
-    statements: [...linkMediaStatements({ sourceId, media: unlinked, at }), ...renderedStatements],
+    operations: [mediaJobRepository.linkOperation({ sourceId, media: unlinked, at }), ...renderedOperations],
     isChanged: unlinked.length > 0 || !isRendered || note !== null,
   };
 }

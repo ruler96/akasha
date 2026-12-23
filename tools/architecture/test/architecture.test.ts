@@ -863,6 +863,18 @@ describe('adapter role', () => {
   });
 });
 
+describe('cli composition root', () => {
+  it('may reference the system clock, since main.ts wires the ports for the whole CLI', () => {
+    const text = 'const clock = systemClock.now;';
+    expect(systemDefaultViolationsOf({ file: 'tools/cli/src/main.ts', text, systemNames: ['systemClock'] })).toEqual([]);
+  });
+
+  it('still flags the system clock in a non-root CLI module', () => {
+    const text = 'const clock = systemClock.now;';
+    expect(systemDefaultViolationsOf({ file: 'tools/cli/src/progress.ts', text, systemNames: ['systemClock'] })).toHaveLength(1);
+  });
+});
+
 describe('the repository', () => {
   const violations = checkRepository({ root: REPOSITORY_ROOT });
 
