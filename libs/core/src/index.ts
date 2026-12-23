@@ -1,5 +1,15 @@
 export * from './boxes';
-export { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, parseBrowserLocale, parseBrowserTimeZone, type UserLocale } from './locale';
+export {
+  canonicalLocaleOf,
+  canonicalTimeZoneOf,
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  LocaleSource,
+  parseBrowserLocale,
+  parseBrowserTimeZone,
+  userLocaleOf,
+  type UserLocale,
+} from './locale';
 export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
@@ -15,6 +25,7 @@ export * from './graph-read-model';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
+export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 export { NotImportedReason } from './not-imported-reason';

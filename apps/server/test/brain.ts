@@ -1,6 +1,7 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import {
+  sqlBoxRepository,
   sqlExportRepository,
   sqlImportRepository,
   sqlMediaJobRepository,
@@ -20,6 +21,7 @@ function brainOf({ owner }: { owner: TestOwner }) {
 
 function repositoriesOf({ database }: { database: SqlDatabase }) {
   return {
+    boxRepository: sqlBoxRepository({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),

@@ -5,12 +5,11 @@ import {
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
-  type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,
-  visibleBoxesStatement,
   subtractDays,
+  DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -48,7 +47,7 @@ async function vectorBackfillOf({ context }: { context: RoleContext }) {
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository } = context;
+  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -59,7 +58,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const today = todayIsoDate();
+      const today = todayIsoDate({ clock: context.clock });
       const commitmentRows = await roleReadModel.openCommitments({
         scope,
         entityId: undefined,
@@ -69,7 +68,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       });
       const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ scope });
-      const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const visibleBoxes = await boxRepository.visibleBoxes({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
       const proposed = await harnessReadModel.proposedCounts({ scope });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
@@ -111,7 +110,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           ),
         )
       ).flat();
-      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt));
+      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt, DEFAULT_LOCALE));
       const sources = withinBudget({
         items: newestSourceRows
           .slice(0, BRIEF_RECENT_SOURCES_LIMIT)

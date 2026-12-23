@@ -17,6 +17,8 @@ const sharedResponseFields = {
   clientExtensionResults: z.record(z.string(), z.unknown()),
 };
 
+export const browserLocaleSchema = z.object({ language: z.string().optional(), timeZone: z.string().optional() });
+
 export const registrationResponseSchema = z.object({
   ...sharedResponseFields,
   response: z.object({

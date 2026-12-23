@@ -24,6 +24,7 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  BoxRepository,
   EmbeddingBackfill,
   LexicalIndex,
   Stopwatch,
@@ -37,6 +38,7 @@ export type RoleContext = {
   scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
+  boxRepository: BoxRepository;
   jevVerifier: Verifier;
   jevLanguage: VerificationLanguage;
   connection: ConnectionCapability;

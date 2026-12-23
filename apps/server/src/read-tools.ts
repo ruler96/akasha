@@ -174,14 +174,14 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       const openCommitments = await roleReadModel.openCommitments({
         scope,
         entityId: found.entityId,
-        from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
+        from: subtractDays({ iso: todayIsoDate({ clock: context.clock }), days: OVERDUE_WINDOW_DAYS }),
         until: UNBOUNDED_DATE,
         limit,
       });
       const edges = await context.graphReadModel.neighborEdges({
         entityId: found.entityId,
         boxId: found.boxId,
-        asOf: todayIsoDate(),
+        asOf: todayIsoDate({ clock: context.clock }),
         limit,
         boxScope: boxScopeOf({ scope }),
       });
@@ -210,7 +210,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         : await roleReadModel.openCommitments({
             scope,
             entityId: found?.entityId,
-            from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
+            from: subtractDays({ iso: todayIsoDate({ clock: context.clock }), days: OVERDUE_WINDOW_DAYS }),
             until: until === undefined ? UNBOUNDED_DATE : until,
             limit,
           });

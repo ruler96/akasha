@@ -63,7 +63,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
           : await graphReadModel.neighborEdges({
               entityId: found.entityId,
               boxId,
-              asOf: asOf === undefined ? todayIsoDate() : asOf,
+              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock }) : asOf,
               relation,
               limit,
               boxScope: boxScopeOf({ scope }),
@@ -101,7 +101,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         depth: maxDepth,
         limit: PATH_RESULT_LIMIT,
         boxId: origin.boxId,
-        asOf: todayIsoDate(),
+        asOf: todayIsoDate({ clock: context.clock }),
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
       });
