@@ -12,7 +12,7 @@ export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase
       if (row === null) return null;
       return { ...row, injectionSignal: row.injectionSignal === DATABASE_TRUE };
     },
-    save: (judgment: ChunkJudgment) => database.run(insertChunkJudgmentStatement(judgment)),
+    saveOperation: (judgment: ChunkJudgment) => sqlWriteOperation({ statements: [insertChunkJudgmentStatement(judgment)] }),
   };
 }
 

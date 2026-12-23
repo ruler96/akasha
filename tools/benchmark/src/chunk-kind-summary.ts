@@ -1,9 +1,10 @@
-import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS, judgmentSampleIndexesOf } from '@akasha/core';
+import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS } from '@akasha/core';
 import {
   baselineOutcomeOf,
   confusionMatrixOf,
   BaselineOutcome,
   injectionAlarmOf,
+  judgmentSampleIndexesOf,
   precisionRecallOf,
   regexBaselineVerdictOf,
   sampleStageOutcomeOf,

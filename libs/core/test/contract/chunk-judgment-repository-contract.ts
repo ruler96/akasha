@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind } from '../../src/chunk-kind';
 import { ChunkJudgmentStage, type ChunkJudgment, type ChunkJudgmentRepository } from '../../src/chunk-judgment';
+import type { UnitOfWork } from '../../src/unit-of-work';
+
+export type ChunkJudgmentFixture = { repository: ChunkJudgmentRepository; unitOfWork: UnitOfWork };
 
 const JUDGMENT: ChunkJudgment = {
   sourceId: 'source-a',
@@ -14,15 +17,15 @@ const JUDGMENT: ChunkJudgment = {
   judgedAt: '2026-12-23T00:00:00.000Z',
 };
 
-export function describeChunkJudgmentRepositoryContract({ repositoryOf }: { repositoryOf: () => ChunkJudgmentRepository }): void {
+export function describeChunkJudgmentRepositoryContract({ fixtureOf }: { fixtureOf: () => ChunkJudgmentFixture }): void {
   describe('chunk judgment repository contract', () => {
     it('finds nothing before a judgment is saved', async () => {
-      expect(await repositoryOf().find(JUDGMENT)).toBeNull();
+      expect(await fixtureOf().repository.find(JUDGMENT)).toBeNull();
     });
 
     it('finds a saved judgment by its full key', async () => {
-      const repository = repositoryOf();
-      await repository.save(JUDGMENT);
+      const { repository, unitOfWork } = fixtureOf();
+      await unitOfWork.commit({ operations: [repository.saveOperation(JUDGMENT)] });
       expect(await repository.find(JUDGMENT)).toEqual(JUDGMENT);
     });
 
@@ -33,8 +36,8 @@ export function describeChunkJudgmentRepositoryContract({ repositoryOf }: { repo
       ['another prompt version', { promptVersion: 'v2' }],
       ['another source', { sourceId: 'source-b' }],
     ])('does not find the judgment for %s', async (_, change) => {
-      const repository = repositoryOf();
-      await repository.save(JUDGMENT);
+      const { repository, unitOfWork } = fixtureOf();
+      await unitOfWork.commit({ operations: [repository.saveOperation(JUDGMENT)] });
       expect(await repository.find({ ...JUDGMENT, ...change })).toBeNull();
     });
   });

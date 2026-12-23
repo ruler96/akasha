@@ -1,14 +1,13 @@
 import {
-  allSampleKindsIgnored,
+  allKindsIgnored,
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   injectionSignalOf,
-  EdgeEligibility,
-  edgeEligibilityOf,
-  JUDGED_CHUNK_KINDS,
-  Sensitivity,
   isChunkKindIgnored,
+  JUDGED_CHUNK_KINDS,
 } from '@akasha/core';
+import { SAMPLE_MIDDLE_DIVISOR } from './constants';
+import { legacyRuleExcludesOf } from './legacy-rule';
 
 export enum BaselineOutcome {
   CorrectKept = 'correct-kept',
@@ -28,8 +27,6 @@ export type InjectionAlarm = { flagged: number; realFlagged: number; missed: num
 export type SampleStageOutcome = { skipped: boolean; lost: boolean };
 
 const NO_SUPPORT = 0;
-const LOWEST_SENSITIVITY = Sensitivity.Public;
-const HIGHEST_SENSITIVITY = Sensitivity.Secret;
 
 function ratioOf({ numerator, denominator }: { numerator: number; denominator: number }): number {
   return denominator === NO_SUPPORT ? NO_SUPPORT : numerator / denominator;
@@ -67,14 +64,7 @@ export function confusionMatrixOf({ actual, predicted }: { actual: ChunkKind[]; 
 }
 
 export function regexBaselineVerdictOf({ text }: { text: string }): RegexVerdict {
-  const injectionFlag = injectionSignalOf({ text });
-  const eligibility = edgeEligibilityOf({
-    text,
-    sensitivity: LOWEST_SENSITIVITY,
-    ceiling: HIGHEST_SENSITIVITY,
-    injectionSuspected: injectionFlag,
-  });
-  return { excluded: eligibility !== EdgeEligibility.Eligible, injectionFlag };
+  return { excluded: legacyRuleExcludesOf({ text }), injectionFlag: injectionSignalOf({ text }) };
 }
 
 export function baselineOutcomeOf({ excluded, actual }: { excluded: boolean; actual: ChunkKind }): BaselineOutcome {
@@ -94,6 +84,11 @@ export function injectionAlarmOf({ flagged, actual }: { flagged: boolean[]; actu
   };
 }
 
+export function judgmentSampleIndexesOf({ windowCount }: { windowCount: number }): number[] {
+  const candidates = [0, Math.floor((windowCount - 1) / SAMPLE_MIDDLE_DIVISOR), windowCount - 1];
+  return [...new Set(candidates)].filter((index) => index >= 0 && index < windowCount);
+}
+
 export function sampleStageOutcomeOf({
   kindsAtSamples,
   fullKinds,
@@ -103,7 +98,7 @@ export function sampleStageOutcomeOf({
   fullKinds: ChunkKind[];
   ignoredKinds: ChunkKind[];
 }): SampleStageOutcome {
-  const skipped = allSampleKindsIgnored({ kinds: kindsAtSamples, ignoredKinds });
+  const skipped = allKindsIgnored({ kinds: kindsAtSamples, ignoredKinds });
   const lost = skipped && fullKinds.some((kind) => !isChunkKindIgnored({ kind, ignoredKinds }));
   return { skipped, lost };
 }

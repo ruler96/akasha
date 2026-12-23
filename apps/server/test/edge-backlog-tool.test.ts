@@ -18,10 +18,6 @@ import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
-  [EdgeEligibility.InjectionSuspected]: 0,
-  [EdgeEligibility.CodeShaped]: 0,
-  [EdgeEligibility.TemplatePlaceholder]: 0,
-  [EdgeEligibility.TechnicalSpec]: 0,
 };
 
 const ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';

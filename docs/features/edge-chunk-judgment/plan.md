@@ -8,7 +8,7 @@
 ## PR 0 (this PR): spec, ADR and core types
 
 - ADR 0040 and this folder.
-- `libs/core`: `ChunkKind`, `DEFAULT_IGNORED_CHUNK_KINDS`, `isChunkKindIgnored`, `allSampleKindsIgnored`, `judgmentSampleIndexesOf`, `injectionSignalOf`; `OwnerIgnoredChunkKinds` port with a constant adapter and a contract test; `ChunkJudgment`, `ChunkJudgmentKey`, `ChunkJudgmentRepository`; `ChunkEdgeExtraction` and `ChunkEdgeExtractor`.
+- `libs/core`: `ChunkKind`, `DEFAULT_IGNORED_CHUNK_KINDS`, `isChunkKindIgnored`, `allKindsIgnored`, `injectionSignalOf`; `OwnerIgnoredChunkKinds` port with a constant adapter and a contract test; `ChunkJudgment`, `ChunkJudgmentKey`, `ChunkJudgmentRepository`; `ChunkEdgeExtraction` and `ChunkEdgeExtractor`.
 - Red first: `libs/core/test/chunk-kind.test.ts` and `owner-ignored-chunk-kinds.contract.test.ts` failed on the missing modules before the code existed.
 - No adapter, no storage, no runner change. Eligibility and the regexes stay as they are until PR C.
 
@@ -27,7 +27,7 @@
 
 ## PR C: two stages and the re-queue
 
-- Stage a (sample) and stage b (full) in the runner; spend recorded by stage through the same ledger.
+- Judge every chunk, then full on the visible ones, in the runner; spend recorded by stage through the same ledger (C2, the sample stage is dropped).
 - `judged-skipped` source status; the backlog re-queues them when the policy changes.
 - Eligibility loses the code, template, technical-spec and injection regexes; the literal injection signal is recorded per chunk.
 
