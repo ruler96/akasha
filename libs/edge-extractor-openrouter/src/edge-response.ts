@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { ChunkKind, JUDGED_CHUNK_KINDS, RelationKind } from '@akasha/core';
-import { OPENROUTER_CHUNK_SCHEMA_NAME, OPENROUTER_EDGE_SCHEMA_NAME, OPENROUTER_JUDGE_SCHEMA_NAME } from './constants';
+import { ChunkKind, EdgeConfidence, JUDGED_CHUNK_KINDS, RelationKind } from '@akasha/core';
+import {
+  EDGE_VALID_FROM_PATTERN,
+  OPENROUTER_CHUNK_SCHEMA_NAME,
+  OPENROUTER_EDGE_SCHEMA_NAME,
+  OPENROUTER_JUDGE_SCHEMA_NAME,
+} from './constants';
 
 const edgeItemSchema = z.object({
   from: z.string(),
@@ -8,18 +13,22 @@ const edgeItemSchema = z.object({
   label: z.string(),
   to: z.string(),
   evidence: z.string(),
+  validFrom: z.string().regex(EDGE_VALID_FROM_PATTERN).nullable(),
+  confidence: z.enum(EdgeConfidence),
 });
 
 const edgeItemJsonSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['from', 'relation', 'label', 'to', 'evidence'],
+  required: ['from', 'relation', 'label', 'to', 'evidence', 'validFrom', 'confidence'],
   properties: {
     from: { type: 'string' },
     relation: { type: 'string', enum: Object.values(RelationKind) },
     label: { type: 'string' },
     to: { type: 'string' },
     evidence: { type: 'string' },
+    validFrom: { type: ['string', 'null'] },
+    confidence: { type: 'string', enum: Object.values(EdgeConfidence) },
   },
 };
 

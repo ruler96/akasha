@@ -19,11 +19,11 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     enqueueAll: ({ jobs }) => database.transaction(jobs.map((job) => enqueueEdgeJobStatement(job))),
     enqueueOperation: (job) => sqlWriteOperation({ statements: [enqueueEdgeJobStatement(job)] }),
     deleteForSourceOperation: ({ sourceId }) => sqlWriteOperation({ statements: [deleteEdgeJobsForSourceStatement({ sourceId })] }),
-    queuedKeys: ({ promptVersion, model }) => database.all<EdgeJobKey>(queuedEdgeKeysStatement({ promptVersion, model })),
+    queuedKeys: ({ model }) => database.all<EdgeJobKey>(queuedEdgeKeysStatement({ model })),
     resetStaleRunning: ({ staleBefore, at }) => database.run(staleRunningJobsStatement({ staleBefore, at })),
     requeueJudgedSkipped: ({ at }) => database.run(requeueJudgedSkippedStatement({ at })),
     dueJobs: ({ limit }) => database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit })),
-    claim: ({ id, at }) => database.run(claimEdgeJobStatement({ id, at })),
+    claim: ({ id, at, promptVersion, model }) => database.run(claimEdgeJobStatement({ id, at, promptVersion, model })),
     defer: ({ id, attempts, lastError, at }) => database.run(deferEdgeJobStatement({ id, attempts, lastError, at })),
     finish: ({ id, state, attempts, lastError, costUsd, at }) =>
       database.run(finishEdgeJobStatement({ id, state, attempts, lastError, costUsd, at })),

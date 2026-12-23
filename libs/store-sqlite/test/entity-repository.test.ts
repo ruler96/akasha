@@ -1,4 +1,4 @@
-import { AgentRole, normalizeText } from '@akasha/core';
+import { AgentRole, normalizeText, EntityRole } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlEntityRepository, sqlUnitOfWork } from '../src';
 import { WORK_SOURCE, boxIdOf, seedEntity, seedSources } from './graph-fixture';
@@ -47,6 +47,7 @@ describe('sqlEntityRepository', () => {
           sensitivity: WORK_SOURCE.sensitivity,
           boxId,
           originSourceId: WORK_SOURCE.id,
+          role: EntityRole.None,
         }),
       ],
     });

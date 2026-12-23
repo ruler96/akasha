@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JUDGED_CHUNK_KINDS, VerificationLanguage, isEdgeExtractionFailure } from '@akasha/core';
+import { EdgeConfidence, JUDGED_CHUNK_KINDS, VerificationLanguage, isEdgeExtractionFailure } from '@akasha/core';
 import {
   openRouterChunkEdgeExtractorOf,
   openRouterChunkKindJudgeOf,
@@ -10,6 +10,7 @@ const API_KEY = process.env.OPENROUTER_API_KEY;
 const LIVE_BASE_URL = 'https://openrouter.ai/api/v1';
 const LIVE_CALL_COST_CAP_USD = 0.05;
 const LIVE_TEXT = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica em Curitiba.';
+const LIVE_DATED_TEXT = 'Helena é a esposa do dono desde 1 de março de 2019.';
 
 describe.skipIf(API_KEY === undefined)('OpenRouter edge extractor live contract', () => {
   it('answers with valid edges within the cost cap', async () => {
@@ -46,5 +47,20 @@ describe.skipIf(API_KEY === undefined)('OpenRouter chunk kind judge live contrac
     if (isEdgeExtractionFailure(outcome)) throw new Error(`the live call failed: ${outcome.reason}`);
     expect(JUDGED_CHUNK_KINDS).toContain(outcome.kind);
     expect(outcome.costUsd).toBeLessThanOrEqual(LIVE_CALL_COST_CAP_USD);
+  });
+});
+
+describe.skipIf(API_KEY === undefined)('OpenRouter chunk edge dates and confidence live contract', () => {
+  it('states the date the text gives, the confidence, and the owner as an endpoint, within the cost cap', async () => {
+    if (API_KEY === undefined) throw new Error('OPENROUTER_API_KEY is required for the live contract');
+    const outcome = await openRouterChunkEdgeExtractorOf({ apiKey: API_KEY, baseUrl: LIVE_BASE_URL }).extract({
+      text: LIVE_DATED_TEXT,
+      language: VerificationLanguage.Portuguese,
+    });
+    if (isEdgeExtractionFailure(outcome)) throw new Error(`the live call failed: ${outcome.reason}`);
+    expect(outcome.costUsd).toBeLessThanOrEqual(LIVE_CALL_COST_CAP_USD);
+    expect(outcome.edges).toContainEqual(
+      expect.objectContaining({ from: 'dono', to: 'Helena', validFrom: '2019-03-01', confidence: EdgeConfidence.Explicit }),
+    );
   });
 });

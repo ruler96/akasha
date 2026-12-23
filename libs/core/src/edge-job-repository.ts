@@ -15,11 +15,11 @@ export type EdgeJobRepository = {
   enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => Promise<void>;
   enqueueOperation: (job: NewEdgeJob) => WriteOperation;
   deleteForSourceOperation: ({ sourceId }: { sourceId: string }) => WriteOperation;
-  queuedKeys: ({ promptVersion, model }: { promptVersion: string; model: string }) => Promise<EdgeJobKey[]>;
+  queuedKeys: ({ model }: { model: string }) => Promise<EdgeJobKey[]>;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
   requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
-  claim: ({ id, at }: { id: number; at: string }) => Promise<void>;
+  claim: ({ id, at, promptVersion, model }: { id: number; at: string; promptVersion: string; model: string }) => Promise<void>;
   defer: ({ id, attempts, lastError, at }: { id: number; attempts: number; lastError: string; at: string }) => Promise<void>;
   finish: ({
     id,

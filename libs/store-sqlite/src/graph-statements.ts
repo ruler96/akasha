@@ -5,6 +5,7 @@ import {
   EDGE_MERGE_CANDIDATE_LABEL,
   EnrichmentStatus,
   EntityKind,
+  EntityRole,
   EvidenceKind,
   factIndexText,
   FactStatus,
@@ -17,6 +18,7 @@ import {
   type EntityRequest,
   type RelationKind,
   ReviewOrigin,
+  ValidFromOrigin,
   type EntityTarget,
   queuedTextOf,
   type Excerpt,
@@ -448,16 +450,18 @@ export function createEntityStatements({
   sensitivity,
   boxId,
   originSourceId,
+  role,
 }: {
   request: EntityRequest;
   domain: Domain;
   sensitivity: Sensitivity;
   boxId: number;
   originSourceId: string;
+  role: EntityRole;
 }): SqlStatement[] {
   const entity: SqlStatement = {
-    sql: 'INSERT OR IGNORE INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, ?)',
-    params: [request.name, EntityKind.Person, domain, sensitivity, boxId, originSourceId],
+    sql: 'INSERT OR IGNORE INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id, role) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    params: [request.name, EntityKind.Person, domain, sensitivity, boxId, originSourceId, role],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({
     sql: `INSERT OR IGNORE INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
@@ -492,12 +496,14 @@ export function insertEdgeStatement({
   boxId,
   status = FactStatus.Proposed,
   reviewOrigin = ReviewOrigin.Owner,
+  validFromOrigin = ValidFromOrigin.Stated,
 }: {
   from: EntityReference;
   to: EntityReference;
   relationship: ProposedRelationship;
   status?: FactStatus;
   reviewOrigin?: ReviewOrigin;
+  validFromOrigin?: ValidFromOrigin;
   originModel: string;
   sourceId: string;
   domain: Domain;
@@ -506,13 +512,14 @@ export function insertEdgeStatement({
 }): SqlStatement {
   const endpoints = edgeEndpointsOperand({ from, to, relation: relationship.relation });
   return {
-    sql: `INSERT OR IGNORE INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
-      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT OR IGNORE INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
+      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       ...endpoints.params,
       relationship.relation,
       relationship.label,
       relationship.validFrom,
+      validFromOrigin,
       relationship.validTo,
       relationship.confidence,
       originModel,

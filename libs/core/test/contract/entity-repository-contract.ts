@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
+import { EntityRole } from '../../src/graph-enums';
 import type { GrantScope } from '../../src/boxes';
 import type { EntityRepository } from '../../src/entity-repository';
 import { normalizeText } from '../../src/text';
@@ -37,6 +38,7 @@ function createOperation({
     sensitivity: Sensitivity.Public,
     boxId,
     originSourceId: ORIGIN_SOURCE_ID,
+    role: EntityRole.None,
   });
 }
 

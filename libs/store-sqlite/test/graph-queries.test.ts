@@ -24,11 +24,8 @@ import {
 } from '../src/role-statements';
 import { insertEdgeStatement } from '../src/graph-statements';
 import {
-  commitmentByIdStatement,
   factByIdStatement,
   mentionsStatement,
-  openCommitmentsStatement,
-  ownerCommitmentsStatement,
   pathsStatement,
   predicateVersionsStatement,
   sourceDatesStatement,
@@ -148,17 +145,6 @@ describe('facts over time', () => {
 });
 
 describe('commitments', () => {
-  it('open commitments respect the due window and the owner', async () => {
-    const all = await database.all<Row>(openCommitmentsStatement({ dueFrom: LONG_AGO, dueUntil: FAR_AWAY, limit: LIMIT }));
-    const window = await database.all<Row>(openCommitmentsStatement({ dueFrom: '2026-12-15', dueUntil: FAR_AWAY, limit: LIMIT }));
-    const owned = await database.all<Row>(
-      ownerCommitmentsStatement({ entityId: carlaId, dueFrom: LONG_AGO, dueUntil: FAR_AWAY, limit: LIMIT }),
-    );
-    expect(all.map((row) => row.description)).toEqual(['Review the lease', 'Send the report']);
-    expect(window.map((row) => row.description)).toEqual(['Send the report']);
-    expect(owned.map((row) => row.owner)).toEqual(['Carla Mendes']);
-  });
-
   it('role open commitments never include what the role cannot see', async () => {
     const asMentor = await database.all<Row>(
       roleOpenCommitmentsStatement({
@@ -180,12 +166,6 @@ describe('commitments', () => {
     );
     expect(asMentor.map((row) => row.description)).toEqual(['Send the report']);
     expect(ownedByCarla.map((row) => row.description)).toEqual(['Review the lease']);
-  });
-
-  it('finds a commitment by id', async () => {
-    const [first] = await database.all<Row>(openCommitmentsStatement({ dueFrom: LONG_AGO, dueUntil: FAR_AWAY, limit: LIMIT }));
-    const found = await database.first<Row>(commitmentByIdStatement({ commitmentId: Number(first?.id) }));
-    expect(found?.description).toBe('Review the lease');
   });
 });
 

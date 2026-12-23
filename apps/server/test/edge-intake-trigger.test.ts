@@ -13,7 +13,7 @@ import {
   defaultBoxSlug,
   type SqlDatabase,
 } from '@akasha/core';
-import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { CHUNK_EDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { describe, expect, it } from 'vitest';
 import { IntakeStatus } from '../src/source-intake';
 import { rememberIn } from './edge-intake-helpers';
@@ -48,7 +48,7 @@ describe('intake enqueues edge jobs for eligible sources only', () => {
             sourceId: outcome.sourceId,
             state: EdgeJobState.Pending,
             contentSha256: expect.any(String),
-            promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
+            promptVersion: CHUNK_EDGE_PROMPT_VERSION,
             model: OPENROUTER_EDGE_MODEL,
           },
         ]);

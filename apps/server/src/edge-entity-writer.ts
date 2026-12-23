@@ -1,7 +1,9 @@
 import {
   AgentRole,
   EDGE_ENTITY_SIMILARITY_THRESHOLD,
-  EDGE_EXTRACTED_CONFIDENCE,
+  EDGE_CONFIDENCE_BY_KIND,
+  EntityRole,
+  ValidFromOrigin,
   EDGE_MERGE_CANDIDATE_LABEL,
   EDGE_NAME_TOKEN_MIN_LENGTH,
   EDGE_OWNER_ALIAS,
@@ -11,6 +13,7 @@ import {
   ReviewOrigin,
   normalizeText,
   EntityDecisionKind,
+  isOwnerAliasOf,
   resolveEntityDecisionOf,
   type Clock,
   type OwnerTimeZone,
@@ -44,10 +47,6 @@ type EndpointResolution = {
   operations: WriteOperation[];
   mergeCandidates: { entityId: number; similarity: number }[];
 };
-
-function isOwnerAlias({ name }: { name: string }): boolean {
-  return normalizeText({ text: name }) === EDGE_OWNER_ALIAS;
-}
 
 function tokensOf({ name }: { name: string }): string[] {
   return normalizeText({ text: name })
@@ -114,6 +113,7 @@ async function resolveEndpoint({
   originModel: string;
   at: string;
 }): Promise<EndpointResolution> {
+  if (isOwnerAliasOf({ name })) return ownerEndpointOf({ entities, placement, sourceId });
   const exact = await resolveEntity({ entities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
   if (exact !== null) return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
   const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
@@ -144,7 +144,15 @@ async function resolveEndpoint({
   return { reference: target.reference, operations: ensured.operations, mergeCandidates };
 }
 
-function relationshipOf({ edge, validFrom }: { edge: ProposedEdge; validFrom: string }): {
+type EdgeValidity = { validFrom: string; origin: ValidFromOrigin };
+
+function validityOf({ edge, sourceDate, today }: { edge: ProposedEdge; sourceDate: string | null; today: string }): EdgeValidity {
+  if (edge.validFrom !== null) return { validFrom: edge.validFrom, origin: ValidFromOrigin.Stated };
+  if (sourceDate !== null) return { validFrom: sourceDate, origin: ValidFromOrigin.SourceDate };
+  return { validFrom: today, origin: ValidFromOrigin.Ingestion };
+}
+
+function relationshipOf({ edge, validity }: { edge: ProposedEdge; validity: EdgeValidity }): {
   relation: RelationKind;
   label: string;
   validFrom: string;
@@ -155,10 +163,37 @@ function relationshipOf({ edge, validFrom }: { edge: ProposedEdge; validFrom: st
   return {
     relation: edge.relation,
     label: edge.label,
-    validFrom,
+    validFrom: validity.validFrom,
     validTo: null,
-    confidence: EDGE_EXTRACTED_CONFIDENCE,
+    confidence: EDGE_CONFIDENCE_BY_KIND[edge.confidence],
     evidence: edge.evidence,
+  };
+}
+
+async function ownerEndpointOf({
+  entities,
+  placement,
+  sourceId,
+}: {
+  entities: EntityRepository;
+  placement: EdgeSourcePlacement;
+  sourceId: string;
+}): Promise<EndpointResolution> {
+  const owner = await entities.ownerEntity({ boxId: placement.boxId });
+  if (owner !== null) return { reference: { entityId: owner.entityId }, operations: [], mergeCandidates: [] };
+  return {
+    reference: { name: EDGE_OWNER_ALIAS, boxId: placement.boxId },
+    operations: [
+      entities.createEntityOperation({
+        request: { name: EDGE_OWNER_ALIAS, aliases: [] },
+        domain: placement.domain,
+        sensitivity: placement.sensitivity,
+        boxId: placement.boxId,
+        originSourceId: sourceId,
+        role: EntityRole.Owner,
+      }),
+    ],
+    mergeCandidates: [],
   };
 }
 
@@ -186,7 +221,7 @@ async function edgeOperationsOfEdge({
   sourceId,
   originModel,
   at,
-  validFrom,
+  today,
   windowIndex,
   windowSha256,
   review,
@@ -200,11 +235,11 @@ async function edgeOperationsOfEdge({
   sourceId: string;
   originModel: string;
   at: string;
-  validFrom: string;
+  today: string;
   windowIndex: number;
   windowSha256: string;
 }): Promise<WriteOperation[]> {
-  if (isOwnerAlias({ name: edge.from }) || isOwnerAlias({ name: edge.to })) return [];
+  const validity = validityOf({ edge, sourceDate: placement.sourceDate, today });
   const from = await endpointOf(edge.from);
   const to = await endpointOf(edge.to);
   const edgeOperations = chunkEdgeOperationsOf({
@@ -215,7 +250,7 @@ async function edgeOperationsOfEdge({
     request: {
       from: from.reference,
       to: to.reference,
-      relationship: relationshipOf({ edge, validFrom }),
+      relationship: relationshipOf({ edge, validity }),
       originModel,
       sourceId,
       domain: placement.domain,
@@ -223,6 +258,7 @@ async function edgeOperationsOfEdge({
       boxId: placement.boxId,
       status: review.status,
       reviewOrigin: review.reviewOrigin,
+      validFromOrigin: validity.origin,
     },
   });
   const mergeOperations = from.mergeCandidates.flatMap(({ entityId, similarity }) =>
@@ -237,7 +273,7 @@ async function edgeOperationsOfEdge({
         relationship: {
           relation: RelationKind.Other,
           label: EDGE_MERGE_CANDIDATE_LABEL,
-          validFrom,
+          validFrom: validity.validFrom,
           validTo: null,
           confidence: similarity,
           evidence: edge.evidence,
@@ -249,6 +285,7 @@ async function edgeOperationsOfEdge({
         boxId: placement.boxId,
         status: FactStatus.Proposed,
         reviewOrigin: ReviewOrigin.Owner,
+        validFromOrigin: validity.origin,
       },
     }),
   );
@@ -284,7 +321,7 @@ export function edgeWriterOf({
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
       const review = newEdgeReviewOf({ mode: await relationshipReview.current() });
       const at = new Date(clock.now()).toISOString();
-      const validFrom = todayIsoDate({ clock, timeZone: await ownerTimeZone.current() });
+      const today = todayIsoDate({ clock, timeZone: await ownerTimeZone.current() });
       const endpointOf = endpointResolverOf({
         resolve: (name) => resolveEndpoint({ auditLog, entities, embedder, name, placement, sourceId, originModel, at }),
       });
@@ -303,7 +340,7 @@ export function edgeWriterOf({
             sourceId,
             originModel,
             at,
-            validFrom,
+            today,
             windowIndex,
             windowSha256,
             review,

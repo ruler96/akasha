@@ -6,6 +6,7 @@ import {
   HIDDEN_OWNER_NAME,
   type BoxScope,
   type SqlParameter,
+  EntityRole,
   type SqlStatement,
 } from '@akasha/core';
 import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
@@ -184,5 +185,13 @@ export function entitiesInScopeStatement({ boxScope }: { boxScope: BoxScope }): 
     sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
       FROM entities e WHERE ${filter.sql}`,
     params: filter.params,
+  };
+}
+
+export function ownerEntityStatement({ boxId }: { boxId: number }): SqlStatement {
+  return {
+    sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
+      FROM entities e WHERE e.role = ? AND e.box_id = ?`,
+    params: [EntityRole.Owner, boxId],
   };
 }

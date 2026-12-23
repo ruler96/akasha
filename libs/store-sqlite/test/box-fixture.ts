@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { DATABASE_FALSE, DATABASE_TRUE, Domain, FactStatus, MediaType, segmentsOf, Sensitivity, type SqlDatabase } from '@akasha/core';
+import {
+  DATABASE_FALSE,
+  DATABASE_TRUE,
+  Domain,
+  FactStatus,
+  MediaType,
+  segmentsOf,
+  Sensitivity,
+  type SqlDatabase,
+  EntityRole,
+} from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { NOW } from './graph-fixture';
 
@@ -87,6 +97,7 @@ export async function seedBoxEntity({
       sensitivity: box.sensitivity,
       boxId,
       originSourceId: sourceId,
+      role: EntityRole.None,
     }),
   ]);
   const entity = await database.first<{ id: number }>({

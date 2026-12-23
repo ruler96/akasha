@@ -1,5 +1,5 @@
 import type { Domain, Sensitivity } from './contract';
-import type { CommitmentStatus, FactStatus, ReviewOrigin } from './graph-enums';
+import type { CommitmentStatus, FactStatus, ReviewOrigin, ValidFromOrigin } from './graph-enums';
 import type { EntityReference, EntityTarget, ProposedFact, ProposedRelationship } from './graph-writes';
 import type { WriteOperation } from './unit-of-work';
 
@@ -39,6 +39,7 @@ export type NewEdgeRequest = {
   boxId: number;
   status?: FactStatus;
   reviewOrigin?: ReviewOrigin;
+  validFromOrigin?: ValidFromOrigin;
 };
 
 export type SubmitClassificationRequest = {

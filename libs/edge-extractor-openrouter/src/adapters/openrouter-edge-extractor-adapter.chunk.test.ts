@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChunkKind, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
+import { ChunkKind, EdgeConfidence, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
 import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
@@ -17,6 +17,8 @@ const EDGE = {
   label: RelationKind.Spouse,
   to: 'Helena',
   evidence: 'Helena é a esposa do dono',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 const VALID_CONTENT = JSON.stringify({ kind: ChunkKind.PersonalNote, edges: [EDGE] });
 

@@ -20,6 +20,22 @@ export enum EntityKind {
   Other = 'other',
 }
 
+export enum EntityRole {
+  None = 'none',
+  Owner = 'owner',
+}
+
+export enum EdgeConfidence {
+  Explicit = 'explicit',
+  Implied = 'implied',
+}
+
+export enum ValidFromOrigin {
+  Stated = 'stated',
+  SourceDate = 'source_date',
+  Ingestion = 'ingestion',
+}
+
 export enum EvidenceKind {
   Excerpt = 'excerpt',
   Mention = 'mention',
