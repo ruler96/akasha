@@ -1,5 +1,7 @@
 import type {
   OwnerEdgeCeiling,
+  OwnerRelationshipReview,
+  RelationshipReview,
   OwnerIgnoredChunkKinds,
   ChunkKind,
   Sensitivity,
@@ -99,6 +101,8 @@ export type BrainDependencies = {
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
+  ownerRelationshipReview: OwnerRelationshipReview;
+  storeOwnerRelationshipReview: ({ mode }: { mode: RelationshipReview }) => Promise<void>;
   ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
   storeOwnerIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
 };

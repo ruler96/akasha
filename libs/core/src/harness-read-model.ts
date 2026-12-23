@@ -7,7 +7,7 @@ export type RecentFact = { subject: string; predicate: string; object: string; v
 
 export type BoxCount = { slug: string; domain: string; sensitivity: string; sources: number; facts: number; entities: number };
 
-export type ProposedCounts = { facts: number; relationships: number };
+export type ProposedCounts = { facts: number; relationships: number; automaticRelationships: number };
 
 export type HarnessReadModel = {
   recentFacts({ boxScope, limit }: { boxScope: BoxScope; limit: number }): Promise<RecentFact[]>;

@@ -66,6 +66,7 @@ import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-
 import { storedOwnerIgnoredChunkKindsOf, storeOwnerIgnoredChunkKinds } from './adapters/owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
 import { containerPreparationPort } from './adapters/media-preparation-adapter';
+import { storedOwnerRelationshipReviewOf, storeOwnerRelationshipReview } from './adapters/owner-relationship-review-adapter';
 import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
 import { typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
@@ -101,6 +102,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   const ledger = sqlSpendLedger({ database });
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
+  const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const sourceVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
@@ -184,6 +186,8 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     ownerTimeZone,
     ownerEdgeCeiling,
     storeOwnerEdgeCeiling: ({ ceiling }) => storeOwnerEdgeCeiling({ storage, ceiling }),
+    ownerRelationshipReview,
+    storeOwnerRelationshipReview: ({ mode }) => storeOwnerRelationshipReview({ storage, mode }),
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
   };

@@ -1,4 +1,5 @@
-import { AgentRole, Divergence, Domain, FactStatus, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import { env } from 'cloudflare:test';
+import { AgentRole, Divergence, Domain, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -226,7 +227,7 @@ describe('reviewing and reading relationships', () => {
     const [first] = await edgeIds();
     await call({ token, name: Tool.ReviewRelationship, args: { edgeId: first, verdict: FactStatus.Rejected } });
     const again = await callTool({ token, name: Tool.ReviewRelationship, args: { edgeId: first, verdict: FactStatus.Accepted } });
-    expect(toolError(again)).toBe('Only proposed relationships can be reviewed');
+    expect(toolError(again)).toBe('Only proposed or automatically accepted relationships can be reviewed');
     const timeline = (await call({
       token,
       name: Tool.RelationshipTimeline,
@@ -409,5 +410,53 @@ describe('identity across boxes', () => {
     );
     expect(await queryBrain({ owner: primaryOwner(), sql: 'SELECT entity_a_id FROM identity_links', params: [] })).toEqual([]);
     expect(clientId).not.toBe(careerId);
+  });
+});
+
+describe('accepting relationships automatically', () => {
+  it('starts every owner at owner review, which the directory stores per owner', async () => {
+    const row = await env.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    expect(row).toEqual({ relationship_review: RelationshipReview.OwnerReviews });
+  });
+
+  it('accepts the proposed relationships when the owner switches to automatic, marks them not reviewed, and counts them in the brief', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    const args = { box: CAREER.slug, entity: 'Marta Dias' };
+    expect(((await call({ token, name: Tool.Neighbors, args })) as Neighbors).neighbors).toEqual([]);
+
+    expect(await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } })).toEqual({
+      mode: RelationshipReview.AcceptAutomatically,
+    });
+
+    const marta = (await call({ token, name: Tool.Neighbors, args })) as Neighbors;
+    expect(marta.neighbors).toEqual([expect.objectContaining({ other: 'Paulo Reis', status: 'accepted', reviewedByOwner: false })]);
+    const brief = (await call({ token, name: Tool.Brief, args: {} })) as {
+      pending: { proposedRelationships: number; automaticRelationships: number };
+    };
+    expect(brief.pending).toMatchObject({ proposedRelationships: 0, automaticRelationships: 2 });
+  });
+
+  it('the owner review of an automatic relationship marks it reviewed by the owner, and a rejected one disappears', async () => {
+    const token = await ownerToken();
+    await seedCareer({ token });
+    await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } });
+    const [friendEdgeId, worksWithEdgeId] = (
+      await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] })
+    ).map((row) => Number(row.id));
+
+    await call({ token, name: Tool.ReviewRelationship, args: { edgeId: friendEdgeId, verdict: FactStatus.Accepted } });
+    await call({ token, name: Tool.ReviewRelationship, args: { edgeId: worksWithEdgeId, verdict: FactStatus.Rejected } });
+
+    const paulo = (await call({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Paulo Reis' } })) as Neighbors;
+    expect(paulo.neighbors).toEqual([expect.objectContaining({ other: 'Marta Dias', reviewedByOwner: true })]);
+  });
+
+  it('refuses a mode outside the two options and changes nothing', async () => {
+    const token = await ownerToken();
+    const response = await callTool({ token, name: Tool.SetRelationshipReview, args: { mode: 'always' } });
+    expect(toolError(response)).not.toBeNull();
+    const row = await env.DIRECTORY.prepare('SELECT relationship_review FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    expect(row).toEqual({ relationship_review: RelationshipReview.OwnerReviews });
   });
 });

@@ -3,6 +3,7 @@ import { edgeVisibilitySql } from './edge-visibility-sql';
 import {
   ChunkKind,
   CommitmentStatus,
+  EDGE_MERGE_CANDIDATE_LABEL,
   EvidenceKind,
   FactStatus,
   placeholders,
@@ -17,7 +18,7 @@ const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, objec
 
 const EDGE_COLUMNS = `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId, f.canonical_name AS fromName,
   t.canonical_name AS toName, e.relation AS relation, e.label AS label, e.valid_from AS validFrom, e.valid_to AS validTo,
-  e.status AS status, e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`;
+  e.status AS status, e.review_origin AS reviewOrigin, e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`;
 
 const EDGE_JOINS = 'edges e JOIN entities f ON f.id = e.from_entity_id JOIN entities t ON t.id = e.to_entity_id';
 
@@ -219,9 +220,17 @@ export function edgesByIdsStatement({
 export function edgeByIdStatement({ edgeId, boxScope }: { edgeId: number; boxScope: BoxScope }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
-    sql: `SELECT e.id AS id, e.status AS status, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
+    sql: `SELECT e.id AS id, e.status AS status, e.review_origin AS reviewOrigin, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
       FROM edges e WHERE e.id = ?${scopeFilter.sql}`,
     params: [edgeId, ...scopeFilter.params],
+  };
+}
+
+export function proposedEdgeIdsStatement({ limit, boxScope }: { limit: number; boxScope: BoxScope }): SqlStatement {
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
+  return {
+    sql: `SELECT e.id AS id FROM edges e WHERE e.status = ? AND e.label IS NOT ?${scopeFilter.sql} ORDER BY e.id LIMIT ?`,
+    params: [FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, ...scopeFilter.params, limit],
   };
 }
 

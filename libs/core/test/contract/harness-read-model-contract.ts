@@ -352,10 +352,12 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
     expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }), ignoredChunkKinds: [] })).toEqual({
       facts: 1,
       relationships: 1,
+      automaticRelationships: 0,
     });
     expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), ignoredChunkKinds: [] })).toEqual({
       facts: 2,
       relationships: 1,
+      automaticRelationships: 0,
     });
   });
 }

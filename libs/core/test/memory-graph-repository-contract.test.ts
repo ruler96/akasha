@@ -2,7 +2,7 @@ import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from './contract/graph-repository-contract';
 import { emptyMemoryGraphState, memoryGraphRepository, type MemoryGraphState } from '../src/memory-graph-repository';
 import { memoryUnitOfWork } from '../src/unit-of-work';
-import { EnrichmentStatus } from '../src/graph-enums';
+import { EnrichmentStatus, ReviewOrigin } from '../src/graph-enums';
 
 const MEMORY_BOX_ID = 1;
 const MEMORY_RESTRICTED_BOX_ID = 2;
@@ -53,6 +53,7 @@ function memorySeedOf({ state }: { state: MemoryGraphState }): GraphSeed {
         relation: request.relation,
         validFrom: request.validFrom,
         status: request.status,
+        reviewOrigin: ReviewOrigin.Owner,
         sourceId: request.sourceId,
         boxId: request.boxId,
         domain: request.domain,
