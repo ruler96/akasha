@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRole, boxScopeOf, domainsAllowedFor, sensitivitiesAllowedFor, TermMatch, type GrantScope } from '@akasha/core';
-import { entityByAliasStatement } from '@akasha/core';
-import { roleTimelineStatement } from '../src/role-statements';
+import { entityByAliasStatement, roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { scopeOf } from '../../core/test/graph-fixture';
@@ -108,7 +107,9 @@ describe('entity per box and isolation inside one owner', () => {
   });
 
   const aliasHits = async ({ scope }: { scope: GrantScope }) =>
-    (await database.all<Row>(entityByAliasStatement({ scope, normalizedAlias: 'marta dias' }))).map((row) => row.entityId);
+    (await database.all<Row>(entityByAliasStatement({ boxScope: boxScopeOf({ scope }), normalizedAlias: 'marta dias' }))).map(
+      (row) => row.entityId,
+    );
 
   it('the same name is two entities, one per box', () => {
     expect(careerEntityId).not.toBe(clientEntityId);
