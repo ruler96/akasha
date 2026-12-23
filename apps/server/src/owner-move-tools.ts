@@ -148,6 +148,8 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
             auditLog: context.auditLog,
             intakeRepository: context.intakeRepository,
             mediaJobRepository: context.mediaJobRepository,
+            mediaPreparationRepository: context.mediaPreparationRepository,
+            splitRepository: context.splitRepository,
             unitOfWork: context.unitOfWork,
             verificationRepository: context.verificationRepository,
           },
