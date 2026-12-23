@@ -6,14 +6,8 @@ import { constantOwnerTimeZoneOf } from '../src/owner-time-zone';
 import { EmbedOutcomeKind, type Embedder, type EmbedOutcome } from '../src/embedder';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from '../src/verifier-port';
 import { ProviderFailureKind } from '../src/provider-failure';
-import {
-  embeddingCostUsd,
-  memorySpendLedger,
-  paidCallRecorderOf,
-  SpendCapReachedError,
-  withEmbeddingSpendCap,
-  withSpendCap,
-} from '../src/spend-ledger';
+import { memorySpendLedger } from './memory-spend-ledger';
+import { embeddingCostUsd, paidCallRecorderOf, SpendCapReachedError, withEmbeddingSpendCap, withSpendCap } from '../src/spend-ledger';
 import { CHARACTERS_PER_TOKEN, EMBEDDING_PRICE_PER_MILLION_USD, TOKENS_PER_MILLION, EMBEDDING_SPEND_PROVIDER } from '../src/constants';
 
 const DAY = '2026-12-21';
