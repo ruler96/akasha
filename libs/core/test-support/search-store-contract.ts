@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentRole, Domain, SearchKind, Sensitivity, TermMatch, VECTOR_CHUNK_CURSOR_START, type GrantScope } from '../src';
+import { AgentRole, Domain, SearchKind, Sensitivity, TermMatch, VECTOR_CHUNK_CURSOR_START, boxScopeOf, type GrantScope } from '../src';
 import type { SearchStore, SeedBox } from './search-store';
 
 const MODEL = 'contract-model';
@@ -9,6 +9,8 @@ const LIMIT = 10;
 const PREFIX_MIN_LENGTH = 4;
 const OWNER_SCOPE: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
 const CAREER_SCOPE: GrantScope = { role: AgentRole.Owner, allowedBoxes: ['career'] };
+const OWNER_BOX_SCOPE = boxScopeOf({ scope: OWNER_SCOPE });
+const CAREER_BOX_SCOPE = boxScopeOf({ scope: CAREER_SCOPE });
 const CAREER_BOX: SeedBox = { slug: 'career', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: false };
 const CLIENT_BOX: SeedBox = { slug: 'client', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: false };
 const RENEWAL_TEXT = 'The vendor renewed the contract.\nUnrelated line.';
@@ -43,7 +45,7 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
       const rows = await store.lexicalIndex.searchRows({
         terms: ['vendor', 'contract'],
         match: TermMatch.All,
-        scope: OWNER_SCOPE,
+        boxScope: OWNER_BOX_SCOPE,
         limit: LIMIT,
       });
       expect([...new Set(rows.map(({ sourceId }) => sourceId))]).toEqual(['a']);
@@ -52,12 +54,17 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
     it('matches term prefixes only when a prefix length is given', async () => {
       const store = await createStore();
       await seedTwoSources(store);
-      const exact = await store.lexicalIndex.searchRows({ terms: ['renew'], match: TermMatch.Any, scope: OWNER_SCOPE, limit: LIMIT });
+      const exact = await store.lexicalIndex.searchRows({
+        terms: ['renew'],
+        match: TermMatch.Any,
+        boxScope: OWNER_BOX_SCOPE,
+        limit: LIMIT,
+      });
       const prefixed = await store.lexicalIndex.searchRows({
         terms: ['renew'],
         match: TermMatch.Any,
         prefixMinLength: PREFIX_MIN_LENGTH,
-        scope: OWNER_SCOPE,
+        boxScope: OWNER_BOX_SCOPE,
         limit: LIMIT,
       });
       expect(exact).toEqual([]);
@@ -71,7 +78,7 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
         terms: ['renewal'],
         match: TermMatch.Any,
         kind: SearchKind.Title,
-        scope: OWNER_SCOPE,
+        boxScope: OWNER_BOX_SCOPE,
         limit: LIMIT,
       });
       expect(rows.map(({ kind, sourceId }) => ({ kind, sourceId }))).toEqual([{ kind: SearchKind.Title, sourceId: 'a' }]);
@@ -80,8 +87,18 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
     it('hides the rows of boxes outside the scope', async () => {
       const store = await createStore();
       await seedTwoSources(store);
-      const owner = await store.lexicalIndex.searchRows({ terms: ['vendor'], match: TermMatch.Any, scope: OWNER_SCOPE, limit: LIMIT });
-      const career = await store.lexicalIndex.searchRows({ terms: ['vendor'], match: TermMatch.Any, scope: CAREER_SCOPE, limit: LIMIT });
+      const owner = await store.lexicalIndex.searchRows({
+        terms: ['vendor'],
+        match: TermMatch.Any,
+        boxScope: OWNER_BOX_SCOPE,
+        limit: LIMIT,
+      });
+      const career = await store.lexicalIndex.searchRows({
+        terms: ['vendor'],
+        match: TermMatch.Any,
+        boxScope: CAREER_BOX_SCOPE,
+        limit: LIMIT,
+      });
       expect([...new Set(owner.map(({ sourceId }) => sourceId))].sort()).toEqual(['a', 'b']);
       expect([...new Set(career.map(({ sourceId }) => sourceId))]).toEqual(['a']);
     });
@@ -97,14 +114,19 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
         originalDate: '2026-02-03',
         injectionSuspected: true,
       });
-      const [row] = await store.lexicalIndex.searchRows({ terms: ['vendor'], match: TermMatch.Any, scope: OWNER_SCOPE, limit: LIMIT });
+      const [row] = await store.lexicalIndex.searchRows({
+        terms: ['vendor'],
+        match: TermMatch.Any,
+        boxScope: OWNER_BOX_SCOPE,
+        limit: LIMIT,
+      });
       expect(row).toMatchObject({ sourceId: 'c', box: 'career', originalDate: '2026-02-03', injectionSuspected: true, title: 'Dated' });
     });
 
     it('returns passage positions only for excerpts in scope', async () => {
       const store = await createStore();
       await seedTwoSources(store);
-      const positions = await store.lexicalIndex.passagePositions({ term: 'vendor', scope: CAREER_SCOPE, limit: LIMIT });
+      const positions = await store.lexicalIndex.passagePositions({ term: 'vendor', boxScope: CAREER_BOX_SCOPE, limit: LIMIT });
       expect(positions.map(({ sourceId }) => sourceId)).toEqual(['a']);
       expect(typeof positions[0]?.position).toBe('number');
     });
@@ -112,7 +134,7 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
     it('summarizes only the sources in scope', async () => {
       const store = await createStore();
       await seedTwoSources(store);
-      const summaries = await store.lexicalIndex.sourceSummaries({ sourceIds: ['a', 'b'], scope: CAREER_SCOPE });
+      const summaries = await store.lexicalIndex.sourceSummaries({ sourceIds: ['a', 'b'], boxScope: CAREER_BOX_SCOPE });
       expect(summaries.map(({ sourceId, box, title }) => ({ sourceId, box, title }))).toEqual([
         { sourceId: 'a', box: 'career', title: 'Renewal' },
       ]);
@@ -132,8 +154,8 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
       await seedTwoSources(store);
       await store.embeddingBackfill.saveEmbeddings({ model: MODEL, sourceId: 'a', chunks: [{ chunkIndex: 0, vector: [1, 0] }] });
       await store.embeddingBackfill.saveEmbeddings({ model: MODEL, sourceId: 'b', chunks: [{ chunkIndex: 0, vector: [0, 1] }] });
-      const owner = await store.vectorIndex.visibleChunks({ scope: OWNER_SCOPE, model: MODEL });
-      const career = await store.vectorIndex.visibleChunks({ scope: CAREER_SCOPE, model: MODEL });
+      const owner = await store.vectorIndex.visibleChunks({ boxScope: OWNER_BOX_SCOPE, model: MODEL });
+      const career = await store.vectorIndex.visibleChunks({ boxScope: CAREER_BOX_SCOPE, model: MODEL });
       expect(owner.map(({ sourceId }) => sourceId)).toEqual(['a', 'b']);
       expect(career.map(({ sourceId }) => sourceId)).toEqual(['a']);
     });
@@ -146,7 +168,11 @@ export function describeSearchStoreContract({ name, createStore }: { name: strin
       const page = await store.vectorIndex.chunkPage({ model: MODEL, afterChunkId: VECTOR_CHUNK_CURSOR_START });
       const [, second] = page;
       if (second === undefined) throw new Error('Expected two chunks');
-      const scanned = await store.vectorIndex.scanPage({ scope: CAREER_SCOPE, model: MODEL, afterChunkId: VECTOR_CHUNK_CURSOR_START });
+      const scanned = await store.vectorIndex.scanPage({
+        boxScope: CAREER_BOX_SCOPE,
+        model: MODEL,
+        afterChunkId: VECTOR_CHUNK_CURSOR_START,
+      });
       expect(page.map(({ sourceId }) => sourceId)).toEqual(['a', 'b']);
       expect(await store.vectorIndex.chunkPage({ model: MODEL, afterChunkId: second.chunkId })).toEqual([]);
       expect(scanned.map(({ sourceId }) => sourceId)).toEqual(['a']);
