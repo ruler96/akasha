@@ -1,10 +1,10 @@
-import { systemClock } from '@akasha/core';
+import { systemClock, systemRandom } from '@akasha/core';
 import { runCommand } from '@akasha/media-preparer';
 import { estimateVerifyUsd } from './import-cost-adapter';
 import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
-import { processEnvironment } from './node-adapters';
+import { pauseFor, processEnvironment, repeatEvery } from './node-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
@@ -21,6 +21,7 @@ import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
 
 const clock = systemClock.now;
+const random = systemRandom;
 const environment = processEnvironment();
 const keychain = createKeychain({
   platform: process.platform,
@@ -53,6 +54,7 @@ function restoreReportLines({ report }: { report: RestoreReport }): string[] {
 async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
   const finished = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Import,
     run: async (progress) => {
       const preparation = await readRestorePreparation({ directory });
@@ -60,13 +62,13 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
       const planned = await planRestore({ preparation, statePath, dryRun });
       if (dryRun) return planned.report;
       return runRestore({
-        ...(await openProcessSession({ clock, environment, keychain })),
+        ...(await openProcessSession({ clock, random, environment, keychain })),
         preparation,
         state: planned.state,
         report: planned.report,
         statePath,
         progress,
-        lock: processLockOf({ environment, clock }),
+        lock: processLockOf({ environment: environment, clock, random }),
       });
     },
   });
@@ -77,8 +79,10 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
   const manifest = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Export,
-    run: async (progress) => runExport({ ...(await openProcessSession({ clock, environment, keychain })), ...exportArguments, progress }),
+    run: async (progress) =>
+      runExport({ ...(await openProcessSession({ clock, random, environment, keychain })), ...exportArguments, progress }),
   });
   process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
 }
@@ -89,6 +93,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Import,
     run: async (progress) => {
       const preparation = await prepareImport({ path });
@@ -108,6 +113,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
             clock,
             environment,
             platform: process.platform,
+            random,
             keychain,
           });
     },
@@ -120,16 +126,19 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
       clock,
+      repeat: repeatEvery,
       label: Command.Extraction,
-      run: async (progress) => runExtractionRetryFailed({ ...(await openProcessSession({ clock, environment, keychain })), progress }),
+      run: async (progress) =>
+        runExtractionRetryFailed({ ...(await openProcessSession({ clock, random, environment, keychain })), progress }),
     });
     process.stdout.write(`${extractionRetryLines({ retried }).join('\n')}\n`);
     return;
   }
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Extraction,
-    run: async (progress) => runExtractionStatus({ ...(await openProcessSession({ clock, environment, keychain })), progress }),
+    run: async (progress) => runExtractionStatus({ ...(await openProcessSession({ clock, random, environment, keychain })), progress }),
   });
   process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
 }
@@ -138,9 +147,17 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Verify,
     run: async (progress) =>
-      runVerify({ ...(await openProcessSession({ clock, environment, keychain })), boxSlug, dryRun, includeUnrecorded, progress }),
+      runVerify({
+        ...(await openProcessSession({ clock, random, environment, keychain })),
+        boxSlug,
+        dryRun,
+        includeUnrecorded,
+        progress,
+        pause: pauseFor,
+      }),
   });
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
@@ -149,9 +166,10 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Move,
     run: async (progress) =>
-      runMove({ ...(await openProcessSession({ clock, environment, keychain })), toBox, sourceIds, externalReferences, progress }),
+      runMove({ ...(await openProcessSession({ clock, random, environment, keychain })), toBox, sourceIds, externalReferences, progress }),
   });
   process.stdout.write(`${moveReportLines({ report }).join('\n')}\n`);
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
@@ -167,11 +185,19 @@ async function main(): Promise<void> {
   if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Watch)
-    return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd, clock, environment, platform: process.platform, keychain });
-  if (command === Command.Login) return loginCommand({ argv, clock, environment, keychain, startCallback: startCallbackServer });
+    return watchCommand({
+      argv,
+      estimateCostUsd: estimateVerifyUsd,
+      clock,
+      environment,
+      platform: process.platform,
+      random,
+      keychain,
+    });
+  if (command === Command.Login) return loginCommand({ argv, clock, random, environment, keychain, startCallback: startCallbackServer });
   if (command === Command.Logout) return logoutCommand({ environment, keychain });
-  if (command === Command.Whoami) return whoamiCommand({ argv, clock, environment, keychain });
-  if (command === Command.Setup) return setupCommand({ argv, clock, environment, keychain, startCallback: startCallbackServer });
+  if (command === Command.Whoami) return whoamiCommand({ argv, clock, random, environment, keychain });
+  if (command === Command.Setup) return setupCommand({ argv, clock, random, environment, keychain, startCallback: startCallbackServer });
   return exportCommand({ argv });
 }
 

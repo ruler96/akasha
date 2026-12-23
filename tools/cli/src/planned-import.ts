@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import type { Keychain } from './keychain';
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
@@ -22,6 +23,7 @@ export async function runPlannedImport({
   environment,
   platform,
   keychain,
+  random,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -34,8 +36,9 @@ export async function runPlannedImport({
   environment: SessionEnvironment;
   platform: string;
   keychain: Keychain;
+  random: Random;
 }): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession({ clock, environment, keychain });
+  const { session, fetcher } = await openProcessSession({ clock, environment, keychain, random });
   const localPreparer = await localPreparerOf({ run: runCommand, platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
@@ -48,6 +51,6 @@ export async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
-    lock: processLockOf({ environment, clock }),
+    lock: processLockOf({ environment, clock, random }),
   });
 }

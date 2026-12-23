@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import type { Keychain } from './keychain';
 import type { SessionEnvironment } from './session';
 import type { VerifyCostEstimator } from './import-command';
@@ -115,6 +116,7 @@ function importFilesOf({
   environment,
   platform,
   keychain,
+  random,
 }: {
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
@@ -122,6 +124,7 @@ function importFilesOf({
   environment: SessionEnvironment;
   platform: string;
   keychain: Keychain;
+  random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
     const identifiedFiles = files.filter(isIdentifiedFile);
@@ -136,6 +139,7 @@ function importFilesOf({
       environment,
       platform,
       keychain,
+      random,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
@@ -146,12 +150,14 @@ function recordItemsOf({
   clock,
   environment,
   keychain,
+  random,
 }: {
   clock: () => number;
   environment: SessionEnvironment;
   keychain: Keychain;
+  random: Random;
 }): RecordItems {
-  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock, environment, keychain })), items });
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock, environment, keychain, random })), items });
 }
 
 async function watchCycleCommandOf({
@@ -162,6 +168,7 @@ async function watchCycleCommandOf({
   environment,
   platform,
   keychain,
+  random,
 }: {
   storePath: string;
   planDirectory: string;
@@ -170,12 +177,13 @@ async function watchCycleCommandOf({
   environment: SessionEnvironment;
   platform: string;
   keychain: Keychain;
+  random: Random;
 }): Promise<WatchCycleOutcome> {
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform, keychain }),
-    recordItems: recordItemsOf({ clock, environment, keychain }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform, keychain, random }),
+    recordItems: recordItemsOf({ clock, environment, keychain, random }),
   });
   process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
   return outcome;
@@ -193,6 +201,7 @@ export async function watchCommand({
   environment,
   platform,
   keychain,
+  random,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
@@ -200,6 +209,7 @@ export async function watchCommand({
   environment: SessionEnvironment;
   platform: string;
   keychain: Keychain;
+  random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
@@ -231,13 +241,22 @@ export async function watchCommand({
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain });
+    const outcome = await watchCycleCommandOf({
+      storePath,
+      planDirectory,
+      estimateCostUsd,
+      clock,
+      environment,
+      platform,
+      keychain,
+      random,
+    });
     if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
     return;
   }
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain }),
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
