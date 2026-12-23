@@ -129,7 +129,14 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
         facts.kept.length < factRows.length ||
         boxes.kept.length < boxRows.filter((row) => row.sources > 0).length ||
         sources.kept.length < sourceRows.length;
-      await recordRead({ context, tool: Tool.Brief, count: commitments.kept.length + facts.kept.length + sources.kept.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Brief,
+        count: commitments.kept.length + facts.kept.length + sources.kept.length,
+      });
       return resultWithSource({
         tool: Tool.Brief,
         content: {
@@ -166,7 +173,14 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       const boxes = await harnessReadModel.boxCounts({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
       const vectorBackfill = await vectorBackfillOf({ context });
-      await recordRead({ context, tool: Tool.Status, count: boxes.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Status,
+        count: boxes.length,
+      });
       return resultWithSource({
         tool: Tool.Status,
         content: {
