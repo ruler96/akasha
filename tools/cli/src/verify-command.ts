@@ -1,5 +1,5 @@
-import { MILLISECONDS_PER_SECOND, callTool, type Fetcher, type Pause } from '@akasha/client';
-import { Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
+import { MILLISECONDS_PER_SECOND, callTool, type Fetcher } from '@akasha/client';
+import { Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN, type Pause } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
@@ -71,7 +71,7 @@ async function pageOf({
       done: pagesSoFar,
       total: null,
     });
-    await pause({ milliseconds: retryAfterMilliseconds });
+    await pause({ milliseconds: retryAfterMilliseconds, signal: new AbortController().signal });
     return pageOf({ session, fetcher, toolArguments, progress, pause, waits: waits + 1, pagesSoFar });
   }
 }
