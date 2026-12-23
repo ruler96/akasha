@@ -4,12 +4,12 @@ import {
   OPENROUTER_EDGE_MAX_TOKENS,
   OPENROUTER_EDGE_MODEL,
   OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS,
-  OPENROUTER_EDGE_URL,
+  OPENROUTER_CHAT_COMPLETIONS_PATH,
   OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
 } from './constants';
-import { edgePromptOf } from './edge-prompt';
+import { edgePromptOf } from './edge-extraction.prompt';
 import { EDGE_RESPONSE_JSON_SCHEMA, edgeResponseSchema } from './edge-response';
 import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from './openrouter-enums';
 
@@ -48,12 +48,20 @@ function parseWithSchemaOf<T>({ schema, text }: { schema: z.ZodType<T>; text: st
   }
 }
 
-export function openRouterEdgeExtractorOf({ apiKey, fetcher = fetch }: { apiKey: string; fetcher?: typeof fetch }): EdgeExtractor {
+export function openRouterEdgeExtractorOf({
+  apiKey,
+  baseUrl,
+  fetcher = fetch,
+}: {
+  apiKey: string;
+  baseUrl: string;
+  fetcher?: typeof fetch;
+}): EdgeExtractor {
   return {
     extract: async ({ text }): Promise<EdgeExtraction | EdgeExtractionFailure> => {
       let response: Response;
       try {
-        response = await fetcher(OPENROUTER_EDGE_URL, {
+        response = await fetcher(`${baseUrl}${OPENROUTER_CHAT_COMPLETIONS_PATH}`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
           body: requestBodyOf({ text }),

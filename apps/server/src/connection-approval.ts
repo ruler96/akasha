@@ -1,11 +1,22 @@
-import { AgentRole, ConnectionBoxMode, type Clock, type ConnectionBoxSelection } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  outputTextOf,
+  OutputTextKey,
+  type Clock,
+  type ConnectionBoxSelection,
+  type Random,
+} from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { approveSelection, consumeApproval, findOpenApproval, type ApprovalRecord } from './connection-selection';
-import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+import type { ApprovalRecord } from './connection-selection';
+import { d1ChallengeStoreOf } from './d1-challenge-store';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
+import { APPROVAL_ROUTE_PREFIX } from './constants';
+
+import { requestLocaleOf } from './request-locale';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { grantIdentityOf, type GrantIdentity } from './grants';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
@@ -15,9 +26,10 @@ import { readJsonBody } from './request-body';
 import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum ApprovalStep {
   Options = 'options',
@@ -32,82 +44,106 @@ const NOT_FOUND_TEXT = 'Not found';
 const FORBIDDEN_TEXT = 'Forbidden';
 const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
-const INVALID_APPROVAL_TITLE = 'Approval not valid';
-const INVALID_APPROVAL_TEXT = 'This approval link is not valid. Ask your AI app for a new one.';
-const UNNAMED_APP_TEXT = 'Unnamed app';
-const ALL_BOXES_TEXT = 'Every non-restricted box this role allows';
-const OWNER_ALL_BOXES_TEXT =
-  'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 
-type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord; clock: Clock };
+type ApprovalContext = {
+  request: Request;
+  env: Cloudflare.Env;
+  helpers: OAuthHelpers;
+  approval: ApprovalRecord;
+  clock: Clock;
+  random: Random;
+};
 
 function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });
 }
 
-function invalidApprovalPage(): Response {
+function invalidApprovalPage({ locale, random }: { locale: string; random: Random }): Response {
+  const title = outputTextOf({ key: OutputTextKey.InvalidApprovalTitle, locale });
+  const message = outputTextOf({ key: OutputTextKey.InvalidApprovalBody, locale });
   return pageResponse({
-    title: INVALID_APPROVAL_TITLE,
-    body: `<h1>${INVALID_APPROVAL_TITLE}</h1><p>${INVALID_APPROVAL_TEXT}</p>`,
+    random,
+    title,
+    body: `<h1>${title.text}</h1><p>${message.text}</p>`,
     script: NO_SCRIPT,
     status: HttpStatus.NotFound,
   });
 }
 
-export function allBoxesTextOf({ role }: { role: AgentRole }): string {
-  if (role === AgentRole.Owner) return OWNER_ALL_BOXES_TEXT;
-  return ALL_BOXES_TEXT;
+export function allBoxesTextOf({ role, locale }: { role: AgentRole; locale: string }): string {
+  if (role === AgentRole.Owner) return outputTextOf({ key: OutputTextKey.OwnerAllBoxesText, locale }).text;
+  return outputTextOf({ key: OutputTextKey.AllNonRestrictedBoxesText, locale }).text;
 }
 
-function boxesListOf({ approval, role }: { approval: ApprovalRecord; role: AgentRole }): string {
-  if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${allBoxesTextOf({ role })}</p>`;
+function boxesListOf({ approval, role, locale }: { approval: ApprovalRecord; role: AgentRole; locale: string }): string {
+  if (approval.selection.mode === ConnectionBoxMode.All) return `<p>${allBoxesTextOf({ role, locale })}</p>`;
   const items = approval.selection.boxes.map((slug) => `<li><code>${escapeHtml({ text: slug })}</code></li>`);
   return `<ul>${items.join('')}</ul>`;
 }
 
-function clientNameTextOf({ identity }: { identity: GrantIdentity }): string {
-  if (identity.clientName === null) return UNNAMED_APP_TEXT;
+function clientNameTextOf({ identity, locale }: { identity: GrantIdentity; locale: string }): string {
+  if (identity.clientName === null) return outputTextOf({ key: OutputTextKey.UnnamedAppLabel, locale }).text;
   return identity.clientName;
 }
 
-function approvalPage({ approval, identity }: { approval: ApprovalRecord; identity: GrantIdentity }): Response {
+function refusedTextScriptOf({ text }: { text: string }): string {
+  return `<script id="refused-text" type="application/json">${JSON.stringify(text).replace(/</g, '\\u003c')}</script>`;
+}
+
+function approvalPage({
+  approval,
+  identity,
+  locale,
+  random,
+}: {
+  approval: ApprovalRecord;
+  identity: GrantIdentity;
+  locale: string;
+  random: Random;
+}): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
-  const clientName = clientNameTextOf({ identity });
+  const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
+  const clientName = clientNameTextOf({ identity, locale });
+  const title = outputTextOf({ key: OutputTextKey.ApproveTitle, locale });
   return pageResponse({
-    title: 'Approve box access',
+    random,
+    title,
     body: `<section id="approval">
-<h1>Approve box access</h1>
-<p class="warning" role="note">Only continue if you just asked your AI app to change the boxes it can reach.</p>
+<h1>${title.text}</h1>
+<p class="warning" role="note">${textOf(OutputTextKey.ApprovalWarning)}</p>
 <dl>
-<dt>App name</dt><dd>${escapeHtml({ text: clientName })}${DECLARED_APP_NAME_SUFFIX}</dd>
-<dt>Role</dt><dd>${identity.role}</dd>
-<dt>Boxes this connection will reach</dt><dd>${boxesListOf({ approval, role: identity.role })}</dd>
+<dt>${textOf(OutputTextKey.AppNameLabel)}</dt><dd>${escapeHtml({ text: clientName })}${textOf(OutputTextKey.DeclaredAppNameSuffix)}</dd>
+<dt>${textOf(OutputTextKey.RoleLabel)}</dt><dd>${identity.role}</dd>
+<dt>${textOf(OutputTextKey.BoxesLabel)}</dt><dd>${boxesListOf({ approval, role: identity.role, locale })}</dd>
 </dl>
 <form id="passkey-form" data-options-url="${base}/${ApprovalStep.Options}" data-verify-url="${base}/${ApprovalStep.Verify}">
-<button type="submit">Approve with your passkey</button>
+<button type="submit">${textOf(OutputTextKey.ApproveButton)}</button>
 </form>
 <p id="status" role="alert"></p>
+${refusedTextScriptOf({ text: textOf(OutputTextKey.ApprovalRefused) })}
 </section>
 <section id="done" hidden>
-<h1>Access updated</h1>
-<p>You can return to your AI app.</p>
+<h1>${textOf(OutputTextKey.AccessUpdatedTitle)}</h1>
+<p>${textOf(OutputTextKey.AccessUpdatedBody)}</p>
 </section>`,
     script: APPROVAL_PAGE_SCRIPT,
     status: HttpStatus.Ok,
   });
 }
 
-async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<Response> {
+async function respondWithPage({ request, env, helpers, approval, random }: ApprovalContext): Promise<Response> {
+  const owner = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId: approval.ownerId });
+  const locale = owner === null ? requestLocaleOf({ request }) : owner.userLocale.locale;
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
-  if (identity === null) return invalidApprovalPage();
-  return approvalPage({ approval, identity });
+  if (identity === null) return invalidApprovalPage({ locale, random });
+  return approvalPage({ approval, identity, locale, random });
 }
 
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
   const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge: options.challenge,
     details: { kind: ChallengeKind.Approval, binding: approval.id, ownerId: approval.ownerId, displayName: null },
     clock,
@@ -137,14 +173,16 @@ function completeApproval({
   env,
   approval,
   selection,
+  clock,
 }: {
   env: Cloudflare.Env;
   approval: ApprovalRecord;
   selection: ConnectionBoxSelection | null;
+  clock: Clock;
 }): Promise<boolean> {
-  const at = nowInstant();
-  if (selection === null) return consumeApproval({ directory: directoryOf({ env }), approval, at });
-  return approveSelection({ directory: directoryOf({ env }), approval, selection, at });
+  const at = instantOf({ clock });
+  if (selection === null) return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).consumeApproval({ approval, at });
+  return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).approveSelection({ approval, selection, at });
 }
 
 // NB ADR 0009: an approval completes only with a passkey of the owner of the connection, over a challenge bound to this approval id; every failure answers the same.
@@ -153,9 +191,15 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   if (body === null) return invalidApprovalJson();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidApprovalJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Approval, binding: approval.id, clock });
+  const record = await consumeChallenge({
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    challenge,
+    kind: ChallengeKind.Approval,
+    binding: approval.id,
+    clock,
+  });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
+  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
   const counter = await verifyAuthentication({
     publicOrigin: publicOriginOf({ env }),
@@ -164,17 +208,17 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     passkey,
   });
   if (counter === null) return invalidApprovalJson();
-  const signedInAt = await recordPasskeyUse({
-    directory: directoryOf({ env }),
+  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
+    at: instantOf({ clock }),
   });
   if (signedInAt === null) return invalidApprovalJson();
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalJson();
   const selection = await validatedSelectionOf({ env, approval, role: identity.role });
-  const isApproved = await completeApproval({ env, approval, selection });
+  const isApproved = await completeApproval({ env, approval, selection, clock });
   if (!isApproved) return invalidApprovalJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }
@@ -196,11 +240,13 @@ export async function handleConnectionApproval({
   env,
   helpers,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   const match = APPROVAL_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
@@ -211,9 +257,12 @@ export async function handleConnectionApproval({
   ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const approval = await findOpenApproval({ directory: directoryOf({ env }), id, at: nowInstant() });
+  const approval = await d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findOpenApproval({
+    id,
+    at: instantOf({ clock }),
+  });
   const isPage = request.method === HttpMethod.Get;
-  if (approval === null && isPage) return invalidApprovalPage();
+  if (approval === null && isPage) return invalidApprovalPage({ locale: requestLocaleOf({ request }), random });
   if (approval === null) return invalidApprovalJson();
-  return respondToStep({ context: { request, env, helpers, approval, clock }, step: step as ApprovalStep | undefined });
+  return respondToStep({ context: { request, env, helpers, approval, clock, random }, step: step as ApprovalStep | undefined });
 }

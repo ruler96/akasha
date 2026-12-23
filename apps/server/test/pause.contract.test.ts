@@ -1,4 +1,4 @@
-import { describePauseContract } from '@akasha/core/test-support';
+import { describePauseContract } from '../../../libs/core/test/contract/pause-contract';
 import { describe } from 'vitest';
 import { systemPause } from '../src/pause-adapter';
 

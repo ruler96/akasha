@@ -11,6 +11,7 @@ import {
 } from './constants';
 import { keyFromEnv, loadKeyFromEnv } from './env';
 import { required } from './required';
+import { buildSystemInstruction } from './classification.prompt';
 
 type TokenUsage = { input: number; output: number };
 
@@ -29,7 +30,7 @@ const chatSchema = z.object({
 
 const keySchema = z.object({ data: z.object({ usage: z.number(), limit: z.number().nullable() }) });
 
-export async function fetchAccountUsage({ key, fetcher = fetch }: { key: string; fetcher?: typeof fetch }): Promise<AccountUsage> {
+export async function fetchAccountUsage({ key, fetcher }: { key: string; fetcher: typeof fetch }): Promise<AccountUsage> {
   const response = await fetcher(OPENROUTER_KEY_URL, { headers: { [AUTHORIZATION_HEADER]: `${BEARER_PREFIX} ${key}` } });
   const json = await response.text();
   if (!response.ok) throw new Error(`OpenRouter responded ${response.status} on /key: ${json}`);
@@ -57,18 +58,16 @@ export function parseOpenRouterResponse({ json, durationMs }: { json: string; du
 
 export async function runOpenRouter({
   model,
-  systemInstruction,
   userMessage,
   key,
   reasoningEffort,
-  fetcher = fetch,
+  fetcher,
 }: {
   model: OpenRouterModel;
-  systemInstruction: string;
   userMessage: string;
   key: string;
   reasoningEffort: ReasoningEffort | null;
-  fetcher?: typeof fetch;
+  fetcher: typeof fetch;
 }): Promise<OpenRouterResponse> {
   const startedAt = performance.now();
   const response = await fetcher(OPENROUTER_CHAT_URL, {
@@ -81,7 +80,7 @@ export async function runOpenRouter({
       usage: { include: true },
       ...(reasoningEffort === null ? {} : { reasoning: { effort: reasoningEffort } }),
       messages: [
-        { role: 'system', content: systemInstruction },
+        { role: 'system', content: buildSystemInstruction() },
         { role: 'user', content: userMessage },
       ],
     }),

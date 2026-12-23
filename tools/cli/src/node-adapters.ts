@@ -1,12 +1,7 @@
-import { randomUUID } from 'node:crypto';
-import type { RetryAdapters } from '@akasha/client';
+import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
 import { systemClock } from '@akasha/core';
 
 export type Cancelable = { cancel: () => void };
-
-export function randomToken(): string {
-  return randomUUID();
-}
 
 export function processEnvironment(): NodeJS.ProcessEnv {
   return process.env;
@@ -30,4 +25,12 @@ export function postJson({ url, body }: { url: string; body: unknown }): Promise
   return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 }
 
-export const NODE_RETRY_ADAPTERS: RetryAdapters = { pause: pauseFor, jitter: Math.random, clock: systemClock.now };
+const nodeTimeoutSignal: TimeoutSignal = ({ milliseconds }) => AbortSignal.timeout(milliseconds);
+
+export function nodeFetcher(): Fetcher {
+  return withTimeoutSignal({ fetcher: fetch, timeoutSignal: nodeTimeoutSignal });
+}
+
+export function nodeRetryAdapters(): RetryAdapters {
+  return { pause: pauseFor, jitter: Math.random, clock: systemClock.now };
+}

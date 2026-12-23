@@ -14,7 +14,8 @@ import {
   VARIABLE_PRICE_TEXT,
 } from './constants';
 import { toInputItem } from './input';
-import { buildSystemInstruction, buildUserMessage } from './prompt';
+import { buildSystemInstruction, buildUserMessage } from './classification.prompt';
+import { PERSONA } from './persona';
 import { required } from './required';
 
 export type PricePerToken = { input: number; output: number };
@@ -55,7 +56,7 @@ const modelListSchema = z.object({
   ),
 });
 
-export async function fetchOpenRouterModels({ fetcher = fetch }: { fetcher?: typeof fetch }): Promise<Map<string, ListedModel>> {
+export async function fetchOpenRouterModels({ fetcher }: { fetcher: typeof fetch }): Promise<Map<string, ListedModel>> {
   const response = await fetcher(OPENROUTER_MODELS_URL);
   if (!response.ok) throw new Error(`OpenRouter model list responded ${response.status}`);
   const list = modelListSchema.parse(await response.json());
@@ -113,7 +114,10 @@ export function estimateTokensPerRun({ golds }: { golds: GoldItem[] }): { input:
   );
   const systemInstruction = buildSystemInstruction();
   const input = batches
-    .map((batch) => estimateTokens({ text: systemInstruction }) + estimateTokens({ text: buildUserMessage({ items: batch }) }))
+    .map(
+      (batch) =>
+        estimateTokens({ text: systemInstruction }) + estimateTokens({ text: buildUserMessage({ items: batch, people: PERSONA.people }) }),
+    )
     .reduce((total, tokens) => total + tokens, 0);
   const output = golds.map((gold) => estimateTokens({ text: expectedOutputOfItem({ gold }) })).reduce((total, tokens) => total + tokens, 0);
   return { input, output };

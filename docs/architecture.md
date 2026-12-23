@@ -68,6 +68,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | `JEV_SYSTEM_ONE_URL` | var | required: the TypeSafe System One URL the Jev verifier posts to; the e2e harness overrides it with a local Jev stub, and a missing value fails with a configuration error |
 | `TRUSTED_REDIRECT_URIS` | var | comma-separated exact redirect URIs shown plainly on the consent page, besides loopback addresses; any other redirect URI needs its host typed by the person to approve |
 | `TYPESAFE_API_KEY` | secret | the Jev verifier key; never in `wrangler.toml` |
+| `OPENROUTER_BASE_URL` | var | required: the OpenRouter API base URL the edge extractor posts to under `/chat/completions`; the e2e harness overrides it with a local stub |
 | `OPENROUTER_API_KEY` | secret | the OpenRouter key of the edge extractor; without it edge jobs stay pending (`not_configured`), never failed; never in `wrangler.toml` |
 | `OPERATOR_TOKEN` | secret | the bearer token of the owner deletion route; without it the route answers 404 |
 | `DIRECTORY` | D1 | owners, passkeys, invites, WebAuthn challenges, spent refresh tokens, the box selection of each connection and its pending approvals (`migrations/`) |
@@ -115,8 +116,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
-| Media extraction and preparation     | `apps/server/src/media-extractors.ts`, `media-preparation-container.ts`, `apps/media-container` |
-| Source embeddings                    | `apps/server/src/source-embedder.ts`, `libs/core/src/source-vectors.ts`        |
+| Media extraction and preparation     | `apps/server/src/workers-ai-extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Source embeddings                    | `apps/server/src/workers-ai-embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
 | Body caps                            | `apps/server/src/request-body.ts`                                              |

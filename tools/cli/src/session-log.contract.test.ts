@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { systemClock } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeSessionLog } from './fake-session-log';
 import { KeychainWriteOutcome, LockState, createSessionLog, type AttemptFacts, type SessionLog } from './session-log';
@@ -53,5 +54,5 @@ function describeSessionLogContract({ name, createLog }: { name: string; createL
 describeSessionLogContract({ name: 'createFakeSessionLog', createLog: () => createFakeSessionLog() });
 describeSessionLogContract({
   name: 'createSessionLog',
-  createLog: (directory) => createSessionLog({ path: join(directory, 'session.log'), pid: 1, command: 'contract' }),
+  createLog: (directory) => createSessionLog({ path: join(directory, 'session.log'), pid: 1, command: 'contract', clock: systemClock.now }),
 });

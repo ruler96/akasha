@@ -1,7 +1,8 @@
 import { type Fetcher } from '@akasha/client';
 import { UPLOAD_MEDIA_PHASE } from './constants';
 import { saveState, withMultipart, multipartOf, type ImportState } from './import-state';
-import { DEFAULT_MEDIA_LIMITS, uploadMedia, type MediaFile, type MediaLimits, type MultipartProgress } from './media-client';
+import { DEFAULT_MEDIA_LIMITS, uploadMedia, type MediaLimits, type MultipartProgress } from './media-client';
+import type { MediaFile } from './media-file';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 import type { SessionLock } from './session-lock';
