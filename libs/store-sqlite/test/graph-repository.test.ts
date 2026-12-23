@@ -1,4 +1,15 @@
-import { AgentRole, EntityKind, FactStatus, RelationKind, Tool, AuditedTable, targetOfEntity, type AuditEntry } from '@akasha/core';
+import {
+  AgentRole,
+  CommitmentStatus,
+  EntityKind,
+  EvidenceKind,
+  FactStatus,
+  RelationKind,
+  Tool,
+  AuditedTable,
+  targetOfEntity,
+  type AuditEntry,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlAuditLog, sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { WORK_SOURCE, boxIdOf, NOW, seedEntity, seedFact, seedSources } from '../../core/test/graph-fixture';
@@ -30,38 +41,6 @@ async function auditCount({ database, target }: { database: NodeSqliteDatabase; 
 }
 
 describe('sqlGraphRepository', () => {
-  it('merges one entity into another as one unit with its audit row', async () => {
-    const database = new NodeSqliteDatabase();
-    await seedSources({ database, sources: [WORK_SOURCE] });
-    const fromEntityId = await seedEntity({ database, name: 'Rafael', aliases: [], source: WORK_SOURCE });
-    const intoEntityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
-    const unitOfWork = sqlUnitOfWork({ database });
-    const graphRepository = sqlGraphRepository();
-    const auditLog = sqlAuditLog({ database });
-
-    await unitOfWork.commit({
-      operations: [
-        graphRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
-        auditLog.auditOperation({
-          entry: {
-            role: ROLE,
-            action: Tool.MergeEntities,
-            table: AuditedTable.Entities,
-            target: `${fromEntityId}->${intoEntityId}`,
-            detail: 'entities merged',
-            domain: WORK_SOURCE.domain,
-            sensitivity: WORK_SOURCE.sensitivity,
-            boxId: boxIdOf({ source: WORK_SOURCE }),
-            at: LATER,
-          },
-        }),
-      ],
-    });
-
-    expect(await database.first({ sql: 'SELECT id FROM entities WHERE id = ?', params: [fromEntityId] })).toBeNull();
-    expect(await auditCount({ database, target: `${fromEntityId}->${intoEntityId}` })).toBe(1);
-  });
-
   it('reviews a proposed fact and writes the audit row in the same unit', async () => {
     const database = new NodeSqliteDatabase();
     await seedSources({ database, sources: [WORK_SOURCE] });
@@ -137,6 +116,102 @@ describe('sqlGraphRepository', () => {
     ).toEqual({ total: 1 });
     expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE from_entity_id = ?', params: [fromEntityId] })).toEqual({
       total: 1,
+    });
+  });
+  it('writes proposed facts and an edge as operations in one unit', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedSources({ database, sources: [WORK_SOURCE] });
+    const fromEntityId = await seedEntity({ database, name: 'Rafael', aliases: [], source: WORK_SOURCE });
+    const toEntityId = await seedEntity({ database, name: 'Carla', aliases: [], source: WORK_SOURCE });
+    const boxId = boxIdOf({ source: WORK_SOURCE });
+    const entity = { entityId: fromEntityId, name: 'Rafael', kind: EntityKind.Person, boxId };
+    const repository = sqlGraphRepository();
+
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.proposedFactsOperation({
+          facts: [{ predicate: 'works_at', object: 'Acme', validFrom: NOW, confidence: 0.9 }],
+          entities: [targetOfEntity({ entity })],
+          model: 'test-model',
+          sourceId: WORK_SOURCE.id,
+          domain: WORK_SOURCE.domain,
+          sensitivity: WORK_SOURCE.sensitivity,
+          boxId,
+        }),
+        repository.insertEdgeOperation({
+          from: { entityId: fromEntityId },
+          to: { entityId: toEntityId },
+          relationship: { relation: RelationKind.Knows, label: null, validFrom: NOW, validTo: null, confidence: 0.8, evidence: 'met' },
+          originModel: 'test-model',
+          sourceId: WORK_SOURCE.id,
+          domain: WORK_SOURCE.domain,
+          sensitivity: WORK_SOURCE.sensitivity,
+          boxId,
+        }),
+      ],
+    });
+
+    expect(
+      await database.first({
+        sql: 'SELECT COUNT(*) AS total FROM facts WHERE subject_entity_id = ? AND status = ?',
+        params: [fromEntityId, FactStatus.Proposed],
+      }),
+    ).toEqual({ total: 1 });
+    expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE from_entity_id = ?', params: [fromEntityId] })).toEqual({
+      total: 1,
+    });
+  });
+
+  it('writes the informed date and the open commitment of a source as operations', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedSources({ database, sources: [WORK_SOURCE] });
+    const ownerEntityId = await seedEntity({ database, name: 'Rafael', aliases: [], source: WORK_SOURCE });
+    const boxId = boxIdOf({ source: WORK_SOURCE });
+
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        sqlGraphRepository().informedDateOperation({
+          sourceId: WORK_SOURCE.id,
+          date: { iso: '2026-12-30', what: 'entrega' },
+          domain: WORK_SOURCE.domain,
+          sensitivity: WORK_SOURCE.sensitivity,
+          boxId,
+        }),
+        sqlGraphRepository().informedCommitmentOperation({
+          sourceId: WORK_SOURCE.id,
+          owner: { entityId: ownerEntityId },
+          commitment: { what: 'enviar relatório', due: '2026-12-30' },
+          domain: WORK_SOURCE.domain,
+          sensitivity: WORK_SOURCE.sensitivity,
+          boxId,
+        }),
+      ],
+    });
+
+    expect(
+      await database.first({
+        sql: 'SELECT COUNT(*) AS total FROM evidence WHERE source_id = ? AND kind = ? AND quote = ?',
+        params: [WORK_SOURCE.id, EvidenceKind.Date, 'entrega'],
+      }),
+    ).toEqual({ total: 1 });
+    expect(
+      await database.first({
+        sql: 'SELECT description, status FROM commitments WHERE source_id = ?',
+        params: [WORK_SOURCE.id],
+      }),
+    ).toEqual({ description: 'enviar relatório', status: CommitmentStatus.Open });
+  });
+
+  it('marks the queue item of a source done as an operation', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedSources({ database, sources: [WORK_SOURCE] });
+
+    await sqlUnitOfWork({ database }).commit({
+      operations: [sqlGraphRepository().completeQueueOperation({ sourceId: WORK_SOURCE.id })],
+    });
+
+    expect(await database.first({ sql: 'SELECT status FROM enrichment_queue WHERE source_id = ?', params: [WORK_SOURCE.id] })).toEqual({
+      status: 'done',
     });
   });
 });

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const IDENTITY_LINKED_DETAIL = 'identity linked';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';
@@ -46,7 +46,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
               domain: edge.domain,
               sensitivity: edge.sensitivity,
               boxId: edge.boxId,
-              at: nowInstant(),
+              at: instantOf({ clock: context.clock }),
             },
           }),
         ],
@@ -69,7 +69,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       const second = await database.first<EntityBoxRow>(entityScopeStatement({ entityId: entityBId }));
       if (first === null || second === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       if (first.boxId === second.boxId) return errorResult({ message: SAME_BOX_MESSAGE });
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       await unitOfWork.commit({
         operations: [
           graphRepository.linkIdentityOperation({ entityAId, entityBId, at }),

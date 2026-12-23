@@ -1,5 +1,5 @@
 import type { Domain, Sensitivity } from './contract';
-import type { FactStatus } from './graph-enums';
+import type { CommitmentStatus, FactStatus } from './graph-enums';
 import type { EntityReference, EntityTarget, ProposedFact, ProposedRelationship } from './graph-writes';
 import type { WriteOperation } from './unit-of-work';
 
@@ -17,8 +17,6 @@ export type CorrectFactRequest = {
   originModel: string;
   status: FactStatus;
 };
-
-export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number };
 
 export type ReviewFactRequest = { factId: number; status: FactStatus };
 
@@ -51,12 +49,46 @@ export type SubmitClassificationRequest = {
   edges: NewEdgeRequest[];
 };
 
+export type ProposedFactsRequest = {
+  facts: ProposedFact[];
+  entities: EntityTarget[];
+  model: string;
+  sourceId: string;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
+};
+
+export type InformedDateRequest = {
+  sourceId: string;
+  date: { iso: string; what: string };
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
+};
+
+export type InformedCommitmentRequest = {
+  sourceId: string;
+  owner: EntityReference;
+  commitment: { what: string; due: string };
+  status?: CommitmentStatus;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  boxId: number;
+};
+
+export type CompleteQueueRequest = { sourceId: string };
+
 export type GraphRepository = {
-  mergeEntitiesOperation(request: MergeEntitiesRequest): WriteOperation;
   correctFactOperation(request: CorrectFactRequest): WriteOperation;
   reviewFactOperation(request: ReviewFactRequest): WriteOperation;
   reviewEdgeOperation(request: ReviewEdgeRequest): WriteOperation;
   linkIdentityOperation(request: LinkIdentityRequest): WriteOperation;
   forgetSourceOperation(request: ForgetSourceRequest): WriteOperation;
   submitClassificationOperation(request: SubmitClassificationRequest): WriteOperation;
+  proposedFactsOperation(request: ProposedFactsRequest): WriteOperation;
+  insertEdgeOperation(request: NewEdgeRequest): WriteOperation;
+  informedDateOperation(request: InformedDateRequest): WriteOperation;
+  informedCommitmentOperation(request: InformedCommitmentRequest): WriteOperation;
+  completeQueueOperation(request: CompleteQueueRequest): WriteOperation;
 };
