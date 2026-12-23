@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
 import { type BoxDefinition } from './import-boxes';
@@ -20,6 +21,7 @@ export async function runPlannedImport({
   clock,
   environment,
   platform,
+  random,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -31,8 +33,9 @@ export async function runPlannedImport({
   clock: () => number;
   environment: NodeJS.ProcessEnv;
   platform: string;
+  random: Random;
 }): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession({ clock });
+  const { session, fetcher } = await openProcessSession({ clock, random });
   const localPreparer = await localPreparerOf({ run: runCommand, platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
@@ -45,6 +48,6 @@ export async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
-    lock: processLockOf({ environment, clock }),
+    lock: processLockOf({ environment, clock, random }),
   });
 }
