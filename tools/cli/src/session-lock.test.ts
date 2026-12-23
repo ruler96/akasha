@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock, systemRandom } from '@akasha/core';
 import { access, mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
@@ -37,9 +37,15 @@ function deferred(): { promise: Promise<void>; release: () => void } {
 }
 
 describe('session lock', () => {
+  it('writes the holder token from the injected random source', async () => {
+    const path = await lockPathInTemporaryDirectory();
+    const lock = createFileLock({ clock: systemClock.now, random: { uuid: () => 'injected-holder', fraction: () => 0 }, path });
+    expect(await lock.run(() => readFile(path, 'utf8'))).toBe('injected-holder');
+  });
+
   it('holds the lock file while the work runs and removes it afterwards', async () => {
     const path = await lockPathInTemporaryDirectory();
-    const lock = createFileLock({ clock: systemClock.now, path });
+    const lock = createFileLock({ clock: systemClock.now, random: systemRandom, path });
     const insideWork = await lock.run(() => isPresent({ path }));
     expect(insideWork).toBe(true);
     expect(await isPresent({ path })).toBe(false);
@@ -47,15 +53,15 @@ describe('session lock', () => {
 
   it('removes the lock file when the work fails', async () => {
     const path = await lockPathInTemporaryDirectory();
-    const lock = createFileLock({ clock: systemClock.now, path });
+    const lock = createFileLock({ clock: systemClock.now, random: systemRandom, path });
     await expect(lock.run(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
     expect(await isPresent({ path })).toBe(false);
   });
 
   it('makes a second runner wait until the first one is done', async () => {
     const path = await lockPathInTemporaryDirectory();
-    const first = createFileLock({ clock: systemClock.now, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
-    const second = createFileLock({ clock: systemClock.now, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const first = createFileLock({ clock: systemClock.now, random: systemRandom, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const second = createFileLock({ clock: systemClock.now, random: systemRandom, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
     const events: string[] = [];
     const gate = deferred();
     const started = deferred();
@@ -79,13 +85,13 @@ describe('session lock', () => {
   it('does not take over a lock whose owner is still working past the stale window', async () => {
     const path = await lockPathInTemporaryDirectory();
     const first = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: SHORT_STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const second = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: SHORT_STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -112,7 +118,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -122,7 +128,7 @@ describe('session lock', () => {
 
   it('tells the work it did not take over a free lock and how long it waited', async () => {
     const path = await lockPathInTemporaryDirectory();
-    const lock = createFileLock({ clock: systemClock.now, path });
+    const lock = createFileLock({ clock: systemClock.now, random: systemRandom, path });
     expect(await lock.run(async (acquisition) => acquisition)).toEqual({ waitedMilliseconds: expect.any(Number), isTakenOver: false });
   });
 
@@ -132,7 +138,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -144,7 +150,7 @@ describe('session lock', () => {
     const path = await lockPathInTemporaryDirectory();
     await writeFile(path, '');
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: LONG_AGO_SECONDS * 1000,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -156,8 +162,8 @@ describe('session lock', () => {
 
   it('leaves the lock of the successor in place when the old holder finishes after a takeover', async () => {
     const path = await lockPathInTemporaryDirectory();
-    const slow = createFileLock({ clock: systemClock.now, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
-    const successor = createFileLock({ clock: systemClock.now, path, staleMilliseconds: 0, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const slow = createFileLock({ clock: systemClock.now, random: systemRandom, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const successor = createFileLock({ clock: systemClock.now, random: systemRandom, path, staleMilliseconds: 0, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
     const slowGate = deferred();
     const successorGate = deferred();
     const slowStarted = deferred();
@@ -187,7 +193,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -211,7 +217,7 @@ describe('session lock', () => {
     let mostHolders = 0;
     const runners = Array.from({ length: CONCURRENT_RUNNERS }, () =>
       createFileLock({
-        clock: systemClock.now,
+        clock: systemClock.now, random: systemRandom,
         path,
         staleMilliseconds: STALE_MILLISECONDS,
         retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -235,7 +241,7 @@ describe('session lock', () => {
     await utimes(path, longAgo, longAgo);
     await utimes(`${path}.takeover`, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -248,7 +254,7 @@ describe('session lock', () => {
     vi.mocked(homedir).mockImplementationOnce(() => {
       throw new Error('uv_os_homedir ENOENT');
     });
-    const lock = createProcessLock({ clock: systemClock.now });
+    const lock = createProcessLock({ clock: systemClock.now, random: systemRandom });
     await expect(lock.run(async () => 'held')).rejects.toThrow(NO_HOME_DIRECTORY_MESSAGE);
   });
 
@@ -258,7 +264,7 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -272,7 +278,7 @@ describe('session lock', () => {
   it('fails the work when the heartbeat cannot renew the lock', async () => {
     const path = await lockPathInTemporaryDirectory();
     const lock = createFileLock({
-      clock: systemClock.now,
+      clock: systemClock.now, random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       touchFile: async () => {
@@ -294,6 +300,7 @@ describe('session lock', () => {
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
       timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
       clock: () => Date.now() + STALE_MILLISECONDS * WORK_STALE_MULTIPLE,
+      random: systemRandom,
     });
     await expect(lock.run(async ({ isTakenOver }) => isTakenOver)).resolves.toBe(true);
   });

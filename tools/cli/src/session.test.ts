@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock, systemRandom } from '@akasha/core';
 import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
@@ -38,7 +38,7 @@ function signedInKeychain() {
 let lock: SessionLock;
 
 beforeEach(async () => {
-  lock = await createTemporaryLock({ clock: systemClock.now });
+  lock = await createTemporaryLock({ clock: systemClock.now, random: systemRandom });
 });
 
 describe('session', () => {

@@ -1,4 +1,4 @@
-import { systemClock } from '@akasha/core';
+import { systemClock, systemRandom } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
@@ -81,7 +81,7 @@ describe('setup', () => {
       arguments: { marketplace: MARKETPLACE, url: ORIGIN },
       runner: claude.runner,
       keychain,
-      lock: await createTemporaryLock({ clock: systemClock.now }),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
       clock: systemClock.now,
       fetcher: server.fetcher,
       environment: {},

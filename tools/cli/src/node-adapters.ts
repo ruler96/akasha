@@ -1,12 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { withTimeoutSignal, type Fetcher, type RetryAdapters, type TimeoutSignal } from '@akasha/client';
 import { systemClock } from '@akasha/core';
 
 export type Cancelable = { cancel: () => void };
-
-export function randomToken(): string {
-  return randomUUID();
-}
 
 export function processEnvironment(): NodeJS.ProcessEnv {
   return process.env;
