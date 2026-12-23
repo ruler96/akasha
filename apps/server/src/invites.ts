@@ -2,7 +2,6 @@ import { outputTextOf, OutputTextKey, userLocaleOf, type Clock, type Random } fr
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { d1ChallengeStoreOf } from './adapters/d1-challenge-store';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
 import { type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
@@ -17,7 +16,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
+import type { ServerStores } from './server-stores';
 
 enum InviteStep {
   Options = 'options',
@@ -34,15 +33,15 @@ const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
 const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
-type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord; clock: Clock; random: Random };
+type InviteContext = { request: Request; env: Cloudflare.Env; stores: ServerStores; invite: InviteRecord; clock: Clock; random: Random };
 
 function invalidInviteJson(): Response {
   return jsonResponse({ body: INVALID_INVITE_BODY, status: HttpStatus.NotFound });
 }
 
-async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token: string; clock: Clock }): Promise<InviteRecord | null> {
+async function openInviteOf({ stores, token, clock }: { stores: ServerStores; token: string; clock: Clock }): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
-  return d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOpenInvite({
+  return stores.directory.findOpenInvite({
     tokenHash: await hashInviteToken({ token }),
     at: instantOf({ clock }),
   });
@@ -112,14 +111,14 @@ function displayNameOf({ invite, requested }: { invite: InviteRecord; requested:
   return RE_ENROLL_USER_NAME;
 }
 
-async function respondWithOptions({ request, env, invite, clock, random }: InviteContext): Promise<Response> {
+async function respondWithOptions({ request, env, stores, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const displayName = displayNameOf({ invite, requested: body.displayName });
   const ownerId = ownerIdOf({ invite, random });
   const options = await createRegistrationOptions({ publicOrigin: publicOriginOf({ env }), ownerId, displayName });
   await saveChallenge({
-    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    store: stores.challenges,
     challenge: options.challenge,
     details: { kind: ChallengeKind.Registration, binding: invite.tokenHash, ownerId, displayName },
     clock,
@@ -127,13 +126,13 @@ async function respondWithOptions({ request, env, invite, clock, random }: Invit
   return jsonResponse({ body: options, status: HttpStatus.Ok });
 }
 
-async function respondWithVerification({ request, env, invite, clock, random }: InviteContext): Promise<Response> {
+async function respondWithVerification({ request, env, stores, invite, clock, random }: InviteContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidInviteJson();
   const record = await consumeChallenge({
-    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    store: stores.challenges,
     challenge,
     kind: ChallengeKind.Registration,
     binding: invite.tokenHash,
@@ -148,7 +147,7 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
     expectedChallenge: challenge,
   });
   if (passkey === null) return invalidInviteJson();
-  const isRedeemed = await d1DirectoryStoreOf({ directory: directoryOf({ env }) })
+  const isRedeemed = await stores.directory
     .redeemInvite({
       invite,
       ownerId: record.ownerId,
@@ -165,6 +164,7 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
 async function serveStep({
   request,
   env,
+  stores,
   token,
   step,
   clock,
@@ -172,6 +172,7 @@ async function serveStep({
 }: {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   token: string;
   step: InviteStep;
   clock: Clock;
@@ -185,27 +186,29 @@ async function serveStep({
   ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const invite = await openInviteOf({ env, token, clock });
+  const invite = await openInviteOf({ stores, token, clock });
   if (invite === null) return invalidInviteJson();
-  if (step === InviteStep.Options) return respondWithOptions({ request, env, invite, clock, random });
-  return respondWithVerification({ request, env, invite, clock, random });
+  if (step === InviteStep.Options) return respondWithOptions({ request, env, stores, invite, clock, random });
+  return respondWithVerification({ request, env, stores, invite, clock, random });
 }
 
 async function servePage({
   request,
   env,
+  stores,
   token,
   clock,
   random,
 }: {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   token: string;
   clock: Clock;
   random: Random;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
-  const invite = await openInviteOf({ env, token, clock });
+  const invite = await openInviteOf({ stores, token, clock });
   const locale = requestLocaleOf({ request });
   if (invite === null) return invalidInvitePage({ locale, random });
   return registrationPage({ token, publicOrigin: publicOriginOf({ env }), locale, random });
@@ -214,11 +217,13 @@ async function servePage({
 export function handleInvite({
   request,
   env,
+  stores,
   clock,
   random,
 }: {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   clock: Clock;
   random: Random;
 }): Promise<Response> {
@@ -226,6 +231,6 @@ export function handleInvite({
   if (match === null) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
   const [, token, step] = match;
   if (token === undefined) return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
-  if (step === undefined) return servePage({ request, env, token, clock, random });
-  return serveStep({ request, env, token, step: step as InviteStep, clock, random });
+  if (step === undefined) return servePage({ request, env, stores, token, clock, random });
+  return serveStep({ request, env, stores, token, step: step as InviteStep, clock, random });
 }

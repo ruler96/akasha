@@ -12,8 +12,6 @@ import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import type { ApprovalRecord } from './connection-selection';
-import { d1ChallengeStoreOf } from './adapters/d1-challenge-store';
-import { d1ConnectionSelectionStoreOf } from './adapters/d1-connection-selection-store';
 import { APPROVAL_ROUTE_PREFIX } from './constants';
 
 import { requestLocaleOf } from './request-locale';
@@ -29,7 +27,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
+import type { ServerStores } from './server-stores';
 
 enum ApprovalStep {
   Options = 'options',
@@ -49,6 +47,7 @@ const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 type ApprovalContext = {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   helpers: OAuthHelpers;
   approval: ApprovalRecord;
   clock: Clock;
@@ -132,18 +131,18 @@ ${refusedTextScriptOf({ text: textOf(OutputTextKey.ApprovalRefused) })}
   });
 }
 
-async function respondWithPage({ request, env, helpers, approval, random }: ApprovalContext): Promise<Response> {
-  const owner = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId: approval.ownerId });
+async function respondWithPage({ request, env, stores, helpers, approval, random }: ApprovalContext): Promise<Response> {
+  const owner = await stores.directory.findOwner({ ownerId: approval.ownerId });
   const locale = owner === null ? requestLocaleOf({ request }) : owner.userLocale.locale;
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalPage({ locale, random });
   return approvalPage({ approval, identity, locale, random });
 }
 
-async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
+async function respondWithOptions({ env, stores, approval, clock }: ApprovalContext): Promise<Response> {
   const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
-    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    store: stores.challenges,
     challenge: options.challenge,
     details: { kind: ChallengeKind.Approval, binding: approval.id, ownerId: approval.ownerId, displayName: null },
     clock,
@@ -170,36 +169,36 @@ async function validatedSelectionOf({
 }
 
 function completeApproval({
-  env,
+  stores,
   approval,
   selection,
   clock,
 }: {
-  env: Cloudflare.Env;
+  stores: ServerStores;
   approval: ApprovalRecord;
   selection: ConnectionBoxSelection | null;
   clock: Clock;
 }): Promise<boolean> {
   const at = instantOf({ clock });
-  if (selection === null) return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).consumeApproval({ approval, at });
-  return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).approveSelection({ approval, selection, at });
+  if (selection === null) return stores.connectionSelections.consumeApproval({ approval, at });
+  return stores.connectionSelections.approveSelection({ approval, selection, at });
 }
 
 // NB ADR 0009: an approval completes only with a passkey of the owner of the connection, over a challenge bound to this approval id; every failure answers the same.
-async function respondWithVerification({ request, env, helpers, approval, clock }: ApprovalContext): Promise<Response> {
+async function respondWithVerification({ request, env, stores, helpers, approval, clock }: ApprovalContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: VERIFY_BODY_SCHEMA });
   if (body === null) return invalidApprovalJson();
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidApprovalJson();
   const record = await consumeChallenge({
-    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    store: stores.challenges,
     challenge,
     kind: ChallengeKind.Approval,
     binding: approval.id,
     clock,
   });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
+  const passkey = await stores.directory.findPasskey({ credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
   const counter = await verifyAuthentication({
     publicOrigin: publicOriginOf({ env }),
@@ -208,7 +207,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     passkey,
   });
   if (counter === null) return invalidApprovalJson();
-  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
+  const signedInAt = await stores.directory.recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
@@ -218,7 +217,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalJson();
   const selection = await validatedSelectionOf({ env, approval, role: identity.role });
-  const isApproved = await completeApproval({ env, approval, selection, clock });
+  const isApproved = await completeApproval({ stores, approval, selection, clock });
   if (!isApproved) return invalidApprovalJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }
@@ -238,12 +237,14 @@ async function respondToStep({ context, step }: { context: ApprovalContext; step
 export async function handleConnectionApproval({
   request,
   env,
+  stores,
   helpers,
   clock,
   random,
 }: {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   helpers: OAuthHelpers;
   clock: Clock;
   random: Random;
@@ -257,12 +258,12 @@ export async function handleConnectionApproval({
   ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const approval = await d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findOpenApproval({
+  const approval = await stores.connectionSelections.findOpenApproval({
     id,
     at: instantOf({ clock }),
   });
   const isPage = request.method === HttpMethod.Get;
   if (approval === null && isPage) return invalidApprovalPage({ locale: requestLocaleOf({ request }), random });
   if (approval === null) return invalidApprovalJson();
-  return respondToStep({ context: { request, env, helpers, approval, clock, random }, step: step as ApprovalStep | undefined });
+  return respondToStep({ context: { request, env, stores, helpers, approval, clock, random }, step: step as ApprovalStep | undefined });
 }

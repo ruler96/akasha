@@ -90,22 +90,3 @@ export function r2MediaBlobStoreOf({ env, ownerId }: { env: Cloudflare.Env; owne
     },
   };
 }
-
-export async function storeMediaBlob({
-  blobs,
-  sha256,
-  mime,
-  body,
-  register,
-}: {
-  blobs: MediaBlobWriter;
-  sha256: string;
-  mime: string;
-  body: MediaBlobBody;
-  register: ({ size }: { size: number }) => Promise<void>;
-}): Promise<MediaBlobWriteOutcome> {
-  const outcome = await blobs.write({ sha256, mime, body });
-  if (outcome.kind !== MediaBlobOutcomeKind.Stored) return outcome;
-  await register({ size: outcome.size });
-  return outcome;
-}
