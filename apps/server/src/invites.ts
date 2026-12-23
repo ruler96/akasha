@@ -1,20 +1,22 @@
-import type { Clock, Random } from '@akasha/core';
+import { userLocaleOf, type Clock, type Random } from '@akasha/core';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
+import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
-import { findOpenInvite, redeemInvite, type InviteRecord } from './directory';
+import { type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
-import { registrationResponseSchema } from './passkey-schemas';
+import { browserLocaleSchema, registrationResponseSchema } from './passkey-schemas';
 import { createRegistrationOptions, verifyRegistration } from './passkeys';
 import { readJsonBody } from './request-body';
 import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
 import { instantOf } from './time';
-import { directoryOf, publicOriginOf } from './config';
+import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum InviteStep {
   Options = 'options',
@@ -31,7 +33,7 @@ const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const INVALID_INVITE_TITLE = 'Invite not valid';
 const INVALID_INVITE_TEXT = 'This invite link is not valid. Ask the person who invited you for a new one.';
 const OPTIONS_BODY_SCHEMA = z.object({ displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH) });
-const VERIFY_BODY_SCHEMA = z.object({ response: registrationResponseSchema });
+const VERIFY_BODY_SCHEMA = z.object({ browser: browserLocaleSchema, response: registrationResponseSchema });
 
 type InviteContext = { request: Request; env: Cloudflare.Env; invite: InviteRecord; clock: Clock; random: Random };
 
@@ -41,11 +43,15 @@ function invalidInviteJson(): Response {
 
 async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token: string; clock: Clock }): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
-  return findOpenInvite({ directory: directoryOf({ env }), tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
+  return d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOpenInvite({
+    tokenHash: await hashInviteToken({ token }),
+    at: instantOf({ clock }),
+  });
 }
 
-function invalidInvitePage(): Response {
+function invalidInvitePage({ random }: { random: Random }): Response {
   return pageResponse({
+    random,
     title: INVALID_INVITE_TITLE,
     body: `<h1>${INVALID_INVITE_TITLE}</h1><p>${INVALID_INVITE_TEXT}</p>`,
     script: NO_SCRIPT,
@@ -53,10 +59,11 @@ function invalidInvitePage(): Response {
   });
 }
 
-function registrationPage({ token, env }: { token: string; env: Cloudflare.Env }): Response {
+function registrationPage({ token, publicOrigin, random }: { token: string; publicOrigin: string; random: Random }): Response {
   const base = `${INVITE_ROUTE_PREFIX}${token}`;
-  const mcpUrl = escapeHtml({ text: `${publicOriginOf({ env })}${RESOURCE_ROUTE}` });
+  const mcpUrl = escapeHtml({ text: `${publicOrigin}${RESOURCE_ROUTE}` });
   return pageResponse({
+    random,
     title: 'Create your passkey',
     body: `<section id="registration">
 <h1>Create your passkey</h1>
@@ -99,9 +106,9 @@ async function respondWithOptions({ request, env, invite, clock, random }: Invit
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const displayName = displayNameOf({ invite, requested: body.displayName });
   const ownerId = ownerIdOf({ invite, random });
-  const options = await createRegistrationOptions({ env, ownerId, displayName });
+  const options = await createRegistrationOptions({ publicOrigin: publicOriginOf({ env }), ownerId, displayName });
   await saveChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge: options.challenge,
     details: { kind: ChallengeKind.Registration, binding: invite.tokenHash, ownerId, displayName },
     clock,
@@ -114,20 +121,32 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidInviteJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Registration, binding: invite.tokenHash, clock });
+  const record = await consumeChallenge({
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    challenge,
+    kind: ChallengeKind.Registration,
+    binding: invite.tokenHash,
+    clock,
+  });
   if (record === null || record.ownerId === null || record.displayName === null) return invalidInviteJson();
   const isOwnerMismatch = invite.ownerId !== null && invite.ownerId !== record.ownerId;
   if (isOwnerMismatch) return invalidInviteJson();
-  const passkey = await verifyRegistration({ env, response: body.response, expectedChallenge: challenge });
+  const passkey = await verifyRegistration({
+    publicOrigin: publicOriginOf({ env }),
+    response: body.response,
+    expectedChallenge: challenge,
+  });
   if (passkey === null) return invalidInviteJson();
-  const isRedeemed = await redeemInvite({
-    directory: directoryOf({ env }),
-    invite,
-    ownerId: record.ownerId,
-    displayName: record.displayName,
-    passkey,
-    at: instantOf({ clock }),
-  }).catch(() => false);
+  const isRedeemed = await d1DirectoryStoreOf({ directory: directoryOf({ env }) })
+    .redeemInvite({
+      invite,
+      ownerId: record.ownerId,
+      displayName: record.displayName,
+      passkey,
+      userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      at: instantOf({ clock }),
+    })
+    .catch(() => false);
   if (!isRedeemed) return invalidInviteJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }
@@ -148,7 +167,8 @@ async function serveStep({
   random: Random;
 }): Promise<Response> {
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
-  if (!isSameOrigin({ request, env })) return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
+  if (!isSameOrigin({ request, publicOrigin: publicOriginOf({ env }) }))
+    return textResponse({ text: FORBIDDEN_TEXT, status: HttpStatus.Forbidden });
   if (
     await isRateLimited({ limiter: bindingLimiterOf({ binding: optionalBindingOf({ env, name: BindingName.InviteLimiter }) }), request })
   ) {
@@ -175,8 +195,8 @@ async function servePage({
 }): Promise<Response> {
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const invite = await openInviteOf({ env, token, clock });
-  if (invite === null) return invalidInvitePage();
-  return registrationPage({ token, env });
+  if (invite === null) return invalidInvitePage({ random });
+  return registrationPage({ token, publicOrigin: publicOriginOf({ env }), random });
 }
 
 export function handleInvite({

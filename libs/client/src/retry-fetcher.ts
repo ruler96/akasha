@@ -9,19 +9,12 @@ import {
   RETRY_AFTER_HEADER,
   SERVER_ERROR_MAX_RETRIES,
 } from './constants';
+import { type Pause } from '@akasha/core';
 import { type Fetcher, type TimedRequestInit } from './protocol-client';
-import { requestSignal } from './request-signal';
-
-export type Pause = (wait: { milliseconds: number }) => Promise<void>;
 
 export type RetryAdapters = { pause: Pause; jitter: () => number; clock: () => number };
 
 type RetryOptions = RetryAdapters & { fetcher: Fetcher };
-
-function freshTimeoutOf({ init }: { init: TimedRequestInit | undefined }): TimedRequestInit | undefined {
-  if (init === undefined || init.timeoutMilliseconds === undefined) return init;
-  return { ...init, signal: requestSignal({ timeoutMilliseconds: init.timeoutMilliseconds }) };
-}
 
 function advertisedDelayOf({ response, clock }: { response: Response; clock: () => number }): number | null {
   const header = response.headers.get(RETRY_AFTER_HEADER);
@@ -68,10 +61,14 @@ export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptio
     retries: number;
   }): Promise<Response> {
     await sharedPause;
-    const response = await fetcher(input, freshTimeoutOf({ init }));
+    const response = await fetcher(input, init);
     if (!isRetriable({ response, init, retries })) return response;
     await response.arrayBuffer();
-    sharedPause = Promise.all([sharedPause, pause({ milliseconds: delayOf({ response, retries, jitter, clock }) })]);
+    const waiting = new AbortController();
+    sharedPause = Promise.all([
+      sharedPause,
+      pause({ milliseconds: delayOf({ response, retries, jitter, clock }), signal: waiting.signal }),
+    ]);
     await sharedPause;
     return attempt({ input, init, retries: retries + 1 });
   }

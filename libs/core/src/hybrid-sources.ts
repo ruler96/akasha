@@ -1,17 +1,16 @@
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_FAILURE_LOG, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
 import { withProviderBudget } from './deadline';
-import { scopeClause } from './graph-queries';
 import { reciprocalRankFusion } from './hybrid-search';
 import type { Clock } from './clock';
 import type { Pause } from './pause';
-import { searchSources, type SearchOutcome, type SearchSource } from './search-sources';
-import type { SqlDatabase, SqlStatement } from './sql-database';
+import { searchSources, type SearchOutcome } from './search-sources';
 import type { Embedder } from './embedder';
 import { vectorSourceIds, type SourceVectorCache } from './source-vectors';
 import { VectorLegStatus, type SearchKind } from './graph-enums';
-
-export type SourceSummary = Omit<SearchSource, 'hits'>;
+import type { LexicalIndex, SearchSource } from './lexical-index-port';
+import type { VectorIndex } from './vector-index-port';
+import type { Stopwatch } from './stopwatch';
 
 export type SearchTimings = { lexicalMilliseconds: number; embeddingMilliseconds: number; vectorMilliseconds: number };
 
@@ -24,22 +23,30 @@ export function vectorQueryOf({ question, terms }: { question: string | undefine
   return question;
 }
 
-function measuredEmbedder({ embedder, embedding }: { embedder: Embedder; embedding: { milliseconds: number } }): Embedder {
+function measuredEmbedder({
+  embedder,
+  embedding,
+  stopwatch,
+}: {
+  embedder: Embedder;
+  embedding: { milliseconds: number };
+  stopwatch: Stopwatch;
+}): Embedder {
   return {
     model: embedder.model,
     dimension: embedder.dimension,
     embed: async (input) => {
-      const started = performance.now();
+      const started = stopwatch.monotonicMilliseconds();
       const vectors = await embedder.embed(input);
-      embedding.milliseconds += performance.now() - started;
+      embedding.milliseconds += stopwatch.monotonicMilliseconds() - started;
       return vectors;
     },
   };
 }
 
 async function vectorLegOf({
-  database,
-  scope,
+  vectorIndex,
+  boxScope,
   embedder,
   vectorQuery,
   limit,
@@ -48,8 +55,8 @@ async function vectorLegOf({
   clock,
   pause,
 }: {
-  database: SqlDatabase;
-  scope: GrantScope;
+  vectorIndex: VectorIndex;
+  boxScope: BoxScope;
   embedder: Embedder;
   vectorQuery: string;
   limit: number;
@@ -60,7 +67,7 @@ async function vectorLegOf({
 }): Promise<VectorLegOutcome> {
   try {
     const sourceIds = await withProviderBudget({
-      work: vectorSourceIds({ database, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
+      work: vectorSourceIds({ vectorIndex, boxScope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
       budgetMilliseconds,
       pause,
     });
@@ -71,50 +78,45 @@ async function vectorLegOf({
   }
 }
 
-function sourceSummariesStatement({ sourceIds, scope }: { sourceIds: string[]; scope: GrantScope }): SqlStatement {
-  const visibility = scopeClause({ scope, prefix: 's.' });
-  return {
-    sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.original_date AS originalDate, s.ingested_at AS ingestedAt
-      FROM sources s JOIN boxes b ON b.id = s.box_id WHERE s.id IN (SELECT value FROM json_each(?))${visibility.sql}`,
-    params: [JSON.stringify(sourceIds), ...visibility.params],
-  };
-}
-
 export async function hybridSearchSources({
-  database,
+  lexicalIndex,
+  vectorIndex,
   terms,
   vectorQuery,
   kind,
-  scope,
+  boxScope,
   limit,
   embedder,
   cache,
   vectorBudgetMilliseconds = VECTOR_LEG_TIME_BUDGET_MS,
   clock,
   pause,
+  stopwatch,
 }: {
-  database: SqlDatabase;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
   terms: string[];
   vectorQuery: string;
   kind?: SearchKind;
-  scope: GrantScope;
+  boxScope: BoxScope;
   limit: number;
   embedder: Embedder;
   cache: SourceVectorCache;
   vectorBudgetMilliseconds?: number;
   clock: Clock;
   pause: Pause;
+  stopwatch: Stopwatch;
 }): Promise<HybridSearchOutcome> {
-  const lexicalStarted = performance.now();
-  const outcome = await searchSources({ database, terms, kind, scope, limit });
-  const lexicalMilliseconds = performance.now() - lexicalStarted;
+  const lexicalStarted = stopwatch.monotonicMilliseconds();
+  const outcome = await searchSources({ lexicalIndex, terms, kind, boxScope, limit });
+  const lexicalMilliseconds = stopwatch.monotonicMilliseconds() - lexicalStarted;
   const lexicalIds = outcome.sources.map(({ sourceId }) => sourceId);
   const embedding = { milliseconds: 0 };
-  const vectorStarted = performance.now();
+  const vectorStarted = stopwatch.monotonicMilliseconds();
   const vectorOutcome = await vectorLegOf({
-    database,
-    scope,
-    embedder: measuredEmbedder({ embedder, embedding }),
+    vectorIndex,
+    boxScope,
+    embedder: measuredEmbedder({ embedder, embedding, stopwatch }),
     vectorQuery,
     limit,
     cache,
@@ -127,8 +129,7 @@ export async function hybridSearchSources({
     .slice(0, limit);
   const lexicalById = new Map(outcome.sources.map((source) => [source.sourceId, source]));
   const missingIds = fusedIds.filter((sourceId) => !lexicalById.has(sourceId));
-  const summaries =
-    missingIds.length === 0 ? [] : await database.all<SourceSummary>(sourceSummariesStatement({ sourceIds: missingIds, scope }));
+  const summaries = missingIds.length === 0 ? [] : await lexicalIndex.sourceSummaries({ sourceIds: missingIds, boxScope });
   const summaryById = new Map(summaries.map((summary) => [summary.sourceId, summary]));
   const sources = fusedIds.flatMap((sourceId): SearchSource[] => {
     const lexical = lexicalById.get(sourceId);
@@ -140,7 +141,7 @@ export async function hybridSearchSources({
   const timings = {
     lexicalMilliseconds,
     embeddingMilliseconds: embedding.milliseconds,
-    vectorMilliseconds: performance.now() - vectorStarted,
+    vectorMilliseconds: stopwatch.monotonicMilliseconds() - vectorStarted,
   };
   return { strategy: outcome.strategy, sources, vectorLeg: vectorOutcome.status, timings };
 }

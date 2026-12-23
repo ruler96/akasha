@@ -1,11 +1,10 @@
 import { DATABASE_FALSE, HIDDEN_OWNER_NAME } from './constants';
 import type { GrantScope } from './boxes';
-import type { AgentRole, Domain, MediaType, Sensitivity } from './contract';
-import type { MediaExtractionAction } from './media-extraction';
-import { CommitmentStatus, EnrichmentStatus, FactStatus, type AuditedTable } from './graph-enums';
+import type { AuditEntry } from './audit-log';
+import type { MediaType } from './contract';
+import { CommitmentStatus, EnrichmentStatus, FactStatus } from './graph-enums';
 import { scopeClause, scopeCondition } from './graph-queries';
 import type { SqlParameter, SqlStatement } from './sql-database';
-import type { Tool } from './tool';
 
 const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,
   f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity`;
@@ -134,10 +133,6 @@ export function sourceMediaStatement({ sourceId }: { sourceId: string }): SqlSta
   };
 }
 
-export function sourceByHashStatement({ contentHash, boxId }: { contentHash: string; boxId: number }): SqlStatement {
-  return { sql: 'SELECT id FROM sources WHERE content_hash = ? AND box_id = ?', params: [contentHash, boxId] };
-}
-
 export function roleQueueItemStatement({ scope, sourceId }: { scope: GrantScope; sourceId: string }): SqlStatement {
   const filter = scopeClause({ scope, prefix: 'q.' });
   return {
@@ -198,57 +193,11 @@ export function roleFactStatement({ scope, factId }: { scope: GrantScope; factId
   };
 }
 
-export function readAuditStatement({
-  role,
-  clientId,
-  tool,
-  count,
-  at,
-}: {
-  role: AgentRole;
-  clientId: string;
-  tool: Tool;
-  count: number;
-  at: string;
-}): SqlStatement {
-  return {
-    sql: 'INSERT INTO read_audit (happened_at, role, client_id, tool, count) VALUES (?, ?, ?, ?, ?)',
-    params: [at, role, clientId, tool, count],
-  };
-}
-
-export function recentReadsStatement({ tool, since, limit }: { tool: Tool; since: string; limit: number }): SqlStatement {
-  return {
-    sql: 'SELECT happened_at AS happenedAt FROM read_audit WHERE tool = ? AND happened_at >= ? ORDER BY happened_at LIMIT ?',
-    params: [tool, since, limit],
-  };
-}
-
 export function searchRateLimitMessage({ retryAfterSeconds }: { retryAfterSeconds: number }): string {
   return `Search rate limit reached; try again in ${retryAfterSeconds} seconds`;
 }
 
-export function auditStatement({
-  role,
-  action,
-  table,
-  target,
-  detail,
-  domain,
-  sensitivity,
-  boxId,
-  at,
-}: {
-  role: AgentRole;
-  action: Tool | MediaExtractionAction;
-  table: AuditedTable;
-  target: string;
-  detail: string;
-  domain: Domain;
-  sensitivity: Sensitivity;
-  boxId: number;
-  at: string;
-}): SqlStatement {
+export function auditStatement({ role, action, table, target, detail, domain, sensitivity, boxId, at }: AuditEntry): SqlStatement {
   return {
     sql: 'INSERT INTO audit (happened_at, actor, action, target_table, target_id, detail, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     params: [at, role, action, table, target, detail, domain, sensitivity, boxId],

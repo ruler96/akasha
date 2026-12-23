@@ -1,16 +1,8 @@
-import type { GrantScope } from './boxes';
-import { DATABASE_TRUE, SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
+import { SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
+import type { BoxScope } from './boxes';
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
-import { searchStatement, type SearchRow } from './graph-queries';
 import { passageSourceIds } from './search-passages';
-import type { SqlDatabase } from './sql-database';
-
-export type SearchHit = Pick<SearchRow, 'kind' | 'reference' | 'snippet' | 'position'>;
-
-export type SearchSource = Pick<SearchRow, 'sourceId' | 'title' | 'box' | 'originalDate' | 'ingestedAt' | 'score'> & {
-  injectionSuspected: boolean;
-  hits: SearchHit[];
-};
+import type { LexicalIndex, SearchHit, SearchRow, SearchSource } from './lexical-index-port';
 
 export type SearchOutcome = { strategy: SearchStrategy; sources: SearchSource[] };
 
@@ -18,42 +10,43 @@ function groupBySource({ rows }: { rows: SearchRow[] }): SearchSource[] {
   return rows.reduce<SearchSource[]>((sources, { kind, reference, snippet, position, injectionSuspected, ...source }) => {
     const hit: SearchHit = { kind, reference, snippet, position };
     const current = sources.find((candidate) => candidate.sourceId === source.sourceId);
-    if (current === undefined) return [...sources, { ...source, injectionSuspected: injectionSuspected === DATABASE_TRUE, hits: [hit] }];
+    if (current === undefined) return [...sources, { ...source, injectionSuspected, hits: [hit] }];
     current.hits.push(hit);
     return sources;
   }, []);
 }
 
 export async function searchSources({
-  database,
+  lexicalIndex,
   terms,
   kind,
-  scope,
+  boxScope,
   limit,
 }: {
-  database: SqlDatabase;
+  lexicalIndex: LexicalIndex;
   terms: string[];
   kind?: SearchKind;
-  scope: GrantScope;
+  boxScope: BoxScope;
   limit: number;
 }): Promise<SearchOutcome> {
-  const strict = groupBySource({
-    rows: await database.all<SearchRow>(searchStatement({ terms, match: TermMatch.All, kind, scope, limit })),
-  });
+  const strict = groupBySource({ rows: await lexicalIndex.searchRows({ terms, match: TermMatch.All, kind, boxScope, limit }) });
   const minSources = Math.min(SEARCH_FALLBACK_MIN_SOURCES, limit);
   if (strict.length >= minSources) return { strategy: SearchStrategy.AllTerms, sources: strict };
-  const sourceIds = await passageSourceIds({ database, terms, kind, scope });
+  const sourceIds = await passageSourceIds({ lexicalIndex, terms, kind, boxScope });
   const passageRows =
-    sourceIds.length === 0
-      ? []
-      : await database.all<SearchRow>(searchStatement({ terms, match: TermMatch.Any, kind, sourceIds, scope, limit }));
+    sourceIds.length === 0 ? [] : await lexicalIndex.searchRows({ terms, match: TermMatch.Any, kind, sourceIds, boxScope, limit });
   const strictIds = new Set(strict.map((source) => source.sourceId));
   const passageOnly = groupBySource({ rows: passageRows }).filter((source) => !strictIds.has(source.sourceId));
   const prioritized = [...strict, ...passageOnly].slice(0, limit);
   if (passageOnly.length > 0 && prioritized.length >= minSources) return { strategy: SearchStrategy.PassageTerms, sources: prioritized };
-  const relaxedRows = await database.all<SearchRow>(
-    searchStatement({ terms, match: TermMatch.Any, prefixMinLength: SEARCH_PREFIX_MIN_LENGTH, kind, scope, limit }),
-  );
+  const relaxedRows = await lexicalIndex.searchRows({
+    terms,
+    match: TermMatch.Any,
+    prefixMinLength: SEARCH_PREFIX_MIN_LENGTH,
+    kind,
+    boxScope,
+    limit,
+  });
   const relaxed = groupBySource({ rows: relaxedRows });
   if (passageOnly.length === 0) return { strategy: SearchStrategy.AnyTermPrefix, sources: relaxed };
   const prioritizedIds = new Set(prioritized.map((source) => source.sourceId));

@@ -15,12 +15,15 @@ import {
   Sensitivity,
   type SqlStatement,
   systemClock,
+  boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
+import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '@akasha/store-sqlite';
 import { systemPause } from '../src/pause-adapter';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { defaultBoxIdOf } from './default-boxes';
 import { embedEverySource } from './seed';
 import { HASHING_EMBEDDER } from './hashing-embedder';
@@ -68,15 +71,22 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
         const backfillRuns = Array.from({ length: SOURCE_COUNT / SOURCES_PER_BACKFILL }, () => undefined);
         await backfillRuns.reduce(async (previous) => {
           await previous;
-          await backfillSourceVectors({ clock: systemClock, database, embedder: CONSTANT_EMBEDDER, pause: systemPause });
+          await backfillSourceVectors({
+            clock: systemClock,
+            embeddings: sqlEmbeddingBackfill({ database }),
+            embedder: CONSTANT_EMBEDDER,
+            pause: systemPause,
+          });
         }, Promise.resolve());
         return hybridSearchSources({
           clock: systemClock,
           pause: systemPause,
-          database,
+          lexicalIndex: sqlLexicalIndex({ database }),
+          vectorIndex: sqlVectorIndex({ database }),
+          stopwatch: FAKE_STOPWATCH,
           terms: ['absent'],
           vectorQuery: 'roadmap',
-          scope: { role: AgentRole.Owner, allowedBoxes: null },
+          boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: null } }),
           limit: SOURCE_COUNT + 1,
           embedder: CONSTANT_EMBEDDER,
           cache: createSourceVectorCache(),

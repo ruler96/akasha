@@ -1,5 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { createServer, request as httpRequest, type Server } from 'node:http';
+import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -474,5 +474,20 @@ describe('media service', () => {
     await fetch(`${abortableUrl}/`, { method: 'DELETE' });
     abortable.close();
     expect(hasStopped).toBe(true);
+  });
+
+  it('answers a request without a url with a bad request, and does not serve the root route', async () => {
+    const listener = createMediaService({ preparer, tiler, workDirectory });
+    const statuses: number[] = [];
+    const response = {
+      headersSent: false,
+      writeHead: (status: number) => {
+        statuses.push(status);
+        return response;
+      },
+      end: () => undefined,
+    } as unknown as ServerResponse;
+    listener({ method: 'DELETE', url: undefined } as unknown as IncomingMessage, response);
+    await expect.poll(() => statuses).toEqual([HttpStatus.BadRequest]);
   });
 });
