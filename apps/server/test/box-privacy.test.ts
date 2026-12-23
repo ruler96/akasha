@@ -283,3 +283,39 @@ describe('control: the markers exist in the data', () => {
     expect(JSON.stringify(response)).toContain('ALPHA_SECRET_COMMITMENT');
   });
 });
+
+describe('an identity link never shows the other box', () => {
+  it('a grant for box B sees no name or box from box A through the link', async () => {
+    const token = await ownerTokenOf();
+    await rememberIn({
+      box: CAREER,
+      text: 'Marta D. reviews the roadmap',
+      classification: {
+        people: [{ canonical: 'Marta D.', mention: 'Marta D.' }],
+        dates: [],
+        commitments: [],
+        facts: [],
+        relationships: [],
+      },
+    });
+    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted'", params: [] });
+    const martas = await queryBrain({
+      owner: primaryOwner(),
+      sql: "SELECT n.entity_id AS id, n.name AS name, b.slug AS slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name IN ('Marta Dias', 'Marta D.') ORDER BY b.slug, n.name",
+      params: [],
+    });
+    const martaA = martas.find((row) => row.slug === CLIENT.slug && row.name === 'Marta Dias');
+    const martaD = martas.find((row) => row.slug === CAREER.slug && row.name === 'Marta D.');
+    if (martaA === undefined || martaD === undefined) throw new Error('Marta rows not seeded');
+    const linked = await callTool({ token, name: Tool.LinkIdentity, args: { entityAId: Number(martaA.id), entityBId: Number(martaD.id) } });
+    expect(toolError(linked)).toBeNull();
+    const response = await callToolWithGrant({
+      owner: primaryOwner(),
+      role: AgentRole.Owner,
+      allowedBoxes: [CAREER.slug],
+      name: Tool.IdentityOf,
+      args: { box: CAREER.slug, entity: 'Marta D.' },
+    });
+    expect(leaksOf({ response, markers: ['Marta Dias', CLIENT.slug, CLIENT.name] })).toEqual([]);
+  });
+});
