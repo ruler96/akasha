@@ -3,15 +3,9 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { OwnerDeletionRefusal } from '../src/enums';
+import { d1OwnerDeletionStoreOf } from '../src/d1-owner-deletion-store';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
-import {
-  deleteDirectoryRows,
-  deleteOauthState,
-  deleteOwnerRow,
-  deleteStoredObjects,
-  destroyPreparationsOf,
-  eraseBrain,
-} from '../src/owner-deletion-stores';
+import { deleteOauthState, deleteStoredObjects, destroyPreparationsOf, eraseBrain } from '../src/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion } from '../src/owner-deletion';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
@@ -399,7 +393,7 @@ describe('owner deletion stores', () => {
 
   it('deletes the directory rows of the owner but not the owner row', async () => {
     const owner = await suspendedStockOwner();
-    await deleteDirectoryRows({ directory: env.DIRECTORY, ownerId: owner.ownerId });
+    await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteDirectoryRows({ ownerId: owner.ownerId });
     expect(await directoryCountsOf({ ownerId: owner.ownerId })).toEqual({
       passkeys: NOTHING_LEFT,
       invites: NOTHING_LEFT,
@@ -413,9 +407,9 @@ describe('owner deletion stores', () => {
 
   it('deletes the owner row only while the owner is suspended', async () => {
     const owner = await createOwner();
-    expect(await deleteOwnerRow({ directory: env.DIRECTORY, ownerId: owner.ownerId })).toBe(false);
+    expect(await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteOwnerRow({ ownerId: owner.ownerId })).toBe(false);
     await suspendOwner({ owner });
-    await deleteDirectoryRows({ directory: env.DIRECTORY, ownerId: owner.ownerId });
-    expect(await deleteOwnerRow({ directory: env.DIRECTORY, ownerId: owner.ownerId })).toBe(true);
+    await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteDirectoryRows({ ownerId: owner.ownerId });
+    expect(await d1OwnerDeletionStoreOf({ directory: env.DIRECTORY }).deleteOwnerRow({ ownerId: owner.ownerId })).toBe(true);
   });
 });

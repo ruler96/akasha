@@ -3,6 +3,7 @@ import {
   canonicalLocaleOf,
   canonicalTimeZoneOf,
   DEFAULT_LOCALE,
+  localDayOf,
   DEFAULT_TIME_ZONE,
   LocaleSource,
   parseBrowserLocale,
@@ -72,5 +73,17 @@ describe('canonicalLocaleOf and canonicalTimeZoneOf', () => {
   it('return null for an invalid value instead of falling back', () => {
     expect(canonicalLocaleOf({ candidate: 'not a tag!' })).toBeNull();
     expect(canonicalTimeZoneOf({ candidate: 'Mars/Olympus' })).toBeNull();
+  });
+});
+
+describe('localDayOf', () => {
+  it('gives the calendar day in the zone, which is the previous UTC day late in the evening of Sao Paulo', () => {
+    const instant = Date.parse('2026-12-22T02:30:00Z');
+    expect(localDayOf({ milliseconds: instant, timeZone: 'America/Sao_Paulo' })).toBe('2026-12-21');
+    expect(localDayOf({ milliseconds: instant, timeZone: 'UTC' })).toBe('2026-12-22');
+  });
+
+  it('gives the next day for a zone ahead of UTC', () => {
+    expect(localDayOf({ milliseconds: Date.parse('2026-12-22T20:00:00Z'), timeZone: 'Asia/Tokyo' })).toBe('2026-12-23');
   });
 });

@@ -19,6 +19,8 @@ import {
   sqlExportRepository,
   sqlImportRepository,
   sqlIntakeDuplicates,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlMediaJobRepository,
@@ -40,6 +42,7 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -68,6 +71,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     mediaJobRepository: sqlMediaJobRepository({ database }),
     intakeRepository: sqlIntakeRepository({ database }),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
@@ -91,6 +96,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     spendLedger: memorySpendLedger(),
     random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
   };
 }
 
