@@ -11,6 +11,9 @@ import {
   type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
+  type ImportRepository,
+  type NotImportedRepository,
+  type VerificationRepository,
   type LexicalIndex,
   type Pause,
   type RoleReadModel,
@@ -21,6 +24,11 @@ import {
   type VectorIndex,
 } from '@akasha/core';
 import {
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlNotImportedRepository,
+  sqlSpendLedger,
+  sqlVerificationRepository,
   sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
@@ -28,10 +36,8 @@ import {
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
-  sqlIntakeDuplicates,
   sqlLexicalIndex,
   sqlRoleReadModel,
-  sqlSpendLedger,
   sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
@@ -66,6 +72,18 @@ export class BrainStore extends CoreBrainStore {
 
   protected intakeDuplicates(): IntakeDuplicates {
     return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected notImportedRepository(): NotImportedRepository {
+    return sqlNotImportedRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected importRepository(): ImportRepository {
+    return sqlImportRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected verificationRepository(): VerificationRepository {
+    return sqlVerificationRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected lexicalIndex(): LexicalIndex {
