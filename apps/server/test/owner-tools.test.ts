@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, FactStatus, Tool } from '@akasha/core';
+import { AgentRole, FactStatus, Tool, systemClock } from '@akasha/core';
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { describe, expect, it } from 'vitest';
 import { AccountCapability, PasskeyRevocation } from '../src/account-capability';
@@ -21,6 +21,8 @@ import { queryBrain } from './brain';
 import { enroll, seedOpenInvite } from './invite-client';
 import { createOwner, primaryOwner } from './owners';
 import { SOURCES } from './seed';
+import { testRandom } from './system-random';
+import { testTimingSafeComparer } from './timing-safe-comparer';
 
 type Connection = {
   grantId: string;
@@ -288,16 +290,24 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { owner: added } = await enroll({ token, flaws: {} });
     await obtainToken({ owner: existing, role: AgentRole.Mentor });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const failingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       revokeGrant: () => Promise.reject(new Error(REVOKE_FAILURE)),
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     const directory = env.DIRECTORY;
-    const broken = new AccountCapability({ ownerId: existing.ownerId, directory, helpers: failingHelpers });
+    const broken = new AccountCapability({ ownerId: existing.ownerId, directory, helpers: failingHelpers, clock: systemClock });
     await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
-    const working = new AccountCapability({ ownerId: existing.ownerId, directory, helpers });
+    const working = new AccountCapability({ ownerId: existing.ownerId, directory, helpers, clock: systemClock });
     expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
@@ -307,7 +317,15 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { token } = await seedOpenInvite({ ownerId: existing.ownerId });
     const { owner: added } = await enroll({ token, flaws: {} });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const lateSessions: IssuedToken[] = [];
     const racingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       listUserGrants: async (...listing: Parameters<OAuthHelpers['listUserGrants']>) => {
@@ -316,7 +334,12 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
         return result;
       },
     });
-    const account = new AccountCapability({ ownerId: existing.ownerId, directory: env.DIRECTORY, helpers: racingHelpers });
+    const account = new AccountCapability({
+      ownerId: existing.ownerId,
+      directory: env.DIRECTORY,
+      helpers: racingHelpers,
+      clock: systemClock,
+    });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(lateSessions).toHaveLength(1);
@@ -332,11 +355,24 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const { owner: added } = await enroll({ token, flaws: {} });
     const before = await obtainToken({ owner: added, role: AgentRole.Owner });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
     const laggingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       listUserGrants: async () => ({ items: [], cursor: undefined }),
     });
-    const account = new AccountCapability({ ownerId: existing.ownerId, directory: env.DIRECTORY, helpers: laggingHelpers });
+    const account = new AccountCapability({
+      ownerId: existing.ownerId,
+      directory: env.DIRECTORY,
+      helpers: laggingHelpers,
+      clock: systemClock,
+    });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect((await callProtocol({ token: before.access_token, method: 'tools/list', params: {} })).status).toBe(401);
@@ -350,7 +386,12 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
   it('leaves sessions alone when the last passkey is refused', async () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Mentor });
-    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers: oauthHelpers() });
+    const account = new AccountCapability({
+      ownerId: owner.ownerId,
+      directory: env.DIRECTORY,
+      helpers: oauthHelpers(),
+      clock: systemClock,
+    });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     const row = await env.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
@@ -364,10 +405,56 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Owner });
     const origin = new URL(env.PUBLIC_ORIGIN).origin;
-    const helpers = getOAuthApi(createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin }), env);
-    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers });
+    const helpers = getOAuthApi(
+      createAuthorizationOptions({
+        resource: `${origin}${RESOURCE_ROUTE}`,
+        origin,
+        random: testRandom,
+        timingSafeComparer: testTimingSafeComparer,
+      }),
+      env,
+    );
+    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers, clock: systemClock });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);
+  });
+});
+
+describe('set_user_locale', () => {
+  it('stores the canonical language tag and IANA zone and marks both as set by the owner', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({
+      token: owner.accessToken,
+      name: Tool.SetUserLocale,
+      args: { locale: 'en-gb', timeZone: 'Europe/London' },
+    });
+    expect(toolContent(response)).toEqual({ locale: 'en-GB', timeZone: 'Europe/London' });
+    const row = await env.DIRECTORY.prepare('SELECT locale, locale_source, time_zone, time_zone_source FROM owners WHERE id = ?')
+      .bind(primaryOwner().ownerId)
+      .first();
+    expect(row).toEqual({ locale: 'en-GB', locale_source: 'owner_set', time_zone: 'Europe/London', time_zone_source: 'owner_set' });
+  });
+
+  it('is returned by status, so the command line reads the same owner values', async () => {
+    const owner = await ownerToken();
+    await callTool({ token: owner.accessToken, name: Tool.SetUserLocale, args: { locale: 'pt-BR', timeZone: 'America/Sao_Paulo' } });
+    const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as { userLocale: unknown };
+    expect(status.userLocale).toEqual({
+      locale: 'pt-BR',
+      timeZone: 'America/Sao_Paulo',
+      localeSource: 'owner_set',
+      timeZoneSource: 'owner_set',
+    });
+  });
+
+  it('refuses an unknown zone and changes nothing', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({
+      token: owner.accessToken,
+      name: Tool.SetUserLocale,
+      args: { locale: 'pt-BR', timeZone: 'Mars/Olympus' },
+    });
+    expect(toolError(response)).toBe('Choose a valid language tag and time zone');
   });
 });

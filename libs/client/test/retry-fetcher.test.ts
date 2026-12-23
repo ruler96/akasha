@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HTTP_TOO_MANY_REQUESTS, HTTP_OK, RETRY_AFTER_HEADER, RATE_LIMIT_MAX_RETRIES } from '../src/constants';
-import type { Pause } from '@akasha/core';
+import { HTTP_TOO_MANY_REQUESTS, HTTP_OK, RATE_LIMIT_MAX_RETRIES } from '../src/constants';
+import { RETRY_AFTER_HEADER, type Pause } from '@akasha/core';
 import { withRateLimitRetry } from '../src/retry-fetcher';
 import type { Fetcher } from '../src/protocol-client';
 

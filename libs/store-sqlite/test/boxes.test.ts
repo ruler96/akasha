@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, domainsAllowedFor, sensitivitiesAllowedFor, TermMatch, type GrantScope } from '@akasha/core';
-import { entityByAliasStatement, roleTimelineStatement } from '@akasha/core';
+import { AgentRole, boxScopeOf, domainsAllowedFor, sensitivitiesAllowedFor, TermMatch, type GrantScope } from '@akasha/core';
+import { entityByAliasStatement, roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { scopeOf } from '../../core/test/graph-fixture';
@@ -107,7 +107,9 @@ describe('entity per box and isolation inside one owner', () => {
   });
 
   const aliasHits = async ({ scope }: { scope: GrantScope }) =>
-    (await database.all<Row>(entityByAliasStatement({ scope, normalizedAlias: 'marta dias' }))).map((row) => row.entityId);
+    (await database.all<Row>(entityByAliasStatement({ boxScope: boxScopeOf({ scope }), normalizedAlias: 'marta dias' }))).map(
+      (row) => row.entityId,
+    );
 
   it('the same name is two entities, one per box', () => {
     expect(careerEntityId).not.toBe(clientEntityId);
@@ -122,17 +124,25 @@ describe('entity per box and isolation inside one owner', () => {
 
   it('a restricted box fact is absent from the timeline of a connection that does not name the box', async () => {
     const asLegal = await database.all<Row>(
-      roleTimelineStatement({ scope: scopeOf({ role: AgentRole.Legal }), entityId: clientEntityId, limit: LIMIT }),
+      roleTimelineStatement({
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }),
+        entityId: clientEntityId,
+        limit: LIMIT,
+      }),
     );
     const asNamed = await database.all<Row>(
       roleTimelineStatement({
-        scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] }) }),
         entityId: clientEntityId,
         limit: LIMIT,
       }),
     );
     const asOwner = await database.all<Row>(
-      roleTimelineStatement({ scope: scopeOf({ role: AgentRole.Owner }), entityId: clientEntityId, limit: LIMIT }),
+      roleTimelineStatement({
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
+        entityId: clientEntityId,
+        limit: LIMIT,
+      }),
     );
     expect(asLegal).toEqual([]);
     expect(asNamed).toHaveLength(1);

@@ -5,6 +5,7 @@ import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants'
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from './fake-verify-server';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
+import { DEFAULT_LOCALE } from '@akasha/core';
 
 const SESSION = { serverUrl: 'https://akasha.example/mcp', token: 'token' };
 
@@ -44,6 +45,7 @@ describe('runVerify', () => {
       ],
     });
     const report = await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -66,6 +68,7 @@ describe('runVerify', () => {
     });
     const updates: ProgressState[] = [];
     await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -80,6 +83,7 @@ describe('runVerify', () => {
   it('sends includeUnrecorded when asked', async () => {
     const server = createFakeVerifyServer({ pages: [{ sources: 1, nextCursor: null }] });
     await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -98,6 +102,7 @@ describe('runVerify', () => {
       ],
     });
     const report = await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher: server.fetcher,
       boxSlug: 'work-vault',
@@ -108,7 +113,7 @@ describe('runVerify', () => {
     expect(server.requests.every((request) => request.dryRun)).toBe(true);
     expect(report).toMatchObject({ sources: 23, verified: 0 });
     expect(report.estimatedUsd).toBeCloseTo(23 * 0.001, 10);
-    expect(verifyReportLines({ report, dryRun: true })[0]).toContain('23 sources');
+    expect(verifyReportLines({ report, dryRun: true, locale: DEFAULT_LOCALE })[0]).toContain('23 sources');
   });
 
   it('waits out HTTP 429 and finishes', async () => {
@@ -122,6 +127,7 @@ describe('runVerify', () => {
       },
     });
     const report = await runVerify({
+      pause: async () => undefined,
       session: SESSION,
       fetcher,
       boxSlug: 'work-vault',

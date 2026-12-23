@@ -1,0 +1,38 @@
+import type { EdgeJobState } from './edge-job';
+import type { WriteOperation } from './unit-of-work';
+
+export type DueEdgeJob = { id: number; sourceId: string; attempts: number };
+
+export type EdgeJobCount = { state: EdgeJobState; count: number };
+
+export type EdgeJobFailure = { sourceId: string; lastError: string };
+
+export type NewEdgeJob = { sourceId: string; contentSha256: string; promptVersion: string; model: string; at: string };
+
+export type EdgeJobRepository = {
+  enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => Promise<void>;
+  enqueueOperation: (job: NewEdgeJob) => WriteOperation;
+  deleteForSourceOperation: ({ sourceId }: { sourceId: string }) => WriteOperation;
+  queuedSourceIds: ({ promptVersion, model }: { promptVersion: string; model: string }) => Promise<string[]>;
+  resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
+  dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
+  claim: ({ id, at }: { id: number; at: string }) => Promise<void>;
+  defer: ({ id, attempts, lastError, at }: { id: number; attempts: number; lastError: string; at: string }) => Promise<void>;
+  finish: ({
+    id,
+    state,
+    attempts,
+    lastError,
+    costUsd,
+    at,
+  }: {
+    id: number;
+    state: EdgeJobState;
+    attempts: number;
+    lastError: string | null;
+    costUsd: number;
+    at: string;
+  }) => Promise<void>;
+  countByState: () => Promise<EdgeJobCount[]>;
+  failures: ({ limit }: { limit: number }) => Promise<EdgeJobFailure[]>;
+};

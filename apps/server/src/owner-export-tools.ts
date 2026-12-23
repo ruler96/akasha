@@ -1,5 +1,5 @@
 import { exportPage, Tool } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -7,8 +7,8 @@ import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPOR
 import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
 
-export function registerOwnerExportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+export function registerOwnerExportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { exportRepository, scope } = context;
 
   server.registerTool(
     Tool.ExportRecords,
@@ -23,13 +23,20 @@ export function registerOwnerExportTools({ server, context }: { server: McpServe
     },
     async ({ cursor, limit }) => {
       const page = await exportPage({
-        database,
+        repository: exportRepository,
         scope,
         cursor: cursor === undefined ? null : cursor,
         limit,
         byteBudget: EXPORT_PAGE_BYTE_BUDGET,
       });
-      await recordRead({ context, tool: Tool.ExportRecords, count: page.records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ExportRecords,
+        count: page.records.length,
+      });
       return resultWithSource({ tool: Tool.ExportRecords, content: page });
     },
   );

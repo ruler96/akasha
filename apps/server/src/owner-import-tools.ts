@@ -1,16 +1,11 @@
 import {
-  acceptProposedStatements,
-  auditStatement,
   AuditedTable,
-  currentSourceByReferenceStatement,
   IMPORT_BATCH_MAX_BYTES,
   IMPORT_BATCH_MAX_ITEMS,
   IMPORT_DUPLICATE_REASON,
   importBatchBytes,
   ImportOutcome,
-  proposedBySourceStatement,
   type LinkableMedia,
-  registeredMediaRowsStatement,
   refusedMediaOf,
   type RefusedMedia,
   Tool,
@@ -21,7 +16,7 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
@@ -29,7 +24,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type ImportResult = {
   index: number;
@@ -71,18 +66,17 @@ function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-export function registerOwnerImportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
-    const { box, message } = await chooseBox({ context, slug: item.box });
+    const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box });
     if (box === null) return failed({ reason: message });
     const { externalReference } = item;
-    const existing = await database.first<CurrentSource>(currentSourceByReferenceStatement({ boxId: box.id, externalReference }));
+    const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });
     const isUnchanged = existing !== null && existing.contentHash === contentHashOf({ text: item.text });
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
-    const registered =
-      item.media.length === 0 ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: item.media }));
+    const registered = item.media.length === 0 ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: item.media });
     const registeredHashes = registered.map((row) => row.sha256);
     const missingMedia = item.media.filter((sha256) => !registeredHashes.includes(sha256));
     if (missingMedia.length > 0) return failed({ reason: `Media not uploaded: ${missingMedia.join(', ')}` });
@@ -181,7 +175,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
         sourceIds: sourceIds === undefined ? [] : sourceIds,
         externalReferencePrefix: externalReferencePrefix === undefined ? null : externalReferencePrefix,
       };
-      const touched = (await database.all<ProposedBySource>(proposedBySourceStatement({ scope, selection }))).filter(
+      const touched = (await context.importRepository.proposedBySource({ scope, selection })).filter(
         (source) => source.facts + source.relationships > 0,
       );
       const totals = {
@@ -190,23 +184,22 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
         relationships: touched.reduce((sum, source) => sum + source.relationships, 0),
       };
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
-      const at = nowInstant();
-      await database.transaction([
-        ...acceptProposedStatements({ scope, selection }),
-        ...touched.map((source) =>
-          auditStatement({
-            role: scope.role,
-            action: Tool.AcceptFacts,
-            table: AuditedTable.Sources,
-            target: source.sourceId,
-            detail: `${source.facts} facts and ${source.relationships} relationships: ${FACTS_ACCEPTED_DETAIL}`,
-            domain: source.domain,
-            sensitivity: source.sensitivity,
-            boxId: source.boxId,
-            at,
-          }),
-        ),
-      ]);
+      const at = instantOf({ clock: context.clock });
+      await context.importRepository.acceptProposed({
+        scope,
+        selection,
+        audits: touched.map((source) => ({
+          role: scope.role,
+          action: Tool.AcceptFacts,
+          table: AuditedTable.Sources,
+          target: source.sourceId,
+          detail: `${source.facts} facts and ${source.relationships} relationships: ${FACTS_ACCEPTED_DETAIL}`,
+          domain: source.domain,
+          sensitivity: source.sensitivity,
+          boxId: source.boxId,
+          at,
+        })),
+      });
       return simpleResult({ content: { ...totals, accepted: true } });
     },
   );

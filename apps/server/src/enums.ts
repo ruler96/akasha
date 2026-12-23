@@ -28,6 +28,7 @@ export enum HttpStatus {
 }
 
 export enum HttpHeader {
+  AcceptLanguage = 'accept-language',
   Authorization = 'authorization',
   CacheControl = 'cache-control',
   ClientAddress = 'cf-connecting-ip',

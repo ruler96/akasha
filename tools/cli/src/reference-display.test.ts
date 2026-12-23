@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_LOCALE } from '@akasha/core';
 import { importReportLines, type ImportReport } from './import-command';
 import { moveReportLines } from './move-command';
 import { redactedReasonOf, shortReferenceOf } from './reference-display';
@@ -41,7 +42,10 @@ describe('reference display', () => {
   });
 
   it('keeps full paths out of the import report lines', () => {
-    const lines = importReportLines({ report: importReportWith({ failures: [{ externalReference: LOCAL_PATH, reason: 'rejected' }] }) });
+    const lines = importReportLines({
+      report: importReportWith({ failures: [{ externalReference: LOCAL_PATH, reason: 'rejected' }] }),
+      locale: DEFAULT_LOCALE,
+    });
     expect(lines.join('\n')).not.toContain('/Users/');
     expect(lines).toContain(`failed ${SHORT_NAME}: rejected`);
     expect(lines).toContain(`not attached ${SHORT_NAME}: its content is already registered under another reference`);
@@ -50,6 +54,7 @@ describe('reference display', () => {
   it('keeps full paths out of the move report lines', () => {
     const lines = moveReportLines({
       report: { moved: 0, unchanged: 0, failures: [{ requested: LOCAL_PATH, reason: `no source for ${LOCAL_PATH}` }] },
+      locale: DEFAULT_LOCALE,
     });
     expect(lines.join('\n')).not.toContain('/Users/');
     expect(lines).toContain(`${SHORT_NAME}: no source for ${SHORT_NAME}`);
