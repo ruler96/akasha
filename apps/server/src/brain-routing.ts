@@ -1,4 +1,13 @@
-import { AgentRole, allowedBoxesOf, type ChunkKind, type Clock, type Random, type Sensitivity, type UserLocale } from '@akasha/core';
+import {
+  AgentRole,
+  allowedBoxesOf,
+  type ChunkKind,
+  type Clock,
+  type Random,
+  type RelationshipReview,
+  type Sensitivity,
+  type UserLocale,
+} from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -22,6 +31,7 @@ export type OpenBrain = {
   ownerId: string;
   userLocale: UserLocale;
   edgeCeiling: Sensitivity;
+  relationshipReview: RelationshipReview;
   ignoredChunkKinds: ChunkKind[];
   account: AccountCapability | null;
   connection: ConnectionCapability;
@@ -96,6 +106,7 @@ export async function openBrain({
     ownerId,
     userLocale: owner.userLocale,
     edgeCeiling: owner.edgeCeiling,
+    relationshipReview: owner.relationshipReview,
     ignoredChunkKinds: owner.ignoredChunkKinds,
     account,
     connection,

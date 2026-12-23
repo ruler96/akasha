@@ -1,4 +1,13 @@
-import { ChunkKind, DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, type BoxScope, type SqlStatement } from '@akasha/core';
+import {
+  ChunkKind,
+  DATABASE_FALSE,
+  EnrichmentStatus,
+  FactStatus,
+  HIDDEN_OWNER_NAME,
+  ReviewOrigin,
+  type BoxScope,
+  type SqlStatement,
+} from '@akasha/core';
 import { boxVisibilitySql, rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 
@@ -36,8 +45,19 @@ export function roleProposedCountStatement({
   const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', ignoredChunkKinds });
   return {
     sql: `SELECT (SELECT COUNT(*) FROM facts f WHERE f.status = ?${factFilter.sql}) AS facts,
-        (SELECT COUNT(*) FROM edges g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships`,
-    params: [FactStatus.Proposed, ...factFilter.params, FactStatus.Proposed, ...edgeFilter.params, ...edgeVisibility.params],
+        (SELECT COUNT(*) FROM edges g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships,
+        (SELECT COUNT(*) FROM edges g WHERE g.status = ? AND g.review_origin = ?${edgeFilter.sql}${edgeVisibility.sql}) AS automaticRelationships`,
+    params: [
+      FactStatus.Proposed,
+      ...factFilter.params,
+      FactStatus.Proposed,
+      ...edgeFilter.params,
+      ...edgeVisibility.params,
+      FactStatus.Accepted,
+      ReviewOrigin.Automatic,
+      ...edgeFilter.params,
+      ...edgeVisibility.params,
+    ],
   };
 }
 

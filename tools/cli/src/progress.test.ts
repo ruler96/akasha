@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOCALE, OutputTextKey } from '@akasha/core';
 import { PROGRESS_INTERVAL_MILLISECONDS } from './constants';
 import { progressLineOf, ProgressUnit, withProgress } from './progress';
-import { repeatEvery } from './node-adapters';
+import { repeatEvery } from './adapters/node-adapters';
 
 const LABEL = 'export';
 

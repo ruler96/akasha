@@ -10,7 +10,7 @@ import {
   type Verifier,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { mediaVerifierOf } from '../src/media-jev-verifier';
+import { mediaVerifierOf } from '../src/media-verifier';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import { withBrain } from './brain';
 import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
@@ -39,7 +39,7 @@ describe('a failed verification leaves the source unverified on intake', () => {
           database,
           repositories,
           random: { uuid: () => SOURCE_ID, fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
-          jevVerifier: verifierReturning({ verdict: FAILED_VERDICT }),
+          sourceVerifier: verifierReturning({ verdict: FAILED_VERDICT }),
         });
         const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);

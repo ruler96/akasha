@@ -14,7 +14,7 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/node-adapters.ts",
+    "file": "apps/server/scripts/adapters/node-adapters.ts",
     "rule": "adapter-file",
     "detail": "exports more than factory functions",
     "area": "server",
@@ -114,77 +114,77 @@
   {
     "file": "apps/server/test/client.ts",
     "rule": "processor",
-    "detail": "../src/oauth-adapter",
+    "detail": "../src/adapters/oauth-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/hybrid-search.test.ts",
     "rule": "processor",
-    "detail": "../src/pause-adapter",
+    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/media-extraction.test.ts",
     "rule": "processor",
-    "detail": "../src/pause-adapter",
+    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/media-preparation.test.ts",
     "rule": "processor",
-    "detail": "../src/media-preparation-adapter",
+    "detail": "../src/adapters/media-preparation-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/media-preparation.test.ts",
     "rule": "processor",
-    "detail": "../src/pause-adapter",
+    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/media-vision.test.ts",
     "rule": "processor",
-    "detail": "../src/pause-adapter",
+    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/oauth.test.ts",
     "rule": "processor",
-    "detail": "../src/oauth-adapter",
+    "detail": "../src/adapters/oauth-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/owner-tools.test.ts",
     "rule": "processor",
-    "detail": "../src/oauth-adapter",
+    "detail": "../src/adapters/oauth-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/refresh-reuse.test.ts",
     "rule": "processor",
-    "detail": "../src/oauth-adapter",
+    "detail": "../src/adapters/oauth-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/seed.ts",
     "rule": "processor",
-    "detail": "../src/pause-adapter",
+    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/typesafe-jev-verifier.test.ts",
     "rule": "processor",
-    "detail": "../src/typesafe-jev-verifier-adapter",
+    "detail": "../src/adapters/typesafe-jev-verifier-adapter",
     "area": "server",
     "adr": "0030"
   },
@@ -198,14 +198,14 @@
   {
     "file": "apps/server/test/verifier.test.ts",
     "rule": "processor",
-    "detail": "../src/pause-adapter",
+    "detail": "../src/adapters/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
   {
     "file": "apps/server/test/verifier.test.ts",
     "rule": "processor",
-    "detail": "../src/typesafe-jev-verifier-adapter",
+    "detail": "../src/adapters/typesafe-jev-verifier-adapter",
     "area": "server",
     "adr": "0030"
   },
@@ -311,7 +311,7 @@
   {
     "file": "libs/edge-extractor-openrouter/src/index.ts",
     "rule": "processor",
-    "detail": "./openrouter-edge-extractor-adapter",
+    "detail": "./adapters/openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
     "adr": "0030"
   },
@@ -412,14 +412,14 @@
   {
     "file": "tools/cli/src/import-command.test.ts",
     "rule": "processor",
-    "detail": "./import-cost-adapter",
+    "detail": "./adapters/import-cost-adapter",
     "area": "cli",
     "adr": "0030"
   },
   {
     "file": "tools/cli/src/import-stress.test.ts",
     "rule": "processor",
-    "detail": "./import-cost-adapter",
+    "detail": "./adapters/import-cost-adapter",
     "area": "cli",
     "adr": "0030"
   },
@@ -448,14 +448,14 @@
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "import",
-    "detail": "../../../apps/server/src/pause-adapter",
+    "detail": "../../../apps/server/src/adapters/pause-adapter",
     "area": "e2e",
     "adr": "0030"
   },
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "import",
-    "detail": "../../../apps/server/src/typesafe-jev-verifier-adapter",
+    "detail": "../../../apps/server/src/adapters/typesafe-jev-verifier-adapter",
     "area": "e2e",
     "adr": "0030"
   },
@@ -469,14 +469,14 @@
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "processor",
-    "detail": "../../../apps/server/src/pause-adapter",
+    "detail": "../../../apps/server/src/adapters/pause-adapter",
     "area": "e2e",
     "adr": "0030"
   },
   {
     "file": "tools/e2e/src/typesafe.live.test.ts",
     "rule": "processor",
-    "detail": "../../../apps/server/src/typesafe-jev-verifier-adapter",
+    "detail": "../../../apps/server/src/adapters/typesafe-jev-verifier-adapter",
     "area": "e2e",
     "adr": "0030"
   },

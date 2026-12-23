@@ -2,8 +2,8 @@ import { buildJevBody, estimateJevCostUsd, typeSafeTransportOf } from '@akasha/j
 import { systemClock, VerificationLanguage, VerificationVerdictStatus, ProviderFailureKind } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it } from 'vitest';
-import { typeSafeJevVerifier } from '../../../apps/server/src/typesafe-jev-verifier-adapter';
-import { systemPause } from '../../../apps/server/src/pause-adapter';
+import { typeSafeJevVerifier } from '../../../apps/server/src/adapters/typesafe-jev-verifier-adapter';
+import { systemPause } from '../../../apps/server/src/adapters/pause-adapter';
 import { verifierKeyOf } from '../../../apps/server/src/verifier-key';
 
 const LIVE_KEY = verifierKeyOf({ value: process.env.TYPESAFE_API_KEY });

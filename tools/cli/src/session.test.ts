@@ -1,5 +1,5 @@
 import { systemClock } from '@akasha/core';
-import { nodeRetryAdapters } from './node-adapters';
+import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,

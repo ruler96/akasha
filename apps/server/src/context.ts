@@ -2,6 +2,8 @@ import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
   OwnerEdgeCeiling,
+  OwnerRelationshipReview,
+  RelationshipReview,
   OwnerIgnoredChunkKinds,
   ChunkJudgmentRepository,
   ChunkKind,
@@ -12,6 +14,7 @@ import type {
   ExportRepository,
   GrantScope,
   AuditLog,
+  ChunkJudgmentIdentity,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -54,7 +57,7 @@ export type RoleContext = {
   clientId: string;
   database: SqlDatabase;
   boxRepository: BoxRepository;
-  jevVerifier: Verifier;
+  sourceVerifier: Verifier;
   ownerLanguage: OwnerLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;
@@ -75,6 +78,7 @@ export type RoleContext = {
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
   edgeJobs: EdgeJobRepository;
+  edgeJobIdentity: ChunkJudgmentIdentity;
   edgeSources: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   graphRepository: GraphRepository;
@@ -99,6 +103,8 @@ export type RoleContext = {
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
+  ownerRelationshipReview: OwnerRelationshipReview;
+  storeOwnerRelationshipReview: ({ mode }: { mode: RelationshipReview }) => Promise<void>;
   ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
   chunkJudgments: ChunkJudgmentRepository;
   storeOwnerIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;

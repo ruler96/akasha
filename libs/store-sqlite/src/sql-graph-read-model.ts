@@ -16,6 +16,7 @@ import {
   identityLinksOfStatement,
   neighborEdgesStatement,
   pathsStatement,
+  proposedEdgeIdsStatement,
 } from './graph-read-statements';
 
 export function sqlGraphReadModel({ database }: { database: SqlDatabase }): GraphReadModel {
@@ -24,6 +25,7 @@ export function sqlGraphReadModel({ database }: { database: SqlDatabase }): Grap
     neighborEdges: (query: NeighborEdgesQuery) => database.all<EdgeRow>(neighborEdgesStatement(query)),
     edgesBetween: (query: EdgesBetweenQuery) => database.all<EdgeRow>(edgesBetweenStatement(query)),
     edgesByIds: (query) => database.all<EdgeRow>(edgesByIdsStatement(query)),
+    proposedEdgeIds: async (query) => (await database.all<{ id: number }>(proposedEdgeIdsStatement(query))).map((row) => row.id),
     edgeAccess: (query) => database.first<EdgeAccessRow>(edgeByIdStatement({ edgeId: query.edgeId, boxScope: query.boxScope })),
     identityLinksOf: (query) => database.all<IdentityLinkRow>(identityLinksOfStatement(query)),
   };

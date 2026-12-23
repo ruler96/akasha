@@ -5,7 +5,7 @@ Status of each step is tracked by the commit history of `feat/media-extraction`.
 - [x] Core port, routing, limits and backoff (`libs/core/src/media-extraction.ts`)
 - [x] Schema version 8 with `media_jobs` and backfill (`libs/core/src/media-jobs-schema.ts`)
 - [x] Job statements and extracted-text statements (`media-job-statements.ts`, `media-text-statements.ts`)
-- [x] Workers AI adapters and classification (`apps/server/src/workers-ai-extractor-adapter.ts`)
+- [x] Workers AI adapters and classification (`apps/server/src/adapters/workers-ai-extractor-adapter.ts`)
 - [x] Time-boxed runner with retry, quota reschedule and Jev port (`apps/server/src/media-extraction-runner.ts`)
 - [x] BrainStore alarm and scheduling port; ingest and `attach_media` link jobs
 - [x] Owner tools `attach_media` and `extraction_status`

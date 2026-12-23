@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
   adapterFileViolationsOf,
+  adapterPlacementViolationsOf,
   castViolationsOf,
   checkRepository,
   environmentViolationsOf,
@@ -164,7 +165,7 @@ describe('forbidden API rule', () => {
   it('allows the same calls in a node adapters file', () => {
     expect(
       forbiddenApiViolationsOf({
-        file: 'tools/cli/src/node-adapters.ts',
+        file: 'tools/cli/src/adapters/node-adapters.ts',
         text: 'const at = Date.now();',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -174,14 +175,14 @@ describe('forbidden API rule', () => {
   it('allows the same calls in an adapter file', () => {
     expect(
       forbiddenApiViolationsOf({
-        file: 'libs/jev-client/src/planted-adapter.ts',
+        file: 'libs/jev-client/src/adapters/planted-adapter.ts',
         text: 'await fetch(url);',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
     ).toEqual([]);
     expect(
       forbiddenApiViolationsOf({
-        file: 'apps/server/src/media-blob-adapter.ts',
+        file: 'apps/server/src/adapters/media-blob-adapter.ts',
         text: 'const db = env.MEDIA;',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -239,7 +240,7 @@ describe('forbidden API rule, by syntax tree', () => {
   it('allows the adapters of the benchmark and the recall evaluation', () => {
     expect(
       forbiddenApiViolationsOf({
-        file: 'tools/benchmark/src/run-jev-benchmark-adapter.ts',
+        file: 'tools/benchmark/src/adapters/run-jev-benchmark-adapter.ts',
         text: 'await fetch(url);',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -287,7 +288,7 @@ describe('system default rule', () => {
     ).toBe(1);
     expect(
       systemDefaultViolationsOf({
-        file: 'apps/server/src/pause-adapter.ts',
+        file: 'apps/server/src/adapters/pause-adapter.ts',
         text: 'const clock = systemClock;',
         systemNames: SYSTEM_NAMES,
         adapterDirectories: ADAPTER_DIRECTORIES,
@@ -497,7 +498,7 @@ describe('processor import rule', () => {
     expect(processorImportViolationsOf({ file: 'apps/server/src/brain-store.ts', text }).length).toBe(1);
     expect(
       processorImportViolationsOf({
-        file: 'apps/server/src/typesafe-jev-verifier-adapter.ts',
+        file: 'apps/server/src/adapters/typesafe-jev-verifier-adapter.ts',
         text,
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -522,13 +523,16 @@ describe('processor import rule', () => {
 
   it('lets an adapter be imported by its own unit test of the same basename', () => {
     const text = "import { pauseOf } from '../src/pause-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text })).toEqual([]);
+    expect(processorImportViolationsOf({ file: 'apps/server/test/adapters/pause-adapter.test.ts', text })).toEqual([]);
   });
 
   it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
     const text = "import { openrouterEdgeExtractor } from '../src/openrouter-edge-extractor-adapter';";
     expect(
-      processorImportViolationsOf({ file: 'libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts', text }),
+      processorImportViolationsOf({
+        file: 'libs/edge-extractor-openrouter/live/adapters/openrouter-edge-extractor-adapter.live.test.ts',
+        text,
+      }),
     ).toEqual([]);
   });
 
@@ -549,7 +553,7 @@ describe('processor import rule', () => {
 
   it('flags an adapter imported by its own unit test under a different adapter name', () => {
     const text = "import { randomOf } from '../src/random-adapter';";
-    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'apps/server/test/adapters/pause-adapter.test.ts', text }).length).toBe(1);
   });
 
   it('flags an adapter imported from a source file, even one named after it', () => {
@@ -776,7 +780,7 @@ describe('adapter files', () => {
     ).toEqual([]);
     expect(
       adapterFileViolationsOf({
-        file: 'libs/jev-client/src/planted-adapter.ts',
+        file: 'libs/jev-client/src/adapters/planted-adapter.ts',
         text: 'export function plantedOf() {}',
         adapterDirectories: ADAPTER_DIRECTORIES,
       }),
@@ -841,7 +845,7 @@ describe('environment binding rule', () => {
     const text = 'export function read(env: Cloudflare.Env) {}';
     expect(environmentViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
     expect(
-      environmentViolationsOf({ file: 'apps/server/src/media-blob-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES }),
+      environmentViolationsOf({ file: 'apps/server/src/adapters/media-blob-adapter.ts', text, adapterDirectories: ADAPTER_DIRECTORIES }),
     ).toEqual([]);
   });
 
@@ -918,7 +922,7 @@ describe('port shadow rule', () => {
   it('finds a port as a core exported type that has a system implementation', () => {
     const sources = [
       { file: 'libs/core/src/pause.ts', text: 'export type Pause = { wait: () => void };\nexport type Shape = { width: number };' },
-      { file: 'apps/server/src/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => undefined };' },
+      { file: 'apps/server/src/adapters/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => undefined };' },
     ];
     expect(portNamesOf({ sources })).toEqual(['Pause']);
   });
@@ -949,7 +953,11 @@ describe('adapter role', () => {
   it('exempts an adapter-named file in a library that declares the role', () => {
     const text = 'const at = Date.now();';
     expect(
-      forbiddenApiViolationsOf({ file: 'libs/store-sqlite/src/planted-adapter.ts', text, adapterDirectories: ['libs/store-sqlite'] }),
+      forbiddenApiViolationsOf({
+        file: 'libs/store-sqlite/src/adapters/planted-adapter.ts',
+        text,
+        adapterDirectories: ['libs/store-sqlite'],
+      }),
     ).toEqual([]);
   });
 
@@ -1043,7 +1051,10 @@ describe('the repository', () => {
 
   it('adds no allow-list entry over the merge base, unless its ADR is new in this change', () => {
     const baseCommit = baseCommitOf();
-    const baseEntries = JSON.parse(gitOf({ args: ['show', `${baseCommit}:${ALLOW_LIST_RELATIVE_PATH}`] })) as AllowEntry[];
+    const renamedPaths = renamedPathsOf({ baseCommit });
+    const baseEntries = (JSON.parse(gitOf({ args: ['show', `${baseCommit}:${ALLOW_LIST_RELATIVE_PATH}`] })) as AllowEntry[]).map((entry) =>
+      movedEntryOf({ entry, renamedPaths }),
+    );
     const baseAdrFiles = gitOf({ args: ['ls-tree', '--name-only', baseCommit, `${ADR_RELATIVE_DIRECTORY}/`] })
       .trim()
       .split('\n')
@@ -1105,6 +1116,23 @@ function adrNumberOf(fileName: string): string {
 
 function entryKeyOf({ entry }: { entry: AllowEntry }): string {
   return JSON.stringify([entry.file, entry.rule, entry.detail]);
+}
+
+function renamedPathsOf({ baseCommit }: { baseCommit: string }): Map<string, string> {
+  const renames = gitOf({ args: ['diff', '-M', '--name-status', baseCommit] })
+    .split('\n')
+    .filter((line) => line.startsWith('R'))
+    .map((line) => line.split('\t'));
+  return new Map(renames.map(([, from, to]) => [from, to]));
+}
+
+function movedEntryOf({ entry, renamedPaths }: { entry: AllowEntry; renamedPaths: Map<string, string> }): AllowEntry {
+  const file = renamedPaths.get(entry.file) ?? entry.file;
+  if (!entry.detail.startsWith('.')) return { ...entry, file };
+  const renamedTarget = renamedPaths.get(`${normalize(join(dirname(entry.file), entry.detail))}.ts`);
+  if (renamedTarget === undefined) return { ...entry, file };
+  const detail = relative(dirname(file), renamedTarget.slice(0, -'.ts'.length));
+  return { ...entry, file, detail: detail.startsWith('.') ? detail : `./${detail}` };
 }
 
 function unapprovedEntriesOf({
@@ -1190,6 +1218,70 @@ describe('vendor names in the core', () => {
   it('ignores other packages', () => {
     const text = 'export const client = new TypeSafeClient();';
     expect(vendorNameViolationsOf({ file: 'libs/client/src/planted.ts', text })).toEqual([]);
+  });
+});
+
+describe('adapter placement rule', () => {
+  it('flags an adapter-named file outside an adapters folder', () => {
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/planted-adapter.ts' }).length).toBe(1);
+    expect(adapterPlacementViolationsOf({ file: 'libs/jev-client/src/planted-adapters.ts' }).length).toBe(1);
+  });
+
+  it('allows an adapter-named file inside an adapters folder, and its unit test', () => {
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/adapters/planted-adapter.ts' })).toEqual([]);
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/test/adapters/planted-adapter.test.ts' })).toEqual([]);
+  });
+
+  it('ignores a file that is not adapter-named', () => {
+    expect(adapterPlacementViolationsOf({ file: 'apps/server/src/planted.ts' })).toEqual([]);
+  });
+});
+
+describe('vendor names in the server business code', () => {
+  it('flags a verifier vendor name in an identifier of apps/server', () => {
+    const violations = vendorNameViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const jevVerifier = 1;' });
+    expect(violations.length).toBe(1);
+  });
+
+  it('flags a vendor name in a user-facing string of apps/server', () => {
+    const violations = vendorNameViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "export const label = 'verified by Jev after storage';",
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('ignores a server test file, whose fixtures may name a provider', () => {
+    const violations = vendorNameViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "const model = 'whisper-large-v3';" });
+    expect(violations).toEqual([]);
+  });
+
+  it('ignores the container identifier outside libs/core', () => {
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const container = 1;' })).toEqual([]);
+  });
+
+  it('flags a vendor name in a server source file that is not an adapter', () => {
+    const violations = vendorNameViolationsOf({ file: 'apps/server/src/owner-tools.ts', text: "const provider = 'qwen';" });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows vendor names in a file of an adapters folder', () => {
+    const text = 'export const client = new TypeSafeClient(); const jevVerifier = 1;';
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
+  });
+
+  it('allows vendor names in an adapter file, its tests and the composition roots', () => {
+    const text = 'export const client = new TypeSafeClient(); const jevVerifier = 1;';
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/adapters/typesafe-jev-verifier-adapter.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/test/typesafe-jev-verifier-adapter.test.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/config.ts', text })).toEqual([]);
+  });
+
+  it('allows vendor names in the configuration and the environment declaration', () => {
+    const text = "JevSystemOneUrl = 'JEV_SYSTEM_ONE_URL', TYPESAFE_API_KEY?: string;";
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/configuration.ts', text })).toEqual([]);
+    expect(vendorNameViolationsOf({ file: 'apps/server/src/env.d.ts', text })).toEqual([]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -6,6 +7,8 @@ import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
+  DEFAULT_RELATIONSHIP_REVIEW,
+  constantOwnerRelationshipReviewOf,
   createSourceVectorCache,
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
@@ -45,19 +48,19 @@ export function intakeRoleContextOf({
   database,
   repositories,
   random,
-  jevVerifier,
+  sourceVerifier,
 }: {
   database: SqlDatabase;
   repositories: TestRepositories;
   random: Random;
-  jevVerifier: Verifier;
+  sourceVerifier: Verifier;
 }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
     ...repositories,
-    jevVerifier,
+    sourceVerifier,
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },
@@ -83,6 +86,7 @@ export function intakeRoleContextOf({
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: EDGE_EXTRACTION_PROMPT_VERSION },
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),
@@ -102,6 +106,8 @@ export function intakeRoleContextOf({
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     storeOwnerEdgeCeiling: async () => undefined,
+    ownerRelationshipReview: constantOwnerRelationshipReviewOf({ mode: DEFAULT_RELATIONSHIP_REVIEW }),
+    storeOwnerRelationshipReview: async () => undefined,
     ownerIgnoredChunkKinds: constantOwnerIgnoredChunkKindsOf({ ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
     chunkJudgments: memoryChunkJudgmentRepository(),
     storeOwnerIgnoredChunkKinds: async () => undefined,

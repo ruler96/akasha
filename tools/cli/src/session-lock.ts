@@ -13,7 +13,7 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { isMissingFile } from './file-errors';
-import { pauseFor, repeatEvery } from './node-adapters';
+import { pauseFor, repeatEvery } from './adapters/node-adapters';
 import { CommandFailure } from './command-failure';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };

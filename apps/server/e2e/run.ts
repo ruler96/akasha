@@ -20,7 +20,7 @@ import {
   Tool,
   type SearchOutcome,
 } from '@akasha/core';
-import { httpFetchOf, pauseFor } from './node-adapters';
+import { httpFetchOf, pauseFor } from './adapters/node-adapters';
 import { MEDIA_ROUTE, MEDIA_PREPARATION_PART_BYTES, RESOURCE_ROUTE } from '../src/constants';
 
 const httpFetch = httpFetchOf();
