@@ -52,3 +52,23 @@ export async function revokeGrantWithBoxes({
   await helpers.revokeGrant(grantId, ownerId);
   await selections.deleteSelection({ grantId });
 }
+
+export enum GrantStoreFailure {
+  Unavailable = 'unavailable',
+  Malformed = 'malformed',
+}
+
+export class GrantStoreError extends Error {
+  readonly failure: GrantStoreFailure;
+
+  constructor({ failure }: { failure: GrantStoreFailure }) {
+    super(failure);
+    this.failure = failure;
+  }
+}
+
+type GrantTokenIds = { refreshTokenId?: string; previousRefreshTokenId?: string };
+
+export type GrantStore = {
+  refreshTokenIdsOf: (input: { ownerId: string; grantId: string }) => Promise<GrantTokenIds | null>;
+};

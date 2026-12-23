@@ -9,7 +9,6 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { d1ChallengeStoreOf } from './adapters/d1-challenge-store';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 
 import { requestLocaleOf } from './request-locale';
@@ -27,7 +26,7 @@ import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
+import type { ServerStores } from './server-stores';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
@@ -53,6 +52,7 @@ const LOOPBACK_WARNING = 'This address is an app on this device. Any program on 
 type AuthorizationContext = {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   helpers: OAuthHelpers;
   authRequest: AuthRequest;
   clock: Clock;
@@ -151,7 +151,7 @@ ${hostConfirmation}
   });
 }
 
-async function respondWithOptions({ request, env, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithOptions({ request, env, stores, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: OPTIONS_BODY_SCHEMA });
   if (body === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const isConfirmed = await isRedirectConfirmed({
@@ -163,7 +163,7 @@ async function respondWithOptions({ request, env, helpers, authRequest, clock }:
   if (!isConfirmed) return refusal();
   const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
-    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    store: stores.challenges,
     challenge: options.challenge,
     details: {
       kind: ChallengeKind.Authentication,
@@ -177,7 +177,7 @@ async function respondWithOptions({ request, env, helpers, authRequest, clock }:
 }
 
 // NB ADR 0007: the sign-in challenge is single use and bound to this exact authorization request, the chosen role and the typed redirect host, so an assertion for one request, role or host cannot complete another.
-async function respondWithSignIn({ request, env, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
+async function respondWithSignIn({ request, env, stores, helpers, authRequest, clock }: AuthorizationContext): Promise<Response> {
   const body = await readJsonBody({ request, schema: SIGN_IN_BODY_SCHEMA });
   if (body === null) return refusal();
   const isConfirmed = await isRedirectConfirmed({
@@ -190,14 +190,14 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return refusal();
   const record = await consumeChallenge({
-    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    store: stores.challenges,
     challenge,
     kind: ChallengeKind.Authentication,
     binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
     clock,
   });
   if (record === null) return refusal();
-  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
+  const passkey = await stores.directory.findPasskey({ credentialId: body.response.id });
   if (passkey === null) return refusal();
   if (passkey.ownerSuspendedAt !== null) return refusal();
   const { userHandle } = body.response.response;
@@ -210,14 +210,14 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     passkey,
   });
   if (counter === null) return refusal();
-  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
+  const signedInAt = await stores.directory.recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
     at: instantOf({ clock }),
   });
   if (signedInAt === null) return refusal();
-  await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).refreshUserLocale({
+  await stores.directory.refreshUserLocale({
     ownerId: passkey.ownerId,
     userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
   });
@@ -258,6 +258,7 @@ async function respondToRequest(context: AuthorizationContext & { resource: stri
 export async function handleAuthorization({
   request,
   env,
+  stores,
   options,
   resource,
   clock,
@@ -265,6 +266,7 @@ export async function handleAuthorization({
 }: {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   options: OAuthProviderOptions<Cloudflare.Env>;
   resource: string;
   clock: Clock;
@@ -275,7 +277,7 @@ export async function handleAuthorization({
   const helpers = getOAuthApi(options, env);
   try {
     const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));
-    return await respondToRequest({ request, env, helpers, authRequest, resource, clock, random });
+    return await respondToRequest({ request, env, stores, helpers, authRequest, resource, clock, random });
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
     if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, HttpStatus.Redirect);

@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
+import { SelectionOutcome } from '../src/connection-selection';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { ConnectionCapability, SelectionOutcome } from '../src/adapters/connection-capability';
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ORIGIN_ADDRESS } from './client';
 import { primaryOwner } from './owners';
@@ -22,10 +23,9 @@ const RESTRICTED_BOX: BoxRecord = {
 
 describe('a connection approval expires a fixed time after the injected clock reads', () => {
   it('stores the expiry from the clock, not from the wall clock', async () => {
-    const capability = new ConnectionCapability({
+    const capability = serverStoresOf({ env }).connectionCapabilityOf({
       ownerId: primaryOwner().ownerId,
       grantId: GRANT_ID,
-      directory: env.DIRECTORY,
       origin: ORIGIN_ADDRESS,
       clock: { now: () => CLOCKED_AT_MILLISECONDS },
       random: testRandom,

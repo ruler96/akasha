@@ -46,7 +46,7 @@ export type PathQuery = {
 
 export type NeighborEdgesQuery = {
   entityId: number;
-  boxId: number;
+  boxId: number | null;
   asOf: string;
   relation?: RelationKind;
   limit: number;
@@ -57,7 +57,7 @@ export type NeighborEdgesQuery = {
 export type EdgesBetweenQuery = {
   entityId: number;
   otherEntityId: number;
-  boxId: number;
+  boxId: number | null;
   limit: number;
   boxScope: BoxScope;
   ignoredChunkKinds: ChunkKind[];

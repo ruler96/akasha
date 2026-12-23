@@ -1,11 +1,13 @@
 import { env } from 'cloudflare:test';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { AgentRole, systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from '../src/constants';
 import { HttpStatus } from '../src/enums';
 import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
 import { createAuthorizationOptions } from '../src/adapters/oauth-adapter';
-import { GrantStoreError, GrantStoreFailure, kvGrantStore, type GrantStore } from '../src/adapters/grant-store';
+import { kvGrantStore } from '../src/adapters/grant-store';
+import { GrantStoreError, GrantStoreFailure, type GrantStore } from '../src/grants';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';
 import { primaryOwner } from './owners';
@@ -163,7 +165,7 @@ describe('what the guard records', () => {
     const failing = serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      env,
+      stores: serverStoresOf({ env }),
       helpers,
       grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.reject(new Error(PROVIDER_FAILURE)),
@@ -173,7 +175,7 @@ describe('what the guard records', () => {
     const retried = await serveWithRefreshGuard({
       clock: systemClock,
       request: tokenRequest(),
-      env,
+      stores: serverStoresOf({ env }),
       helpers,
       grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
@@ -211,7 +213,7 @@ describe('what the guard records', () => {
         method: 'POST',
         body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: `${THROWN_OWNER}:${THROWN_GRANT}:${JUNK_SECRET}` }),
       }),
-      env,
+      stores: serverStoresOf({ env }),
       helpers: getOAuthApi(options, env),
       grants: kvGrantStore({ namespace: env.OAUTH_KV }),
       serve: () => Promise.resolve(new Response('ok')),
@@ -253,7 +255,7 @@ describe('a grant the guard cannot read', () => {
           method: 'POST',
           body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: issued.refresh_token }),
         }),
-        env,
+        stores: serverStoresOf({ env }),
         helpers,
         grants: failingGrants,
         serve: () => Promise.resolve(new Response('ok')),

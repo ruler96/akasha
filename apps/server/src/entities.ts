@@ -27,6 +27,8 @@ function preferredNameOf({ names, boxId }: { names: UnifiedEntityName[]; boxId: 
   return best;
 }
 
+export const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
+
 export async function resolveEntity({
   unifiedEntities,
   grant,

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
+  adapterImportDirectionViolationsOf,
   adapterPackageImportViolationsOf,
   infraRoleViolationsOf,
   adapterFileViolationsOf,
@@ -1296,6 +1297,28 @@ describe('adapter package import rule', () => {
         adapterDirectories,
       }),
     ).toEqual([]);
+  });
+});
+
+describe('adapter import direction rule', () => {
+  it('flags business code of an app that imports from an adapters folder', () => {
+    const violations = adapterImportDirectionViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { d1DirectoryStoreOf } from './adapters/d1-directory-store';",
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('./adapters/d1-directory-store')]);
+  });
+
+  it('allows the adapters folder in composition roots, entry files, adapters and tests', () => {
+    const text = "import { d1DirectoryStoreOf } from './adapters/d1-directory-store';";
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/index.ts', text })).toEqual([]);
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+  });
+
+  it('ignores business imports that do not reach an adapters folder', () => {
+    expect(adapterImportDirectionViolationsOf({ file: 'apps/server/src/planted.ts', text: "import { x } from './time';" })).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { OwnerDeletionStore, OwnerDirectoryCounts } from './owner-deletion-stores';
+import type { OwnerDeletionStore, OwnerDirectoryCounts } from '../owner-deletion';
 
 type OwnerDirectoryCountRow = {
   passkeys: number;
