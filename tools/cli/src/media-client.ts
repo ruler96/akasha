@@ -2,7 +2,7 @@ import { MILLISECONDS_PER_SECOND, assertAnswered, jsonOf, timedInit, type Fetche
 import { MEDIA_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
 import { z } from 'zod';
 import { HTTP_NOT_FOUND, HTTP_UNPROCESSABLE, JSON_CONTENT_TYPE, MEDIA_ROUTE_SEGMENT, UPLOADS_SEGMENT } from './constants';
-import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND } from './auth-constants';
+import { BEARER_SCHEME, MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECOND } from './auth-constants';
 import { readRange, type MediaFile } from './media-file';
 import type { Session } from './session';
 
@@ -30,7 +30,7 @@ export function mediaAddress({ session, sha256 }: { session: Session; sha256: st
 }
 
 export function authorization({ session }: { session: Session }): Record<string, string> {
-  return { authorization: `Bearer ${session.token}` };
+  return { authorization: `${BEARER_SCHEME} ${session.token}` };
 }
 
 async function uploadSingle({

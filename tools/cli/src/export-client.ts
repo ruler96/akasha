@@ -1,10 +1,13 @@
 import { callTool, type Fetcher, exportPageSchema, type ExportedPage, type ExportedRecord } from '@akasha/client';
-import { ExportRecordKind, Tool } from '@akasha/core';
+import { ExportRecordKind, Tool, OutputTextKey } from '@akasha/core';
 import { EXPORT_PAGE_LIMIT } from './constants';
 import { ProgressUnit, type ProgressState } from './progress';
 import type { Session } from './session';
+import { CommandFailure } from './command-failure';
 
 export type ExportedBrain = { records: ExportedRecord[]; counts: Record<ExportRecordKind, number> };
+const KIND_SEPARATOR = ', ';
+
 type KindCounts = Record<ExportRecordKind, number>;
 export type ExportTally = { announced: KindCounts; received: KindCounts };
 
@@ -65,7 +68,7 @@ async function collectFrom({
 
 export function brainOf({ pages }: { pages: ExportedPage[] }): ExportedBrain {
   const [first] = pages;
-  if (first === undefined || first.counts === null) throw new Error('Server sent no totals on the first page');
+  if (first === undefined || first.counts === null) throw new CommandFailure({ key: OutputTextKey.ExportTotalsMissing, values: {} });
   return { records: pages.flatMap((page) => page.records), counts: first.counts };
 }
 
@@ -86,7 +89,7 @@ function sumOf({ counts }: { counts: KindCounts }): number {
 export function tallyAfter({ tally, page }: { tally: ExportTally | null; page: ExportedPage }): ExportTally {
   const received = countsOfRecords({ records: page.records });
   if (tally === null) {
-    if (page.counts === null) throw new Error('Server sent no totals on the first page');
+    if (page.counts === null) throw new CommandFailure({ key: OutputTextKey.ExportTotalsMissing, values: {} });
     return { announced: page.counts, received };
   }
   return { announced: tally.announced, received: addCounts({ left: tally.received, right: received }) };
@@ -99,7 +102,7 @@ export function tallyOf({ pages }: { pages: ExportedPage[] }): ExportTally | nul
 export function assertWithinAnnounced({ tally }: { tally: ExportTally }): void {
   const excessKinds = Object.values(ExportRecordKind).filter((kind) => tally.received[kind] > tally.announced[kind]);
   if (excessKinds.length > 0) {
-    throw new Error(`Export received more records of a kind than the server announced: ${excessKinds.join(', ')}`);
+    throw new CommandFailure({ key: OutputTextKey.ExportExcessRecords, values: { kinds: excessKinds.join(KIND_SEPARATOR) } });
   }
 }
 
@@ -107,7 +110,15 @@ export function receivedOf({ tally }: { tally: ExportTally | null }): number {
   return tally === null ? 0 : sumOf({ counts: tally.received });
 }
 
-export function progressStateOf({ phase, tally, alreadyDone }: { phase: string; tally: ExportTally; alreadyDone: number }): ProgressState {
+export function progressStateOf({
+  phase,
+  tally,
+  alreadyDone,
+}: {
+  phase: OutputTextKey;
+  tally: ExportTally;
+  alreadyDone: number;
+}): ProgressState {
   return {
     phase,
     unit: ProgressUnit.Records,

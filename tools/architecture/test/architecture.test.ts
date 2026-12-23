@@ -623,41 +623,43 @@ describe('locale literals and calls', () => {
   });
 });
 
-describe('user-facing report text in the command line', () => {
-  it('flags a letter-bearing literal inside a report line function', () => {
-    expect(
-      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: "function moveReportLines() { return ['queued jobs']; }" }),
-    ).toEqual([{ file: 'tools/cli/src/move-command.ts', rule: 'user-text', detail: 'queued jobs' }]);
-    expect(
-      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'function importLineOf() { return `${n} items`; }' }).length,
-    ).toBe(1);
-  });
-
-  it('allows catalogue lookups, separators and punctuation inside a report line function', () => {
+describe('user-facing text in the command line', () => {
+  it('flags a prose literal in any command line module', () => {
     expect(
       userTextViolationsOf({
-        file: 'tools/cli/src/move-command.ts',
-        text: 'function moveReportLines() { return [outputTemplateOf({ key }).text]; }',
+        file: 'tools/cli/src/setup-command.ts',
+        text: "function install() { throw new Error('Plugin install failed'); }",
       }),
-    ).toEqual([]);
+    ).toEqual([{ file: 'tools/cli/src/setup-command.ts', rule: 'user-text', detail: 'Plugin install failed' }]);
     expect(
-      userTextViolationsOf({
-        file: 'tools/cli/src/move-command.ts',
-        text: "function moveReportLines() { return [a.join(', '), `${x}: ${y}`]; }",
-      }),
-    ).toEqual([]);
+      userTextViolationsOf({ file: 'tools/cli/src/progress.ts', text: 'const label = `${count} files are seen`;' }).length,
+    ).toBeGreaterThan(0);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/constants.ts', text: "export const USAGE = 'usage: akasha whoami';" }).length).toBe(
+      1,
+    );
   });
 
-  it('ignores literals outside report line functions, other packages and test files', () => {
+  it('allows machine tokens, identifiers and catalogue lookups', () => {
     expect(
-      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: "function usage() { return 'usage: akasha whoami'; }" }),
+      userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "const flag = '--dry-run'; const type = 'string';" }),
     ).toEqual([]);
     expect(
-      userTextViolationsOf({ file: 'apps/server/src/planted.ts', text: "function moveReportLines() { return ['queued jobs']; }" }),
+      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const t = outputTemplateOf({ key, locale, values }).text;' }),
     ).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const line = `${status}: ${sourceId}`;' })).toEqual([]);
+  });
+
+  it('ignores type literals, test files, test doubles, markdown export content and the launchd plist', () => {
+    expect(userTextViolationsOf({ file: 'tools/cli/src/setup-command.ts', text: "type Mode = 'Plugin install failed';" })).toEqual([]);
     expect(
-      userTextViolationsOf({ file: 'tools/cli/src/move-command.test.ts', text: "function moveReportLines() { return ['queued jobs']; }" }),
+      userTextViolationsOf({ file: 'tools/cli/src/setup-command.test.ts', text: "throw new Error('Plugin install failed');" }),
     ).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/fake-server.ts', text: "const reply = 'Source not found';" })).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/markdown.ts', text: "const line = 'Entity is not in the export';" })).toEqual([]);
+    expect(userTextViolationsOf({ file: 'tools/cli/src/watch-launchd.ts', text: 'const xml = \'<plist version="1.0">\';' })).toEqual([]);
+    expect(userTextViolationsOf({ file: 'apps/server/src/setup-command.ts', text: "throw new Error('Plugin install failed');" })).toEqual(
+      [],
+    );
   });
 });
 

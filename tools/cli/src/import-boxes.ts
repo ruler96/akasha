@@ -1,6 +1,6 @@
 import { callTool, type Fetcher } from '@akasha/client';
 import { readFile } from 'node:fs/promises';
-import { boxSlugSchema, Domain, Sensitivity, Tool } from '@akasha/core';
+import { boxSlugSchema, Domain, outputTemplateOf, OutputTextKey, Sensitivity, Tool } from '@akasha/core';
 import { z } from 'zod';
 import type { Session } from './session';
 
@@ -21,9 +21,13 @@ const listedBoxSchema = z.object({
 
 export type BoxDefinition = z.infer<typeof boxDefinitionSchema>;
 
-export type BoxesOutcome = { created: string[]; differing: string[] };
+type FieldDifference = { key: OutputTextKey; existing: string; expected: string };
+export type BoxDifference = { slug: string; differences: FieldDifference[] };
+export type BoxesOutcome = { created: string[]; differing: BoxDifference[] };
 
 export const NO_BOXES_OUTCOME: BoxesOutcome = { created: [], differing: [] };
+
+const DIFFERENCE_SEPARATOR = ', ';
 
 type ListedBox = z.infer<typeof listedBoxSchema>;
 
@@ -31,16 +35,27 @@ export async function readBoxDefinitions({ path }: { path: string }): Promise<Bo
   return z.array(boxDefinitionSchema).parse(JSON.parse(await readFile(path, 'utf8')));
 }
 
-function differenceOf({ definition, existing }: { definition: BoxDefinition; existing: ListedBox }): string | null {
-  const differences = [
-    ...(existing.domain === definition.domain ? [] : [`domain ${existing.domain} instead of ${definition.domain}`]),
+function differenceOf({ definition, existing }: { definition: BoxDefinition; existing: ListedBox }): BoxDifference | null {
+  const differences: FieldDifference[] = [
+    ...(existing.domain === definition.domain
+      ? []
+      : [{ key: OutputTextKey.BoxDifferenceDomain, existing: existing.domain, expected: definition.domain }]),
     ...(existing.sensitivity === definition.sensitivity
       ? []
-      : [`sensitivity ${existing.sensitivity} instead of ${definition.sensitivity}`]),
-    ...(existing.restricted === definition.restricted ? [] : [`restricted ${existing.restricted} instead of ${definition.restricted}`]),
+      : [{ key: OutputTextKey.BoxDifferenceSensitivity, existing: existing.sensitivity, expected: definition.sensitivity }]),
+    ...(existing.restricted === definition.restricted
+      ? []
+      : [{ key: OutputTextKey.BoxDifferenceRestricted, existing: String(existing.restricted), expected: String(definition.restricted) }]),
   ];
   if (differences.length === 0) return null;
-  return `${definition.slug}: ${differences.join(', ')}`;
+  return { slug: definition.slug, differences };
+}
+
+export function boxDifferenceTextOf({ difference, locale }: { difference: BoxDifference; locale: string }): string {
+  const changes = difference.differences.map(
+    ({ key, existing, expected }) => outputTemplateOf({ key, locale, values: { existing, expected } }).text,
+  );
+  return `${difference.slug}: ${changes.join(DIFFERENCE_SEPARATOR)}`;
 }
 
 export async function ensureBoxes({
