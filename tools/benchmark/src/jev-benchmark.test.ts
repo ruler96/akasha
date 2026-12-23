@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Domain, VerificationLanguage } from '@akasha/core';
+import { Domain, systemClock, VerificationLanguage } from '@akasha/core';
 import {
   buildJevBody,
   decideByJev,
@@ -29,7 +29,7 @@ function jevPortWith({ fetcher }: { fetcher: typeof fetch }): JevPort {
       runJev({
         body: buildJevBody({ text, language }),
         key,
-        transport: typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+        transport: typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
         recordPaidCall: async () => undefined,
       }),
     estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
