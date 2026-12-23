@@ -24,7 +24,12 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
     .map(Number);
 }
 
-export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type RelationshipToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'scope' | 'userLocale'
+>;
+
+export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
   const { database, scope, graphReadModel, boxRepository } = context;
 
   async function entityInBox({
