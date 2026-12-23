@@ -9,19 +9,38 @@ Every PR in the plan lists the tests it adds. The store tests follow `libs/core/
 Visibility matrix on name rows. Connections with box sets {A}, {B}, {A, B}, {A} with restricted B, and the owner. For each, check:
 
 - candidate lookup by alias returns the person only when a visible name row exists;
-- the name shown is the visible row's name, including when the two boxes name the person differently;
+- the display name is the visible row's name, including when the two boxes name the person differently;
+- the display name is the most-mentioned visible box, and ties go to the oldest name row; a hidden box with more mentions does not change it;
 - kind comes from the visible row, so a person and an organization with one name in two boxes stay distinct;
 - counts (facts, edges, aliases) equal the count of visible rows only.
 
 Migration on a seeded two-box database:
 
-- two entities with one name in boxes A and B, both confirmed in `identity_links`, become one person, with a redirect for the removed id;
-- the same two entities without the link become a candidate, and stay two rows;
-- two different people with one name in one box stay two rows and are not candidates;
-- an alias that names another entity in the other box is listed, not merged;
+- two entities confirmed in `identity_links` become one person, `merge_origin = identity_confirmed`, `review_state = not_applicable`;
+- two person entities with the same two-token name in boxes A and B become one person, `merge_origin = exact_full_name`, `review_state = merged_automatically_not_reviewed`;
+- a one-token name ("João") in two boxes is not merged and is on the review list as `single_token_name`;
+- two companies with one name in two boxes are on the review list as `organization`, not merged;
+- an alias that names another entity in the other box is on the review list as `alias_only`;
+- two entities with one name in one box stay two rows and are not merged;
+- a same-name group where one box holds two entities is on the review list as `ambiguous`;
+- accents and case do not stop an exact match (`João Silva` and `joao silva`);
 - every fact, edge, commitment and evidence row keeps its box id after the migration;
-- running the migration a second time changes nothing (rows, redirects and candidates all equal);
+- running the migration a second time changes nothing (rows, redirects, candidates and the merge archive all equal);
 - a failure partway rolls back everything.
+
+Unmerge:
+
+- unmerging an automatic exact name merge restores the legacy entity with its legacy id, its name row, its aliases, and every fact, commitment, evidence and edge of its box, equal to the snapshot taken before the migration;
+- archived self-loop edges come back;
+- unmerge is refused after a later merge touches the same person, and the rows are unchanged;
+- unmerging twice changes nothing the second time;
+- a new entity after the migration never takes a legacy id (`AUTOINCREMENT` seeded above the largest legacy id).
+
+Review and display:
+
+- approve one candidate, approve by person, and approve all of one kind change only the chosen candidates;
+- a non-owner cannot list or approve candidates, and `brief` shows no merged-automatically count to a non-owner;
+- the owner's `brief` and `status` count equals the number of automatic merges not yet reviewed.
 
 Edges and aliases:
 
@@ -57,10 +76,11 @@ Two connections with different boxes against one owner's database. Each test run
 - `neighbors` and `path` for Ana return edges from each connection's own boxes only, with names from those boxes.
 - `identity_of` for connection 1 returns box A and does not return box B.
 - A restricted box B is hidden from connection 1 even when the owner has a name row there.
-- `merge_entities` by a non-owner is refused, the same response as an unknown tool; by the owner, it merges across boxes, and connection 1 then sees the merged person with its A rows only.
+- `merge_entities` and `unmerge` by a non-owner are refused, the same response as an unknown tool; by the owner, `merge_entities` merges across boxes, and connection 1 then sees the merged person with its A rows only.
 - `move_sources` from A to restricted B makes the moved name invisible to connection 1 at once.
 - `remember` from connection 1 naming "Ana" does not report B, and creates or attaches as the rule says.
 - Old entity ids from before the migration: connection 1 resolves the ids it could see, and gets not found for the others.
+- After the migration, the owner's `brief` shows the count of automatic merges waiting for review, and connection 1's `brief` shows no count.
 
 ## Contract checks
 

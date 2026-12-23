@@ -25,15 +25,16 @@ The current model, as read in `libs/core/src/boxes-schema.ts`, `libs/store-sqlit
 ## Decision
 
 - **One entity per owner.** `entities` holds one row per person or organization, with `id` and no box, domain or sensitivity. Everything box-specific moves to a child table.
-- **Names per box.** `entity_names(entity_id, box_id, name, normalized_name, kind, domain, sensitivity, origin_source_id)` holds the name and kind the person has in each box. A row exists for each box that references the entity. Invariant: every fact, edge, commitment, evidence row and alias that references an entity from box B has an `entity_names` row for (entity, B). A reader sees an entity only through a name row in a box the reader can see.
+- **Names per box.** `entity_names(entity_id, box_id, name, normalized_name, kind, domain, sensitivity, origin_source_id, created_at)` holds the name and kind the person has in each box. A row exists for each box that references the entity. Invariant: every fact, edge, commitment, evidence row and alias that references an entity from box B has an `entity_names` row for (entity, B). A reader sees an entity only through a name row in a box the reader can see.
 - **Aliases keep their box.** `entity_aliases` primary key becomes (normalized_alias, entity_id, box_id), so one alias text can exist in two boxes for the same person.
 - **Edges keep their box in the key.** `edges` unique key becomes (from, to, relation, valid_from, box_id), so the same relation in two boxes is kept in both.
 - **Facts, edges, commitments and evidence stay tagged with their box.** Their `box_id` does not change. A move (`move_sources`) changes `box_id` of the source's rows and moves its name rows to the target box.
-- **Display name.** A reader sees the name from the visible name row with the lowest box id. The name of a hidden box is never read. `kind` is per name row, so two boxes can disagree about a kind without the rows being merged.
+- **Display name.** A reader sees the name from the visible name row in the box with the most mentions (evidence rows of that entity in that box). Ties go to the oldest name row. Only visible boxes are counted, so a hidden box never changes the name shown. `kind` is per name row, so two boxes can disagree about a kind without the rows being merged.
 - **Identity links are removed.** Confirmed pairs in `identity_links` become merges in the migration. `link_identity` becomes an owner-only merge. `identity_of` returns the boxes where the person is visible to the reader and no others.
-- **Redirects keep old ids working.** `entity_redirects(legacy_entity_id, legacy_box_id, entity_id)` maps every id a client may have seen before to the unified id. A redirect resolves only when the reader sees the legacy box. Otherwise it returns not found.
-- **Writes attach only through visible names.** A write in box B attaches to a unified person only when a name row the writer can see matches the name, and then adds the name row for B. When the only match is in a box the writer cannot see, the write creates a new person and does not report the hidden match. The owner later merges the two from the owner's list (see the spec).
-- **Migration never merges on a guess.** Automatic merges are limited to pairs the owner already confirmed in `identity_links`. Exact name and kind matches across boxes are written to an owner-only review list and merged only after the owner approves them. Migration is idempotent: it records every decision in `entity_redirects` and skips anything already recorded.
+- **Automatic merges are marked and reversible.** Every redirect records `merge_origin` (`identity_confirmed`, `exact_full_name`, `owner_approved`) and `review_state` (`merged_automatically_not_reviewed`, `reviewed_by_owner`, `not_applicable`), never null. An owner `unmerge` restores the per-box rows, facts, edges and aliases of a migration merge without loss.
+- **Redirects keep old ids working.** `entity_redirects(legacy_entity_id, legacy_box_id, entity_id, merge_origin, review_state, migration_run)` maps every id a client may have seen before to the unified id. A redirect resolves only when the reader sees the legacy box. Otherwise it returns not found.
+- **Writes attach only through visible names.** A write in box B attaches to a unified person only when a name row the writer can see matches the name, and then adds the name row for B. When the only match is in a box the writer cannot see, the write creates a new person and does not report the hidden match. The owner later merges the two from the owner's review list.
+- **Migration merges only what is exact.** Automatic merges are limited to the owner's confirmed identity links, and to people with an exact full canonical name: at least two tokens, kind person, equal after case and accent normalization, in at least two boxes, with no box holding two entities of that name. Everything else (one-token names, alias-only matches, companies, ambiguous clusters) goes to an owner review list and merges only after approval. Migration is idempotent: it records every decision in `entity_redirects` and skips anything already recorded.
 
 ## Alternatives considered
 
@@ -47,10 +48,11 @@ The current model, as read in `libs/core/src/boxes-schema.ts`, `libs/store-sqlit
 ## Consequences
 
 - Reads change shape: candidates carry a visible name instead of the entity's own `domain`, `sensitivity` and `box_id`. Clients keep their tool names and argument shapes.
-- Entity ids change for people who were split. Redirects keep old ids resolving for readers who could see them before.
+- Entity ids change for people who were split. Redirects keep old ids resolving for readers who could see them before, and new ids never reuse a legacy id.
 - The migration is a table rebuild on the pattern of ADR 0008 (backup, drop, rebuild, restore), inside one transaction.
+- Automatic merges are visible to the owner as a count in `brief` and `status`, and each can be unmerged until a later merge touches the same person.
 - A write can create a second row for a person the writer cannot match. The owner sees these in the review list and merges them.
-- Owner-only lists (migration review, suggested merges) never reach a connection that is not the owner.
+- Owner-only lists and counts (the review list, the merged-automatically count) never reach a connection that is not the owner.
 
 ## Evidence
 

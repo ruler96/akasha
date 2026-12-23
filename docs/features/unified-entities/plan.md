@@ -6,14 +6,18 @@ This PR is docs only. No code moves until the owner approves the plan. Merge, mo
 
 ## Split into small PRs
 
+This PR is docs only. No code moves until the owner approves the plan. Merge, move and forget code (`merge_entities`, `move_sources`, `forget`) is not touched before PR 5, because other tracks are working in those areas.
+
+**Dependency.** PR 2 changes the `edges` key and the edge reads, so it comes after track-x's relationships auto-accept PR (branch `feat/relationship-auto-accept`), which also touches edges. PR 2 is rebased onto that PR's merge, not in parallel with it.
+
 Each PR keeps the app working on its own. The schema change lands with its migration, and every read keeps its current filter until its PR switches it.
 
 1. **Docs (this PR).** ADR 0041, feature docs, index rows, and a status line on ADR 0008.
-2. **Schema and migration.** New tables `entity_names`, `entity_redirects`, `entity_merge_candidates`; `entity_aliases` key; `edges` key. The migration (spec, Migration steps 1 to 8) runs in the storage migration list. Store tests on a seeded two-box database, run twice. Nothing reads the new tables yet, so behaviour is unchanged.
-3. **Reads.** Candidate lookup, visible entities, edge and commitment names, `path`, `identity_of`, redirect resolution switch to name rows. Each read keeps the box predicate. Store tests and an end-to-end test with two connections.
+2. **Schema and migration.** New tables `entity_names`, `entity_redirects`, `entity_merge_candidates`, `merged_edge_archive`; `entity_aliases` key; `edges` key; `AUTOINCREMENT` on `entities`. The migration (spec, Migration steps 1 to 8) runs in the storage migration list, including identity merges, exact full name merges and the review list. Store tests on a seeded two-box database, run twice, and an unmerge round trip. Nothing reads the new tables yet, so behaviour is unchanged.
+3. **Reads.** Candidate lookup, visible entities, display name, edge and commitment names, `path`, `identity_of`, redirect resolution switch to name rows. Each read keeps the box predicate. Store tests and an end-to-end test with two connections.
 4. **Writes.** Attach-through-visible-names rule for `remember` and the entity scope check. Store and server tests for a write whose only match is in a hidden box.
 5. **Merge, move and forget.** `merge_entities` across boxes (owner only), `move_sources` moving name rows, `forget` removing name rows and orphan persons. Replaces `identity_links` in `link_identity`. Store and server tests for each.
-6. **Owner review and cleanup.** Owner tool to list and approve `entity_merge_candidates`, removal of `identity_links` and its reads, and the two-connection end-to-end suite (test plan, E2E section).
+6. **Owner review, unmerge and counts.** Owner tools to list and approve `entity_merge_candidates` (one by one, by person, by kind), the merged-automatically list, `unmerge`, the count in `brief` and `status` (owner only), removal of `identity_links` reads, and the two-connection end-to-end suite (test plan, end-to-end section).
 
 ## Files by area
 
@@ -39,10 +43,9 @@ File names are from the current tree and are checked again in each PR.
 
 ## Rollback
 
-PR 2 runs in one transaction. If any step fails the database is unchanged. Redirects make the change reversible by hand: every removed id maps to its survivor, so the old rows can be rebuilt from the backup tables until the backups are dropped in PR 6.
+PR 2 runs in one transaction. If any step fails the database is unchanged. After PR 2 each automatic merge is reversible with `unmerge` (PR 6), and every removed id maps to its survivor, so a merge can be undone even before PR 6 by rebuilding from the backup tables until they are dropped in PR 6.
 
 ## Open questions for the owner
 
-- The display name of a person with rows in several visible boxes: lowest box id (proposed), or the name of the box with the most rows.
-- Alias-only matches: list only (proposed), or merge when the alias is unique in both boxes.
-- Whether the owner approves merge candidates one by one or in batches from the list.
+Resolved on 2026-12-23: display name is the most-mentioned visible box, ties to the oldest; alias-only matches stay on the review list; candidates can be approved in batches (by person, or all of one kind) as well as one by one; automatic exact full name merges are marked and reversible; the merged-automatically count shows in `brief` and `status` for the owner.
+
