@@ -1,5 +1,5 @@
 import { boxSlugSchema, auditStatement, AuditedTable, BOX_EXISTS_MESSAGE, Domain, Sensitivity, Tool } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { BOX_DESCRIPTION_MAX_LENGTH, BOX_NAME_MAX_LENGTH } from './constants';
@@ -17,7 +17,7 @@ const BOX_ARCHIVED_DETAIL = 'box archived';
 
 const boxNameSchema = z.string().min(1).max(BOX_NAME_MAX_LENGTH);
 
-export function registerOwnerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerBoxTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, boxRepository } = context;
   const { role } = scope;
 

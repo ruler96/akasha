@@ -1,3 +1,6 @@
+import type { Random } from '@akasha/core';
+import type { Keychain } from './keychain';
+import type { SessionEnvironment } from './session';
 import { writeFile } from 'node:fs/promises';
 import { FloorPolicy } from './import-floor';
 import { prepareImport, planImport, statePathOf, ImportSourceKind, type VerifyCostEstimator } from './import-command';
@@ -14,12 +17,20 @@ export async function importWatchedFilesOf({
   planPath,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   box: string;
   files: IdentifiedFile[];
   planPath: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
   await writeFile(planPath, `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`);
@@ -35,5 +46,9 @@ export async function importWatchedFilesOf({
     prepareLocally: false,
     progress: SILENT_PROGRESS,
     clock,
+    environment,
+    platform,
+    keychain,
+    random,
   });
 }

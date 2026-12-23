@@ -15,16 +15,16 @@ import {
   insertEdgeStatement,
   intakeStatements,
   MediaType,
-  mergeEntitiesStatements,
   proposedFactsStatements,
   RelationKind,
-  reviewFactStatement,
   segmentsOf,
   Sensitivity,
   Tool,
   AuditedTable,
   factIndexText,
-} from '../src';
+} from '@akasha/core';
+import { mergeEntitiesStatements, reviewFactStatement } from '../src/graph-statements';
+
 import {
   HEALTH_SOURCE,
   LEGAL_SOURCE,
@@ -36,8 +36,8 @@ import {
   seedSources,
   sourceStatements,
   WORK_SOURCE,
-} from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
 
@@ -330,9 +330,11 @@ describe('queue and forgetting', () => {
     await seedSources({ database, sources: [HEALTH_SOURCE] });
     const entityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
     await seedFact({ database, entityId, predicate: 'owner_of', object: 'Acme', validFrom: '2025-01-01', source: WORK_SOURCE });
+    await seedCommitment({ database, ownerId: entityId, description: 'Send the proposal', dueDate: '2025-02-01', source: WORK_SOURCE });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await count({ table: 'sources', where: `id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'facts' })).toBe(0);
+    expect(await count({ table: 'commitments', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'evidence', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'search_index', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'enrichment_queue', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
