@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   AgentRole,
-  createBoxStatement,
+  DATABASE_FALSE,
   Domain,
   intakeStatements,
   MediaType,
@@ -58,17 +58,18 @@ async function seedWideBrain(): Promise<void> {
   await withBrain({
     owner: primaryOwner(),
     work: async (database) => {
-      const boxStatements = Array.from({ length: BATCH_BOX_COUNT }, (_, index) =>
-        createBoxStatement({
-          slug: `${BATCH_SLUG_PREFIX}${String(index).padStart(2, '0')}`,
-          name: `Batch ${index}`,
-          description: null,
-          domain: Domain.Work,
-          sensitivity: Sensitivity.Personal,
-          restricted: false,
-          at: new Date(BASE_INSTANT).toISOString(),
-        }),
-      );
+      const boxStatements: SqlStatement[] = Array.from({ length: BATCH_BOX_COUNT }, (_, index) => ({
+        sql: 'INSERT INTO boxes (slug, name, description, domain, sensitivity, restricted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        params: [
+          `${BATCH_SLUG_PREFIX}${String(index).padStart(2, '0')}`,
+          `Batch ${index}`,
+          null,
+          Domain.Work,
+          Sensitivity.Personal,
+          DATABASE_FALSE,
+          new Date(BASE_INSTANT).toISOString(),
+        ],
+      }));
       await database.transaction(boxStatements);
       const boxes = await database.all<{ id: number; slug: string }>({
         sql: 'SELECT id, slug FROM boxes WHERE slug LIKE ? ORDER BY id',

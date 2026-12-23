@@ -707,13 +707,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
@@ -781,13 +774,6 @@
     "rule": "forbidden-api",
     "detail": "process.env",
     "area": "recall-eval",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "tools",
     "adr": "0030"
   },
   {
