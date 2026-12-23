@@ -210,6 +210,7 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           connection: { state: connectionBoxStateOf({ selection }), selection },
           boxes,
           pendingEnrichment,
+          userLocale: context.userLocale,
           ...(scope.role === AgentRole.Owner ? { vectorBackfill } : {}),
         },
       });
