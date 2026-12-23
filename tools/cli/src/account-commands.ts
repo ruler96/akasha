@@ -3,6 +3,7 @@ import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import { createKeychain } from './keychain';
+import type { startCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
@@ -37,9 +38,18 @@ export function openProcessSession({ clock }: { clock: () => number }): Promise<
   });
 }
 
-export function loginCommand({ argv, clock }: { argv: string[]; clock: () => number }): Promise<void> {
+export function loginCommand({
+  argv,
+  clock,
+  startCallback,
+}: {
+  argv: string[];
+  clock: () => number;
+  startCallback: typeof startCallbackServer;
+}): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   return runLogin({
+    startCallback,
     url,
     lock: createProcessLock({ clock }),
     keychain,
@@ -61,7 +71,15 @@ export async function whoamiCommand({ argv, clock }: { argv: string[]; clock: ()
   (await createProcessSessionLog({ clock }).tail({ lines: SESSION_LOG_TAIL_LINES })).forEach(announce);
 }
 
-export function setupCommand({ argv, clock }: { argv: string[]; clock: () => number }): Promise<void> {
+export function setupCommand({
+  argv,
+  clock,
+  startCallback,
+}: {
+  argv: string[];
+  clock: () => number;
+  startCallback: typeof startCallbackServer;
+}): Promise<void> {
   return runSetup({
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
@@ -73,5 +91,6 @@ export function setupCommand({ argv, clock }: { argv: string[]; clock: () => num
     isInteractive: process.stdin.isTTY,
     openBrowser: openProcessBrowser,
     announce,
+    startCallback,
   });
 }

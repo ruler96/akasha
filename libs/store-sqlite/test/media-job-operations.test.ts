@@ -144,7 +144,7 @@ describe('media job operations', () => {
     expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, nextAttemptAt: LATER });
   });
 
-  it('retryFailedOperation requeues failed jobs and their failed preparations', async () => {
+  it('retryFailedOperation requeues failed jobs', async () => {
     const database = await seeded();
     await linkedJob({ database });
     await database.run({
@@ -154,5 +154,53 @@ describe('media job operations', () => {
     await commitOf({ database, operation: sqlMediaJobRepository({ database }).retryFailedOperation({ at: LATER }) });
     expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: null, nextAttemptAt: LATER });
     expect(await sqlMediaJobRepository({ database }).retryableFailedMediaJobCount()).toBe(0);
+  });
+
+  it('failPendingOperation fails the pending jobs of one media with the reason', async () => {
+    const database = await seeded();
+    await linkedJob({ database });
+    await commitOf({
+      database,
+      operation: sqlMediaJobRepository({ database }).failPendingOperation({
+        sha256: MEDIA.sha256,
+        attempts: 4,
+        reason: 'gave up',
+        at: LATER,
+      }),
+    });
+    expect(await jobOf({ database })).toMatchObject({ status: MediaJobStatus.Failed, attempts: 4, lastError: 'gave up' });
+  });
+
+  it('reschedulePendingOperation moves the next attempt of the pending jobs of one media', async () => {
+    const database = await seeded();
+    await linkedJob({ database });
+    await commitOf({
+      database,
+      operation: sqlMediaJobRepository({ database }).reschedulePendingOperation({
+        sha256: MEDIA.sha256,
+        nextAttemptAt: LATER,
+        reason: 'waiting for a slot',
+        at: NOW,
+      }),
+    });
+    expect(await jobOf({ database })).toMatchObject({
+      status: MediaJobStatus.Pending,
+      lastError: 'waiting for a slot',
+      nextAttemptAt: LATER,
+    });
+  });
+
+  it('renderedOperation marks the job rendered with its note, and mediaJobStatusOf reads the status', async () => {
+    const database = await seeded();
+    await linkedJob({ database });
+    const repository = sqlMediaJobRepository({ database });
+    expect(await repository.mediaJobStatusOf({ sourceId: WORK_SOURCE.id, sha256: MEDIA.sha256 })).toBe(MediaJobStatus.Pending);
+    await commitOf({
+      database,
+      operation: repository.renderedOperation({ sourceId: WORK_SOURCE.id, sha256: MEDIA.sha256, at: LATER, note: 'two pages skipped' }),
+    });
+    expect(await repository.mediaJobStatusOf({ sourceId: WORK_SOURCE.id, sha256: MEDIA.sha256 })).toBe(MediaJobStatus.Rendered);
+    expect(await jobOf({ database })).toMatchObject({ lastError: 'two pages skipped' });
+    expect(await repository.mediaJobStatusOf({ sourceId: WORK_SOURCE.id, sha256: 'missing' })).toBeNull();
   });
 });

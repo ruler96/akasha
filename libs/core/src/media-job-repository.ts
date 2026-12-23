@@ -118,4 +118,18 @@ export type MediaJobRepository = {
     at: string;
   }): WriteOperation;
   retryFailedOperation({ at }: { at: string }): WriteOperation;
+  failPendingOperation({ sha256, attempts, reason, at }: { sha256: string; attempts: number; reason: string; at: string }): WriteOperation;
+  reschedulePendingOperation({
+    sha256,
+    nextAttemptAt,
+    reason,
+    at,
+  }: {
+    sha256: string;
+    nextAttemptAt: string;
+    reason: string | null;
+    at: string;
+  }): WriteOperation;
+  renderedOperation({ sourceId, sha256, at, note }: { sourceId: string; sha256: string; at: string; note: string | null }): WriteOperation;
+  mediaJobStatusOf({ sourceId, sha256 }: { sourceId: string; sha256: string }): Promise<MediaJobStatus | null>;
 };
