@@ -1,18 +1,9 @@
-import {
-  boxVisibility,
-  DATABASE_FALSE,
-  EnrichmentStatus,
-  FactStatus,
-  HIDDEN_OWNER_NAME,
-  scopeClause,
-  scopeCondition,
-  type GrantScope,
-  type SqlStatement,
-} from '@akasha/core';
+import { DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, type BoxScope, type SqlStatement } from '@akasha/core';
+import { boxVisibilitySql, rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
 
-export function roleRecentFactsStatement({ scope, limit }: { scope: GrantScope; limit: number }): SqlStatement {
-  const filter = scopeClause({ scope, prefix: 'f.' });
-  const subjectScope = scopeCondition({ scope, prefix: 'e.' });
+export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  const subjectScope = boxScopeConditionSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT f.id AS id, CASE WHEN ${subjectScope.sql} THEN e.canonical_name ELSE ? END AS subject, f.predicate AS predicate,
         f.object_text AS object, f.valid_from AS validFrom, f.domain AS domain, f.sensitivity AS sensitivity
@@ -23,8 +14,8 @@ export function roleRecentFactsStatement({ scope, limit }: { scope: GrantScope; 
   };
 }
 
-export function rolePendingCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const filter = scopeClause({ scope, prefix: 'q.' });
+export function rolePendingCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
   return {
     sql: `SELECT COUNT(*) AS count FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
       WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}`,
@@ -32,9 +23,9 @@ export function rolePendingCountStatement({ scope }: { scope: GrantScope }): Sql
   };
 }
 
-export function roleProposedCountStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const factFilter = scopeClause({ scope, prefix: 'f.' });
-  const edgeFilter = scopeClause({ scope, prefix: 'g.' });
+export function roleProposedCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const factFilter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  const edgeFilter = rowScopeClauseSql({ boxScope, prefix: 'g.' });
   return {
     sql: `SELECT (SELECT COUNT(*) FROM facts f WHERE f.status = ?${factFilter.sql}) AS facts,
         (SELECT COUNT(*) FROM edges g WHERE g.status = ?${edgeFilter.sql}) AS relationships`,
@@ -42,8 +33,8 @@ export function roleProposedCountStatement({ scope }: { scope: GrantScope }): Sq
   };
 }
 
-export function boxCountsStatement({ scope }: { scope: GrantScope }): SqlStatement {
-  const visibility = boxVisibility({ scope, alias: 'b.' });
+export function boxCountsStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const visibility = boxVisibilitySql({ boxScope, alias: 'b.' });
   return {
     sql: `SELECT b.slug AS slug, b.domain AS domain, b.sensitivity AS sensitivity,
         (SELECT COUNT(*) FROM sources s WHERE s.box_id = b.id) AS sources,

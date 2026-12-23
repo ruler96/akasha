@@ -49,7 +49,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ text, sourceType, title, occurredAt, url, model, box: boxSlug, domain, sensitivity: proposedSensitivity, classification }) => {
-      const { box, message } = await chooseBox({ context, slug: boxSlug });
+      const { box, message } = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: boxSlug });
       if (box === null) return errorResult({ message });
       if (box.domain !== domain) return errorResult({ message: `Box ${box.slug} is for domain ${box.domain}` });
       const outcome = await ingestSource({
@@ -84,7 +84,14 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
     },
     async ({ limit }) => {
       const records = await roleReadModel.pending({ scope, limit });
-      await recordRead({ context, tool: Tool.PendingEnrichment, count: records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.PendingEnrichment,
+        count: records.length,
+      });
       return resultWithSource({ tool: Tool.PendingEnrichment, content: records });
     },
   );

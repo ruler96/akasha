@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, RelationKind, Sensitivity } from '../../src/contract';
-import type { GrantScope } from '../../src/boxes';
+import { boxScopeOf, type GrantScope } from '../../src/boxes';
 import { HIDDEN_OWNER_NAME } from '../../src/constants';
 import { FactStatus } from '../../src/graph-enums';
 import type { HarnessReadModel } from '../../src/harness-read-model';
@@ -100,7 +100,7 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
     const { readModel, seed } = await createFixture();
     await seedBrain({ seed });
 
-    const boxes = await readModel.boxCounts({ scope: OWNER_GRANT });
+    const boxes = await readModel.boxCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
 
     expect(seededSlugsOf({ boxes })).toEqual(SEEDED_SLUGS);
   });
@@ -109,7 +109,7 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
     const { readModel, seed } = await createFixture();
     await seedBrain({ seed });
 
-    const boxes = await readModel.boxCounts({ scope: CHIEF_OF_STAFF_GRANT });
+    const boxes = await readModel.boxCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }) });
 
     expect(seededSlugsOf({ boxes })).toEqual(['work-open']);
   });
@@ -118,7 +118,7 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
     const { readModel, seed } = await createFixture();
     await seedBrain({ seed });
 
-    const boxes = await readModel.boxCounts({ scope: VAULT_GRANT });
+    const boxes = await readModel.boxCounts({ boxScope: boxScopeOf({ scope: VAULT_GRANT }) });
 
     expect(seededSlugsOf({ boxes })).toEqual(['work-vault']);
   });
@@ -147,7 +147,7 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    const boxes = await readModel.boxCounts({ scope: OWNER_GRANT });
+    const boxes = await readModel.boxCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) });
 
     expect(boxes.find((box) => box.slug === 'work-open')).toMatchObject({ sources: 1, facts: 1, entities: 1 });
   });
@@ -176,8 +176,8 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    expect(await readModel.recentFacts({ scope: CHIEF_OF_STAFF_GRANT, limit: 5 })).toEqual([]);
-    expect(await readModel.recentFacts({ scope: VAULT_GRANT, limit: 5 })).toMatchObject([
+    expect(await readModel.recentFacts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }), limit: 5 })).toEqual([]);
+    expect(await readModel.recentFacts({ boxScope: boxScopeOf({ scope: VAULT_GRANT }), limit: 5 })).toMatchObject([
       { subject: 'Carla Souza', predicate: 'signed', object: 'Lease', validFrom: VALID_FROM },
     ]);
   });
@@ -211,10 +211,12 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    expect(await readModel.recentFacts({ scope: CHIEF_OF_STAFF_GRANT, limit: 5 })).toMatchObject([
+    expect(await readModel.recentFacts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }), limit: 5 })).toMatchObject([
       { subject: HIDDEN_OWNER_NAME, predicate: 'manages', object: 'Project' },
     ]);
-    expect(await readModel.recentFacts({ scope: OWNER_GRANT, limit: 5 })).toMatchObject([{ subject: 'Henrique Alves' }]);
+    expect(await readModel.recentFacts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), limit: 5 })).toMatchObject([
+      { subject: 'Henrique Alves' },
+    ]);
   });
 
   it('returns the newest accepted facts first and respects the limit', async () => {
@@ -245,7 +247,7 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       await seed.fact(factSeed);
     }, Promise.resolve());
 
-    const facts = await readModel.recentFacts({ scope: OWNER_GRANT, limit: 2 });
+    const facts = await readModel.recentFacts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), limit: 2 });
 
     expect(facts.map((fact) => fact.object)).toEqual(['third', 'second']);
   });
@@ -286,7 +288,7 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       supersededBy: 'source-successor',
     });
 
-    expect(await readModel.pendingEnrichmentCount({ scope: OWNER_GRANT })).toBe(2);
+    expect(await readModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).toBe(2);
   });
 
   it('counts proposed facts and relationships only inside visible boxes', async () => {
@@ -347,7 +349,10 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    expect(await readModel.proposedCounts({ scope: CHIEF_OF_STAFF_GRANT })).toEqual({ facts: 1, relationships: 1 });
-    expect(await readModel.proposedCounts({ scope: OWNER_GRANT })).toEqual({ facts: 2, relationships: 1 });
+    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }) })).toEqual({
+      facts: 1,
+      relationships: 1,
+    });
+    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).toEqual({ facts: 2, relationships: 1 });
   });
 }
