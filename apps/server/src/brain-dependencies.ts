@@ -43,6 +43,7 @@ import type {
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
+  UnifiedEntityNames,
   GraphRepository,
   EdgeOriginRepository,
   IntakeRepository,
@@ -74,6 +75,7 @@ export type BrainDependencies = {
   edgeJobRepository: EdgeJobRepository;
   edgeSourceCatalog: EdgeSourceCatalog;
   entityRepository: EntityRepository;
+  unifiedEntityRepository: UnifiedEntityNames;
   graphRepository: GraphRepository;
   edgeOriginRepository: EdgeOriginRepository;
   exportRepository: ExportRepository;

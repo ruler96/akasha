@@ -25,6 +25,7 @@ export type AttachEntityNameRequest = {
   domain: Domain;
   sensitivity: Sensitivity;
   originSourceId: string;
+  at: string;
 };
 
 export type UnifiedMergeRequest = {
@@ -41,3 +42,5 @@ export type UnifiedEntityRepository = {
   mergeOperation(request: UnifiedMergeRequest): WriteOperation;
   unmergeOperation({ legacyEntityId }: { legacyEntityId: number }): WriteOperation;
 };
+
+export type UnifiedEntityNames = Pick<UnifiedEntityRepository, 'visibleNamesByNormalizedName' | 'attachNameOperation'>;
