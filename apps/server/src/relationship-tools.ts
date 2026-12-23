@@ -1,5 +1,5 @@
 import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -29,7 +29,7 @@ type RelationshipToolsContext = Pick<
   'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'scope' | 'userLocale'
 >;
 
-export function registerRelationshipTools({ server, context }: { server: McpServer; context: RelationshipToolsContext }): void {
+export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
   const { database, scope, graphReadModel } = context;
 
   async function entityInBox({

@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   Domain,
   ExtractionOutcome,
@@ -28,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
   sqlMediaJobRepository,
   sqlMediaPreparationRepository,
   sqlNotImportedRepository,
@@ -62,7 +64,7 @@ import {
 } from '../src/media-preparation-port';
 import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
-import { workersAiExtractor } from '../src/media-extractors';
+import { workersAiExtractor } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/pause-adapter';
@@ -1131,9 +1133,11 @@ describe('extraction_status preparesMedia', () => {
         mediaJobRepository: sqlMediaJobRepository({ database }),
         mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
         edgeJobs: sqlEdgeJobRepository({ database }),
+        edgeSources: sqlEdgeSourceCatalog({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
+        ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });

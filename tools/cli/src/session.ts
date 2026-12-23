@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import {
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
@@ -29,46 +30,56 @@ export type Session = { serverUrl: string; token: string };
 
 export type OpenedSession = { session: Session; fetcher: Fetcher };
 
-function requiredVariable({ environment, variable }: { environment: NodeJS.ProcessEnv; variable: EnvironmentVariable }): string {
+export type SessionEnvironment = Partial<Record<EnvironmentVariable, string>>;
+
+function requiredVariable({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): string {
   const value = environment[variable];
   if (value === undefined || value.length === 0) throw new Error(`${variable} is not set`);
   return value;
 }
 
-function isSet({ environment, variable }: { environment: NodeJS.ProcessEnv; variable: EnvironmentVariable }): boolean {
+function isSet({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): boolean {
   const value = environment[variable];
   return value !== undefined && value.length > 0;
 }
 
-export function hasEnvironmentToken({ environment }: { environment: NodeJS.ProcessEnv }): boolean {
+export function hasEnvironmentToken({ environment }: { environment: SessionEnvironment }): boolean {
   return isSet({ environment, variable: EnvironmentVariable.Token });
 }
 
 const UNLOCKED: SessionLock = { run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
-export function processLockOf({ environment, clock }: { environment: NodeJS.ProcessEnv; clock: () => number }): SessionLock {
+export function processLockOf({
+  environment,
+  clock,
+  random,
+}: {
+  environment: SessionEnvironment;
+  clock: () => number;
+  random: Random;
+}): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
-  return createProcessLock({ clock });
+  return createProcessLock({ clock, random });
 }
 
-export function sessionFromEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): Session {
+export function sessionFromEnvironment({ environment }: { environment: SessionEnvironment }): Session {
   return {
     serverUrl: resourceOf({ origin: originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) }) }),
     token: requiredVariable({ environment, variable: EnvironmentVariable.Token }),
   };
 }
 
-export function originOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+export function originOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.Url })) return DEFAULT_URL;
   return originOfAddress({ address: requiredVariable({ environment, variable: EnvironmentVariable.Url }) });
 }
 
-export function keychainServiceOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+export function keychainServiceOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.KeychainService })) return KEYCHAIN_SERVICE;
   return requiredVariable({ environment, variable: EnvironmentVariable.KeychainService });
 }
 
-export function openProgramOfEnvironment({ environment }: { environment: NodeJS.ProcessEnv }): string {
+export function openProgramOfEnvironment({ environment }: { environment: SessionEnvironment }): string {
   if (!isSet({ environment, variable: EnvironmentVariable.OpenProgram })) return OPEN_PROGRAM;
   return requiredVariable({ environment, variable: EnvironmentVariable.OpenProgram });
 }
@@ -207,7 +218,7 @@ export async function openSession({
   clock,
   attempts = DISCARDING_SESSION_LOG,
 }: {
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   origin: string;
   keychain: Keychain;
   lock: SessionLock;

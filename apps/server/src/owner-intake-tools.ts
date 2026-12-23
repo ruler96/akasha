@@ -1,11 +1,11 @@
 import { type DuplicateRecordGroup, type DuplicateSourceGroup, Tool, type IntakeDuplicateReport } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
 import { INTAKE_DUPLICATE_DEFAULT_LIMIT, INTAKE_DUPLICATE_MAX_LIMIT } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
+import type { ToolServer } from './tool-registrar';
 
 function sourceMembersOf({ groups }: { groups: DuplicateSourceGroup[] }): number {
   return groups.reduce((total, group) => total + group.sourceIds.length, 0);
@@ -25,7 +25,7 @@ function returnedRowsOf({ report }: { report: IntakeDuplicateReport }): number {
 
 type OwnerIntakeToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'intakeDuplicates' | 'scope'>;
 
-export function registerOwnerIntakeTools({ server, context }: { server: McpServer; context: OwnerIntakeToolsContext }): void {
+export function registerOwnerIntakeTools({ server, context }: { server: ToolServer; context: OwnerIntakeToolsContext }): void {
   server.registerTool(
     Tool.IntakeDuplicates,
     {

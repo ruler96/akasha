@@ -26,7 +26,7 @@ import {
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
@@ -238,6 +238,7 @@ type OwnerMediaToolsContext = Pick<
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
   | 'notImportedRepository'
+  | 'ownerTimeZone'
   | 'preparesMedia'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
@@ -246,7 +247,7 @@ type OwnerMediaToolsContext = Pick<
   | 'unitOfWork'
 >;
 
-export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: OwnerMediaToolsContext }): void {
+export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
   const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(
@@ -384,6 +385,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         isConfigured: context.isEdgeExtractorConfigured,
         clock: context.clock,
         spendLedger: context.spendLedger,
+        ownerTimeZone: context.ownerTimeZone,
       });
       return simpleResult({
         content: {

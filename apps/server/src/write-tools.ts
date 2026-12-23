@@ -9,7 +9,7 @@ import {
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -48,7 +48,7 @@ type WriteToolsContext = Pick<
   | 'verificationRepository'
 >;
 
-export function registerWriteTools({ server, context }: { server: McpServer; context: WriteToolsContext }): void {
+export function registerWriteTools({ server, context }: { server: ToolServer; context: WriteToolsContext }): void {
   const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 

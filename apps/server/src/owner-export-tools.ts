@@ -1,5 +1,5 @@
 import { exportPage, Tool } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -9,7 +9,7 @@ import { resultWithSource } from './envelope';
 
 type OwnerExportToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'exportRepository' | 'scope'>;
 
-export function registerOwnerExportTools({ server, context }: { server: McpServer; context: OwnerExportToolsContext }): void {
+export function registerOwnerExportTools({ server, context }: { server: ToolServer; context: OwnerExportToolsContext }): void {
   const { exportRepository, scope } = context;
 
   server.registerTool(

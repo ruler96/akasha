@@ -1,7 +1,8 @@
 import {
   addDays,
   AgentRole,
-  dayOf,
+  localDayOf,
+  nextLocalMidnightMilliseconds,
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
@@ -12,7 +13,7 @@ import {
   DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -38,12 +39,14 @@ function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
 }
 
-async function vectorBackfillOf({ context }: { context: Pick<RoleContext, 'embeddingBackfill' | 'embeddingSpend'> }) {
+async function vectorBackfillOf({ context }: { context: Pick<RoleContext, 'embeddingBackfill' | 'embeddingSpend' | 'ownerTimeZone'> }) {
   const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
-  const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
+  const timeZone = await context.ownerTimeZone.current();
+  const spentTodayUsd = await ledger.spentOn({ provider, day: localDayOf({ milliseconds: clock.now(), timeZone }) });
   const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
-  return { pendingSources, spentTodayUsd, capUsd, reason };
+  const resetsAt = new Date(nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone })).toISOString();
+  return { pendingSources, spentTodayUsd, capUsd, reason, resetsAt };
 }
 
 type HarnessToolsContext = Pick<
@@ -59,12 +62,13 @@ type HarnessToolsContext = Pick<
   | 'handoffRepository'
   | 'harnessReadModel'
   | 'notImportedRepository'
+  | 'ownerTimeZone'
   | 'roleReadModel'
   | 'scope'
   | 'userLocale'
 >;
 
-export function registerHarnessTools({ server, context }: { server: McpServer; context: HarnessToolsContext }): void {
+export function registerHarnessTools({ server, context }: { server: ToolServer; context: HarnessToolsContext }): void {
   const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(

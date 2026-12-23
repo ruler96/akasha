@@ -1,5 +1,5 @@
 import { AuditedTable, boxScopeOf, FactStatus, Tool, type Domain, type Sensitivity } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import type { RoleContext } from './context';
@@ -18,7 +18,7 @@ type OwnerRelationshipToolsContext = Pick<
   'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'graphRepository' | 'scope' | 'unitOfWork'
 >;
 
-export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: OwnerRelationshipToolsContext }): void {
+export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: OwnerRelationshipToolsContext }): void {
   const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 

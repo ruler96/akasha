@@ -15,7 +15,7 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
@@ -68,7 +68,7 @@ type OwnerVerificationToolsContext = Pick<
   'boxRepository' | 'clock' | 'database' | 'jevLanguage' | 'jevVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
 >;
 
-export function registerOwnerVerificationTools({ server, context }: { server: McpServer; context: OwnerVerificationToolsContext }): void {
+export function registerOwnerVerificationTools({ server, context }: { server: ToolServer; context: OwnerVerificationToolsContext }): void {
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {

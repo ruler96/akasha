@@ -22,7 +22,7 @@ import {
   QUESTION_MAX_LENGTH,
   boxScopeOf,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -61,7 +61,7 @@ type ReadToolsContext = Pick<
   | 'vectorIndex'
 >;
 
-export function registerReadTools({ server, context }: { server: McpServer; context: ReadToolsContext }): void {
+export function registerReadTools({ server, context }: { server: ToolServer; context: ReadToolsContext }): void {
   const { database, scope, roleReadModel } = context;
 
   server.registerTool(

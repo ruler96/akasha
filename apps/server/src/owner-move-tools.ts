@@ -10,7 +10,7 @@ import {
   type BoxRecord,
   type ChainSource,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
@@ -68,7 +68,7 @@ type OwnerMoveToolsContext = Pick<
   | 'verificationRepository'
 >;
 
-export function registerOwnerMoveTools({ server, context }: { server: McpServer; context: OwnerMoveToolsContext }): void {
+export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: OwnerMoveToolsContext }): void {
   const { database, scope, boxRepository } = context;
   const { role } = scope;
 

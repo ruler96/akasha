@@ -7,7 +7,7 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -36,7 +36,7 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
 
 type ConnectionToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'connection' | 'database' | 'scope'>;
 
-export function registerConnectionTools({ server, context }: { server: McpServer; context: ConnectionToolsContext }): void {
+export function registerConnectionTools({ server, context }: { server: ToolServer; context: ConnectionToolsContext }): void {
   const { database, scope, connection, boxRepository } = context;
   const { role } = scope;
 

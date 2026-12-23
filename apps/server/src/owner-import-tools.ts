@@ -16,7 +16,7 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
@@ -88,7 +88,7 @@ type OwnerImportToolsContext = Pick<
   | 'verificationRepository'
 >;
 
-export function registerOwnerImportTools({ server, context }: { server: McpServer; context: OwnerImportToolsContext }): void {
+export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: OwnerImportToolsContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {
