@@ -149,7 +149,12 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       const endpoints = await Promise.all(
         relationships.map(async (relationship) => ({
           relationship,
-          from: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: relationship.from, scope: item }),
+          from: await resolveEntity({
+            unifiedEntities: context.unifiedEntityRepository,
+            grant: scope,
+            name: relationship.from,
+            scope: item,
+          }),
           to: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: relationship.to, scope: item }),
         })),
       );

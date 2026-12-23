@@ -32,7 +32,7 @@ import {
 } from '@akasha/core';
 
 export function reviewFactStatement({ factId, status }: { factId: number; status: FactStatus }): SqlStatement {
-  return { sql: 'UPDATE facts SET status = ? WHERE id = ?', params: [status, factId] };
+  return { sql: 'UPDATE facts_unified SET status = ? WHERE id = ?', params: [status, factId] };
 }
 
 export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEntityId: number; intoEntityId: number }): SqlStatement[] {
@@ -65,12 +65,12 @@ export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEn
 }
 
 export function reviewEdgeStatement({ edgeId, status }: { edgeId: number; status: FactStatus }): SqlStatement {
-  return { sql: 'UPDATE edges SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
+  return { sql: 'UPDATE edges_unified SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
 }
 
 export function acceptAutomaticallyStatement({ limit }: { limit: number }): SqlStatement {
   return {
-    sql: `UPDATE edges SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
+    sql: `UPDATE edges_unified SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges_unified WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
     params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, limit],
   };
 }

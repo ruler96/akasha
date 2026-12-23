@@ -57,7 +57,11 @@ function uniqueRequests({ requests }: { requests: EntityRequest[] }): EntityRequ
     const keys = keysOf({ request });
     const repeated = accepted.find((candidate) => keysOf({ request: candidate }).some((key) => keys.includes(key)));
     if (repeated === undefined) return [...accepted, request];
-    const merged: EntityRequest = { name: repeated.name, aliases: [...repeated.aliases, request.name, ...request.aliases], kind: repeated.kind };
+    const merged: EntityRequest = {
+      name: repeated.name,
+      aliases: [...repeated.aliases, request.name, ...request.aliases],
+      kind: repeated.kind,
+    };
     return accepted.map((candidate) => (candidate === repeated ? merged : candidate));
   }, []);
 }
@@ -90,7 +94,9 @@ async function aliasMatchesOf({
   const matches = await Promise.all(
     keysOf({ request }).map((normalizedAlias) => unifiedEntities.visibleAliasMatchesByNormalizedAlias({ grant, normalizedAlias })),
   );
-  return matches.flat().filter((match, index, all) => all.findIndex((other) => other.entityId === match.entityId && other.boxId === match.boxId) === index);
+  return matches
+    .flat()
+    .filter((match, index, all) => all.findIndex((other) => other.entityId === match.entityId && other.boxId === match.boxId) === index);
 }
 
 export type EnsuredEntities = { operations: WriteOperation[]; targets: Map<string, EntityTarget> };
@@ -163,7 +169,8 @@ export async function ensureEntities({
   });
   const targets = new Map(
     resolved.flatMap(({ request, found }) => {
-      const target: EntityTarget = found === null ? { name: request.name, reference: { name: request.name, boxId } } : targetOfEntity({ entity: found });
+      const target: EntityTarget =
+        found === null ? { name: request.name, reference: { name: request.name, boxId } } : targetOfEntity({ entity: found });
       return keysOf({ request }).map((key): [string, EntityTarget] => [key, target]);
     }),
   );
