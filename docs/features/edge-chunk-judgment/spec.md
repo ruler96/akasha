@@ -41,7 +41,19 @@ The default ignored set is `code`, `template`, `technical-spec`. It is written e
 
 `OwnerIgnoredChunkKinds` port (`libs/core/src/owner-ignored-chunk-kinds.ts`): `current(): Promise<ChunkKind[]>`. Like the edge ceiling, the value is stored on the directory record, cached in the owner's Durable Object storage with each MCP request, and read through the port. Nothing reads a missing value as a default: a missing policy is an error.
 
-Ignoring a kind hides its edges from `neighbors`, `path`, `relationship_timeline` and the proposals list. Hiding is a filter at read time. No row is deleted, and un-ignoring makes the edges visible again.
+Every tool that returns an edge goes through one visibility filter, and an edge of an ignored kind is hidden from all of them:
+
+| Tool | Returns | Treatment |
+| ---- | ------- | --------- |
+| `neighbors` | accepted edges of an entity | hidden when all origins are ignored |
+| `path` | the chain of accepted edges between two entities | the walk never uses a hidden edge |
+| `relationship_timeline` | accepted edges between two entities | hidden when all origins are ignored |
+| `person` | the relationships of an entity in its view | hidden when all origins are ignored |
+| `brief` | `pending.proposedRelationships` | proposals with all origins ignored are not listed |
+| `review_relationship` | accepts or rejects a proposal | refuses a hidden proposal with the policy named; the owner un-ignores the kind to review it |
+| `identity_of`, `link_identity` | owner-made identity links between entities | not extracted edges and carry no chunk origin, so unchanged |
+
+Hiding is a filter at read time. No row is deleted, and un-ignoring makes the edges visible again. A new tool that returns edges must join the filter; the architecture gate fails on a graph edge read that does not go through the filter (test plan, PR A).
 
 ### Judgment
 
@@ -58,7 +70,13 @@ Per chunk, the stored judgment (`ChunkJudgment` in `libs/core/src/chunk-judgment
 
 Unique on `(sourceId, windowIndex, windowSha256, promptVersion)`. `ChunkJudgmentRepository` is the port; its storage is PR A.
 
-Each edge carries its `sourceId` and `windowIndex`, so its kind is read from the judgment, never stored on the edge a second time.
+An edge can come from several chunks, of the same source or of others. The origins are stored in an `edge_origins` table (one row per edge and chunk: edge id, source id, window index), so an edge keeps all of them. Its kinds come from the winning judgment of each origin, never stored on the edge.
+
+An edge is hidden only when every origin is ignored. An origin counts as ignored when any of its effective kinds is ignored.
+
+`ChunkJudgmentStage` is `sample` or `full`. The judgment key includes the stage, so a sample and a full judgment of the same chunk can both exist. The winning judgment of a chunk is the full one when it exists, otherwise the sample one (`winningJudgmentOf`).
+
+`effectiveKindsOf(judgment)` is the model kind, plus `manipulation-attempt` when the literal injection signal fired. The policy reads the effective kinds, so a manipulated chunk is hidden under the policy for `manipulation-attempt` whatever kind the model gave it.
 
 ### Extraction call
 
@@ -66,7 +84,7 @@ Each edge carries its `sourceId` and `windowIndex`, so its kind is read from the
 
 ### Two stages
 
-- **Stage a, sample.** The cheaper judge model reads the chunks at `judgmentSampleIndexesOf` (the first, the middle and the last). If `allSampleKindsIgnored` holds, the source is `judged-skipped`. No full extraction runs.
+- **Stage a, sample.** When the source has at least `SAMPLE_STAGE_MIN_WINDOW_COUNT` chunks (4), the cheaper judge model reads the chunks at `judgmentSampleIndexesOf` (the first, the middle and the last). If `allSampleKindsIgnored` holds, the source is `judged-skipped`. No full extraction runs. A source with fewer chunks skips stage a: its sample would be the whole text, so it goes straight to stage b and no chunk is read twice.
 - **Stage b, full.** Otherwise each chunk is extracted with `ChunkEdgeExtractor`, and the judgments and the edges are written.
 
 When the owner changes the policy, the backlog re-queues the `judged-skipped` sources that are no longer all ignored. Their stored judgments are reused, so only the chunks without a judgment under the current prompt version are read again.
@@ -77,7 +95,7 @@ Eligibility keeps two rules: the text is not empty, and the owner's edge ceiling
 
 ### Injection signal
 
-`injectionSignalOf({ text })` applies `INJECTION_PATTERNS` to the normalized chunk text, as the sensitivity rule does today. A flagged chunk is read, its proposals are stored, and they wait for the owner's review like every proposal. The signal is recorded on the judgment and is visible to the owner.
+`injectionSignalOf({ text })` applies `INJECTION_PATTERNS` to the normalized chunk text, as the sensitivity rule does today. A flagged chunk is read, its proposals are stored, and they wait for the owner's review like every proposal. The signal is recorded on the judgment and is visible to the owner. Its effect on what is shown is the effective kinds above.
 
 ### Spend
 
