@@ -20,7 +20,6 @@ const OWNER = scopeOf({ role: AgentRole.Owner });
 const LARGE_BUDGET = 10_000_000;
 const SMALL_PAGE = 3;
 const WHOLE_EXPORT = 1000;
-const TINY_BUDGET = 1;
 const MEDIA_SHA = 'a'.repeat(64);
 const RENDITION_SHA = 'c'.repeat(64);
 
@@ -211,12 +210,13 @@ describe('export pages', () => {
     expect(() => decodeExportCursor({ cursor: btoa('{"record":"box","position":0}') })).toThrow('Invalid export cursor');
   });
 
-  it('end a page at the byte budget and still deliver every record, at least one per page', async () => {
+  it('end a page at the byte budget and still deliver every record', async () => {
     const whole = (await pageOf({ cursor: null, limit: WHOLE_EXPORT })).records;
-    const first = await pageOf({ cursor: null, limit: WHOLE_EXPORT, byteBudget: TINY_BUDGET });
-    expect(first.records).toHaveLength(1);
+    const largest = Math.max(...whole.map((record) => new TextEncoder().encode(JSON.stringify(JSON.stringify(record))).length));
+    const first = await pageOf({ cursor: null, limit: WHOLE_EXPORT, byteBudget: largest });
+    expect(first.records.length).toBeLessThan(whole.length);
     expect(first.nextCursor).not.toBeNull();
-    expect(await everyRecord({ limit: WHOLE_EXPORT, byteBudget: TINY_BUDGET })).toEqual(whole);
+    expect(await everyRecord({ limit: WHOLE_EXPORT, byteBudget: largest })).toEqual(whole);
   });
 
   it('keep going from a cursor after a record was forgotten in between', async () => {

@@ -1,9 +1,10 @@
-import { AgentRole, Domain, ExportRecordKind, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, ExportRecordKind, joinExportTextParts, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { UNTRUSTED_NOTICE } from '../src/constants';
+import { HttpStatus } from '../src/enums';
+import { MCP_BODY_MAX_BYTES, UNTRUSTED_NOTICE } from '../src/constants';
 import { queryBrain } from './brain';
-import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, toolContent, toolError, toolText } from './client';
-import { exportEverything, exportPageOf } from './export-everything';
+import { BASIC_INTAKE, callProtocol, callTool, listTools, obtainToken, readProtocolBody, toolContent, toolError, toolText } from './client';
+import { exportEverything, exportPageOf, type ExportedPage, type ExportedRecord } from './export-everything';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
 
@@ -135,5 +136,43 @@ describe('export_records', () => {
       params: [],
     });
     expect(rows).toEqual([{ tool: Tool.ExportRecords, count: SMALL_PAGE }]);
+  });
+});
+
+const LARGE_SOURCE_MARKER = 'Contrato longo com cláusulas';
+const LARGE_SOURCE_UNIT = '\u0001';
+const LARGE_SOURCE_CHARACTERS = 155_000;
+const ENCODER = new TextEncoder();
+
+describe('export_records pages a source above the page budget', () => {
+  it('splits the source into parts that read back whole, and every page stays inside the response cap', async () => {
+    const token = await ownerToken();
+    const text = `${LARGE_SOURCE_MARKER}${LARGE_SOURCE_UNIT.repeat(LARGE_SOURCE_CHARACTERS)}`;
+    expect(
+      toolError(
+        await callTool({
+          token,
+          name: Tool.Remember,
+          args: { ...BASIC_INTAKE, text, domain: Domain.Work, sensitivity: Sensitivity.Secret },
+        }),
+      ),
+    ).toBeNull();
+    const pageBytes: number[] = [];
+    const collect = async ({ cursor, records }: { cursor: string | undefined; records: ExportedRecord[] }): Promise<ExportedRecord[]> => {
+      const response = await callProtocol({ token, method: 'tools/call', params: { name: Tool.ExportRecords, arguments: { cursor } } });
+      expect(response.status).toBe(HttpStatus.Ok);
+      const body = await response.text();
+      pageBytes.push(ENCODER.encode(body).length);
+      const page = toolContent(await readProtocolBody(new Response(body, { headers: response.headers }))) as ExportedPage;
+      const gathered = [...records, ...page.records];
+      if (page.nextCursor === null) return gathered;
+      return collect({ cursor: page.nextCursor, records: gathered });
+    };
+    const records = await collect({ cursor: undefined, records: [] });
+    expect(Math.max(...pageBytes)).toBeLessThanOrEqual(MCP_BODY_MAX_BYTES);
+    const sources = joinExportTextParts({ records }).filter(
+      (record) => record.record === ExportRecordKind.Source && String(record.text).startsWith(LARGE_SOURCE_MARKER),
+    );
+    expect(sources.map((source) => source.text)).toEqual([text]);
   });
 });

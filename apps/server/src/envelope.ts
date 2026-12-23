@@ -9,9 +9,17 @@ export function wrapUntrusted({ text, tool }: { text: string; tool: Tool }): str
   return `<${UNTRUSTED_TAG} tool="${tool}">\n${neutralizedText}\n</${UNTRUSTED_TAG}>`;
 }
 
-export function resultWithSource({ tool, content }: { tool: Tool; content: unknown }): CallToolResult {
-  const text = [UNTRUSTED_NOTICE, wrapUntrusted({ text: JSON.stringify(content, null, 2), tool })].join('\n');
+function sourceResultOf({ tool, json }: { tool: Tool; json: string }): CallToolResult {
+  const text = [UNTRUSTED_NOTICE, wrapUntrusted({ text: json, tool })].join('\n');
   return { content: [{ type: TEXT_RESPONSE_TYPE, text }] };
+}
+
+export function resultWithSource({ tool, content }: { tool: Tool; content: unknown }): CallToolResult {
+  return sourceResultOf({ tool, json: JSON.stringify(content, null, 2) });
+}
+
+export function compactResultWithSource({ tool, content }: { tool: Tool; content: unknown }): CallToolResult {
+  return sourceResultOf({ tool, json: JSON.stringify(content) });
 }
 
 export function simpleResult({ content }: { content: unknown }): CallToolResult {
