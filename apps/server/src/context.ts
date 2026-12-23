@@ -4,6 +4,11 @@ import type {
   SourceVectorCache,
   Embedder,
   GrantScope,
+  AuditLog,
+  RoleReadModel,
+  HandoffRepository,
+  GraphReadModel,
+  HarnessReadModel,
   IntakeDuplicates,
   VerificationLanguage,
   Verifier,
@@ -12,6 +17,11 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  EmbeddingBackfill,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
+  UnitOfWork,
   UserLocale,
 } from '@akasha/core';
 
@@ -30,7 +40,17 @@ export type RoleContext = {
   embedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  handoffRepository: HandoffRepository;
+  harnessReadModel: HarnessReadModel;
+  graphReadModel: GraphReadModel;
+  auditLog: AuditLog;
+  unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;

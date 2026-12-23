@@ -2,7 +2,19 @@ import { AgentRole, createSourceVectorCache, DEFAULT_TIME_ZONE, EMBEDDING_SPEND_
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlEmbeddingBackfill,
+  sqlHandoffRepository,
+  sqlGraphReadModel,
+  sqlHarnessReadModel,
+  sqlIntakeDuplicates,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
+  sqlVectorIndex,
+} from '@akasha/store-sqlite';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
@@ -24,7 +36,17 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock, timeZone: DEFAULT_TIME_ZONE },
     scheduleSourceVectors: () => Promise.resolve(),

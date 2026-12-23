@@ -250,7 +250,7 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }),
+      transportOf: () => typeSafeTransportOf({ fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
