@@ -7,6 +7,7 @@ export {
   localDayOf,
   LocaleSource,
   nextLocalMidnightMilliseconds,
+  localeOfAcceptLanguage,
   parseBrowserLocale,
   parseBrowserTimeZone,
   userLocaleOf,
@@ -97,6 +98,7 @@ export * from './search-sources';
 export * from './source-chunk-schema';
 export * from './source-chunks';
 export * from './clock';
+export * from './output-text';
 export * from './random';
 export * from './timing-safe-comparer';
 export * from './source-vectors';
