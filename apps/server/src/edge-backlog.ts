@@ -15,7 +15,7 @@ import {
   type Sensitivity,
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
-import { contentHashOf } from './adapters/content-hash';
+import { sha256Hex } from './sha256-hex';
 
 export type EdgeBacklog = {
   enqueued: number;
@@ -50,6 +50,8 @@ function ineligibleTotalOf({ ineligibleByReason }: { ineligibleByReason: Record<
   return Object.values(ineligibleByReason).reduce((total, count) => total + count, 0);
 }
 
+type HashedBacklogSource = { source: EdgeBacklogSource; text: string; contentSha256: string };
+
 function tallyOf({
   tally,
   page,
@@ -58,13 +60,12 @@ function tallyOf({
   ceiling,
 }: {
   tally: BacklogTally;
-  page: EdgeBacklogSource[];
+  page: HashedBacklogSource[];
   queuedKeys: Set<string>;
   limit: number;
   ceiling: Sensitivity;
 }): BacklogTally {
-  return page.reduce<BacklogTally>((accumulated, source) => {
-    const { text } = source;
+  return page.reduce<BacklogTally>((accumulated, { source, text, contentSha256 }) => {
     const eligibility = edgeEligibilityOf({
       text,
       sensitivity: source.sensitivity,
@@ -76,7 +77,6 @@ function tallyOf({
         ineligibleByReason: { ...accumulated.ineligibleByReason, [eligibility]: accumulated.ineligibleByReason[eligibility] + 1 },
       };
     }
-    const contentSha256 = contentHashOf({ text });
     const isQueued =
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256 })) ||
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: source.contentHash }));
@@ -106,7 +106,13 @@ async function scanBacklogOf({
   tally: BacklogTally;
 }): Promise<BacklogTally> {
   const page = await edgeSources.backlogPage({ after, limit: EDGE_BACKLOG_PAGE_SIZE });
-  const next = tallyOf({ tally, page, queuedKeys, limit, ceiling });
+  const hashedPage = await Promise.all(
+    page.map(async (source) => {
+      const { text } = source;
+      return { source, text, contentSha256: await sha256Hex({ text }) };
+    }),
+  );
+  const next = tallyOf({ tally, page: hashedPage, queuedKeys, limit, ceiling });
   const lastSource = page.at(-1);
   if (page.length < EDGE_BACKLOG_PAGE_SIZE || lastSource === undefined) return next;
   return scanBacklogOf({

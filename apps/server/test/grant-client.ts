@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:test';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -6,7 +7,6 @@ import {
   systemClock,
   type AgentRole,
 } from '@akasha/core';
-import { ConnectionCapability } from '../src/adapters/connection-capability';
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
 import { TEST_USER_LOCALE, type TestOwner } from './owners';
 import { testRandom } from './system-random';
@@ -32,10 +32,9 @@ export async function callToolWithGrant({
     headers: PROTOCOL_HEADERS,
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
   });
-  const connection = new ConnectionCapability({
+  const connection = serverStoresOf({ env }).connectionCapabilityOf({
     ownerId: owner.ownerId,
     grantId: crypto.randomUUID(),
-    directory: env.DIRECTORY,
     origin: new URL(env.PUBLIC_ORIGIN).origin,
     random: testRandom,
     clock: systemClock,
