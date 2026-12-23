@@ -53,6 +53,7 @@ import { openRouterBaseUrlOf } from './config';
 import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { storedOwnerLanguageOf } from './owner-language-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -64,7 +65,6 @@ import type { BrainDependencies } from './brain-dependencies';
 import { createDurableDatabase } from './durable-sql-database';
 import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
-import { jevLanguageOf } from './jev-language';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveRequest } from './oauth-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
@@ -112,7 +112,6 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     random: systemRandom,
     pause: systemPause,
     jevVerifier,
-    jevLanguage: jevLanguageOf({ value: env.JEV_LANGUAGE }),
     sourceEmbedder: withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: env.AI }), spend: embeddingSpend }),
     embeddingSpend,
     intakeDuplicates: sqlIntakeDuplicates({ database }),
@@ -142,7 +141,10 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
-    mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
+    mediaAlarm: {
+      extractor: workersAiExtractor({ ai: env.AI, pause: systemPause, ownerLanguage: storedOwnerLanguageOf({ storage }) }),
+      port: preparationPortOf({ env }),
+    },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeExtractor:
       env.OPENROUTER_API_KEY === undefined

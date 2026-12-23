@@ -17,7 +17,6 @@ declare namespace Cloudflare {
     JEV_SYSTEM_ONE_URL: string;
     OPERATOR_TOKEN?: string;
     PUBLIC_ORIGIN: string;
-    JEV_LANGUAGE: string;
     JEV_DAILY_SPEND_CAP_USD: string;
     EMBEDDING_DAILY_SPEND_CAP_USD: string;
     TRUSTED_REDIRECT_URIS: string;

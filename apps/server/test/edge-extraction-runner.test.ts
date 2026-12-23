@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  VerificationLanguage,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -62,13 +63,15 @@ function extractorReturning({
   outcomes,
 }: {
   outcomes: (EdgeExtraction | EdgeExtractionFailure)[];
-}): EdgeExtractor & { calls: number; inFlight: number; maxInFlight: number } {
+}): EdgeExtractor & { calls: number; inFlight: number; maxInFlight: number; languages: VerificationLanguage[] } {
   const extractor = {
     calls: 0,
     inFlight: 0,
     maxInFlight: 0,
-    extract: async () => {
+    languages: [] as VerificationLanguage[],
+    extract: async ({ language }: { language: VerificationLanguage }) => {
       extractor.calls += 1;
+      extractor.languages.push(language);
       extractor.inFlight += 1;
       extractor.maxInFlight = Math.max(extractor.maxInFlight, extractor.inFlight);
       await Promise.resolve();
@@ -116,14 +119,17 @@ async function runWith({
   source = personalSource(),
   writer = recordingWriter(),
   pauses = recordingPause(),
+  language = VerificationLanguage.Portuguese,
 }: {
   database: SqlDatabase;
   extractor: EdgeExtractor;
   source?: EdgeSource | null;
   writer?: EdgeWriter;
   pauses?: ReturnType<typeof recordingPause>;
+  language?: VerificationLanguage;
 }): Promise<string | null> {
   return runEdgeSlice({
+    language,
     edgeJobs: sqlEdgeJobRepository({ database }),
     spendLedger: sqlSpendLedger({ database }),
     extractor,
@@ -167,6 +173,20 @@ describe('edge extraction runner', () => {
         expect(writer.writes).toEqual([{ sourceId: SOURCE_ID, edges: [EDGE] }]);
         expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Done, attempts: 0, last_error: null, cost_usd: COST_USD }]);
         expect(await spendToday({ database })).toBeCloseTo(COST_USD);
+      },
+    });
+  });
+
+  it('asks the extractor for the owner language', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database, sensitivity: Sensitivity.Personal });
+        await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
+        const extractor = extractorReturning({ outcomes: [{ edges: [EDGE], costUsd: COST_USD }] });
+        await runWith({ database, extractor, language: VerificationLanguage.English });
+        expect(extractor.languages).toEqual([VerificationLanguage.English]);
       },
     });
   });

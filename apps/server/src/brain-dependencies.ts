@@ -23,7 +23,6 @@ import type {
   SpendLedger,
   UnitOfWork,
   Verifier,
-  VerificationLanguage,
   VerificationRepository,
   ExportRepository,
   RestoreRepository,
@@ -46,7 +45,6 @@ export type BrainDependencies = {
   random: Random;
   pause: Pause;
   jevVerifier: Verifier;
-  jevLanguage: VerificationLanguage;
   boxRepository: BoxRepository;
   brainInventory: BrainInventory;
   notImportedRepository: NotImportedRepository;

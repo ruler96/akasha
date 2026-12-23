@@ -77,7 +77,7 @@ import {
 import { mediaKeyOf } from '../src/media-key';
 import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
-import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { instantOf } from '../src/time';
@@ -490,7 +490,7 @@ describe('media text extraction', () => {
         return {};
       },
     } as unknown as Ai;
-    await runSlice({ owner, extractor: workersAiExtractor({ ai, pause: systemPause }) });
+    await runSlice({ owner, extractor: workersAiExtractor({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE }) });
     expect(requests).toEqual([]);
     expect(await jobOf({ owner, sourceId })).toMatchObject({
       status: MediaJobStatus.Unsupported,

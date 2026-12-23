@@ -8,7 +8,6 @@ enable_containers = false
 
 [vars]
 PUBLIC_ORIGIN = "http://localhost:8787"
-JEV_LANGUAGE = "pt-BR"
 JEV_DAILY_SPEND_CAP_USD = "2"
 EMBEDDING_DAILY_SPEND_CAP_USD = "1"
 JEV_SYSTEM_ONE_URL = "https://api.typesafe.ai/v1/systemone"

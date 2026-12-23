@@ -9,7 +9,7 @@ import {
   EdgeJobState,
   EdgeRunStatus,
   Sensitivity,
-  VerificationLanguage,
+  type VerificationLanguage,
   dayOf,
   edgeRetryDelayMillisecondsOf,
   extractEdgesOf,
@@ -40,6 +40,7 @@ enum JobStep {
 }
 
 type EdgeRunEnvironment = {
+  language: VerificationLanguage;
   edgeJobs: EdgeJobRepository;
   spendLedger: SpendLedger;
   extractor: EdgeExtractor;
@@ -55,7 +56,7 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
 }
 
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
-  const { edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } = environment;
+  const { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
   await edgeJobs.claim({ id: job.id, at });
@@ -82,7 +83,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  const outcome = await extractEdgesOf({ extractor, text: source.text, language: VerificationLanguage.Portuguese });
+  const outcome = await extractEdgesOf({ extractor, text: source.text, language });
   if (outcome.status === EdgeRunStatus.Extracted) {
     await spendLedger.record({
       provider: EDGE_SPEND_PROVIDER,
@@ -134,6 +135,7 @@ async function drainWaves({ environment }: { environment: EdgeRunEnvironment }):
 }
 
 export async function runEdgeSlice({
+  language,
   edgeJobs,
   spendLedger,
   extractor,
@@ -146,5 +148,5 @@ export async function runEdgeSlice({
   const at = isoOf({ milliseconds: clock.now() });
   const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
   await edgeJobs.resetStaleRunning({ staleBefore, at });
-  return drainWaves({ environment: { edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } });
+  return drainWaves({ environment: { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } });
 }

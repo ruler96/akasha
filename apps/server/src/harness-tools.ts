@@ -173,7 +173,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           connection: { state: connectionBoxStateOf({ selection }), selection },
           boxes,
           pendingEnrichment,
-          ...(scope.role === AgentRole.Owner ? { vectorBackfill } : {}),
+          ...(scope.role === AgentRole.Owner ? { vectorBackfill, language: context.ownerLanguage } : {}),
         },
       });
     },

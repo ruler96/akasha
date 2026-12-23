@@ -1,4 +1,5 @@
 import {
+  ownerLanguageOf,
   AgentRole,
   createSourceVectorCache,
   EmbedOutcomeKind,
@@ -55,7 +56,7 @@ function roleContextOf({
     database,
     ...repositories,
     jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
-    jevLanguage: VerificationLanguage.Portuguese,
+    ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },
     scheduleMediaExtraction: () => Promise.resolve(),

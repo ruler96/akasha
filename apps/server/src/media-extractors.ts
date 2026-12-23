@@ -16,6 +16,7 @@ import {
   DeadlineExceededError,
   normalizeChatText,
   withProviderBudget,
+  type OwnerLanguagePort,
 } from '@akasha/core';
 import {
   PDF_MARKDOWN_CONTENTS_HEADING_PATTERN,
@@ -32,7 +33,6 @@ import {
   MEDIA_HTML_MIMES,
   MEDIA_IMAGE_TOO_SMALL_MESSAGE,
   MEDIA_VISION_MIN_DIMENSION_PIXELS,
-  MEDIA_TRANSCRIPTION_LANGUAGE,
   MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
   MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
@@ -106,7 +106,15 @@ export function plainTextExtractor(): MediaTextExtractor {
   };
 }
 
-export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: Pause }): MediaTextExtractor {
+export function workersAiExtractor({
+  ai,
+  pause,
+  ownerLanguage,
+}: {
+  ai: Ai | undefined;
+  pause: Pause;
+  ownerLanguage: OwnerLanguagePort;
+}): MediaTextExtractor {
   const textExtractor = plainTextExtractor();
 
   function aiOrThrow(): Ai {
@@ -172,7 +180,7 @@ export function workersAiExtractor({ ai, pause }: { ai: Ai | undefined; pause: P
       answer: await withProviderBudget({
         work: aiOrThrow().run(MEDIA_TRANSCRIPTION_MODEL, {
           audio: base64Of({ bytes: input.bytes }),
-          language: MEDIA_TRANSCRIPTION_LANGUAGE,
+          language: (await ownerLanguage.current()).transcription,
         }),
         budgetMilliseconds: MEDIA_PROVIDER_BUDGET_MILLISECONDS,
         pause,

@@ -68,7 +68,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
     const decision = decisionOf({
-      verdict: await context.jevVerifier.verify({ text: source.text, language: context.jevLanguage }),
+      verdict: await context.jevVerifier.verify({ text: source.text, language: context.ownerLanguage.verification }),
     });
     if (decision === null) return { isVerified: false, isInjection: false };
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
@@ -121,7 +121,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: Mc
     const nextCursor = sources.length === maxSources && last !== undefined ? last.sourceId : null;
     const estimatedUsd = context.jevVerifier.estimateCostUsd({
       texts: sources.map((source) => source.text),
-      language: context.jevLanguage,
+      language: context.ownerLanguage.verification,
     });
     if (dryRun === true) {
       return simpleResult({ content: { dryRun: true, sources: sources.length, verified: 0, unavailable: 0, estimatedUsd, nextCursor } });

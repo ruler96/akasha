@@ -19,6 +19,8 @@ import {
   type SourceVectorCache,
   type SqlDatabase,
   type UserLocale,
+  ownerLanguageOf,
+  type VerificationLanguage,
 } from '@akasha/core';
 import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
@@ -31,7 +33,13 @@ import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
-import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import {
+  EXTENSION_ORIGIN_REFUSED_TEXT,
+  MEDIA_OWNER_ID_KEY,
+  OWNER_LOCALE_KEY,
+  RESOURCE_ROUTE,
+  SOURCE_BACKFILL_RETRY_MILLISECONDS,
+} from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
@@ -153,10 +161,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     });
   }
 
-  async runEdgeExtractionSlice(): Promise<string | null> {
+  async runEdgeExtractionSlice({ language }: { language: VerificationLanguage }): Promise<string | null> {
     const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause } = this.dependencies;
     if (edgeExtractor === null) return null;
     return runEdgeSlice({
+      language,
       edgeJobs: this.dependencies.edgeJobRepository,
       extractor: edgeExtractor,
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
@@ -201,17 +210,19 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   async alarm(): Promise<void> {
     const outcome = await this.embedSourceVectorsOrNull();
+    const ownerLocale = await this.ctx.storage.get<string>(OWNER_LOCALE_KEY);
     const mediaAlarm = this.dependencies.mediaAlarm;
+    const ownerLanguage = ownerLocale === undefined ? null : ownerLanguageOf({ locale: ownerLocale });
     const nextWake =
-      mediaAlarm === null
+      mediaAlarm === null || ownerLanguage === null
         ? null
         : await this.runMediaExtractionSlice({
             ...mediaAlarm,
-            verify: mediaVerifierOf({ verifier: this.dependencies.jevVerifier, language: this.dependencies.jevLanguage }),
+            verify: mediaVerifierOf({ verifier: this.dependencies.jevVerifier, language: ownerLanguage.verification }),
             random: this.dependencies.random,
             clock: this.dependencies.clock,
           });
-    const edgeWake = await this.runEdgeExtractionSlice();
+    const edgeWake = ownerLanguage === null ? null : await this.runEdgeExtractionSlice({ language: ownerLanguage.verification });
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
     const wake = nextAlarmWakeOf({
@@ -243,6 +254,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
+    await this.ctx.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -257,7 +269,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             entityRepository: this.dependencies.entityRepository,
             graphRepository: this.dependencies.graphRepository,
             jevVerifier: this.dependencies.jevVerifier,
-            jevLanguage: this.dependencies.jevLanguage,
+            ownerLanguage: ownerLanguageOf({ locale: userLocale.locale }),
             connection,
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),

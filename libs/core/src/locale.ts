@@ -1,4 +1,9 @@
 export const DEFAULT_LOCALE = 'en-US';
+export enum JevTextLocale {
+  PortugueseBrazil = 'pt-BR',
+  AmericanEnglish = 'en-US',
+}
+
 export const DEFAULT_TIME_ZONE = 'UTC';
 
 export enum LocaleSource {
