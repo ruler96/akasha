@@ -231,7 +231,7 @@ describe('enqueueEdgeBacklogOf', () => {
       jobs: [
         {
           sourceId: sourceIdOf({ index: 0 }),
-          contentSha256: contentHashOf({ text: ELIGIBLE_TEXT }),
+          contentSha256: await sha256Hex({ text: ELIGIBLE_TEXT }),
           promptVersion: 'older-prompt',
           model: 'fixture-model',
           at: AT,
