@@ -1,4 +1,3 @@
-import { systemClock } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { CLOCK_DIGITS, MINUTES_PER_HOUR, PROGRESS_INTERVAL_MILLISECONDS, PROGRESS_START_PHASE, SECONDS_PER_MINUTE } from './constants';
 import { repeatEvery } from './node-adapters';
@@ -80,14 +79,16 @@ export async function withProgress<Result>({
 export function runWithProgress<Result>({
   label,
   run,
+  clock,
 }: {
   label: string;
   run: (progress: ProgressReporter) => Promise<Result>;
+  clock: () => number;
 }): Promise<Result> {
   return withProgress({
     label,
     write: (text) => process.stderr.write(text),
-    now: systemClock.now,
+    now: clock,
     intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
     run,
   });

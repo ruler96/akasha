@@ -1,20 +1,16 @@
-import type { GrantScope } from './boxes';
-import { Domain, Sensitivity } from './contract';
-import { scopeCondition } from './graph-queries';
-import type { SqlStatement } from './sql-database';
+import {
+  auditStatement,
+  scopeCondition,
+  type Domain,
+  type GrantScope,
+  type NotImportedRepository,
+  type NotImportedRow,
+  type Sensitivity,
+  type SqlDatabase,
+  type SqlStatement,
+} from '@akasha/core';
 
-export type NotImportedRow = {
-  box: string;
-  name: string;
-  mime: string;
-  size: number;
-  reason: string;
-  detail: string | null;
-  sha256: string;
-  recordedAt: string;
-};
-
-export function recordNotImportedStatement({
+function recordNotImportedStatement({
   boxId,
   domain,
   sensitivity,
@@ -54,7 +50,7 @@ function liveVisibleWhere({ scope, since }: { scope: GrantScope; since: string }
   };
 }
 
-export function notImportedPageStatement({
+function notImportedPageStatement({
   scope,
   since,
   limit,
@@ -74,11 +70,28 @@ export function notImportedPageStatement({
   };
 }
 
-export function notImportedCountStatement({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
+function notImportedCountStatement({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
   const where = liveVisibleWhere({ scope, since });
   return { sql: `SELECT COUNT(*) AS count FROM not_imported n WHERE ${where.sql}`, params: where.params };
 }
 
-export function purgeExpiredNotImportedStatement({ since }: { since: string }): SqlStatement {
+function purgeExpiredNotImportedStatement({ since }: { since: string }): SqlStatement {
   return { sql: 'DELETE FROM not_imported WHERE recorded_at <= ?', params: [since] };
+}
+
+export function sqlNotImportedRepository({ database }: { database: SqlDatabase }): NotImportedRepository {
+  return {
+    recordNotImported: ({ entries, purgeSince }) =>
+      database.transaction([
+        purgeExpiredNotImportedStatement({ since: purgeSince }),
+        ...entries.flatMap(({ record, audit }) => [recordNotImportedStatement(record), auditStatement(audit)]),
+      ]),
+    notImportedPage: ({ scope, since, limit, offset }) =>
+      database.all<NotImportedRow>(notImportedPageStatement({ scope, since, limit, offset })),
+    notImportedCount: async ({ scope, since }) => {
+      const row = await database.first<{ count: number }>(notImportedCountStatement({ scope, since }));
+      if (row === null) throw new Error('Not imported count returned no row');
+      return row.count;
+    },
+  };
 }

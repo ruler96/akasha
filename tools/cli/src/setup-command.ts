@@ -78,6 +78,7 @@ export async function runSetup({
   runner,
   keychain,
   lock,
+  clock,
   fetcher,
   environment,
   isInteractive,
@@ -88,6 +89,7 @@ export async function runSetup({
   runner: CommandRunner;
   keychain: Keychain;
   lock: SessionLock;
+  clock: () => number;
   fetcher: Fetcher;
   environment: NodeJS.ProcessEnv;
   isInteractive: boolean;
@@ -98,6 +100,6 @@ export async function runSetup({
   const origin = originOfAddress({ address: url });
   const isSignedIn = hasEnvironmentToken({ environment }) || (await keychain.read({ host: new URL(origin).host })) !== null;
   if (!isSignedIn) await runLogin({ url, lock, keychain, fetcher, openBrowser, announce });
-  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher });
+  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }

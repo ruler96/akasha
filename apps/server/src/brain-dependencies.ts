@@ -1,12 +1,21 @@
 import type {
   AuditLog,
+  BoxRepository,
+  BrainInventory,
   Clock,
   EdgeExtractor,
+  EmbeddingBackfill,
+  ImportRepository,
+  GraphReadModel,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
   Embedder,
   HandoffRepository,
   HarnessReadModel,
   IntakeDuplicates,
   MediaTextExtractor,
+  NotImportedRepository,
   Pause,
   Random,
   RoleReadModel,
@@ -15,6 +24,7 @@ import type {
   UnitOfWork,
   Verifier,
   VerificationLanguage,
+  VerificationRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
 
@@ -26,6 +36,11 @@ export type BrainDependencies = {
   pause: Pause;
   jevVerifier: Verifier;
   jevLanguage: VerificationLanguage;
+  boxRepository: BoxRepository;
+  brainInventory: BrainInventory;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
   sourceEmbedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
@@ -34,6 +49,11 @@ export type BrainDependencies = {
   auditLog: AuditLog;
   unitOfWork: UnitOfWork;
   roleReadModel: RoleReadModel;
+  graphReadModel: GraphReadModel;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
   edgeExtractor: EdgeExtractor | null;

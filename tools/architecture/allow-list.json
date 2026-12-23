@@ -133,13 +133,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/harness-tools.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "server",
-    "adr": "0038"
-  },
-  {
     "file": "apps/server/src/invite-token.ts",
     "rule": "forbidden-api",
     "detail": "getRandomValues",
@@ -378,13 +371,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/client/src/retry-fetcher.ts",
-    "rule": "port-shadow",
-    "detail": "Pause",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
@@ -395,13 +381,6 @@
     "file": "libs/core/src/clock.ts",
     "rule": "forbidden-api",
     "detail": "Date.now",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/hybrid-sources.ts",
-    "rule": "forbidden-api",
-    "detail": "performance.now",
     "area": "core",
     "adr": "0030"
   },
@@ -469,13 +448,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/boxes-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:fs",
@@ -511,13 +483,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/import.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/media-preparation-migration.test.ts",
     "rule": "import",
     "detail": "node:sqlite",
@@ -535,27 +500,6 @@
     "file": "libs/core/test/node-sqlite-database.ts",
     "rule": "import",
     "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/search-sources.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/source-vectors-scale.test.ts",
-    "rule": "import",
-    "detail": "node:v8",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/source-vectors-scale.test.ts",
-    "rule": "import",
-    "detail": "node:vm",
     "area": "core",
     "adr": "0030"
   },
@@ -591,13 +535,6 @@
     "file": "libs/jev-client/src/jev-client.ts",
     "rule": "forbidden-api",
     "detail": "AbortSignal.timeout",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/jev-client/src/jev-client.ts",
-    "rule": "forbidden-api",
-    "detail": "fetch",
     "area": "adapters",
     "adr": "0030"
   },
@@ -721,48 +658,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/progress.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session-lock.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session-log.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/session.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/watch-scan.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "cli",
-    "adr": "0038"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
@@ -830,20 +725,6 @@
     "rule": "forbidden-api",
     "detail": "process.env",
     "area": "recall-eval",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "recall-eval",
-    "adr": "0038"
-  },
-  {
-    "file": "tools/recall-eval/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "tools",
     "adr": "0030"
   },
   {
