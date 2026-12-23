@@ -1,65 +1,26 @@
-import {
-  AgentRole,
-  createSourceVectorCache,
-  EmbedOutcomeKind,
-  VerificationLanguage,
-  MediaType,
-  memorySpendLedger,
-  Sensitivity,
-  systemClock,
-  type Random,
-  type SqlDatabase,
-  Tool,
-  EMBEDDING_SPEND_PROVIDER,
-} from '@akasha/core';
+import { MediaType, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import type { RoleContext } from '../src/context';
-import { ConnectionCapability } from '../src/connection-capability';
-import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
-import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
+import { intakeRoleContextOf, INTAKE_MODEL } from './intake-role-context';
 import { primaryOwner } from './owners';
 
 const WORK_BOX = 'work-personal';
-const INTAKE_MODEL = 'test-model';
 const INTAKE_TEXT = 'Maria prefers the morning call on Tuesdays';
 const RANDOM_SOURCE_ID = 'random-source-id';
-
-function roleContextOf({ database, random }: { database: SqlDatabase; random: Random }): RoleContext {
-  return {
-    scope: { role: AgentRole.Owner, allowedBoxes: null },
-    clientId: 'random-test-client',
-    database,
-    jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
-    jevLanguage: VerificationLanguage.Portuguese,
-    connection: {} as ConnectionCapability,
-    verificationFlight: { isRunning: false },
-    scheduleMediaExtraction: () => Promise.resolve(),
-    preparesMedia: false,
-    embedder: {
-      model: INTAKE_MODEL,
-      dimension: 1,
-      embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
-    },
-    vectorCache: createSourceVectorCache(),
-    pause: systemPause,
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
-    intakeDuplicates: sqlIntakeDuplicates({ database }),
-    scheduleSourceVectors: () => Promise.resolve(),
-    isEdgeExtractorConfigured: false,
-    spendLedger: memorySpendLedger(),
-    random,
-    clock: systemClock,
-  };
-}
+const UNUSED_VERIFIER = { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 };
 
 describe('source intake reads source ids from the injected random source', () => {
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database) => {
-        const context = roleContextOf({ database, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
+      work: async (database, _storage, repositories) => {
+        const context = intakeRoleContextOf({
+          database,
+          repositories,
+          random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
+          jevVerifier: UNUSED_VERIFIER,
+        });
         const choice = await chooseBox({ context, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({

@@ -1,75 +1,172 @@
 import {
+  EMBEDDING_SPEND_PROVIDER,
   paidCallRecorderOf,
   systemClock,
+  withEmbeddingSpendCap,
   withSpendCap,
-  type IntakeDuplicates,
-  type Pause,
-  type SpendLedger,
-  type Verifier,
+  type SpendCap,
+  type BoxRepository,
+  type EmbeddingBackfill,
+  type AuditLog,
+  type EntityRepository,
+  type GraphRepository,
+  type BrainInventory,
+  type ImportRepository,
+  type NotImportedRepository,
+  type SourceMoveRepository,
+  type ExportRepository,
+  type RestoreRepository,
+  type VerificationRepository,
 } from '@akasha/core';
-import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlNotImportedRepository,
+  sqlExportRepository,
+  sqlRestoreRepository,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlIntakeRepository,
+  sqlMediaJobRepository,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
+  sqlSourceMoveRepository,
+  sqlSpendLedger,
+  sqlVerificationRepository,
+  sqlBoxRepository,
+  sqlEmbeddingBackfill,
+  sqlBrainInventory,
+  sqlHandoffRepository,
+  sqlGraphReadModel,
+  sqlHarnessReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
+  sqlVectorIndex,
+} from '@akasha/store-sqlite';
+import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
+import { openRouterBaseUrlOf } from './config';
+import { systemStopwatch } from './stopwatch-adapter';
+import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
-import { typeSafeTransportOf, type JevTransport, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
+import { typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './configuration';
 import { DirectoryUnavailableError } from './directory';
 import { BrainStore as CoreBrainStore } from './brain-store';
+import type { BrainDependencies } from './brain-dependencies';
 import { createDurableDatabase } from './durable-sql-database';
 import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
+import { jevLanguageOf } from './jev-language';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
 import { serveRequest } from './oauth-adapter';
+import { systemRandom } from './random-adapter';
+import { systemTimingSafeComparer } from './timing-safe-comparer-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
+import { workersAiEmbedder } from './workers-ai-embedder-adapter';
+import { workersAiExtractor } from './workers-ai-extractor-adapter';
+
+export { classifyAiError, plainTextExtractor, workersAiExtractor } from './workers-ai-extractor-adapter';
+export { workersAiEmbedder } from './workers-ai-embedder-adapter';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
-export class BrainStore extends CoreBrainStore {
-  protected ownerSpendLedger(): SpendLedger {
-    return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
-  }
+export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPreparationPort | null {
+  const namespace = env.MEDIA_PREPARER;
+  if (namespace === undefined) return null;
+  return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
+}
 
-  protected intakeDuplicates(): IntakeDuplicates {
-    return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
-  }
-
-  protected preparationPort(): MediaPreparationPort | null {
-    const namespace = this.env.MEDIA_PREPARER;
-    if (namespace === undefined) return null;
-    return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
-  }
-
-  protected pause(): Pause {
-    return systemPause;
-  }
-
-  protected ownerJevVerifier(): Verifier {
-    const ledger = this.ownerSpendLedger();
-    return withSpendCap({
-      verifier: typeSafeJevVerifier({
-        key: verifierKeyOf({ value: this.env.TYPESAFE_API_KEY }),
-        transportOf: () => this.jevTransport(),
-        pause: systemPause,
-        recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
-      }),
-      spend: {
-        ledger,
-        provider: JEV_SPEND_PROVIDER,
-        capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: this.env.JEV_DAILY_SPEND_CAP_USD }),
-        clock: systemClock,
-      },
-    });
-  }
-
-  private jevTransport(): JevTransport {
-    return typeSafeTransportOf({
+export function brainDependenciesOf({ storage, env }: { storage: DurableObjectStorage; env: Cloudflare.Env }): BrainDependencies {
+  const database = createDurableDatabase({ storage });
+  const ledger = sqlSpendLedger({ database });
+  const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
+  const jevVerifier = withSpendCap({
+    verifier: typeSafeJevVerifier({
+      key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
+      transportOf: () =>
+        typeSafeTransportOf({
+          clock: systemClock,
+          fetcher: systemFetchOf(),
+          url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }),
+        }),
+      pause: systemPause,
+      recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock, ownerTimeZone }),
+    }),
+    spend: {
+      ledger,
+      provider: JEV_SPEND_PROVIDER,
+      capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: env.JEV_DAILY_SPEND_CAP_USD }),
       clock: systemClock,
-      fetcher: systemFetchOf(),
-      url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
-    });
+      ownerTimeZone,
+    },
+  });
+  const embeddingSpend: SpendCap = {
+    ledger,
+    provider: EMBEDDING_SPEND_PROVIDER,
+    capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: env.EMBEDDING_DAILY_SPEND_CAP_USD }),
+    clock: systemClock,
+    ownerTimeZone,
+  };
+  return {
+    clock: systemClock,
+    random: systemRandom(),
+    pause: systemPause,
+    jevVerifier,
+    jevLanguage: jevLanguageOf({ value: env.JEV_LANGUAGE }),
+    sourceEmbedder: withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: env.AI }), spend: embeddingSpend }),
+    embeddingSpend,
+    intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
+    boxRepository: sqlBoxRepository({ database }),
+    brainInventory: sqlBrainInventory({ database }),
+    notImportedRepository: sqlNotImportedRepository({ database }),
+    importRepository: sqlImportRepository({ database }),
+    verificationRepository: sqlVerificationRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
+    intakeRepository: sqlIntakeRepository({ database }),
+    edgeJobRepository: sqlEdgeJobRepository({ database }),
+    edgeSourceCatalog: sqlEdgeSourceCatalog({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: systemStopwatch(),
+    toolServerOf: mcpToolServerOf,
+    mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
+    preparesMedia: env.MEDIA_PREPARER !== undefined,
+    edgeExtractor:
+      env.OPENROUTER_API_KEY === undefined
+        ? null
+        : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
+    spendLedger: ledger,
+    ownerTimeZone,
+  };
+}
+
+export class BrainStore extends CoreBrainStore {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    super(state, env, brainDependenciesOf({ storage: state.storage, env }));
   }
 }
 
@@ -77,7 +174,13 @@ export { MediaPreparationDurableContainer };
 
 export default {
   async fetch(request: Request, env: Cloudflare.Env, executionContext: ExecutionContext): Promise<Response> {
-    const response = await serveRequest({ request, env, executionContext }).catch((error: unknown) => {
+    const response = await serveRequest({
+      request,
+      env,
+      executionContext,
+      random: systemRandom(),
+      timingSafeComparer: systemTimingSafeComparer(),
+    }).catch((error: unknown) => {
       if (error instanceof DirectoryUnavailableError)
         return textResponse({ text: DIRECTORY_UNAVAILABLE_TEXT, status: HttpStatus.ServiceUnavailable });
       if (error instanceof RateLimiterUnavailableError)

@@ -10,7 +10,7 @@ import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
 import { ExportRecordKind, type ExportRecord } from './export-records';
 import { CommitmentStatus, FactStatus } from './graph-enums';
 import type { RestoreRecord } from './restore-records';
-import { restoreOrdered } from './restore-statements';
+import { restoreOrdered } from './restore-references';
 
 const nullableText = z.string().nullable();
 

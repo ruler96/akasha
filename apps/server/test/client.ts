@@ -16,6 +16,10 @@ import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUT
 import { createAuthorizationOptions } from '../src/oauth-adapter';
 import type { TestOwner } from './owners';
 import type { AuthenticatorFlaws } from './software-authenticator';
+import { testRandom } from './system-random';
+import { testTimingSafeComparer } from './timing-safe-comparer';
+
+const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
 
 export const ORIGIN_ADDRESS = 'http://localhost:8787';
 export const RESOURCE_ADDRESS = `${ORIGIN_ADDRESS}${RESOURCE_ROUTE}`;
@@ -51,7 +55,15 @@ export async function generateVerifierPair(): Promise<VerifierPair> {
 }
 
 export function oauthHelpers(): OAuthHelpers {
-  return getOAuthApi(createAuthorizationOptions({ resource: RESOURCE_ADDRESS, origin: ORIGIN_ADDRESS }), env);
+  return getOAuthApi(
+    createAuthorizationOptions({
+      resource: RESOURCE_ADDRESS,
+      origin: ORIGIN_ADDRESS,
+      random: testRandom,
+      timingSafeComparer: testTimingSafeComparer,
+    }),
+    env,
+  );
 }
 
 function registrationBody({ overrides }: { overrides: Record<string, unknown> }): string {
@@ -190,7 +202,7 @@ export async function submitSignIn({
   return SELF.fetch(routeOf({ url, route: AUTHORIZE_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
-    body: JSON.stringify({ role, confirmedHost, response }),
+    body: JSON.stringify({ role, confirmedHost, browser: BROWSER_LOCALE, response }),
   });
 }
 

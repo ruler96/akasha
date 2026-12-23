@@ -5,6 +5,7 @@ import { ConnectionCapability, SelectionOutcome } from '../src/connection-capabi
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ORIGIN_ADDRESS } from './client';
 import { primaryOwner } from './owners';
+import { testRandom } from './system-random';
 
 const CLOCKED_AT_MILLISECONDS = Date.UTC(2026, 0, 1);
 const GRANT_ID = 'clocked-approval-grant';
@@ -27,6 +28,7 @@ describe('a connection approval expires a fixed time after the injected clock re
       directory: env.DIRECTORY,
       origin: ORIGIN_ADDRESS,
       clock: { now: () => CLOCKED_AT_MILLISECONDS },
+      random: testRandom,
     });
     const result = await capability.select({
       selection: { mode: ConnectionBoxMode.Selected, boxes: [RESTRICTED_BOX.slug] },
