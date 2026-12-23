@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   CHARACTERS_PER_TOKEN,
   CLIENT_ERROR_STATUS_MINIMUM,
-  MILLISECONDS_PER_SECOND,
   SERVER_ERROR_STATUS_MINIMUM,
   TOKENS_PER_MILLION,
   sanitizeTextOf,
@@ -26,13 +25,6 @@ export function typeSafeStatusErrorOf({
   const isClientError = status >= CLIENT_ERROR_STATUS_MINIMUM && status < SERVER_ERROR_STATUS_MINIMUM;
   const detail = isClientError ? refusalDetailOf({ json, contentType }) : null;
   return new TypeSafeStatusError({ status, detail, retryAfterMilliseconds });
-}
-
-export function retryAfterMillisecondsOf({ header }: { header: string | null }): number | null {
-  if (header === null) return null;
-  const seconds = Number(header);
-  if (!Number.isFinite(seconds) || seconds < 0) return null;
-  return seconds * MILLISECONDS_PER_SECOND;
 }
 
 export class JevResponseOversizedError extends Error {
