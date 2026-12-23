@@ -188,10 +188,10 @@ export function entitiesInScopeStatement({ boxScope }: { boxScope: BoxScope }): 
   };
 }
 
-export function ownerEntityStatement(): SqlStatement {
+export function ownerEntityStatement({ boxId }: { boxId: number }): SqlStatement {
   return {
     sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
-      FROM entities e WHERE e.role = ?`,
-    params: [EntityRole.Owner],
+      FROM entities e WHERE e.role = ? AND e.box_id = ?`,
+    params: [EntityRole.Owner, boxId],
   };
 }

@@ -56,6 +56,8 @@ const WINDOW_SHA256 = 'a'.repeat(64);
 const SOURCE_ID = 'source-writer';
 const MODEL = 'test-model';
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
+const OTHER_SOURCE_ID = 'source-writer-other-box';
+const OTHER_CONTENT_HASH = 'e'.repeat(64);
 const clock = { now: () => NOW_MILLISECONDS };
 
 function fakeEmbedderOf({
@@ -82,11 +84,23 @@ function unitVectorWithCosineOf({ cosine }: { cosine: number }): number[] {
   return [cosine, Math.sqrt(1 - cosine * cosine)];
 }
 
-async function seedSource({ database }: { database: SqlDatabase }): Promise<void> {
+async function seedSource({
+  database,
+  sourceId = SOURCE_ID,
+  domain = Domain.Work,
+  sensitivity = Sensitivity.Personal,
+  contentHash = 'd'.repeat(64),
+}: {
+  database: SqlDatabase;
+  sourceId?: string;
+  domain?: Domain;
+  sensitivity?: Sensitivity;
+  contentHash?: string;
+}): Promise<void> {
   await database.run({
     sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
-      VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [SOURCE_ID, 'd'.repeat(64), `r2-${SOURCE_ID}`, NOW, BOX_SLUG],
+      VALUES (?, 'note', ?, ?, ?, ?, ?, 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
+    params: [sourceId, contentHash, `r2-${sourceId}`, NOW, domain, sensitivity, defaultBoxSlug({ domain, sensitivity })],
   });
 }
 
@@ -444,6 +458,79 @@ describe('edge entity writer', () => {
         expect((await edgeRows({ database })).map(({ fromName, relation }) => ({ fromName, relation }))).toEqual([
           { fromName: 'dono', relation: RelationKind.Spouse },
           { fromName: 'dono', relation: RelationKind.Friend },
+        ]);
+      },
+    });
+  });
+
+  it('writes one owner entity per box, and each owner edge on the owner entity of its own box', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await seedSource({
+          database,
+          sourceId: OTHER_SOURCE_ID,
+          domain: Domain.Home,
+          sensitivity: Sensitivity.Personal,
+          contentHash: OTHER_CONTENT_HASH,
+        });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Spouse,
+                  label: 'spouse',
+                  to: 'Helena',
+                  evidence: 'Helena é a esposa do dono',
+                },
+              ],
+            },
+          ],
+        });
+        await writer.write({
+          sourceId: OTHER_SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Friend,
+                  label: 'friend',
+                  to: 'Tomás',
+                  evidence: 'Tomás é amigo do dono',
+                },
+              ],
+            },
+          ],
+        });
+        const owners = await database.all<{ boxId: number }>({
+          sql: 'SELECT box_id AS boxId FROM entities WHERE role = ? ORDER BY box_id',
+          params: [EntityRole.Owner],
+        });
+        const [workOwner, homeOwner] = owners;
+        if (workOwner === undefined || homeOwner === undefined) throw new Error('one owner entity per box expected');
+        expect(new Set(owners.map(({ boxId }) => boxId)).size).toEqual(2);
+        expect(
+          await database.all<{ relation: string; fromBoxId: number; edgeBoxId: number }>({
+            sql: `SELECT e.relation AS relation, f.box_id AS fromBoxId, e.box_id AS edgeBoxId
+              FROM edges e JOIN entities f ON f.id = e.from_entity_id WHERE f.role = ? ORDER BY e.id`,
+            params: [EntityRole.Owner],
+          }),
+        ).toEqual([
+          { relation: RelationKind.Spouse, fromBoxId: workOwner.boxId, edgeBoxId: workOwner.boxId },
+          { relation: RelationKind.Friend, fromBoxId: homeOwner.boxId, edgeBoxId: homeOwner.boxId },
         ]);
       },
     });

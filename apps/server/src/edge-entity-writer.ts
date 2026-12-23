@@ -13,6 +13,7 @@ import {
   ReviewOrigin,
   normalizeText,
   EntityDecisionKind,
+  isOwnerAliasOf,
   resolveEntityDecisionOf,
   type Clock,
   type OwnerTimeZone,
@@ -46,10 +47,6 @@ type EndpointResolution = {
   operations: WriteOperation[];
   mergeCandidates: { entityId: number; similarity: number }[];
 };
-
-function isOwnerAlias({ name }: { name: string }): boolean {
-  return normalizeText({ text: name }) === EDGE_OWNER_ALIAS;
-}
 
 function tokensOf({ name }: { name: string }): string[] {
   return normalizeText({ text: name })
@@ -116,7 +113,7 @@ async function resolveEndpoint({
   originModel: string;
   at: string;
 }): Promise<EndpointResolution> {
-  if (isOwnerAlias({ name })) return ownerEndpointOf({ entities, placement, sourceId });
+  if (isOwnerAliasOf({ name })) return ownerEndpointOf({ entities, placement, sourceId });
   const exact = await resolveEntity({ entities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
   if (exact !== null) return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
   const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
@@ -182,7 +179,7 @@ async function ownerEndpointOf({
   placement: EdgeSourcePlacement;
   sourceId: string;
 }): Promise<EndpointResolution> {
-  const owner = await entities.ownerEntity();
+  const owner = await entities.ownerEntity({ boxId: placement.boxId });
   if (owner !== null) return { reference: { entityId: owner.entityId }, operations: [], mergeCandidates: [] };
   return {
     reference: { name: EDGE_OWNER_ALIAS, boxId: placement.boxId },

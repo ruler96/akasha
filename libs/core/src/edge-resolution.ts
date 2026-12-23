@@ -5,6 +5,10 @@ import { normalizeText } from './text';
 
 export type EntityCandidateName = { entityId: number; names: string[]; similarity: number };
 
+export function isOwnerAliasOf({ name }: { name: string }): boolean {
+  return normalizeText({ text: name }) === EDGE_OWNER_ALIAS;
+}
+
 export enum EntityDecisionKind {
   Attach = 'Attach',
   Propose = 'Propose',

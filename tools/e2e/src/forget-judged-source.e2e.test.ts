@@ -1,7 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ChunkKind, ConnectionBoxMode, Domain, KindVisibility, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ChunkKind,
+  EdgeConfidence,
+  ConnectionBoxMode,
+  Domain,
+  KindVisibility,
+  MediaType,
+  RelationKind,
+  Sensitivity,
+  Tool,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -22,6 +33,8 @@ const COLLEAGUES_EDGE = {
   label: RelationKind.WorksWith,
   to: 'João',
   evidence: 'Marta trabalha com João',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 
 type Remembered = { sourceId: string; alreadyRegistered: boolean };

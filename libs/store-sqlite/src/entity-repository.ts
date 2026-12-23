@@ -20,7 +20,7 @@ export function sqlEntityRepository({ database }: { database: SqlDatabase }): En
     aliasCandidates: ({ grant, normalizedAlias }) =>
       database.all<EntityCandidate>(entityByAliasStatement({ boxScope: boxScopeOf({ scope: grant }), normalizedAlias })),
     visibleEntities: ({ grant }) => database.all<EntityCandidate>(entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: grant }) })),
-    ownerEntity: () => database.first<EntityCandidate>(ownerEntityStatement()),
+    ownerEntity: ({ boxId }) => database.first<EntityCandidate>(ownerEntityStatement({ boxId })),
     createEntityOperation: ({ request, domain, sensitivity, boxId, originSourceId, role }) =>
       sqlWriteOperation({ statements: createEntityStatements({ request, domain, sensitivity, boxId, originSourceId, role }) }),
     mergeEntitiesOperation: (request) => sqlWriteOperation({ statements: mergeEntitiesStatements(request) }),

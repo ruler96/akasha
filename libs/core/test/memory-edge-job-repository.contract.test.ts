@@ -25,8 +25,6 @@ describe('memory edge job repository', () => {
         }),
       ],
     });
-    expect(await repository.queuedKeys({ promptVersion: 'v1', model: 'm' })).toEqual([
-      { sourceId: 'source-a', contentSha256: expect.any(String) },
-    ]);
+    expect(await repository.queuedKeys({ model: 'm' })).toEqual([{ sourceId: 'source-a', contentSha256: expect.any(String) }]);
   });
 });

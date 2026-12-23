@@ -22,7 +22,7 @@ export type EntityRepository = {
   entityScope({ entityId }: { entityId: number }): Promise<EntityScopeRecord | null>;
   aliasCandidates({ grant, normalizedAlias }: { grant: GrantScope; normalizedAlias: string }): Promise<EntityCandidate[]>;
   visibleEntities({ grant }: { grant: GrantScope }): Promise<EntityCandidate[]>;
-  ownerEntity(): Promise<EntityCandidate | null>;
+  ownerEntity({ boxId }: { boxId: number }): Promise<EntityCandidate | null>;
   createEntityOperation(request: CreateEntityRequest): WriteOperation;
   mergeEntitiesOperation(request: MergeEntitiesRequest): WriteOperation;
 };

@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, Divergence, Domain, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Divergence, Domain, EntityRole, FactStatus, RelationKind, RelationshipReview, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { queryBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -295,6 +295,12 @@ describe('reviewing and reading relationships', () => {
       ],
     });
     await acceptAll({ token });
+    const owners = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT e.role AS role, b.slug AS box FROM entities e JOIN boxes b ON b.id = e.box_id WHERE e.role = ?',
+      params: [EntityRole.Owner],
+    });
+    expect(owners).toEqual([{ role: EntityRole.Owner, box: FAMILY.slug }]);
     const path = (await call({ token, name: Tool.Path, args: { box: FAMILY.slug, from: 'dono', to: 'Marcos' } })) as Path;
     expect(path.found).toBe(true);
     expect(path.hops.map((hop) => [hop.other, hop.relation])).toEqual([

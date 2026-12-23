@@ -138,9 +138,7 @@ export async function enqueueEdgeBacklogOf({
   chunkJudgments: ChunkJudgmentRepository;
   ignoredChunkKinds: ChunkKind[];
 }): Promise<EdgeBacklog> {
-  const queuedKeys = new Set(
-    (await edgeJobs.queuedKeys({ promptVersion: edgeJobIdentity.promptVersion, model: edgeJobIdentity.model })).map(edgeKeyOf),
-  );
+  const queuedKeys = new Set((await edgeJobs.queuedKeys({ model: edgeJobIdentity.model })).map(edgeKeyOf));
   const tally = await scanBacklogOf({ edgeSources, queuedKeys, limit, ceiling, after: null, tally: EMPTY_TALLY });
   await edgeJobs.enqueueAll({
     jobs: tally.pending.map((source) => ({

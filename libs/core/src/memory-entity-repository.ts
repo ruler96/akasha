@@ -69,8 +69,8 @@ export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): Memor
     },
     visibleEntities: async ({ grant }) =>
       state.entities.filter((entity) => isRowInScope({ scope: grant, row: entity, boxes })).map(candidateOf),
-    ownerEntity: async () => {
-      const owner = state.entities.find((entity) => entity.role === EntityRole.Owner);
+    ownerEntity: async ({ boxId }) => {
+      const owner = state.entities.find((entity) => entity.role === EntityRole.Owner && entity.boxId === boxId);
       return owner === undefined ? null : candidateOf(owner);
     },
     createEntityOperation: (request: CreateEntityRequest) =>
