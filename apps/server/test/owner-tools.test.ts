@@ -387,6 +387,18 @@ describe('set_user_locale', () => {
     expect(row).toEqual({ locale: 'en-GB', locale_source: 'owner_set', time_zone: 'Europe/London', time_zone_source: 'owner_set' });
   });
 
+  it('is returned by status, so the command line reads the same owner values', async () => {
+    const owner = await ownerToken();
+    await callTool({ token: owner.accessToken, name: Tool.SetUserLocale, args: { locale: 'pt-BR', timeZone: 'America/Sao_Paulo' } });
+    const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as { userLocale: unknown };
+    expect(status.userLocale).toEqual({
+      locale: 'pt-BR',
+      timeZone: 'America/Sao_Paulo',
+      localeSource: 'owner_set',
+      timeZoneSource: 'owner_set',
+    });
+  });
+
   it('refuses an unknown zone and changes nothing', async () => {
     const owner = await ownerToken();
     const response = await callTool({

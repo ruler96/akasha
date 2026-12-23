@@ -204,6 +204,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           connection: { state: connectionBoxStateOf({ selection }), selection },
           boxes,
           pendingEnrichment: enrichment.count,
+          userLocale: context.userLocale,
           ...(scope.role === AgentRole.Owner ? { vectorBackfill } : {}),
         },
       });
