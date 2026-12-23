@@ -285,13 +285,15 @@ function keptNameCondition(): string {
       AND ${entityReferencedSql({ entityColumn: 'entity_names.entity_id' })}))`;
 }
 
-function referencingRowsSql(): string {
-  return `SELECT source_id, subject_entity_id AS entity_id, box_id FROM facts_unified
-    UNION ALL SELECT source_id, object_entity_id, box_id FROM facts_unified
-    UNION ALL SELECT source_id, owner_entity_id, box_id FROM commitments_unified
-    UNION ALL SELECT source_id, entity_id, box_id FROM evidence_unified
-    UNION ALL SELECT source_id, from_entity_id, box_id FROM edges_unified
-    UNION ALL SELECT source_id, to_entity_id, box_id FROM edges_unified`;
+function referencingSourceSql(): string {
+  return `COALESCE(
+    (SELECT source_id FROM facts_unified WHERE subject_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM facts_unified WHERE object_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM commitments_unified WHERE owner_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM evidence_unified WHERE entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM edges_unified WHERE from_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT source_id FROM edges_unified WHERE to_entity_id = entity_names.entity_id LIMIT 1)
+  )`;
 }
 
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
@@ -338,11 +340,7 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     },
     {
       sql: `UPDATE entity_names
-        SET origin_source_id = (
-          SELECT referencing.source_id FROM (${referencingRowsSql()}) referencing
-          WHERE referencing.entity_id = entity_names.entity_id
-          LIMIT 1
-        )
+        SET origin_source_id = ${referencingSourceSql()}
         WHERE entity_names.origin_source_id = ?
           AND ${keptNameCondition()}`,
       params: [sourceId],
