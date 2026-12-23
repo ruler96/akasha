@@ -1,4 +1,5 @@
-import { systemClock, systemRandom } from '@akasha/core';
+import { systemClock } from '@akasha/core';
+import { systemRandom } from './random-adapter';
 import { runCommand } from '@akasha/media-preparer';
 import { estimateVerifyUsd } from './import-cost-adapter';
 import { startCallbackServer } from './callback-server';
@@ -24,7 +25,7 @@ import { dryRunPrefixOf, writeReportOf } from './report-output';
 import { failureOutputOf } from './command-failure';
 
 const clock = systemClock.now;
-const random = systemRandom;
+const random = systemRandom();
 const environment = processEnvironment();
 const keychain = createKeychain({
   platform: process.platform,

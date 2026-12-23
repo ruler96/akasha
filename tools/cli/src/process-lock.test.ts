@@ -1,7 +1,8 @@
-import { systemClock, systemRandom } from '@akasha/core';
+import { systemClock } from '@akasha/core';
 import { homedir } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { processLockOf } from './session';
+import { fakeRandom } from './fake-random';
 
 vi.mock('node:os', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:os')>();
@@ -16,7 +17,7 @@ describe('processLockOf', () => {
       throw new Error('uv_os_homedir ENOENT');
     });
     await expect(
-      processLockOf({ clock: systemClock.now, random: systemRandom, environment: TOKEN_ENVIRONMENT }).run(async () => 'written'),
+      processLockOf({ clock: systemClock.now, random: fakeRandom, environment: TOKEN_ENVIRONMENT }).run(async () => 'written'),
     ).resolves.toBe('written');
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });

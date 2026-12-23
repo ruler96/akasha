@@ -235,54 +235,103 @@ export async function watchCommand({
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
-  if (parsed.action === WatchAction.Install) {
-    const invokedPath = process.argv[1];
-    if (invokedPath === undefined) throw new CommandFailure({ key: OutputTextKey.WatchScriptPathMissing, values: {} });
-    const scriptPath = realpathSync(invokedPath);
-    const userId = process.getuid?.();
-    if (userId === undefined) throw new CommandFailure({ key: OutputTextKey.WatchUserIdMissing, values: {} });
-    const outcome = await installLaunchAgentOf({
-      home: homeDirectoryOf(),
-      userId,
-      programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
-      runLaunchctl,
-      locale: (await processLocaleOrFallback({ clock, random, environment, keychain })).locale,
-    });
-    process.stdout.write(`${outcome.steps.join('\n')}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Status) {
-    const store = await loadWatchStore({ path: storePath });
-    const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
-    writeReportOf({ lines: watchStatusLinesOf({ store, locale }), locale });
-    return;
-  }
-  if (parsed.action === WatchAction.Add) {
-    const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
-    await saveWatchStore({ path: storePath, store });
-    const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
-    process.stdout.write(
-      `${outputTemplateOf({ key: OutputTextKey.WatchAdded, locale, values: { folder: parsed.folder, box: parsed.box } }).text}\n`,
-    );
-    return;
-  }
-  if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({
-      storePath,
-      planDirectory,
-      estimateCostUsd,
-      clock,
-      environment,
-      platform,
-      keychain,
-      random,
-    });
-    if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
-    return;
-  }
+  if (parsed.action === WatchAction.Install) return installWatchAgentCommand({ clock, random, environment, keychain });
+  if (parsed.action === WatchAction.Status) return statusWatchCommand({ storePath, clock, random, environment, keychain });
+  if (parsed.action === WatchAction.Add)
+    return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box, clock, random, environment, keychain });
+  const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random });
+  if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
+  return runLoopCommand({ runCycle, clock, random, environment, keychain });
+}
+
+async function installWatchAgentCommand({
+  clock,
+  random,
+  environment,
+  keychain,
+}: {
+  clock: () => number;
+  random: Random;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+}): Promise<void> {
+  const invokedPath = process.argv[1];
+  if (invokedPath === undefined) throw new CommandFailure({ key: OutputTextKey.WatchScriptPathMissing, values: {} });
+  const scriptPath = realpathSync(invokedPath);
+  const userId = process.getuid?.();
+  if (userId === undefined) throw new CommandFailure({ key: OutputTextKey.WatchUserIdMissing, values: {} });
+  const outcome = await installLaunchAgentOf({
+    home: homeDirectoryOf(),
+    userId,
+    programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
+    runLaunchctl,
+    locale: (await processLocaleOrFallback({ clock, random, environment, keychain })).locale,
+  });
+  process.stdout.write(`${outcome.steps.join('\n')}\n`);
+}
+
+async function statusWatchCommand({
+  storePath,
+  clock,
+  random,
+  environment,
+  keychain,
+}: {
+  storePath: string;
+  clock: () => number;
+  random: Random;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+}): Promise<void> {
+  const store = await loadWatchStore({ path: storePath });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
+  writeReportOf({ lines: watchStatusLinesOf({ store, locale }), locale });
+}
+
+async function addWatchFolderCommand({
+  storePath,
+  folder,
+  box,
+  clock,
+  random,
+  environment,
+  keychain,
+}: {
+  storePath: string;
+  folder: string;
+  box: string;
+  clock: () => number;
+  random: Random;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+}): Promise<void> {
+  const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
+  await saveWatchStore({ path: storePath, store });
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
+  process.stdout.write(`${outputTemplateOf({ key: OutputTextKey.WatchAdded, locale, values: { folder, box } }).text}\n`);
+}
+
+export async function runOnceCommand({ runCycle }: { runCycle: () => Promise<WatchCycleOutcome> }): Promise<void> {
+  const outcome = await runCycle();
+  if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
+}
+
+async function runLoopCommand({
+  runCycle,
+  clock,
+  random,
+  environment,
+  keychain,
+}: {
+  runCycle: () => Promise<WatchCycleOutcome>;
+  clock: () => number;
+  random: Random;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+}): Promise<void> {
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random }),
+      runCycle,
       reportFailure: (message) => process.stderr.write(`${message}\n`),
       locale: (await processLocaleOrFallback({ clock, random, environment, keychain })).locale,
     });

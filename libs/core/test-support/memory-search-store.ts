@@ -1,15 +1,12 @@
 import {
-  AgentRole,
-  domainsAllowedFor,
   encodeVector,
   SEARCH_LINES_PER_SOURCE,
   segmentsOf,
   SearchKind,
-  sensitivitiesAllowedFor,
   TermMatch,
   VECTOR_SCAN_PAGE_ROWS,
+  type BoxScope,
   type EmbeddedChunkVector,
-  type GrantScope,
   type IndexedChunk,
   type LexicalQuery,
   type PassagePositionRow,
@@ -55,12 +52,11 @@ function termMatches({ term, tokens, prefixMinLength }: { term: string; tokens: 
   return tokens.some((_, start) => words.every((word, offset) => tokens[start + offset] === word));
 }
 
-function isVisible({ scope, box }: { scope: GrantScope; box: MemoryBox }): boolean {
-  const isOwner = scope.role === AgentRole.Owner;
-  if (!domainsAllowedFor({ role: scope.role }).includes(box.domain)) return false;
-  if (!sensitivitiesAllowedFor({ role: scope.role }).includes(box.sensitivity)) return false;
-  if (scope.allowedBoxes !== null && !scope.allowedBoxes.includes(box.slug)) return false;
-  return isOwner || scope.allowedBoxes !== null || !box.restricted;
+function isVisible({ boxScope, box }: { boxScope: BoxScope; box: MemoryBox }): boolean {
+  if (!boxScope.domains.includes(box.domain)) return false;
+  if (!boxScope.sensitivities.includes(box.sensitivity)) return false;
+  if (boxScope.allowedSlugs !== null && !boxScope.allowedSlugs.includes(box.slug)) return false;
+  return !(boxScope.hidesRestricted && box.restricted);
 }
 
 function matchedTermsOf({ row, terms, prefixMinLength }: { row: MemoryRow; terms: string[]; prefixMinLength?: number }): number {
@@ -82,10 +78,10 @@ export function memorySearchStore(): SearchStore {
     return box;
   }
 
-  function visibleSource({ scope, sourceId }: { scope: GrantScope; sourceId: string }): boolean {
+  function visibleSource({ boxScope, sourceId }: { boxScope: BoxScope; sourceId: string }): boolean {
     const source = sources.get(sourceId);
     if (source === undefined) return false;
-    return isVisible({ scope, box: source.box });
+    return isVisible({ boxScope, box: source.box });
   }
 
   function hasChunks({ sourceId }: { sourceId: string }): boolean {
@@ -102,12 +98,12 @@ export function memorySearchStore(): SearchStore {
     return [...sources.keys()].filter((sourceId) => !hasChunks({ sourceId }) && !isBackedOff({ sourceId, now })).sort();
   }
 
-  function sourceRowsOf({ scope, query }: { scope: GrantScope; query: LexicalQuery }): MemoryRow[] {
+  function sourceRowsOf({ boxScope, query }: { boxScope: BoxScope; query: LexicalQuery }): MemoryRow[] {
     return rows.filter(
       (row) =>
         (query.kind === undefined || row.kind === query.kind) &&
         (query.sourceIds === undefined || query.sourceIds.includes(row.sourceId)) &&
-        visibleSource({ scope, sourceId: row.sourceId }) &&
+        visibleSource({ boxScope, sourceId: row.sourceId }) &&
         (query.match === TermMatch.All
           ? query.terms.every((term) => matchedTermsOf({ row, terms: [term], prefixMinLength: query.prefixMinLength }) > 0)
           : matchedTermsOf({ row, terms: query.terms, prefixMinLength: query.prefixMinLength }) > 0),
@@ -142,7 +138,7 @@ export function memorySearchStore(): SearchStore {
     lexicalIndex: {
       searchRows: async (query) => {
         if (query.terms.length === 0) throw new Error('Search without terms');
-        const matched = sourceRowsOf({ scope: query.scope, query }).map((row) => ({
+        const matched = sourceRowsOf({ boxScope: query.boxScope, query }).map((row) => ({
           row,
           score: matchedTermsOf({ row, terms: query.terms, prefixMinLength: query.prefixMinLength }),
         }));
@@ -179,19 +175,19 @@ export function memorySearchStore(): SearchStore {
             };
           });
       },
-      passagePositions: async ({ term, scope, limit }) =>
+      passagePositions: async ({ term, boxScope, limit }) =>
         rows
           .filter(
             (row) =>
               row.kind === SearchKind.Excerpt &&
-              visibleSource({ scope, sourceId: row.sourceId }) &&
+              visibleSource({ boxScope, sourceId: row.sourceId }) &&
               termMatches({ term, tokens: tokensOf({ text: row.text }) }),
           )
           .slice(0, limit)
           .flatMap((row): PassagePositionRow[] => (row.position === null ? [] : [{ sourceId: row.sourceId, position: row.position }])),
-      sourceSummaries: async ({ sourceIds, scope }) =>
+      sourceSummaries: async ({ sourceIds, boxScope }) =>
         sourceIds
-          .filter((sourceId) => visibleSource({ scope, sourceId }))
+          .filter((sourceId) => visibleSource({ boxScope, sourceId }))
           .flatMap((sourceId): SourceSummary[] => {
             const source = sources.get(sourceId);
             if (source === undefined) return [];
@@ -222,13 +218,13 @@ export function memorySearchStore(): SearchStore {
           .filter((chunk) => chunk.model === model && chunk.rowId > Number(afterChunkId))
           .slice(0, VECTOR_SCAN_PAGE_ROWS)
           .map((chunk): IndexedChunk => ({ chunkId: String(chunk.rowId), sourceId: chunk.sourceId, vector: chunk.vector })),
-      visibleChunks: async ({ scope, model }) =>
+      visibleChunks: async ({ boxScope, model }) =>
         chunks
-          .filter((chunk) => chunk.model === model && isVisible({ scope, box: chunk.box }))
+          .filter((chunk) => chunk.model === model && isVisible({ boxScope, box: chunk.box }))
           .map((chunk) => ({ chunkId: String(chunk.rowId), sourceId: chunk.sourceId })),
-      scanPage: async ({ scope, model, afterChunkId }) =>
+      scanPage: async ({ boxScope, model, afterChunkId }) =>
         chunks
-          .filter((chunk) => chunk.model === model && chunk.rowId > Number(afterChunkId) && isVisible({ scope, box: chunk.box }))
+          .filter((chunk) => chunk.model === model && chunk.rowId > Number(afterChunkId) && isVisible({ boxScope, box: chunk.box }))
           .slice(0, VECTOR_SCAN_PAGE_ROWS)
           .map((chunk): IndexedChunk => ({ chunkId: String(chunk.rowId), sourceId: chunk.sourceId, vector: chunk.vector })),
     },
