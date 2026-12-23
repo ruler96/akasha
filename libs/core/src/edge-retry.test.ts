@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { EDGE_RETRY_BASE_MILLISECONDS, EDGE_RETRY_MAX_MILLISECONDS } from './constants';
 import { edgeRetryDelayMillisecondsOf } from './edge-retry';
 
-const FULL_FRACTION = { uuid: () => 'unused', fraction: () => 1 };
-const NO_FRACTION = { uuid: () => 'unused', fraction: () => 0 };
+const FULL_FRACTION = { uuid: () => 'unused', fraction: () => 1, bytes: ({ length }: { length: number }) => new Uint8Array(length) };
+const NO_FRACTION = { uuid: () => 'unused', fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) };
 
 describe('edge retry delay', () => {
   it('doubles from the base with each attempt at full jitter', () => {

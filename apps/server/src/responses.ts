@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { NONCE_BYTES } from './constants';
 import { ContentType, HttpHeader, HttpStatus } from './enums';
@@ -37,13 +38,15 @@ export function pageResponse({
   body,
   script,
   status,
+  random,
 }: {
   title: string;
   body: string;
   script: string;
   status: HttpStatus;
+  random: Random;
 }): Response {
-  const nonce = isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(NONCE_BYTES)));
+  const nonce = isoBase64URL.fromBuffer(random.bytes({ length: NONCE_BYTES }));
   const html = `<!doctype html>
 <html lang="en">
 <head>
