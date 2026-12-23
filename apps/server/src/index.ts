@@ -1,9 +1,12 @@
 import {
   paidCallRecorderOf,
   systemClock,
+  systemRandom,
   withSpendCap,
+  type BoxRepository,
   type EmbeddingBackfill,
   type AuditLog,
+  type BrainInventory,
   type HandoffRepository,
   type GraphReadModel,
   type HarnessReadModel,
@@ -27,7 +30,9 @@ import {
   sqlSpendLedger,
   sqlVerificationRepository,
   sqlAuditLog,
+  sqlBoxRepository,
   sqlEmbeddingBackfill,
+  sqlBrainInventory,
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
@@ -59,6 +64,10 @@ const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 export class BrainStore extends CoreBrainStore {
   protected ownerSpendLedger(): SpendLedger {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected boxRepository(): BoxRepository {
+    return sqlBoxRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected intakeDuplicates(): IntakeDuplicates {
@@ -95,6 +104,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected brainInventory(): BrainInventory {
+    return sqlBrainInventory({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected roleReadModel(): RoleReadModel {

@@ -5,7 +5,6 @@ import {
   MEMORY_PROTOCOL_URI,
   POLICY_BY_ROLE,
   SCOPES_CURRENT_URI,
-  visibleBoxesStatement,
   type BoxRecord,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -14,7 +13,7 @@ import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';
 import { ResourceName } from './harness-enums';
 
 export function registerResources({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection } = context;
+  const { boxRepository, scope, connection } = context;
 
   server.registerResource(
     ResourceName.MemoryProtocol,
@@ -33,7 +32,7 @@ export function registerResources({ server, context }: { server: McpServer; cont
     },
     async () => {
       const selection = await connection.selection();
-      const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const boxes = await boxRepository.visibleBoxes({ scope });
       const content = {
         role: scope.role,
         domains: domainsAllowedFor({ role: scope.role }),

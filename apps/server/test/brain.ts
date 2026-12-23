@@ -1,6 +1,6 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
-import { sqlImportRepository, sqlNotImportedRepository, sqlVerificationRepository } from '@akasha/store-sqlite';
+import { sqlBoxRepository, sqlImportRepository, sqlNotImportedRepository, sqlVerificationRepository } from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import type { TestOwner } from './owners';
 
@@ -12,6 +12,7 @@ function brainOf({ owner }: { owner: TestOwner }) {
 
 function repositoriesOf({ database }: { database: SqlDatabase }) {
   return {
+    boxRepository: sqlBoxRepository({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),

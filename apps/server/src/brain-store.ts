@@ -5,13 +5,13 @@ import {
   systemClock,
   type Clock,
   type Random,
-  visibleBoxesStatement,
   withSpendCap,
-  type BoxRecord,
+  type BoxRepository,
   type Verifier,
   type MediaTextExtractor,
   type AuditLog,
   type RoleReadModel,
+  type BrainInventory,
   type HandoffRepository,
   type GraphReadModel,
   type HarnessReadModel,
@@ -72,8 +72,6 @@ import { nowInstant } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
-const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
-
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
@@ -110,8 +108,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const database = createDurableDatabase({ storage: this.ctx.storage });
-    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    const boxes = await this.boxRepository().visibleBoxes({ scope: { role, allowedBoxes: slugs } });
     return boxes.map((box) => box.slug);
   }
 
@@ -124,20 +121,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async countSources(): Promise<number> {
-    const row = await createDurableDatabase({ storage: this.ctx.storage }).first<{ count: number }>({
-      sql: 'SELECT COUNT(*) AS count FROM sources',
-      params: [],
-    });
-    if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
-    return row.count;
+    return this.brainInventory().sourceCount();
   }
 
   async mediaSha256s(): Promise<string[]> {
-    const rows = await createDurableDatabase({ storage: this.ctx.storage }).all<{ sha256: string }>({
-      sql: 'SELECT sha256 FROM media',
-      params: [],
-    });
-    return rows.map((row) => row.sha256);
+    return this.brainInventory().mediaSha256s();
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
@@ -243,6 +231,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   protected abstract ownerSpendLedger(): SpendLedger;
 
+  protected abstract boxRepository(): BoxRepository;
   protected abstract intakeDuplicates(): IntakeDuplicates;
 
   protected abstract notImportedRepository(): NotImportedRepository;
@@ -259,6 +248,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract stopwatch(): Stopwatch;
 
   protected abstract handoffRepository(): HandoffRepository;
+
+  protected abstract brainInventory(): BrainInventory;
 
   protected abstract harnessReadModel(): HarnessReadModel;
 
@@ -330,6 +321,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             clientId: grant.clientId,
             database: createDurableDatabase({ storage: this.ctx.storage }),
+            boxRepository: this.boxRepository(),
             jevVerifier: this.ownerJevVerifier(),
             jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
             connection,

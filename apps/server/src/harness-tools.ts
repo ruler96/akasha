@@ -5,11 +5,9 @@ import {
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
-  type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,
-  visibleBoxesStatement,
   subtractDays,
   Tool,
 } from '@akasha/core';
@@ -48,7 +46,7 @@ async function vectorBackfillOf({ context }: { context: RoleContext }) {
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository } = context;
+  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -69,7 +67,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       });
       const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ scope });
-      const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const visibleBoxes = await boxRepository.visibleBoxes({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
       const proposed = await harnessReadModel.proposedCounts({ scope });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
