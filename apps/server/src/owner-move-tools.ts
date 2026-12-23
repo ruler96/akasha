@@ -56,7 +56,9 @@ function isLoweringProtection({ from, to }: { from: BoxRecord; to: BoxRecord }):
   return isLeavingRestriction || isLowerSensitivity;
 }
 
-export function registerOwnerMoveTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export type OwnerMoveToolsContext = Pick<RoleContext, 'boxRepository' | 'clock' | 'database' | 'scheduleSourceVectors' | 'scope'>;
+
+export function registerOwnerMoveTools({ server, context }: { server: McpServer; context: OwnerMoveToolsContext }): void {
   const { database, scope, boxRepository } = context;
   const { role } = scope;
 

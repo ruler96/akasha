@@ -45,7 +45,9 @@ function missingMessage({ missing }: { missing: RestoreReference[] }): string {
   return `References not restored yet: ${missing.map((entry) => `${entry.kind} ${entry.oldId}`).join(', ')}; send them in an earlier batch`;
 }
 
-export function registerOwnerRestoreTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export type OwnerRestoreToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'database' | 'scope'>;
+
+export function registerOwnerRestoreTools({ server, context }: { server: McpServer; context: OwnerRestoreToolsContext }): void {
   const { database } = context;
 
   async function totalOf({ statement }: { statement: ReturnType<typeof brainHasSourcesStatement> }): Promise<number> {

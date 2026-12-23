@@ -63,7 +63,12 @@ export async function verificationRetryAfterSeconds({
   return Math.max(1, Math.ceil((releaseInstant - clock.now()) / MILLISECONDS_PER_SECOND));
 }
 
-export function registerOwnerVerificationTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export type OwnerVerificationToolsContext = Pick<
+  RoleContext,
+  'boxRepository' | 'clock' | 'database' | 'jevLanguage' | 'jevVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
+>;
+
+export function registerOwnerVerificationTools({ server, context }: { server: McpServer; context: OwnerVerificationToolsContext }): void {
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {

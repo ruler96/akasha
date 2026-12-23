@@ -26,7 +26,9 @@ const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 
 type EntityBoxRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export type OwnerRelationshipToolsContext = Pick<RoleContext, 'clock' | 'database' | 'graphReadModel' | 'scope'>;
+
+export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: OwnerRelationshipToolsContext }): void {
   const { database, scope } = context;
   const { role } = scope;
 
