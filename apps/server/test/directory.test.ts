@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { LocaleSource, userLocaleOf } from '@akasha/core';
+import { LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
 import { type NewPasskey } from '../src/directory';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { d1DirectoryStoreOf } from '../src/d1-directory-store';
 
@@ -27,7 +27,7 @@ async function redeem({
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
     userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
-    at: nowInstant(),
+    at: instantOf({ clock: systemClock }),
   });
 }
 
@@ -76,7 +76,7 @@ describe('passkey use time in the directory', () => {
       displayName: 'Maria',
       passkey: passkeyOf({ credentialId }),
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
-      at: nowInstant(),
+      at: instantOf({ clock: systemClock }),
     });
     const lastUsedAt = await d1DirectoryStoreOf({ directory: env.DIRECTORY }).recordPasskeyUse({
       credentialId,

@@ -1,3 +1,4 @@
+import type { Clock } from '@akasha/core';
 import { type OwnerRecord } from './directory';
 import { OwnerDeletionRefusal } from './enums';
 import {
@@ -11,7 +12,7 @@ import {
 import { d1OwnerDeletionStoreOf } from './d1-owner-deletion-store';
 import type { OwnerDirectoryCounts } from './owner-deletion-stores';
 import { r2MediaBlobStoreOf } from './media-blob-store';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 import { directoryOf } from './config';
 import { BindingName, optionalBindingOf, requiredBindingOf } from './configuration';
 import { d1DirectoryStoreOf } from './d1-directory-store';
@@ -90,10 +91,12 @@ export async function deleteOwner({
   env,
   ownerId,
   confirmation,
+  clock,
 }: {
   env: Cloudflare.Env;
   ownerId: string;
   confirmation: string;
+  clock: Clock;
 }): Promise<OwnerDeletionResult> {
   const planned = await refusedOrCounted({ env, ownerId, confirmation });
   if (planned.counts === null) return planned;
@@ -101,7 +104,7 @@ export async function deleteOwner({
   const auditId = await ownerDeletionStore.startOwnerDeletionAudit({
     ownerId,
     removed: JSON.stringify(planned.counts),
-    at: nowInstant(),
+    at: instantOf({ clock }),
   });
   const mediaSha256s = await brainMediaSha256sOf({ env, ownerId });
   await destroyPreparationsOf({ namespace: optionalBindingOf({ env, name: BindingName.MediaPreparer }), ownerId, sha256s: mediaSha256s });
@@ -112,6 +115,6 @@ export async function deleteOwner({
   await assertBrainErased({ env, ownerId });
   const isOwnerRowDeleted = await ownerDeletionStore.deleteOwnerRow({ ownerId });
   if (!isOwnerRowDeleted) throw new Error(OWNER_ROW_NOT_DELETED_MESSAGE);
-  await ownerDeletionStore.finishOwnerDeletionAudit({ auditId, at: nowInstant() });
+  await ownerDeletionStore.finishOwnerDeletionAudit({ auditId, at: instantOf({ clock }) });
   return planned;
 }

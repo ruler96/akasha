@@ -1,15 +1,8 @@
 import {
-  brainHasSourcesStatement,
-  closeRestoreStatements,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
-  mappedReferencesStatement,
-  openRestoreSessionStatement,
-  pendingSupersessionStatement,
-  restoreBatchStatements,
   restoreExternalReferences,
   restoreRecordSchema,
-  restoreSessionStatement,
   RESTORE_BATCH_MAX_RECORDS,
   Tool,
   type ExportRecordKind,
@@ -22,9 +15,7 @@ import { recordRead } from './audit';
 import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
-
-type Total = { total: number };
+import { instantOf } from './time';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
@@ -46,13 +37,7 @@ function missingMessage({ missing }: { missing: RestoreReference[] }): string {
 }
 
 export function registerOwnerRestoreTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database } = context;
-
-  async function totalOf({ statement }: { statement: ReturnType<typeof brainHasSourcesStatement> }): Promise<number> {
-    const row = await database.first<Total>(statement);
-    if (row === null) throw new Error(STORAGE_ERROR_MESSAGE);
-    return row.total;
-  }
+  const { restoreRepository } = context;
 
   async function missingReferences({ references }: { references: RestoreReference[] }): Promise<RestoreReference[]> {
     const kinds = [...new Set(references.map((entry) => entry.kind))];
@@ -60,11 +45,9 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
       kinds.map(async (kind: ExportRecordKind) => {
         const wanted = references.filter((entry) => entry.kind === kind);
         const found = await Promise.all(
-          chunksOf({ items: wanted.map((entry) => entry.oldId) }).map((oldIds) =>
-            database.all<{ oldId: number }>(mappedReferencesStatement({ kind, oldIds })),
-          ),
+          chunksOf({ items: wanted.map((entry) => entry.oldId) }).map((oldIds) => restoreRepository.mappedOldIds({ kind, oldIds })),
         );
-        const foundIds = new Set(found.flat().map((row) => row.oldId));
+        const foundIds = new Set(found.flat());
         return wanted.filter((entry) => !foundIds.has(entry.oldId));
       }),
     );
@@ -90,19 +73,16 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
       const parsed = z.array(restoreRecordSchema).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
       try {
-        const isOpen = (await totalOf({ statement: restoreSessionStatement() })) > 0;
-        const hasSources = (await totalOf({ statement: brainHasSourcesStatement() })) > 0;
+        const isOpen = await restoreRepository.isSessionOpen();
+        const hasSources = await restoreRepository.hasSources();
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
-        const at = nowInstant();
-        await database.transaction([
-          ...(isOpen ? [] : [openRestoreSessionStatement({ at })]),
-          ...restoreBatchStatements({ records: parsed.data, at }),
-        ]);
-        const isPending = (await totalOf({ statement: pendingSupersessionStatement() })) > 0;
+        const at = instantOf({ clock: context.clock });
+        await restoreRepository.restoreBatch({ records: parsed.data, at, isSessionOpen: isOpen });
+        const isPending = await restoreRepository.hasPendingSupersessions();
         if (isLastBatch && isPending) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
-        if (isLastBatch) await database.transaction(closeRestoreStatements());
+        if (isLastBatch) await restoreRepository.close();
         await recordRead({ context, tool: Tool.RestoreRecords, count: parsed.data.length });
         return simpleResult({ content: { restored: parsed.data.length, finished: isLastBatch } });
       } catch {

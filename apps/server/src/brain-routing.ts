@@ -1,4 +1,4 @@
-import { AgentRole, allowedBoxesOf, systemClock, type UserLocale } from '@akasha/core';
+import { AgentRole, allowedBoxesOf, type Clock, type UserLocale } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -53,11 +53,13 @@ export async function openBrain({
   props,
   token,
   helpers,
+  clock,
 }: {
   env: Cloudflare.Env;
   props: unknown;
   token: string | null;
   helpers: OAuthHelpers;
+  clock: Clock;
 }): Promise<OpenBrain | null> {
   const parsed = propsSchema.safeParse(props);
   if (!parsed.success) return null;
@@ -75,14 +77,13 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account =
-    role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers, clock: systemClock }) : null;
+  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers, clock }) : null;
   const connection = new ConnectionCapability({
     ownerId,
     grantId: issued.grantId,
     directory: directoryOf({ env }),
     origin: new URL(publicOriginOf({ env })).origin,
-    clock: systemClock,
+    clock,
   });
   return {
     brain: brainStubOf({ env, ownerId }),
