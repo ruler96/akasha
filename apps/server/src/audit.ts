@@ -1,21 +1,26 @@
-import type { Tool } from '@akasha/core';
-import type { RoleContext } from './context';
+import type { AuditLog, Clock, GrantScope, Tool } from '@akasha/core';
 import { instantOf } from './time';
 
 export async function recordRead({
-  context,
+  auditLog,
+  scope,
+  clientId,
+  clock,
   tool,
   count,
 }: {
-  context: Pick<RoleContext, 'auditLog' | 'scope' | 'clientId' | 'clock'>;
+  auditLog: AuditLog;
+  scope: GrantScope;
+  clientId: string;
+  clock: Clock;
   tool: Tool;
   count: number;
 }): Promise<void> {
-  await context.auditLog.recordRead({
-    role: context.scope.role,
-    clientId: context.clientId,
+  await auditLog.recordRead({
+    role: scope.role,
+    clientId,
     tool,
     count,
-    at: instantOf({ clock: context.clock }),
+    at: instantOf({ clock }),
   });
 }

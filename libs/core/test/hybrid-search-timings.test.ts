@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AgentRole,
+  boxScopeOf,
   createSourceVectorCache,
   Domain,
   EmbedOutcomeKind,
@@ -44,7 +45,7 @@ describe('hybrid search timings', () => {
       vectorIndex: store.vectorIndex,
       terms: ['absent'],
       vectorQuery: 'roadmap',
-      scope: OWNER_SCOPE,
+      boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
       limit: LIMIT,
       embedder: constantEmbedder,
       cache: createSourceVectorCache(),

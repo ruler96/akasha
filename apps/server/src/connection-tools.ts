@@ -7,7 +7,7 @@ import {
   type BoxRecord,
   type ConnectionBoxSelection,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -34,7 +34,7 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-export function registerConnectionTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerConnectionTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, connection, boxRepository } = context;
   const { role } = scope;
 
@@ -52,7 +52,14 @@ export function registerConnectionTools({ server, context }: { server: McpServer
       const choices = isSelectedOwner({ role, selection })
         ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
         : reachableBoxes;
-      await recordRead({ context, tool: Tool.ConnectionSetup, count: choices.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ConnectionSetup,
+        count: choices.length,
+      });
       return resultWithSource({
         tool: Tool.ConnectionSetup,
         content: {

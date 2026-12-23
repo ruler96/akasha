@@ -1,4 +1,4 @@
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 
 export const HARNESS_COUNT_MISSING_MESSAGE = 'Count query returned no row';
 
@@ -9,8 +9,8 @@ export type BoxCount = { slug: string; domain: string; sensitivity: string; sour
 export type ProposedCounts = { facts: number; relationships: number };
 
 export type HarnessReadModel = {
-  recentFacts({ scope, limit }: { scope: GrantScope; limit: number }): Promise<RecentFact[]>;
-  boxCounts({ scope }: { scope: GrantScope }): Promise<BoxCount[]>;
-  pendingEnrichmentCount({ scope }: { scope: GrantScope }): Promise<number>;
-  proposedCounts({ scope }: { scope: GrantScope }): Promise<ProposedCounts>;
+  recentFacts({ boxScope, limit }: { boxScope: BoxScope; limit: number }): Promise<RecentFact[]>;
+  boxCounts({ boxScope }: { boxScope: BoxScope }): Promise<BoxCount[]>;
+  pendingEnrichmentCount({ boxScope }: { boxScope: BoxScope }): Promise<number>;
+  proposedCounts({ boxScope }: { boxScope: BoxScope }): Promise<ProposedCounts>;
 };

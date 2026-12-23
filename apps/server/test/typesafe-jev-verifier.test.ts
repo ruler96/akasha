@@ -2,7 +2,7 @@ import { JEV_CALL_ESTIMATED_COST_USD, jevCostUsd } from '@akasha/jev-client';
 import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
-  memorySpendLedger,
+  constantOwnerTimeZoneOf,
   withSpendCap,
   type Verifier,
   type SpendLedger,
@@ -10,7 +10,9 @@ import {
   VerificationLanguage,
   VerificationVerdictStatus,
   ProviderFailureKind,
+  systemClock,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/configuration';
@@ -40,9 +42,15 @@ function cappedVerifierOf({ ledger, fetcher }: { ledger: SpendLedger; fetcher: t
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
     }),
-    spend: { ledger, provider: JEV_SPEND_PROVIDER, capUsd: SPEND_CAP_USD, clock: SPEND_CLOCK },
+    spend: {
+      ledger,
+      provider: JEV_SPEND_PROVIDER,
+      capUsd: SPEND_CAP_USD,
+      clock: SPEND_CLOCK,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+    },
   });
 }
 
@@ -53,7 +61,8 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      transportOf: () =>
+        typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -76,7 +85,7 @@ describe('typeSafeJevVerifier', () => {
     const verdict = await typeSafeJevVerifier({
       recordPaidCall: async () => undefined,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
       pause: async ({ milliseconds }) => {
         waits.push(milliseconds);
       },
@@ -113,7 +122,7 @@ describe('typeSafeJevVerifier', () => {
     const verdict = await typeSafeJevVerifier({
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
       recordPaidCall: async ({ costUsd }) => {
         recordedCosts.push(costUsd);
       },
@@ -128,7 +137,11 @@ describe('typeSafeJevVerifier', () => {
       pause: noPause,
       key: 'key',
       transportOf: () =>
-        typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }) }),
+        typeSafeTransportOf({
+          clock: systemClock,
+          url: TYPESAFE_SYSTEM_ONE_URL,
+          fetcher: fetcherAnswering({ status: STATUS_OK, body: ANSWERED }),
+        }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -146,6 +159,7 @@ describe('typeSafeJevVerifier', () => {
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
+          clock: systemClock,
           url: TYPESAFE_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
         }),
@@ -162,7 +176,12 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
+      transportOf: () =>
+        typeSafeTransportOf({
+          clock: systemClock,
+          url: TYPESAFE_SYSTEM_ONE_URL,
+          fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
+        }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -181,7 +200,12 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }) }),
+      transportOf: () =>
+        typeSafeTransportOf({
+          clock: systemClock,
+          url: TYPESAFE_SYSTEM_ONE_URL,
+          fetcher: fetcherAnswering({ status: STATUS_REFUSED, body }),
+        }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -199,7 +223,7 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -220,6 +244,7 @@ describe('typeSafeJevVerifier', () => {
       key: 'key',
       transportOf: () =>
         typeSafeTransportOf({
+          clock: systemClock,
           url: TYPESAFE_SYSTEM_ONE_URL,
           fetcher: fetcherAnswering({ status: STATUS_RATE_LIMITED, body: {} }),
         }),
@@ -259,7 +284,7 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: null,
-      transportOf: () => typeSafeTransportOf({ fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL }),
+      transportOf: () => typeSafeTransportOf({ clock: systemClock, fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL }),
     }).verify({
       text: TEXT,
       language: VerificationLanguage.Portuguese,
@@ -277,7 +302,8 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      transportOf: () =>
+        typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
       language: VerificationLanguage.Portuguese,
@@ -292,7 +318,8 @@ describe('typeSafeJevVerifier', () => {
       recordPaidCall: async () => undefined,
       pause: noPause,
       key: 'key',
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
+      transportOf: () =>
+        typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetcher as unknown as typeof fetch }),
     }).verify({
       text: LONG_TEXT,
       language: VerificationLanguage.Portuguese,

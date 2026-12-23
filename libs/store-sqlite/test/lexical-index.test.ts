@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, Domain, SearchKind, Sensitivity, TermMatch, type GrantScope } from '@akasha/core';
+import { AgentRole, boxScopeOf, Domain, SearchKind, Sensitivity, TermMatch, type GrantScope } from '@akasha/core';
 import { sqlLexicalIndex } from '../src';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { CAREER_BOX, CLIENT_BOX, scopeOf, seedBoxes, seedSource, type SearchBox } from './search-fixtures';
@@ -22,7 +22,7 @@ function search({
   scope?: GrantScope;
   limit?: number;
 }) {
-  return sqlLexicalIndex({ database }).searchRows({ terms, match, kind, scope, limit });
+  return sqlLexicalIndex({ database }).searchRows({ terms, match, kind, boxScope: boxScopeOf({ scope }), limit });
 }
 
 function sourceIdsOf(rows: { sourceId: string }[]): string[] {

@@ -29,6 +29,9 @@ export enum Rule {
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
   Locale = 'locale',
+  NoSqlInCore = 'no-sql-in-core',
+  TestSupport = 'test-support',
+  ContractSuite = 'contract-suite',
 }
 
 enum PackageRole {
@@ -299,6 +302,67 @@ export function sqlNowViolationsOf({ file, text }: { file: string; text: string 
   return codeText.includes(SQL_NOW_LITERAL) ? [{ file, rule: Rule.SqlNow, detail: SQL_NOW_LITERAL }] : [];
 }
 
+const SQL_UPPERCASE_PATTERN = /\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE (TABLE|VIRTUAL|INDEX)|ALTER TABLE|WITH RECURSIVE|PRAGMA)\b/;
+const SQL_SHAPE_PATTERN =
+  /^\s*(select\s[\s\S]+\sfrom\s|insert\s+into\s|update\s+\w+\s+set\s|delete\s+from\s|pragma\s+\w|with\s+\w+\s+as\s*\()|\bfrom\s+\w+\s+where\b/i;
+const SQL_DRIVER_TYPE_NAMES: string[] = ['SqlDatabase', 'SqlStatement', 'SqlParameter'];
+const SQL_PREPARE_NAME = 'prepare';
+const STORE_PACKAGE = '@akasha/store-sqlite';
+
+function isNoSqlInCoreScope({ file }: { file: string }): boolean {
+  return file.startsWith('libs/core/src/') && !TEST_PATTERN.test(file);
+}
+
+function isTextLiteral(
+  node: ts.Node,
+): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail {
+  return (
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddle(node) ||
+    ts.isTemplateTail(node)
+  );
+}
+
+function sqlTextDetailsOf({ value }: { value: string }): string[] {
+  const keywordMatch = SQL_UPPERCASE_PATTERN.exec(value);
+  if (keywordMatch !== null) return [keywordMatch[0]];
+  const shapeMatch = SQL_SHAPE_PATTERN.exec(value);
+  return shapeMatch === null ? [] : [shapeMatch[0].trim()];
+}
+
+function sqlImportDetailsOf({ node }: { node: ts.ImportDeclaration }): string[] {
+  const specifier = ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : '';
+  if (specifier === STORE_PACKAGE) return [STORE_PACKAGE];
+  const bindings = node.importClause?.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
+  return bindings.elements.map((element) => element.name.text).filter((name) => SQL_DRIVER_TYPE_NAMES.includes(name));
+}
+
+function sqlCallDetailsOf({ node }: { node: ts.CallExpression }): string[] {
+  if (!ts.isPropertyAccessExpression(node.expression)) return [];
+  return node.expression.name.text === SQL_PREPARE_NAME ? [SQL_PREPARE_NAME] : [];
+}
+
+function sqlNodeDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isImportDeclaration(node)) return sqlImportDetailsOf({ node });
+  if (ts.isCallExpression(node)) return sqlCallDetailsOf({ node });
+  if (isTextLiteral(node)) return sqlTextDetailsOf({ value: node.text });
+  return [];
+}
+
+export function noSqlInCoreViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isNoSqlInCoreScope({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...sqlNodeDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.NoSqlInCore, detail }));
+}
+
 function sourceOf({ file, text }: { file: string; text: string }): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 }
@@ -490,6 +554,21 @@ function dynamicImportOf({ call }: { call: ts.CallExpression }): string[] {
 }
 
 const PROCESSOR_ADAPTER_SPECIFIER_PATTERN = /-adapter$/;
+const ADAPTER_UNIT_TEST_PATTERN = /-adapter(\.[\w-]+)?\.test\.ts$/;
+const TEST_KIND_SUFFIX_PATTERN = /(\.[\w-]+)?\.test\.ts$/;
+const CONTRACT_TEST_PATTERN = /\.contract\.test\.ts$/;
+
+function isAdapterUnitTestImport({ file, specifier }: { file: string; specifier: string }): boolean {
+  return ADAPTER_UNIT_TEST_PATTERN.test(file) && basename(specifier) === basename(file).replace(TEST_KIND_SUFFIX_PATTERN, '');
+}
+
+function isContractTestFile({ file }: { file: string }): boolean {
+  return CONTRACT_TEST_PATTERN.test(file);
+}
+
+function isAllowedAdapterImport({ file, specifier }: { file: string; specifier: string }): boolean {
+  return isContractTestFile({ file }) || isAdapterUnitTestImport({ file, specifier });
+}
 
 function isExportedValueStatement({ statement }: { statement: ts.Statement }): boolean {
   if (ts.isExportDeclaration(statement)) return true;
@@ -537,7 +616,7 @@ export function processorImportViolationsOf({
     .filter((specifier) => {
       if (isRoot) return false;
       if (specifier === PROCESSOR_MODULE) return !isAdapterFile({ file, adapterDirectories });
-      return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier);
+      return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier) && !isAllowedAdapterImport({ file, specifier });
     })
     .map((detail) => ({ file, rule: Rule.Processor, detail }));
 }
@@ -1081,6 +1160,70 @@ export function localeViolationsOf({ file, text }: { file: string; text: string 
   return details.map((detail) => ({ file, rule: Rule.Locale, detail }));
 }
 
+const TEST_SUPPORT_SPECIFIER = '@akasha/core/test-support';
+const FAKE_MODULE_PATTERN = /(^|\/)fake-[^/]+\.ts$/;
+const FAKE_FACTORY_PATTERN = /^export function (?:fake|memory)\w*\(.*\)\s*:\s*(\w+)/gm;
+const EXPORTED_TYPE_NAME_PATTERN = /^export (?:type|interface) (\w+)/gm;
+const NO_CONTRACT_SUITE_DETAIL = 'no contract suite';
+const CONTRACT_SUITE_EXCLUSIONS: { file: string; reason: string }[] = [
+  { file: 'tools/cli/docker/fake-akasha-server.ts', reason: 'HTTP test double for the docker end-to-end run' },
+  { file: 'tools/cli/src/fake-auth-server.ts', reason: 'HTTP test double for command-level sign-in tests' },
+  { file: 'tools/cli/src/fake-import-server.ts', reason: 'HTTP test double for command-level import tests' },
+  { file: 'tools/cli/src/fake-move-server.ts', reason: 'HTTP test double for command-level move tests' },
+  { file: 'tools/cli/src/fake-not-imported-server.ts', reason: 'HTTP test double for command-level record tests' },
+  { file: 'tools/cli/src/fake-server.ts', reason: 'HTTP test double for command-level tests' },
+  { file: 'tools/cli/src/fake-verify-server.ts', reason: 'HTTP test double for command-level verify tests' },
+  { file: 'tools/recall-eval/src/fake-mcp.ts', reason: 'MCP test server for recall evaluation' },
+  { file: 'tools/e2e/src/fake-jev-answers.ts', reason: 'JEV answers fixture for the end-to-end run' },
+  { file: 'tools/cli/src/fake-media-preparer.ts', reason: 'MediaPreparer fake with no contract suite yet; the real preparer needs ffmpeg' },
+  { file: 'tools/cli/src/fake-session-lock.ts', reason: 'SessionLock fake with no contract suite yet' },
+];
+
+function exportedTypeNamesOf({ text }: { text: string }): string[] {
+  return [...text.matchAll(EXPORTED_TYPE_NAME_PATTERN)].map((match) => match.at(1)).filter((name): name is string => name !== undefined);
+}
+
+function isContractCandidate({ file, text, portTypeNames }: { file: string; text: string; portTypeNames: string[] }): boolean {
+  if (FAKE_MODULE_PATTERN.test(file)) return true;
+  return [...text.matchAll(FAKE_FACTORY_PATTERN)].some((match) => {
+    const returnType = match.at(1);
+    return returnType !== undefined && portTypeNames.includes(returnType);
+  });
+}
+
+const CONTRACT_RUNNER_PATTERN = /(\.contract|-contract)\.test\.ts$/;
+const CONTRACT_SUITE_PATTERN = /test\/contract\/[^/]+-contract\.ts$/;
+
+function isContractSuiteFile({ file }: { file: string }): boolean {
+  return CONTRACT_RUNNER_PATTERN.test(file) || CONTRACT_SUITE_PATTERN.test(file);
+}
+
+export function contractSuiteViolationsOf({
+  sources,
+  portTypeNames,
+}: {
+  sources: { file: string; text: string }[];
+  portTypeNames: string[];
+}): Violation[] {
+  const contractTexts = sources.filter(({ file }) => isContractSuiteFile({ file })).map(({ text }) => text);
+  return sources
+    .filter(({ file, text }) => isContractCandidate({ file, text, portTypeNames }))
+    .filter(({ file }) => !CONTRACT_SUITE_EXCLUSIONS.some((exclusion) => exclusion.file === file))
+    .filter(({ file }) => !contractTexts.some((text) => text.includes(`/${basenameOf({ file })}'`)))
+    .map(({ file }) => ({ file, rule: Rule.ContractSuite, detail: NO_CONTRACT_SUITE_DETAIL }));
+}
+
+function basenameOf({ file }: { file: string }): string {
+  return file.replace(/^.*\//, '').replace(/\.ts$/, '');
+}
+
+export function testSupportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (TEST_PATTERN.test(file)) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => specifier === TEST_SUPPORT_SPECIFIER)
+    .map((detail) => ({ file, rule: Rule.TestSupport, detail }));
+}
+
 export function checkRepository({ root }: { root: string }): Report {
   const packageDirs = packageDirsOf({ root });
   const runtimeAllowed = runtimeAllowListOf({ root });
@@ -1089,6 +1232,7 @@ export function checkRepository({ root }: { root: string }): Report {
     text: readFileSync(join(root, file), 'utf8'),
   }));
   const portNames = portNamesOf({ sources });
+  const portTypeNames = sources.filter(({ file }) => file.startsWith('libs/')).flatMap(({ text }) => exportedTypeNamesOf({ text }));
   const systemNames = portSystemNamesOf({ sources });
   const manifests = packageManifestsOf({ root });
   const adapterDirectories = adapterDirectoriesOf({ manifests });
@@ -1098,6 +1242,7 @@ export function checkRepository({ root }: { root: string }): Report {
       ...manifestViolationsOf({ file, text, allowed: runtimeAllowed }),
     ]),
     ...manifests.flatMap(({ file, text }) => packageRoleViolationsOf({ file, text })),
+    ...contractSuiteViolationsOf({ sources, portTypeNames }),
     ...sources
       .filter(({ file }) => SOURCE_PATTERN.test(file))
       .flatMap(({ file, text }) =>
@@ -1149,5 +1294,6 @@ function typeScriptViolationsOf({
     ...rootContentViolationsOf({ file, text }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
+    ...testSupportViolationsOf({ file, text }),
   ];
 }
