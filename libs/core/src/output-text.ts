@@ -161,6 +161,7 @@ export enum OutputTextKey {
   ProgressPhaseDownloadingMedia = 'progressPhaseDownloadingMedia',
   ProgressPhaseWritingExport = 'progressPhaseWritingExport',
   FallbackNote = 'fallbackNote',
+  OwnerLocaleUnavailable = 'ownerLocaleUnavailable',
 }
 
 export enum OutputFallbackReason {
@@ -346,6 +347,7 @@ const ENGLISH_TEXTS: OutputTexts = {
   [OutputTextKey.ProgressPhaseDownloadingMedia]: 'downloading media',
   [OutputTextKey.ProgressPhaseWritingExport]: 'writing export folder',
   [OutputTextKey.FallbackNote]: 'no text for {locale}, showing English',
+  [OutputTextKey.OwnerLocaleUnavailable]: 'could not read your language from the server, showing English',
 };
 
 const PORTUGUESE_TEXTS: OutputTexts = {
@@ -522,6 +524,7 @@ const PORTUGUESE_TEXTS: OutputTexts = {
   [OutputTextKey.ProgressPhaseDownloadingMedia]: 'baixando mídia',
   [OutputTextKey.ProgressPhaseWritingExport]: 'gravando a pasta de exportação',
   [OutputTextKey.FallbackNote]: 'sem texto para {locale}, mostrando inglês',
+  [OutputTextKey.OwnerLocaleUnavailable]: 'não foi possível ler seu idioma do servidor, mostrando inglês',
 };
 
 const TEMPLATE_PLACEHOLDER_PATTERN = /\{(\w+)\}/g;

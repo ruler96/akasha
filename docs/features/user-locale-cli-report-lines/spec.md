@@ -33,4 +33,5 @@ The report lines, error messages, usage text, progress lines, install steps, sig
 ## Non-goals
 
 - Translating the markdown content written by export, the launchd plist XML and the `fake-*` test doubles.
+- Failure text: `failureOutputOf` renders a command failure in the owner's locale; when the owner's locale cannot be read, it renders in en-US and prints the `ownerLocaleUnavailable` note. No silent fallback.
 - Heuristic limit of the gate: single-word text (for example `Bearer` or `Icon`) is not caught, so a one-word user-facing literal can pass it.

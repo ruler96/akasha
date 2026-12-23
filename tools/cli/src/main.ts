@@ -17,8 +17,7 @@ import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { dryRunPrefixOf, writeReportOf } from './report-output';
-import { errorTextOf } from './command-failure';
-import { FALLBACK_USER_LOCALE } from './whoami-command';
+import { failureOutputOf } from './command-failure';
 
 const VERSION_FLAG = '--version';
 
@@ -181,14 +180,7 @@ async function main(): Promise<void> {
   return exportCommand({ argv });
 }
 
-async function failureLocaleOf(): Promise<string> {
-  return processLocaleOrFallback().then(
-    ({ locale }) => locale,
-    () => FALLBACK_USER_LOCALE.locale,
-  );
-}
-
 main().catch(async (error: unknown) => {
-  process.stderr.write(`${errorTextOf({ error, locale: await failureLocaleOf() })}\n`);
+  process.stderr.write(`${await failureOutputOf({ error, userLocaleOf: processLocaleOrFallback })}\n`);
   process.exit(FAILURE_EXIT_CODE);
 });
