@@ -76,8 +76,8 @@ describe('owner isolation through every tool', () => {
     await remember({ token: rivalToken, args: { text: 'Zeno founded Zanzibar Ltd.', classification: OTHER_CLASSIFICATION } });
     const rivalProfile = (await call({ token: rivalToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
     expect(rivalProfile.entity?.name).toBe(OTHER_PERSON);
-    const ownProfile = (await call({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
-    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
+    const ownProfile = await callTool({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } });
+    expect(toolError(ownProfile)).toBe('Entity not found');
     expect(await call({ token: ownToken, name: Tool.Timeline, args: { entity: OTHER_PERSON } })).toEqual({ entity: null, facts: [] });
   });
 

@@ -1,7 +1,7 @@
 import { DATABASE_FALSE } from './constants';
 import { AgentRole, type Domain, type Sensitivity } from './contract';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
-import type { SqlParameter, SqlStatement } from './sql-database';
+import { jsonInSql, type SqlParameter, type SqlStatement } from './sql-database';
 import type { auditStatement } from './role-queries';
 
 export type GrantScope = { role: AgentRole; allowedBoxes: string[] | null };
@@ -56,7 +56,7 @@ export function boxVisibility({ scope, alias }: { scope: GrantScope; alias: stri
     { sql: `${alias}domain IN (${placeholders({ values: domains })})`, params: domains },
     { sql: `${alias}sensitivity IN (${placeholders({ values: sensitivities })})`, params: sensitivities },
   ];
-  if (allowedBoxes !== null) conditions.push({ sql: `${alias}slug IN (${placeholders({ values: allowedBoxes })})`, params: allowedBoxes });
+  if (allowedBoxes !== null) conditions.push(jsonInSql({ column: `${alias}slug`, values: allowedBoxes }));
   if (hidesRestricted) conditions.push({ sql: `${alias}restricted = ${DATABASE_FALSE}`, params: [] });
   if (!isOwner) conditions.push({ sql: `${alias}archived_at IS NULL`, params: [] });
   return { sql: conditions.map((condition) => condition.sql).join(' AND '), params: conditions.flatMap((condition) => condition.params) };
