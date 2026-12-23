@@ -3,6 +3,7 @@ import { RelationKind, Sensitivity } from './contract';
 import {
   edgeEligibilityOf,
   EdgeEligibility,
+  isEligibleForChunkJudgment,
   keptEdgesOf,
   redactedTextOf,
   textWindowsOf,
@@ -156,6 +157,16 @@ describe('edge eligibility reason', () => {
         injectionSuspected: false,
       }),
     ).toBe(EdgeEligibility.CodeShaped);
+  });
+});
+
+describe('chunk judgment eligibility', () => {
+  it('refuses empty text and text above the ceiling only, the owner ignores code, templates and specs per chunk', () => {
+    expect(isEligibleForChunkJudgment({ text: ' ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(false);
+    expect(
+      isEligibleForChunkJudgment({ text: 'export const x = 1;', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal }),
+    ).toBe(true);
+    expect(isEligibleForChunkJudgment({ text: NOTE, sensitivity: Sensitivity.Intimate, ceiling: Sensitivity.Personal })).toBe(false);
   });
 });
 
