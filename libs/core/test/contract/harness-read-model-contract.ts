@@ -349,10 +349,13 @@ export function runHarnessReadModelContract({ createFixture }: { createFixture: 
       sensitivity: Sensitivity.Personal,
     });
 
-    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }) })).toEqual({
+    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: CHIEF_OF_STAFF_GRANT }), ignoredChunkKinds: [] })).toEqual({
       facts: 1,
       relationships: 1,
     });
-    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }) })).toEqual({ facts: 2, relationships: 1 });
+    expect(await readModel.proposedCounts({ boxScope: boxScopeOf({ scope: OWNER_GRANT }), ignoredChunkKinds: [] })).toEqual({
+      facts: 2,
+      relationships: 1,
+    });
   });
 }

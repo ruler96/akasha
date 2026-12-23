@@ -2,6 +2,7 @@ export enum EdgeJobState {
   Pending = 'Pending',
   Running = 'Running',
   Done = 'Done',
+  JudgedSkipped = 'JudgedSkipped',
   Failed = 'Failed',
 }
 
@@ -12,18 +13,22 @@ export enum EdgeJobEvent {
   CapReached = 'CapReached',
   Stale = 'Stale',
   Defer = 'Defer',
+  Skip = 'Skip',
+  Requeue = 'Requeue',
 }
 
 const EDGE_JOB_TRANSITIONS: Record<EdgeJobState, Partial<Record<EdgeJobEvent, EdgeJobState>>> = {
   [EdgeJobState.Pending]: { [EdgeJobEvent.Claim]: EdgeJobState.Running },
   [EdgeJobState.Running]: {
     [EdgeJobEvent.Succeed]: EdgeJobState.Done,
+    [EdgeJobEvent.Skip]: EdgeJobState.JudgedSkipped,
     [EdgeJobEvent.Exhaust]: EdgeJobState.Failed,
     [EdgeJobEvent.CapReached]: EdgeJobState.Pending,
     [EdgeJobEvent.Defer]: EdgeJobState.Pending,
     [EdgeJobEvent.Stale]: EdgeJobState.Pending,
   },
   [EdgeJobState.Done]: {},
+  [EdgeJobState.JudgedSkipped]: { [EdgeJobEvent.Requeue]: EdgeJobState.Pending },
   [EdgeJobState.Failed]: {},
 };
 

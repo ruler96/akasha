@@ -26,11 +26,20 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
 
 type RelationshipToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'scope' | 'userLocale'
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clientId'
+  | 'clock'
+  | 'database'
+  | 'entityRepository'
+  | 'graphReadModel'
+  | 'ownerIgnoredChunkKinds'
+  | 'scope'
+  | 'userLocale'
 >;
 
 export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
-  const { database, scope, graphReadModel, boxRepository } = context;
+  const { database, scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
 
   async function entityInBox({
     boxSlug,
@@ -65,6 +74,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
       const located = await entityInBox({ boxSlug: box, name: entity });
       if (located === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       const { boxId, entity: found } = located;
+      const ignoredChunkKinds = await ownerIgnoredChunkKinds.current();
       const edges =
         found === null
           ? []
@@ -75,6 +85,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
               relation,
               limit,
               boxScope: boxScopeOf({ scope }),
+              ignoredChunkKinds,
             });
       await recordRead({
         auditLog: context.auditLog,
@@ -126,6 +137,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
+        ignoredChunkKinds: await ownerIgnoredChunkKinds.current(),
       });
       if (reached === null) {
         await recordRead({
@@ -139,7 +151,11 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         return resultWithSource({ tool: Tool.Path, content: { found: false, from: start, hops: [] } });
       }
       const edgeIds = edgeIdsOf({ trail: reached.edgeTrail });
-      const edges = await graphReadModel.edgesByIds({ edgeIds, boxScope: boxScopeOf({ scope }) });
+      const edges = await graphReadModel.edgesByIds({
+        edgeIds,
+        boxScope: boxScopeOf({ scope }),
+        ignoredChunkKinds: await ownerIgnoredChunkKinds.current(),
+      });
       const { hops } = edgeIds.reduce<{ current: number; hops: ReturnType<typeof relationshipView>[] }>(
         (walked, edgeId) => {
           const edge = edges.find((candidate) => candidate.id === edgeId);
@@ -190,6 +206,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         boxId: first.boxId,
         limit,
         boxScope: boxScopeOf({ scope }),
+        ignoredChunkKinds: await ownerIgnoredChunkKinds.current(),
       });
       await recordRead({
         auditLog: context.auditLog,

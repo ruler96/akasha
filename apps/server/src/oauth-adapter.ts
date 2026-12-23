@@ -99,6 +99,7 @@ async function handleResource({
     ownerId: opened.ownerId,
     userLocale: opened.userLocale,
     edgeCeiling: opened.edgeCeiling,
+    ignoredChunkKinds: opened.ignoredChunkKinds,
   });
 }
 

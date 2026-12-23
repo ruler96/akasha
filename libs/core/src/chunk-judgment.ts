@@ -24,8 +24,6 @@ export type ChunkJudgmentRepository = {
   save: (judgment: ChunkJudgment) => Promise<void>;
 };
 
-export type EdgeOrigin = { sourceId: string; windowIndex: number };
-
 export function effectiveKindsOf({ judgment }: { judgment: Pick<ChunkJudgment, 'kind' | 'injectionSignal'> }): ChunkKind[] {
   if (judgment.injectionSignal) return [judgment.kind, ChunkKind.ManipulationAttempt];
   return [judgment.kind];

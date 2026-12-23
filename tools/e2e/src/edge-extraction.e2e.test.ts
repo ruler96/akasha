@@ -1,7 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ConnectionBoxMode, Domain, EdgeJobState, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  Domain,
+  EdgeEligibility,
+  EdgeJobState,
+  MediaType,
+  RelationKind,
+  Sensitivity,
+  Tool,
+  type EdgeIneligibility,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -37,7 +48,22 @@ type BriefOutcome = { pending: { proposedRelationships: number } };
 type ExtractionOutcome = { edgeExtraction: { countByState: Record<EdgeJobState, number>; spendTodayUsd: number } };
 const BACKLOG_LIMIT = 10;
 
-type BacklogOutcome = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
+const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
+  [EdgeEligibility.EmptyText]: 0,
+  [EdgeEligibility.AboveCeiling]: 0,
+  [EdgeEligibility.InjectionSuspected]: 0,
+  [EdgeEligibility.CodeShaped]: 0,
+  [EdgeEligibility.TemplatePlaceholder]: 0,
+  [EdgeEligibility.TechnicalSpec]: 0,
+};
+
+type BacklogOutcome = {
+  enqueued: number;
+  alreadyQueued: number;
+  ineligible: number;
+  ineligibleByReason: Record<EdgeIneligibility, number>;
+  remaining: number;
+};
 
 let directory: string;
 let server: RunningServer;
@@ -119,7 +145,13 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       name: Tool.EdgeExtractionBacklog,
       args: { limit: BACKLOG_LIMIT },
     });
-    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, remaining: 0 });
+    expect(backlog).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+    });
     expect(await proposedRelationshipsOf()).toBe(1);
     expect(stub.requests).toHaveLength(1);
   });

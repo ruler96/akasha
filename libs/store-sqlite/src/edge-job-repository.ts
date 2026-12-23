@@ -10,6 +10,7 @@ import {
   failedEdgeJobsStatement,
   finishEdgeJobStatement,
   queuedEdgeSourcesStatement,
+  requeueJudgedSkippedStatement,
   staleRunningJobsStatement,
 } from './edge-job-statements';
 
@@ -23,6 +24,7 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
       return rows.map(({ sourceId }) => sourceId);
     },
     resetStaleRunning: ({ staleBefore, at }) => database.run(staleRunningJobsStatement({ staleBefore, at })),
+    requeueJudgedSkipped: ({ at }) => database.run(requeueJudgedSkippedStatement({ at })),
     dueJobs: ({ limit }) => database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit })),
     claim: ({ id, at }) => database.run(claimEdgeJobStatement({ id, at })),
     defer: ({ id, attempts, lastError, at }) => database.run(deferEdgeJobStatement({ id, attempts, lastError, at })),

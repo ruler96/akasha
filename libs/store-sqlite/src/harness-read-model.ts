@@ -21,7 +21,11 @@ export function sqlHarnessReadModel({ database }: { database: SqlDatabase }): Ha
       });
       return row.count;
     },
-    proposedCounts: ({ boxScope }) =>
-      firstRowOf<ProposedCounts>({ database, statement: roleProposedCountStatement({ boxScope }), message: HARNESS_COUNT_MISSING_MESSAGE }),
+    proposedCounts: ({ boxScope, ignoredChunkKinds }) =>
+      firstRowOf<ProposedCounts>({
+        database,
+        statement: roleProposedCountStatement({ boxScope, ignoredChunkKinds }),
+        message: HARNESS_COUNT_MISSING_MESSAGE,
+      }),
   };
 }

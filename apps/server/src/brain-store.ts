@@ -18,6 +18,7 @@ import {
   type Pause,
   type SourceVectorCache,
   type SqlDatabase,
+  type ChunkKind,
   type Sensitivity,
   type UserLocale,
   ownerLanguageOf,
@@ -39,6 +40,7 @@ import {
   MEDIA_OWNER_ID_KEY,
   OWNER_LOCALE_KEY,
   OWNER_EDGE_CEILING_KEY,
+  OWNER_IGNORED_CHUNK_KINDS_KEY,
   OWNER_TIME_ZONE_KEY,
   RESOURCE_ROUTE,
   SOURCE_BACKFILL_RETRY_MILLISECONDS,
@@ -179,6 +181,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         unitOfWork: this.dependencies.unitOfWork,
         auditLog: this.dependencies.auditLog,
         graphRepository: this.dependencies.graphRepository,
+        edgeOriginRepository: this.dependencies.edgeOriginRepository,
         sources: this.dependencies.edgeSourceCatalog,
         entities: this.dependencies.entityRepository,
         embedder: sourceEmbedder,
@@ -251,6 +254,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     ownerId,
     userLocale,
     edgeCeiling,
+    ignoredChunkKinds,
   }: {
     request: Request;
     grant: BrainGrant;
@@ -259,6 +263,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     ownerId: string;
     userLocale: UserLocale;
     edgeCeiling: Sensitivity;
+    ignoredChunkKinds: ChunkKind[];
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
@@ -266,6 +271,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
     await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     await this.ctx.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
+    await this.ctx.storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredChunkKinds);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -274,6 +280,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             ownerTimeZone: this.dependencies.ownerTimeZone,
             ownerEdgeCeiling: this.dependencies.ownerEdgeCeiling,
             storeOwnerEdgeCeiling: this.dependencies.storeOwnerEdgeCeiling,
+            ownerIgnoredChunkKinds: this.dependencies.ownerIgnoredChunkKinds,
+            storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
             database: this.database,
             boxRepository: this.dependencies.boxRepository,
@@ -282,6 +290,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             edgeSources: this.dependencies.edgeSourceCatalog,
             entityRepository: this.dependencies.entityRepository,
             graphRepository: this.dependencies.graphRepository,
+            edgeOriginRepository: this.dependencies.edgeOriginRepository,
             jevVerifier: this.dependencies.jevVerifier,
             ownerLanguage: ownerLanguageOf({ locale: userLocale.locale }),
             connection,

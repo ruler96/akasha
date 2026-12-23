@@ -15,6 +15,7 @@ export type EdgeJobRepository = {
   deleteForSourceOperation: ({ sourceId }: { sourceId: string }) => WriteOperation;
   queuedSourceIds: ({ promptVersion, model }: { promptVersion: string; model: string }) => Promise<string[]>;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
+  requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
   claim: ({ id, at }: { id: number; at: string }) => Promise<void>;
   defer: ({ id, attempts, lastError, at }: { id: number; attempts: number; lastError: string; at: string }) => Promise<void>;

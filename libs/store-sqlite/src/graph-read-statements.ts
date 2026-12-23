@@ -1,5 +1,7 @@
 import { rowScopeClauseSql } from './box-scope-sql';
+import { edgeVisibilitySql } from './edge-visibility-sql';
 import {
+  ChunkKind,
   CommitmentStatus,
   EvidenceKind,
   FactStatus,
@@ -101,6 +103,7 @@ export function pathsStatement({
   asOf,
   targetEntityId,
   boxScope,
+  ignoredChunkKinds,
 }: {
   entityId: number;
   depth: number;
@@ -109,8 +112,10 @@ export function pathsStatement({
   asOf: string;
   targetEntityId?: number;
   boxScope?: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
 }): SqlStatement {
   const scopeFilter = boxScope === undefined ? { sql: '', params: [] } : rowScopeClauseSql({ boxScope, prefix: 'a.' });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'a.', ignoredChunkKinds });
   const targetFilter: { sql: string; params: SqlParameter[] } =
     targetEntityId === undefined ? { sql: '', params: [] } : { sql: ' AND entity_id = ?', params: [targetEntityId] };
   return {
@@ -120,11 +125,22 @@ export function pathsStatement({
         SELECT ${NEXT_ENTITY_SQL}, p.depth + 1, p.trail || ${NEXT_ENTITY_SQL} || ',', p.edge_trail || a.id || ','
         FROM walk p JOIN edges a ON a.from_entity_id = p.entity_id OR a.to_entity_id = p.entity_id
         WHERE p.depth < ? AND a.box_id = ? AND ${activeEdgeCondition({ prefix: 'a.' })}
-          AND instr(p.trail, ',' || ${NEXT_ENTITY_SQL} || ',') = 0${scopeFilter.sql}
+          AND instr(p.trail, ',' || ${NEXT_ENTITY_SQL} || ',') = 0${scopeFilter.sql}${visibilityFilter.sql}
       )
       SELECT entity_id AS entityId, MIN(depth) AS depth, edge_trail AS edgeTrail FROM walk
       WHERE depth > 0${targetFilter.sql} GROUP BY entity_id ORDER BY depth, entity_id LIMIT ?`,
-    params: [entityId, entityId, depth, boxId, asOf, asOf, ...scopeFilter.params, ...targetFilter.params, limit],
+    params: [
+      entityId,
+      entityId,
+      depth,
+      boxId,
+      asOf,
+      asOf,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      ...targetFilter.params,
+      limit,
+    ],
   };
 }
 
@@ -135,6 +151,7 @@ export function neighborEdgesStatement({
   relation,
   limit,
   boxScope,
+  ignoredChunkKinds,
 }: {
   entityId: number;
   boxId: number;
@@ -142,15 +159,17 @@ export function neighborEdgesStatement({
   relation?: RelationKind;
   limit: number;
   boxScope: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
-      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?) AND e.box_id = ? AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}
+      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?) AND e.box_id = ? AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, entityId, boxId, asOf, asOf, ...relationFilter.params, ...scopeFilter.params, limit],
+    params: [entityId, entityId, boxId, asOf, asOf, ...relationFilter.params, ...scopeFilter.params, ...visibilityFilter.params, limit],
   };
 }
 
@@ -160,28 +179,40 @@ export function edgesBetweenStatement({
   boxId,
   limit,
   boxScope,
+  ignoredChunkKinds,
 }: {
   entityId: number;
   otherEntityId: number;
   boxId: number;
   limit: number;
   boxScope: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
       WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))
-        AND e.box_id = ? AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}
+        AND e.box_id = ? AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, otherEntityId, otherEntityId, entityId, boxId, ...scopeFilter.params, limit],
+    params: [entityId, otherEntityId, otherEntityId, entityId, boxId, ...scopeFilter.params, ...visibilityFilter.params, limit],
   };
 }
 
-export function edgesByIdsStatement({ edgeIds, boxScope }: { edgeIds: number[]; boxScope: BoxScope }): SqlStatement {
+export function edgesByIdsStatement({
+  edgeIds,
+  boxScope,
+  ignoredChunkKinds,
+}: {
+  edgeIds: number[];
+  boxScope: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
+}): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
+  const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE e.id IN (${placeholders({ values: edgeIds })})${scopeFilter.sql}`,
-    params: [...edgeIds, ...scopeFilter.params],
+    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE e.id IN (${placeholders({ values: edgeIds })})${scopeFilter.sql}${visibilityFilter.sql}`,
+    params: [...edgeIds, ...scopeFilter.params, ...visibilityFilter.params],
   };
 }
 

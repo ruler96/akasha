@@ -59,6 +59,7 @@ export enum ReasoningEffort {
 }
 
 export const OPENROUTER_KEY_URL = 'https://openrouter.ai/api/v1/key';
+export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 export const OPENROUTER_SPEND_CAP_USD = 2;

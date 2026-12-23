@@ -9,11 +9,13 @@ import {
   type EntityTarget,
   type FactStatus,
   type GraphRepository,
+  type EdgeOriginRepository,
   type GrantScope,
   type ProposedRelationship,
   type Sensitivity,
   type WriteOperation,
 } from '@akasha/core';
+import { unjudgedEdgeOperationsOf } from './edge-origin-operations';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 import type { IntakeClassification } from './schemas';
 
@@ -62,6 +64,7 @@ export async function classificationOperations({
   entities,
   auditLog,
   graphRepository,
+  edgeOriginRepository,
   grant,
   classification,
   model,
@@ -74,6 +77,7 @@ export async function classificationOperations({
   entities: EntityRepository;
   auditLog: AuditLog;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   grant: GrantScope;
   classification: ReviewedClassification;
   model: string;
@@ -124,17 +128,21 @@ export async function classificationOperations({
         sensitivity,
         boxId,
       }),
-      ...resolved.map(({ relationship, from, to }) =>
-        graphRepository.insertEdgeOperation({
-          from: from.reference,
-          to: to.reference,
-          relationship: proposedRelationshipOf({ relationship }),
-          status: relationship.status,
-          originModel: model,
-          sourceId,
-          domain,
-          sensitivity,
-          boxId,
+      ...resolved.flatMap(({ relationship, from, to }) =>
+        unjudgedEdgeOperationsOf({
+          graphRepository,
+          edgeOriginRepository,
+          request: {
+            from: from.reference,
+            to: to.reference,
+            relationship: proposedRelationshipOf({ relationship }),
+            status: relationship.status,
+            originModel: model,
+            sourceId,
+            domain,
+            sensitivity,
+            boxId,
+          },
         }),
       ),
       ...classification.dates.map((date) => graphRepository.informedDateOperation({ sourceId, date, domain, sensitivity, boxId })),

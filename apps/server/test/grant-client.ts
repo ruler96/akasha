@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { DEFAULT_OWNER_EDGE_CEILING, systemClock, type AgentRole } from '@akasha/core';
+import { DEFAULT_IGNORED_CHUNK_KINDS, DEFAULT_OWNER_EDGE_CEILING, systemClock, type AgentRole } from '@akasha/core';
 import { ConnectionCapability } from '../src/connection-capability';
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
 import { TEST_USER_LOCALE, type TestOwner } from './owners';
@@ -43,6 +43,7 @@ export async function callToolWithGrant({
     ownerId: owner.ownerId,
     userLocale: TEST_USER_LOCALE,
     edgeCeiling: DEFAULT_OWNER_EDGE_CEILING,
+    ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
   });
   return readProtocolBody(response);
 }

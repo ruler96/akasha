@@ -108,6 +108,8 @@ describe('brain schema inside the Durable Object', () => {
 const VERSION_BEFORE_BOXES = 2;
 const VERSION_WITH_BOXES = 3;
 const PREVIOUS_SHAPE_TABLES = [
+  'edge_origins',
+  'edge_chunk_judgments',
   'edge_jobs',
   'handoff_pickups',
   'handoffs',
@@ -138,6 +140,7 @@ const LEGACY_SOURCES = [
 ];
 
 async function revertToPreviousShape({ storage }: { storage: DurableObjectStorage }): Promise<void> {
+  storage.sql.exec('DROP VIEW IF EXISTS edge_origin_kinds');
   PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
   RESTORE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
   storage.sql.exec(GRAPH_SCHEMA_SQL);
@@ -297,6 +300,9 @@ describe('migrating a brain of the previous version to boxes', () => {
           'DROP TABLE media',
           'DROP TABLE media_split_progress',
           'DROP INDEX sources_by_part_of',
+          'DROP VIEW edge_origin_kinds',
+          'DROP TABLE edge_origins',
+          'DROP TABLE edge_chunk_judgments',
           'DROP TABLE edge_jobs',
         ].forEach((statement) => storage.sql.exec(statement));
         ['original_date', 'external_reference', 'superseded_by', 'part_of_source_id', 'part_index'].forEach((column) =>

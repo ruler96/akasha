@@ -20,11 +20,13 @@ import {
   type ProposedEdge,
   type AuditLog,
   type GraphRepository,
+  type EdgeOriginRepository,
   type UnitOfWork,
   type WriteOperation,
   type EdgeSourceCatalog,
   type EdgeSourcePlacement,
 } from '@akasha/core';
+import { unjudgedEdgeOperationsOf } from './edge-origin-operations';
 import type { EdgeWriter } from './edge-extraction-runner';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 
@@ -159,6 +161,7 @@ async function writeEdge({
   unitOfWork,
   auditLog,
   graphRepository,
+  edgeOriginRepository,
   entities,
   embedder,
   edge,
@@ -170,6 +173,7 @@ async function writeEdge({
   unitOfWork: UnitOfWork;
   auditLog: AuditLog;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   entities: EntityRepository;
   embedder: Embedder;
   edge: ProposedEdge;
@@ -181,44 +185,53 @@ async function writeEdge({
   if (isOwnerAlias({ name: edge.from }) || isOwnerAlias({ name: edge.to })) return;
   const from = await resolveEndpoint({ auditLog, entities, embedder, name: edge.from, placement, sourceId, originModel, at });
   const to = await resolveEndpoint({ auditLog, entities, embedder, name: edge.to, placement, sourceId, originModel, at });
-  const edgeOperation = graphRepository.insertEdgeOperation({
-    from: from.reference,
-    to: to.reference,
-    relationship: relationshipOf({ edge, at }),
-    originModel,
-    sourceId,
-    domain: placement.domain,
-    sensitivity: placement.sensitivity,
-    boxId: placement.boxId,
-    status: FactStatus.Proposed,
-  });
-  const mergeOperations = from.mergeCandidates.map(({ entityId, similarity }) =>
-    graphRepository.insertEdgeOperation({
+  const edgeOperations = unjudgedEdgeOperationsOf({
+    graphRepository,
+    edgeOriginRepository,
+    request: {
       from: from.reference,
-      to: { entityId },
-      relationship: {
-        relation: RelationKind.Other,
-        label: EDGE_MERGE_CANDIDATE_LABEL,
-        validFrom: at,
-        validTo: null,
-        confidence: similarity,
-        evidence: edge.evidence,
-      },
+      to: to.reference,
+      relationship: relationshipOf({ edge, at }),
       originModel,
       sourceId,
       domain: placement.domain,
       sensitivity: placement.sensitivity,
       boxId: placement.boxId,
       status: FactStatus.Proposed,
+    },
+  });
+  const mergeOperations = from.mergeCandidates.flatMap(({ entityId, similarity }) =>
+    unjudgedEdgeOperationsOf({
+      graphRepository,
+      edgeOriginRepository,
+      request: {
+        from: from.reference,
+        to: { entityId },
+        relationship: {
+          relation: RelationKind.Other,
+          label: EDGE_MERGE_CANDIDATE_LABEL,
+          validFrom: at,
+          validTo: null,
+          confidence: similarity,
+          evidence: edge.evidence,
+        },
+        originModel,
+        sourceId,
+        domain: placement.domain,
+        sensitivity: placement.sensitivity,
+        boxId: placement.boxId,
+        status: FactStatus.Proposed,
+      },
     }),
   );
-  await unitOfWork.commit({ operations: [...from.operations, ...to.operations, edgeOperation, ...mergeOperations] });
+  await unitOfWork.commit({ operations: [...from.operations, ...to.operations, ...edgeOperations, ...mergeOperations] });
 }
 
 export function edgeWriterOf({
   unitOfWork,
   auditLog,
   graphRepository,
+  edgeOriginRepository,
   sources,
   entities,
   embedder,
@@ -228,6 +241,7 @@ export function edgeWriterOf({
   unitOfWork: UnitOfWork;
   auditLog: AuditLog;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   sources: EdgeSourceCatalog;
   entities: EntityRepository;
   embedder: Embedder;
@@ -242,7 +256,19 @@ export function edgeWriterOf({
       await edges.reduce(
         (previous, edge) =>
           previous.then(() =>
-            writeEdge({ unitOfWork, auditLog, graphRepository, entities, embedder, edge, placement, sourceId, originModel, at }),
+            writeEdge({
+              unitOfWork,
+              auditLog,
+              graphRepository,
+              edgeOriginRepository,
+              entities,
+              embedder,
+              edge,
+              placement,
+              sourceId,
+              originModel,
+              at,
+            }),
           ),
         Promise.resolve(),
       );
