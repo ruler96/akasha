@@ -1,13 +1,11 @@
 import {
-  auditStatement,
   AuditedTable,
-  canonicalLocaleOf,
-  canonicalTimeZoneOf,
   entityScopeStatement,
-  mergeEntitiesStatements,
   Tool,
   type Domain,
   type Sensitivity,
+  canonicalLocaleOf,
+  canonicalTimeZoneOf,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -43,7 +41,7 @@ export function registerOwnerTools({
   context: RoleContext;
   account: AccountCapability;
 }): void {
-  const { database, scope } = context;
+  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -61,20 +59,24 @@ export function registerOwnerTools({
       if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const isSameBox = from.boxId === into.boxId;
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });
-      await database.transaction([
-        ...mergeEntitiesStatements({ fromEntityId, intoEntityId }),
-        auditStatement({
-          role,
-          action: Tool.MergeEntities,
-          table: AuditedTable.Entities,
-          target: `${fromEntityId}->${intoEntityId}`,
-          detail: ENTITIES_MERGED_DETAIL,
-          domain: into.domain,
-          sensitivity: into.sensitivity,
-          boxId: into.boxId,
-          at: instantOf({ clock: context.clock }),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          entityRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.MergeEntities,
+              table: AuditedTable.Entities,
+              target: `${fromEntityId}->${intoEntityId}`,
+              detail: ENTITIES_MERGED_DETAIL,
+              domain: into.domain,
+              sensitivity: into.sensitivity,
+              boxId: into.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { fromEntityId, intoEntityId, merged: true } });
     },
   );
