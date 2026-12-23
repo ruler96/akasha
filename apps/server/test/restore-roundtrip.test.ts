@@ -4,7 +4,6 @@ import {
   AgentRole,
   Domain,
   ExportRecordKind,
-  intakeStatements,
   mediaRenditionStatement,
   MediaType,
   RelationKind,
@@ -21,6 +20,7 @@ import {
   systemClock,
   systemRandom,
 } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { MEDIA_ROUTE } from '../src/constants';

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS, SearchKind, TITLE_INDEX_SCHEMA_SQL } from '../src';
+import { SCHEMA_MIGRATIONS, SearchKind, TITLE_INDEX_SCHEMA_SQL } from '@akasha/core';
 import { CAREER_BOX } from './box-fixture';
 import { sourceStatements } from './graph-fixture';
 

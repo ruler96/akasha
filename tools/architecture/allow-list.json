@@ -441,13 +441,6 @@
     "adr": "0038"
   },
   {
-    "file": "libs/core/test/box-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:fs",
@@ -462,34 +455,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/test/edge-jobs-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/enrichment-backfill-migration.test.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/graph-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/media-preparation-migration.test.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/migration-pin.test.ts",
     "rule": "import",
     "detail": "node:crypto",
@@ -498,13 +463,6 @@
   },
   {
     "file": "libs/core/test/node-sqlite-database.ts",
-    "rule": "import",
-    "detail": "node:sqlite",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/title-index-migration.test.ts",
     "rule": "import",
     "detail": "node:sqlite",
     "area": "core",

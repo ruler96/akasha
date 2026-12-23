@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MediaJobStatus, mediaJobStatusOf, registerMediaStatement, type WriteOperation } from '@akasha/core';
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
-import { NOW, sourceStatements, WORK_SOURCE } from '../../core/test/graph-fixture';
+import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const MEDIA = { sha256: 'media-sha-1', mime: 'application/pdf', size: 2048 };

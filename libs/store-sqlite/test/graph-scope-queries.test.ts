@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AgentRole, FactStatus, scopeClause, type GrantScope } from '../src';
+import { AgentRole, FactStatus, scopeClause, type GrantScope } from '@akasha/core';
 import { HEALTH_SOURCE, LEGAL_SOURCE, scopeOf, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

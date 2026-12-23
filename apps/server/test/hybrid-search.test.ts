@@ -9,13 +9,13 @@ import {
   EmbedOutcomeKind,
   type Embedder,
   hybridSearchSources,
-  intakeStatements,
   MediaType,
   segmentsOf,
   Sensitivity,
   type SqlStatement,
   systemClock,
 } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';

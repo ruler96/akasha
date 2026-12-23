@@ -4,8 +4,6 @@ import {
   AgentRole,
   directionOf,
   FactStatus,
-  forgetSourceStatements,
-  insertEdgeStatement,
   isSymmetricRelation,
   RelationDirection,
   RelationKind,
@@ -13,10 +11,11 @@ import {
   type ProposedRelationship,
   boxScopeOf,
 } from '@akasha/core';
+import { forgetSourceStatements, insertEdgeStatement } from '../src/graph-statements';
 import { linkIdentityStatement, mergeEntitiesStatements, reviewEdgeStatement } from '../src/graph-statements';
 
-import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
-import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
+import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;

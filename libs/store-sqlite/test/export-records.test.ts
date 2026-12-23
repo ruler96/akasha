@@ -4,18 +4,18 @@ import {
   decodeExportCursor,
   exportPage,
   ExportRecordKind,
-  insertEdgeStatement,
   mediaRenditionStatement,
   registerMediaStatement,
   RelationKind,
   sourceMediaStatements,
   type ExportRecord,
 } from '@akasha/core';
+import { insertEdgeStatement } from '../src/graph-statements';
 import { linkIdentityStatement } from '../src/graph-statements';
 
 import { sqlExportRepository } from '../src/export-repository';
-import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
-import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
+import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });

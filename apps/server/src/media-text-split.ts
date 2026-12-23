@@ -7,7 +7,6 @@ import {
   finishMediaJobStatement,
   holdMediaJobStatement,
   holdReasonOf,
-  intakeStatements,
   KeyRejectedVerificationError,
   MediaJobStatus,
   RejectedVerificationError,
@@ -36,6 +35,7 @@ import {
   type IntakeRepository,
   type VerificationDecision,
 } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {

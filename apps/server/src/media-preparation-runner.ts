@@ -17,7 +17,6 @@ import {
   mediaRenditionsOfStatement,
   mediaRenditionStatement,
   MediaJobStatus,
-  intakeStatements,
   linkMediaStatements,
   partLinkStatement,
   splitParentStatement,
@@ -40,6 +39,7 @@ import {
   type Clock,
   type Random,
 } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import {
   MEDIA_MISSING_OBJECT_REASON,
   MEDIA_PREPARATION_CONCURRENCY_PER_OWNER,

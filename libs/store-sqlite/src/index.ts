@@ -8,6 +8,7 @@ export { sqlSourceMoveRepository } from './source-move-repository';
 export { sqlAuditLog } from './audit-log';
 export { sqlEntityRepository } from './entity-repository';
 export { sqlGraphRepository } from './graph-repository';
+export { intakeStatements } from './graph-statements';
 export { sqlBrainInventory } from './brain-inventory';
 export { sqlBoxRepository } from './boxes';
 export { sqlHandoffRepository } from './handoff-repository';

@@ -8,7 +8,6 @@ import {
   EMBEDDING_MAX_CONCURRENT_BATCHES,
   EmbedOutcomeKind,
   ProviderFailureKind,
-  intakeStatements,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
   MediaType,
   SearchKind,
@@ -20,7 +19,6 @@ import {
   hasUnembeddedSources,
   invalidateChunkCache,
   nextSourceRetryAt,
-  staleChunksStatement,
   encodeVector,
   type GrantScope,
   type Pause,
@@ -35,13 +33,13 @@ import {
   withEmbeddingSpendCap,
   backfillSourceVectors,
   createSourceVectorCache,
-  forgetSourceStatements,
   hybridSearchSources,
   vectorSourceIds,
   type Clock,
   type Embedder,
   type EmbedOutcome,
 } from '@akasha/core';
+import { intakeStatements, staleChunksStatement, forgetSourceStatements } from '../src/graph-statements';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, CLIENT_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
 import { NOW, scopeOf } from './search-fixtures';

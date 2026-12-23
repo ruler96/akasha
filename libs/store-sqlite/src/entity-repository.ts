@@ -1,5 +1,4 @@
 import {
-  createEntityStatements,
   entitiesInScopeStatement,
   entityByAliasStatement,
   type EntityCandidate,
@@ -7,6 +6,7 @@ import {
   type EntityScopeRecord,
   type SqlDatabase,
 } from '@akasha/core';
+import { createEntityStatements } from './graph-statements';
 import { mergeEntitiesStatements } from './graph-statements';
 import { sqlWriteOperation } from './unit-of-work';
 

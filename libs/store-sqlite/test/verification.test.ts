@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  forgetSourceStatements,
   SCHEMA_MIGRATIONS,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
@@ -12,9 +11,10 @@ import {
   SOURCE_CHUNK_SCHEMA_SQL,
   SOURCES_INDEX_SCHEMA_SQL,
 } from '@akasha/core';
+import { forgetSourceStatements } from '../src/graph-statements';
 import { sqlVerificationRepository, unverifiedSourcesStatement } from '../src/verification-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
-import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
+import { NOW, scopeOf, sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const LIMIT = 10;

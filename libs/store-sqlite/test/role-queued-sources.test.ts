@@ -8,9 +8,9 @@ import {
   rolePendingStatement,
   Sensitivity,
   type SqlDatabase,
-} from '../src';
+} from '@akasha/core';
 import { boxIdBySlug, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const VAULT: BoxSeed = { slug: 'vault', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: true, archived: false };
 const OPEN: BoxSeed = { slug: 'open', domain: Domain.Work, sensitivity: Sensitivity.Personal, restricted: false, archived: false };
