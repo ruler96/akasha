@@ -36,7 +36,10 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
     const box = await findVisibleBox({ context, slug: boxSlug });
     if (box === null) return null;
-    return { boxId: box.id, entity: await resolveEntity({ database, grant: scope, name, scope: { boxId: box.id } }) };
+    return {
+      boxId: box.id,
+      entity: await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: { boxId: box.id } }),
+    };
   }
 
   server.registerTool(

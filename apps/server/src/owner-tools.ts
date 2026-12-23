@@ -16,7 +16,7 @@ import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
@@ -72,7 +72,7 @@ export function registerOwnerTools({
           domain: into.domain,
           sensitivity: into.sensitivity,
           boxId: into.boxId,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { fromEntityId, intoEntityId, merged: true } });

@@ -1,6 +1,6 @@
+import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, systemClock, type UserLocale } from '@akasha/core';
 import { env } from 'cloudflare:test';
-import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, type UserLocale } from '@akasha/core';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { SoftwareAuthenticator } from './software-authenticator';
 
 export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator };
@@ -19,7 +19,7 @@ let primary: TestOwner | null = null;
 export async function createOwner(): Promise<TestOwner> {
   const ownerId = crypto.randomUUID();
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
-  const at = nowInstant();
+  const at = instantOf({ clock: systemClock });
   await env.DIRECTORY.batch([
     env.DIRECTORY.prepare(
       'INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES (?, ?, ?, ?, ?, ?, ?)',
@@ -40,7 +40,9 @@ export async function createOwner(): Promise<TestOwner> {
 }
 
 export async function suspendOwner({ owner }: { owner: TestOwner }): Promise<void> {
-  await env.DIRECTORY.prepare('UPDATE owners SET suspended_at = ? WHERE id = ?').bind(nowInstant(), owner.ownerId).run();
+  await env.DIRECTORY.prepare('UPDATE owners SET suspended_at = ? WHERE id = ?')
+    .bind(instantOf({ clock: systemClock }), owner.ownerId)
+    .run();
 }
 
 export async function removeOwnerRow({ owner }: { owner: TestOwner }): Promise<void> {

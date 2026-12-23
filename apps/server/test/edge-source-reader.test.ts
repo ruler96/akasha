@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBoxSlug, Domain, Sensitivity } from '@akasha/core';
+import { sqlIntakeRepository } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
@@ -35,7 +36,9 @@ describe('edge source reader', () => {
       owner,
       work: async (database) => {
         await seedSource({ database, injectionSuspected: 1 });
-        const source = await edgeSourceReaderOf({ database }).readSource({ sourceId: SOURCE_ID });
+        const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
+          sourceId: SOURCE_ID,
+        });
         expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: true });
       },
     });
@@ -47,7 +50,9 @@ describe('edge source reader', () => {
       owner,
       work: async (database) => {
         await seedSource({ database, injectionSuspected: 0 });
-        const source = await edgeSourceReaderOf({ database }).readSource({ sourceId: SOURCE_ID });
+        const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
+          sourceId: SOURCE_ID,
+        });
         expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: false });
       },
     });
@@ -58,7 +63,9 @@ describe('edge source reader', () => {
     await withBrain({
       owner,
       work: async (database) => {
-        const source = await edgeSourceReaderOf({ database }).readSource({ sourceId: 'unknown-source' });
+        const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
+          sourceId: 'unknown-source',
+        });
         expect(source).toBeNull();
       },
     });
