@@ -124,7 +124,7 @@ function exclusiveEntitiesStatements({ source, target }: { source: MoveSource; t
 
 function sharedEntitiesStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
   const columns = targetColumns({ target });
-  const stillInOriginalBox = `SELECT id FROM entities WHERE box_id = ?`;
+  const stillInOriginalBox = `SELECT entity_id FROM entity_names WHERE box_id = ?`;
   const copyAliasesScope = `entity_id IN (SELECT id FROM entities WHERE box_id = ? AND ${referencedBySourceSql({ idColumn: 'id' })})`;
   const referenceParams = ENTITY_REFERENCE_COLUMNS.map(() => source.sourceId);
   const repoint = ENTITY_REFERENCE_COLUMNS.map(([table, column]): SqlStatement => {
