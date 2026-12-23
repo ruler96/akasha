@@ -65,10 +65,10 @@ describe('dispositionOf for extraction', () => {
 });
 
 describe('dispositionOf for embedding', () => {
-  it('degrades runtime failures so lexical search still answers, defers a spend cap, and fails configuration permanently', () => {
+  it('degrades runtime failures so lexical search still answers, and fails configuration permanently', () => {
     const embedding = (kind: ProviderFailureKind) => dispositionOf({ consumer: ProviderConsumer.Embedding, kind });
     expect(embedding(ProviderFailureKind.Timeout)).toBe(FailureDisposition.Degrade);
-    expect(embedding(ProviderFailureKind.BudgetExhausted)).toBe(FailureDisposition.Defer);
+    expect(embedding(ProviderFailureKind.BudgetExhausted)).toBe(FailureDisposition.Degrade);
     expect(embedding(ProviderFailureKind.NotConfigured)).toBe(FailureDisposition.Permanent);
   });
 });

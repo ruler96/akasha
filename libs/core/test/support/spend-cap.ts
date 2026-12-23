@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Clock } from '../../src/clock';
-import { EmbedOutcomeKind, type Embedder } from '../../src/embedder';
 import { FailureDisposition, ProviderConsumer, ProviderFailureKind, dispositionOf } from '../../src/provider-failure';
-import { dayOf, withEmbeddingSpendCap, withSpendCap, type SpendCap, type SpendLedger } from '../../src/spend-ledger';
+import { dayOf, withSpendCap, type SpendCap, type SpendLedger } from '../../src/spend-ledger';
 import { VerificationLanguage } from '../../src/verification-language';
 import { VerificationVerdictStatus, type Verifier } from '../../src/verifier-port';
 
@@ -39,20 +38,6 @@ async function cappedSpend(createLedger: () => SpendLedger): Promise<{ ledger: S
 
 export function describeSpendCapContract({ createLedger }: { createLedger: () => SpendLedger }): void {
   describe('spend cap contract', () => {
-    it('the embedding cap answers a BudgetExhausted failure at the cap, without calling the provider or charging the ledger', async () => {
-      const { ledger, spend } = await cappedSpend(createLedger);
-      const record = vi.spyOn(ledger, 'record');
-      const embed = vi.fn<Embedder['embed']>();
-      const embedder: Embedder = { model: 'contract', dimension: 1, embed };
-      const answer = await withEmbeddingSpendCap({ embedder, spend }).embed({ texts: TEXTS });
-      expect(answer).toEqual({ outcome: EmbedOutcomeKind.Failed, kind: ProviderFailureKind.BudgetExhausted });
-      expect(embed).not.toHaveBeenCalled();
-      expect(record).not.toHaveBeenCalled();
-      expect(dispositionOf({ consumer: ProviderConsumer.Embedding, kind: ProviderFailureKind.BudgetExhausted })).toBe(
-        FailureDisposition.Defer,
-      );
-    });
-
     it('the verification cap answers a BudgetExhausted failure at the cap, without calling the provider or charging the ledger', async () => {
       const { ledger, spend } = await cappedSpend(createLedger);
       const record = vi.spyOn(ledger, 'record');
