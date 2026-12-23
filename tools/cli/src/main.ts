@@ -2,7 +2,7 @@ import { systemClock } from '@akasha/core';
 import { estimateVerifyUsd } from './import-cost-adapter';
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
-import { processEnvironment } from './node-adapters';
+import { pauseFor, processEnvironment, repeatEvery } from './node-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';
@@ -44,6 +44,7 @@ function restoreReportLines({ report }: { report: RestoreReport }): string[] {
 async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
   const finished = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Import,
     run: async (progress) => {
       const preparation = await readRestorePreparation({ directory });
@@ -68,6 +69,7 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
   const manifest = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Export,
     run: async (progress) => runExport({ ...(await openProcessSession({ clock })), ...exportArguments, progress }),
   });
@@ -80,6 +82,7 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Import,
     run: async (progress) => {
       const preparation = await prepareImport({ path });
@@ -97,6 +100,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
       clock,
+      repeat: repeatEvery,
       label: Command.Extraction,
       run: async (progress) => runExtractionRetryFailed({ ...(await openProcessSession({ clock })), progress }),
     });
@@ -105,6 +109,7 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
   }
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Extraction,
     run: async (progress) => runExtractionStatus({ ...(await openProcessSession({ clock })), progress }),
   });
@@ -115,8 +120,9 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Verify,
-    run: async (progress) => runVerify({ ...(await openProcessSession({ clock })), boxSlug, dryRun, includeUnrecorded, progress }),
+    run: async (progress) => runVerify({ ...(await openProcessSession({ clock })), boxSlug, dryRun, includeUnrecorded, progress, pause: pauseFor }),
   });
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
@@ -125,6 +131,7 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
   const report = await runWithProgress({
     clock,
+    repeat: repeatEvery,
     label: Command.Move,
     run: async (progress) => runMove({ ...(await openProcessSession({ clock })), toBox, sourceIds, externalReferences, progress }),
   });
