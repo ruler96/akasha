@@ -7,7 +7,6 @@ import {
   MoveOutcome,
   SENSITIVITY_ORDER,
   Tool,
-  visibleBoxesStatement,
   type BoxRecord,
   type ChainSource,
 } from '@akasha/core';
@@ -19,7 +18,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { reapplyHeldJobs } from './media-extraction-runner';
 import { identifierSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type MoveResult = { requested: string; outcome: MoveOutcome; sourceId: string | null; reason: string | null };
 type Located = { sourceId: string; boxId: number };
@@ -53,7 +52,7 @@ function isLoweringProtection({ from, to }: { from: BoxRecord; to: BoxRecord }):
 }
 
 export function registerOwnerMoveTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, boxRepository } = context;
   const { role } = scope;
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
@@ -107,7 +106,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ sourceIds, externalReferences, toBox }) => {
-      const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const boxes = await boxRepository.visibleBoxes({ scope });
       const target = boxes.find((box) => box.slug === toBox);
       if (target === undefined) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (target.archivedAt !== null) return errorResult({ message: ARCHIVED_TARGET_MESSAGE });
@@ -120,7 +119,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
       const skipped = planned.filter((entry): entry is MoveResult => !('chain' in entry));
       const chains = plans.flatMap((plan) => plan.chain);
       const uniqueChain = chains.filter((member, index) => chains.findIndex((other) => other.sourceId === member.sourceId) === index);
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       const audits = uniqueChain.map((member) => {
         const from = boxes.find((box) => box.id === member.boxId);
         if (from === undefined) throw new Error('Source box is not visible');
@@ -145,7 +144,13 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
         });
         await reapplyHeldJobs({
           clock: context.clock,
-          repositories: context,
+          repositories: {
+            auditLog: context.auditLog,
+            intakeRepository: context.intakeRepository,
+            mediaJobRepository: context.mediaJobRepository,
+            unitOfWork: context.unitOfWork,
+            verificationRepository: context.verificationRepository,
+          },
           sourceIds: uniqueChain.map((member) => member.sourceId),
         });
         await context.scheduleSourceVectors();

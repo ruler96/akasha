@@ -9,9 +9,8 @@ import {
   RETRY_AFTER_HEADER,
   SERVER_ERROR_MAX_RETRIES,
 } from './constants';
+import { type Pause } from '@akasha/core';
 import { type Fetcher, type TimedRequestInit } from './protocol-client';
-
-export type Pause = (wait: { milliseconds: number }) => Promise<void>;
 
 export type RetryAdapters = { pause: Pause; jitter: () => number; clock: () => number };
 
@@ -65,7 +64,11 @@ export function withRateLimitRetry({ fetcher, pause, jitter, clock }: RetryOptio
     const response = await fetcher(input, init);
     if (!isRetriable({ response, init, retries })) return response;
     await response.arrayBuffer();
-    sharedPause = Promise.all([sharedPause, pause({ milliseconds: delayOf({ response, retries, jitter, clock }) })]);
+    const waiting = new AbortController();
+    sharedPause = Promise.all([
+      sharedPause,
+      pause({ milliseconds: delayOf({ response, retries, jitter, clock }), signal: waiting.signal }),
+    ]);
     await sharedPause;
     return attempt({ input, init, retries: retries + 1 });
   }

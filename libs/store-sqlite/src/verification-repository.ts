@@ -1,6 +1,10 @@
 import {
+  divergencesStatement,
   scopeClause,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
   Tool,
+  verifiedSourceStatements,
   type GrantScope,
   type RecentVerification,
   type SqlDatabase,
@@ -53,32 +57,6 @@ function recentVerificationsStatement({ since, limit }: { since: string; limit: 
   };
 }
 
-function sourceVerificationRequestedStatement({ sourceId, at }: { sourceId: string; at: string }): SqlStatement {
-  return { sql: 'INSERT INTO source_verification (source_id, requested_at) VALUES (?, ?)', params: [sourceId, at] };
-}
-
-function sourceVerifiedStatement({ sourceId, at }: { sourceId: string; at: string }): SqlStatement {
-  return {
-    sql: 'INSERT INTO source_verification (source_id, requested_at, verified_at) VALUES (?, ?, ?) ON CONFLICT (source_id) DO UPDATE SET verified_at = excluded.verified_at',
-    params: [sourceId, at, at],
-  };
-}
-
-function divergencesStatement({
-  sourceId,
-  divergences,
-  injectionSuspected,
-}: {
-  sourceId: string;
-  divergences: string[];
-  injectionSuspected: boolean;
-}): SqlStatement {
-  return {
-    sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
-    params: [JSON.stringify(divergences), injectionSuspected ? 1 : 0, sourceId],
-  };
-}
-
 export function sqlVerificationRepository({ database }: { database: SqlDatabase }): VerificationRepository {
   return {
     unverifiedSources: (request) => database.all<UnverifiedSource>(unverifiedSourcesStatement(request)),
@@ -88,8 +66,6 @@ export function sqlVerificationRepository({ database }: { database: SqlDatabase 
     flagOperation: ({ sourceId, divergences, injectionSuspected }) =>
       sqlWriteOperation({ statements: [divergencesStatement({ sourceId, divergences, injectionSuspected })] }),
     verifyOperation: ({ sourceId, divergences, injectionSuspected, at }) =>
-      sqlWriteOperation({
-        statements: [divergencesStatement({ sourceId, divergences, injectionSuspected }), sourceVerifiedStatement({ sourceId, at })],
-      }),
+      sqlWriteOperation({ statements: verifiedSourceStatements({ sourceId, divergences, injectionSuspected, at }) }),
   };
 }

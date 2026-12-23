@@ -2,10 +2,6 @@ import {
   AgentRole,
   DEFAULT_LIMIT,
   OVERDUE_WINDOW_DAYS,
-  neighborEdgesStatement,
-  roleCurrentFactsStatement,
-  roleOpenCommitmentsStatement,
-  roleTimelineStatement,
   READ_SOURCES_MAX_COUNT,
   hybridSearchSources,
   vectorQueryOf,
@@ -24,6 +20,7 @@ import {
   UNBOUNDED_DATE,
   VectorLegStatus,
   QUESTION_MAX_LENGTH,
+  boxScopeOf,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -34,7 +31,7 @@ import type { RoleContext } from './context';
 import { enrichmentHintsOf } from './enrichment-hints';
 import { resolveEntity } from './entities';
 import { searchRetryAfterSeconds } from './search-rate-limit';
-import { relationshipView, type EdgeRow } from './relationships';
+import { relationshipView } from './relationships';
 import { errorResult, resultWithSource } from './envelope';
 import { identifierSchema, readingQuerySchema } from './schemas';
 import { todayIsoDate } from './time';
@@ -44,7 +41,7 @@ const VECTOR_LEG_UNAVAILABLE_LOG = 'Search answered with the lexical sources onl
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 
 export function registerReadTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, entityRepository } = context;
+  const { database, scope, roleReadModel } = context;
 
   server.registerTool(
     Tool.Search,
@@ -65,7 +62,9 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       const retryAfterSeconds = await searchRetryAfterSeconds({ clock: context.clock, auditLog: context.auditLog });
       if (retryAfterSeconds !== null) return errorResult({ message: searchRateLimitMessage({ retryAfterSeconds }) });
       const outcome = await hybridSearchSources({
-        database,
+        lexicalIndex: context.lexicalIndex,
+        vectorIndex: context.vectorIndex,
+        stopwatch: context.stopwatch,
         terms: words,
         vectorQuery: vectorQueryOf({ question, terms }),
         kind,
@@ -76,12 +75,17 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
         clock: context.clock,
         pause: context.pause,
       });
-      if (await hasUnembeddedSources({ clock: context.clock, database })) await context.scheduleSourceVectors();
+      if (await hasUnembeddedSources({ clock: context.clock, embeddings: context.embeddingBackfill }))
+        await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
       await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
       const { timings, ...outcomeWithoutTimings } = outcome;
       const visibleOutcome = scope.role === AgentRole.Owner ? outcome : outcomeWithoutTimings;
-      const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: outcome.sources.map((source) => source.sourceId) });
+      const enrichmentHints = await enrichmentHintsOf({
+        roleReadModel,
+        scope,
+        sourceIds: outcome.sources.map((source) => source.sourceId),
+      });
       return resultWithSource({ tool: Tool.Search, content: { ...visibleOutcome, enrichmentHints } });
     },
   );
@@ -102,11 +106,11 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     async ({ sourceId, offset, limit, query }) => {
       const reading =
         query === undefined
-          ? await readSourcePage({ database, scope, sourceId, offset, limit })
-          : await readSourcePassages({ database, scope, sourceId, terms: readingTerms({ query }) });
+          ? await readSourcePage({ database, roleReadModel, scope, sourceId, offset, limit })
+          : await readSourcePassages({ database, roleReadModel, scope, sourceId, terms: readingTerms({ query }) });
       await recordRead({ context, tool: Tool.ReadSource, count: reading === null ? 0 : 1 });
       if (reading === null) return errorResult({ message: SOURCE_NOT_FOUND_MESSAGE });
-      const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: [reading.sourceId] });
+      const enrichmentHints = await enrichmentHintsOf({ roleReadModel, scope, sourceIds: [reading.sourceId] });
       return resultWithSource({ tool: Tool.ReadSource, content: { ...reading, enrichmentHints } });
     },
   );
@@ -123,11 +127,11 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     },
     async ({ sourceIds, query }) => {
       const terms = readingTerms({ query });
-      const entries = await readSourcesPassages({ database, scope, sourceIds, terms });
+      const entries = await readSourcesPassages({ database, roleReadModel, scope, sourceIds, terms });
       await recordRead({ context, tool: Tool.ReadSources, count: entries.filter(({ reading }) => reading !== null).length });
       const sources = entries.map(({ sourceId, reading }) => (reading === null ? { sourceId, error: SOURCE_NOT_FOUND_MESSAGE } : reading));
       const readIds = entries.flatMap(({ sourceId, reading }) => (reading === null ? [] : [sourceId]));
-      const enrichmentHints = await enrichmentHintsOf({ database, scope, sourceIds: readIds });
+      const enrichmentHints = await enrichmentHintsOf({ roleReadModel, scope, sourceIds: readIds });
       return resultWithSource({ tool: Tool.ReadSources, content: { terms, sources, enrichmentHints } });
     },
   );
@@ -143,8 +147,8 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, limit }) => {
-      const found = await resolveEntity({ entities: entityRepository, grant: scope, name: entity, scope: null });
-      const records = found === null ? [] : await database.all(roleTimelineStatement({ scope, entityId: found.entityId, limit }));
+      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
+      const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
       await recordRead({ context, tool: Tool.Timeline, count: records.length });
       return resultWithSource({ tool: Tool.Timeline, content: { entity: found, facts: records } });
     },
@@ -161,24 +165,26 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ name, limit }) => {
-      const found = await resolveEntity({ entities: entityRepository, grant: scope, name, scope: null });
+      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: null });
       if (found === null) {
         await recordRead({ context, tool: Tool.Person, count: 0 });
         return resultWithSource({ tool: Tool.Person, content: { entity: null, currentFacts: [], openCommitments: [], relationships: [] } });
       }
-      const currentFacts = await database.all(roleCurrentFactsStatement({ scope, entityId: found.entityId, limit }));
-      const openCommitments = await database.all(
-        roleOpenCommitmentsStatement({
-          scope,
-          entityId: found.entityId,
-          from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
-          until: UNBOUNDED_DATE,
-          limit,
-        }),
-      );
-      const edges = await database.all<EdgeRow>(
-        neighborEdgesStatement({ entityId: found.entityId, boxId: found.boxId, asOf: todayIsoDate(), limit, scope }),
-      );
+      const currentFacts = await roleReadModel.currentFacts({ scope, entityId: found.entityId, limit });
+      const openCommitments = await roleReadModel.openCommitments({
+        scope,
+        entityId: found.entityId,
+        from: subtractDays({ iso: todayIsoDate({ clock: context.clock }), days: OVERDUE_WINDOW_DAYS }),
+        until: UNBOUNDED_DATE,
+        limit,
+      });
+      const edges = await context.graphReadModel.neighborEdges({
+        entityId: found.entityId,
+        boxId: found.boxId,
+        asOf: todayIsoDate({ clock: context.clock }),
+        limit,
+        boxScope: boxScopeOf({ scope }),
+      });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       await recordRead({ context, tool: Tool.Person, count: currentFacts.length + openCommitments.length + relationships.length });
       return resultWithSource({ tool: Tool.Person, content: { entity: found, currentFacts, openCommitments, relationships } });
@@ -198,19 +204,19 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
     },
     async ({ entity, until, limit }) => {
       const found =
-        entity === undefined ? undefined : await resolveEntity({ entities: entityRepository, grant: scope, name: entity, scope: null });
+        entity === undefined
+          ? undefined
+          : await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
       const isEntityOutOfScope = entity !== undefined && found === null;
       const records = isEntityOutOfScope
         ? []
-        : await database.all(
-            roleOpenCommitmentsStatement({
-              scope,
-              entityId: found?.entityId,
-              from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
-              until: until === undefined ? UNBOUNDED_DATE : until,
-              limit,
-            }),
-          );
+        : await roleReadModel.openCommitments({
+            scope,
+            entityId: found?.entityId,
+            from: subtractDays({ iso: todayIsoDate({ clock: context.clock }), days: OVERDUE_WINDOW_DAYS }),
+            until: until === undefined ? UNBOUNDED_DATE : until,
+            limit,
+          });
       await recordRead({ context, tool: Tool.OpenCommitments, count: records.length });
       return resultWithSource({ tool: Tool.OpenCommitments, content: records });
     },
