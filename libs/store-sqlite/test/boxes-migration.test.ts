@@ -7,11 +7,12 @@ import {
   Domain,
   domainsAllowedFor,
   GRAPH_SCHEMA_SQL,
-  PROVENANCE_SCHEMA_SQL,
   sensitivitiesAllowedFor,
   Sensitivity,
+  SCHEMA_MIGRATIONS,
   SERVER_SCHEMA_SQL,
   TermMatch,
+  UNIFIED_ENTITIES_MIGRATION_SQL,
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
@@ -153,7 +154,10 @@ describe('migrating a database in the previous shape to boxes', () => {
       return { role, sources: visible.map(([key]) => `source-${key}`).sort() };
     });
     database.exec(BOXES_SCHEMA_SQL);
-    database.exec(PROVENANCE_SCHEMA_SQL);
+    SCHEMA_MIGRATIONS.slice(
+      SCHEMA_MIGRATIONS.indexOf(BOXES_SCHEMA_SQL) + 1,
+      SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL) + 1,
+    ).forEach((migration) => database.exec(migration));
     await Promise.all(expectedByRole.map(async ({ role, sources }) => expect(await allowedByRole({ database, role })).toEqual(sources)));
     const chain = rows({ database, sql: 'SELECT id, superseded_by AS supersededBy, valid_to AS validTo FROM facts ORDER BY id' });
     expect(chain.filter((fact) => fact.supersededBy !== null)).toHaveLength(3);
