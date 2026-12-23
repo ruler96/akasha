@@ -6,7 +6,6 @@ import {
   importBatchBytes,
   ImportOutcome,
   type LinkableMedia,
-  registeredMediaRowsStatement,
   refusedMediaOf,
   type RefusedMedia,
   Tool,
@@ -25,7 +24,7 @@ import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
 import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type ImportResult = {
   index: number;
@@ -77,8 +76,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
     const existing = await context.importRepository.currentSourceByReference({ boxId: box.id, externalReference });
     const isUnchanged = existing !== null && existing.contentHash === contentHashOf({ text: item.text });
     if (isUnchanged) return { outcome: ImportOutcome.Skipped, sourceId: existing.id, reason: UNCHANGED_REASON, refusedMedia: [] };
-    const registered =
-      item.media.length === 0 ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: item.media }));
+    const registered = item.media.length === 0 ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: item.media });
     const registeredHashes = registered.map((row) => row.sha256);
     const missingMedia = item.media.filter((sha256) => !registeredHashes.includes(sha256));
     if (missingMedia.length > 0) return failed({ reason: `Media not uploaded: ${missingMedia.join(', ')}` });
@@ -186,7 +184,7 @@ export function registerOwnerImportTools({ server, context }: { server: McpServe
         relationships: touched.reduce((sum, source) => sum + source.relationships, 0),
       };
       if (dryRun === true) return simpleResult({ content: { ...totals, accepted: false } });
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       await context.importRepository.acceptProposed({
         scope,
         selection,
