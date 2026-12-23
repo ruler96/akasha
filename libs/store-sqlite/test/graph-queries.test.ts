@@ -11,10 +11,10 @@ import {
   type GrantScope,
   scopeClause,
   boxScopeOf,
-  entitiesInScopeStatement,
-  entityByAliasStatement,
 } from '@akasha/core';
 import {
+  entitiesInScopeStatement,
+  entityByAliasStatement,
   roleCurrentFactsStatement,
   roleFactStatement,
   roleOpenCommitmentsStatement,
@@ -192,10 +192,10 @@ describe('commitments', () => {
 describe('entities, evidence and sources', () => {
   it('resolves an alias only inside the role scope', async () => {
     const asLegal = await database.all<Row>(
-      entityByAliasStatement({ scope: scopeOf({ role: AgentRole.Legal }), normalizedAlias: 'dra. carla' }),
+      entityByAliasStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), normalizedAlias: 'dra. carla' }),
     );
     const asMentor = await database.all<Row>(
-      entityByAliasStatement({ scope: scopeOf({ role: AgentRole.Mentor }), normalizedAlias: 'dra. carla' }),
+      entityByAliasStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), normalizedAlias: 'dra. carla' }),
     );
     expect(asLegal).toEqual([
       {
@@ -211,8 +211,12 @@ describe('entities, evidence and sources', () => {
   });
 
   it('lists the entities inside the role scope only', async () => {
-    const asLegal = await database.all<Row>(entitiesInScopeStatement({ scope: scopeOf({ role: AgentRole.Legal }) }));
-    const asMentor = await database.all<Row>(entitiesInScopeStatement({ scope: scopeOf({ role: AgentRole.Mentor }) }));
+    const asLegal = await database.all<Row>(
+      entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }) }),
+    );
+    const asMentor = await database.all<Row>(
+      entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }) }),
+    );
     expect(asLegal.map((entity) => entity.entityId)).toContain(carlaId);
     expect(asMentor.map((entity) => entity.entityId)).not.toContain(carlaId);
   });
