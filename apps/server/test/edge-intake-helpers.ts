@@ -101,7 +101,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
-    random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
+    random: { uuid: () => crypto.randomUUID(), fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),

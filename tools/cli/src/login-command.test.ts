@@ -1,4 +1,4 @@
-import { systemClock, systemRandom } from '@akasha/core';
+import { systemClock } from '@akasha/core';
 import { originOfAddress } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { AUTHORIZATION_CODE, CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
@@ -7,6 +7,7 @@ import { createTemporaryLock } from './fake-session-lock';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { startCallbackServer } from './callback-server';
 import type { SessionLock } from './session-lock';
+import { fakeRandom } from './fake-random';
 
 const HOST = 'akasha.example';
 const SHORT_TIMEOUT_MILLISECONDS = 100;
@@ -30,7 +31,7 @@ describe('login', () => {
     const lines: string[] = [];
     await runLogin({
       startCallback: startCallbackServer,
-      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
       url: ORIGIN,
       keychain,
       fetcher: server.fetcher,
@@ -58,7 +59,7 @@ describe('login', () => {
     const { opened, openBrowser } = browserThat({ server });
     await runLogin({
       startCallback: startCallbackServer,
-      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
       url: `${ORIGIN}/mcp`,
       keychain,
       fetcher: server.fetcher,
@@ -74,7 +75,7 @@ describe('login', () => {
     const keychain = createFakeKeychain();
     await runLogin({
       startCallback: startCallbackServer,
-      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
       url: ORIGIN,
       keychain,
       fetcher: server.fetcher,
@@ -91,7 +92,7 @@ describe('login', () => {
     await expect(
       runLogin({
         startCallback: startCallbackServer,
-        lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+        lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
         url: ORIGIN,
         keychain,
         fetcher: server.fetcher,
@@ -110,7 +111,7 @@ describe('login', () => {
     await expect(
       runLogin({
         startCallback: startCallbackServer,
-        lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+        lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
         url: ORIGIN,
         keychain,
         fetcher: server.fetcher,
@@ -127,7 +128,7 @@ describe('login', () => {
     const started: string[] = [];
     await expect(
       runLogin({
-        lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+        lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
         url: ORIGIN,
         keychain,
         fetcher: createFakeAuthServer().fetcher,
@@ -205,7 +206,7 @@ describe('login under the session lock', () => {
     await expect(
       runLogin({
         startCallback: startCallbackServer,
-        lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+        lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
         url: ORIGIN,
         keychain: createFakeKeychain(),
         fetcher: server.fetcher,
