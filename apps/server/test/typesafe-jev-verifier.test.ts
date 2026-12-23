@@ -3,7 +3,6 @@ import { JEV_ERROR_EXCERPT_MAX_LENGTH, typeSafeTransportOf, JEV_SPEND_PROVIDER }
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import {
   constantOwnerTimeZoneOf,
-  memorySpendLedger,
   withSpendCap,
   type Verifier,
   type SpendLedger,
@@ -12,6 +11,7 @@ import {
   VerificationVerdictStatus,
   ProviderFailureKind,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/configuration';

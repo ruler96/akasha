@@ -39,7 +39,7 @@ function setBoxRestrictionStatement({ boxId, restricted }: { boxId: number; rest
   return { sql: 'UPDATE boxes SET restricted = ? WHERE id = ?', params: [restricted ? DATABASE_TRUE : DATABASE_FALSE, boxId] };
 }
 
-function archiveBoxStatement({ boxId, at }: { boxId: number; at: string }): SqlStatement {
+export function archiveBoxStatement({ boxId, at }: { boxId: number; at: string }): SqlStatement {
   return { sql: 'UPDATE boxes SET archived_at = ? WHERE id = ?', params: [at, boxId] };
 }
 
