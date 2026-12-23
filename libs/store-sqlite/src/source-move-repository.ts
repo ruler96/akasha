@@ -1,5 +1,6 @@
 import {
   auditStatement,
+  jsonInSql,
   scopeClause,
   type ChainSource,
   type GrantScope,
@@ -49,16 +50,16 @@ function unreferencedByBoxSql({ idColumn }: { idColumn: string }): string {
 }
 
 function sourceChainStatement({ sourceIds }: { sourceIds: string[] }): SqlStatement {
-  const marks = sourceIds.map(() => '?').join(', ');
+  const sourceIdCondition = jsonInSql({ column: 'id', values: sourceIds });
   return {
     sql: `WITH RECURSIVE chain (id) AS (
-        SELECT id FROM sources WHERE id IN (${marks})
+        SELECT id FROM sources WHERE ${sourceIdCondition.sql}
         UNION SELECT s.id FROM sources s JOIN chain c ON s.superseded_by = c.id
         UNION SELECT s.superseded_by FROM sources s JOIN chain c ON s.id = c.id WHERE s.superseded_by IS NOT NULL
       )
       SELECT s.id AS sourceId, s.box_id AS boxId, s.content_hash AS contentHash, s.external_reference AS externalReference, s.superseded_by AS supersededBy
       FROM sources s JOIN chain ON chain.id = s.id ORDER BY s.rowid`,
-    params: sourceIds,
+    params: sourceIdCondition.params,
   };
 }
 

@@ -1,6 +1,7 @@
 import {
   auditStatement,
   FactStatus,
+  jsonInSql,
   scopeClause,
   type AcceptSelection,
   type CurrentSource,
@@ -13,14 +14,10 @@ import {
 
 const PROPOSAL_TABLES = ['facts', 'edges'];
 
-function placeholders({ count }: { count: number }): string {
-  return Array.from({ length: count }, () => '?').join(', ');
-}
-
 function selectionClause({ selection }: { selection: AcceptSelection }): SqlStatement {
   const { sourceIds, externalReferencePrefix } = selection;
   const conditions: SqlStatement[] = [];
-  if (sourceIds.length > 0) conditions.push({ sql: `s.id IN (${placeholders({ count: sourceIds.length })})`, params: sourceIds });
+  if (sourceIds.length > 0) conditions.push(jsonInSql({ column: 's.id', values: sourceIds }));
   if (externalReferencePrefix !== null) {
     conditions.push({
       sql: 's.external_reference IS NOT NULL AND substr(s.external_reference, 1, ?) = ?',

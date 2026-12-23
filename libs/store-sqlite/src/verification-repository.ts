@@ -1,5 +1,6 @@
 import {
   divergencesStatement,
+  jsonInSql,
   scopeClause,
   sourceVerificationRequestedStatement,
   sourceVerifiedStatement,
@@ -33,7 +34,7 @@ export function unverifiedSourcesStatement({
   const filter = scopeClause({ scope, prefix: 's.' });
   const conditions: SqlStatement[] = [
     ...(boxSlug === null ? [] : [{ sql: 'b.slug = ?', params: [boxSlug] }]),
-    ...(sourceIds.length === 0 ? [] : [{ sql: `s.id IN (${sourceIds.map(() => '?').join(', ')})`, params: sourceIds }]),
+    ...(sourceIds.length === 0 ? [] : [jsonInSql({ column: 's.id', values: sourceIds })]),
     ...(afterSourceId === null ? [] : [{ sql: 's.id > ?', params: [afterSourceId] }]),
   ];
   const pending = includeUnrecorded ? 'v.verified_at IS NULL' : 'v.requested_at IS NOT NULL AND v.verified_at IS NULL';

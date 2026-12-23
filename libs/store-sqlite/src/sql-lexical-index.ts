@@ -1,6 +1,7 @@
 import {
   DATABASE_TRUE,
   FTS_PREFIX_MARK,
+  jsonInSql,
   SEARCH_LINES_PER_SOURCE,
   SEARCH_SNIPPET_CLOSING,
   SEARCH_SNIPPET_ELLIPSIS,
@@ -34,17 +35,12 @@ function quoteFtsTerms({ terms, match, prefixMinLength }: { terms: string[]; mat
     .join(` ${match} `);
 }
 
-function placeholdersOf({ values }: { values: SqlParameter[] }): string {
-  return values.map(() => '?').join(', ');
-}
-
 function searchStatement({ terms, match, prefixMinLength, kind, sourceIds, boxScope, limit }: LexicalQuery): SqlStatement {
   if (terms.length === 0) throw new Error('Search without terms');
   const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND si.kind = ?', params: [kind] };
+  const sourceCondition = sourceIds === undefined ? null : jsonInSql({ column: 'si.source_id', values: sourceIds });
   const sourceFilter: { sql: string; params: SqlParameter[] } =
-    sourceIds === undefined
-      ? { sql: '', params: [] }
-      : { sql: ` AND si.source_id IN (${placeholdersOf({ values: sourceIds })})`, params: sourceIds };
+    sourceCondition === null ? { sql: '', params: [] } : { sql: ` AND ${sourceCondition.sql}`, params: sourceCondition.params };
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'si.' });
   return {
     sql: `WITH matched AS (
