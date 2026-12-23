@@ -1,4 +1,4 @@
-# 0041. Relationships can be accepted automatically, per owner, and reviewed later
+# 0042. Relationships can be accepted automatically, per owner, and reviewed later
 
 - Status: Accepted (owner decision 2026-12-23)
 - Date: 2026-12-23
@@ -26,10 +26,10 @@ Edge extraction writes each relationship as `proposed`. The graph reads show onl
 ## Consequences
 
 - The graph shows relationships at once, including some the owner has not seen. Each one says `reviewedByOwner: false`.
-- Merge-candidate suggestions are stored as edges, so they are accepted too and show as relationships. This is a visible effect the owner should review.
+- Merge candidates are not relationships: they stay proposed for the owner in both modes, and the backfill skips them.
 - The backfill is one pass over the existing proposals, not one transaction. A failure part way leaves some accepted; running it again finishes the job.
 - Every new owner starts at `owner_reviews`.
 
 ## Reopen when
 
-- The owner wants facts accepted the same way, or merge-candidate suggestions kept out of the graph.
+- The owner wants facts accepted the same way.
