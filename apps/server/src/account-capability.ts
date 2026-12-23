@@ -1,11 +1,13 @@
-import { connectionBoxStateOf, type AgentRole, type ConnectionBoxSelection, type ConnectionBoxState } from '@akasha/core';
+import { connectionBoxStateOf, type AgentRole, type Clock, type ConnectionBoxSelection, type ConnectionBoxState } from '@akasha/core';
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from './constants';
-import { listSelections, type GrantSelection } from './connection-selection';
+import type { GrantSelection } from './connection-selection';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from './grants';
 import { d1DirectoryStoreOf } from './d1-directory-store';
+import { instantOf } from './time';
 
 export enum PasskeyRevocation {
   Revoked = 'revoked',
@@ -25,7 +27,7 @@ export type Connection = {
 
 export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
 
-type AccountContext = { ownerId: string; directory: D1Database; helpers: OAuthHelpers };
+type AccountContext = { ownerId: string; directory: D1Database; helpers: OAuthHelpers; clock: Clock };
 
 const SOLE_PASSKEY_COUNT = 1;
 
@@ -70,7 +72,7 @@ export class AccountCapability extends RpcTarget {
   async listConnections(): Promise<Connection[]> {
     const { directory, ownerId, helpers } = this.#context;
     const grants = await this.#grants();
-    const selections = await listSelections({ directory, ownerId });
+    const selections = await d1ConnectionSelectionStoreOf({ directory }).listSelections({ ownerId });
     return Promise.all(
       grants.map(async (grant) => {
         const selection = selectionOfGrant({ selections, grantId: grant.id });
@@ -116,7 +118,11 @@ export class AccountCapability extends RpcTarget {
     if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
     if (passkeys.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
     await this.#revokeGrantsFrom({ cursor: undefined });
-    const isDeleted = await d1DirectoryStoreOf({ directory }).deletePasskey({ ownerId, credentialId: match.credentialId });
+    const isDeleted = await d1DirectoryStoreOf({ directory }).deletePasskey({
+      ownerId,
+      credentialId: match.credentialId,
+      at: instantOf({ clock: this.#context.clock }),
+    });
     if (!isDeleted) return PasskeyRevocation.LastPasskey;
     await this.#revokeGrantsFrom({ cursor: undefined });
     return PasskeyRevocation.Revoked;

@@ -2,7 +2,7 @@ import { AgentRole, allowedBoxesOf, systemClock, type UserLocale } from '@akasha
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
-import { findSelection } from './connection-selection';
+import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
@@ -67,7 +67,7 @@ export async function openBrain({
   if (issued === null || issued.ownerId !== ownerId) return null;
   const [owner, selection] = await Promise.all([
     d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId }),
-    findSelection({ directory: directoryOf({ env }), grantId: issued.grantId }),
+    d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findSelection({ grantId: issued.grantId }),
   ]).catch(() => {
     throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
   });
@@ -75,7 +75,8 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers }) : null;
+  const account =
+    role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers, clock: systemClock }) : null;
   const connection = new ConnectionCapability({
     ownerId,
     grantId: issued.grantId,

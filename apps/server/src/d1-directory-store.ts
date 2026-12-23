@@ -27,7 +27,6 @@ type PasskeySummaryRow = { credential_id: string; created_at: string; last_used_
 type InviteRow = { token_hash: string; label: string; owner_id: string | null };
 
 const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source';
-const DATABASE_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const SINGLE_CHANGE = 1;
 
 async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
@@ -119,20 +118,20 @@ async function deletePasskey({
   directory,
   ownerId,
   credentialId,
+  at,
 }: {
   directory: D1Database;
   ownerId: string;
   credentialId: string;
+  at: string;
 }): Promise<boolean> {
   const results = await directory.batch([
     directory
       .prepare('DELETE FROM passkeys WHERE credential_id = ? AND owner_id = ? AND (SELECT COUNT(*) FROM passkeys WHERE owner_id = ?) > 1')
       .bind(credentialId, ownerId, ownerId),
     directory
-      .prepare(
-        `UPDATE owners SET sessions_valid_after = ${DATABASE_NOW} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ?)`,
-      )
-      .bind(ownerId, credentialId),
+      .prepare('UPDATE owners SET sessions_valid_after = ? WHERE id = ? AND NOT EXISTS (SELECT 1 FROM passkeys WHERE credential_id = ?)')
+      .bind(at, ownerId, credentialId),
   ]);
   const deletion = results[0];
   return deletion !== undefined && deletion.meta.changes === SINGLE_CHANGE;
@@ -143,17 +142,17 @@ async function recordPasskeyUse({
   credentialId,
   previousCounter,
   counter,
+  at,
 }: {
   directory: D1Database;
   credentialId: string;
   previousCounter: number;
   counter: number;
+  at: string;
 }): Promise<string | null> {
   const row = await directory
-    .prepare(
-      `UPDATE passkeys SET counter = ?, last_used_at = ${DATABASE_NOW} WHERE credential_id = ? AND counter = ? RETURNING last_used_at`,
-    )
-    .bind(counter, credentialId, previousCounter)
+    .prepare('UPDATE passkeys SET counter = ?, last_used_at = ? WHERE credential_id = ? AND counter = ? RETURNING last_used_at')
+    .bind(counter, at, credentialId, previousCounter)
     .first<{ last_used_at: string }>();
   if (row === null) return null;
   return row.last_used_at;
@@ -256,9 +255,9 @@ export function d1DirectoryStoreOf({ directory }: { directory: D1Database }): Di
     setOwnerLocale: ({ ownerId, locale, timeZone }) => setOwnerLocale({ directory, ownerId, locale, timeZone }),
     findPasskey: ({ credentialId }) => findPasskey({ directory, credentialId }),
     listPasskeys: ({ ownerId }) => listPasskeys({ directory, ownerId }),
-    deletePasskey: ({ ownerId, credentialId }) => deletePasskey({ directory, ownerId, credentialId }),
-    recordPasskeyUse: ({ credentialId, previousCounter, counter }) =>
-      recordPasskeyUse({ directory, credentialId, previousCounter, counter }),
+    deletePasskey: ({ ownerId, credentialId, at }) => deletePasskey({ directory, ownerId, credentialId, at }),
+    recordPasskeyUse: ({ credentialId, previousCounter, counter, at }) =>
+      recordPasskeyUse({ directory, credentialId, previousCounter, counter, at }),
     findOpenInvite: ({ tokenHash, at }) => findOpenInvite({ directory, tokenHash, at }),
     redeemInvite: ({ invite, ownerId, displayName, passkey, userLocale, at }) =>
       redeemInvite({ directory, invite, ownerId, displayName, passkey, userLocale, at }),

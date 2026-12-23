@@ -14,7 +14,23 @@ import {
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
-import { sqlIntakeDuplicates } from '@akasha/store-sqlite';
+import {
+  sqlAuditLog,
+  sqlBoxRepository,
+  sqlEmbeddingBackfill,
+  sqlGraphReadModel,
+  sqlHandoffRepository,
+  sqlHarnessReadModel,
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlNotImportedRepository,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
+  sqlVerificationRepository,
+  sqlLexicalIndex,
+  sqlVectorIndex,
+} from '@akasha/store-sqlite';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -34,8 +50,22 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
       dimension: 1,
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
+    boxRepository: sqlBoxRepository({ database }),
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    notImportedRepository: sqlNotImportedRepository({ database }),
+    importRepository: sqlImportRepository({ database }),
+    verificationRepository: sqlVerificationRepository({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
+    harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
+    auditLog: sqlAuditLog({ database }),
+    unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     scheduleSourceVectors: () => Promise.resolve(),

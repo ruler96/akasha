@@ -36,7 +36,7 @@ import {
 
 export type JevTransport = { url: string; fetcher: typeof fetch };
 
-export function typeSafeTransportOf({ fetcher = fetch, url }: { fetcher?: typeof fetch; url: string }): JevTransport {
+export function typeSafeTransportOf({ fetcher, url }: { fetcher: typeof fetch; url: string }): JevTransport {
   return { url, fetcher };
 }
 

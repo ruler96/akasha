@@ -1,15 +1,49 @@
 import {
   paidCallRecorderOf,
   systemClock,
+  systemRandom,
   withSpendCap,
+  type BoxRepository,
+  type EmbeddingBackfill,
+  type AuditLog,
+  type BrainInventory,
+  type HandoffRepository,
+  type GraphReadModel,
+  type HarnessReadModel,
   type IntakeDuplicates,
+  type ImportRepository,
+  type NotImportedRepository,
+  type VerificationRepository,
+  type LexicalIndex,
   type Pause,
+  type RoleReadModel,
+  type UnitOfWork,
   type SpendLedger,
+  type Stopwatch,
   type Verifier,
+  type VectorIndex,
 } from '@akasha/core';
-import { sqlIntakeDuplicates, sqlSpendLedger } from '@akasha/store-sqlite';
+import {
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlNotImportedRepository,
+  sqlSpendLedger,
+  sqlVerificationRepository,
+  sqlAuditLog,
+  sqlBoxRepository,
+  sqlEmbeddingBackfill,
+  sqlBrainInventory,
+  sqlHandoffRepository,
+  sqlGraphReadModel,
+  sqlHarnessReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlUnitOfWork,
+  sqlVectorIndex,
+} from '@akasha/store-sqlite';
+import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -32,8 +66,68 @@ export class BrainStore extends CoreBrainStore {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
+  protected boxRepository(): BoxRepository {
+    return sqlBoxRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   protected intakeDuplicates(): IntakeDuplicates {
     return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected notImportedRepository(): NotImportedRepository {
+    return sqlNotImportedRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected importRepository(): ImportRepository {
+    return sqlImportRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected verificationRepository(): VerificationRepository {
+    return sqlVerificationRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected lexicalIndex(): LexicalIndex {
+    return sqlLexicalIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected vectorIndex(): VectorIndex {
+    return sqlVectorIndex({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected embeddingBackfill(): EmbeddingBackfill {
+    return sqlEmbeddingBackfill({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected stopwatch(): Stopwatch {
+    return systemStopwatch();
+  }
+
+  protected handoffRepository(): HandoffRepository {
+    return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected brainInventory(): BrainInventory {
+    return sqlBrainInventory({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected roleReadModel(): RoleReadModel {
+    return sqlRoleReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected unitOfWork(): UnitOfWork {
+    return sqlUnitOfWork({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected auditLog(): AuditLog {
+    return sqlAuditLog({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected harnessReadModel(): HarnessReadModel {
+    return sqlHarnessReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected graphReadModel(): GraphReadModel {
+    return sqlGraphReadModel({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected preparationPort(): MediaPreparationPort | null {
@@ -65,7 +159,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   private jevTransport(): JevTransport {
-    return typeSafeTransportOf({ url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }) });
+    return typeSafeTransportOf({
+      fetcher: systemFetchOf(),
+      url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: this.env.JEV_SYSTEM_ONE_URL }),
+    });
   }
 }
 

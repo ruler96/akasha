@@ -4,7 +4,15 @@ import type {
   SourceVectorCache,
   Embedder,
   GrantScope,
+  AuditLog,
+  RoleReadModel,
+  HandoffRepository,
+  GraphReadModel,
+  HarnessReadModel,
   IntakeDuplicates,
+  ImportRepository,
+  NotImportedRepository,
+  VerificationRepository,
   VerificationLanguage,
   Verifier,
   Pause,
@@ -12,6 +20,12 @@ import type {
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  BoxRepository,
+  EmbeddingBackfill,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
+  UnitOfWork,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -20,6 +34,7 @@ export type RoleContext = {
   scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
+  boxRepository: BoxRepository;
   jevVerifier: Verifier;
   jevLanguage: VerificationLanguage;
   connection: ConnectionCapability;
@@ -29,7 +44,20 @@ export type RoleContext = {
   embedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
+  handoffRepository: HandoffRepository;
+  harnessReadModel: HarnessReadModel;
+  graphReadModel: GraphReadModel;
+  auditLog: AuditLog;
+  unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;

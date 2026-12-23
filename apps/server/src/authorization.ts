@@ -1,4 +1,5 @@
 import { AgentRole, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
+import { instantOf } from './time';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -9,6 +10,7 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
+import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
 
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
@@ -153,7 +155,7 @@ async function respondWithOptions({ request, env, helpers, authRequest, clock }:
   if (!isConfirmed) return refusal();
   const options = await createAuthenticationOptions({ publicOrigin: publicOriginOf({ env }) });
   await saveChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge: options.challenge,
     details: {
       kind: ChallengeKind.Authentication,
@@ -180,7 +182,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return refusal();
   const record = await consumeChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge,
     kind: ChallengeKind.Authentication,
     binding: await bindingOf({ authRequest, role: body.role, confirmedHost: body.confirmedHost }),
@@ -204,6 +206,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
+    at: instantOf({ clock }),
   });
   if (signedInAt === null) return refusal();
   await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).refreshUserLocale({
