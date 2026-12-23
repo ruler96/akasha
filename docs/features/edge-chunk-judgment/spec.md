@@ -19,7 +19,7 @@ The owner asked for the model to judge the kind of each piece of text, keep that
 3. Every edge knows the chunk it came from, and therefore that chunk's kind.
 4. The literal injection phrases stay as a second signal per chunk. A flagged chunk is still read, and its proposals still wait for the owner.
 5. The owner chooses which kinds are ignored. Ignoring hides edges from graph reads and proposals. Un-ignoring brings them back with no new reading and no cost.
-6. A source whose sampled chunks are all ignored kinds is judged and skipped, without the full extraction. Changing the policy re-queues the skipped sources that are no longer all ignored.
+6. A source whose chunks are all ignored kinds is judged and skipped, without the full extraction. Changing the policy re-queues the skipped sources that are no longer all ignored.
 7. Both stages count against the same spend cap, recorded by stage.
 
 ## Non-goals
@@ -74,7 +74,7 @@ An edge can come from several chunks, of the same source or of others. The origi
 
 An edge is hidden only when every origin is ignored. An origin counts as ignored when any of its effective kinds is ignored.
 
-`ChunkJudgmentStage` is `sample` or `full`. The judgment key includes the stage, so a sample and a full judgment of the same chunk can both exist. The winning judgment of a chunk is the full one when it exists, otherwise the sample one (`winningJudgmentOf`).
+`ChunkJudgmentStage` is `sample` (judge-only, every chunk) or `full` (kind and edges, visible chunks). The judgment key includes the stage, so both can exist for one chunk. The winning judgment of a chunk is the full one when it exists, otherwise the sample one (`winningJudgmentOf`).
 
 `effectiveKindsOf(judgment)` is the model kind, plus `manipulation-attempt` when the literal injection signal fired. The policy reads the effective kinds, so a manipulated chunk is hidden under the policy for `manipulation-attempt` whatever kind the model gave it.
 
@@ -82,12 +82,15 @@ An edge is hidden only when every origin is ignored. An origin counts as ignored
 
 `ChunkEdgeExtractor.extract({ text, language })` returns `{ kind, edges, costUsd }` or a failure. The model answers with the kind and the edges in one response. The same failure reasons as today apply.
 
-### Two stages
+### Judge every chunk, then extract the visible ones
 
-- **Stage a, sample.** When the source has at least `SAMPLE_STAGE_MIN_WINDOW_COUNT` chunks (4), the judge reads the chunks (the same model as the extraction, `OPENROUTER_EDGE_MODEL`) at `judgmentSampleIndexesOf` (the first, the middle and the last). If `allSampleKindsIgnored` holds, the source is `judged-skipped`. No full extraction runs. A source with fewer chunks skips stage a: its sample would be the whole text, so it goes straight to stage b and no chunk is read twice.
-- **Stage b, full.** Otherwise each chunk is extracted with `ChunkEdgeExtractor`, and the judgments and the edges are written.
+- **Judge, every chunk.** The cheap kind judge (`ChunkKindJudge`) reads each chunk and returns only its kind. The judgment is stored with stage `sample` (judge-only). A chunk is visible when its effective kinds are not all ignored (`allKindsIgnored`).
+- **Full, visible chunks only.** `ChunkEdgeExtractor` reads each visible chunk that has no full judgment, and returns the kind and the edges. The judgment is stored with stage `full`.
+- **Skipped.** A source whose chunks are all ignored is `judged-skipped`. No full extraction runs.
+- **Un-ignore.** Chunks that became visible get a full extraction; chunks already judged are not read again.
+- **Benchmark numbers (team, 2026-12).** Judging every chunk costs about US$0.001 more per 300 chunks than the three-sample stage, and loses no source: 15 of the 22 sources that the three-sample stage skipped had a visible chunk. This is why the sample stage is dropped.
 
-When the owner changes the policy, the backlog re-queues the `judged-skipped` sources that are no longer all ignored. Their stored judgments are reused, so only the chunks without a judgment under the current prompt version are read again.
+When the owner changes the policy, the backlog re-queues the `judged-skipped` sources that are no longer all ignored. Their stored judgments are reused.
 
 ### Eligibility
 

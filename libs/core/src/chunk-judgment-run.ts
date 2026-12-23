@@ -1,4 +1,4 @@
-import { allSampleKindsIgnored, injectionSignalOf, judgmentSampleIndexesOf, needsSampleStageOf, type ChunkKind } from './chunk-kind';
+import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
 import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
 import { keptEdgesOf, redactedTextOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
 import {
@@ -58,10 +58,10 @@ export async function judgeSourceChunksOf({
   ignoredKinds,
   judgments,
   windowSha256Of,
-  sampleJudge,
-  sampleIdentity,
+  judge,
+  judgeIdentity,
   extractor,
-  fullIdentity,
+  extractionIdentity,
 }: {
   sourceId: string;
   text: string;
@@ -70,34 +70,34 @@ export async function judgeSourceChunksOf({
   ignoredKinds: ChunkKind[];
   judgments: ChunkJudgmentRepository;
   windowSha256Of: ({ text }: { text: string }) => Promise<string>;
-  sampleJudge: ChunkKindJudge;
-  sampleIdentity: ChunkJudgmentIdentity;
+  judge: ChunkKindJudge;
+  judgeIdentity: ChunkJudgmentIdentity;
   extractor: ChunkEdgeExtractor;
-  fullIdentity: ChunkJudgmentIdentity;
+  extractionIdentity: ChunkJudgmentIdentity;
 }): Promise<ChunkRunOutcome> {
   const windows = textWindowsOf({ text: redactedTextOf({ text }) });
   const chunks: ChunkCandidate[] = await Promise.all(
     windows.map(async (window, windowIndex) => ({ windowIndex, window, windowSha256: await windowSha256Of({ text: window }) })),
   );
 
-  const sampleChunkStep = async ({ chunk }: { chunk: ChunkCandidate }): Promise<ChunkStep> => {
+  const judgeChunk = async ({ chunk }: { chunk: ChunkCandidate }): Promise<ChunkStep> => {
     const key = {
       sourceId,
       windowIndex: chunk.windowIndex,
       windowSha256: chunk.windowSha256,
-      promptVersion: sampleIdentity.promptVersion,
+      promptVersion: judgeIdentity.promptVersion,
       stage: ChunkJudgmentStage.Sample,
     };
     const stored = await judgments.find(key);
     if (stored !== null) return { judgment: stored, edges: [], costUsd: 0, isNew: false };
-    const result = await sampleJudge.judge({ text: chunk.window });
+    const result = await judge.judge({ text: chunk.window });
     if (isEdgeExtractionFailure(result)) return result;
     return {
       judgment: {
         ...key,
         kind: result.kind,
         injectionSignal: injectionSignalOf({ text: chunk.window }),
-        model: sampleIdentity.model,
+        model: judgeIdentity.model,
         judgedAt,
       },
       edges: [],
@@ -106,12 +106,12 @@ export async function judgeSourceChunksOf({
     };
   };
 
-  const fullChunkStep = async ({ chunk }: { chunk: ChunkCandidate }): Promise<ChunkStep> => {
+  const extractChunk = async ({ chunk }: { chunk: ChunkCandidate }): Promise<ChunkStep> => {
     const key = {
       sourceId,
       windowIndex: chunk.windowIndex,
       windowSha256: chunk.windowSha256,
-      promptVersion: fullIdentity.promptVersion,
+      promptVersion: extractionIdentity.promptVersion,
       stage: ChunkJudgmentStage.Full,
     };
     const stored = await judgments.find(key);
@@ -123,7 +123,7 @@ export async function judgeSourceChunksOf({
         ...key,
         kind: result.kind,
         injectionSignal: injectionSignalOf({ text: chunk.window }),
-        model: fullIdentity.model,
+        model: extractionIdentity.model,
         judgedAt,
       },
       edges: keptEdgesOf({ edges: result.edges, window: chunk.window }),
@@ -132,34 +132,32 @@ export async function judgeSourceChunksOf({
     };
   };
 
-  const sampleIndexes = needsSampleStageOf({ windowCount: chunks.length }) ? judgmentSampleIndexesOf({ windowCount: chunks.length }) : [];
-  const sampleSteps = await Promise.all(
-    chunks.filter((chunk) => sampleIndexes.includes(chunk.windowIndex)).map((chunk) => sampleChunkStep({ chunk })),
-  );
-  const sampleFailure = sampleSteps.find(isStepFailure);
-  if (sampleFailure !== undefined)
+  const judged = await Promise.all(chunks.map(async (chunk) => ({ chunk, step: await judgeChunk({ chunk }) })));
+  const judgeSteps = judged.map(({ step }) => step);
+  const judgeFailure = judgeSteps.find(isStepFailure);
+  if (judgeFailure !== undefined)
     return {
       status: ChunkRunStatus.Failed,
-      reason: sampleFailure.reason,
-      newJudgments: newJudgmentsOf({ steps: sampleSteps }),
-      costUsd: costOf({ steps: sampleSteps }),
-    };
-  const sampleKinds = sampleSteps.filter(isStepJudgment).flatMap((step) => effectiveKindsOf({ judgment: step.judgment }));
-  if (allSampleKindsIgnored({ kinds: sampleKinds, ignoredKinds }))
-    return {
-      status: ChunkRunStatus.JudgedSkipped,
-      newJudgments: newJudgmentsOf({ steps: sampleSteps }),
-      costUsd: costOf({ steps: sampleSteps }),
+      reason: judgeFailure.reason,
+      newJudgments: newJudgmentsOf({ steps: judgeSteps }),
+      costUsd: costOf({ steps: judgeSteps }),
     };
 
-  const fullSteps = await Promise.all(chunks.map((chunk) => fullChunkStep({ chunk })));
-  const newJudgments = [...newJudgmentsOf({ steps: sampleSteps }), ...newJudgmentsOf({ steps: fullSteps })];
-  const costUsd = costOf({ steps: sampleSteps }) + costOf({ steps: fullSteps });
-  const fullFailure = fullSteps.find(isStepFailure);
-  if (fullFailure !== undefined) return { status: ChunkRunStatus.Failed, reason: fullFailure.reason, newJudgments, costUsd };
+  const visibleChunks = judged
+    .filter(({ step }) => isStepJudgment(step) && !allKindsIgnored({ kinds: effectiveKindsOf({ judgment: step.judgment }), ignoredKinds }))
+    .map(({ chunk }) => chunk);
+  const judgeCostUsd = costOf({ steps: judgeSteps });
+  if (visibleChunks.length === 0)
+    return { status: ChunkRunStatus.JudgedSkipped, newJudgments: newJudgmentsOf({ steps: judgeSteps }), costUsd: judgeCostUsd };
+
+  const extractionSteps = await Promise.all(visibleChunks.map((chunk) => extractChunk({ chunk })));
+  const newJudgments = [...newJudgmentsOf({ steps: judgeSteps }), ...newJudgmentsOf({ steps: extractionSteps })];
+  const costUsd = judgeCostUsd + costOf({ steps: extractionSteps });
+  const extractionFailure = extractionSteps.find(isStepFailure);
+  if (extractionFailure !== undefined) return { status: ChunkRunStatus.Failed, reason: extractionFailure.reason, newJudgments, costUsd };
   return {
     status: ChunkRunStatus.Judged,
-    chunks: fullSteps
+    chunks: extractionSteps
       .filter(isStepJudgment)
       .filter((step) => step.isNew)
       .map((step) => ({ windowIndex: step.judgment.windowIndex, edges: step.edges, judgment: step.judgment })),
