@@ -20,7 +20,6 @@ import {
   type LinkableMedia,
   type MediaTextExtractor,
   type WriteOperation,
-  systemRandom,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
@@ -67,6 +66,7 @@ import { workersAiExtractor } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/pause-adapter';
+import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -259,7 +259,7 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInDurableObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: async () => null, port }),
+    instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
 
@@ -983,7 +983,7 @@ describe('media preparation batches', () => {
           original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
           deadline: Number.MAX_SAFE_INTEGER,
           clock: systemClock,
-          random: systemRandom,
+          random: testRandom,
         });
       },
     });
