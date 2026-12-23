@@ -238,13 +238,15 @@ export function importViolationsOf({
 
 export function statementImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
   if (!file.startsWith(APP_PREFIX)) return [];
-  return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap(([, body]) =>
-    body
+  return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap((match) => {
+    const body = match[1];
+    if (body === undefined) throw new Error('STORE_IMPORT_PATTERN must capture the import list');
+    return body
       .split(',')
       .map((part) => part.trim().replace(TYPE_KEYWORD_PATTERN, ''))
       .filter((name) => STATEMENT_NAME_PATTERN.test(name))
-      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` })),
-  );
+      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
+  });
 }
 
 export function forbiddenApiViolationsOf({
