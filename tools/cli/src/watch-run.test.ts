@@ -1,4 +1,4 @@
-import { NotImportedReason } from '@akasha/core';
+import { DEFAULT_LOCALE, NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE } from './watch-store';
 import { addWatchFolderOf, runOnceCommand, watchStatusLinesOf } from './watch-run';
@@ -28,7 +28,7 @@ describe('watchStatusLinesOf', () => {
       },
       pending: [],
     };
-    expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 2 files seen']);
+    expect(watchStatusLinesOf({ store, locale: DEFAULT_LOCALE })).toEqual(['/Receipts -> box home: 2 files seen']);
   });
 
   it('shows the reports still pending, so a failed record is never silent', () => {
@@ -47,7 +47,10 @@ describe('watchStatusLinesOf', () => {
         },
       ],
     };
-    expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 0 files seen', '1 not-imported pending report']);
+    expect(watchStatusLinesOf({ store, locale: DEFAULT_LOCALE })).toEqual([
+      '/Receipts -> box home: 0 files seen',
+      '1 not-imported pending report',
+    ]);
   });
 });
 
