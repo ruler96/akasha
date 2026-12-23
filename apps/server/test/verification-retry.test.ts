@@ -1,4 +1,4 @@
-import { type SqlDatabase, VERIFY_SOURCES_RATE_LIMIT, VERIFY_SOURCES_RATE_WINDOW_MS } from '@akasha/core';
+import { type VerificationRepository, VERIFY_SOURCES_RATE_LIMIT, VERIFY_SOURCES_RATE_WINDOW_MS } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { MILLISECONDS_PER_SECOND } from '../src/constants';
 import { verificationRetryAfterSeconds } from '../src/owner-verification-tools';
@@ -11,8 +11,8 @@ describe('the verification window reads time from the injected clock', () => {
     const recentRuns = Array.from({ length: VERIFY_SOURCES_RATE_LIMIT }, () => ({
       happenedAt: new Date(RAN_AT_MILLISECONDS).toISOString(),
     }));
-    const database = { all: async () => recentRuns } as unknown as SqlDatabase;
+    const verificationRepository = { recentVerifications: async () => recentRuns } as unknown as VerificationRepository;
     const clock = { now: () => RAN_AT_MILLISECONDS + VERIFY_SOURCES_RATE_WINDOW_MS - SECONDS_LEFT * MILLISECONDS_PER_SECOND };
-    expect(await verificationRetryAfterSeconds({ batchSize: 1, clock, database })).toBe(SECONDS_LEFT);
+    expect(await verificationRetryAfterSeconds({ batchSize: 1, clock, verificationRepository })).toBe(SECONDS_LEFT);
   });
 });

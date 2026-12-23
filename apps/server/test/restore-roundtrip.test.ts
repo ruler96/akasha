@@ -543,7 +543,13 @@ describe('restore_records', () => {
       },
     };
     await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
-      instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor: refusingExtractor, port: refusingPort }),
+      instance.runMediaExtractionSlice({
+        random: systemRandom,
+        clock: systemClock,
+        extractor: refusingExtractor,
+        verify: async () => null,
+        port: refusingPort,
+      }),
     );
     expect(calls).toEqual([]);
 

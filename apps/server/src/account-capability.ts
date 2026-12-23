@@ -4,7 +4,7 @@ import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from './constants';
 import type { GrantSelection } from './connection-selection';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
-import { deletePasskey, listPasskeys } from './directory';
+import { deletePasskey, listPasskeys, setOwnerLocale } from './directory';
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from './grants';
 
 export enum PasskeyRevocation {
@@ -93,6 +93,10 @@ export class AccountCapability extends RpcTarget {
     if (!grants.some((grant) => grant.id === grantId)) return false;
     await revokeGrantWithBoxes({ helpers, directory, grantId, ownerId });
     return true;
+  }
+
+  async setUserLocale({ locale, timeZone }: { locale: string; timeZone: string }): Promise<void> {
+    await setOwnerLocale({ directory: this.#context.directory, ownerId: this.#context.ownerId, locale, timeZone });
   }
 
   async listPasskeys(): Promise<PasskeyListing[]> {

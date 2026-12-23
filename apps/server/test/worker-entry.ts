@@ -1,6 +1,7 @@
-import type { Embedder } from '@akasha/core';
-import type { MediaAlarmDependencies } from '../src/brain-store';
-import { BrainStore as ProductionBrainStore } from '../src/index';
+import type { Embedder, Verifier } from '@akasha/core';
+import { BrainStore as CoreBrainStore } from '../src/brain-store';
+import type { MediaAlarmDependencies } from '../src/brain-dependencies';
+import { brainDependenciesOf } from '../src/index';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 
 export * from '../src/index';
@@ -8,6 +9,7 @@ export { default } from '../src/index';
 
 let armedDependencies: MediaAlarmDependencies | null = null;
 let armedSourceEmbedder: Embedder = HASHING_EMBEDDER;
+let armedJevVerifier: Verifier | null = null;
 
 export function armMediaAlarm({ dependencies }: { dependencies: MediaAlarmDependencies | null }): void {
   armedDependencies = dependencies;
@@ -17,12 +19,25 @@ export function armSourceEmbedder({ embedder }: { embedder: Embedder }): void {
   armedSourceEmbedder = embedder;
 }
 
-export class BrainStore extends ProductionBrainStore {
-  protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return armedDependencies;
-  }
+export function armJevVerifier({ verifier }: { verifier: Verifier | null }): void {
+  armedJevVerifier = verifier;
+}
 
-  protected sourceEmbedder(): Embedder {
-    return armedSourceEmbedder;
+export class BrainStore extends CoreBrainStore {
+  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+    const production = brainDependenciesOf({ storage: state.storage, env });
+    super(state, env, {
+      ...production,
+      get mediaAlarm() {
+        return armedDependencies;
+      },
+      get sourceEmbedder() {
+        return armedSourceEmbedder;
+      },
+      get jevVerifier() {
+        if (armedJevVerifier === null) return production.jevVerifier;
+        return armedJevVerifier;
+      },
+    });
   }
 }
