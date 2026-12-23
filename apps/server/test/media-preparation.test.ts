@@ -35,7 +35,7 @@ import {
 } from '@akasha/store-sqlite';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
-import { createOwner, primaryOwner, type TestOwner } from './owners';
+import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { preparationInstanceNameOf, preparationStubOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
 import {
@@ -1184,7 +1184,7 @@ describe('html text extraction', () => {
 
   it('is what the Workers AI extractor uses for html and xhtml, without calling toMarkdown', async () => {
     const ai = { toMarkdown: async () => Promise.reject(new Error('toMarkdown must not be called')) } as unknown as Ai;
-    const extractor = workersAiExtractor({ ai, pause: systemPause });
+    const extractor = workersAiExtractor({ ai, pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
     const bytes = new TextEncoder().encode('<p>Ola</p><script>x</script>').buffer as ArrayBuffer;
     const results = await Promise.all(
       ['text/html', 'application/xhtml+xml'].map((mime) => extractor.extract({ bytes, mime, kind: MediaKind.Document, name: 'page' })),
@@ -1234,13 +1234,17 @@ describe('pdf markdown extraction', () => {
   }
 
   it('reports no text for a scanned PDF whose markdown holds only its metadata and page headings', async () => {
-    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data: SCANNED_MARKDOWN }), pause: systemPause });
+    const extractor = workersAiExtractor({
+      ai: pdfAiReturning({ data: SCANNED_MARKDOWN }),
+      pause: systemPause,
+      ownerLanguage: TEST_OWNER_LANGUAGE,
+    });
     expect(await extractor.extract(pdfInput())).toEqual({ outcome: ExtractionOutcome.NoText });
   });
 
   it('keeps the page body of a PDF with a text layer and drops its metadata and page headings', async () => {
     const data = SCANNED_MARKDOWN.replace('### Page 1\n', '### Page 1\n\nPrimeira pagina com texto.\n');
-    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }), pause: systemPause });
+    const extractor = workersAiExtractor({ ai: pdfAiReturning({ data }), pause: systemPause, ownerLanguage: TEST_OWNER_LANGUAGE });
     const extracted = await extractor.extract(pdfInput());
     expect(extracted.outcome).toBe(ExtractionOutcome.Text);
     expect(extracted.outcome === ExtractionOutcome.Text && extracted.text.trim()).toBe('Primeira pagina com texto.');

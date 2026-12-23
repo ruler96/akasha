@@ -24,7 +24,7 @@ import type {
   SourceMoveRepository,
   IntakeRepository,
   VerificationRepository,
-  VerificationLanguage,
+  OwnerLanguage,
   Verifier,
   Pause,
   Random,
@@ -49,7 +49,7 @@ export type RoleContext = {
   database: SqlDatabase;
   boxRepository: BoxRepository;
   jevVerifier: Verifier;
-  jevLanguage: VerificationLanguage;
+  ownerLanguage: OwnerLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;
   scheduleMediaExtraction: () => Promise<void>;

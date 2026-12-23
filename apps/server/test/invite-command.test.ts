@@ -10,7 +10,6 @@ const CONFIGURATION = `name = "akasha-local"
 
 [vars]
 PUBLIC_ORIGIN = "http://localhost:8787"
-JEV_LANGUAGE = "pt-BR"
 
 [env.production]
 name = "akasha"

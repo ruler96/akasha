@@ -1,4 +1,5 @@
 import {
+  ownerLanguageOf,
   constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
@@ -53,7 +54,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     clientId: 'edge-trigger-test-client',
     database,
     jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
-    jevLanguage: VerificationLanguage.Portuguese,
+    ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },
     scheduleMediaExtraction: () => Promise.resolve(),

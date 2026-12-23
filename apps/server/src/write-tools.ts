@@ -36,7 +36,7 @@ type WriteToolsContext = Pick<
   | 'entityRepository'
   | 'graphRepository'
   | 'intakeRepository'
-  | 'jevLanguage'
+  | 'ownerLanguage'
   | 'jevVerifier'
   | 'mediaJobRepository'
   | 'random'

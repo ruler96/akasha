@@ -95,7 +95,7 @@ type IngestSourceContext = Pick<
   | 'entityRepository'
   | 'graphRepository'
   | 'intakeRepository'
-  | 'jevLanguage'
+  | 'ownerLanguage'
   | 'jevVerifier'
   | 'mediaJobRepository'
   | 'random'
@@ -156,7 +156,9 @@ export async function ingestSource({
   const contentHash = contentHashOf({ text });
   const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
   if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
-  const decision = shouldVerify ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.jevLanguage }) }) : null;
+  const decision = shouldVerify
+    ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.ownerLanguage.verification }) })
+    : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];

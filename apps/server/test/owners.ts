@@ -1,4 +1,12 @@
-import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, systemClock, type UserLocale } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  LocaleSource,
+  ownerLanguageOf,
+  systemClock,
+  type OwnerLanguagePort,
+  type UserLocale,
+} from '@akasha/core';
 import { env } from 'cloudflare:test';
 import { instantOf } from '../src/time';
 import { SoftwareAuthenticator } from './software-authenticator';
@@ -8,6 +16,8 @@ export type TestOwner = { ownerId: string; authenticator: SoftwareAuthenticator 
 const TEST_DISPLAY_NAME = 'Test owner';
 const INITIAL_COUNTER = 0;
 const TRANSPORTS = JSON.stringify(['internal']);
+export const TEST_OWNER_LANGUAGE: OwnerLanguagePort = { current: async () => ownerLanguageOf({ locale: DEFAULT_LOCALE }) };
+
 export const TEST_USER_LOCALE: UserLocale = {
   locale: DEFAULT_LOCALE,
   timeZone: DEFAULT_TIME_ZONE,

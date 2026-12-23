@@ -1,4 +1,15 @@
-import { AgentRole, CONNECTION_BOX_PROTOCOL, MEMORY_PROTOCOL, MEMORY_PROTOCOL_URI, SCOPES_CURRENT_URI, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  CONNECTION_BOX_PROTOCOL,
+  LanguageFallbackReason,
+  LanguageSource,
+  MEMORY_PROTOCOL,
+  MEMORY_PROTOCOL_URI,
+  SCOPES_CURRENT_URI,
+  TranscriptionLanguage,
+  Tool,
+  VerificationLanguage,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { withinBudget } from '../src/budget';
 import { PromptName } from '../src/harness-enums';
@@ -18,6 +29,7 @@ type Status = {
   connection: { state: string; selection: { mode: string; boxes: string[] } | null };
   boxes: { slug: string; sources: number; facts: number; entities: number }[];
   pendingEnrichment: number;
+  language?: { verification: string; transcription: string; source: string; reason: string | null };
 };
 type Scopes = {
   role: string;
@@ -181,6 +193,26 @@ describe('brief', () => {
 });
 
 describe('status', () => {
+  it('names the owner language and, for a locale with no Jev texts, the reason it fell back', async () => {
+    const owner = await tokenOf({ role: AgentRole.Owner });
+    await callTool({ token: owner, name: Tool.SetUserLocale, args: { locale: 'en-GB', timeZone: 'Europe/London' } });
+    const fallback = await content<Status>({ token: owner, name: Tool.Status });
+    expect(fallback.language).toEqual({
+      verification: VerificationLanguage.English,
+      transcription: TranscriptionLanguage.English,
+      source: LanguageSource.Fallback,
+      reason: LanguageFallbackReason.NoTextForLocale,
+    });
+    await callTool({ token: owner, name: Tool.SetUserLocale, args: { locale: 'pt-BR', timeZone: 'America/Sao_Paulo' } });
+    const portuguese = await content<Status>({ token: owner, name: Tool.Status });
+    expect(portuguese.language).toEqual({
+      verification: VerificationLanguage.Portuguese,
+      transcription: TranscriptionLanguage.Portuguese,
+      source: LanguageSource.Locale,
+      reason: null,
+    });
+  });
+
   it('reports version, role, the connection state and the counts of the visible boxes only', async () => {
     const token = await tokenOf({ role: AgentRole.Mentor });
     const before = await content<Status>({ token, name: Tool.Status });

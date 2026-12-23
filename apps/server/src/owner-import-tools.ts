@@ -77,7 +77,7 @@ type OwnerImportToolsContext = Pick<
   | 'graphRepository'
   | 'importRepository'
   | 'intakeRepository'
-  | 'jevLanguage'
+  | 'ownerLanguage'
   | 'jevVerifier'
   | 'mediaJobRepository'
   | 'random'

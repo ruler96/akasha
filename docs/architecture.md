@@ -62,7 +62,6 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Name | Kind | Meaning |
 | ---- | ---- | ------- |
 | `PUBLIC_ORIGIN` | var | the origin users see; the passkey relying party id is its hostname and the expected origin of every ceremony |
-| `JEV_LANGUAGE` | var | `en` or `pt-BR`, the Jev question set |
 | `JEV_DAILY_SPEND_CAP_USD` | var | required: the owner's daily USD cap on Jev calls (UTC day); at the cap verification defers |
 | `EMBEDDING_DAILY_SPEND_CAP_USD` | var | required: the owner's daily USD cap on embedding calls (UTC day); at the cap the backfill defers to the next day |
 | `JEV_SYSTEM_ONE_URL` | var | required: the TypeSafe System One URL the Jev verifier posts to; the e2e harness overrides it with a local Jev stub, and a missing value fails with a configuration error |

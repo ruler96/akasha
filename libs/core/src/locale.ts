@@ -2,6 +2,11 @@ import { MILLISECONDS_PER_SECOND, UTC_DAY_STEP, UTC_MIDNIGHT_SUFFIX } from './co
 import { addDays } from './text';
 
 export const DEFAULT_LOCALE = 'en-US';
+export enum JevTextLocale {
+  PortugueseBrazil = 'pt-BR',
+  AmericanEnglish = 'en-US',
+}
+
 export const PORTUGUESE_LOCALE = 'pt-BR';
 export const DEFAULT_TIME_ZONE = 'UTC';
 
