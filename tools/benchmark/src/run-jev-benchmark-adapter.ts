@@ -16,6 +16,7 @@ import { loadGold } from './input';
 import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevPort, type JevRun } from './jev-benchmark';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './openrouter-benchmark';
 import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from './paths';
+import { jevSpendRecorderOf } from './jev-spend-recorder';
 
 async function main(): Promise<void> {
   const golds = loadGold();
@@ -27,7 +28,7 @@ async function main(): Promise<void> {
         body: buildJevBody({ text, language }),
         key: callKey,
         transport: typeSafeTransportOf({ clock: systemClock, url: TYPESAFE_SYSTEM_ONE_URL, fetcher: fetch }),
-        recordPaidCall: async () => undefined,
+        recordPaidCall: jevSpendRecorderOf({ budget }),
       }),
     estimateUsd: ({ text, language }) => verificationRequestCostUsd({ texts: [text], language }),
     decide: decideByJev,

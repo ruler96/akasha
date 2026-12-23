@@ -67,6 +67,7 @@ async function searchCommand({ argv }: { argv: string[] }): Promise<string> {
     environment: process.env,
     sessionPath: values.session === undefined ? null : resolve(values.session),
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
+    clock: nodeRetryAdapters().clock,
   });
   const report = await runSearchEval({ questions, gold, runner: createSearchRunner({ gateway }), strategies: BUILT_IN_STRATEGIES });
   const directory = resolve(required({ value: values.out }));
@@ -85,8 +86,9 @@ async function traceProxyCommand({ argv }: { argv: string[] }): Promise<string |
     environment: process.env,
     sessionPath: resolve(required({ value: values.session })),
     fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
+    clock: nodeRetryAdapters().clock,
   });
-  const server = createTraceProxy({ gateway, logPath: resolve(required({ value: values.log })) });
+  const server = createTraceProxy({ gateway, logPath: resolve(required({ value: values.log })), clock: nodeRetryAdapters().clock });
   const port = await listenOnLoopback({
     server,
     port: z.coerce
