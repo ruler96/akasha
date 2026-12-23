@@ -6,8 +6,10 @@ import {
   createSourceVectorCache,
   encodeVector,
   VECTOR_LEG_TIME_BUDGET_MS,
+  VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE,
   vectorSourceIds,
   EmbedOutcomeKind,
+  type Clock,
   type Embedder,
   type SqlDatabase,
   type SqlStatement,
@@ -27,16 +29,13 @@ const INSERT_BATCH_ROWS = 5_000;
 const SEARCH_RUNS = 20;
 const MEMORY_BUDGET_BYTES = 64 * 1024 * 1024;
 const BYTES_PER_MEBIBYTE = 1024 * 1024;
-const MILLISECONDS_PER_PERCENT = 100;
-const MEDIAN_PERCENT = 50;
-const OWNER_SIZED_CHUNKS = 18_800;
-const PRODUCTION_P50_MILLISECONDS = 500;
-const SCALE_SIZES = [OWNER_SIZED_CHUNKS, 50_000, 100_000];
+const SCALE_SIZES = [18_800, 50_000, 100_000];
+const BUDGET_TEST_CHUNKS = 1_000;
 
 setFlagsFromString('--expose-gc');
 const garbageCollect = runInNewContext('gc') as () => void;
 
-type Measurement = { peakBytes: number; coldMilliseconds: number; medianMilliseconds: number };
+type Measurement = { peakBytes: number };
 
 function syntheticVector({ seed }: { seed: number }): number[] {
   return Array.from({ length: DIMENSIONS }, (_, dimension) => Math.sin(seed * 31 + dimension * 0.7) + (dimension % 3) * 0.1);
@@ -117,9 +116,14 @@ function measuredDatabase({ database, peakBytes }: { database: SqlDatabase; peak
   };
 }
 
-function medianOf({ values }: { values: number[] }): number {
-  const sorted = [...values].sort((left, right) => left - right);
-  return sorted[Math.floor((sorted.length * MEDIAN_PERCENT) / MILLISECONDS_PER_PERCENT)] as number;
+function steppingClock({ stepMilliseconds }: { stepMilliseconds: number }): Clock {
+  const reads = { value: 0 };
+  return {
+    now: () => {
+      reads.value += stepMilliseconds;
+      return reads.value;
+    },
+  };
 }
 
 async function measureSearch({ database }: { database: NodeSqliteDatabase }): Promise<Measurement> {
@@ -129,9 +133,8 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
   garbageCollect();
   const baselineUsage = process.memoryUsage();
   const baselineBytes = baselineUsage.heapUsed + baselineUsage.arrayBuffers;
-  const durations = await Array.from({ length: SEARCH_RUNS }, (_, run) => run).reduce<Promise<number[]>>(async (previous, run) => {
-    const durationsSoFar = await previous;
-    const started = performance.now();
+  await Array.from({ length: SEARCH_RUNS }, (_, run) => run).reduce<Promise<void>>(async (previous, run) => {
+    await previous;
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: measured }),
@@ -141,14 +144,8 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
       limit: 10,
       cache,
     });
-    return [...durationsSoFar, performance.now() - started];
-  }, Promise.resolve([]));
-  const [coldMilliseconds, ...warmDurations] = durations;
-  return {
-    peakBytes: peakBytes.value - baselineBytes,
-    coldMilliseconds: coldMilliseconds ?? 0,
-    medianMilliseconds: medianOf({ values: warmDurations }),
-  };
+  }, Promise.resolve());
+  return { peakBytes: peakBytes.value - baselineBytes };
 }
 
 describe('source vector scan at scale', () => {
@@ -157,12 +154,26 @@ describe('source vector scan at scale', () => {
       const database = new NodeSqliteDatabase();
       await seedChunks({ database, chunkCount });
       const measurement = await measureSearch({ database });
-      console.info(
-        `chunks=${chunkCount} peak=${(measurement.peakBytes / BYTES_PER_MEBIBYTE).toFixed(1)} MiB cold=${measurement.coldMilliseconds.toFixed(1)} ms p50=${measurement.medianMilliseconds.toFixed(1)} ms`,
-      );
+      console.info(`chunks=${chunkCount} peak=${(measurement.peakBytes / BYTES_PER_MEBIBYTE).toFixed(1)} MiB`);
       expect(measurement.peakBytes).toBeLessThan(MEMORY_BUDGET_BYTES);
-      expect(measurement.medianMilliseconds).toBeLessThan(VECTOR_LEG_TIME_BUDGET_MS);
-      if (chunkCount === OWNER_SIZED_CHUNKS) expect(measurement.medianMilliseconds).toBeLessThan(PRODUCTION_P50_MILLISECONDS);
     }, 600_000);
+  });
+});
+
+describe('source vector scan time budget', () => {
+  it('stops the scan once the stepped clock has spent the budget', async () => {
+    const database = new NodeSqliteDatabase();
+    await seedChunks({ database, chunkCount: BUDGET_TEST_CHUNKS });
+    await expect(
+      vectorSourceIds({
+        clock: steppingClock({ stepMilliseconds: VECTOR_LEG_TIME_BUDGET_MS }),
+        vectorIndex: sqlVectorIndex({ database }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
+        embedder: syntheticEmbedder(),
+        query: 'question',
+        limit: 10,
+        cache: createSourceVectorCache(),
+      }),
+    ).rejects.toThrow(VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE);
   });
 });

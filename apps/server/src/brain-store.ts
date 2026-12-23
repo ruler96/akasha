@@ -1,77 +1,56 @@
 import {
   AgentRole,
-  paidCallRecorderOf,
-  registerMediaStatement,
-  systemClock,
   type Clock,
   type Random,
-  visibleBoxesStatement,
-  withSpendCap,
-  type BoxRecord,
-  type Verifier,
-  type MediaTextExtractor,
-  type AuditLog,
-  type RoleReadModel,
-  type HandoffRepository,
-  type GraphReadModel,
-  type HarnessReadModel,
-  type IntakeDuplicates,
-  type UnitOfWork,
-  type SpendCap,
-  type SpendLedger,
-  withEmbeddingSpendCap,
-  type BackfillOutcome,
-  BackfillStatus,
+  registerMediaStatement,
+  invalidateChunkCache,
+  createSourceVectorCache,
+  type BoxRepository,
   backfillSourceVectorsUnlessCapped,
   nextSourceRetryAt,
   SOURCE_BACKFILL_SOURCES_PER_ALARM,
-  invalidateChunkCache,
-  type EmbeddingBackfill,
-  type LexicalIndex,
-  type Stopwatch,
-  type VectorIndex,
-  createSourceVectorCache,
-  systemRandom,
-  type SourceVectorCache,
+  BackfillStatus,
+  type BackfillOutcome,
+  type BoxRecord,
   type Embedder,
   type EdgeExtractor,
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
+  type SourceVectorCache,
+  type SqlDatabase,
+  type UserLocale,
 } from '@akasha/core';
+import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
 import type { ConnectionCapability } from './connection-capability';
 import type { VerificationFlight } from './context';
-import { preparationStubOf } from './brain-routing';
+import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
-import { workersAiEmbedder } from './source-embedder';
-import { openRouterBaseUrlOf } from './config';
-import { OPENROUTER_EDGE_MODEL, openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
-import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import {
+  EXTENSION_ORIGIN_REFUSED_TEXT,
+  MEDIA_OWNER_ID_KEY,
+  OWNER_TIME_ZONE_KEY,
+  RESOURCE_ROUTE,
+  SOURCE_BACKFILL_RETRY_MILLISECONDS,
+} from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
 import { r2MediaBlobStoreOf } from './media-blob-store';
+import { mediaVerifierOf } from './media-jev-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
-import type { MediaPreparationPort } from './media-preparation-port';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
-import { workersAiExtractor } from './media-extractors';
-import { jevLanguageOf } from './jev-language';
-import { mediaVerifierOf } from './media-jev-verifier';
-import { ConfigKey, isExtensionOriginOf, requiredConfigOf, spendCapUsdOf } from './configuration';
+import { isExtensionOriginOf } from './configuration';
 import { createToolsServer } from './server';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
-
-const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
-
-export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {
@@ -100,15 +79,18 @@ function nextAlarmWakeOf({
 export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   private readonly verificationFlight: VerificationFlight = { isRunning: false };
   private readonly sourceVectorCache: SourceVectorCache = createSourceVectorCache();
+  private readonly database: SqlDatabase;
+  private readonly dependencies: BrainDependencies;
 
-  constructor(state: DurableObjectState, env: Cloudflare.Env) {
+  constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
     super(state, env);
+    this.database = createDurableDatabase({ storage: state.storage });
+    this.dependencies = dependencies;
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
 
   async reachableSlugs({ role, slugs }: { role: AgentRole; slugs: string[] }): Promise<string[]> {
-    const database = createDurableDatabase({ storage: this.ctx.storage });
-    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: slugs } }));
+    const boxes = await this.dependencies.boxRepository.visibleBoxes({ scope: { role, allowedBoxes: slugs } });
     return boxes.map((box) => box.slug);
   }
 
@@ -121,53 +103,47 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async countSources(): Promise<number> {
-    const row = await createDurableDatabase({ storage: this.ctx.storage }).first<{ count: number }>({
-      sql: 'SELECT COUNT(*) AS count FROM sources',
-      params: [],
-    });
-    if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
-    return row.count;
+    return this.dependencies.brainInventory.sourceCount();
   }
 
   async mediaSha256s(): Promise<string[]> {
-    const rows = await createDurableDatabase({ storage: this.ctx.storage }).all<{ sha256: string }>({
-      sql: 'SELECT sha256 FROM media',
-      params: [],
-    });
-    return rows.map((row) => row.sha256);
+    return this.dependencies.brainInventory.mediaSha256s();
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
-    await createDurableDatabase({ storage: this.ctx.storage }).run(
-      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: nowInstant() }),
+    await this.database.run(
+      registerMediaStatement({ sha256, mime: mime.toLowerCase(), size, at: instantOf({ clock: this.dependencies.clock }) }),
     );
   }
 
   async scheduleMediaExtraction({ ownerId }: { ownerId: string }): Promise<void> {
     await this.ctx.storage.put(MEDIA_OWNER_ID_KEY, ownerId);
-    await this.ctx.storage.setAlarm(systemClock.now());
+    await this.ctx.storage.setAlarm(this.dependencies.clock.now());
   }
 
   async runMediaExtractionSlice({
     extractor,
-    verify = this.jevVerifier(),
-    port = this.preparationPort(),
+    verify,
+    port,
     random,
     clock,
-  }: {
-    extractor: MediaTextExtractor;
-    verify?: MediaVerifier;
-    port?: MediaPreparationPort | null;
-    random: Random;
-    clock: Clock;
-  }): Promise<string | null> {
+  }: MediaAlarmDependencies & { verify: MediaVerifier; random: Random; clock: Clock }): Promise<string | null> {
     const ownerId = await this.ctx.storage.get<string>(MEDIA_OWNER_ID_KEY);
     if (ownerId === undefined) return null;
     const blobs = r2MediaBlobStoreOf({ env: this.env, ownerId });
     return runExtractionSlice({
       clock,
       random,
-      database: createDurableDatabase({ storage: this.ctx.storage }),
+      ownerTimeZone: this.dependencies.ownerTimeZone,
+      repositories: {
+        auditLog: this.dependencies.auditLog,
+        intakeRepository: this.dependencies.intakeRepository,
+        mediaJobRepository: this.dependencies.mediaJobRepository,
+        mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
+        splitRepository: this.dependencies.splitRepository,
+        unitOfWork: this.dependencies.unitOfWork,
+        verificationRepository: this.dependencies.verificationRepository,
+      },
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
@@ -184,90 +160,42 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     });
   }
 
-  protected abstract preparationPort(): MediaPreparationPort | null;
-
-  protected jevVerifier(): MediaVerifier {
-    const language = jevLanguageOf({ value: this.env.JEV_LANGUAGE });
-    return mediaVerifierOf({ verifier: this.ownerJevVerifier(), language });
-  }
-
-  protected abstract ownerJevVerifier(): Verifier;
-
-  protected abstract pause(): Pause;
-
-  protected edgeExtractor(): EdgeExtractor | null {
-    const apiKey = this.env.OPENROUTER_API_KEY;
-    if (apiKey === undefined) return null;
-    return openRouterEdgeExtractorOf({ apiKey, baseUrl: openRouterBaseUrlOf({ env: this.env }) });
-  }
-
   async runEdgeExtractionSlice(): Promise<string | null> {
-    const extractor = this.edgeExtractor();
-    if (extractor === null) return null;
-    const database = createDurableDatabase({ storage: this.ctx.storage });
+    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause, ownerTimeZone } = this.dependencies;
+    if (edgeExtractor === null) return null;
     return runEdgeSlice({
-      database,
-      extractor,
-      sources: edgeSourceReaderOf({ database }),
-      writer: edgeWriterOf({ database, embedder: this.sourceEmbedder(), clock: systemClock, originModel: OPENROUTER_EDGE_MODEL }),
-      spendLedger: this.ownerSpendLedger(),
-      clock: systemClock,
-      random: systemRandom,
-      pause: this.pause(),
+      edgeJobs: this.dependencies.edgeJobRepository,
+      ownerTimeZone,
+      extractor: edgeExtractor,
+      sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
+      writer: edgeWriterOf({
+        unitOfWork: this.dependencies.unitOfWork,
+        auditLog: this.dependencies.auditLog,
+        graphRepository: this.dependencies.graphRepository,
+        sources: this.dependencies.edgeSourceCatalog,
+        entities: this.dependencies.entityRepository,
+        embedder: sourceEmbedder,
+        clock,
+        originModel: OPENROUTER_EDGE_MODEL,
+      }),
+      spendLedger,
+      clock,
+      random,
+      pause,
     });
   }
 
-  protected mediaAlarmDependencies(): MediaAlarmDependencies | null {
-    return { extractor: workersAiExtractor({ ai: this.env.AI, pause: this.pause() }), port: this.preparationPort() };
-  }
-
   async scheduleSourceVectors(): Promise<void> {
-    await this.ctx.storage.setAlarm(systemClock.now());
+    await this.ctx.storage.setAlarm(this.dependencies.clock.now());
   }
-
-  protected sourceEmbedder(): Embedder {
-    return withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: this.env.AI }), spend: this.embeddingSpend() });
-  }
-
-  protected embeddingSpend(): SpendCap {
-    return {
-      ledger: this.ownerSpendLedger(),
-      provider: EMBEDDING_SPEND_PROVIDER,
-      capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: this.env.EMBEDDING_DAILY_SPEND_CAP_USD }),
-      clock: systemClock,
-    };
-  }
-
-  protected abstract ownerSpendLedger(): SpendLedger;
-
-  protected abstract intakeDuplicates(): IntakeDuplicates;
-
-  protected abstract lexicalIndex(): LexicalIndex;
-
-  protected abstract vectorIndex(): VectorIndex;
-
-  protected abstract embeddingBackfill(): EmbeddingBackfill;
-
-  protected abstract stopwatch(): Stopwatch;
-
-  protected abstract handoffRepository(): HandoffRepository;
-
-  protected abstract harnessReadModel(): HarnessReadModel;
-
-  protected abstract graphReadModel(): GraphReadModel;
-
-  protected abstract auditLog(): AuditLog;
-
-  protected abstract unitOfWork(): UnitOfWork;
-
-  protected abstract roleReadModel(): RoleReadModel;
 
   private async embedSourceVectorsOrNull(): Promise<BackfillOutcome | null> {
     return backfillSourceVectorsUnlessCapped({
-      embeddings: this.embeddingBackfill(),
-      embedder: this.sourceEmbedder(),
-      clock: systemClock,
-      pause: this.pause(),
+      embeddings: this.dependencies.embeddingBackfill,
+      embedder: this.dependencies.sourceEmbedder,
+      clock: this.dependencies.clock,
+      pause: this.dependencies.pause,
+      ownerTimeZone: this.dependencies.ownerTimeZone,
     }).then(
       (outcome) => outcome,
       () => null,
@@ -275,16 +203,23 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   private async retryAtMillisecondsOf({ outcome }: { outcome: BackfillOutcome | null }): Promise<number | null> {
-    if (outcome === null) return systemClock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
+    if (outcome === null) return this.dependencies.clock.now() + SOURCE_BACKFILL_RETRY_MILLISECONDS;
     if (outcome.status === BackfillStatus.Deferred) return outcome.resumeAtMilliseconds;
-    return nextSourceRetryAt({ embeddings: this.embeddingBackfill() });
+    return nextSourceRetryAt({ embeddings: this.dependencies.embeddingBackfill });
   }
 
   async alarm(): Promise<void> {
     const outcome = await this.embedSourceVectorsOrNull();
-    const dependencies = this.mediaAlarmDependencies();
+    const mediaAlarm = this.dependencies.mediaAlarm;
     const nextWake =
-      dependencies === null ? null : await this.runMediaExtractionSlice({ ...dependencies, random: systemRandom, clock: systemClock });
+      mediaAlarm === null
+        ? null
+        : await this.runMediaExtractionSlice({
+            ...mediaAlarm,
+            verify: mediaVerifierOf({ verifier: this.dependencies.jevVerifier, language: this.dependencies.jevLanguage }),
+            random: this.dependencies.random,
+            clock: this.dependencies.clock,
+          });
     const edgeWake = await this.runEdgeExtractionSlice();
     invalidateChunkCache({ cache: this.sourceVectorCache });
     const retryAtMilliseconds = await this.retryAtMillisecondsOf({ outcome });
@@ -293,7 +228,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         outcome !== null && outcome.status === BackfillStatus.Embedded && outcome.embeddedCount === SOURCE_BACKFILL_SOURCES_PER_ALARM,
       retryAtMilliseconds,
       extractionWake: earliestWakeOf({ wakes: [nextWake, edgeWake] }),
-      nowIso: new Date(systemClock.now()).toISOString(),
+      nowIso: instantOf({ clock: this.dependencies.clock }),
     });
     if (wake === null) return;
     await this.ctx.storage.setAlarm(Date.parse(wake));
@@ -305,52 +240,73 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     account,
     connection,
     ownerId,
+    userLocale,
   }: {
     request: Request;
     grant: BrainGrant;
     account: AccountCapability | null;
     connection: ConnectionCapability;
     ownerId: string;
+    userLocale: UserLocale;
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
+    await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
           context: {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
+            ownerTimeZone: this.dependencies.ownerTimeZone,
             clientId: grant.clientId,
-            database: createDurableDatabase({ storage: this.ctx.storage }),
-            jevVerifier: this.ownerJevVerifier(),
-            jevLanguage: jevLanguageOf({ value: this.env.JEV_LANGUAGE }),
+            database: this.database,
+            boxRepository: this.dependencies.boxRepository,
+            intakeRepository: this.dependencies.intakeRepository,
+            edgeJobs: this.dependencies.edgeJobRepository,
+            edgeSources: this.dependencies.edgeSourceCatalog,
+            entityRepository: this.dependencies.entityRepository,
+            graphRepository: this.dependencies.graphRepository,
+            jevVerifier: this.dependencies.jevVerifier,
+            jevLanguage: this.dependencies.jevLanguage,
             connection,
             verificationFlight: this.verificationFlight,
             scheduleMediaExtraction: () => this.scheduleMediaExtraction({ ownerId }),
-            preparesMedia: this.env.MEDIA_PREPARER !== undefined,
-            embedder: this.sourceEmbedder(),
-            embeddingSpend: this.embeddingSpend(),
-            intakeDuplicates: this.intakeDuplicates(),
-            handoffRepository: this.handoffRepository(),
-            harnessReadModel: this.harnessReadModel(),
-            graphReadModel: this.graphReadModel(),
-            auditLog: this.auditLog(),
-            unitOfWork: this.unitOfWork(),
-            roleReadModel: this.roleReadModel(),
+            preparesMedia: this.dependencies.preparesMedia,
+            embedder: this.dependencies.sourceEmbedder,
+            embeddingSpend: this.dependencies.embeddingSpend,
+            intakeDuplicates: this.dependencies.intakeDuplicates,
+            handoffRepository: this.dependencies.handoffRepository,
+            harnessReadModel: this.dependencies.harnessReadModel,
+            auditLog: this.dependencies.auditLog,
+            unitOfWork: this.dependencies.unitOfWork,
+            roleReadModel: this.dependencies.roleReadModel,
+            graphReadModel: this.dependencies.graphReadModel,
+            lexicalIndex: this.dependencies.lexicalIndex,
+            vectorIndex: this.dependencies.vectorIndex,
+            embeddingBackfill: this.dependencies.embeddingBackfill,
+            stopwatch: this.dependencies.stopwatch,
+            notImportedRepository: this.dependencies.notImportedRepository,
+            importRepository: this.dependencies.importRepository,
+            verificationRepository: this.dependencies.verificationRepository,
+            sourceMoveRepository: this.dependencies.sourceMoveRepository,
+            mediaJobRepository: this.dependencies.mediaJobRepository,
+            mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
+            splitRepository: this.dependencies.splitRepository,
+            exportRepository: this.dependencies.exportRepository,
+            restoreRepository: this.dependencies.restoreRepository,
             vectorCache: this.sourceVectorCache,
-            lexicalIndex: this.lexicalIndex(),
-            vectorIndex: this.vectorIndex(),
-            embeddingBackfill: this.embeddingBackfill(),
-            stopwatch: this.stopwatch(),
-            pause: this.pause(),
+            pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
-            isEdgeExtractorConfigured: this.env.OPENROUTER_API_KEY !== undefined,
-            spendLedger: this.ownerSpendLedger(),
-            random: systemRandom,
-            clock: systemClock,
+            isEdgeExtractorConfigured: this.dependencies.edgeExtractor !== null,
+            spendLedger: this.dependencies.spendLedger,
+            random: this.dependencies.random,
+            clock: this.dependencies.clock,
+            userLocale,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,
+          toolServerOf: this.dependencies.toolServerOf,
         }),
       { route: RESOURCE_ROUTE },
     );

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { boxScopeOf, EMBEDDING_SPEND_PROVIDER, type Stopwatch } from '@akasha/core';
+import { boxScopeOf, constantOwnerTimeZoneOf, DEFAULT_TIME_ZONE, EMBEDDING_SPEND_PROVIDER, type Stopwatch } from '@akasha/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
@@ -1152,7 +1152,13 @@ describe('unembedded sources', () => {
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
     const capped = withEmbeddingSpendCap({
       embedder,
-      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 0, clock },
+      spend: {
+        ledger: memorySpendLedger(),
+        provider: EMBEDDING_SPEND_PROVIDER,
+        capUsd: 0,
+        clock,
+        ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: DEFAULT_TIME_ZONE }),
+      },
     });
     await seedSource({ sourceId: 'source-alpha', title: 'alpha plan', text: 'alpha details' });
     const outcome = await backfillSourceVectorsUnlessCapped({
@@ -1160,12 +1166,36 @@ describe('unembedded sources', () => {
       embedder: capped,
       clock,
       pause: timerPause,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: DEFAULT_TIME_ZONE }),
     });
     expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22) });
     expect(
       await hasUnembeddedSources({ clock: systemClock, embeddings: sqlEmbeddingBackfill({ database: database as SqlDatabase }) }),
     ).toBe(true);
     expect(await nextSourceRetryAt({ embeddings: sqlEmbeddingBackfill({ database: database as SqlDatabase }) })).toBeNull();
+  });
+
+  it('resumes a deferred backfill at the owner local midnight, not the UTC midnight', async () => {
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
+    const clock = { now: () => Date.UTC(2026, 11, 22, 1, 0) };
+    const ownerTimeZone = constantOwnerTimeZoneOf({ timeZone: 'America/Sao_Paulo' });
+    const capped = withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 0, clock, ownerTimeZone },
+    });
+    await seedSource({ sourceId: 'source-gamma', title: 'gamma plan', text: 'gamma details' });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      embeddings: sqlEmbeddingBackfill({ database: database as SqlDatabase }),
+      embedder: capped,
+      clock,
+      pause: timerPause,
+      ownerTimeZone,
+    });
+    expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22, 3, 0) });
   });
 
   it('embeds under the spend cap and reports how many sources it embedded', async () => {
@@ -1177,7 +1207,13 @@ describe('unembedded sources', () => {
     const clock = { now: () => Date.UTC(2026, 11, 21, 23, 30) };
     const uncapped = withEmbeddingSpendCap({
       embedder,
-      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock },
+      spend: {
+        ledger: memorySpendLedger(),
+        provider: EMBEDDING_SPEND_PROVIDER,
+        capUsd: 1,
+        clock,
+        ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: DEFAULT_TIME_ZONE }),
+      },
     });
     await seedSource({ sourceId: 'source-beta', title: 'beta plan', text: 'beta details' });
     const outcome = await backfillSourceVectorsUnlessCapped({
@@ -1185,6 +1221,7 @@ describe('unembedded sources', () => {
       embedder: uncapped,
       clock,
       pause: timerPause,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: DEFAULT_TIME_ZONE }),
     });
     expect(outcome).toEqual({ status: BackfillStatus.Embedded, embeddedCount: 1 });
   });

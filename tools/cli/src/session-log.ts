@@ -2,7 +2,6 @@ import { appendFile, chmod, mkdir, readFile, rename, stat } from 'node:fs/promis
 import { dirname, join } from 'node:path';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
-import { systemClock } from '@akasha/core';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOf } from './session-lock';
 
@@ -46,17 +45,19 @@ export function createSessionLog({
   path,
   pid,
   command,
+  clock,
   maxBytes = SESSION_LOG_MAX_BYTES,
 }: {
   path: string;
   pid: number;
   command: string;
+  clock: () => number;
   maxBytes?: number;
 }): SessionLog {
   return {
     async append(facts) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      const line = JSON.stringify({ at: new Date(systemClock.now()).toISOString(), pid, command, ...facts });
+      const line = JSON.stringify({ at: new Date(clock()).toISOString(), pid, command, ...facts });
       await appendFile(path, `${line}${JSON_LINE_END}`, { mode: FILE_MODE });
       await chmod(path, FILE_MODE);
       await rotateWhenOver({ path, maxBytes });
@@ -84,19 +85,20 @@ export function reportingFailures({ log, report }: { log: SessionLog; report: (m
   };
 }
 
-function processSessionLogOf(): SessionLog {
+function processSessionLogOf({ clock }: { clock: () => number }): SessionLog {
   return createSessionLog({
     path: join(homeDirectoryOf(), ...SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE),
     pid: process.pid,
     command: process.argv.slice(2, 3).join(''),
+    clock,
   });
 }
 
-export function createProcessSessionLog(): SessionLog {
+export function createProcessSessionLog({ clock }: { clock: () => number }): SessionLog {
   return reportingFailures({
     log: {
-      append: async (facts) => processSessionLogOf().append(facts),
-      tail: async (target) => processSessionLogOf().tail(target),
+      append: async (facts) => processSessionLogOf({ clock }).append(facts),
+      tail: async (target) => processSessionLogOf({ clock }).tail(target),
     },
     report: (message) => process.stderr.write(`${message}\n`),
   });

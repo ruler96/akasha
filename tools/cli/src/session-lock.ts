@@ -1,5 +1,5 @@
+import type { Random } from '@akasha/core';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
-import { systemClock } from '@akasha/core';
 import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -15,7 +15,7 @@ import {
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { isMissingFile } from './file-errors';
-import { pauseFor, randomToken, repeatEvery } from './node-adapters';
+import { pauseFor, repeatEvery } from './node-adapters';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
 
@@ -29,6 +29,7 @@ type LockOptions = {
   beforeTakeOver: () => Promise<void>;
   touchFile: (target: { path: string; at: Date }) => Promise<void>;
   clock: () => number;
+  random: Random;
 };
 
 const FILE_EXISTS_CODE = 'EEXIST';
@@ -104,10 +105,10 @@ async function waitForGuard({
 
 // NB ADR 0011: a stale lock is taken over under a takeover guard that only one process holds; the holder removes the lock only if it still holds the stale token it checked, so a fresh lock is never removed and two takeovers never both create one.
 async function takeOver({ options, staleHolder }: { options: LockOptions; staleHolder: string }): Promise<boolean> {
-  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock } = options;
+  const { path, staleMilliseconds, retryMilliseconds, beforeTakeOver, clock, random } = options;
   await beforeTakeOver();
   const guardPath = `${path}.${TAKEOVER_SUFFIX}`;
-  const guardToken = randomToken();
+  const guardToken = random.uuid();
   const isGuarded = await tryCreate({ path: guardPath, token: guardToken });
   if (!isGuarded) {
     await waitForGuard({ guardPath, staleMilliseconds, retryMilliseconds, clock });
@@ -159,7 +160,8 @@ export function createFileLock({
   timeoutMilliseconds = SESSION_LOCK_TIMEOUT_MILLISECONDS,
   beforeTakeOver = async () => undefined,
   touchFile = touch,
-  clock = systemClock.now,
+  clock,
+  random,
 }: {
   path: string;
   staleMilliseconds?: number;
@@ -167,13 +169,14 @@ export function createFileLock({
   timeoutMilliseconds?: number;
   beforeTakeOver?: () => Promise<void>;
   touchFile?: (target: { path: string; at: Date }) => Promise<void>;
-  clock?: () => number;
+  clock: () => number;
+  random: Random;
 }): SessionLock {
-  const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock };
+  const options = { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, beforeTakeOver, touchFile, clock, random };
   return {
     async run(work) {
       await mkdir(dirname(path), { recursive: true, mode: DIRECTORY_MODE });
-      const token = randomToken();
+      const token = random.uuid();
       const startedAt = clock();
       const { isTakenOver } = await acquire({ options, startedAt, token });
       let heartbeatFailure: unknown = null;
@@ -210,10 +213,10 @@ export function homeDirectoryOf(): string {
   }
 }
 
-export function createProcessLock(): SessionLock {
+export function createProcessLock({ clock, random }: { clock: () => number; random: Random }): SessionLock {
   return {
     async run(work) {
-      return createFileLock({ path: processLockPathOf() }).run(work);
+      return createFileLock({ path: processLockPathOf(), clock, random }).run(work);
     },
   };
 }

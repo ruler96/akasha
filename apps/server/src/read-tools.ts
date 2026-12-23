@@ -22,7 +22,7 @@ import {
   QUESTION_MAX_LENGTH,
   boxScopeOf,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -40,7 +40,7 @@ const VECTOR_LEG_UNAVAILABLE_LOG = 'Search answered with the lexical sources onl
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 
-export function registerReadTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerReadTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, roleReadModel } = context;
 
   server.registerTool(
@@ -147,7 +147,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, limit }) => {
-      const found = await resolveEntity({ database, grant: scope, name: entity, scope: null });
+      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
       const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
       await recordRead({ context, tool: Tool.Timeline, count: records.length });
       return resultWithSource({ tool: Tool.Timeline, content: { entity: found, facts: records } });
@@ -165,7 +165,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ name, limit }) => {
-      const found = await resolveEntity({ database, grant: scope, name, scope: null });
+      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: null });
       if (found === null) {
         await recordRead({ context, tool: Tool.Person, count: 0 });
         return resultWithSource({ tool: Tool.Person, content: { entity: null, currentFacts: [], openCommitments: [], relationships: [] } });
@@ -174,14 +174,17 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       const openCommitments = await roleReadModel.openCommitments({
         scope,
         entityId: found.entityId,
-        from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
+        from: subtractDays({
+          iso: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
+          days: OVERDUE_WINDOW_DAYS,
+        }),
         until: UNBOUNDED_DATE,
         limit,
       });
       const edges = await context.graphReadModel.neighborEdges({
         entityId: found.entityId,
         boxId: found.boxId,
-        asOf: todayIsoDate(),
+        asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         limit,
         boxScope: boxScopeOf({ scope }),
       });
@@ -203,14 +206,20 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, until, limit }) => {
-      const found = entity === undefined ? undefined : await resolveEntity({ database, grant: scope, name: entity, scope: null });
+      const found =
+        entity === undefined
+          ? undefined
+          : await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
       const isEntityOutOfScope = entity !== undefined && found === null;
       const records = isEntityOutOfScope
         ? []
         : await roleReadModel.openCommitments({
             scope,
             entityId: found?.entityId,
-            from: subtractDays({ iso: todayIsoDate(), days: OVERDUE_WINDOW_DAYS }),
+            from: subtractDays({
+              iso: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
+              days: OVERDUE_WINDOW_DAYS,
+            }),
             until: until === undefined ? UNBOUNDED_DATE : until,
             limit,
           });
