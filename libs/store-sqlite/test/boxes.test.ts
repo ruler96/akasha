@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRole, boxScopeOf, domainsAllowedFor, sensitivitiesAllowedFor, TermMatch, type GrantScope } from '@akasha/core';
-import { entityByAliasStatement } from '../src/role-statements';
-import { roleTimelineStatement } from '../src/role-statements';
+import { entityByAliasStatement, roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { scopeOf } from '../../core/test/graph-fixture';
