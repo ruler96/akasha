@@ -88,7 +88,7 @@ async function seedTwoBoxes({ token }: { token: string }): Promise<string> {
   });
   await remember({ token, box: CAREER.slug, text: 'Budget memo for the roadmap' });
   const kickoff = await remember({ token, box: CLIENT.slug, text: 'Alpha kickoff memo' });
-  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'accepted' WHERE predicate = 'role'", params: [] });
+  await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'accepted' WHERE predicate = 'role'", params: [] });
   return kickoff.sourceId;
 }
 
@@ -236,13 +236,13 @@ describe('entity per box and the grant box set', () => {
     await seedTwoBoxes({ token: await ownerToken() });
     const entities = await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT e.id, b.slug FROM entities e JOIN boxes b ON b.id = e.box_id WHERE e.canonical_name = 'Marta Dias' ORDER BY e.id",
+      sql: "SELECT n.entity_id AS id, b.slug FROM entity_names n JOIN boxes b ON b.id = n.box_id WHERE n.name = 'Marta Dias' ORDER BY n.box_id",
       params: [],
     });
     expect(entities.map((entity) => entity.slug)).toEqual([CAREER.slug, CLIENT.slug]);
     const facts = await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT f.object_text AS object, b.slug FROM facts f JOIN boxes b ON b.id = f.box_id WHERE f.predicate = 'role' ORDER BY f.id",
+      sql: "SELECT f.object_text AS object, b.slug FROM facts_unified f JOIN boxes b ON b.id = f.box_id WHERE f.predicate = 'role' ORDER BY f.id",
       params: [],
     });
     expect(facts).toEqual([

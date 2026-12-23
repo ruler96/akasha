@@ -96,14 +96,14 @@ async function edgeRows({
 > {
   return database.all({
     sql: `SELECT e.relation AS relation, e.label AS label, e.status AS status, e.evidence AS evidence, e.confidence AS confidence,
-        f.canonical_name AS fromName, t.canonical_name AS toName
-      FROM edges e JOIN entities f ON f.id = e.from_entity_id JOIN entities t ON t.id = e.to_entity_id ORDER BY e.id`,
+        f.name AS fromName, t.name AS toName
+      FROM edges_unified e JOIN entity_names f ON f.entity_id = e.from_entity_id AND f.box_id = e.box_id JOIN entity_names t ON t.entity_id = e.to_entity_id AND t.box_id = e.box_id ORDER BY e.id`,
     params: [],
   });
 }
 
 async function entityNames({ database }: { database: SqlDatabase }): Promise<string[]> {
-  const rows = await database.all<{ name: string }>({ sql: 'SELECT canonical_name AS name FROM entities ORDER BY id', params: [] });
+  const rows = await database.all<{ name: string }>({ sql: 'SELECT name FROM entity_names ORDER BY entity_id', params: [] });
   return rows.map(({ name }) => name);
 }
 
@@ -142,7 +142,7 @@ describe('edge entity writer', () => {
         await writer.write(request);
         await writer.write(request);
         expect(await edgeRows({ database })).toHaveLength(1);
-        const origins = await database.all<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM edge_origins', params: [] });
+        const origins = await database.all<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM edge_origins_unified', params: [] });
         expect(origins).toEqual([{ count: 1 }]);
       },
     });
@@ -174,7 +174,7 @@ describe('edge entity writer', () => {
           sourceId: SOURCE_ID,
           chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
-        const rows = await database.all<{ validFrom: string }>({ sql: 'SELECT valid_from AS validFrom FROM edges', params: [] });
+        const rows = await database.all<{ validFrom: string }>({ sql: 'SELECT valid_from AS validFrom FROM edges_unified', params: [] });
         expect(rows).toEqual([{ validFrom: '2026-12-22' }]);
       },
     });
@@ -504,12 +504,12 @@ function writerWithReviewOf({
 }
 
 async function edgeStatusesOf({ database }: { database: SqlDatabase }): Promise<{ status: string; reviewOrigin: string }[]> {
-  return database.all({ sql: 'SELECT status, review_origin AS reviewOrigin FROM edges ORDER BY id', params: [] });
+  return database.all({ sql: 'SELECT status, review_origin AS reviewOrigin FROM edges_unified ORDER BY id', params: [] });
 }
 
 async function entityIdOf({ database, name }: { database: SqlDatabase; name: string }): Promise<{ entityId: number; boxId: number }> {
   const row = await database.first<{ entityId: number; boxId: number }>({
-    sql: 'SELECT id AS entityId, box_id AS boxId FROM entities WHERE canonical_name = ?',
+    sql: 'SELECT entity_id AS entityId, box_id AS boxId FROM entity_names WHERE name = ?',
     params: [name],
   });
   if (row === null) throw new Error(`entity ${name} not found`);
@@ -647,14 +647,14 @@ describe('relationships accepted automatically', () => {
         });
         const proposedLabelsOf = () =>
           database.all<{ label: string | null }>({
-            sql: 'SELECT label FROM edges WHERE status = ? ORDER BY id',
+            sql: 'SELECT label FROM edges_unified WHERE status = ? ORDER BY id',
             params: [FactStatus.Proposed],
           });
 
         expect(await proposedLabelsOf()).toEqual([{ label: EDGE_MERGE_CANDIDATE_LABEL }]);
         expect(
           await database.all({
-            sql: 'SELECT status, review_origin AS reviewOrigin FROM edges WHERE label = ?',
+            sql: 'SELECT status, review_origin AS reviewOrigin FROM edges_unified WHERE label = ?',
             params: [EDGE_MERGE_CANDIDATE_LABEL],
           }),
         ).toEqual([{ status: FactStatus.Proposed, reviewOrigin: ReviewOrigin.Owner }]);
@@ -694,11 +694,14 @@ describe('relationships accepted automatically', () => {
           boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
         });
 
-        expect(await database.all({ sql: 'SELECT COUNT(*) AS count FROM edges WHERE status = ?', params: [FactStatus.Proposed] })).toEqual([
-          { count: 0 },
-        ]);
         expect(
-          await database.all({ sql: 'SELECT COUNT(*) AS count FROM edges WHERE review_origin = ?', params: [ReviewOrigin.Automatic] }),
+          await database.all({ sql: 'SELECT COUNT(*) AS count FROM edges_unified WHERE status = ?', params: [FactStatus.Proposed] }),
+        ).toEqual([{ count: 0 }]);
+        expect(
+          await database.all({
+            sql: 'SELECT COUNT(*) AS count FROM edges_unified WHERE review_origin = ?',
+            params: [ReviewOrigin.Automatic],
+          }),
         ).toEqual([{ count: edges.length }]);
       },
     });

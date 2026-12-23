@@ -107,14 +107,16 @@ describe('owner writes within scope', () => {
     });
     expect(toolContent(response)).toEqual({ itemId: SOURCES.rafaelWork.id, proposedFacts: 2 });
     const proposed = await queryDatabase(
-      "SELECT status, origin_model AS origin, source_id AS source, domain, sensitivity FROM facts WHERE predicate = 'lives_in'",
+      "SELECT status, origin_model AS origin, source_id AS source, domain, sensitivity FROM facts_unified WHERE predicate = 'lives_in'",
     );
     expect(proposed).toEqual([
       { status: 'proposed', origin: 'grok-test', source: SOURCES.rafaelWork.id, domain: 'work', sensitivity: 'personal' },
     ]);
-    const accepted = await queryDatabase('SELECT status, object_text AS object FROM facts WHERE id = 1');
+    const accepted = await queryDatabase('SELECT status, object_text AS object FROM facts_unified WHERE id = 1');
     expect(accepted).toEqual([{ status: 'accepted', object: 'Mapa Criativo Ltda' }]);
-    const owners = await queryDatabase("SELECT status FROM facts WHERE predicate = 'owner_of' AND subject_entity_id = 5 ORDER BY id");
+    const owners = await queryDatabase(
+      "SELECT status FROM facts_unified WHERE predicate = 'owner_of' AND subject_entity_id = 5 ORDER BY id",
+    );
     expect(owners.map((row) => row.status)).toEqual(['proposed']);
     const pending = toolContent(await callTool({ token, name: Tool.PendingEnrichment, args: {} })) as PendingItem[];
     expect(pending.map((item) => item.itemId)).not.toContain(SOURCES.rafaelWork.id);
@@ -155,7 +157,7 @@ describe('owner writes within scope', () => {
       },
     });
     expect(toolError(response)).toContain('Subject without entity');
-    const stored = await queryDatabase("SELECT COUNT(*) AS total FROM facts WHERE predicate = 'x'");
+    const stored = await queryDatabase("SELECT COUNT(*) AS total FROM facts_unified WHERE predicate = 'x'");
     expect(stored).toEqual([{ total: 0 }]);
   });
 
@@ -172,7 +174,7 @@ describe('owner writes within scope', () => {
         },
       },
     });
-    const [proposed] = await queryDatabase("SELECT id FROM facts WHERE predicate = 'lives_in'");
+    const [proposed] = await queryDatabase("SELECT id FROM facts_unified WHERE predicate = 'lives_in'");
     const factId = Number(proposed?.id);
     const accepted = toolContent(await callTool({ token, name: Tool.ReviewFact, args: { factId, verdict: FactStatus.Accepted } }));
     expect(accepted).toEqual({ factId, status: FactStatus.Accepted });
@@ -192,7 +194,7 @@ describe('owner writes within scope', () => {
       }),
     );
     expect(corrected).toEqual({ oldFactId: 1, effectiveFrom: '2026-03-01' });
-    const old = await queryDatabase('SELECT valid_to AS validTo, superseded_by AS supersededBy FROM facts WHERE id = 1');
+    const old = await queryDatabase('SELECT valid_to AS validTo, superseded_by AS supersededBy FROM facts_unified WHERE id = 1');
     expect(old[0]?.validTo).toBe('2026-03-01');
     expect(old[0]?.supersededBy).not.toBeNull();
     const profile = toolContent(await callTool({ token, name: Tool.Person, args: { name: 'Rafael Lima' } })) as {
@@ -220,7 +222,9 @@ describe('owner writes within scope', () => {
     expect(found.map((source) => source.sourceId)).not.toContain(SOURCES.rafaelWork.id);
     const sources = await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE id = ?', [SOURCES.rafaelWork.id]);
     expect(sources).toEqual([{ total: 0 }]);
-    const commitments = await queryDatabase('SELECT COUNT(*) AS total FROM commitments WHERE source_id = ?', [SOURCES.rafaelWork.id]);
+    const commitments = await queryDatabase('SELECT COUNT(*) AS total FROM commitments_unified WHERE source_id = ?', [
+      SOURCES.rafaelWork.id,
+    ]);
     expect(commitments).toEqual([{ total: 0 }]);
   });
 });

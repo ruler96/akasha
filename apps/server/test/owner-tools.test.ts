@@ -107,7 +107,11 @@ describe('forget and correct_fact', () => {
       sql: 'SELECT id FROM sources WHERE id = ?',
       params: [SOURCES.rafaelWork.id],
     });
-    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT valid_to AS validTo FROM facts WHERE id = 1', params: [] });
+    const facts = await queryBrain({
+      owner: primaryOwner(),
+      sql: 'SELECT valid_to AS validTo FROM facts_unified WHERE id = 1',
+      params: [],
+    });
     expect(sources).toHaveLength(1);
     expect(facts).toEqual([{ validTo: null }]);
   });
@@ -121,7 +125,7 @@ describe('review_fact', () => {
       const reviewed = await callTool({ token, name: Tool.ReviewFact, args: { factId: 1, verdict: FactStatus.Rejected } });
       expect(JSON.stringify(reviewed)).toContain('not found');
     }
-    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT status FROM facts WHERE id = 1', params: [] });
+    const facts = await queryBrain({ owner: primaryOwner(), sql: 'SELECT status FROM facts_unified WHERE id = 1', params: [] });
     expect(facts).toEqual([{ status: FactStatus.Accepted }]);
   });
 });

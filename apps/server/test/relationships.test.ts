@@ -75,7 +75,7 @@ async function rememberIn({
 }
 
 async function edgeIds(): Promise<number[]> {
-  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] });
+  const rows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] });
   return rows.map((row) => Number(row.id));
 }
 
@@ -107,7 +107,7 @@ describe('proposing relationships through remember', () => {
     expect(remembered.divergences).toContain(Divergence.UnresolvedEndpoint);
     const rows = await queryBrain({
       owner: primaryOwner(),
-      sql: 'SELECT relation, label, status, origin_model AS model, evidence, source_id AS sourceId FROM edges ORDER BY id',
+      sql: 'SELECT relation, label, status, origin_model AS model, evidence, source_id AS sourceId FROM edges_unified ORDER BY id',
       params: [],
     });
     expect(rows).toEqual([
@@ -350,7 +350,9 @@ describe('relationships respect boxes', () => {
     expect(
       ((await call({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } })) as Neighbors).entity,
     ).toBeNull();
-    expect(await queryBrain({ owner: primaryOwner(), sql: "SELECT id FROM edges WHERE relation = 'knows'", params: [] })).toEqual([]);
+    expect(await queryBrain({ owner: primaryOwner(), sql: "SELECT id FROM edges_unified WHERE relation = 'knows'", params: [] })).toEqual(
+      [],
+    );
   });
 });
 
@@ -362,7 +364,7 @@ describe('identity across boxes', () => {
     await rememberIn({ token, box: CLIENT, text: 'Marta Dias owns the alpha account', people: ['Marta Dias'], relationships: [] });
     const rows = await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT e.id, b.slug FROM entities e JOIN boxes b ON b.id = e.box_id WHERE e.canonical_name = 'Marta Dias' ORDER BY e.id",
+      sql: "SELECT e.entity_id AS id, b.slug FROM entity_names e JOIN boxes b ON b.id = e.box_id WHERE e.name = 'Marta Dias' ORDER BY e.entity_id",
       params: [],
     });
     return { careerId: Number(rows[0]?.id), clientId: Number(rows[1]?.id) };
@@ -399,7 +401,7 @@ describe('identity across boxes', () => {
     await rememberIn({ token, box: CAREER, text: 'Paulo Reis joined the roadmap review', people: ['Paulo Reis'], relationships: [] });
     const [{ id: sameBoxId }] = (await queryBrain({
       owner: primaryOwner(),
-      sql: "SELECT id FROM entities WHERE canonical_name = 'Paulo Reis'",
+      sql: "SELECT entity_id AS id FROM entity_names WHERE name = 'Paulo Reis'",
       params: [],
     })) as [{ id: number }];
     const link = (args: Record<string, unknown>) => callTool({ token, name: Tool.LinkIdentity, args });
@@ -442,7 +444,7 @@ describe('accepting relationships automatically', () => {
     await seedCareer({ token });
     await call({ token, name: Tool.SetRelationshipReview, args: { mode: RelationshipReview.AcceptAutomatically } });
     const [friendEdgeId, worksWithEdgeId] = (
-      await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges ORDER BY id', params: [] })
+      await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM edges_unified ORDER BY id', params: [] })
     ).map((row) => Number(row.id));
 
     await call({ token, name: Tool.ReviewRelationship, args: { edgeId: friendEdgeId, verdict: FactStatus.Accepted } });

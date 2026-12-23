@@ -1,5 +1,5 @@
 import { SELF } from 'cloudflare:test';
-import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, CURRENT_EXPORT_FORMAT, Domain, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CREDENTIAL_ID_PREFIX_LENGTH, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from '../src/constants';
 import { approve } from './approval-client';
@@ -17,7 +17,7 @@ const OTHER_BOX = { slug: 'other', name: 'Other', domain: Domain.Work, sensitivi
 const OWNER_TOOL_ARGUMENTS: Record<string, Record<string, unknown>> = {
   [Tool.ExportRecords]: {},
   [Tool.ImportSources]: { items: [{}] },
-  [Tool.RestoreRecords]: { records: [{}], isLastBatch: true },
+  [Tool.RestoreRecords]: { records: [{}], format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
   [Tool.AcceptFacts]: { externalReferencePrefix: 'x' },
   [Tool.VerifySources]: { maxSources: 1 },
   [Tool.MoveSources]: { sourceIds: ['source-1'], toBox: OTHER_BOX.slug },
