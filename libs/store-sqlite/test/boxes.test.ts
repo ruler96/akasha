@@ -1,18 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  AgentRole,
-  domainsAllowedFor,
-  entityByAliasStatement,
-  roleTimelineStatement,
-  sensitivitiesAllowedFor,
-  TermMatch,
-  visibleBoxBySlugStatement,
-  visibleBoxesStatement,
-  type GrantScope,
-} from '../src';
-import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
-import { scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+import { AgentRole, domainsAllowedFor, sensitivitiesAllowedFor, TermMatch, type GrantScope } from '@akasha/core';
+import { entityByAliasStatement, roleTimelineStatement } from '@akasha/core';
+import { visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
+import { CAREER_BOX, CLIENT_BOX, CUSTOM_BOXES, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
+import { scopeOf } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

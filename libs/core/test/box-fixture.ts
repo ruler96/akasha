@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
-  createBoxStatement,
   createEntityStatements,
+  DATABASE_FALSE,
+  DATABASE_TRUE,
   Domain,
   FactStatus,
   insertFactStatements,
@@ -40,17 +41,10 @@ export const CUSTOM_BOXES: BoxSeed[] = [CAREER_BOX, CLIENT_BOX, OLD_BOX];
 
 export async function seedBoxes({ database, boxes }: { database: SqlDatabase; boxes: BoxSeed[] }): Promise<void> {
   await database.transaction(
-    boxes.map((box) =>
-      createBoxStatement({
-        slug: box.slug,
-        name: box.slug,
-        description: null,
-        domain: box.domain,
-        sensitivity: box.sensitivity,
-        restricted: box.restricted,
-        at: NOW,
-      }),
-    ),
+    boxes.map((box) => ({
+      sql: 'INSERT INTO boxes (slug, name, description, domain, sensitivity, restricted, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      params: [box.slug, box.slug, null, box.domain, box.sensitivity, box.restricted ? DATABASE_TRUE : DATABASE_FALSE, NOW],
+    })),
   );
   await Promise.all(
     boxes

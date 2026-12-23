@@ -1,9 +1,12 @@
 import {
   paidCallRecorderOf,
   systemClock,
+  systemRandom,
   withSpendCap,
+  type BoxRepository,
   type EmbeddingBackfill,
   type AuditLog,
+  type BrainInventory,
   type HandoffRepository,
   type GraphReadModel,
   type HarnessReadModel,
@@ -19,7 +22,9 @@ import {
 } from '@akasha/core';
 import {
   sqlAuditLog,
+  sqlBoxRepository,
   sqlEmbeddingBackfill,
+  sqlBrainInventory,
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
@@ -55,6 +60,10 @@ export class BrainStore extends CoreBrainStore {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
+  protected boxRepository(): BoxRepository {
+    return sqlBoxRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
   protected intakeDuplicates(): IntakeDuplicates {
     return sqlIntakeDuplicates({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
@@ -77,6 +86,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected handoffRepository(): HandoffRepository {
     return sqlHandoffRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected brainInventory(): BrainInventory {
+    return sqlBrainInventory({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected roleReadModel(): RoleReadModel {
