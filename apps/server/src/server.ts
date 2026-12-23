@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { SERVER_INSTRUCTIONS, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
 import type { RoleContext } from './context';
-import type { AccountCapability } from './adapters/account-capability';
+import type { AccountCapabilityPort } from './capabilities';
 import { registerBoxTools } from './box-tools';
 import { registerConnectionTools } from './connection-tools';
 import { registerHandoffTools } from './handoff-tools';
@@ -31,7 +31,7 @@ export function createToolsServer({
   toolServerOf,
 }: {
   context: RoleContext;
-  account: AccountCapability | null;
+  account: AccountCapabilityPort | null;
   isSetupNeeded: boolean;
   toolServerOf: ToolServerOf;
 }): McpServer {

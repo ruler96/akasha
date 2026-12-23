@@ -11,32 +11,20 @@ import {
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
-import type { GrantSelection } from '../connection-selection';
-import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
+import type { ConnectionSelectionStore, GrantSelection } from '../connection-selection';
+import type { DirectoryStore } from '../directory';
+import { type AccountCapabilityPort, type Connection, type PasskeyListing, PasskeyRevocation } from '../capabilities';
 
 import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
-import { d1DirectoryStoreOf } from './d1-directory-store';
 import { instantOf } from '../time';
 
-export enum PasskeyRevocation {
-  Revoked = 'revoked',
-  NotFound = 'not_found',
-  LastPasskey = 'last_passkey',
-}
-
-export type Connection = {
-  grantId: string;
-  clientName: string | null;
-  clientId: string;
-  redirectHost: string | null;
-  role: AgentRole;
-  createdAt: string;
-  boxes: { state: ConnectionBoxState; boxes: string[] };
+type AccountContext = {
+  ownerId: string;
+  directory: DirectoryStore;
+  connectionSelections: ConnectionSelectionStore;
+  helpers: OAuthHelpers;
+  clock: Clock;
 };
-
-export type PasskeyListing = { credentialIdPrefix: string; createdAt: string; lastUsedAt: string | null };
-
-type AccountContext = { ownerId: string; directory: D1Database; helpers: OAuthHelpers; clock: Clock };
 
 const SOLE_PASSKEY_COUNT = 1;
 
@@ -57,7 +45,7 @@ function redirectHostOf({ redirectUri }: { redirectUri: string | undefined }): s
 }
 
 // NB ADR 0007: the only way an owner tool touches the directory or the OAuth grants; the owner id is fixed at construction from verified token props. Revoking a passkey revokes every grant of the owner first and deletes the passkey last, so a failure leaves it in place to retry.
-export class AccountCapability extends RpcTarget {
+export class AccountCapability extends RpcTarget implements AccountCapabilityPort {
   readonly #context: AccountContext;
 
   constructor(context: AccountContext) {
@@ -71,21 +59,19 @@ export class AccountCapability extends RpcTarget {
   }
 
   async #revokeGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<void> {
-    const { helpers, ownerId, directory } = this.#context;
+    const { helpers, ownerId, connectionSelections } = this.#context;
     const { items, cursor: nextCursor } = await helpers.listUserGrants(ownerId, { limit: CONNECTIONS_LIMIT, cursor });
     await Promise.all(
-      items.map((grant) =>
-        revokeGrantWithBoxes({ helpers, selections: d1ConnectionSelectionStoreOf({ directory }), grantId: grant.id, ownerId }),
-      ),
+      items.map((grant) => revokeGrantWithBoxes({ helpers, selections: connectionSelections, grantId: grant.id, ownerId })),
     );
     if (nextCursor === undefined) return;
     await this.#revokeGrantsFrom({ cursor: nextCursor });
   }
 
   async listConnections(): Promise<Connection[]> {
-    const { directory, ownerId, helpers } = this.#context;
+    const { connectionSelections, ownerId, helpers } = this.#context;
     const grants = await this.#grants();
-    const selections = await d1ConnectionSelectionStoreOf({ directory }).listSelections({ ownerId });
+    const selections = await connectionSelections.listSelections({ ownerId });
     return Promise.all(
       grants.map(async (grant) => {
         const selection = selectionOfGrant({ selections, grantId: grant.id });
@@ -103,34 +89,34 @@ export class AccountCapability extends RpcTarget {
   }
 
   async revokeConnection({ grantId }: { grantId: string }): Promise<boolean> {
-    const { helpers, directory, ownerId } = this.#context;
+    const { helpers, connectionSelections, ownerId } = this.#context;
     const grants = await this.#grants();
     if (!grants.some((grant) => grant.id === grantId)) return false;
-    await revokeGrantWithBoxes({ helpers, selections: d1ConnectionSelectionStoreOf({ directory }), grantId, ownerId });
+    await revokeGrantWithBoxes({ helpers, selections: connectionSelections, grantId, ownerId });
     return true;
   }
 
   async setUserLocale({ locale, timeZone }: { locale: string; timeZone: string }): Promise<void> {
-    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerLocale({ ownerId: this.#context.ownerId, locale, timeZone });
+    await this.#context.directory.setOwnerLocale({ ownerId: this.#context.ownerId, locale, timeZone });
   }
 
   async setEdgeExtractionCeiling({ ceiling }: { ceiling: Sensitivity }): Promise<void> {
-    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerEdgeCeiling({ ownerId: this.#context.ownerId, ceiling });
+    await this.#context.directory.setOwnerEdgeCeiling({ ownerId: this.#context.ownerId, ceiling });
   }
 
   async setRelationshipReview({ mode }: { mode: RelationshipReview }): Promise<void> {
-    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerRelationshipReview({ ownerId: this.#context.ownerId, mode });
+    await this.#context.directory.setOwnerRelationshipReview({ ownerId: this.#context.ownerId, mode });
   }
 
   async setIgnoredChunkKinds({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): Promise<void> {
-    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerIgnoredChunkKinds({
+    await this.#context.directory.setOwnerIgnoredChunkKinds({
       ownerId: this.#context.ownerId,
       ignoredKinds,
     });
   }
 
   async listPasskeys(): Promise<PasskeyListing[]> {
-    const passkeys = await d1DirectoryStoreOf({ directory: this.#context.directory }).listPasskeys({ ownerId: this.#context.ownerId });
+    const passkeys = await this.#context.directory.listPasskeys({ ownerId: this.#context.ownerId });
     return passkeys.map((passkey) => ({
       credentialIdPrefix: passkey.credentialId.slice(0, CREDENTIAL_ID_PREFIX_LENGTH),
       createdAt: passkey.createdAt,
@@ -140,13 +126,13 @@ export class AccountCapability extends RpcTarget {
 
   async revokePasskey({ credentialIdPrefix }: { credentialIdPrefix: string }): Promise<PasskeyRevocation> {
     const { directory, ownerId } = this.#context;
-    const passkeys = await d1DirectoryStoreOf({ directory }).listPasskeys({ ownerId });
+    const passkeys = await directory.listPasskeys({ ownerId });
     const matches = passkeys.filter((passkey) => passkey.credentialId.startsWith(credentialIdPrefix));
     const [match] = matches;
     if (match === undefined || matches.length > 1) return PasskeyRevocation.NotFound;
     if (passkeys.length === SOLE_PASSKEY_COUNT) return PasskeyRevocation.LastPasskey;
     await this.#revokeGrantsFrom({ cursor: undefined });
-    const isDeleted = await d1DirectoryStoreOf({ directory }).deletePasskey({
+    const isDeleted = await directory.deletePasskey({
       ownerId,
       credentialId: match.credentialId,
       at: instantOf({ clock: this.#context.clock }),
