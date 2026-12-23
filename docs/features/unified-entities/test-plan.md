@@ -53,13 +53,13 @@ Move and forget:
 
 Two connections with different boxes against one owner's database. Each test runs both connections and checks what each one sees.
 
-- Maria has facts in box A (connection 1 sees A) and box B (connection 2 sees B). Connection 1 sees only A facts and edges, and no count or name from B. Connection 2 is the reverse. The owner sees both.
-- `neighbors` and `path` for Maria return edges from each connection's own boxes only, with names from those boxes.
+- Ana has facts in box A (connection 1 sees A) and box B (connection 2 sees B). Connection 1 sees only A facts and edges, and no count or name from B. Connection 2 is the reverse. The owner sees both.
+- `neighbors` and `path` for Ana return edges from each connection's own boxes only, with names from those boxes.
 - `identity_of` for connection 1 returns box A and does not return box B.
 - A restricted box B is hidden from connection 1 even when the owner has a name row there.
 - `merge_entities` by a non-owner is refused, the same response as an unknown tool; by the owner, it merges across boxes, and connection 1 then sees the merged person with its A rows only.
 - `move_sources` from A to restricted B makes the moved name invisible to connection 1 at once.
-- `remember` from connection 1 naming "Maria" does not report B, and creates or attaches as the rule says.
+- `remember` from connection 1 naming "Ana" does not report B, and creates or attaches as the rule says.
 - Old entity ids from before the migration: connection 1 resolves the ids it could see, and gets not found for the others.
 
 ## Contract checks
