@@ -81,31 +81,3 @@ export type DirectoryStore = {
   }) => Promise<boolean>;
   releaseRefreshToken: ({ tokenHash }: { tokenHash: string }) => Promise<void>;
 };
-
-export function findOwner({
-  directory,
-  ...request
-}: { directory: D1Database } & Parameters<DirectoryStore['findOwner']>[0]): ReturnType<DirectoryStore['findOwner']> {
-  return d1DirectoryStoreOf({ directory }).findOwner(request);
-}
-
-export function refreshUserLocale({
-  directory,
-  ...request
-}: { directory: D1Database } & Parameters<DirectoryStore['refreshUserLocale']>[0]): ReturnType<DirectoryStore['refreshUserLocale']> {
-  return d1DirectoryStoreOf({ directory }).refreshUserLocale(request);
-}
-
-export function setOwnerLocale({
-  directory,
-  ...request
-}: { directory: D1Database } & Parameters<DirectoryStore['setOwnerLocale']>[0]): ReturnType<DirectoryStore['setOwnerLocale']> {
-  return d1DirectoryStoreOf({ directory }).setOwnerLocale(request);
-}
-
-export function redeemInvite({
-  directory,
-  ...request
-}: { directory: D1Database } & Parameters<DirectoryStore['redeemInvite']>[0]): ReturnType<DirectoryStore['redeemInvite']> {
-  return d1DirectoryStoreOf({ directory }).redeemInvite(request);
-}

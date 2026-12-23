@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { LocaleSource, userLocaleOf } from '@akasha/core';
-import { findOwner, redeemInvite, refreshUserLocale, setOwnerLocale, type NewPasskey } from '../src/directory';
+import { type NewPasskey } from '../src/directory';
 import { nowInstant } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 import { d1DirectoryStoreOf } from '../src/d1-directory-store';
@@ -93,7 +93,7 @@ describe('user locale in the directory', () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'locale-capture-credential' });
-    const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+    const owner = await d1DirectoryStoreOf({ directory: env.DIRECTORY }).findOwner({ ownerId });
     expect(owner?.userLocale).toEqual({
       locale: 'pt-BR',
       timeZone: 'America/Sao_Paulo',
@@ -106,12 +106,11 @@ describe('user locale in the directory', () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'refresh-credential' });
-    await refreshUserLocale({
-      directory: env.DIRECTORY,
+    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).refreshUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
     });
-    const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+    const owner = await d1DirectoryStoreOf({ directory: env.DIRECTORY }).findOwner({ ownerId });
     expect(owner?.userLocale.locale).toBe('en-GB');
     expect(owner?.userLocale.timeZone).toBe('Europe/London');
   });
@@ -120,13 +119,12 @@ describe('user locale in the directory', () => {
     const { tokenHash } = await seedOpenInvite({ ownerId: null });
     const ownerId = crypto.randomUUID();
     await redeem({ tokenHash, ownerId, credentialId: 'owner-set-credential' });
-    await setOwnerLocale({ directory: env.DIRECTORY, ownerId, locale: 'en-US', timeZone: 'UTC' });
-    await refreshUserLocale({
-      directory: env.DIRECTORY,
+    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({ ownerId, locale: 'en-US', timeZone: 'UTC' });
+    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).refreshUserLocale({
       ownerId,
       userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
     });
-    const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+    const owner = await d1DirectoryStoreOf({ directory: env.DIRECTORY }).findOwner({ ownerId });
     expect(owner?.userLocale).toEqual({
       locale: 'en-US',
       timeZone: 'UTC',
