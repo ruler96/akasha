@@ -1,22 +1,12 @@
-import {
-  auditStatement,
-  AuditedTable,
-  entityScopeStatement,
-  mergeEntitiesStatements,
-  Tool,
-  type Domain,
-  type Sensitivity,
-} from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
-import { nowInstant } from './time';
-
-type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
+import { instantOf } from './time';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -25,6 +15,7 @@ const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
 const CONNECTION_NOT_FOUND_MESSAGE = 'Connection not found';
 const PASSKEY_NOT_FOUND_MESSAGE = 'Passkey not found';
 const LAST_PASSKEY_MESSAGE = 'The last passkey cannot be revoked';
+const INVALID_LOCALE_MESSAGE = 'Choose a valid language tag and time zone';
 
 const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevocation.Revoked>, string> = {
   [PasskeyRevocation.NotFound]: PASSKEY_NOT_FOUND_MESSAGE,
@@ -36,11 +27,11 @@ export function registerOwnerTools({
   context,
   account,
 }: {
-  server: McpServer;
+  server: ToolServer;
   context: RoleContext;
   account: AccountCapability;
 }): void {
-  const { database, scope } = context;
+  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -53,25 +44,29 @@ export function registerOwnerTools({
     },
     async ({ fromEntityId, intoEntityId }) => {
       if (fromEntityId === intoEntityId) return errorResult({ message: SAME_ENTITY_MESSAGE });
-      const from = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: fromEntityId }));
-      const into = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: intoEntityId }));
+      const from = await entityRepository.entityScope({ entityId: fromEntityId });
+      const into = await entityRepository.entityScope({ entityId: intoEntityId });
       if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const isSameBox = from.boxId === into.boxId;
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });
-      await database.transaction([
-        ...mergeEntitiesStatements({ fromEntityId, intoEntityId }),
-        auditStatement({
-          role,
-          action: Tool.MergeEntities,
-          table: AuditedTable.Entities,
-          target: `${fromEntityId}->${intoEntityId}`,
-          detail: ENTITIES_MERGED_DETAIL,
-          domain: into.domain,
-          sensitivity: into.sensitivity,
-          boxId: into.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          entityRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.MergeEntities,
+              table: AuditedTable.Entities,
+              target: `${fromEntityId}->${intoEntityId}`,
+              detail: ENTITIES_MERGED_DETAIL,
+              domain: into.domain,
+              sensitivity: into.sensitivity,
+              boxId: into.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { fromEntityId, intoEntityId, merged: true } });
     },
   );
@@ -109,6 +104,22 @@ export function registerOwnerTools({
       annotations: READ_ANNOTATIONS,
     },
     async () => simpleResult({ content: await account.listPasskeys() }),
+  );
+
+  server.registerTool(
+    Tool.SetUserLocale,
+    {
+      description: 'Sets the language tag and IANA time zone of this owner, used for dates and output. Owner only.',
+      inputSchema: z.object({ locale: z.string().min(1), timeZone: z.string().min(1) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ locale, timeZone }) => {
+      const canonicalLocale = canonicalLocaleOf({ candidate: locale });
+      const canonicalTimeZone = canonicalTimeZoneOf({ candidate: timeZone });
+      if (canonicalLocale === null || canonicalTimeZone === null) return errorResult({ message: INVALID_LOCALE_MESSAGE });
+      await account.setUserLocale({ locale: canonicalLocale, timeZone: canonicalTimeZone });
+      return simpleResult({ content: { locale: canonicalLocale, timeZone: canonicalTimeZone } });
+    },
   );
 
   server.registerTool(
