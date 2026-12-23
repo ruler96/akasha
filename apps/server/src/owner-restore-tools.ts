@@ -8,7 +8,7 @@ import {
   type ExportRecordKind,
   type RestoreReference,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -36,7 +36,7 @@ function missingMessage({ missing }: { missing: RestoreReference[] }): string {
   return `References not restored yet: ${missing.map((entry) => `${entry.kind} ${entry.oldId}`).join(', ')}; send them in an earlier batch`;
 }
 
-export function registerOwnerRestoreTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerRestoreTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { restoreRepository } = context;
 
   async function missingReferences({ references }: { references: RestoreReference[] }): Promise<RestoreReference[]> {

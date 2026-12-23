@@ -7,7 +7,7 @@ import {
   invalidateChunkCache,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
@@ -18,8 +18,8 @@ import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, vectorCache, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
+export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -33,11 +33,11 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       const source = await roleReadModel.source({ scope, sourceId });
       if (source === null) throw new Error('Source not found in this scope');
       const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
+      const forgottenIds = [...descendants.map(({ id }) => id).reverse(), sourceId];
       await unitOfWork.commit({
         operations: [
-          ...[...descendants.map(({ id }) => id).reverse(), sourceId].map((forgottenId) =>
-            graphRepository.forgetSourceOperation({ sourceId: forgottenId }),
-          ),
+          ...forgottenIds.map((forgottenId) => edgeJobs.deleteForSourceOperation({ sourceId: forgottenId })),
+          ...forgottenIds.map((forgottenId) => graphRepository.forgetSourceOperation({ sourceId: forgottenId })),
           auditLog.auditOperation({
             entry: {
               role,
