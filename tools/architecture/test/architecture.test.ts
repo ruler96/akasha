@@ -38,6 +38,7 @@ const ALLOW_LIST_PATH = join(REPOSITORY_ROOT, 'tools/architecture/allow-list.jso
 const ADR_DIRECTORY = join(REPOSITORY_ROOT, 'docs/adr');
 const ADAPTER_DIRECTORIES = ['apps/server', 'apps/media-container', 'tools/cli', 'tools/benchmark', 'tools/recall-eval', 'libs/jev-client'];
 const MAIN_BRANCH = 'main';
+const MERGE_HEAD_REF = 'MERGE_HEAD';
 const ALLOW_LIST_RELATIVE_PATH = 'tools/architecture/allow-list.json';
 const ADR_RELATIVE_DIRECTORY = 'docs/adr';
 
@@ -891,12 +892,22 @@ function refExists({ ref }: { ref: string }): boolean {
   }
 }
 
+function mergeHeadOf(): string | null {
+  if (!refExists({ ref: MERGE_HEAD_REF })) return null;
+  return gitOf({ args: ['rev-parse', MERGE_HEAD_REF] }).trim();
+}
+
+function mergeBaseArgsOf({ mergeHead, baseRef }: { mergeHead: string | null; baseRef: string }): string[] {
+  if (mergeHead === null) return ['merge-base', 'HEAD', baseRef];
+  return ['merge-base', mergeHead, baseRef];
+}
+
 function baseCommitOf(): string {
   const baseBranch = baseBranchOf();
   const baseRef = `origin/${baseBranch}`;
   if (!refExists({ ref: baseRef })) gitOf({ args: ['fetch', '--no-tags', 'origin', baseBranch] });
   if (!refExists({ ref: baseRef })) throw new Error(`The base ${baseRef} is missing; fetch it with: git fetch origin ${baseBranch}`);
-  return gitOf({ args: ['merge-base', 'HEAD', baseRef] }).trim();
+  return gitOf({ args: mergeBaseArgsOf({ mergeHead: mergeHeadOf(), baseRef }) }).trim();
 }
 
 function adrNumberOf(fileName: string): string {
@@ -1160,5 +1171,15 @@ describe('prompt file rule, folded text and scoped identifiers', () => {
       text: 'const environment = process.env;\nexport const text = `${environment}`;',
     });
     expect(violations.length).toBe(1);
+  });
+});
+
+describe('merge base of the allow-list ratchet', () => {
+  it('compares with the branch point when no merge is in progress', () => {
+    expect(mergeBaseArgsOf({ mergeHead: null, baseRef: 'origin/main' })).toEqual(['merge-base', 'HEAD', 'origin/main']);
+  });
+
+  it('compares with the merge head while a merge is in progress, so the approved main entries are not new', () => {
+    expect(mergeBaseArgsOf({ mergeHead: 'abc123', baseRef: 'origin/main' })).toEqual(['merge-base', 'abc123', 'origin/main']);
   });
 });
