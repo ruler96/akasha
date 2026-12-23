@@ -5,7 +5,6 @@ import {
   EmbedOutcomeKind,
   VerificationLanguage,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   type Random,
@@ -13,6 +12,7 @@ import {
   Tool,
   EMBEDDING_SPEND_PROVIDER,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
