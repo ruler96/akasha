@@ -7,7 +7,13 @@ import { NOW } from './graph-fixture';
 import { sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
 
-async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts_unified' | 'edges' | 'edges_unified' }): Promise<number> {
+async function lastIdOf({
+  database,
+  table,
+}: {
+  database: NodeSqliteDatabase;
+  table: 'facts_unified' | 'edges' | 'edges_unified';
+}): Promise<number> {
   const row = await database.first<{ id: number }>({ sql: `SELECT MAX(id) AS id FROM ${table}`, params: [] });
   if (row === null) throw new Error(`No row in ${table}`);
   return row.id;
@@ -119,11 +125,13 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
           box_id AS boxId FROM commitments_unified ORDER BY id`,
         params: [],
       }),
-    identityLinks: () =>
+    entityRedirects: () =>
       database.all({
-        sql: 'SELECT entity_a_id AS entityAId, entity_b_id AS entityBId FROM identity_links ORDER BY entity_a_id, entity_b_id',
+        sql: 'SELECT from_entity_id AS fromEntityId, to_entity_id AS toEntityId, merge_origin AS mergeOrigin FROM entity_redirects ORDER BY from_entity_id',
         params: [],
       }),
+    entityNames: () =>
+      database.all({ sql: 'SELECT entity_id AS entityId, name, box_id AS boxId FROM entity_names ORDER BY id', params: [] }),
   };
 }
 
