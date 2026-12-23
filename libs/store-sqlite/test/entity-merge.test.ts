@@ -110,7 +110,8 @@ describe('merging entities through the ledger', () => {
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM facts_unified WHERE subject_entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM commitments_unified WHERE owner_entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM evidence_unified WHERE entity_id = ${survivorId}` })).toBe(1);
-    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ${survivorId}` })).toBe(2);
+    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ${survivorId}` })).toBe(1);
+    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_aliases_unified WHERE entity_id = ${survivorId} AND alias = 'Maria Lima'` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ${survivorId} AND to_entity_id = ${otherId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM merged_edge_archive WHERE merge_id = ${mergedId}` })).toBe(1);
     expect(await database.first({ sql: 'SELECT to_entity_id AS toId, merge_origin AS mergeOrigin FROM entity_redirects', params: [] })).toEqual({

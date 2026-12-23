@@ -25,7 +25,7 @@ ALTER TABLE entity_merge_moves_next RENAME TO entity_merge_moves;
 CREATE UNIQUE INDEX entity_merge_moves_repointed ON entity_merge_moves (from_entity_id, moved_table, moved_row_id, moved_column) WHERE action = '${MoveAction.Repointed}';
 
 CREATE TRIGGER entity_merge_moves_undo_latest_first_delete BEFORE DELETE ON entity_merge_moves
-WHEN OLD.action = '${MoveAction.Repointed}' AND EXISTS (
+WHEN OLD.action IN ('${MoveAction.Repointed}', '${MoveAction.InsertedRow}') AND EXISTS (
   SELECT 1 FROM entity_merge_moves later
   WHERE later.moved_table = OLD.moved_table AND later.moved_row_id = OLD.moved_row_id AND later.moved_column = OLD.moved_column
     AND later.action = '${MoveAction.Repointed}' AND later.id > OLD.id
@@ -35,7 +35,7 @@ BEGIN
 END;
 
 CREATE TRIGGER entity_merge_moves_undo_latest_first_update BEFORE UPDATE ON entity_merge_moves
-WHEN OLD.action = '${MoveAction.Repointed}' AND EXISTS (
+WHEN OLD.action IN ('${MoveAction.Repointed}', '${MoveAction.InsertedRow}') AND EXISTS (
   SELECT 1 FROM entity_merge_moves later
   WHERE later.moved_table = OLD.moved_table AND later.moved_row_id = OLD.moved_row_id AND later.moved_column = OLD.moved_column
     AND later.action = '${MoveAction.Repointed}' AND later.id > OLD.id

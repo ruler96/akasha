@@ -61,17 +61,43 @@ function entityLedgerStatement({ mergedEntityId }: { mergedEntityId: number }): 
 }
 
 function namesStatements({ survivorEntityId, mergedEntityId }: { survivorEntityId: number; mergedEntityId: number }): SqlStatement[] {
-  const conflict = `EXISTS (SELECT 1 FROM entity_names c WHERE c.entity_id = ? AND c.box_id = entity_names.box_id AND c.normalized_name = entity_names.normalized_name)`;
+  const survivorInBoxOf = (row: string): string => `EXISTS (SELECT 1 FROM entity_names c WHERE c.entity_id = ? AND c.box_id = ${row}.box_id)`;
+  const survivorInBox = survivorInBoxOf('n');
+  const sameNameInBox = `EXISTS (SELECT 1 FROM entity_names c WHERE c.entity_id = ? AND c.box_id = n.box_id AND c.normalized_name = n.normalized_name)`;
+  const aliasInBox = `EXISTS (SELECT 1 FROM entity_aliases_unified c WHERE c.entity_id = ? AND c.box_id = n.box_id AND c.normalized_alias = n.normalized_name)`;
+  const survivorParams = [survivorEntityId, survivorEntityId, survivorEntityId];
+  const insertedCondition = `(${survivorInBox} AND NOT ${sameNameInBox} AND NOT ${aliasInBox})`;
   return [
     ledgerStatement({
-      select: `SELECT ?, '${MovedTable.EntityNames}', n.id, 'entity_id',
-        CASE WHEN EXISTS (SELECT 1 FROM entity_names c WHERE c.entity_id = ? AND c.box_id = n.box_id AND c.normalized_name = n.normalized_name) THEN '${MoveAction.Removed}' ELSE '${MoveAction.Repointed}' END,
-        ${jsonOf({ alias: 'n', columns: NAME_COLUMNS.split(', ') })}, n.box_id
-        FROM entity_names n WHERE n.entity_id = ?`,
-      params: [mergedEntityId, survivorEntityId, mergedEntityId],
+      select: `SELECT ?, '${MovedTable.EntityNames}', n.id, 'entity_id', '${MoveAction.Removed}', ${jsonOf({ alias: 'n', columns: NAME_COLUMNS.split(', ') })}, n.box_id
+        FROM entity_names n WHERE n.entity_id = ? AND ${survivorInBox}`,
+      params: [mergedEntityId, mergedEntityId, survivorEntityId],
     }),
-    { sql: `DELETE FROM entity_names WHERE entity_id = ? AND ${conflict}`, params: [mergedEntityId, survivorEntityId] },
+    ledgerStatement({
+      select: `SELECT ?, '${MovedTable.EntityAliases}', n.id, 'entity_id', '${MoveAction.InsertedRow}',
+        json_object('normalized_alias', n.normalized_name, 'box_id', n.box_id), n.box_id
+        FROM entity_names n WHERE n.entity_id = ? AND ${insertedCondition}`,
+      params: [mergedEntityId, mergedEntityId, ...survivorParams],
+    }),
+    ledgerStatement({
+      select: `SELECT ?, '${MovedTable.EntityNames}', n.id, 'entity_id', '${MoveAction.Repointed}', ${jsonOf({ alias: 'n', columns: NAME_COLUMNS.split(', ') })}, n.box_id
+        FROM entity_names n WHERE n.entity_id = ? AND NOT ${survivorInBox}`,
+      params: [mergedEntityId, mergedEntityId, survivorEntityId],
+    }),
+    {
+      sql: `INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id)
+        SELECT n.normalized_name, n.name, ?, n.origin_source_id, n.domain, n.sensitivity, n.box_id FROM entity_names n
+        WHERE n.entity_id = ? AND ${insertedCondition}`,
+      params: [survivorEntityId, mergedEntityId, ...survivorParams],
+    },
+    { sql: `DELETE FROM entity_names WHERE entity_id = ? AND ${survivorInBoxOf('entity_names')}`, params: [mergedEntityId, survivorEntityId] },
     { sql: 'UPDATE entity_names SET entity_id = ? WHERE entity_id = ?', params: [survivorEntityId, mergedEntityId] },
+    {
+      sql: `UPDATE entity_merge_moves SET moved_row_id = (SELECT a.id FROM entity_aliases_unified a
+        WHERE a.entity_id = ? AND a.box_id = entity_merge_moves.box_id AND a.normalized_alias = json_extract(entity_merge_moves.before_json, '$.normalized_alias'))
+        WHERE from_entity_id = ? AND action = ?`,
+      params: [survivorEntityId, mergedEntityId, MoveAction.InsertedRow],
+    },
   ];
 }
 
@@ -214,7 +240,7 @@ export function linkIdentityStatements({ entityAId, entityBId, at }: { entityAId
 }
 
 export function unmergeEntityStatements({ mergedEntityId }: { mergedEntityId: number }): SqlStatement[] {
-  const undoGuard: SqlStatement = { sql: `UPDATE entity_merge_moves SET id = id WHERE from_entity_id = ? AND action = ?`, params: [mergedEntityId, MoveAction.Repointed] };
+  const undoGuard: SqlStatement = { sql: `UPDATE entity_merge_moves SET id = id WHERE from_entity_id = ? AND action IN (?, ?)`, params: [mergedEntityId, MoveAction.Repointed, MoveAction.InsertedRow] };
   const removedOf = (movedTable: MovedTable): string =>
     `SELECT before_json FROM entity_merge_moves WHERE from_entity_id = ${mergedEntityId} AND moved_table = '${movedTable}' AND action = '${MoveAction.Removed}'`;
   const repointed = COLUMN_TABLE_PAIRS.map(({ movedTable, table, column }) => ({
@@ -223,6 +249,7 @@ export function unmergeEntityStatements({ mergedEntityId }: { mergedEntityId: nu
   }));
   return [
     undoGuard,
+    { sql: 'DELETE FROM entity_aliases_unified WHERE id IN (SELECT moved_row_id FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?)', params: [mergedEntityId, MovedTable.EntityAliases, MoveAction.InsertedRow] },
     { sql: 'INSERT INTO entities_unified (id, created_at) SELECT json_extract(before_json, \'$.id\'), json_extract(before_json, \'$.created_at\') FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?', params: [mergedEntityId, MovedTable.Entities, MoveAction.Removed] },
     { sql: `INSERT INTO entity_names (${NAME_COLUMNS}) SELECT ${NAME_COLUMNS.split(', ').map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM (${removedOf(MovedTable.EntityNames)})`, params: [] },
     { sql: `INSERT INTO entity_aliases_unified (${ALIAS_COLUMNS}) SELECT ${ALIAS_COLUMNS.split(', ').map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM (${removedOf(MovedTable.EntityAliases)})`, params: [] },

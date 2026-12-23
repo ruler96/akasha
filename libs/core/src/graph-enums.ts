@@ -114,4 +114,5 @@ export enum MovedTable {
 export enum MoveAction {
   Repointed = 'repointed',
   Removed = 'removed',
+  InsertedRow = 'inserted_row',
 }
