@@ -9,6 +9,7 @@ import {
   OVERDUE_WINDOW_DAYS,
   roleDescription,
   subtractDays,
+  DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -109,7 +110,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           ),
         )
       ).flat();
-      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt));
+      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt, DEFAULT_LOCALE));
       const sources = withinBudget({
         items: newestSourceRows
           .slice(0, BRIEF_RECENT_SOURCES_LIMIT)

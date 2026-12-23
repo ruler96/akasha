@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { identifiedMimeOf } from '@akasha/core';
+import { DEFAULT_LOCALE, identifiedMimeOf } from '@akasha/core';
 import { mediaMimeOf } from '@akasha/media-preparer';
 import {
   WATCH_APPLE_DOUBLE_PREFIX,
@@ -99,5 +99,5 @@ export async function scanFolderOf({ folder, seen }: { folder: string; seen: Rec
     batchSize: WATCH_SCAN_CONCURRENCY,
     run: (path) => watchedFileOf({ path, previous: seen[path] }),
   });
-  return files.sort((first, second) => first.path.localeCompare(second.path));
+  return files.sort((first, second) => first.path.localeCompare(second.path, DEFAULT_LOCALE));
 }
