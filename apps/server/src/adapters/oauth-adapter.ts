@@ -24,7 +24,7 @@ import { bearerTokenOf } from '../issued-token';
 import { handleInvite } from '../invites';
 import { handleOwnerDeletionOperator } from '../operator-route';
 import { serveMedia } from '../media';
-import { kvGrantStore } from '../grant-store';
+import { kvGrantStore } from './grant-store';
 import { serveWithRefreshGuard } from '../refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from '../registration';
 import { boundedRequestOf } from '../request-body';

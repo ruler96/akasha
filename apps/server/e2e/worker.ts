@@ -15,7 +15,7 @@ import {
 import index, { brainDependenciesOf, preparationPortOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { BrainStore as CoreBrainStore } from '../src/brain-store';
-import { createDurableDatabase } from '../src/durable-sql-database';
+import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 
 export * from '../src/index';
 

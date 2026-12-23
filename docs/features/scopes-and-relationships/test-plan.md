@@ -11,7 +11,7 @@ Written after the build. Each box names the test file that covers it; the names 
 - [x] Intake: an endpoint that resolves to nobody is dropped and the call succeeds; a relation outside the closed set stores nothing. Evidence: `apps/server/test/relationships.test.ts`, `proposing relationships through remember`.
 - [x] Identity across boxes: the link shows only to a reader that sees both boxes; linking twice stays one link; merging keeps the link. Evidence: `apps/server/test/relationships.test.ts`, `identity across boxes`; `libs/core/test/relationships.test.ts`, `identity across boxes`.
 - [x] Erasure: forgetting a source deletes the relationships it proposed. Evidence: `libs/core/test/relationships.test.ts` (`erasure`).
-- [x] Migration: the box rebuild keeps rows. Evidence: `libs/core/test/boxes-migration.test.ts`, `apps/server/test/brain-schema.test.ts`.
+- [x] Migration: the box rebuild keeps rows. Evidence: `libs/core/test/boxes-migration.test.ts`, `apps/server/test/adapters/brain-schema.test.ts`.
 - [ ] Revocation: a revoked connection cannot read boxes it had. Not checked in this pass: no test in the two relationship files asserts it; `apps/server/test/connection-boxes.test.ts` is the place to confirm it.
 
 Run on this branch: `libs/core/test/relationships.test.ts` and `apps/server/test/relationships.test.ts` are green (part of 44 and 29 tests).

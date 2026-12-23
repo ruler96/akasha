@@ -5,7 +5,7 @@ import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from
 import { HttpStatus } from '../src/enums';
 import { getOAuthApi } from '@cloudflare/workers-oauth-provider';
 import { createAuthorizationOptions } from '../src/adapters/oauth-adapter';
-import { GrantStoreError, GrantStoreFailure, kvGrantStore, type GrantStore } from '../src/grant-store';
+import { GrantStoreError, GrantStoreFailure, kvGrantStore, type GrantStore } from '../src/adapters/grant-store';
 import { serveWithRefreshGuard } from '../src/refresh-reuse';
 import { callProtocol, obtainToken, ORIGIN_ADDRESS, refreshToken, RESOURCE_ADDRESS, type IssuedToken } from './client';
 import { primaryOwner } from './owners';

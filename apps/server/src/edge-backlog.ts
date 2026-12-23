@@ -15,7 +15,7 @@ import {
   type Sensitivity,
 } from '@akasha/core';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
-import { contentHashOf } from './source-intake';
+import { contentHashOf } from './adapters/content-hash';
 
 export type EdgeBacklog = {
   enqueued: number;

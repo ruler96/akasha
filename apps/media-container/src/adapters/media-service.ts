@@ -22,7 +22,7 @@ import {
   START_BODY_MAX_BYTES,
   UPLOAD_MAX_BYTES,
   TILES_MAX_BAND_COUNT,
-} from './constants';
+} from '../constants';
 
 class UploadTooLargeError extends Error {}
 

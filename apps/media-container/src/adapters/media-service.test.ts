@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MediaPreparation, MediaTiler, PreparationInput } from '@akasha/media-preparer';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from './constants';
+import { HttpStatus, PreparationStatus, RENDITIONS_DIRECTORY_NAME, START_BODY_MAX_BYTES, TILES_MAX_BAND_COUNT } from '../constants';
 import { createMediaService } from './media-service';
 
 const LOOPBACK_HOST = '127.0.0.1';

@@ -9,19 +9,19 @@ import {
   type UserLocale,
 } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { AccountCapability } from './account-capability';
-import { ConnectionCapability } from './connection-capability';
-import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
+import { AccountCapability } from './adapters/account-capability';
+import { ConnectionCapability } from './adapters/connection-capability';
+import { d1ConnectionSelectionStoreOf } from './adapters/d1-connection-selection-store';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, requiredBindingOf } from './configuration';
 import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
-import type { MediaPreparationDurableContainer } from './media-preparation-container';
+import type { MediaPreparationDurableContainer } from './adapters/media-preparation-container';
 import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
-import { d1DirectoryStoreOf } from './d1-directory-store';
+import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 

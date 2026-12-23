@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { SERVER_INSTRUCTIONS, TOOLS_SERVER_NAME, TOOLS_SERVER_VERSION } from './constants';
 import type { RoleContext } from './context';
-import type { AccountCapability } from './account-capability';
+import type { AccountCapability } from './adapters/account-capability';
 import { registerBoxTools } from './box-tools';
 import { registerConnectionTools } from './connection-tools';
 import { registerHandoffTools } from './handoff-tools';

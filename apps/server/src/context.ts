@@ -1,4 +1,4 @@
-import type { ConnectionCapability } from './connection-capability';
+import type { ConnectionCapability } from './adapters/connection-capability';
 import type {
   Clock,
   OwnerEdgeCeiling,

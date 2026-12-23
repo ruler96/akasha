@@ -1,5 +1,5 @@
 import type { SqlDatabase, SqlStatement } from '@akasha/core';
-import { STORAGE_ERROR_MESSAGE } from './constants';
+import { STORAGE_ERROR_MESSAGE } from '../constants';
 
 export function createDurableDatabase({ storage }: { storage: DurableObjectStorage }): SqlDatabase {
   function rowsOf<Row>(statement: SqlStatement): Row[] {

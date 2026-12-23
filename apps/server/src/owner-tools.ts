@@ -11,7 +11,7 @@ import {
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
-import { PasskeyRevocation, type AccountCapability } from './account-capability';
+import { PasskeyRevocation, type AccountCapability } from './adapters/account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';

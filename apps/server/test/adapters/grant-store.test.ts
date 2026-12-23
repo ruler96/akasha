@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GrantStoreError, GrantStoreFailure, kvGrantStore } from '../src/grant-store';
+import { GrantStoreError, GrantStoreFailure, kvGrantStore } from '../../src/adapters/grant-store';
 
 const OWNER_ID = 'owner-1';
 const GRANT_ID = 'grant-1';

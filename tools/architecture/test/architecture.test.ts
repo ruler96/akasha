@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
+  adapterPackageImportViolationsOf,
+  infraRoleViolationsOf,
   adapterFileViolationsOf,
   adapterPlacementViolationsOf,
   castViolationsOf,
@@ -1234,6 +1236,66 @@ describe('adapter placement rule', () => {
 
   it('ignores a file that is not adapter-named', () => {
     expect(adapterPlacementViolationsOf({ file: 'apps/server/src/planted.ts' })).toEqual([]);
+  });
+});
+
+describe('infra role rule', () => {
+  it('flags an infrastructure type in business code of an app', () => {
+    const violations = infraRoleViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: 'export function open({ directory }: { directory: D1Database }): void {}',
+    });
+    expect(violations.map(({ detail }) => detail)).toEqual([expect.stringContaining('D1Database')]);
+  });
+
+  it('flags a node or cloudflare module import in business code of an app', () => {
+    const violations = infraRoleViolationsOf({
+      file: 'apps/media-container/src/planted.ts',
+      text: "import { createServer } from 'node:http';\nimport { RpcTarget } from 'cloudflare:workers';",
+    });
+    expect(violations.length).toBe(2);
+  });
+
+  it('allows infrastructure inside an adapters folder, in composition roots and in tests', () => {
+    const text = "import { RpcTarget } from 'cloudflare:workers';\nexport type Store = { directory: D1Database };";
+    expect(infraRoleViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text })).toEqual([]);
+    expect(infraRoleViolationsOf({ file: 'apps/server/src/brain-store.ts', text })).toEqual([]);
+    expect(infraRoleViolationsOf({ file: 'apps/server/test/planted.test.ts', text })).toEqual([]);
+  });
+
+  it('ignores libraries, whose adapter role is checked by the import direction rule', () => {
+    expect(infraRoleViolationsOf({ file: 'libs/core/src/planted.ts', text: 'const x: D1Database = y;' })).toEqual([]);
+  });
+});
+
+describe('adapter package import rule', () => {
+  const packageDirs = { 'store-sqlite': 'libs/store-sqlite' };
+  const adapterDirectories = ['libs/store-sqlite'];
+
+  it('flags business code of an app that imports an adapter package', () => {
+    const violations = adapterPackageImportViolationsOf({
+      file: 'apps/server/src/planted.ts',
+      text: "import { sqlGraphRepository } from '@akasha/store-sqlite';",
+      packageDirs,
+      adapterDirectories,
+    });
+    expect(violations.length).toBe(1);
+  });
+
+  it('allows the adapter package in composition roots, adapters folders and relative imports', () => {
+    const text = "import { sqlGraphRepository } from '@akasha/store-sqlite';\nimport { x } from './y';";
+    expect(adapterPackageImportViolationsOf({ file: 'apps/server/src/index.ts', text, packageDirs, adapterDirectories })).toEqual([]);
+    expect(
+      adapterPackageImportViolationsOf({ file: 'apps/server/src/adapters/planted.ts', text, packageDirs, adapterDirectories }),
+    ).toEqual([]);
+    expect(
+      adapterPackageImportViolationsOf({
+        file: 'apps/server/src/planted.ts',
+        text: "import { x } from './y';",
+        packageDirs,
+        adapterDirectories,
+      }),
+    ).toEqual([]);
   });
 });
 

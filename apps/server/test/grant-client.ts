@@ -6,7 +6,7 @@ import {
   systemClock,
   type AgentRole,
 } from '@akasha/core';
-import { ConnectionCapability } from '../src/connection-capability';
+import { ConnectionCapability } from '../src/adapters/connection-capability';
 import { PROTOCOL_HEADERS, readProtocolBody, RESOURCE_ADDRESS, type ProtocolResponse } from './client';
 import { TEST_USER_LOCALE, type TestOwner } from './owners';
 import { testRandom } from './system-random';
