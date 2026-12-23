@@ -8,35 +8,33 @@ import {
   EmbedOutcomeKind,
   FactStatus,
   RelationKind,
-  entitiesInScopeStatement,
-  insertEdgeStatement,
   normalizeText,
   EntityDecisionKind,
   resolveEntityDecisionOf,
   type Clock,
-  type Domain,
   type Embedder,
   type EntityCandidate,
+  type EntityRepository,
   type EntityReference,
   type GrantScope,
   type ProposedEdge,
-  type Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
+  type AuditLog,
+  type GraphRepository,
+  type UnitOfWork,
+  type WriteOperation,
+  type EdgeSourceCatalog,
+  type EdgeSourcePlacement,
 } from '@akasha/core';
 import type { EdgeWriter } from './edge-extraction-runner';
-import { edgeSourcePlacementStatement } from './edge-job-statements';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
 const EMBEDDING_FAILED_MESSAGE = 'the embedder failed while comparing entity names';
 const SOURCE_PLACEMENT_MISSING_MESSAGE = 'the source of the edges is not in the brain';
 
-type SourcePlacement = { domain: Domain; sensitivity: Sensitivity; boxId: number };
-
 type EndpointResolution = {
   reference: EntityReference;
-  statements: SqlStatement[];
+  operations: WriteOperation[];
   mergeCandidates: { entityId: number; similarity: number }[];
 };
 
@@ -91,7 +89,8 @@ async function similarityScoresOf({
 }
 
 async function resolveEndpoint({
-  database,
+  auditLog,
+  entities,
   embedder,
   name,
   placement,
@@ -99,17 +98,18 @@ async function resolveEndpoint({
   originModel,
   at,
 }: {
-  database: SqlDatabase;
+  auditLog: AuditLog;
+  entities: EntityRepository;
   embedder: Embedder;
   name: string;
-  placement: SourcePlacement;
+  placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
   at: string;
 }): Promise<EndpointResolution> {
-  const exact = await resolveEntity({ database, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
-  if (exact !== null) return { reference: { entityId: exact.entityId }, statements: [], mergeCandidates: [] };
-  const visible = await database.all<EntityCandidate>(entitiesInScopeStatement({ scope: OWNER_GRANT }));
+  const exact = await resolveEntity({ entities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
+  if (exact !== null) return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
+  const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
   const nearby = visible.filter((candidate) => candidate.boxId === placement.boxId && sharesTokenWith({ name, candidate }));
   const scores = await similarityScoresOf({ name, candidates: nearby, embedder });
   const decision = resolveEntityDecisionOf({
@@ -118,7 +118,8 @@ async function resolveEndpoint({
     candidates: scores.map(({ entityId, name: candidateName, similarity }) => ({ entityId, names: [candidateName], similarity })),
   });
   const ensured = await ensureEntities({
-    database,
+    entities,
+    auditLog,
     grant: OWNER_GRANT,
     requests: [{ name, aliases: [] }],
     domain: placement.domain,
@@ -133,7 +134,7 @@ async function resolveEndpoint({
     decision.kind === EntityDecisionKind.Propose
       ? scores.filter(({ entityId }) => decision.entityIds.includes(entityId)).map(({ entityId, similarity }) => ({ entityId, similarity }))
       : [];
-  return { reference: target.reference, statements: ensured.statements, mergeCandidates };
+  return { reference: target.reference, operations: ensured.operations, mergeCandidates };
 }
 
 function relationshipOf({ edge, at }: { edge: ProposedEdge; at: string }): {
@@ -155,7 +156,10 @@ function relationshipOf({ edge, at }: { edge: ProposedEdge; at: string }): {
 }
 
 async function writeEdge({
-  database,
+  unitOfWork,
+  auditLog,
+  graphRepository,
+  entities,
   embedder,
   edge,
   placement,
@@ -163,18 +167,21 @@ async function writeEdge({
   originModel,
   at,
 }: {
-  database: SqlDatabase;
+  unitOfWork: UnitOfWork;
+  auditLog: AuditLog;
+  graphRepository: GraphRepository;
+  entities: EntityRepository;
   embedder: Embedder;
   edge: ProposedEdge;
-  placement: SourcePlacement;
+  placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
   at: string;
 }): Promise<void> {
   if (isOwnerAlias({ name: edge.from }) || isOwnerAlias({ name: edge.to })) return;
-  const from = await resolveEndpoint({ database, embedder, name: edge.from, placement, sourceId, originModel, at });
-  const to = await resolveEndpoint({ database, embedder, name: edge.to, placement, sourceId, originModel, at });
-  const edgeStatement = insertEdgeStatement({
+  const from = await resolveEndpoint({ auditLog, entities, embedder, name: edge.from, placement, sourceId, originModel, at });
+  const to = await resolveEndpoint({ auditLog, entities, embedder, name: edge.to, placement, sourceId, originModel, at });
+  const edgeOperation = graphRepository.insertEdgeOperation({
     from: from.reference,
     to: to.reference,
     relationship: relationshipOf({ edge, at }),
@@ -185,8 +192,8 @@ async function writeEdge({
     boxId: placement.boxId,
     status: FactStatus.Proposed,
   });
-  const mergeStatements = from.mergeCandidates.map(({ entityId, similarity }) =>
-    insertEdgeStatement({
+  const mergeOperations = from.mergeCandidates.map(({ entityId, similarity }) =>
+    graphRepository.insertEdgeOperation({
       from: from.reference,
       to: { entityId },
       relationship: {
@@ -205,27 +212,38 @@ async function writeEdge({
       status: FactStatus.Proposed,
     }),
   );
-  await database.transaction([...from.statements, ...to.statements, edgeStatement, ...mergeStatements]);
+  await unitOfWork.commit({ operations: [...from.operations, ...to.operations, edgeOperation, ...mergeOperations] });
 }
 
 export function edgeWriterOf({
-  database,
+  unitOfWork,
+  auditLog,
+  graphRepository,
+  sources,
+  entities,
   embedder,
   clock,
   originModel,
 }: {
-  database: SqlDatabase;
+  unitOfWork: UnitOfWork;
+  auditLog: AuditLog;
+  graphRepository: GraphRepository;
+  sources: EdgeSourceCatalog;
+  entities: EntityRepository;
   embedder: Embedder;
   clock: Clock;
   originModel: string;
 }): EdgeWriter {
   return {
     write: async ({ sourceId, edges }) => {
-      const placement = await database.first<SourcePlacement>(edgeSourcePlacementStatement({ sourceId }));
+      const placement = await sources.placementOf({ sourceId });
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
       const at = new Date(clock.now()).toISOString();
       await edges.reduce(
-        (previous, edge) => previous.then(() => writeEdge({ database, embedder, edge, placement, sourceId, originModel, at })),
+        (previous, edge) =>
+          previous.then(() =>
+            writeEdge({ unitOfWork, auditLog, graphRepository, entities, embedder, edge, placement, sourceId, originModel, at }),
+          ),
         Promise.resolve(),
       );
     },

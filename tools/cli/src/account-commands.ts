@@ -1,5 +1,5 @@
 import type { Random } from '@akasha/core';
-import { NODE_FETCHER, NODE_RETRY_ADAPTERS, processEnvironment } from './node-adapters';
+import { nodeFetcher, nodeRetryAdapters, processEnvironment } from './node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
@@ -32,7 +32,7 @@ export function openProcessSession({ clock, random }: { clock: () => number; ran
     origin: originOfEnvironment({ environment: processEnvironment() }),
     keychain,
     lock: createProcessLock({ clock, random }),
-    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: NODE_FETCHER }),
+    fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     attempts: createProcessSessionLog({ clock }),
     clock,
   });
@@ -44,7 +44,7 @@ export function loginCommand({ argv, clock, random }: { argv: string[]; clock: (
     url,
     lock: createProcessLock({ clock, random }),
     keychain,
-    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: NODE_FETCHER }),
+    fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     openBrowser: openProcessBrowser,
     announce,
   });
@@ -69,7 +69,7 @@ export function setupCommand({ argv, clock, random }: { argv: string[]; clock: (
     keychain,
     lock: createProcessLock({ clock, random }),
     clock,
-    fetcher: providerFetcherOf({ ...NODE_RETRY_ADAPTERS, fetcher: NODE_FETCHER }),
+    fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     environment: processEnvironment(),
     isInteractive: process.stdin.isTTY,
     openBrowser: openProcessBrowser,

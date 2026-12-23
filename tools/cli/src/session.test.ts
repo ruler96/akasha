@@ -1,5 +1,5 @@
 import { systemClock, systemRandom } from '@akasha/core';
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeRetryAdapters } from './node-adapters';
 import {
   REQUEST_TIMEOUT_MILLISECONDS,
   TOKEN_REQUEST_TIMEOUT_MILLISECONDS,
@@ -303,7 +303,7 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain,
       fetcher: providerFetcherOf({
-        ...NODE_RETRY_ADAPTERS,
+        ...nodeRetryAdapters(),
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: false }),
         pause: NO_PAUSE,
       }),
@@ -322,7 +322,7 @@ describe('session attempts log and lost responses', () => {
       origin: ORIGIN,
       keychain: signedInKeychain(),
       fetcher: providerFetcherOf({
-        ...NODE_RETRY_ADAPTERS,
+        ...nodeRetryAdapters(),
         fetcher: timingOutOnce({ inner: server.fetcher, delivered: true }),
         pause: NO_PAUSE,
       }),

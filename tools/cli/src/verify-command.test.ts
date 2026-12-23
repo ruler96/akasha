@@ -1,4 +1,4 @@
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeRetryAdapters } from './node-adapters';
 import { MILLISECONDS_PER_SECOND, withRateLimitRetry } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
@@ -119,7 +119,7 @@ describe('runVerify', () => {
     const server = createFakeVerifyServer({ pages: [{ sources: 2, nextCursor: null }], rateLimitedCalls: 2 });
     const pauses: number[] = [];
     const fetcher = withRateLimitRetry({
-      ...NODE_RETRY_ADAPTERS,
+      ...nodeRetryAdapters(),
       fetcher: server.fetcher,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);

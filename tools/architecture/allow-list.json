@@ -98,37 +98,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/brain-routing.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "environment",
     "detail": "Cloudflare.Env",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/brain-store.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
     "area": "server",
     "adr": "0030"
   },
@@ -159,13 +131,6 @@
     "detail": "'now'",
     "area": "server",
     "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/harness-tools.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "server",
-    "adr": "0038"
   },
   {
     "file": "apps/server/src/invite-token.ts",
@@ -234,13 +199,6 @@
     "file": "apps/server/src/sha256-hex.ts",
     "rule": "forbidden-api",
     "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/time.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
     "area": "server",
     "adr": "0030"
   },
@@ -413,13 +371,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/client/src/retry-fetcher.ts",
-    "rule": "port-shadow",
-    "detail": "Pause",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
@@ -526,13 +477,6 @@
   },
   {
     "file": "libs/core/test/graph-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/import.test.ts",
     "rule": "import",
     "detail": "node:crypto",
     "area": "core",
@@ -714,20 +658,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/cli/src/watch-scan.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "cli",
-    "adr": "0038"
-  },
-  {
     "file": "tools/docs-check/src/constants.ts",
     "rule": "locale",
     "detail": "en-US",
@@ -795,20 +725,6 @@
     "rule": "forbidden-api",
     "detail": "process.env",
     "area": "recall-eval",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/metrics.ts",
-    "rule": "locale",
-    "detail": "localeCompare",
-    "area": "recall-eval",
-    "adr": "0038"
-  },
-  {
-    "file": "tools/recall-eval/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "tools",
     "adr": "0030"
   },
   {
