@@ -3,7 +3,8 @@ import {
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   injectionSignalOf,
-  isEligibleForEdges,
+  EdgeEligibility,
+  edgeEligibilityOf,
   JUDGED_CHUNK_KINDS,
   Sensitivity,
   isChunkKindIgnored,
@@ -67,13 +68,13 @@ export function confusionMatrixOf({ actual, predicted }: { actual: ChunkKind[]; 
 
 export function regexBaselineVerdictOf({ text }: { text: string }): RegexVerdict {
   const injectionFlag = injectionSignalOf({ text });
-  const eligible = isEligibleForEdges({
+  const eligibility = edgeEligibilityOf({
     text,
     sensitivity: LOWEST_SENSITIVITY,
     ceiling: HIGHEST_SENSITIVITY,
     injectionSuspected: injectionFlag,
   });
-  return { excluded: !eligible, injectionFlag };
+  return { excluded: eligibility !== EdgeEligibility.Eligible, injectionFlag };
 }
 
 export function baselineOutcomeOf({ excluded, actual }: { excluded: boolean; actual: ChunkKind }): BaselineOutcome {
