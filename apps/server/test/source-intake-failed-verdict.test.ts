@@ -41,7 +41,7 @@ describe('a failed verification leaves the source unverified on intake', () => {
           random: { uuid: () => SOURCE_ID, fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
           jevVerifier: verifierReturning({ verdict: FAILED_VERDICT }),
         });
-        const choice = await chooseBox({ context, slug: WORK_BOX });
+        const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         const created = await ingestSource({
           context,

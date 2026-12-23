@@ -17,15 +17,17 @@ export function openGateway({
   environment,
   sessionPath,
   fetcher,
+  clock,
 }: {
   environment: GatewayEnvironment;
   sessionPath: string | null;
   fetcher: Fetcher;
+  clock: () => number;
 }): Gateway {
   const origin = new URL(requiredVariable({ environment, variable: EnvironmentVariable.Url })).origin;
   const tokenSource =
     sessionPath === null
       ? staticTokenSource({ token: requiredVariable({ environment, variable: EnvironmentVariable.Token }) })
-      : fileTokenSource({ path: sessionPath, origin, fetcher });
+      : fileTokenSource({ path: sessionPath, origin, fetcher, clock });
   return createGateway({ origin, tokenSource, fetcher });
 }

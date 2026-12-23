@@ -22,7 +22,7 @@ let base: string;
 async function startProxy({ isCompact = false, token = 'stale' }: { isCompact?: boolean; token?: string }): Promise<void> {
   const fake = createFakeMcp({ sources: SOURCES, isCompact });
   const gateway = createGateway({ origin: FAKE_ORIGIN, tokenSource: staticTokenSource({ token }), fetcher: fake.fetcher });
-  server = createTraceProxy({ gateway, logPath });
+  server = createTraceProxy({ gateway, logPath, clock: Date.now });
   base = `http://127.0.0.1:${await listenOnLoopback({ server, port: 0 })}`;
 }
 
