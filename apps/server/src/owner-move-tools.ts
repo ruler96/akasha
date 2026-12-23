@@ -51,7 +51,24 @@ function isLoweringProtection({ from, to }: { from: BoxRecord; to: BoxRecord }):
   return isLeavingRestriction || isLowerSensitivity;
 }
 
-export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type OwnerMoveToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'database'
+  | 'intakeRepository'
+  | 'mediaJobRepository'
+  | 'mediaPreparationRepository'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'sourceMoveRepository'
+  | 'splitRepository'
+  | 'unitOfWork'
+  | 'verificationRepository'
+>;
+
+export function registerOwnerMoveTools({ server, context }: { server: ToolServer; context: OwnerMoveToolsContext }): void {
   const { database, scope, boxRepository } = context;
   const { role } = scope;
 

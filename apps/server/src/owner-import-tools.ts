@@ -66,7 +66,29 @@ function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type OwnerImportToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'importRepository'
+  | 'intakeRepository'
+  | 'jevLanguage'
+  | 'jevVerifier'
+  | 'mediaJobRepository'
+  | 'random'
+  | 'scheduleMediaExtraction'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'unitOfWork'
+  | 'verificationRepository'
+>;
+
+export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: OwnerImportToolsContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {

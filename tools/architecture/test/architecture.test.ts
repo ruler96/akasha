@@ -23,6 +23,7 @@ import {
   portShadowViolationsOf,
   processorImportViolationsOf,
   localeViolationsOf,
+  userTextViolationsOf,
   noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
@@ -149,6 +150,7 @@ describe('forbidden API rule', () => {
   });
 
   it.each([
+    'tools/cli/src/move-command.ts',
     'tools/cli/src/planted.ts',
     'tools/docs-check/src/planted.ts',
     'apps/media-container/src/planted.ts',
@@ -502,7 +504,7 @@ describe('processor import rule', () => {
 
   it('flags an adapter imported from anything but a composition root', () => {
     const text = "import { estimateVerifyUsd } from './import-cost-adapter';";
-    expect(processorImportViolationsOf({ file: 'tools/cli/src/planted.ts', text }).length).toBe(1);
+    expect(processorImportViolationsOf({ file: 'tools/cli/src/move-command.ts', text }).length).toBe(1);
     expect(processorImportViolationsOf({ file: 'tools/cli/src/main.ts', text })).toEqual([]);
   });
 
@@ -618,6 +620,44 @@ describe('locale literals and calls', () => {
 
   it('ignores the test files', () => {
     expect(localeViolationsOf({ file: 'apps/server/test/planted.test.ts', text: "const zone = 'UTC';" })).toEqual([]);
+  });
+});
+
+describe('user-facing report text in the command line', () => {
+  it('flags a letter-bearing literal inside a report line function', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: "function moveReportLines() { return ['queued jobs']; }" }),
+    ).toEqual([{ file: 'tools/cli/src/move-command.ts', rule: 'user-text', detail: 'queued jobs' }]);
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'function importLineOf() { return `${n} items`; }' }).length,
+    ).toBe(1);
+  });
+
+  it('allows catalogue lookups, separators and punctuation inside a report line function', () => {
+    expect(
+      userTextViolationsOf({
+        file: 'tools/cli/src/move-command.ts',
+        text: 'function moveReportLines() { return [outputTemplateOf({ key }).text]; }',
+      }),
+    ).toEqual([]);
+    expect(
+      userTextViolationsOf({
+        file: 'tools/cli/src/move-command.ts',
+        text: "function moveReportLines() { return [a.join(', '), `${x}: ${y}`]; }",
+      }),
+    ).toEqual([]);
+  });
+
+  it('ignores literals outside report line functions, other packages and test files', () => {
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/move-command.ts', text: "function usage() { return 'usage: akasha whoami'; }" }),
+    ).toEqual([]);
+    expect(
+      userTextViolationsOf({ file: 'apps/server/src/planted.ts', text: "function moveReportLines() { return ['queued jobs']; }" }),
+    ).toEqual([]);
+    expect(
+      userTextViolationsOf({ file: 'tools/cli/src/move-command.test.ts', text: "function moveReportLines() { return ['queued jobs']; }" }),
+    ).toEqual([]);
   });
 });
 
@@ -817,7 +857,7 @@ describe('cast, fallback and patch rules', () => {
 
   it('allows a single cast, and a double cast in tools and tests', () => {
     expect(castViolationsOf({ file: 'apps/server/src/planted.ts', text: 'const body = payload as Body;' })).toEqual([]);
-    expect(castViolationsOf({ file: 'tools/cli/src/planted.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
+    expect(castViolationsOf({ file: 'tools/cli/src/move-command.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
     expect(castViolationsOf({ file: 'apps/server/src/planted.test.ts', text: 'const body = payload as unknown as Body;' })).toEqual([]);
   });
 

@@ -3,7 +3,7 @@ import { systemRandom } from './random-adapter';
 import { runCommand } from '@akasha/media-preparer';
 import { estimateVerifyUsd } from './import-cost-adapter';
 import { startCallbackServer } from './callback-server';
-import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
+import { loginCommand, logoutCommand, openProcessSession, processUserLocale, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { pauseFor, processEnvironment, repeatEvery } from './node-adapters';
 import { runWithProgress } from './progress';
@@ -20,6 +20,8 @@ import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { runVerify, parseVerifyCommandLine, verifyReportLines } from './verify-command';
 import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import { dryRunPrefixOf, writeReportOf } from './report-output';
 
 const clock = systemClock.now;
 const random = systemRandom();
@@ -41,14 +43,26 @@ function announceVersion(): void {
   process.stdout.write(`${packageDescriptor.version}\n`);
 }
 
-function restoreReportLines({ report }: { report: RestoreReport }): string[] {
-  const prefix = report.dryRun ? 'Dry run: ' : '';
+function restoreReportLines({ report, locale }: { report: RestoreReport; locale: string }): string[] {
+  const prefix = dryRunPrefixOf({ dryRun: report.dryRun, locale });
   return [
-    `${prefix}${report.records} records, ${report.batches} batches, ${report.alreadyDone} already done, ${report.mediaToUpload} media files to upload`,
+    outputTemplateOf({
+      key: OutputTextKey.RestoreSummary,
+      locale,
+      values: {
+        prefix,
+        records: report.records,
+        batches: report.batches,
+        alreadyDone: report.alreadyDone,
+        mediaToUpload: report.mediaToUpload,
+      },
+    }).text,
     ...(report.mediaMissing === 0
       ? []
-      : [`${report.mediaMissing} media files are not in the export; the records point to them but the files stay missing`]),
-    ...(report.dryRun ? [] : [`restored ${report.restored} records`]),
+      : [outputTemplateOf({ key: OutputTextKey.RestoreMediaMissing, locale, values: { mediaMissing: report.mediaMissing } }).text]),
+    ...(report.dryRun
+      ? []
+      : [outputTemplateOf({ key: OutputTextKey.RestoreRestored, locale, values: { restored: report.restored } }).text]),
   ];
 }
 
@@ -73,7 +87,8 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
       });
     },
   });
-  process.stdout.write(`${restoreReportLines({ report: finished }).join('\n')}\n`);
+  const { locale } = await processUserLocale({ clock, random, environment, keychain });
+  writeReportOf({ lines: restoreReportLines({ report: finished, locale }), locale });
 }
 
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -85,7 +100,17 @@ async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
     run: async (progress) =>
       runExport({ ...(await openProcessSession({ clock, random, environment, keychain })), ...exportArguments, progress }),
   });
-  process.stdout.write(`Exported ${manifest.files.length} files to ${exportArguments.directory}\n`);
+  const { locale } = await processUserLocale({ clock, random, environment, keychain });
+  writeReportOf({
+    lines: [
+      outputTemplateOf({
+        key: OutputTextKey.ExportDone,
+        locale,
+        values: { files: manifest.files.length, directory: exportArguments.directory },
+      }).text,
+    ],
+    locale,
+  });
 }
 
 async function importCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -119,7 +144,8 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
           });
     },
   });
-  process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
+  const { locale } = await processUserLocale({ clock, random, environment, keychain });
+  writeReportOf({ lines: importReportLines({ report, locale }), locale });
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
@@ -132,7 +158,8 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
       run: async (progress) =>
         runExtractionRetryFailed({ ...(await openProcessSession({ clock, random, environment, keychain })), progress }),
     });
-    process.stdout.write(`${extractionRetryLines({ retried }).join('\n')}\n`);
+    const { locale } = await processUserLocale({ clock, random, environment, keychain });
+    writeReportOf({ lines: extractionRetryLines({ retried, locale }), locale });
     return;
   }
   const report = await runWithProgress({
@@ -141,7 +168,8 @@ async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
     label: Command.Extraction,
     run: async (progress) => runExtractionStatus({ ...(await openProcessSession({ clock, random, environment, keychain })), progress }),
   });
-  process.stdout.write(`${extractionReportLines({ report }).join('\n')}\n`);
+  const { locale } = await processUserLocale({ clock, random, environment, keychain });
+  writeReportOf({ lines: extractionReportLines({ report, locale }), locale });
 }
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -160,7 +188,8 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
         pause: pauseFor,
       }),
   });
-  process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
+  const { locale } = await processUserLocale({ clock, random, environment, keychain });
+  writeReportOf({ lines: verifyReportLines({ report, dryRun, locale }), locale });
 }
 
 async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
@@ -172,7 +201,8 @@ async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
     run: async (progress) =>
       runMove({ ...(await openProcessSession({ clock, random, environment, keychain })), toBox, sourceIds, externalReferences, progress }),
   });
-  process.stdout.write(`${moveReportLines({ report }).join('\n')}\n`);
+  const { locale } = await processUserLocale({ clock, random, environment, keychain });
+  writeReportOf({ lines: moveReportLines({ report, locale }), locale });
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
