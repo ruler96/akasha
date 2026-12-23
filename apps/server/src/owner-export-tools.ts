@@ -29,7 +29,14 @@ export function registerOwnerExportTools({ server, context }: { server: ToolServ
         limit,
         byteBudget: EXPORT_PAGE_BYTE_BUDGET,
       });
-      await recordRead({ context, tool: Tool.ExportRecords, count: page.records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ExportRecords,
+        count: page.records.length,
+      });
       return resultWithSource({ tool: Tool.ExportRecords, content: page });
     },
   );

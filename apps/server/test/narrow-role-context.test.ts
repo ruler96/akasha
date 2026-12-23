@@ -20,7 +20,7 @@ describe('helpers take only the fields they read', () => {
   it('finds a visible box from a context that holds only the box repository and the scope', async () => {
     const boxRepository = { visibleBoxBySlug: async () => BOX } as unknown as BoxRepository;
     const context = { boxRepository, scope: { role: AgentRole.Mentor, allowedBoxes: null } };
-    expect(await findVisibleBox({ context, slug: BOX.slug })).toEqual(BOX);
+    expect(await findVisibleBox({ boxRepository: context.boxRepository, scope: context.scope, slug: BOX.slug })).toEqual(BOX);
   });
 
   it('records a read from a context that holds only the audit log, scope, client and clock', async () => {
@@ -31,7 +31,14 @@ describe('helpers take only the fields they read', () => {
       clientId: 'client-one',
       clock: { now: () => FIXED_NOW_MILLISECONDS },
     };
-    await recordRead({ context, tool: Tool.Search, count: 2 });
+    await recordRead({
+      auditLog: context.auditLog,
+      scope: context.scope,
+      clientId: context.clientId,
+      clock: context.clock,
+      tool: Tool.Search,
+      count: 2,
+    });
     expect(statements).toHaveLength(1);
     expect(JSON.stringify(statements[0])).toContain(new Date(FIXED_NOW_MILLISECONDS).toISOString());
   });

@@ -1,8 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS, SearchKind, TITLE_INDEX_SCHEMA_SQL } from '../src';
-import { CAREER_BOX } from './box-fixture';
-import { sourceStatements } from './graph-fixture';
+import { SCHEMA_MIGRATIONS, SearchKind, TITLE_INDEX_SCHEMA_SQL } from '@akasha/core';
+import { CAREER_BOX } from '../../core/test/box-fixture';
+import { sourceStatements } from '../../core/test/graph-fixture';
 
 type Row = Record<string, unknown>;
 
