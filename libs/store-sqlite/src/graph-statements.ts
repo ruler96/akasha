@@ -347,9 +347,23 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM facts_unified WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM commitments_unified WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM evidence_unified WHERE source_id = ?', params: [sourceId] },
+    {
+      sql: `UPDATE OR IGNORE entity_names
+        SET name = (SELECT alias.alias FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1),
+          normalized_name = (SELECT alias.normalized_alias FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1),
+          origin_source_id = (SELECT alias.origin_source_id FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ? ORDER BY alias.id LIMIT 1)
+        WHERE entity_names.origin_source_id = ?
+          AND ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
+          AND EXISTS (SELECT 1 FROM entity_aliases_unified alias WHERE alias.entity_id = entity_names.entity_id AND alias.box_id = entity_names.box_id AND alias.origin_source_id <> ?)`,
+      params: [sourceId, sourceId, sourceId, sourceId, sourceId],
+    },
     { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
     {
-      sql: `DELETE FROM entity_names WHERE NOT ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      sql: `DELETE FROM entity_names WHERE entity_names.origin_source_id = ? AND NOT ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      params: [sourceId],
+    },
+    {
+      sql: 'DELETE FROM entity_aliases_unified WHERE entity_id NOT IN (SELECT entity_id FROM entity_names)',
       params: [],
     },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
@@ -499,11 +513,14 @@ export function createEntityStatements({
   aliasMatches: EntityAliasMatch[];
 }): SqlStatement[] {
   const normalizedName = normalizeText({ text: request.name });
-  const person: SqlStatement = { sql: 'INSERT INTO entities_unified (created_at) VALUES (?)', params: [at] };
+  const person: SqlStatement = {
+    sql: 'INSERT INTO entities_unified (created_at) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM entity_names WHERE normalized_name = ? AND box_id = ?)',
+    params: [at, normalizedName, boxId],
+  };
   const name: SqlStatement = {
     sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
-      VALUES (last_insert_rowid(), ?, ?, ?, ?, ?, ?, ?, ?)`,
-    params: [request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId],
+      VALUES (COALESCE((SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ? ORDER BY entity_id LIMIT 1), last_insert_rowid()), ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [normalizedName, boxId, request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({
     sql: `INSERT OR IGNORE INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id)

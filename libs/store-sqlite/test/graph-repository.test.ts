@@ -72,7 +72,10 @@ describe('sqlGraphRepository', () => {
       source: WORK_SOURCE,
       status: FactStatus.Proposed,
     });
-    const factRow = await database.first<{ id: number }>({ sql: 'SELECT id FROM facts WHERE subject_entity_id = ?', params: [entityId] });
+    const factRow = await database.first<{ id: number }>({
+      sql: 'SELECT id FROM facts_unified WHERE subject_entity_id = ?',
+      params: [entityId],
+    });
     if (factRow === null) throw new Error('Fact not seeded');
     const factId = factRow.id;
 
@@ -83,7 +86,7 @@ describe('sqlGraphRepository', () => {
       ],
     });
 
-    expect(await database.first({ sql: 'SELECT status FROM facts WHERE id = ?', params: [factId] })).toEqual({
+    expect(await database.first({ sql: 'SELECT status FROM facts_unified WHERE id = ?', params: [factId] })).toEqual({
       status: FactStatus.Accepted,
     });
     expect(await auditCount({ database, target: String(factId) })).toBe(1);
@@ -128,11 +131,13 @@ describe('sqlGraphRepository', () => {
     });
     expect(
       await database.first({
-        sql: 'SELECT COUNT(*) AS total FROM facts WHERE subject_entity_id = ? AND status = ?',
+        sql: 'SELECT COUNT(*) AS total FROM facts_unified WHERE subject_entity_id = ? AND status = ?',
         params: [fromEntityId, FactStatus.Proposed],
       }),
     ).toEqual({ total: 1 });
-    expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE from_entity_id = ?', params: [fromEntityId] })).toEqual({
+    expect(
+      await database.first({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ?', params: [fromEntityId] }),
+    ).toEqual({
       total: 1,
     });
   });
@@ -171,11 +176,13 @@ describe('sqlGraphRepository', () => {
 
     expect(
       await database.first({
-        sql: 'SELECT COUNT(*) AS total FROM facts WHERE subject_entity_id = ? AND status = ?',
+        sql: 'SELECT COUNT(*) AS total FROM facts_unified WHERE subject_entity_id = ? AND status = ?',
         params: [fromEntityId, FactStatus.Proposed],
       }),
     ).toEqual({ total: 1 });
-    expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE from_entity_id = ?', params: [fromEntityId] })).toEqual({
+    expect(
+      await database.first({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ?', params: [fromEntityId] }),
+    ).toEqual({
       total: 1,
     });
   });
@@ -208,13 +215,13 @@ describe('sqlGraphRepository', () => {
 
     expect(
       await database.first({
-        sql: 'SELECT COUNT(*) AS total FROM evidence WHERE source_id = ? AND kind = ? AND quote = ?',
+        sql: 'SELECT COUNT(*) AS total FROM evidence_unified WHERE source_id = ? AND kind = ? AND quote = ?',
         params: [WORK_SOURCE.id, EvidenceKind.Date, 'entrega'],
       }),
     ).toEqual({ total: 1 });
     expect(
       await database.first({
-        sql: 'SELECT description, status FROM commitments WHERE source_id = ?',
+        sql: 'SELECT description, status FROM commitments_unified WHERE source_id = ?',
         params: [WORK_SOURCE.id],
       }),
     ).toEqual({ description: 'enviar relatório', status: CommitmentStatus.Open });

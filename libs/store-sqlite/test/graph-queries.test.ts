@@ -76,7 +76,7 @@ beforeEach(async () => {
     source: LEGAL_SOURCE,
   });
   await seedFact({ database, entityId: henriqueId, predicate: 'dose', object: '10 mg', validFrom: '2026-02-03', source: HEALTH_SOURCE });
-  await database.run({ sql: "UPDATE facts SET valid_to = '2026-05-12' WHERE object_text = '10 mg'", params: [] });
+  await database.run({ sql: "UPDATE facts_unified SET valid_to = '2026-05-12' WHERE object_text = '10 mg'", params: [] });
   await seedFact({ database, entityId: henriqueId, predicate: 'dose', object: '15 mg', validFrom: '2026-05-12', source: HEALTH_SOURCE });
   await seedFact({
     database,
@@ -112,7 +112,7 @@ describe('facts over time', () => {
   });
 
   it('role timeline hides rejected facts and facts outside the scope', async () => {
-    await database.run({ sql: "UPDATE facts SET status = 'rejected' WHERE object_text = '20 mg'", params: [] });
+    await database.run({ sql: "UPDATE facts_unified SET status = 'rejected' WHERE object_text = '20 mg'", params: [] });
     const asMentor = await database.all<Row>(
       roleTimelineStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), entityId: henriqueId, limit: LIMIT }),
     );
@@ -229,11 +229,11 @@ describe('entities, evidence and sources', () => {
 
   it('finds mentions and dates of evidence', async () => {
     await database.run({
-      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'mention', 'Rafael', 0, 6, ?, NULL, 'work', 'personal', ?)",
+      sql: "INSERT INTO evidence_unified (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'mention', 'Rafael', 0, 6, ?, NULL, 'work', 'personal', ?)",
       params: [WORK_SOURCE.id, rafaelId, boxIdOf({ source: WORK_SOURCE })],
     });
     await database.run({
-      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'date', 'Saturday', NULL, NULL, NULL, '2026-12-19', 'work', 'personal', ?)",
+      sql: "INSERT INTO evidence_unified (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'date', 'Saturday', NULL, NULL, NULL, '2026-12-19', 'work', 'personal', ?)",
       params: [WORK_SOURCE.id, boxIdOf({ source: WORK_SOURCE })],
     });
     expect(await database.all(mentionsStatement({ entityId: rafaelId, limit: LIMIT }))).toEqual([
@@ -307,7 +307,7 @@ describe('paths', () => {
         boxId: boxIdOf({ source: WORK_SOURCE }),
       }),
     ]);
-    await database.run({ sql: "UPDATE edges SET status = 'accepted'", params: [] });
+    await database.run({ sql: "UPDATE edges_unified SET status = 'accepted'", params: [] });
   }
 
   beforeEach(async () => {
@@ -343,9 +343,9 @@ describe('paths', () => {
   });
 
   it('ignores proposed and ended edges', async () => {
-    await database.run({ sql: "UPDATE edges SET status = 'proposed' WHERE to_entity_id = ?", params: [brunoId] });
+    await database.run({ sql: "UPDATE edges_unified SET status = 'proposed' WHERE to_entity_id = ?", params: [brunoId] });
     expect(await walk({ entityId: rafaelId, depth: 3 })).toMatchObject([{ entityId: anaId }]);
-    await database.run({ sql: "UPDATE edges SET valid_to = '2026-06-01' WHERE from_entity_id = ?", params: [rafaelId] });
+    await database.run({ sql: "UPDATE edges_unified SET valid_to = '2026-06-01' WHERE from_entity_id = ?", params: [rafaelId] });
     expect(await walk({ entityId: rafaelId, depth: 3 })).toEqual([]);
   });
 

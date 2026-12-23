@@ -148,7 +148,7 @@ export async function seedCommitment({
   source: SeedSource;
 }): Promise<void> {
   await database.run({
-    sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+    sql: 'INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
     params: [ownerId, description, dueDate, CommitmentStatus.Open, source.id, source.domain, source.sensitivity, boxIdOf({ source })],
   });
 }

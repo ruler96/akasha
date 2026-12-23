@@ -42,6 +42,13 @@ import {
 } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
+const SIBLING_SOURCE = {
+  id: 'source-work-sibling',
+  text: 'Rafael reviews the Acme roadmap.',
+  domain: Domain.Work,
+  sensitivity: Sensitivity.Personal,
+};
+
 type Row = Record<string, unknown>;
 
 let database: NodeSqliteDatabase;
@@ -94,7 +101,7 @@ describe('intakeStatements', () => {
       divergences: '["domain_mismatch"]',
       sensitivity: 'intimate',
     });
-    expect(await count({ table: 'evidence', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
+    expect(await count({ table: 'evidence_unified', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
     expect(await count({ table: 'search_index', where: "source_id = 'source-new' AND kind = 'excerpt'" })).toBe(2);
     expect(
       await database.all({ sql: "SELECT text, reference FROM search_index WHERE source_id = 'source-new' AND kind = 'title'", params: [] }),
@@ -116,7 +123,7 @@ describe('entities', () => {
   it('creates a person with the name and aliases normalized, once per scope, and reuses it when created again', async () => {
     const id = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     const aliases = await database.all<Row>({
-      sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE entity_id = ? ORDER BY alias',
+      sql: 'SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE entity_id = ? ORDER BY alias',
       params: [id],
     });
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
@@ -131,24 +138,24 @@ describe('entities', () => {
         aliasMatches: [],
       }),
     );
-    expect(await count({ table: 'entities', where: "canonical_name = 'Maria Souza'" })).toBe(1);
-    expect(await count({ table: 'entity_aliases', where: `entity_id = ${id}` })).toBe(3);
+    expect(await count({ table: 'entity_names', where: "name = 'Maria Souza'" })).toBe(1);
+    expect(await count({ table: 'entity_aliases_unified', where: `entity_id = ${id}` })).toBe(3);
   });
 
   it('creates the same name in two scopes as two entities', async () => {
     await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: HEALTH_SOURCE });
-    expect(await count({ table: 'entities', where: "canonical_name = 'Maria Souza'" })).toBe(2);
+    expect(await count({ table: 'entity_names', where: "name = 'Maria Souza'" })).toBe(2);
   });
 });
 
 describe('entities created inside the intake transaction', () => {
   it('records the originating source on the entity and on every alias', async () => {
     await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
-    expect(await database.all({ sql: 'SELECT origin_source_id AS origin FROM entities', params: [] })).toEqual([
+    expect(await database.all({ sql: 'SELECT origin_source_id AS origin FROM entity_names', params: [] })).toEqual([
       { origin: WORK_SOURCE.id },
     ]);
-    expect(await database.all({ sql: 'SELECT DISTINCT origin_source_id AS origin FROM entity_aliases', params: [] })).toEqual([
+    expect(await database.all({ sql: 'SELECT DISTINCT origin_source_id AS origin FROM entity_aliases_unified', params: [] })).toEqual([
       { origin: WORK_SOURCE.id },
     ]);
   });
@@ -185,8 +192,10 @@ describe('entities created inside the intake transaction', () => {
         boxId,
       }),
     ]);
-    expect(await database.first({ sql: 'SELECT subject_entity_id AS entityId FROM facts', params: [] })).toEqual({ entityId: 1 });
-    expect(await database.first({ sql: 'SELECT owner_entity_id AS entityId FROM commitments', params: [] })).toEqual({ entityId: 1 });
+    expect(await database.first({ sql: 'SELECT subject_entity_id AS entityId FROM facts_unified', params: [] })).toEqual({ entityId: 1 });
+    expect(await database.first({ sql: 'SELECT owner_entity_id AS entityId FROM commitments_unified', params: [] })).toEqual({
+      entityId: 1,
+    });
   });
 
   it('rolls the entity back when a statement after it fails', async () => {
@@ -212,7 +221,7 @@ describe('entities created inside the intake transaction', () => {
       }),
     ]);
     await expect(failing).rejects.toThrow();
-    expect(await count({ table: 'entities' })).toBe(0);
+    expect(await count({ table: 'entities_unified' })).toBe(0);
   });
 });
 
@@ -231,7 +240,10 @@ describe('facts', () => {
       }),
     );
     expect(
-      await database.first({ sql: "SELECT status, origin_model AS model, confidence FROM facts WHERE predicate = 'lives_in'", params: [] }),
+      await database.first({
+        sql: "SELECT status, origin_model AS model, confidence FROM facts_unified WHERE predicate = 'lives_in'",
+        params: [],
+      }),
     ).toEqual({ status: 'proposed', model: 'claude-app', confidence: 0.9 });
     expect(await database.first({ sql: "SELECT text FROM search_index WHERE kind = 'fact'", params: [] })).toEqual({
       text: 'Rafael Lima lives in Campinas',
@@ -255,7 +267,7 @@ describe('facts', () => {
   it('corrects a fact by closing the old one and linking the new one', async () => {
     const entityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
     await seedFact({ database, entityId, predicate: 'owner_of', object: 'Acme', validFrom: '2025-01-01', source: WORK_SOURCE });
-    const old = await database.first<{ id: number }>({ sql: 'SELECT id FROM facts', params: [] });
+    const old = await database.first<{ id: number }>({ sql: 'SELECT id FROM facts_unified', params: [] });
     await database.transaction(
       correctFactStatements({
         oldFactId: (old as { id: number }).id,
@@ -273,7 +285,7 @@ describe('facts', () => {
       }),
     );
     const rows = await database.all<Row>({
-      sql: 'SELECT object_text AS object, valid_to AS validTo, superseded_by AS supersededBy FROM facts ORDER BY id',
+      sql: 'SELECT object_text AS object, valid_to AS validTo, superseded_by AS supersededBy FROM facts_unified ORDER BY id',
       params: [],
     });
     expect(rows[0]).toMatchObject({ object: 'Acme', validTo: '2026-03-01' });
@@ -293,7 +305,7 @@ describe('facts', () => {
       status: FactStatus.Proposed,
     });
     await database.run(reviewFactStatement({ factId: 1, status: FactStatus.Rejected }));
-    expect(await count({ table: 'facts', where: "status = 'rejected'" })).toBe(1);
+    expect(await count({ table: 'facts_unified', where: "status = 'rejected'" })).toBe(1);
   });
 });
 
@@ -319,10 +331,10 @@ describe('informed dates and commitments', () => {
         boxId: boxIdOf({ source: WORK_SOURCE }),
       }),
     );
-    expect(await database.first({ sql: "SELECT iso_date AS isoDate FROM evidence WHERE kind = 'date'", params: [] })).toEqual({
+    expect(await database.first({ sql: "SELECT iso_date AS isoDate FROM evidence_unified WHERE kind = 'date'", params: [] })).toEqual({
       isoDate: '2026-12-19',
     });
-    expect(await database.first({ sql: 'SELECT status, due_date AS dueDate FROM commitments', params: [] })).toEqual({
+    expect(await database.first({ sql: 'SELECT status, due_date AS dueDate FROM commitments_unified', params: [] })).toEqual({
       status: 'open',
       dueDate: '2026-12-19',
     });
@@ -342,9 +354,9 @@ describe('queue and forgetting', () => {
     await seedCommitment({ database, ownerId: entityId, description: 'Send the proposal', dueDate: '2025-02-01', source: WORK_SOURCE });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await count({ table: 'sources', where: `id = '${WORK_SOURCE.id}'` })).toBe(0);
-    expect(await count({ table: 'facts' })).toBe(0);
-    expect(await count({ table: 'commitments', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
-    expect(await count({ table: 'evidence', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
+    expect(await count({ table: 'facts_unified' })).toBe(0);
+    expect(await count({ table: 'commitments_unified', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
+    expect(await count({ table: 'evidence_unified', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'search_index', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'enrichment_queue', where: `source_id = '${WORK_SOURCE.id}'` })).toBe(0);
     expect(await count({ table: 'sources', where: `id = '${HEALTH_SOURCE.id}'` })).toBe(1);
@@ -355,31 +367,31 @@ describe('erasure of entities', () => {
   it('forgetting a source deletes the aliases and entities that only it originated and nothing references', async () => {
     await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
-    expect(await count({ table: 'entities' })).toBe(0);
-    expect(await count({ table: 'entity_aliases' })).toBe(0);
+    expect(await count({ table: 'entities_unified' })).toBe(0);
+    expect(await count({ table: 'entity_aliases_unified' })).toBe(0);
   });
 
   async function seedReferencedEntity(): Promise<number> {
-    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    await seedSources({ database, sources: [SIBLING_SOURCE] });
     const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
-    await seedFact({ database, entityId, predicate: 'sees', object: 'Dr. Henrique', validFrom: '2026-01-01', source: HEALTH_SOURCE });
+    await seedFact({ database, entityId, predicate: 'sees', object: 'Dr. Henrique', validFrom: '2026-01-01', source: SIBLING_SOURCE });
     return entityId;
   }
 
   async function seedAliasOfOtherSource({ entityId, alias }: { entityId: number; alias: string }): Promise<void> {
     await database.run({
-      sql: "INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?, ?)",
-      params: [alias.toLowerCase(), alias, entityId, boxIdOf({ source: HEALTH_SOURCE }), HEALTH_SOURCE.id],
+      sql: "INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, 'work', 'personal', ?, ?)",
+      params: [alias.toLowerCase(), alias, entityId, boxIdOf({ source: SIBLING_SOURCE }), SIBLING_SOURCE.id],
     });
   }
 
   it('keeps an entity another source still references but erases the aliases of the forgotten source', async () => {
     await seedReferencedEntity();
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
-    expect(await count({ table: 'entities' })).toBe(1);
-    expect(await count({ table: 'entity_aliases' })).toBe(0);
-    await database.transaction(forgetSourceStatements({ sourceId: HEALTH_SOURCE.id }));
-    expect(await count({ table: 'entities' })).toBe(0);
+    expect(await count({ table: 'entities_unified' })).toBe(1);
+    expect(await count({ table: 'entity_aliases_unified' })).toBe(0);
+    await database.transaction(forgetSourceStatements({ sourceId: SIBLING_SOURCE.id }));
+    expect(await count({ table: 'entities_unified' })).toBe(0);
   });
 
   it('renames a still referenced entity to the oldest alias another source gave it', async () => {
@@ -387,29 +399,29 @@ describe('erasure of entities', () => {
     await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
     await seedAliasOfOtherSource({ entityId, alias: 'Mari Gama' });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
-    expect(await database.all({ sql: 'SELECT canonical_name AS name FROM entities', params: [] })).toEqual([{ name: 'Mari Beta' }]);
+    expect(await database.all({ sql: 'SELECT name FROM entity_names', params: [] })).toEqual([{ name: 'Mari Beta' }]);
   });
 
   it('keeps the canonical name when no alias of another source survives', async () => {
     await seedReferencedEntity();
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
-    expect(await database.all({ sql: 'SELECT canonical_name AS name FROM entities', params: [] })).toEqual([{ name: 'Maria Souza' }]);
+    expect(await database.all({ sql: 'SELECT name FROM entity_names', params: [] })).toEqual([{ name: 'Maria Souza' }]);
   });
 
   it('deletes an unreferenced entity together with the aliases other sources gave it', async () => {
-    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    await seedSources({ database, sources: [SIBLING_SOURCE] });
     const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
-    expect(await count({ table: 'entities' })).toBe(0);
-    expect(await count({ table: 'entity_aliases' })).toBe(0);
+    expect(await count({ table: 'entities_unified' })).toBe(0);
+    expect(await count({ table: 'entity_aliases_unified' })).toBe(0);
   });
 
   it('keeps an entity another source originated', async () => {
-    await seedSources({ database, sources: [HEALTH_SOURCE] });
-    await seedEntity({ database, name: 'Maria Souza', aliases: [], source: HEALTH_SOURCE });
+    await seedSources({ database, sources: [SIBLING_SOURCE] });
+    await seedEntity({ database, name: 'Maria Souza', aliases: [], source: SIBLING_SOURCE });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
-    expect(await count({ table: 'entities' })).toBe(1);
+    expect(await count({ table: 'entities_unified' })).toBe(1);
   });
 });
 
@@ -428,7 +440,7 @@ describe('merging entities', () => {
     });
     await seedCommitment({ database, ownerId: fromEntityId, description: 'Call', dueDate: '2026-12-20', source: WORK_SOURCE });
     await database.run({
-      sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'mention', 'Mari', 0, 4, ?, NULL, 'work', 'personal', ?)",
+      sql: "INSERT INTO evidence_unified (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'mention', 'Mari', 0, 4, ?, NULL, 'work', 'personal', ?)",
       params: [WORK_SOURCE.id, fromEntityId, boxIdOf({ source: WORK_SOURCE })],
     });
     const edge = ({ from, to }: { from: number; to: number }) =>
@@ -455,18 +467,18 @@ describe('merging entities', () => {
       edge({ from: fromEntityId, to: intoEntityId }),
     ]);
     await database.transaction(mergeEntitiesStatements({ fromEntityId, intoEntityId }));
-    expect(await count({ table: 'entities', where: `id = ${fromEntityId}` })).toBe(0);
-    expect(await count({ table: 'entity_aliases', where: `entity_id = ${fromEntityId}` })).toBe(0);
+    expect(await count({ table: 'entities_unified', where: `id = ${fromEntityId}` })).toBe(0);
+    expect(await count({ table: 'entity_aliases_unified', where: `entity_id = ${fromEntityId}` })).toBe(0);
     expect(
       await database.all({
-        sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE entity_id = ? ORDER BY alias',
+        sql: 'SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE entity_id = ? ORDER BY alias',
         params: [intoEntityId],
       }),
     ).toEqual([{ alias: 'mari' }, { alias: 'maria' }, { alias: 'maria souza' }]);
-    expect(await count({ table: 'facts', where: `subject_entity_id = ${intoEntityId}` })).toBe(1);
-    expect(await count({ table: 'commitments', where: `owner_entity_id = ${intoEntityId}` })).toBe(1);
-    expect(await count({ table: 'evidence', where: `entity_id = ${intoEntityId}` })).toBe(1);
-    expect(await database.all({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges', params: [] })).toEqual([
+    expect(await count({ table: 'facts_unified', where: `subject_entity_id = ${intoEntityId}` })).toBe(1);
+    expect(await count({ table: 'commitments_unified', where: `owner_entity_id = ${intoEntityId}` })).toBe(1);
+    expect(await count({ table: 'evidence_unified', where: `entity_id = ${intoEntityId}` })).toBe(1);
+    expect(await database.all({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges_unified', params: [] })).toEqual([
       { fromId: intoEntityId, toId: otherId },
     ]);
   });

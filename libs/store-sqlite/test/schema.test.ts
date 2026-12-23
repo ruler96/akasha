@@ -41,7 +41,7 @@ describe('graph schema', () => {
 
   it('applies both schemas to an empty database', async () => {
     const database = new NodeSqliteDatabase();
-    expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM facts', params: [] })).toEqual({ total: 0 });
+    expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM facts_unified', params: [] })).toEqual({ total: 0 });
     expect(await database.first({ sql: 'SELECT COUNT(*) AS total FROM enrichment_queue', params: [] })).toEqual({ total: 0 });
   });
 });

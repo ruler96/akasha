@@ -158,7 +158,9 @@ describe('forgetting a source that was judged and extracted', () => {
       await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_chunk_judgments WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
     ).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(
+      0,
+    );
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
   });
 
@@ -170,7 +172,7 @@ describe('forgetting a source that was judged and extracted', () => {
 
     await forget({ sourceId: FORGOTTEN_SOURCE_ID });
 
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
   });
@@ -181,7 +183,7 @@ describe('forgetting a source that was judged and extracted', () => {
 
     await forget({ sourceId: FORGOTTEN_SOURCE_ID });
 
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges', params: [] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified', params: [] })).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] })).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
   });
@@ -194,7 +196,7 @@ describe('other paths that delete edges with origins', () => {
 
     await database.transaction(mergeEntitiesStatements({ fromEntityId: ana, intoEntityId: bruno }));
 
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE from_entity_id = ?', params: [ana] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ?', params: [ana] })).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] })).toBe(0);
   });
 });
@@ -258,8 +260,10 @@ describe('moving a source out of its box', () => {
       audits: [],
     });
 
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(
+      0,
+    );
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] })).toBe(0);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
   });
 });

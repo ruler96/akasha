@@ -93,7 +93,7 @@ beforeEach(async () => {
     },
   ]);
   await database.run({
-    sql: 'INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
+    sql: 'INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, evidence_id, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)',
     params: [
       marta,
       'Send the roadmap',
@@ -222,7 +222,7 @@ describe('export pages', () => {
   it('keep going from a cursor after a record was forgotten in between', async () => {
     const whole = (await pageOf({ cursor: null, limit: WHOLE_EXPORT })).records;
     const first = await pageOf({ cursor: null, limit: SMALL_PAGE });
-    await database.run({ sql: 'DELETE FROM commitments', params: [] });
+    await database.run({ sql: 'DELETE FROM commitments_unified', params: [] });
     const rest = await recordsAfter({ cursor: first.nextCursor, limit: SMALL_PAGE });
     expect([...first.records, ...rest]).toEqual(whole.filter((record) => record.record !== ExportRecordKind.Commitment));
   });

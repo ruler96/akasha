@@ -75,7 +75,7 @@ async function connect({
       boxId: await boxIdBySlug({ database, slug: box.slug }),
     }),
   ]);
-  await database.run({ sql: 'UPDATE edges SET status = ? WHERE id = (SELECT MAX(id) FROM edges)', params: [status] });
+  await database.run({ sql: 'UPDATE edges_unified SET status = ? WHERE id = (SELECT MAX(id) FROM edges_unified)', params: [status] });
 }
 
 beforeEach(async () => {
@@ -115,13 +115,13 @@ describe('writing relationships', () => {
   it('stores a symmetric relation once with the lower id first, whichever way it is proposed', async () => {
     await connect({ box: CAREER_BOX, from: paulo, to: marta, overrides: { relation: RelationKind.Friend } });
     await connect({ box: CAREER_BOX, from: marta, to: paulo, overrides: { relation: RelationKind.Friend } });
-    const rows = await database.all<Row>({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges', params: [] });
+    const rows = await database.all<Row>({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges_unified', params: [] });
     expect(rows).toEqual([{ fromId: marta, toId: paulo }]);
   });
 
   it('keeps the direction of a directed relation', async () => {
     await connect({ box: CAREER_BOX, from: paulo, to: marta, overrides: { relation: RelationKind.WorksAt } });
-    const rows = await database.all<Row>({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges', params: [] });
+    const rows = await database.all<Row>({ sql: 'SELECT from_entity_id AS fromId, to_entity_id AS toId FROM edges_unified', params: [] });
     expect(rows).toEqual([{ fromId: paulo, toId: marta }]);
   });
 
@@ -138,17 +138,17 @@ describe('writing relationships', () => {
         boxId: await careerBoxId(),
       }),
     ]);
-    expect(await database.all<Row>({ sql: 'SELECT status, origin_model AS model, evidence FROM edges', params: [] })).toEqual([
+    expect(await database.all<Row>({ sql: 'SELECT status, origin_model AS model, evidence FROM edges_unified', params: [] })).toEqual([
       { status: FactStatus.Proposed, model: 'claude-app', evidence: 'quote' },
     ]);
     await connect({ box: CAREER_BOX, from: marta, to: paulo, overrides: { relation: RelationKind.WorksWith } });
     await connect({ box: CAREER_BOX, from: marta, to: paulo, overrides: { relation: RelationKind.WorksWith, validFrom: '2027-01-01' } });
-    expect(await database.all<Row>({ sql: 'SELECT id FROM edges', params: [] })).toHaveLength(2);
+    expect(await database.all<Row>({ sql: 'SELECT id FROM edges_unified', params: [] })).toHaveLength(2);
   });
 
   it('stores nothing for a relation of an entity with itself', async () => {
     await connect({ box: CAREER_BOX, from: marta, to: marta });
-    expect(await database.all<Row>({ sql: 'SELECT id FROM edges', params: [] })).toEqual([]);
+    expect(await database.all<Row>({ sql: 'SELECT id FROM edges_unified', params: [] })).toEqual([]);
   });
 });
 
@@ -296,6 +296,6 @@ describe('erasure', () => {
   it('forgetting a source deletes the relationships it proposed', async () => {
     await connect({ box: CAREER_BOX, from: marta, to: paulo });
     await database.transaction(forgetSourceStatements({ sourceId: 'source-career-Marta Dias' }));
-    expect(await database.all<Row>({ sql: 'SELECT id FROM edges', params: [] })).toEqual([]);
+    expect(await database.all<Row>({ sql: 'SELECT id FROM edges_unified', params: [] })).toEqual([]);
   });
 });

@@ -89,7 +89,7 @@ beforeEach(async () => {
       }),
     ],
   });
-  const row = await database.first<{ id: number }>({ sql: 'SELECT id FROM edges', params: [] });
+  const row = await database.first<{ id: number }>({ sql: 'SELECT id FROM edges_unified', params: [] });
   if (row === null) throw new Error('Edge not seeded');
   edgeId = row.id;
 });

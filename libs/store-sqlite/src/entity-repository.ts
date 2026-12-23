@@ -7,7 +7,7 @@ export function sqlEntityRepository({ database }: { database: SqlDatabase }): En
   return {
     entityScope: ({ entityId }) =>
       database.first<EntityScopeRecord>({
-        sql: 'SELECT canonical_name AS canonicalName, domain, sensitivity, box_id AS boxId FROM entities WHERE id = ?',
+        sql: 'SELECT name AS canonicalName, domain, sensitivity, box_id AS boxId FROM entity_names WHERE entity_id = ? ORDER BY id LIMIT 1',
         params: [entityId],
       }),
     aliasCandidates: ({ grant, normalizedAlias }) =>

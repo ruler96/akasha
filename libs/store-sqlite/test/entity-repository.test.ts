@@ -54,7 +54,10 @@ describe('sqlEntityRepository', () => {
     });
 
     expect(
-      await database.all({ sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE box_id = ? ORDER BY alias', params: [boxId] }),
+      await database.all({
+        sql: 'SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE box_id = ? ORDER BY alias',
+        params: [boxId],
+      }),
     ).toEqual(expect.arrayContaining([{ alias: 'carla' }, { alias: 'carlinha' }]));
   });
 
