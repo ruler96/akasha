@@ -9,7 +9,6 @@ import {
   sourceMediaStatements,
   type ExportRecord,
 } from '@akasha/core';
-import { linkIdentityStatement } from '../src/graph-statements';
 import { insertEdgeStatement } from '../src/graph-statements';
 import { sqlExportRepository } from '../src/export-repository';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
@@ -75,7 +74,6 @@ beforeEach(async () => {
       sensitivity: CAREER_BOX.sensitivity,
       boxId: await boxIdBySlug({ database, slug: CAREER_BOX.slug }),
     }),
-    linkIdentityStatement({ entityAId: marta, entityBId: paulo, at: NOW }),
   ]);
   await database.transaction([
     registerMediaStatement({ sha256: MEDIA_SHA, mime: 'image/png', size: 12, at: NOW }),

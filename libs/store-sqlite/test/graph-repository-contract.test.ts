@@ -7,7 +7,13 @@ import { NOW } from './graph-fixture';
 import { sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
 
-async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts_unified' | 'edges' | 'edges_unified' }): Promise<number> {
+async function lastIdOf({
+  database,
+  table,
+}: {
+  database: NodeSqliteDatabase;
+  table: 'facts_unified' | 'edges' | 'edges_unified';
+}): Promise<number> {
   const row = await database.first<{ id: number }>({ sql: `SELECT MAX(id) AS id FROM ${table}`, params: [] });
   if (row === null) throw new Error(`No row in ${table}`);
   return row.id;
