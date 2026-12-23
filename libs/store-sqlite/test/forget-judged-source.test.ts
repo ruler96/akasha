@@ -1,0 +1,226 @@
+import { ChunkJudgmentStage, ChunkKind, Domain, FactStatus, RelationKind, Sensitivity, type ChunkJudgment } from '@akasha/core';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
+
+const MOVE_TARGET_SLUG = 'work-moved';
+import { createEntityStatements, mergeEntitiesStatements } from '../src/graph-statements';
+import { createBoxStatement } from '../src/boxes';
+import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlGraphRepository, sqlSourceMoveRepository, sqlUnitOfWork } from '../src';
+
+const FORGOTTEN_SOURCE_ID = 'source-forgotten';
+const KEPT_SOURCE_ID = 'source-kept';
+const WINDOW_SHA256 = 'd'.repeat(64);
+const VALID_FROM = '2026-12-20T10:00:00.000Z';
+
+let database: NodeSqliteDatabase;
+let boxId: number;
+let ana: number;
+let bruno: number;
+
+async function seedEntity(name: string): Promise<number> {
+  await database.transaction(
+    createEntityStatements({
+      request: { name, aliases: [] },
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      boxId,
+      originSourceId: FORGOTTEN_SOURCE_ID,
+    }),
+  );
+  const row = await database.first<{ id: number }>({
+    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    params: [name, boxId],
+  });
+  if (row === null) throw new Error(`Entity not seeded: ${name}`);
+  return row.id;
+}
+
+async function seedEntityOf({ name, originSourceId }: { name: string; originSourceId: string }): Promise<number> {
+  await database.transaction(
+    createEntityStatements({
+      request: { name, aliases: [] },
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      boxId,
+      originSourceId,
+    }),
+  );
+  const row = await database.first<{ id: number }>({
+    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    params: [name, boxId],
+  });
+  if (row === null) throw new Error(`Entity not seeded: ${name}`);
+  return row.id;
+}
+
+async function insertEdgeBetween({ from, to, sourceId }: { from: number; to: number; sourceId: string }): Promise<void> {
+  await sqlUnitOfWork({ database }).commit({
+    operations: [
+      sqlGraphRepository().insertEdgeOperation({
+        from: { entityId: from },
+        to: { entityId: to },
+        relationship: { relation: RelationKind.Other, label: null, validFrom: VALID_FROM, validTo: null, confidence: 1, evidence: 'test' },
+        originModel: 'test',
+        sourceId,
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        boxId,
+        status: FactStatus.Proposed,
+      }),
+    ],
+  });
+}
+
+async function insertEdge({ from, to, sourceId }: { from: number; to: number; sourceId: string }): Promise<void> {
+  await insertEdgeBetween({ from, to, sourceId });
+}
+
+async function citeEdge({ from, to, sourceId }: { from: number; to: number; sourceId: string }): Promise<void> {
+  await sqlUnitOfWork({ database }).commit({
+    operations: [
+      sqlEdgeOriginRepository().originOperation({
+        edgeKey: { from: { entityId: from }, to: { entityId: to }, relation: RelationKind.Other, validFrom: VALID_FROM },
+        sourceId,
+        windowIndex: 0,
+        windowSha256: WINDOW_SHA256,
+      }),
+    ],
+  });
+}
+
+async function judge({ sourceId }: { sourceId: string }): Promise<void> {
+  const judgment: ChunkJudgment = {
+    sourceId,
+    windowIndex: 0,
+    windowSha256: WINDOW_SHA256,
+    kind: ChunkKind.Conversation,
+    injectionSignal: false,
+    stage: ChunkJudgmentStage.Full,
+    model: 'test',
+    promptVersion: 'v1',
+    judgedAt: VALID_FROM,
+  };
+  await sqlUnitOfWork({ database }).commit({ operations: [sqlChunkJudgmentRepository({ database }).saveOperation(judgment)] });
+}
+
+async function countOf({ sql, params = [] }: { sql: string; params?: (string | number)[] }): Promise<number> {
+  const row = await database.first<{ total: number }>({ sql, params });
+  if (row === null) throw new Error(`No count for: ${sql}`);
+  return row.total;
+}
+
+async function forget({ sourceId }: { sourceId: string }): Promise<void> {
+  await sqlUnitOfWork({ database }).commit({ operations: [sqlGraphRepository().forgetSourceOperation({ sourceId })] });
+}
+
+beforeEach(async () => {
+  database = await databaseWithBox();
+  await seedSource({ database, sourceId: FORGOTTEN_SOURCE_ID });
+  await seedSource({ database, sourceId: KEPT_SOURCE_ID });
+  const box = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [BOX_SLUG] });
+  if (box === null) throw new Error(`Box not seeded: ${BOX_SLUG}`);
+  boxId = box.id;
+  ana = await seedEntity('Ana');
+  bruno = await seedEntity('Bruno');
+});
+
+describe('forgetting a source in the middle of a media split', () => {
+  it('deletes its split progress with no error', async () => {
+    await database.run({
+      sql: "INSERT INTO media_split_progress (source_id, sha256, phase, byte_offset, parts_done, part_count, held_reason, duplicate_count, characters) VALUES (?, ?, 'check', 0, 0, NULL, NULL, 0, 0)",
+      params: [FORGOTTEN_SOURCE_ID, WINDOW_SHA256],
+    });
+
+    await forget({ sourceId: FORGOTTEN_SOURCE_ID });
+
+    expect(
+      await countOf({ sql: 'SELECT COUNT(*) AS total FROM media_split_progress WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
+    ).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+  });
+});
+
+describe('forgetting a source that was judged and extracted', () => {
+  it('deletes the judgment, the edge and its origin with no error', async () => {
+    await insertEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+    await citeEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+    await judge({ sourceId: FORGOTTEN_SOURCE_ID });
+
+    await forget({ sourceId: FORGOTTEN_SOURCE_ID });
+
+    expect(
+      await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_chunk_judgments WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
+    ).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+  });
+
+  it('keeps an edge of another source when its origin from the forgotten source is the only thing removed', async () => {
+    await insertEdge({ from: bruno, to: ana, sourceId: KEPT_SOURCE_ID });
+    await citeEdge({ from: bruno, to: ana, sourceId: FORGOTTEN_SOURCE_ID });
+    await citeEdge({ from: bruno, to: ana, sourceId: KEPT_SOURCE_ID });
+    await judge({ sourceId: FORGOTTEN_SOURCE_ID });
+
+    await forget({ sourceId: FORGOTTEN_SOURCE_ID });
+
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+  });
+
+  it('deletes an edge of the forgotten source that another source also cites, with that origin', async () => {
+    await insertEdge({ from: ana, to: bruno, sourceId: FORGOTTEN_SOURCE_ID });
+    await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
+
+    await forget({ sourceId: FORGOTTEN_SOURCE_ID });
+
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges', params: [] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM sources WHERE id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+  });
+});
+
+describe('other paths that delete edges with origins', () => {
+  it('merges two entities whose edge is cited by a chunk, with no error', async () => {
+    await insertEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
+    await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
+
+    await database.transaction(mergeEntitiesStatements({ fromEntityId: ana, intoEntityId: bruno }));
+
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE from_entity_id = ?', params: [ana] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] })).toBe(0);
+  });
+});
+
+describe('moving a source out of its box', () => {
+  it('moves an edge with its endpoints and keeps its origin, with no error', async () => {
+    const lia = await seedEntityOf({ name: 'Lia', originSourceId: KEPT_SOURCE_ID });
+    const caio = await seedEntityOf({ name: 'Caio', originSourceId: FORGOTTEN_SOURCE_ID });
+    await insertEdgeBetween({ from: lia, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
+    await citeEdge({ from: lia, to: caio, sourceId: KEPT_SOURCE_ID });
+    await database.transaction([
+      createBoxStatement({
+        slug: MOVE_TARGET_SLUG,
+        name: MOVE_TARGET_SLUG,
+        description: null,
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        restricted: false,
+        at: VALID_FROM,
+      }),
+    ]);
+    const target = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [MOVE_TARGET_SLUG] });
+    if (target === null) throw new Error('Target box not seeded');
+
+    await sqlSourceMoveRepository({ database }).moveSources({
+      sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
+      target: { boxId: target.id, domain: Domain.Work, sensitivity: Sensitivity.Personal },
+      audits: [],
+    });
+
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(1);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+  });
+});
