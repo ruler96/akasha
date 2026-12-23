@@ -1,4 +1,5 @@
 import { AgentRole, Domain, FactStatus, Sensitivity, systemClock, Tool } from '@akasha/core';
+import { serverStoresOf } from '../src/adapters/server-stores';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { env } from 'cloudflare:test';
@@ -75,8 +76,8 @@ describe('owner isolation through every tool', () => {
     await remember({ token: rivalToken, args: { text: 'Zeno founded Zanzibar Ltd.', classification: OTHER_CLASSIFICATION } });
     const rivalProfile = (await call({ token: rivalToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
     expect(rivalProfile.entity?.name).toBe(OTHER_PERSON);
-    const ownProfile = (await call({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } })) as Profile;
-    expect(ownProfile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
+    const ownProfile = await callTool({ token: ownToken, name: Tool.Person, args: { name: OTHER_PERSON } });
+    expect(toolError(ownProfile)).toBe('Entity not found');
     expect(await call({ token: ownToken, name: Tool.Timeline, args: { entity: OTHER_PERSON } })).toEqual({ entity: null, facts: [] });
   });
 
@@ -133,7 +134,10 @@ describe('owner isolation through every tool', () => {
     const rival = await seededRival();
     const ownToken = await tokenOf({ owner: primaryOwner() });
     await call({ token: ownToken, name: Tool.CorrectFact, args: { factId: 1, newObject: 'Corrected only here', validFrom: '2026-03-01' } });
-    const rivalFact = await rowsOf({ owner: rival, sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts WHERE id = 1' });
+    const rivalFact = await rowsOf({
+      owner: rival,
+      sql: 'SELECT object_text AS object, valid_to AS validTo FROM facts_unified WHERE id = 1',
+    });
     expect(rivalFact).toEqual([{ object: 'Mapa Criativo Ltda', validTo: null }]);
     const missing = await callTool({
       token: ownToken,
@@ -160,7 +164,7 @@ describe('owner isolation through every tool', () => {
     });
     expect(toolError(foreignItem)).toContain('not found');
     await call({ token: rivalToken, name: Tool.SubmitEnrichment, args: { itemId: SOURCES.rafaelWork.id, model: 'test', classification } });
-    const [proposed] = await rowsOf({ owner: rival, sql: `SELECT id FROM facts WHERE predicate = '${PROPOSED_PREDICATE}'` });
+    const [proposed] = await rowsOf({ owner: rival, sql: `SELECT id FROM facts_unified WHERE predicate = '${PROPOSED_PREDICATE}'` });
     const proposedId = Number(proposed?.id);
     const foreignReview = await callTool({
       token: ownToken,
@@ -168,9 +172,11 @@ describe('owner isolation through every tool', () => {
       args: { factId: proposedId, verdict: FactStatus.Accepted },
     });
     expect(toolError(foreignReview)).not.toBeNull();
-    const status = await rowsOf({ owner: rival, sql: `SELECT status FROM facts WHERE id = ${proposedId}` });
+    const status = await rowsOf({ owner: rival, sql: `SELECT status FROM facts_unified WHERE id = ${proposedId}` });
     expect(status).toEqual([{ status: FactStatus.Proposed }]);
-    expect(await rowsOf({ owner: primaryOwner(), sql: `SELECT id FROM facts WHERE predicate = '${PROPOSED_PREDICATE}'` })).toEqual([]);
+    expect(await rowsOf({ owner: primaryOwner(), sql: `SELECT id FROM facts_unified WHERE predicate = '${PROPOSED_PREDICATE}'` })).toEqual(
+      [],
+    );
   });
 
   it('role scoping still holds inside one brain', async () => {
@@ -219,7 +225,15 @@ describe('routing refuses owners that are suspended or gone', () => {
     const role = AgentRole.Owner;
     const token = `${primaryOwner().ownerId}:grant-one:secret`;
     const open = (props: unknown, presented: string | null = token) =>
-      openBrain({ env, helpers: oauthHelpers(), props, token: presented, clock: systemClock, random: testRandom });
+      openBrain({
+        env,
+        stores: serverStoresOf({ env }),
+        helpers: oauthHelpers(),
+        props,
+        token: presented,
+        clock: systemClock,
+        random: testRandom,
+      });
     expect(await open({ role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: 'not-a-uuid', role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: crypto.randomUUID(), role, clientId: 'client' })).toBeNull();

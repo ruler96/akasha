@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  EntityKind,
   EXPORT_REFERENCE_PREFIX,
   ExportRecordKind,
   FactStatus,
@@ -27,7 +26,6 @@ import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const OUTSIDER = scopeOf({ role: AgentRole.Health });
 const SHA = 'b'.repeat(64);
-const SEEDED_ENTITY_ID = 1;
 
 let database: NodeSqliteDatabase;
 let boxId: number;
@@ -53,7 +51,7 @@ async function addSource({ id, reference, text }: { id: string; reference: strin
       externalReference: reference,
     }),
     ...insertFactStatements({
-      entity: { entityId: SEEDED_ENTITY_ID },
+      entity: { entityId: 0 },
       predicate: 'note',
       object: text,
       validFrom: '2026-01-01',
@@ -74,27 +72,12 @@ beforeEach(async () => {
   await seedBoxes({ database, boxes: [CAREER_BOX] });
   boxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
   await database.transaction([
-    { sql: 'INSERT INTO entities_unified (id, created_at) VALUES (?, ?)', params: [SEEDED_ENTITY_ID, NOW] },
+    { sql: 'INSERT INTO entities_unified (id, created_at) VALUES (0, ?)', params: [NOW] },
     {
-      sql: 'INSERT INTO entity_names (id, entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      params: [
-        SEEDED_ENTITY_ID,
-        SEEDED_ENTITY_ID,
-        'Ana',
-        'ana',
-        EntityKind.Person,
-        'seed-source',
-        NOW,
-        CAREER_BOX.domain,
-        CAREER_BOX.sensitivity,
-        boxId,
-      ],
+      sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (0, 'Anyone', 'anyone', 'person', 'none', ?, 'work', 'personal', ?)",
+      params: [NOW, boxId],
     },
   ]);
-  await database.run({
-    sql: "INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (0, 'Anyone', 'person', 'work', 'personal', ?, 'none')",
-    params: [boxId],
-  });
 });
 
 describe('provenance in the sources table', () => {

@@ -1,5 +1,6 @@
 import { Domain, RelationKind, Sensitivity } from './contract';
 import { sqlList } from './boxes-schema';
+import { edgeOriginKindsViewSql } from './chunk-judgment-schema';
 import {
   CandidateReason,
   CandidateStatus,
@@ -223,7 +224,7 @@ CREATE TABLE IF NOT EXISTS facts_unified (
   ${BOX_COLUMNS}
 );
 
-CREATE INDEX IF NOT EXISTS facts_unified_by_subject ON facts_unified (subject_entity_id, predicate, status, valid_from);
+CREATE INDEX IF NOT EXISTS facts_unified_by_subject_time ON facts_unified (subject_entity_id, valid_from);
 
 CREATE TABLE IF NOT EXISTS commitments_unified (
   id INTEGER PRIMARY KEY,
@@ -265,6 +266,8 @@ CREATE TABLE IF NOT EXISTS edge_origins_unified (
   window_index INTEGER CHECK (window_index >= 0),
   window_sha256 TEXT
 );
+DROP VIEW edge_origin_kinds;
+${edgeOriginKindsViewSql({ origins: 'edge_origins_unified' })}
 `;
 }
 

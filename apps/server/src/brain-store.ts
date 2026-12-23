@@ -26,8 +26,7 @@ import {
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
-import type { AccountCapability } from './adapters/account-capability';
-import type { ConnectionCapability } from './adapters/connection-capability';
+import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './adapters/brain-schema';
@@ -92,7 +91,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
     super(state, env);
-    this.database = createDurableDatabase({ storage: state.storage });
+    this.database = createDurableDatabase({ storage: state.storage, exposeCause: dependencies.exposeSqlErrorCause });
     this.dependencies = dependencies;
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }
@@ -285,8 +284,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }: {
     request: Request;
     grant: BrainGrant;
-    account: AccountCapability | null;
-    connection: ConnectionCapability;
+    account: AccountCapabilityPort | null;
+    connection: ConnectionCapabilityPort;
     ownerId: string;
     userLocale: UserLocale;
     edgeCeiling: Sensitivity;

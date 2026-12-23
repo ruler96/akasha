@@ -91,14 +91,17 @@ describe('brain schema inside the Durable Object', () => {
     await withBrain({
       owner: first,
       work: (database) =>
-        database.run({
-          sql: "INSERT INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES ('Only here', 'person', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'), 'origin')",
-          params: [],
-        }),
+        database.transaction([
+          { sql: "INSERT INTO entities_unified (id, created_at) VALUES (1, '2026-12-01')", params: [] },
+          {
+            sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (1, 'Only here', 'only here', 'person', 'origin', '2026-12-01', 'work', 'personal', (SELECT id FROM boxes WHERE slug = 'work-personal'))",
+            params: [],
+          },
+        ]),
     });
     const inSecond = await withBrain({
       owner: second,
-      work: (database) => database.all<Row>({ sql: 'SELECT id FROM entities', params: [] }),
+      work: (database) => database.all<Row>({ sql: 'SELECT id FROM entities_unified', params: [] }),
     });
     expect(inSecond).toEqual([]);
     expect(env.BRAIN.idFromName(first.ownerId).toString()).not.toBe(env.BRAIN.idFromName(second.ownerId).toString());
@@ -137,7 +140,7 @@ const PREVIOUS_SHAPE_TABLES = [
   'sources',
   'boxes',
 ];
-const RESTORE_TABLES = ['restore_pending', 'restore_map', 'restore_session', 'source_verification'];
+const RESTORE_TABLES = ['restore_buffer', 'restore_pending', 'restore_map', 'restore_session', 'source_verification'];
 const LEGACY_SOURCES = [
   { id: 'legacy-work', domain: 'work', sensitivity: 'personal', entity: 'Legacy Rafa', text: 'lighthouse of the work notes' },
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },

@@ -158,7 +158,9 @@ describe('forgetting a source that was judged and extracted', () => {
     expect(
       await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_chunk_judgments WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
     ).toBe(0);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(
+      await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
+    ).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(
       0,
     );
@@ -174,8 +176,12 @@ describe('forgetting a source that was judged and extracted', () => {
     await forget({ sourceId: FORGOTTEN_SOURCE_ID });
 
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+    expect(
+      await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] }),
+    ).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(
+      1,
+    );
   });
 
   it('deletes an edge of the forgotten source that another source also cites, with that origin', async () => {
@@ -195,7 +201,7 @@ describe('other paths that delete edges with origins', () => {
     await insertEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
     await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
 
-    await database.transaction(ownerMergeStatements({ fromEntityId: ana, intoEntityId: bruno, at: NOW }));
+    await database.transaction(ownerMergeStatements({ fromEntityId: ana, intoEntityId: bruno, at: VALID_FROM }));
 
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ?', params: [ana] })).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] })).toBe(0);

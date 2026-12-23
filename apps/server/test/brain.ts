@@ -58,7 +58,10 @@ export function withBrain<Result>({
   work: (database: SqlDatabase, storage: DurableObjectStorage, repositories: TestRepositories) => Promise<Result>;
 }): Promise<Result> {
   return runInDurableObject(brainOf({ owner }), (_instance, state) => {
-    const database = createDurableDatabase({ storage: state.storage });
+    const database = createDurableDatabase({
+      storage: state.storage,
+      exposeCause: () => true,
+    });
     return work(database, state.storage, repositoriesOf({ database }));
   });
 }

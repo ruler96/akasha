@@ -6,7 +6,7 @@ import { recordRead } from './audit';
 import { BOX_NOT_FOUND_MESSAGE } from './boxes';
 import { DEFAULT_PATH_DEPTH, MAX_PATH_DEPTH, MAX_RESULTS_LIMIT, NAME_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
-import { resolveEntity } from './entities';
+import { ENTITY_NOT_FOUND_MESSAGE, resolveEntity } from './entities';
 import { errorResult, resultWithSource } from './envelope';
 import { relationshipView } from './relationships';
 import { todayIsoDate } from './time';
@@ -41,6 +41,22 @@ type RelationshipToolsContext = Pick<
 export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RelationshipToolsContext }): void {
   const { database, scope, graphReadModel, boxRepository, ownerIgnoredChunkKinds } = context;
 
+  async function locatedEntity({
+    boxSlug,
+    name,
+  }: {
+    boxSlug: string | undefined;
+    name: string;
+  }): Promise<{ boxId: number | null; entity: ResolvedEntity | null } | null> {
+    if (boxSlug === undefined) {
+      return {
+        boxId: null,
+        entity: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null }),
+      };
+    }
+    return entityInBox({ boxSlug, name });
+  }
+
   async function entityInBox({
     boxSlug,
     name,
@@ -60,9 +76,9 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     Tool.Neighbors,
     {
       description:
-        'Lists the accepted relationships of an entity inside one box, current or as of a date: relation, direction, the other entity and validity.',
+        'Lists the accepted relationships of an entity, current or as of a date: relation, direction, the other entity and validity. Without a box it reads every box the connection can see.',
       inputSchema: z.object({
-        box: boxSlugSchema,
+        box: boxSlugSchema.optional(),
         entity: nameSchema,
         relation: z.enum(RelationKind).optional(),
         asOf: z.iso.date().optional(),
@@ -71,22 +87,20 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
       annotations: READ_ANNOTATIONS,
     },
     async ({ box, entity, relation, asOf, limit }) => {
-      const located = await entityInBox({ boxSlug: box, name: entity });
+      const located = await locatedEntity({ boxSlug: box, name: entity });
       if (located === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       const { boxId, entity: found } = located;
+      if (found === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const ignoredChunkKinds = await ownerIgnoredChunkKinds.current();
-      const edges =
-        found === null
-          ? []
-          : await graphReadModel.neighborEdges({
-              entityId: found.entityId,
-              boxId,
-              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }) : asOf,
-              relation,
-              limit,
-              boxScope: boxScopeOf({ scope }),
-              ignoredChunkKinds,
-            });
+      const edges = await graphReadModel.neighborEdges({
+        entityId: found.entityId,
+        boxId,
+        asOf: asOf === undefined ? todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }) : asOf,
+        relation,
+        limit,
+        boxScope: boxScopeOf({ scope }),
+        ignoredChunkKinds,
+      });
       await recordRead({
         auditLog: context.auditLog,
         scope: context.scope,
@@ -95,7 +109,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         tool: Tool.Neighbors,
         count: edges.length,
       });
-      const neighbors = found === null ? [] : edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
+      const neighbors = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
       return resultWithSource({ tool: Tool.Neighbors, content: { entity: found, neighbors } });
     },
   );
@@ -180,25 +194,17 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
   server.registerTool(
     Tool.RelationshipTimeline,
     {
-      description: 'Lists every relationship between two entities of one box, accepted and proposed, with its dates.',
-      inputSchema: z.object({ box: boxSlugSchema, entity: nameSchema, other: nameSchema, limit: limitSchema }),
+      description:
+        'Lists every relationship between two entities, accepted and proposed, with its dates. Without a box it reads every box the connection can see.',
+      inputSchema: z.object({ box: boxSlugSchema.optional(), entity: nameSchema, other: nameSchema, limit: limitSchema }),
       annotations: READ_ANNOTATIONS,
     },
     async ({ box, entity, other, limit }) => {
-      const first = await entityInBox({ boxSlug: box, name: entity });
+      const first = await locatedEntity({ boxSlug: box, name: entity });
       if (first === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
-      const second = await entityInBox({ boxSlug: box, name: other });
-      if (first.entity === null || second === null || second.entity === null) {
-        await recordRead({
-          auditLog: context.auditLog,
-          scope: context.scope,
-          clientId: context.clientId,
-          clock: context.clock,
-          tool: Tool.RelationshipTimeline,
-          count: 0,
-        });
-        return resultWithSource({ tool: Tool.RelationshipTimeline, content: { entity: first.entity, relationships: [] } });
-      }
+      const second = await locatedEntity({ boxSlug: box, name: other });
+      if (second === null) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
+      if (first.entity === null || second.entity === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const viewpointEntityId = first.entity.entityId;
       const edges = await graphReadModel.edgesBetween({
         entityId: viewpointEntityId,

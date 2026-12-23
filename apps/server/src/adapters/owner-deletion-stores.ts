@@ -1,31 +1,26 @@
 import type { BrainStore } from '../brain-store';
-import type { OauthStateStore } from '../owner-deletion';
-import { brainStubOf, preparationStubOf } from '../brain-routing';
+import { BindingName, optionalBindingOf } from '../configuration';
+import type { BrainDeletionStore, OauthStateStore } from '../owner-deletion';
+import { brainStubOf } from '../brain-routing';
+import { preparationStubOf } from '../brain-routing';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../constants';
 import { ownerObjectsPrefixOf } from '../media-key';
 
-export type OwnerDirectoryCounts = {
-  passkeys: number;
-  invites: number;
-  connectionBoxes: number;
-  boxApprovals: number;
-  spentRefreshTokens: number;
-  challenges: number;
-};
+export function brainDeletionStoreOf({ env }: { env: Cloudflare.Env }): BrainDeletionStore {
+  return {
+    sourceCount: ({ ownerId }) => brainSourceCountOf({ env, ownerId }),
+    mediaSha256s: ({ ownerId }) => brainMediaSha256sOf({ env, ownerId }),
+    destroyPreparations: ({ ownerId, sha256s }) =>
+      destroyPreparationsOf({ namespace: optionalBindingOf({ env, name: BindingName.MediaPreparer }), ownerId, sha256s }),
+    erase: ({ ownerId }) => eraseBrain({ env, ownerId }),
+  };
+}
 
-export type OwnerDeletionStore = {
-  countOwnerDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<OwnerDirectoryCounts>;
-  deleteDirectoryRows: ({ ownerId }: { ownerId: string }) => Promise<void>;
-  deleteOwnerRow: ({ ownerId }: { ownerId: string }) => Promise<boolean>;
-  startOwnerDeletionAudit: ({ ownerId, removed, at }: { ownerId: string; removed: string; at: string }) => Promise<number>;
-  finishOwnerDeletionAudit: ({ auditId, at }: { auditId: number; at: string }) => Promise<void>;
-};
-
-export async function brainSourceCountOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<number> {
+async function brainSourceCountOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<number> {
   return brainStubOf({ env, ownerId }).countSources();
 }
 
-export function brainMediaSha256sOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<string[]> {
+function brainMediaSha256sOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: string }): Promise<string[]> {
   return brainStubOf({ env, ownerId }).mediaSha256s();
 }
 

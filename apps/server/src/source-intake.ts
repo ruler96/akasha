@@ -1,4 +1,4 @@
-import { contentHashOf } from './adapters/content-hash';
+import { sha256Hex } from './sha256-hex';
 import {
   assessIntake,
   decisionOf,
@@ -164,7 +164,7 @@ export async function ingestSource({
   }
   const { sensitivity } = box;
   const boxId = box.id;
-  const contentHash = contentHashOf({ text });
+  const contentHash = await sha256Hex({ text });
   const excerpts = segmentsOf({ text });
   const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
   if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
@@ -226,7 +226,7 @@ export async function ingestSource({
         ? [
             edgeJobs.enqueueOperation({
               sourceId,
-              contentSha256: contentHashOf({ text: queuedTextOf({ excerpts }) }),
+              contentSha256: await sha256Hex({ text: queuedTextOf({ excerpts }) }),
               promptVersion: edgeJobIdentity.promptVersion,
               model: edgeJobIdentity.model,
               at,

@@ -7,7 +7,13 @@ import { NOW } from './graph-fixture';
 import { sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
 
-async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts_unified' | 'edges_unified' }): Promise<number> {
+async function lastIdOf({
+  database,
+  table,
+}: {
+  database: NodeSqliteDatabase;
+  table: 'facts_unified' | 'edges' | 'edges_unified';
+}): Promise<number> {
   const row = await database.first<{ id: number }>({ sql: `SELECT MAX(id) AS id FROM ${table}`, params: [] });
   if (row === null) throw new Error(`No row in ${table}`);
   return row.id;
@@ -40,7 +46,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
     alias: async ({ entityId, alias, originSourceId }) => {
       await database.run({
         sql: `INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
-          SELECT ?, ?, id, domain, sensitivity, box_id, ? FROM entities WHERE id = ?`,
+          SELECT ?, ?, entity_id, domain, sensitivity, box_id, ? FROM entity_names WHERE entity_id = ? ORDER BY id LIMIT 1`,
         params: [normalizeText({ text: alias }), alias, originSourceId, entityId],
       });
     },
@@ -89,7 +95,7 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
     queue: () => database.all({ sql: 'SELECT source_id AS sourceId, status FROM enrichment_queue ORDER BY source_id', params: [] }),
     entities: () =>
       database.all({
-        sql: 'SELECT id, canonical_name AS canonicalName, origin_source_id AS originSourceId FROM entities ORDER BY id',
+        sql: 'SELECT entity_id AS id, name AS canonicalName, origin_source_id AS originSourceId FROM entity_names ORDER BY entity_id',
         params: [],
       }),
     aliases: () =>
@@ -119,11 +125,13 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
           box_id AS boxId FROM commitments_unified ORDER BY id`,
         params: [],
       }),
-    identityLinks: () =>
+    entityRedirects: () =>
       database.all({
-        sql: 'SELECT entity_a_id AS entityAId, entity_b_id AS entityBId FROM identity_links ORDER BY entity_a_id, entity_b_id',
+        sql: 'SELECT from_entity_id AS fromEntityId, to_entity_id AS toEntityId, merge_origin AS mergeOrigin FROM entity_redirects ORDER BY from_entity_id',
         params: [],
       }),
+    entityNames: () =>
+      database.all({ sql: 'SELECT entity_id AS entityId, name, box_id AS boxId FROM entity_names ORDER BY id', params: [] }),
   };
 }
 

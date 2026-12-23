@@ -109,7 +109,7 @@ describe('ensureEntities writes through the unified names', () => {
             params: [],
           }),
           redirects: await database.all<{ legacyEntityId: number }>({
-            sql: 'SELECT legacy_entity_id AS legacyEntityId FROM entity_redirects',
+            sql: 'SELECT from_entity_id AS legacyEntityId FROM entity_redirects',
             params: [],
           }),
         };

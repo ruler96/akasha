@@ -9,19 +9,16 @@ import {
   type UserLocale,
 } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
-import { AccountCapability } from './adapters/account-capability';
-import { ConnectionCapability } from './adapters/connection-capability';
-import { d1ConnectionSelectionStoreOf } from './adapters/d1-connection-selection-store';
 import { issuedTokenPartsOf } from './issued-token';
 import { DirectoryUnavailableError } from './directory';
+import type { AccountCapabilityPort, ConnectionCapabilityPort } from './capabilities';
 import type { BrainGrant, BrainStore } from './brain-store';
-import { directoryOf, publicOriginOf } from './config';
+import { publicOriginOf } from './config';
 import { BindingName, requiredBindingOf } from './configuration';
-import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
-import type { MediaPreparationDurableContainer } from './adapters/media-preparation-container';
-import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
-import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
+import type { ServerStores } from './server-stores';
+import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
+import type { PreparationInstance } from './media-preparation-port';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 
@@ -33,8 +30,8 @@ export type OpenBrain = {
   edgeCeiling: Sensitivity;
   relationshipReview: RelationshipReview;
   ignoredChunkKinds: ChunkKind[];
-  account: AccountCapability | null;
-  connection: ConnectionCapability;
+  account: AccountCapabilityPort | null;
+  connection: ConnectionCapabilityPort;
 };
 
 // NB ADR 0018: a preparation container is named by its owner and original, so no container is ever shared across owners.
@@ -48,7 +45,7 @@ export function preparationStubOf({
 }: {
   namespace: NonNullable<Cloudflare.Env['MEDIA_PREPARER']>;
   instance: PreparationInstance;
-}): DurableObjectStub<MediaPreparationDurableContainer> {
+}) {
   return namespace.get(namespace.idFromName(preparationInstanceNameOf(instance)));
 }
 
@@ -62,6 +59,7 @@ export function brainStubOf({ env, ownerId }: { env: Cloudflare.Env; ownerId: st
 // NB ADR 0007: the only authority the brain receives over the directory and the grants is an account capability fixed to this owner, and only for the owner role.
 export async function openBrain({
   env,
+  stores,
   props,
   token,
   helpers,
@@ -69,6 +67,7 @@ export async function openBrain({
   random,
 }: {
   env: Cloudflare.Env;
+  stores: ServerStores;
   props: unknown;
   token: string | null;
   helpers: OAuthHelpers;
@@ -82,8 +81,8 @@ export async function openBrain({
   const issued = issuedTokenPartsOf({ token });
   if (issued === null || issued.ownerId !== ownerId) return null;
   const [owner, selection] = await Promise.all([
-    d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId }),
-    d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findSelection({ grantId: issued.grantId }),
+    stores.directory.findOwner({ ownerId }),
+    stores.connectionSelections.findSelection({ grantId: issued.grantId }),
   ]).catch(() => {
     throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
   });
@@ -91,11 +90,10 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers, clock }) : null;
-  const connection = new ConnectionCapability({
+  const account = role === AgentRole.Owner ? stores.accountCapabilityOf({ ownerId, helpers, clock }) : null;
+  const connection = stores.connectionCapabilityOf({
     ownerId,
     grantId: issued.grantId,
-    directory: directoryOf({ env }),
     origin: new URL(publicOriginOf({ env })).origin,
     clock,
     random,

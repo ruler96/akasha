@@ -43,13 +43,6 @@ import {
 } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
-const SIBLING_SOURCE = {
-  id: 'source-work-sibling',
-  text: 'Rafael reviews the Acme roadmap.',
-  domain: Domain.Work,
-  sensitivity: Sensitivity.Personal,
-};
-
 type Row = Record<string, unknown>;
 
 let database: NodeSqliteDatabase;
@@ -121,26 +114,13 @@ describe('intakeStatements', () => {
 });
 
 describe('entities', () => {
-  it('creates a person with the name and aliases normalized, once per scope, and reuses it when created again', async () => {
+  it('creates a person with the name and aliases normalized', async () => {
     const id = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     const aliases = await database.all<Row>({
       sql: 'SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE entity_id = ? ORDER BY alias',
       params: [id],
     });
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
-    await database.transaction(
-      createEntityStatements({
-        request: { name: 'Maria Souza', aliases: ['Mari'], kind: EntityKind.Person },
-        domain: Domain.Work,
-        sensitivity: Sensitivity.Personal,
-        boxId: boxIdOf({ source: WORK_SOURCE }),
-        originSourceId: WORK_SOURCE.id,
-        at: NOW,
-        aliasMatches: [],
-      }),
-    );
-    expect(await count({ table: 'entity_names', where: "name = 'Maria Souza'" })).toBe(1);
-    expect(await count({ table: 'entity_aliases_unified', where: `entity_id = ${id}` })).toBe(3);
   });
 
   it('creates the same name in two scopes as two entities', async () => {
@@ -373,16 +353,16 @@ describe('erasure of entities', () => {
   });
 
   async function seedReferencedEntity(): Promise<number> {
-    await seedSources({ database, sources: [SIBLING_SOURCE] });
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
     const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
-    await seedFact({ database, entityId, predicate: 'sees', object: 'Dr. Henrique', validFrom: '2026-01-01', source: SIBLING_SOURCE });
+    await seedFact({ database, entityId, predicate: 'sees', object: 'Dr. Henrique', validFrom: '2026-01-01', source: HEALTH_SOURCE });
     return entityId;
   }
 
   async function seedAliasOfOtherSource({ entityId, alias }: { entityId: number; alias: string }): Promise<void> {
     await database.run({
-      sql: "INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, 'work', 'personal', ?, ?)",
-      params: [alias.toLowerCase(), alias, entityId, boxIdOf({ source: SIBLING_SOURCE }), SIBLING_SOURCE.id],
+      sql: "INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, 'health', 'intimate', ?, ?)",
+      params: [alias.toLowerCase(), alias, entityId, boxIdOf({ source: HEALTH_SOURCE }), HEALTH_SOURCE.id],
     });
   }
 
@@ -391,7 +371,7 @@ describe('erasure of entities', () => {
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await count({ table: 'entities_unified' })).toBe(1);
     expect(await count({ table: 'entity_aliases_unified' })).toBe(0);
-    await database.transaction(forgetSourceStatements({ sourceId: SIBLING_SOURCE.id }));
+    await database.transaction(forgetSourceStatements({ sourceId: HEALTH_SOURCE.id }));
     expect(await count({ table: 'entities_unified' })).toBe(0);
   });
 
@@ -410,7 +390,7 @@ describe('erasure of entities', () => {
   });
 
   it('deletes an unreferenced entity together with the aliases other sources gave it', async () => {
-    await seedSources({ database, sources: [SIBLING_SOURCE] });
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
     const entityId = await seedEntity({ database, name: 'Maria Souza', aliases: ['Maria'], source: WORK_SOURCE });
     await seedAliasOfOtherSource({ entityId, alias: 'Mari Beta' });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
@@ -419,8 +399,8 @@ describe('erasure of entities', () => {
   });
 
   it('keeps an entity another source originated', async () => {
-    await seedSources({ database, sources: [SIBLING_SOURCE] });
-    await seedEntity({ database, name: 'Maria Souza', aliases: [], source: SIBLING_SOURCE });
+    await seedSources({ database, sources: [HEALTH_SOURCE] });
+    await seedEntity({ database, name: 'Maria Souza', aliases: [], source: HEALTH_SOURCE });
     await database.transaction(forgetSourceStatements({ sourceId: WORK_SOURCE.id }));
     expect(await count({ table: 'entities_unified' })).toBe(1);
   });

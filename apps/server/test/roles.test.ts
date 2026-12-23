@@ -1,6 +1,6 @@
 import { AgentRole, HIDDEN_OWNER_NAME, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { callTool, obtainToken, sourcesOf, toolContent } from './client';
+import { callTool, obtainToken, sourcesOf, toolContent, toolError } from './client';
 import { queryBrain, withBrain } from './brain';
 import { primaryOwner } from './owners';
 import { SOURCES } from './seed';
@@ -8,6 +8,11 @@ import { SOURCES } from './seed';
 async function callAs({ role, name, args }: { role: AgentRole; name: string; args: Record<string, unknown> }): Promise<unknown> {
   const token = await obtainToken({ owner: primaryOwner(), role });
   return toolContent(await callTool({ token: token.access_token, name, args }));
+}
+
+async function personNotFoundAs({ role, name }: { role: AgentRole; name: string }): Promise<string | null> {
+  const token = await obtainToken({ owner: primaryOwner(), role });
+  return toolError(await callTool({ token: token.access_token, name: Tool.Person, args: { name } }));
 }
 
 type Entity = { name: string } | null;
@@ -33,9 +38,8 @@ describe('scope per role at query time', () => {
     expect(result.some((row) => row.sourceId === SOURCES.carlaLegal.id)).toBe(true);
   });
 
-  it('mentor does not see a secret entity and the profile comes back empty', async () => {
-    const profile = (await callAs({ role: AgentRole.Mentor, name: Tool.Person, args: { name: 'Carla Mendes' } })) as Profile;
-    expect(profile).toEqual({ entity: null, currentFacts: [], openCommitments: [], relationships: [] });
+  it('mentor does not see a secret entity and gets the same not found error as an unknown name', async () => {
+    expect(await personNotFoundAs({ role: AgentRole.Mentor, name: 'Carla Mendes' })).toBe('Entity not found');
   });
 
   it('legal sees the lawyer profile with a current fact and an open commitment', async () => {
@@ -46,13 +50,11 @@ describe('scope per role at query time', () => {
   });
 
   it('legal does not see a health entity', async () => {
-    const profile = (await callAs({ role: AgentRole.Legal, name: Tool.Person, args: { name: 'Henrique Ferraz' } })) as Profile;
-    expect(profile.entity).toBeNull();
+    expect(await personNotFoundAs({ role: AgentRole.Legal, name: 'Henrique Ferraz' })).toBe('Entity not found');
   });
 
   it('mentor does not see a secret partner entity', async () => {
-    const profile = (await callAs({ role: AgentRole.Mentor, name: Tool.Person, args: { name: 'Bruno Tavares' } })) as Profile;
-    expect(profile.entity).toBeNull();
+    expect(await personNotFoundAs({ role: AgentRole.Mentor, name: 'Bruno Tavares' })).toBe('Entity not found');
   });
 
   it('mentor sees the health timeline, with the old dose closed', async () => {
@@ -78,7 +80,7 @@ describe('scope per role at query time', () => {
       owner: primaryOwner(),
       work: (database) =>
         database.run({
-          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
+          sql: "INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
           params: [new Date(Date.now() + 86400000).toISOString().slice(0, 10), SOURCES.rafaelWork.id],
         }),
     });

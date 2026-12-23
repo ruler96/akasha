@@ -162,7 +162,7 @@ export function neighborEdgesStatement({
   ignoredChunkKinds,
 }: {
   entityId: number;
-  boxId: number;
+  boxId: number | null;
   asOf: string;
   relation?: RelationKind;
   limit: number;
@@ -173,12 +173,27 @@ export function neighborEdgesStatement({
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
+  const boxFilter = boxFilterOf({ boxId });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
-      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?) AND e.box_id = ? AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
+      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, entityId, boxId, asOf, asOf, ...relationFilter.params, ...scopeFilter.params, ...visibilityFilter.params, limit],
+    params: [
+      entityId,
+      entityId,
+      ...boxFilter.params,
+      asOf,
+      asOf,
+      ...relationFilter.params,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      limit,
+    ],
   };
+}
+
+function boxFilterOf({ boxId }: { boxId: number | null }): { sql: string; params: SqlParameter[] } {
+  return boxId === null ? { sql: '', params: [] } : { sql: ' AND e.box_id = ?', params: [boxId] };
 }
 
 export function edgesBetweenStatement({
@@ -191,19 +206,29 @@ export function edgesBetweenStatement({
 }: {
   entityId: number;
   otherEntityId: number;
-  boxId: number;
+  boxId: number | null;
   limit: number;
   boxScope: BoxScope;
   ignoredChunkKinds: ChunkKind[];
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const boxFilter = boxFilterOf({ boxId });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
-      WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))
-        AND e.box_id = ? AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
+      WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))${boxFilter.sql}
+        AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, otherEntityId, otherEntityId, entityId, boxId, ...scopeFilter.params, ...visibilityFilter.params, limit],
+    params: [
+      entityId,
+      otherEntityId,
+      otherEntityId,
+      entityId,
+      ...boxFilter.params,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      limit,
+    ],
   };
 }
 
@@ -243,16 +268,14 @@ export function proposedEdgeIdsStatement({ limit, boxScope }: { limit: number; b
 }
 
 export function identityLinksOfStatement({ entityId, boxScope }: { entityId: number; boxScope: BoxScope }): SqlStatement {
-  const ownScope = rowScopeClauseSql({ boxScope, prefix: 's.' });
-  const otherScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
+  const visibleScope = rowScopeClauseSql({ boxScope, prefix: 'o.' });
   return {
     sql: `SELECT o.entity_id AS entityId, MIN(o.name) AS name, b.slug AS box
-      FROM entity_names s JOIN entity_names o ON o.entity_id = s.entity_id AND o.box_id <> s.box_id
-        JOIN boxes b ON b.id = o.box_id
-      WHERE s.entity_id = ?${ownScope.sql}${otherScope.sql}
-      GROUP BY o.entity_id, o.box_id
-      ORDER BY o.entity_id, o.box_id`,
-    params: [entityId, ...ownScope.params, ...otherScope.params],
+      FROM entity_names o JOIN boxes b ON b.id = o.box_id
+      WHERE o.entity_id = ?${visibleScope.sql}
+      GROUP BY o.box_id
+      ORDER BY o.box_id`,
+    params: [entityId, ...visibleScope.params],
   };
 }
 

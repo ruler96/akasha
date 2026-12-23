@@ -86,6 +86,7 @@ import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
 import { workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
+import { SQL_ERROR_CAUSE_ENABLED_VALUE } from './constants';
 
 export { classifyAiError, plainTextExtractor, workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
 export { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
@@ -98,8 +99,20 @@ export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPrepar
   return containerPreparationPort({ stubOf: ({ instance }) => preparationStubOf({ namespace, instance }) });
 }
 
-export function brainDependenciesOf({ storage, env }: { storage: DurableObjectStorage; env: Cloudflare.Env }): BrainDependencies {
-  const database = createDurableDatabase({ storage });
+export function sqlErrorCauseExposedOf({ env }: { env: Cloudflare.Env }): () => boolean {
+  return () => env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE;
+}
+
+export function brainDependenciesOf({
+  storage,
+  env,
+  exposeSqlErrorCause,
+}: {
+  storage: DurableObjectStorage;
+  env: Cloudflare.Env;
+  exposeSqlErrorCause: () => boolean;
+}): BrainDependencies {
+  const database = createDurableDatabase({ storage, exposeCause: exposeSqlErrorCause });
   const ledger = sqlSpendLedger({ database });
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
@@ -134,6 +147,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   };
   return {
     clock: systemClock,
+    exposeSqlErrorCause,
     random: systemRandom(),
     pause: systemPause,
     sourceVerifier,
@@ -197,7 +211,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
 
 export class BrainStore extends CoreBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
-    super(state, env, brainDependenciesOf({ storage: state.storage, env }));
+    super(state, env, brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: sqlErrorCauseExposedOf({ env }) }));
   }
 }
 

@@ -27,7 +27,7 @@ import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
-import { contentHashOf } from '../src/adapters/content-hash';
+import { sha256Hex } from '../src/sha256-hex';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
@@ -151,7 +151,7 @@ describe('chunk edge runner', () => {
     await withOwnerBrain(async (database) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
       const edgeJobs = memoryEdgeJobRepository();
-      await edgeJobs.enqueueAll({ jobs: [jobOf(), { ...jobOf(), contentSha256: contentHashOf({ text: GROWN_TEXT }) }] });
+      await edgeJobs.enqueueAll({ jobs: [jobOf(), { ...jobOf(), contentSha256: await sha256Hex({ text: GROWN_TEXT }) }] });
       await runWith({
         database,
         edgeJobs,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createDurableDatabase } from '../../src/adapters/durable-sql-database';
 import { withBrain } from '../brain';
 import { createOwner } from '../owners';
 
@@ -50,7 +51,8 @@ describe('Durable Object adapter of the SQL database port', () => {
     const owner = await createOwner();
     const messages = await withBrain({
       owner,
-      work: async (database) => {
+      work: async (_database, storage) => {
+        const database = createDurableDatabase({ storage, exposeCause: () => false });
         await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal', 'work', 'personal', 'origin'] });
         const failures = [
           database.run({ sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal', 'work', 'personal', 'origin'] }),
@@ -72,5 +74,20 @@ describe('Durable Object adapter of the SQL database port', () => {
       },
     });
     expect(messages).toEqual(['Storage error', 'Storage error', 'Storage error', 'Storage error']);
+  });
+
+  it('names the SQL cause in the error when the test environment exposes it', async () => {
+    const owner = await createOwner();
+    const message = await withBrain({
+      owner,
+      work: async (_database, storage) => {
+        const database = createDurableDatabase({ storage, exposeCause: () => true });
+        return database.all({ sql: 'SELECT * FROM table_that_does_not_exist', params: [] }).then(
+          () => 'no failure',
+          (error: Error) => error.message,
+        );
+      },
+    });
+    expect(message).toMatch(/^Storage error: .*no such table/);
   });
 });

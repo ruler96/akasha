@@ -24,6 +24,8 @@ import { bearerTokenOf } from '../issued-token';
 import { handleInvite } from '../invites';
 import { handleOwnerDeletionOperator } from '../operator-route';
 import { serveMedia } from '../media';
+import type { ServerStores } from '../server-stores';
+import { serverStoresOf } from './server-stores';
 import { kvGrantStore } from './grant-store';
 import { serveWithRefreshGuard } from '../refresh-reuse';
 import { admitRegistration, refuseOversizedRegistration } from '../registration';
@@ -41,6 +43,7 @@ const PAYLOAD_TOO_LARGE_TEXT = 'Payload too large';
 async function admittedOwner({
   request,
   env,
+  stores,
   executionContext,
   options,
   clock,
@@ -48,6 +51,7 @@ async function admittedOwner({
 }: {
   request: Request;
   env: Cloudflare.Env;
+  stores: ServerStores;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
   clock: Clock;
@@ -55,6 +59,7 @@ async function admittedOwner({
 }): Promise<OpenBrain | Response> {
   const opened = await openBrain({
     env,
+    stores,
     props: executionContext.props,
     token: bearerTokenOf({ request }),
     helpers: getOAuthApi(options, env),
@@ -87,7 +92,8 @@ async function handleResource({
   clock: Clock;
   random: Random;
 }): Promise<Response> {
-  const opened = await admittedOwner({ request, env, executionContext, options, clock, random });
+  const stores = serverStoresOf({ env });
+  const opened = await admittedOwner({ request, env, stores, executionContext, options, clock, random });
   if (opened instanceof Response) return opened;
   const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
@@ -119,9 +125,10 @@ async function handleMedia({
   clock: Clock;
   random: Random;
 }): Promise<Response> {
-  const opened = await admittedOwner({ request, env, executionContext, options, clock, random });
+  const stores = serverStoresOf({ env });
+  const opened = await admittedOwner({ request, env, stores, executionContext, options, clock, random });
   if (opened instanceof Response) return opened;
-  return serveMedia({ request, env, opened });
+  return serveMedia({ request, stores, opened });
 }
 
 async function serveAsGet({ request, serve }: { request: Request; serve: (request: Request) => Promise<Response> }): Promise<Response> {
@@ -156,24 +163,27 @@ export function createAuthorizationOptions({
     },
     defaultHandler: {
       fetch(request, env) {
+        const stores = serverStoresOf({ env });
         return serveAsGet({
           request,
           serve(servedRequest) {
             const { pathname } = new URL(servedRequest.url);
-            if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env, clock: systemClock, random });
+            if (pathname.startsWith(INVITE_ROUTE_PREFIX))
+              return handleInvite({ request: servedRequest, env, stores, clock: systemClock, random });
             if (pathname === OPERATOR_ROUTE)
-              return handleOwnerDeletionOperator({ request: servedRequest, env, clock: systemClock, timingSafeComparer });
+              return handleOwnerDeletionOperator({ request: servedRequest, env, stores, clock: systemClock, timingSafeComparer });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
               return handleConnectionApproval({
                 request: servedRequest,
                 env,
+                stores,
                 helpers: getOAuthApi(options, env),
                 clock: systemClock,
                 random,
               });
             }
             if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE) {
-              return handleAuthorization({ request: servedRequest, env, options, resource, clock: systemClock, random });
+              return handleAuthorization({ request: servedRequest, env, stores, options, resource, clock: systemClock, random });
             }
             return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
           },
@@ -238,7 +248,7 @@ export async function serveRequest({
   const application = new OAuthProvider(options);
   return serveWithRefreshGuard({
     request: bounded,
-    env,
+    stores: serverStoresOf({ env }),
     helpers: getOAuthApi(options, env),
     grants: kvGrantStore({ namespace: env.OAUTH_KV }),
     serve: (guarded) => application.fetch(guarded, env, executionContext),
