@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   Domain,
   ExtractionOutcome,
@@ -1135,6 +1136,7 @@ describe('extraction_status preparesMedia', () => {
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
+        ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });
