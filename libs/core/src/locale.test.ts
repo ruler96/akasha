@@ -4,6 +4,7 @@ import {
   canonicalTimeZoneOf,
   DEFAULT_LOCALE,
   localDayOf,
+  localeOfAcceptLanguage,
   DEFAULT_TIME_ZONE,
   LocaleSource,
   parseBrowserLocale,
@@ -85,5 +86,19 @@ describe('localDayOf', () => {
 
   it('gives the next day for a zone ahead of UTC', () => {
     expect(localDayOf({ milliseconds: Date.parse('2026-12-22T20:00:00Z'), timeZone: 'Asia/Tokyo' })).toBe('2026-12-23');
+  });
+});
+
+describe('the locale from the Accept-Language header', () => {
+  it('takes the first range of the header, without its quality weight', () => {
+    expect(localeOfAcceptLanguage({ acceptLanguage: 'pt-BR;q=0.9,en;q=0.8' })).toEqual({ locale: 'pt-BR', source: LocaleSource.Browser });
+  });
+
+  it('falls back to en-US with source fallback when the header is missing', () => {
+    expect(localeOfAcceptLanguage({ acceptLanguage: null })).toEqual({ locale: 'en-US', source: LocaleSource.Fallback });
+  });
+
+  it('falls back to en-US with source fallback when the first range is a wildcard', () => {
+    expect(localeOfAcceptLanguage({ acceptLanguage: '*' })).toEqual({ locale: 'en-US', source: LocaleSource.Fallback });
   });
 });
