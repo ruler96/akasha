@@ -20,6 +20,7 @@ export * from './graph-repository';
 export * from './memory-audit-log';
 export * from './memory-entity-repository';
 export * from './memory-handoff-repository';
+export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 export { NotImportedReason } from './not-imported-reason';
