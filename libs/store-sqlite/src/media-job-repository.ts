@@ -3,6 +3,7 @@ import {
   MEDIA_PENDING_LIST_LIMIT,
   MEDIA_SHA256_LENGTH,
   MEDIA_UNSUPPORTED_LIST_LIMIT,
+  jsonInSql,
   MediaJobStatus,
   type AttentionMediaJob,
   type AwaitingAttachment,
@@ -37,16 +38,18 @@ function placeholdersOf({ values }: { values: SqlParameter[] }): string {
 }
 
 function registeredMediaRowsStatement({ sha256s }: { sha256s: string[] }): SqlStatement {
+  const sha256Condition = jsonInSql({ column: 'sha256', values: sha256s });
   return {
-    sql: `SELECT sha256, mime, size FROM media WHERE sha256 IN (${placeholdersOf({ values: sha256s })})`,
-    params: sha256s,
+    sql: `SELECT sha256, mime, size FROM media WHERE ${sha256Condition.sql}`,
+    params: sha256Condition.params,
   };
 }
 
 function linkedSha256sStatement({ sourceId, sha256s }: { sourceId: string; sha256s: string[] }): SqlStatement {
+  const sha256Condition = jsonInSql({ column: 'sha256', values: sha256s });
   return {
-    sql: `SELECT sha256 FROM source_media WHERE source_id = ? AND sha256 IN (${placeholdersOf({ values: sha256s })})`,
-    params: [sourceId, ...sha256s],
+    sql: `SELECT sha256 FROM source_media WHERE source_id = ? AND ${sha256Condition.sql}`,
+    params: [sourceId, ...sha256Condition.params],
   };
 }
 
@@ -150,10 +153,11 @@ function awaitingAttachmentCountStatement({ pointerPrefix }: { pointerPrefix: st
 }
 
 function heldMediaJobsStatement({ sourceIds }: { sourceIds: string[] }): SqlStatement {
+  const sourceIdCondition = jsonInSql({ column: 'source_id', values: sourceIds });
   return {
     sql: `SELECT source_id AS sourceId, sha256 AS sha256, attempts AS attempts, held_text AS heldText, held_decision AS heldDecision
-      FROM media_jobs WHERE status = ? AND source_id IN (${placeholdersOf({ values: sourceIds })})`,
-    params: [MediaJobStatus.Held, ...sourceIds],
+      FROM media_jobs WHERE status = ? AND ${sourceIdCondition.sql}`,
+    params: [MediaJobStatus.Held, ...sourceIdCondition.params],
   };
 }
 

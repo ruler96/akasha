@@ -1,12 +1,11 @@
-import { DATABASE_FALSE, placeholders, type BoxScope, type SqlStatement } from '@akasha/core';
+import { DATABASE_FALSE, jsonInSql, placeholders, type BoxScope, type SqlStatement } from '@akasha/core';
 
 export function boxVisibilitySql({ boxScope, alias }: { boxScope: BoxScope; alias: string }): SqlStatement {
   const conditions: SqlStatement[] = [
     { sql: `${alias}domain IN (${placeholders({ values: boxScope.domains })})`, params: boxScope.domains },
     { sql: `${alias}sensitivity IN (${placeholders({ values: boxScope.sensitivities })})`, params: boxScope.sensitivities },
   ];
-  if (boxScope.allowedSlugs !== null)
-    conditions.push({ sql: `${alias}slug IN (${placeholders({ values: boxScope.allowedSlugs })})`, params: boxScope.allowedSlugs });
+  if (boxScope.allowedSlugs !== null) conditions.push(jsonInSql({ column: `${alias}slug`, values: boxScope.allowedSlugs }));
   if (boxScope.hidesRestricted) conditions.push({ sql: `${alias}restricted = ${DATABASE_FALSE}`, params: [] });
   if (boxScope.hidesArchived) conditions.push({ sql: `${alias}archived_at IS NULL`, params: [] });
   return { sql: conditions.map((condition) => condition.sql).join(' AND '), params: conditions.flatMap((condition) => condition.params) };
