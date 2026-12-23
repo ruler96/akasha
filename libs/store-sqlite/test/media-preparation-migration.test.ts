@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { MEDIA_PREPARATION_SCHEMA_SQL, MediaJobStatus, SCHEMA_MIGRATIONS } from '@akasha/core';
-import { NOW, sourceStatements, WORK_SOURCE } from '../../core/test/graph-fixture';
+import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 
 const PREVIOUS_MIGRATION_COUNT = SCHEMA_MIGRATIONS.indexOf(MEDIA_PREPARATION_SCHEMA_SQL);
 const MEDIA_HASH = 'a'.repeat(64);

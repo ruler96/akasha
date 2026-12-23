@@ -281,13 +281,6 @@
     "removedBy": "L6"
   },
   {
-    "file": "libs/core/test/box-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:fs",
@@ -298,13 +291,6 @@
     "file": "libs/core/test/client-harness.test.ts",
     "rule": "import",
     "detail": "node:url",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/graph-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
     "area": "core",
     "adr": "0030"
   },
