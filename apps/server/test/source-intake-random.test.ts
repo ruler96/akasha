@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
   EmbedOutcomeKind,
@@ -69,7 +70,13 @@ function roleContextOf({
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
     pause: systemPause,
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
@@ -83,6 +90,7 @@ function roleContextOf({
     random,
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }
 

@@ -49,6 +49,7 @@ import { openRouterBaseUrlOf } from './config';
 import { systemStopwatch } from './stopwatch-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -79,6 +80,7 @@ export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPrepar
 export function brainDependenciesOf({ storage, env }: { storage: DurableObjectStorage; env: Cloudflare.Env }): BrainDependencies {
   const database = createDurableDatabase({ storage });
   const ledger = sqlSpendLedger({ database });
+  const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const jevVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
@@ -88,13 +90,14 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
           url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }),
         }),
       pause: systemPause,
-      recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
+      recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock, ownerTimeZone }),
     }),
     spend: {
       ledger,
       provider: JEV_SPEND_PROVIDER,
       capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: env.JEV_DAILY_SPEND_CAP_USD }),
       clock: systemClock,
+      ownerTimeZone,
     },
   });
   const embeddingSpend: SpendCap = {
@@ -102,6 +105,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     provider: EMBEDDING_SPEND_PROVIDER,
     capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: env.EMBEDDING_DAILY_SPEND_CAP_USD }),
     clock: systemClock,
+    ownerTimeZone,
   };
   return {
     clock: systemClock,
@@ -145,6 +149,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
         ? null
         : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
     spendLedger: ledger,
+    ownerTimeZone,
   };
 }
 
