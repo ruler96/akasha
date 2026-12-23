@@ -14,7 +14,7 @@ export type UserLocale = {
   timeZoneSource: LocaleSource;
 };
 
-function canonicalLocaleOf({ candidate }: { candidate: unknown }): string | null {
+export function canonicalLocaleOf({ candidate }: { candidate: unknown }): string | null {
   if (typeof candidate !== 'string') return null;
   try {
     const [canonicalTag] = Intl.getCanonicalLocales(candidate);
@@ -24,13 +24,19 @@ function canonicalLocaleOf({ candidate }: { candidate: unknown }): string | null
   }
 }
 
-function timeZoneOf({ candidate }: { candidate: unknown }): string | null {
+export function canonicalTimeZoneOf({ candidate }: { candidate: unknown }): string | null {
   if (typeof candidate !== 'string') return null;
   try {
     return new Intl.DateTimeFormat(DEFAULT_LOCALE, { timeZone: candidate }).resolvedOptions().timeZone;
   } catch {
     return null;
   }
+}
+
+const ISO_DATE_LOCALE = 'en-CA';
+
+export function localDayOf({ milliseconds, timeZone }: { milliseconds: number; timeZone: string }): string {
+  return new Intl.DateTimeFormat(ISO_DATE_LOCALE, { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(milliseconds);
 }
 
 export function parseBrowserLocale({ candidate }: { candidate: unknown }): { locale: string; source: LocaleSource } {
@@ -40,7 +46,13 @@ export function parseBrowserLocale({ candidate }: { candidate: unknown }): { loc
 }
 
 export function parseBrowserTimeZone({ candidate }: { candidate: unknown }): { timeZone: string; source: LocaleSource } {
-  const timeZone = timeZoneOf({ candidate });
+  const timeZone = canonicalTimeZoneOf({ candidate });
   if (timeZone === null) return { timeZone: DEFAULT_TIME_ZONE, source: LocaleSource.Fallback };
   return { timeZone, source: LocaleSource.Browser };
+}
+
+export function userLocaleOf({ browserLanguage, browserTimeZone }: { browserLanguage: unknown; browserTimeZone: unknown }): UserLocale {
+  const { locale, source: localeSource } = parseBrowserLocale({ candidate: browserLanguage });
+  const { timeZone, source: timeZoneSource } = parseBrowserTimeZone({ candidate: browserTimeZone });
+  return { locale, timeZone, localeSource, timeZoneSource };
 }

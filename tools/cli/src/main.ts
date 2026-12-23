@@ -1,6 +1,7 @@
 import { systemClock } from '@akasha/core';
 import { runCommand } from '@akasha/media-preparer';
 import { estimateVerifyUsd } from './import-cost-adapter';
+import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { processEnvironment } from './node-adapters';
@@ -167,10 +168,10 @@ async function main(): Promise<void> {
   if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Watch)
     return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd, clock, environment, platform: process.platform, keychain });
-  if (command === Command.Login) return loginCommand({ argv, clock, environment, keychain });
+  if (command === Command.Login) return loginCommand({ argv, clock, environment, keychain, startCallback: startCallbackServer });
   if (command === Command.Logout) return logoutCommand({ environment, keychain });
   if (command === Command.Whoami) return whoamiCommand({ argv, clock, environment, keychain });
-  if (command === Command.Setup) return setupCommand({ argv, clock, environment, keychain });
+  if (command === Command.Setup) return setupCommand({ argv, clock, environment, keychain, startCallback: startCallbackServer });
   return exportCommand({ argv });
 }
 
