@@ -29,6 +29,8 @@ import type {
   RestoreRepository,
   SourceMoveRepository,
   MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -52,6 +54,8 @@ export type BrainDependencies = {
   verificationRepository: VerificationRepository;
   sourceMoveRepository: SourceMoveRepository;
   mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
   intakeRepository: IntakeRepository;
   edgeJobRepository: EdgeJobRepository;
   edgeSourceCatalog: EdgeSourceCatalog;

@@ -1,5 +1,4 @@
 import {
-  auditStatement,
   unsupportedReasonOf,
   type PendingMediaJob,
   OVERSIZED_TEXT_POINTER_PREFIX,
@@ -9,25 +8,16 @@ import {
   refusedMediaOf,
   type RefusedMedia,
   AuditedTable,
-  clientRenderedMediaPreparationStatement,
   ATTACH_MEDIA_MAX_ATTACHMENTS,
   ATTACH_MEDIA_MAX_SHA256S,
   EXTERNAL_REFERENCE_MAX_LENGTH,
   isPreparableMediaOf,
-  linkMediaStatements,
-  inProgressPreparationsStatement,
-  requeueMediaJobStatement,
-  retryableFailedMediaJobCountStatement,
   mediaJobStatusOf,
-  retryFailedMediaJobsStatement,
-  retryFailedMediaPreparationsStatement,
-  mediaRenditionStatement,
   MediaJobStatus,
   mediaSha256Schema,
   RENDITION_MIMES,
   Tool,
   type AttentionMediaJob,
-  type InProgressPreparation,
   type LinkableMedia,
   type LiveSourceReference,
   type MediaJobCount,
@@ -49,7 +39,6 @@ import {
   NOT_IMPORTED_RECORD_MAX_ITEMS,
   NOT_IMPORTED_TEXT_MAX_LENGTH,
   MEDIA_QUEUED_REASON,
-  MEDIA_RETRY_COUNT_FAILED_MESSAGE,
   MEDIA_SOURCE_AMBIGUOUS_REASON,
   MEDIA_SOURCE_NOT_FOUND_REASON,
 } from './constants';
@@ -134,7 +123,7 @@ async function linkRenditions({
   renditionOf: string;
   renditions: LinkableMedia[];
 }): Promise<AttachmentResult> {
-  const { database, scope, mediaJobRepository } = context;
+  const { scope, mediaJobRepository, mediaPreparationRepository, auditLog, unitOfWork } = context;
   const [original] = await mediaJobRepository.registeredMedia({ sha256s: [renditionOf] });
   if (original === undefined)
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NOT_UPLOADED_REASON });
@@ -143,30 +132,36 @@ async function linkRenditions({
   const isRenditionTypeUnknown = renditions.some((rendition) => !RENDITION_MIMES.includes(rendition.mime));
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
   const at = instantOf({ clock: context.clock });
-  const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
+  const plan = await renditionPlanOf({ repositories: context, sourceId: source.sourceId, original, renditions, at, note: null });
   if (!plan.isChanged)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia: [] };
-  await database.transaction([
-    ...plan.statements,
-    ...renditions.map(({ sha256 }) => mediaRenditionStatement({ originalSha256: original.sha256, renditionSha256: sha256 })),
-    clientRenderedMediaPreparationStatement({ sha256: original.sha256, at }),
-    auditStatement({
-      role: scope.role,
-      action: Tool.AttachMedia,
-      table: AuditedTable.Sources,
-      target: source.sourceId,
-      detail: `${renditions.length} renditions linked`,
-      domain: source.domain,
-      sensitivity: source.sensitivity,
-      boxId: source.boxId,
-      at,
-    }),
-  ]);
+  await unitOfWork.commit({
+    operations: [
+      ...plan.operations,
+      ...renditions.map(({ sha256 }) =>
+        mediaPreparationRepository.renditionOperation({ originalSha256: original.sha256, renditionSha256: sha256 }),
+      ),
+      mediaPreparationRepository.clientRenderedOperation({ sha256: original.sha256, at }),
+      auditLog.auditOperation({
+        entry: {
+          role: scope.role,
+          action: Tool.AttachMedia,
+          table: AuditedTable.Sources,
+          target: source.sourceId,
+          detail: `${renditions.length} renditions linked`,
+          domain: source.domain,
+          sensitivity: source.sensitivity,
+          boxId: source.boxId,
+          at,
+        },
+      }),
+    ],
+  });
   return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null, refusedMedia: [] };
 }
 
 async function attachOne({ context, attachment }: { context: RoleContext; attachment: AttachmentInput }): Promise<AttachmentResult> {
-  const { database, scope, mediaJobRepository } = context;
+  const { scope, mediaJobRepository, auditLog, unitOfWork } = context;
   const { externalReference, renditionOf } = attachment;
   const sources = await mediaJobRepository.liveSourcesByReference({ externalReference });
   const [source, ...otherSources] = sources;
@@ -197,20 +192,24 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   if (unlinked.length === 0)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia };
   const at = instantOf({ clock: context.clock });
-  await database.transaction([
-    ...linkMediaStatements({ sourceId: source.sourceId, media: unlinked, at }),
-    auditStatement({
-      role: scope.role,
-      action: Tool.AttachMedia,
-      table: AuditedTable.Sources,
-      target: source.sourceId,
-      detail: `${unlinked.length} media linked`,
-      domain: source.domain,
-      sensitivity: source.sensitivity,
-      boxId: source.boxId,
-      at,
-    }),
-  ]);
+  await unitOfWork.commit({
+    operations: [
+      mediaJobRepository.linkOperation({ sourceId: source.sourceId, media: unlinked, at }),
+      auditLog.auditOperation({
+        entry: {
+          role: scope.role,
+          action: Tool.AttachMedia,
+          table: AuditedTable.Sources,
+          target: source.sourceId,
+          detail: `${unlinked.length} media linked`,
+          domain: source.domain,
+          sensitivity: source.sensitivity,
+          boxId: source.boxId,
+          at,
+        },
+      }),
+    ],
+  });
   return {
     externalReference,
     outcome: refusedMedia.length === 0 ? AttachmentOutcome.Attached : AttachmentOutcome.AttachedWithExceptions,
@@ -221,7 +220,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
 }
 
 export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, mediaJobRepository } = context;
+  const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(
     Tool.RecordNotImported,
@@ -313,7 +312,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     },
     async ({ offset, awaitingOffset, pendingOffset, unsupportedOffset, notImportedOffset }) => {
       const counts = await mediaJobRepository.mediaJobCounts();
-      const inProgress = await database.all<InProgressPreparation>(inProgressPreparationsStatement());
+      const inProgress = await mediaPreparationRepository.inProgressPreparations();
       const attentionStatuses = [MediaJobStatus.Failed, MediaJobStatus.TooLarge, MediaJobStatus.Held];
       const attention = await mediaJobRepository.attentionMediaJobs({ statuses: attentionStatuses, offset });
       const items = await Promise.all(
@@ -391,20 +390,21 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async () => {
-      const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
-      if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
+      const failedCount = await mediaJobRepository.retryableFailedMediaJobCount();
       const at = instantOf({ clock: context.clock });
       const tooLarge = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.TooLarge });
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
       const unsupported = await mediaJobRepository.mediaJobsWithStatus({ status: MediaJobStatus.Unsupported });
       const nowSupported = unsupported.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) !== MediaJobStatus.Unsupported);
       const requeued = [...restorable, ...nowSupported];
-      await database.transaction([
-        retryFailedMediaPreparationsStatement({ at }),
-        retryFailedMediaJobsStatement({ at }),
-        ...requeued.map(({ sourceId, sha256 }) => requeueMediaJobStatement({ sourceId, sha256, nextAttemptAt: at, at })),
-      ]);
-      const retried = counted.count + requeued.length;
+      await unitOfWork.commit({
+        operations: [
+          mediaPreparationRepository.retryFailedOperation({ at }),
+          mediaJobRepository.retryFailedOperation({ at }),
+          ...requeued.map(({ sourceId, sha256 }) => mediaJobRepository.requeueOperation({ sourceId, sha256, nextAttemptAt: at, at })),
+        ],
+      });
+      const retried = failedCount + requeued.length;
       if (retried > 0) await context.scheduleMediaExtraction();
       return simpleResult({ content: { retried } });
     },
