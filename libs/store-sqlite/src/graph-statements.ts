@@ -1,4 +1,4 @@
-import { entityReferencedSql, nameReferencedSql } from './unified-name-sql';
+import { entityReferencedSql, recordNameReferencedSql } from './unified-name-sql';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -280,7 +280,7 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
 }
 
 function keptNameCondition(): string {
-  return `(${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
+  return `(${recordNameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}
     OR (NOT EXISTS (SELECT 1 FROM entity_names other WHERE other.entity_id = entity_names.entity_id AND other.id <> entity_names.id)
       AND ${entityReferencedSql({ entityColumn: 'entity_names.entity_id' })}))`;
 }
@@ -292,7 +292,8 @@ function referencingSourceSql(): string {
     (SELECT source_id FROM commitments_unified WHERE owner_entity_id = entity_names.entity_id LIMIT 1),
     (SELECT source_id FROM evidence_unified WHERE entity_id = entity_names.entity_id LIMIT 1),
     (SELECT source_id FROM edges_unified WHERE from_entity_id = entity_names.entity_id LIMIT 1),
-    (SELECT source_id FROM edges_unified WHERE to_entity_id = entity_names.entity_id LIMIT 1)
+    (SELECT source_id FROM edges_unified WHERE to_entity_id = entity_names.entity_id LIMIT 1),
+    (SELECT origin_source_id FROM entity_aliases_unified WHERE entity_id = entity_names.entity_id AND origin_source_id <> ? LIMIT 1)
   )`;
 }
 
@@ -343,7 +344,7 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
         SET origin_source_id = ${referencingSourceSql()}
         WHERE entity_names.origin_source_id = ?
           AND ${keptNameCondition()}`,
-      params: [sourceId],
+      params: [sourceId, sourceId],
     },
     { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
     {

@@ -68,7 +68,9 @@ describe('sqlEntityRepository', () => {
     const intoEntityId = await seedEntity({ database, name: 'Rafael Lima', aliases: [], source: WORK_SOURCE });
 
     await sqlUnitOfWork({ database }).commit({
-      operations: [sqlEntityRepository({ database }).mergeEntitiesOperation({ fromEntityId, intoEntityId, at: '2026-12-22T00:00:00.000Z' })],
+      operations: [
+        sqlEntityRepository({ database }).mergeEntitiesOperation({ fromEntityId, intoEntityId, at: '2026-12-22T00:00:00.000Z' }),
+      ],
     });
 
     expect(await database.first({ sql: 'SELECT id FROM entities_unified WHERE id = ?', params: [fromEntityId] })).toBeNull();

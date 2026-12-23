@@ -90,9 +90,12 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     },
     async ({ records, format, isLastBatch }) => {
       const formatVersion = format === undefined ? LEGACY_EXPORT_FORMAT_VERSION : format.version;
-      if (!SUPPORTED_FORMAT_VERSIONS.includes(formatVersion)) return errorResult({ message: unsupportedFormatMessage({ version: formatVersion }) });
+      if (!SUPPORTED_FORMAT_VERSIONS.includes(formatVersion))
+        return errorResult({ message: unsupportedFormatMessage({ version: formatVersion }) });
       const parsed =
-        formatVersion === EXPORT_FORMAT_VERSION ? z.array(restoreRecordSchema).safeParse(records) : z.array(restoreLegacyRecordSchema).safeParse(records);
+        formatVersion === EXPORT_FORMAT_VERSION
+          ? z.array(restoreRecordSchema).safeParse(records)
+          : z.array(restoreLegacyRecordSchema).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
       try {
         const at = instantOf({ clock: context.clock });
@@ -100,7 +103,8 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
         const isOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
-        if (isOpen && (await restoreRepository.sessionFormatVersion()) !== formatVersion) return errorResult({ message: FORMAT_CHANGED_MESSAGE });
+        if (isOpen && (await restoreRepository.sessionFormatVersion()) !== formatVersion)
+          return errorResult({ message: FORMAT_CHANGED_MESSAGE });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
         await restoreRepository.stageBatch({ records: parsed.data, at, isSessionOpen: isOpen, formatVersion });

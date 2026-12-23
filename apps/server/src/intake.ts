@@ -18,7 +18,7 @@ import {
   type UnifiedEntityNames,
 } from '@akasha/core';
 import { unjudgedEdgeOperationsOf } from './edge-origin-operations';
-import { ensureEntities, resolveEntity, targetOfName } from './entities';
+import { attachEntityNameOperation, ensureEntities, resolveEntity, targetOfName } from './entities';
 import type { IntakeClassification } from './schemas';
 
 export type ClassificationOutcome = { operations: WriteOperation[]; divergences: Divergence[] };
@@ -42,24 +42,51 @@ export function proposedRelationshipOf({ relationship }: { relationship: Relatio
   };
 }
 
+type EndpointOutcome = { target: EntityTarget; operations: WriteOperation[] };
+
 async function endpointOf({
   unifiedEntities,
   grant,
   targets,
   name,
   boxId,
+  domain,
+  sensitivity,
+  sourceId,
+  at,
 }: {
   unifiedEntities: UnifiedEntityNames;
   grant: GrantScope;
   targets: Map<string, EntityTarget>;
   name: string;
   boxId: number;
-}): Promise<EntityTarget | null> {
+  domain: Domain;
+  sensitivity: Sensitivity;
+  sourceId: string;
+  at: string;
+}): Promise<EndpointOutcome | null> {
   const listed = targets.get(normalizeText({ text: name }));
-  if (listed !== undefined) return listed;
+  if (listed !== undefined) return { target: listed, operations: [] };
   const existing = await resolveEntity({ unifiedEntities, grant, name, scope: { boxId } });
   if (existing === null) return null;
-  return targetOfEntity({ entity: existing });
+  const target = targetOfEntity({ entity: existing });
+  if (existing.boxId === boxId) return { target, operations: [] };
+  return {
+    target,
+    operations: [
+      attachEntityNameOperation({
+        unifiedEntities,
+        entityId: existing.entityId,
+        name,
+        kind: EntityKind.Person,
+        boxId,
+        domain,
+        sensitivity,
+        originSourceId: sourceId,
+        at,
+      }),
+    ],
+  };
 }
 
 export async function classificationOperations({
@@ -112,18 +139,19 @@ export async function classificationOperations({
   const endpoints = await Promise.all(
     relationships.map(async (relationship) => ({
       relationship,
-      from: await endpointOf({ unifiedEntities, grant, targets, name: relationship.from, boxId }),
-      to: await endpointOf({ unifiedEntities, grant, targets, name: relationship.to, boxId }),
+      from: await endpointOf({ unifiedEntities, grant, targets, name: relationship.from, boxId, domain, sensitivity, sourceId, at }),
+      to: await endpointOf({ unifiedEntities, grant, targets, name: relationship.to, boxId, domain, sensitivity, sourceId, at }),
     })),
   );
   const resolved = endpoints.flatMap(({ relationship, from, to }) => {
-    const isResolved = from !== null && to !== null && from.name !== to.name;
+    const isResolved = from !== null && to !== null && from.target.name !== to.target.name;
     return isResolved ? [{ relationship, from, to }] : [];
   });
   const dropped = relationships.length - resolved.length;
   return {
     operations: [
       ...operations,
+      ...resolved.flatMap(({ from, to }) => [...from.operations, ...to.operations]),
       graphRepository.proposedFactsOperation({
         facts: classification.facts,
         entities: classification.facts.map((fact) => targetOfName({ targets, name: fact.subject })),
@@ -138,8 +166,8 @@ export async function classificationOperations({
           graphRepository,
           edgeOriginRepository,
           request: {
-            from: from.reference,
-            to: to.reference,
+            from: from.target.reference,
+            to: to.target.reference,
             relationship: proposedRelationshipOf({ relationship }),
             status: relationship.status,
             originModel: model,

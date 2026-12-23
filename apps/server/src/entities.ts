@@ -1,6 +1,8 @@
 import {
   AuditedTable,
+  EntityKind,
   normalizeText,
+  SENSITIVITY_ORDER,
   targetOfEntity,
   Tool,
   type AuditLog,
@@ -22,6 +24,8 @@ function preferredNameOf({ names, boxId }: { names: UnifiedEntityName[]; boxId: 
   const [best] = [...names].sort((left, right) => {
     const sameBoxOrder = Number(right.boxId === boxId) - Number(left.boxId === boxId);
     if (sameBoxOrder !== 0) return sameBoxOrder;
+    const sensitivityOrder = SENSITIVITY_ORDER.indexOf(right.sensitivity) - SENSITIVITY_ORDER.indexOf(left.sensitivity);
+    if (sensitivityOrder !== 0) return sensitivityOrder;
     return left.entityId - right.entityId;
   });
   return best;
@@ -139,12 +143,12 @@ export async function ensureEntities({
   const operations = resolved.flatMap(({ request, found, aliasMatches }): WriteOperation[] => {
     if (found !== null) {
       return [
-        unifiedEntities.attachNameOperation({
+        attachEntityNameOperation({
+          unifiedEntities,
           entityId: found.entityId,
-          boxId,
           name: request.name,
-          normalizedName: normalizeText({ text: request.name }),
           kind: request.kind,
+          boxId,
           domain,
           sensitivity,
           originSourceId: sourceId,
@@ -177,6 +181,40 @@ export async function ensureEntities({
     }),
   );
   return { operations, targets };
+}
+
+export function attachEntityNameOperation({
+  unifiedEntities,
+  entityId,
+  name,
+  kind,
+  boxId,
+  domain,
+  sensitivity,
+  originSourceId,
+  at,
+}: {
+  unifiedEntities: UnifiedEntityNames;
+  entityId: number;
+  name: string;
+  kind: EntityKind;
+  boxId: number;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  originSourceId: string;
+  at: string;
+}): WriteOperation {
+  return unifiedEntities.attachNameOperation({
+    entityId,
+    boxId,
+    name,
+    normalizedName: normalizeText({ text: name }),
+    kind,
+    domain,
+    sensitivity,
+    originSourceId,
+    at,
+  });
 }
 
 export function targetOfName({ targets, name }: { targets: Map<string, EntityTarget>; name: string }): EntityTarget {

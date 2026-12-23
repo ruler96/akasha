@@ -3,6 +3,7 @@ import {
   DATABASE_FALSE,
   EnrichmentStatus,
   FactStatus,
+  HIDDEN_OWNER_NAME,
   type BoxScope,
   type SqlParameter,
   type SqlStatement,
@@ -64,13 +65,23 @@ export function roleOpenCommitmentsStatement({
   const filter = rowScopeClauseSql({ boxScope, prefix: 'c.' });
   const ownerFilter: { sql: string; params: SqlParameter[] } =
     entityId === undefined ? { sql: '', params: [] } : { sql: ' AND c.owner_entity_id = ?', params: [entityId] };
+  const ownerNameScope = boxScopeConditionSql({ boxScope, prefix: 'n.' });
   return {
-    sql: `SELECT c.id AS id, (SELECT n.name FROM entity_names n WHERE n.entity_id = c.owner_entity_id AND n.box_id = c.box_id ORDER BY n.id LIMIT 1) AS owner,
+    sql: `SELECT c.id AS id, COALESCE((SELECT n.name FROM entity_names n WHERE n.entity_id = c.owner_entity_id AND ${ownerNameScope.sql} ORDER BY n.id LIMIT 1), ?) AS owner,
         c.description AS description, c.due_date AS dueDate, c.status AS status, c.source_id AS sourceId, c.domain AS domain, c.sensitivity AS sensitivity
       FROM commitments_unified c
       WHERE c.status = ? AND c.due_date >= ? AND c.due_date <= ?${ownerFilter.sql}${filter.sql}
       ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [CommitmentStatus.Open, from, until, ...ownerFilter.params, ...filter.params, limit],
+    params: [
+      ...ownerNameScope.params,
+      HIDDEN_OWNER_NAME,
+      CommitmentStatus.Open,
+      from,
+      until,
+      ...ownerFilter.params,
+      ...filter.params,
+      limit,
+    ],
   };
 }
 
