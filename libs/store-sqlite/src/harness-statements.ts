@@ -1,16 +1,26 @@
-import { ChunkKind, DATABASE_FALSE, EnrichmentStatus, FactStatus, ReviewOrigin, type BoxScope, type SqlStatement } from '@akasha/core';
-import { boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
+import {
+  ChunkKind,
+  DATABASE_FALSE,
+  EnrichmentStatus,
+  FactStatus,
+  HIDDEN_OWNER_NAME,
+  ReviewOrigin,
+  type BoxScope,
+  type SqlStatement,
+} from '@akasha/core';
+import { boxScopeConditionSql, boxVisibilitySql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  const subjectNameScope = boxScopeConditionSql({ boxScope, prefix: 'n.' });
   return {
-    sql: `SELECT f.id AS id, (SELECT n.name FROM entity_names n WHERE n.entity_id = f.subject_entity_id AND n.box_id = f.box_id ORDER BY n.id LIMIT 1) AS subject,
+    sql: `SELECT f.id AS id, COALESCE((SELECT n.name FROM entity_names n WHERE n.entity_id = f.subject_entity_id AND ${subjectNameScope.sql} ORDER BY n.id LIMIT 1), ?) AS subject,
         f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom, f.domain AS domain, f.sensitivity AS sensitivity
       FROM facts_unified f
       WHERE f.status = ? AND f.valid_to IS NULL${filter.sql}
       ORDER BY f.id DESC LIMIT ?`,
-    params: [FactStatus.Accepted, ...filter.params, limit],
+    params: [...subjectNameScope.params, HIDDEN_OWNER_NAME, FactStatus.Accepted, ...filter.params, limit],
   };
 }
 
