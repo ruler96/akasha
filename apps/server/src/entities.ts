@@ -16,6 +16,8 @@ import {
   type WriteOperation,
 } from '@akasha/core';
 
+export const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
+
 export async function resolveEntity({
   entities,
   grant,
