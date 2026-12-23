@@ -1,4 +1,4 @@
-import { rowScopeClauseSql } from './box-scope-sql';
+import { boxScopeConditionSql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 import {
   ChunkKind,
@@ -6,6 +6,7 @@ import {
   EDGE_MERGE_CANDIDATE_LABEL,
   EvidenceKind,
   FactStatus,
+  HIDDEN_OWNER_NAME,
   jsonInSql,
   type BoxScope,
   type RelationKind,
@@ -16,9 +17,18 @@ import {
 const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_from AS validFrom,
   valid_to AS validTo, status, source_id AS sourceId, domain, sensitivity`;
 
-const EDGE_COLUMNS = `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId, f.canonical_name AS fromName,
-  t.canonical_name AS toName, e.relation AS relation, e.label AS label, e.valid_from AS validFrom, e.valid_to AS validTo,
-  e.status AS status, e.review_origin AS reviewOrigin, e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`;
+function edgeColumnsOf({ boxScope }: { boxScope: BoxScope }): { sql: string; params: SqlParameter[] } {
+  const fromVisible = boxScopeConditionSql({ boxScope, prefix: 'f.' });
+  const toVisible = boxScopeConditionSql({ boxScope, prefix: 't.' });
+  return {
+    sql: `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId,
+  CASE WHEN ${fromVisible.sql} THEN f.canonical_name ELSE ? END AS fromName,
+  CASE WHEN ${toVisible.sql} THEN t.canonical_name ELSE ? END AS toName, e.relation AS relation, e.label AS label,
+  e.valid_from AS validFrom, e.valid_to AS validTo, e.status AS status, e.review_origin AS reviewOrigin,
+  e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`,
+    params: [...fromVisible.params, HIDDEN_OWNER_NAME, ...toVisible.params, HIDDEN_OWNER_NAME],
+  };
+}
 
 const EDGE_JOINS = 'edges e JOIN entities f ON f.id = e.from_entity_id JOIN entities t ON t.id = e.to_entity_id';
 
@@ -167,11 +177,13 @@ export function neighborEdgesStatement({
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
   const boxFilter = boxFilterOf({ boxId });
+  const columns = edgeColumnsOf({ boxScope });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
+    sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS}
       WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
     params: [
+      ...columns.params,
       entityId,
       entityId,
       ...boxFilter.params,
@@ -207,12 +219,14 @@ export function edgesBetweenStatement({
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const boxFilter = boxFilterOf({ boxId });
+  const columns = edgeColumnsOf({ boxScope });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
+    sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS}
       WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))${boxFilter.sql}
         AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
     params: [
+      ...columns.params,
       entityId,
       otherEntityId,
       otherEntityId,
@@ -237,9 +251,10 @@ export function edgesByIdsStatement({
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const edgeIdCondition = jsonInSql({ column: 'e.id', values: edgeIds });
+  const columns = edgeColumnsOf({ boxScope });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE ${edgeIdCondition.sql}${scopeFilter.sql}${visibilityFilter.sql}`,
-    params: [...edgeIdCondition.params, ...scopeFilter.params, ...visibilityFilter.params],
+    sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS} WHERE ${edgeIdCondition.sql}${scopeFilter.sql}${visibilityFilter.sql}`,
+    params: [...columns.params, ...edgeIdCondition.params, ...scopeFilter.params, ...visibilityFilter.params],
   };
 }
 
