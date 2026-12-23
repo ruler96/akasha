@@ -56,3 +56,5 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [The system pause rejects when aborted](pause-abort/spec.md) | An aborted pause rejects with the abort reason instead of waiting forever | In review |
 | [CLI fake session log contract](cli-fake-session-log-contract/spec.md) | The CLI fake session log persists lines like the real log, so tail assertions match production | In review |
 | [Output text and page language (L7, part 1)](user-locale-output-text/spec.md) | The catalogue keyed by output text, the Accept-Language locale on the sign-in page, and the recorded English fallback | In review |
+| [Core storage port](core-storage-port/spec.md) | `libs/core` holds no storage engine: the SQL moves behind a storage port in `libs/store-sqlite`, and the tables, tool surface and owner data stay as they are | Draft |
+| [Features index merges by union and is checked](features-index/spec.md) | `docs/features/README.md` merges by union, and `pnpm docs:check` fails on a feature folder with no row, two rows, or a row whose folder is missing | In review |
