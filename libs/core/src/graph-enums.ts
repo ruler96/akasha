@@ -4,6 +4,11 @@ export enum FactStatus {
   Rejected = 'rejected',
 }
 
+export enum ReviewOrigin {
+  Owner = 'owner',
+  Automatic = 'automatic',
+}
+
 export enum CommitmentStatus {
   Open = 'open',
   Done = 'done',

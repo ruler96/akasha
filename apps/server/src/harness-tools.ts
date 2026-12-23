@@ -171,7 +171,12 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           recentFacts: facts.kept,
           recentSources: sources.kept,
           boxes: boxes.kept,
-          pending: { enrichment: pendingEnrichment, proposedFacts: proposed.facts, proposedRelationships: proposed.relationships },
+          pending: {
+            enrichment: pendingEnrichment,
+            proposedFacts: proposed.facts,
+            proposedRelationships: proposed.relationships,
+            automaticRelationships: proposed.automaticRelationships,
+          },
           handoffs: {
             open: openHandoffCount,
             newest: newestHandoff,

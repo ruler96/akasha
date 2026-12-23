@@ -1,4 +1,14 @@
-import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, ChunkKind, Sensitivity, Tool, type Domain } from '@akasha/core';
+import {
+  AuditedTable,
+  boxScopeOf,
+  canonicalLocaleOf,
+  canonicalTimeZoneOf,
+  ChunkKind,
+  RelationshipReview,
+  Sensitivity,
+  Tool,
+  type Domain,
+} from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
@@ -7,6 +17,7 @@ import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants'
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
+import { acceptProposedRelationships } from './relationship-review';
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -31,7 +42,9 @@ type OwnerToolsContext = Pick<
   | 'graphRepository'
   | 'edgeOriginRepository'
   | 'scope'
+  | 'graphReadModel'
   | 'storeOwnerEdgeCeiling'
+  | 'storeOwnerRelationshipReview'
   | 'storeOwnerIgnoredChunkKinds'
   | 'unitOfWork'
 >;
@@ -148,6 +161,29 @@ export function registerOwnerTools({
       await account.setEdgeExtractionCeiling({ ceiling });
       await context.storeOwnerEdgeCeiling({ ceiling });
       return simpleResult({ content: { ceiling } });
+    },
+  );
+
+  server.registerTool(
+    Tool.SetRelationshipReview,
+    {
+      description:
+        'Sets how new relationships are accepted. owner_reviews keeps them proposed until you review them. accept_automatically accepts them at once and marks them as not reviewed by the owner; switching to it also accepts the proposed ones now. Owner only.',
+      inputSchema: z.object({ mode: z.enum(RelationshipReview) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ mode }) => {
+      await account.setRelationshipReview({ mode });
+      await context.storeOwnerRelationshipReview({ mode });
+      if (mode === RelationshipReview.AcceptAutomatically) {
+        await acceptProposedRelationships({
+          graphReadModel: context.graphReadModel,
+          graphRepository,
+          unitOfWork,
+          boxScope: boxScopeOf({ scope }),
+        });
+      }
+      return simpleResult({ content: { mode } });
     },
   );
 

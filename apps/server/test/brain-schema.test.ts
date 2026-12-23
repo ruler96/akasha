@@ -308,6 +308,7 @@ describe('migrating a brain of the previous version to boxes', () => {
         ['original_date', 'external_reference', 'superseded_by', 'part_of_source_id', 'part_index'].forEach((column) =>
           storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
         );
+        storage.sql.exec('ALTER TABLE edges DROP COLUMN review_origin');
         storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_WITH_BOXES);
         const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });

@@ -1,5 +1,5 @@
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
-import type { ChunkKind, Sensitivity, UserLocale } from '@akasha/core';
+import type { ChunkKind, RelationshipReview, Sensitivity, UserLocale } from '@akasha/core';
 import { d1DirectoryStoreOf } from './d1-directory-store';
 
 export type OwnerRecord = {
@@ -9,6 +9,7 @@ export type OwnerRecord = {
   sessionsValidAfter: string | null;
   userLocale: UserLocale;
   edgeCeiling: Sensitivity;
+  relationshipReview: RelationshipReview;
   ignoredChunkKinds: ChunkKind[];
 };
 
@@ -39,6 +40,7 @@ export type DirectoryStore = {
   refreshUserLocale: ({ ownerId, userLocale }: { ownerId: string; userLocale: UserLocale }) => Promise<void>;
   setOwnerLocale: ({ ownerId, locale, timeZone }: { ownerId: string; locale: string; timeZone: string }) => Promise<void>;
   setOwnerEdgeCeiling: ({ ownerId, ceiling }: { ownerId: string; ceiling: Sensitivity }) => Promise<void>;
+  setOwnerRelationshipReview: ({ ownerId, mode }: { ownerId: string; mode: RelationshipReview }) => Promise<void>;
   setOwnerIgnoredChunkKinds: ({ ownerId, ignoredKinds }: { ownerId: string; ignoredKinds: ChunkKind[] }) => Promise<void>;
   findPasskey: ({ credentialId }: { credentialId: string }) => Promise<PasskeyRecord | null>;
   listPasskeys: ({ ownerId }: { ownerId: string }) => Promise<PasskeySummary[]>;

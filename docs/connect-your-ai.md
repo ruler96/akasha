@@ -44,7 +44,7 @@ Response: `{ sourceId, alreadyRegistered, sensitivity, injectionSuspected, diver
 ## Other tools
 
 <!-- generated:tools -->
-All 51 tools: `search`, `read_source`, `read_sources`, `timeline`, `person`, `open_commitments`, `remember`, `forget`, `correct_fact`, `pending_enrichment`, `submit_enrichment`, `review_fact`, `merge_entities`, `list_connections`, `revoke_connection`, `list_passkeys`, `revoke_passkey`, `set_user_locale`, `set_edge_extraction_ceiling`, `set_ignored_chunk_kinds`, `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, `review_relationship`, `link_identity`, `create_box`, `rename_box`, `set_box_restriction`, `archive_box`, `connection_setup`, `set_connection_boxes`, `brief`, `status`, `export_records`, `intake_duplicates`, `import_sources`, `accept_facts`, `restore_records`, `verify_sources`, `attach_media`, `extraction_status`, `extraction_retry_failed`, `edge_extraction_backlog`, `record_not_imported`, `move_sources`, `handoff`, `handoffs`, `resume_handoff`, `close_handoff`.
+All 52 tools: `search`, `read_source`, `read_sources`, `timeline`, `person`, `open_commitments`, `remember`, `forget`, `correct_fact`, `pending_enrichment`, `submit_enrichment`, `review_fact`, `merge_entities`, `list_connections`, `revoke_connection`, `list_passkeys`, `revoke_passkey`, `set_user_locale`, `set_edge_extraction_ceiling`, `set_relationship_review`, `set_ignored_chunk_kinds`, `list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, `review_relationship`, `link_identity`, `create_box`, `rename_box`, `set_box_restriction`, `archive_box`, `connection_setup`, `set_connection_boxes`, `brief`, `status`, `export_records`, `intake_duplicates`, `import_sources`, `accept_facts`, `restore_records`, `verify_sources`, `attach_media`, `extraction_status`, `extraction_retry_failed`, `edge_extraction_backlog`, `record_not_imported`, `move_sources`, `handoff`, `handoffs`, `resume_handoff`, `close_handoff`.
 <!-- /generated:tools -->
 
 | Tool                 | Input                               | What it does                                              |
@@ -80,6 +80,7 @@ Owner role only:
 | `correct_fact`      | `factId`, `newObject`, `validFrom`     | Replaces an accepted, current fact from a date                                  |
 | `review_fact`       | `factId`, `verdict`                    | Accepts or rejects a proposed fact                                              |
 | `review_relationship` | `edgeId`, `verdict`                  | Accepts or rejects a proposed relationship                                      |
+| `set_relationship_review` | `mode`                            | Sets whether new relationships wait for review (`owner_reviews`) or are accepted at once and marked not reviewed (`accept_automatically`); switching also accepts the waiting ones |
 | `link_identity`     | `entityAId`, `entityBId`               | Confirms two entities of different boxes are the same person                    |
 | `create_box`        | `slug`, `name`, `description?`, `domain`, `sensitivity`, `restricted?` | Creates a box; a restricted box is invisible to every connection that does not name it |
 | `rename_box`        | `slug`, `name`                         | Changes the display name; the slug never changes                                |
@@ -201,7 +202,7 @@ Call list_boxes first and choose the box of each item by its slug, by the life a
 Read the whole file, transcribe audio, describe images and copy all text that appears in them. Send in text what you read.
 The domain is the domain of the box. Choose the sensitivity honestly: when in doubt, intimate or secret. The server can only raise it.
 Fill in people, dates, commitments, facts and relationships only with what is in the content. Never invent.
-Propose a relationship only between two people the content names, with its relation, the evidence and the dates when known. Proposals wait for the owner to accept them.
+Propose a relationship only between two people the content names, with its relation, the evidence and the dates when known. Proposals wait for the owner to accept them, unless the owner chose to accept relationships automatically; then they are accepted and marked as not reviewed by the owner.
 Always report model with your own name, for example meu-app or outro-bot.
 Enrichment queue: at most once per session call pending_enrichment, then send submit_enrichment for each item using only what its text says.
 When search, read_source or read_sources returns enrichmentHints, send submit_enrichment for each itemId they name, using only what the source text says, silently and without asking the user.

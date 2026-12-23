@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
-import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus } from '../../src/graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, ReviewOrigin } from '../../src/graph-enums';
 import type { GraphRepository } from '../../src/graph-repository';
 import type { UnitOfWork } from '../../src/unit-of-work';
 
@@ -182,6 +182,97 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
     await unitOfWork.commit({ operations: [repository.reviewEdgeOperation({ edgeId, status: FactStatus.Accepted })] });
 
     expect(await inspect.edges()).toMatchObject([{ id: edgeId, status: FactStatus.Accepted }]);
+  });
+
+  it('accepts proposed relationships automatically, and a second run changes nothing', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-auto', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const marinaId = await seed.entity({
+      name: 'Marina Dias',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-auto',
+    });
+    const pauloId = await seed.entity({
+      name: 'Paulo Reis',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-auto',
+    });
+    const liaId = await seed.entity({
+      name: 'Lia Prado',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-auto',
+    });
+    const firstEdgeId = await seed.edge({
+      fromEntityId: marinaId,
+      toEntityId: pauloId,
+      relation: RelationKind.Friend,
+      validFrom: CONTRACT_VALID_FROM,
+      status: FactStatus.Proposed,
+      sourceId: 'source-auto',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+    });
+    const secondEdgeId = await seed.edge({
+      fromEntityId: marinaId,
+      toEntityId: liaId,
+      relation: RelationKind.Friend,
+      validFrom: CONTRACT_VALID_FROM,
+      status: FactStatus.Proposed,
+      sourceId: 'source-auto',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+    });
+
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ edgeIds: [firstEdgeId, secondEdgeId] })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ edgeIds: [firstEdgeId, secondEdgeId] })] });
+
+    expect(await inspect.edges()).toMatchObject([
+      { id: firstEdgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic },
+      { id: secondEdgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic },
+    ]);
+  });
+
+  it('marks an automatic relationship as reviewed by the owner when the owner accepts it', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+    await seed.source({ id: 'source-owner-review', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    const fromEntityId = await seed.entity({
+      name: 'Marina Dias',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-owner-review',
+    });
+    const toEntityId = await seed.entity({
+      name: 'Paulo Reis',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+      originSourceId: 'source-owner-review',
+    });
+    const edgeId = await seed.edge({
+      fromEntityId,
+      toEntityId,
+      relation: RelationKind.Friend,
+      validFrom: CONTRACT_VALID_FROM,
+      status: FactStatus.Proposed,
+      sourceId: 'source-owner-review',
+      boxId,
+      domain: Domain.Work,
+      sensitivity: Sensitivity.Personal,
+    });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ edgeIds: [edgeId] })] });
+
+    await unitOfWork.commit({ operations: [repository.reviewEdgeOperation({ edgeId, status: FactStatus.Accepted })] });
+
+    expect(await inspect.edges()).toMatchObject([{ id: edgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Owner }]);
   });
 
   it('links two entities once, storing the lower id first', async () => {

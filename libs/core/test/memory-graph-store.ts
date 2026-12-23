@@ -1,5 +1,6 @@
 import {
   FactStatus,
+  ReviewOrigin,
   type BoxScope,
   type GraphReadModel,
   type PathRow,
@@ -19,6 +20,7 @@ type MemoryEdge = {
   validFrom: string;
   validTo: string | null;
   status: FactStatus;
+  reviewOrigin: ReviewOrigin;
   boxId: number;
   domain: MemoryBox['domain'];
   sensitivity: MemoryBox['sensitivity'];
@@ -76,6 +78,7 @@ export function memoryGraphStore(): GraphStore {
       validFrom: edge.validFrom,
       validTo: edge.validTo,
       status: edge.status,
+      reviewOrigin: edge.reviewOrigin,
       confidence: 1,
       evidence: '',
       sourceId: 'contract-source',
@@ -170,12 +173,18 @@ export function memoryGraphStore(): GraphStore {
       const access: EdgeAccessRow = {
         id: edge.id,
         status: edge.status,
+        reviewOrigin: edge.reviewOrigin,
         domain: edge.domain,
         sensitivity: edge.sensitivity,
         boxId: edge.boxId,
       };
       return access;
     },
+    proposedEdgeIds: async ({ limit, boxScope }) =>
+      edges
+        .filter((edge) => edge.status === FactStatus.Proposed && edgeVisible({ edge, boxScope }))
+        .slice(0, limit)
+        .map((edge) => edge.id),
     identityLinksOf: async ({ entityId, boxScope }) => {
       const self = entityOf({ entityId });
       if (!visible({ boxScope, boxId: self.boxId })) return [];
@@ -203,7 +212,7 @@ export function memoryGraphStore(): GraphStore {
     seedEdge: async (edge) => {
       const id = nextId++;
       const box = boxOf({ boxId: edge.boxId });
-      edges.push({ id, ...edge, domain: box.domain, sensitivity: box.sensitivity });
+      edges.push({ id, reviewOrigin: ReviewOrigin.Owner, ...edge, domain: box.domain, sensitivity: box.sensitivity });
       return id;
     },
     seedIdentityLink: async ({ entityAId, entityBId }) => {

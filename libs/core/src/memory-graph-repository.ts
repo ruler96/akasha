@@ -1,5 +1,5 @@
 import type { Domain, RelationKind, Sensitivity } from './contract';
-import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus } from './graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, ReviewOrigin } from './graph-enums';
 import type {
   CompleteQueueRequest,
   CorrectFactRequest,
@@ -55,6 +55,7 @@ type MemoryGraphEdge = {
   relation: RelationKind;
   validFrom: string;
   status: FactStatus;
+  reviewOrigin: ReviewOrigin;
   sourceId: string;
   boxId: number;
   domain: Domain;
@@ -177,7 +178,7 @@ function correctFact({ state, request }: { state: MemoryGraphState; request: Cor
 }
 
 function insertEdge({ state, edge }: { state: MemoryGraphState; edge: NewEdgeRequest }): void {
-  const { status = FactStatus.Proposed } = edge;
+  const { status = FactStatus.Proposed, reviewOrigin = ReviewOrigin.Owner } = edge;
   const fromEntity = entityOf({ state, reference: edge.from });
   const toEntity = entityOf({ state, reference: edge.to });
   const isSymmetric = isSymmetricRelation({ relation: edge.relationship.relation });
@@ -199,6 +200,7 @@ function insertEdge({ state, edge }: { state: MemoryGraphState; edge: NewEdgeReq
     relation: edge.relationship.relation,
     validFrom: edge.relationship.validFrom,
     status,
+    reviewOrigin,
     sourceId: edge.sourceId,
     boxId: edge.boxId,
     domain: edge.domain,
@@ -338,6 +340,18 @@ export function memoryGraphRepository({ state }: { state: MemoryGraphState }): G
             .filter((edge) => edge.id === edgeId)
             .forEach((edge) => {
               edge.status = status;
+              edge.reviewOrigin = ReviewOrigin.Owner;
+            });
+        },
+      }),
+    acceptAutomaticallyOperation: ({ edgeIds }) =>
+      operationOf({
+        change: () => {
+          state.edges
+            .filter((edge) => edgeIds.includes(edge.id) && edge.status === FactStatus.Proposed)
+            .forEach((edge) => {
+              edge.status = FactStatus.Accepted;
+              edge.reviewOrigin = ReviewOrigin.Automatic;
             });
         },
       }),

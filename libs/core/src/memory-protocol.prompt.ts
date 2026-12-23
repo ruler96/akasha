@@ -23,7 +23,7 @@ const REMEMBER_PROTOCOL = [
   'Read the whole file, transcribe audio, describe images and copy all text that appears in them. Send in text what you read.',
   'The domain is the domain of the box. Choose the sensitivity honestly: when in doubt, intimate or secret. The server can only raise it.',
   'Fill in people, dates, commitments, facts and relationships only with what is in the content. Never invent.',
-  'Propose a relationship only between two people the content names, with its relation, the evidence and the dates when known. Proposals wait for the owner to accept them.',
+  'Propose a relationship only between two people the content names, with its relation, the evidence and the dates when known. Proposals wait for the owner to accept them, unless the owner chose to accept relationships automatically; then they are accepted and marked as not reviewed by the owner.',
   'Always report model with your own name, for example meu-app or outro-bot.',
 ].join('\n');
 

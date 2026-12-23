@@ -22,6 +22,7 @@ import {
   type UserLocale,
   ownerLanguageOf,
   type VerificationLanguage,
+  type RelationshipReview,
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
@@ -39,6 +40,7 @@ import {
   MEDIA_OWNER_ID_KEY,
   OWNER_LOCALE_KEY,
   OWNER_EDGE_CEILING_KEY,
+  OWNER_RELATIONSHIP_REVIEW_KEY,
   OWNER_IGNORED_CHUNK_KINDS_KEY,
   OWNER_TIME_ZONE_KEY,
   RESOURCE_ROUTE,
@@ -181,6 +183,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       pause,
       ownerTimeZone,
       ownerEdgeCeiling,
+      ownerRelationshipReview,
     } = this.dependencies;
     if (chunkEdgeModels === null) return null;
     return runChunkEdgeSlice({
@@ -200,6 +203,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
       writer: edgeWriterOf({
         ownerTimeZone,
+        relationshipReview: ownerRelationshipReview,
         auditLog: this.dependencies.auditLog,
         graphRepository: this.dependencies.graphRepository,
         edgeOriginRepository: this.dependencies.edgeOriginRepository,
@@ -275,6 +279,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     ownerId,
     userLocale,
     edgeCeiling,
+    relationshipReview,
     ignoredChunkKinds,
   }: {
     request: Request;
@@ -284,6 +289,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     ownerId: string;
     userLocale: UserLocale;
     edgeCeiling: Sensitivity;
+    relationshipReview: RelationshipReview;
     ignoredChunkKinds: ChunkKind[];
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
@@ -292,6 +298,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
     await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     await this.ctx.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
+    await this.ctx.storage.put(OWNER_RELATIONSHIP_REVIEW_KEY, relationshipReview);
     await this.ctx.storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredChunkKinds);
     const handler = createMcpHandler(
       () =>
@@ -301,6 +308,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             ownerTimeZone: this.dependencies.ownerTimeZone,
             ownerEdgeCeiling: this.dependencies.ownerEdgeCeiling,
             storeOwnerEdgeCeiling: this.dependencies.storeOwnerEdgeCeiling,
+            storeOwnerRelationshipReview: this.dependencies.storeOwnerRelationshipReview,
+            ownerRelationshipReview: this.dependencies.ownerRelationshipReview,
             ownerIgnoredChunkKinds: this.dependencies.ownerIgnoredChunkKinds,
             chunkJudgments: this.dependencies.chunkJudgmentRepository,
             storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,

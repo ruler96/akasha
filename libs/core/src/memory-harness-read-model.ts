@@ -1,7 +1,7 @@
 import type { BoxRecord, BoxScope } from './boxes';
 import { HIDDEN_OWNER_NAME } from './constants';
 import type { Domain, Sensitivity } from './contract';
-import { EnrichmentStatus, FactStatus } from './graph-enums';
+import { EnrichmentStatus, FactStatus, ReviewOrigin } from './graph-enums';
 import type { BoxCount, HarnessReadModel, ProposedCounts, RecentFact } from './harness-read-model';
 import { isRowInBoxScope } from './memory-box-visibility';
 
@@ -53,6 +53,7 @@ type MemoryEdge = {
   toEntityId: number;
   relation: string;
   status: FactStatus;
+  reviewOrigin: ReviewOrigin;
   boxId: number;
   domain: Domain;
   sensitivity: Sensitivity;
@@ -132,6 +133,12 @@ export function memoryHarnessReadModel({ state }: { state: MemoryHarnessState })
       ).length,
       relationships: state.edges.filter(
         (edge) => edge.status === FactStatus.Proposed && isRowInBoxScope({ boxScope, boxes: state.boxes, row: edge }),
+      ).length,
+      automaticRelationships: state.edges.filter(
+        (edge) =>
+          edge.status === FactStatus.Accepted &&
+          edge.reviewOrigin === ReviewOrigin.Automatic &&
+          isRowInBoxScope({ boxScope, boxes: state.boxes, row: edge }),
       ).length,
     }),
   };

@@ -9,12 +9,14 @@ import {
   FactStatus,
   isSymmetricRelation,
   normalizeText,
+  placeholders,
   SearchKind,
   STORAGE_PREFIX,
   type Domain,
   type EntityReference,
   type EntityRequest,
   type RelationKind,
+  ReviewOrigin,
   type EntityTarget,
   queuedTextOf,
   type Excerpt,
@@ -61,7 +63,14 @@ export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEn
 }
 
 export function reviewEdgeStatement({ edgeId, status }: { edgeId: number; status: FactStatus }): SqlStatement {
-  return { sql: 'UPDATE edges SET status = ? WHERE id = ?', params: [status, edgeId] };
+  return { sql: 'UPDATE edges SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
+}
+
+export function acceptAutomaticallyStatement({ edgeIds }: { edgeIds: number[] }): SqlStatement {
+  return {
+    sql: `UPDATE edges SET status = ?, review_origin = ? WHERE status = ? AND id IN (${placeholders({ values: edgeIds })})`,
+    params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, ...edgeIds],
+  };
 }
 
 export function linkIdentityStatement({ entityAId, entityBId, at }: { entityAId: number; entityBId: number; at: string }): SqlStatement {
@@ -482,11 +491,13 @@ export function insertEdgeStatement({
   sensitivity,
   boxId,
   status = FactStatus.Proposed,
+  reviewOrigin = ReviewOrigin.Owner,
 }: {
   from: EntityReference;
   to: EntityReference;
   relationship: ProposedRelationship;
   status?: FactStatus;
+  reviewOrigin?: ReviewOrigin;
   originModel: string;
   sourceId: string;
   domain: Domain;
@@ -495,8 +506,8 @@ export function insertEdgeStatement({
 }): SqlStatement {
   const endpoints = edgeEndpointsOperand({ from, to, relation: relationship.relation });
   return {
-    sql: `INSERT OR IGNORE INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id)
-      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT OR IGNORE INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
+      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       ...endpoints.params,
       relationship.relation,
@@ -506,6 +517,7 @@ export function insertEdgeStatement({
       relationship.confidence,
       originModel,
       status,
+      reviewOrigin,
       relationship.evidence,
       sourceId,
       domain,
