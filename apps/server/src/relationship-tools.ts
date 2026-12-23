@@ -1,5 +1,5 @@
 import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -24,7 +24,7 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
     .map(Number);
 }
 
-export function registerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, graphReadModel } = context;
 
   async function entityInBox({
@@ -66,7 +66,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
           : await graphReadModel.neighborEdges({
               entityId: found.entityId,
               boxId,
-              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock }) : asOf,
+              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }) : asOf,
               relation,
               limit,
               boxScope: boxScopeOf({ scope }),
@@ -104,7 +104,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         depth: maxDepth,
         limit: PATH_RESULT_LIMIT,
         boxId: origin.boxId,
-        asOf: todayIsoDate({ clock: context.clock }),
+        asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
       });

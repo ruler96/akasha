@@ -1,5 +1,5 @@
 import {
-  type MediaBlobStore,
+  type MediaBlobReader,
   backoffMillisecondsOf,
   isEmailOf,
   isGenericMimeOf,
@@ -15,20 +15,19 @@ import {
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   BudgetExhaustedError,
   FailureDisposition,
-  nextUtcMidnightOf,
+  nextLocalMidnightMilliseconds,
+  type OwnerTimeZone,
   ProviderConsumer,
   ProviderFailureKind,
   QuotaExhaustedError,
   dispositionOf,
   isPreparationNeeded,
-  mediaPreparationStatement,
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
   MEDIA_MISSING_TEXT_REASON,
   MEDIA_NO_READABLE_TEXT_REASON,
   MediaKind,
   PDF_MIME,
-  queueMediaPreparationStatement,
   mediaJobStatusOf,
   contentMimeOf,
   unrecognizedMediaReasonOf,
@@ -44,10 +43,8 @@ import {
   type ExtractedText,
   type HeldMediaJob,
   type MediaJobRepository,
-  type MediaPreparationRow,
   type MediaTextExtractor,
   type SourceTextRow,
-  type SqlDatabase,
   type Clock,
   type Random,
   type VerificationDecision,
@@ -70,7 +67,7 @@ export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange 
 
 export type MediaVerifier = ({ text }: { text: string }) => Promise<VerificationDecision | null>;
 
-export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
+export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
   return async ({ sha256, range }) => {
     try {
       return range === null ? await blobs.read({ sha256 }) : await blobs.readRange({ sha256, offset: range.offset, length: range.length });
@@ -82,7 +79,13 @@ export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
 
 type MediaRunnerRepositories = Pick<
   RoleContext,
-  'auditLog' | 'intakeRepository' | 'mediaJobRepository' | 'unitOfWork' | 'verificationRepository'
+  | 'auditLog'
+  | 'intakeRepository'
+  | 'mediaJobRepository'
+  | 'mediaPreparationRepository'
+  | 'splitRepository'
+  | 'unitOfWork'
+  | 'verificationRepository'
 >;
 
 function extractedTextOperationsOf({
@@ -163,7 +166,6 @@ async function decisionOrUnavailable({ verify, text }: { verify: MediaVerifier; 
 }
 
 async function completeJob({
-  database,
   repositories,
   job,
   kind,
@@ -172,7 +174,6 @@ async function completeJob({
   isPreparationAvailable,
   clock,
 }: {
-  database: SqlDatabase;
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   kind: MediaKind;
@@ -184,7 +185,9 @@ async function completeJob({
   const attempts = job.attempts + 1;
   const isScannedPdf = extracted.outcome === ExtractionOutcome.NoText && job.mime.toLowerCase() === PDF_MIME;
   if (isScannedPdf && isPreparationAvailable) {
-    await database.run(queueMediaPreparationStatement({ sha256: job.sha256, at: instantOf({ clock }) }));
+    await repositories.unitOfWork.commit({
+      operations: [repositories.mediaPreparationRepository.queueOperation({ sha256: job.sha256, at: instantOf({ clock }) })],
+    });
     return;
   }
   const isBlankText = extracted.outcome === ExtractionOutcome.Text && extracted.text.trim().length === 0;
@@ -356,12 +359,14 @@ async function failJob({
   error,
   clock,
   random,
+  ownerTimeZone,
 }: {
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   error: unknown;
   clock: Clock;
   random: Random;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<void> {
   if (error instanceof UnsupportedMediaError) {
     await finishJob({
@@ -379,7 +384,7 @@ async function failJob({
   const disposition =
     failureKind === null ? FailureDisposition.Permanent : dispositionOf({ consumer: ProviderConsumer.Extraction, kind: failureKind });
   if (disposition === FailureDisposition.Defer) {
-    await rescheduleForDailyWindow({ random, clock, repositories, job, error });
+    await rescheduleForDailyWindow({ random, clock, repositories, job, error, ownerTimeZone });
     return;
   }
   const attempts = job.attempts + 1;
@@ -418,14 +423,16 @@ async function rescheduleForDailyWindow({
   error,
   clock,
   random,
+  ownerTimeZone,
 }: {
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   error: unknown;
   clock: Clock;
   random: Random;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<void> {
-  const resetAt = nextUtcMidnightOf({ at: new Date(clock.now()) }).getTime();
+  const resetAt = nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() });
   const jitter = Math.floor(random.fraction() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   await repositories.unitOfWork.commit({
     operations: [
@@ -441,21 +448,21 @@ async function rescheduleForDailyWindow({
 }
 
 async function runSplitJob({
-  database,
   repositories,
   job,
   readMedia,
   verify,
   clock,
   random,
+  ownerTimeZone,
 }: {
-  database: SqlDatabase;
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   readMedia: ReadMedia;
   verify: MediaVerifier;
   clock: Clock;
   random: Random;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<void> {
   const original = await repositories.intakeRepository.sourceTextOf({ sourceId: job.sourceId });
   if (original === null) {
@@ -471,16 +478,7 @@ async function runSplitJob({
     return;
   }
   try {
-    const outcome = await runTextSplitStep({
-      random,
-      clock,
-      database,
-      intakeRepository: repositories.intakeRepository,
-      job,
-      original,
-      readMedia,
-      verify,
-    });
+    const outcome = await runTextSplitStep({ random, clock, repositories, job, original, readMedia, verify });
     if (outcome === SplitOutcome.Missing) {
       await finishJob({
         clock,
@@ -493,24 +491,24 @@ async function runSplitJob({
       });
     }
   } catch (error) {
-    await failJob({ random, clock, repositories, job, error });
+    await failJob({ random, clock, repositories, job, error, ownerTimeZone });
   }
 }
 
 async function sniffedJobOf({
-  database,
   repositories,
   job,
   readMedia,
   clock,
   random,
+  ownerTimeZone,
 }: {
-  database: SqlDatabase;
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   readMedia: ReadMedia;
   clock: Clock;
   random: Random;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<DueMediaJob | null> {
   try {
     const head = await readMedia({ sha256: job.sha256, range: { offset: 0, length: MEDIA_SNIFF_HEAD_BYTES } });
@@ -541,13 +539,12 @@ async function sniffedJobOf({
     }
     return { ...job, mime };
   } catch (error) {
-    await failJob({ random, clock, repositories, job, error });
+    await failJob({ random, clock, repositories, job, error, ownerTimeZone });
     return null;
   }
 }
 
 async function runJob({
-  database,
   repositories,
   job,
   extractor,
@@ -558,8 +555,8 @@ async function runJob({
   writeMedia,
   clock,
   random,
+  ownerTimeZone,
 }: {
-  database: SqlDatabase;
   repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   extractor: MediaTextExtractor;
@@ -570,10 +567,11 @@ async function runJob({
   writeMedia: WriteMedia;
   clock: Clock;
   random: Random;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<void> {
-  const prepared = await database.first<MediaPreparationRow>(mediaPreparationStatement({ sha256: job.sha256 }));
+  const prepared = await repositories.mediaPreparationRepository.preparationOf({ sha256: job.sha256 });
   if (prepared !== null || isPreparationNeeded({ mime: job.mime, size: job.size })) {
-    await runPreparation({ clock, database, environment: preparation, original: job, deadline, random });
+    await runPreparation({ clock, repositories, environment: preparation, original: job, deadline, random });
     return;
   }
   const status = mediaJobStatusOf({ mime: job.mime, size: job.size });
@@ -582,7 +580,7 @@ async function runJob({
     return;
   }
   if (isSplitJobOf({ mime: job.mime, size: job.size })) {
-    await runSplitJob({ random, clock, database, repositories, job, readMedia, verify });
+    await runSplitJob({ random, clock, repositories, job, readMedia, verify, ownerTimeZone });
     return;
   }
   try {
@@ -601,11 +599,10 @@ async function runJob({
     }
     if (isEmailOf({ mime: job.mime })) {
       const email = parseEmailOf({ bytes });
-      await linkEmailAttachmentsOf({ database, job, parts: email.parts, writeMedia, at: instantOf({ clock }) });
+      await linkEmailAttachmentsOf({ repositories, job, parts: email.parts, writeMedia, at: instantOf({ clock }) });
       const extracted = await emailExtractionOf({ email });
       await completeJob({
         clock,
-        database,
         repositories,
         job,
         kind: MediaKind.Document,
@@ -623,15 +620,14 @@ async function runJob({
       tiler,
       input: { bytes, mime, kind, name: job.sha256 },
     });
-    await completeJob({ clock, database, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
+    await completeJob({ clock, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
-    await failJob({ random, clock, repositories, job, error });
+    await failJob({ random, clock, repositories, job, error, ownerTimeZone });
   }
 }
 
 // NB ADR 0015: a slice stops starting jobs after its time box, so one alarm never holds the owner's object for long.
 export async function runExtractionSlice({
-  database,
   repositories,
   extractor,
   readMedia,
@@ -640,8 +636,8 @@ export async function runExtractionSlice({
   writeMedia,
   clock,
   random,
+  ownerTimeZone,
 }: {
-  database: SqlDatabase;
   repositories: MediaRunnerRepositories;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
@@ -650,6 +646,7 @@ export async function runExtractionSlice({
   writeMedia: WriteMedia;
   clock: Clock;
   random: Random;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<string | null> {
   const startedAt = clock.now();
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
@@ -658,10 +655,10 @@ export async function runExtractionSlice({
     const [declaredJob] = await repositories.mediaJobRepository.dueMediaJobs({ at: instantOf({ clock }), limit: 1 });
     if (declaredJob === undefined) return;
     const job = isGenericMimeOf({ mime: declaredJob.mime })
-      ? await sniffedJobOf({ random, clock, database, repositories, job: declaredJob, readMedia })
+      ? await sniffedJobOf({ random, clock, repositories, job: declaredJob, readMedia, ownerTimeZone })
       : declaredJob;
     if (job !== null)
-      await runJob({ random, clock, database, repositories, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
+      await runJob({ random, clock, repositories, job, extractor, readMedia, verify, preparation, deadline, writeMedia, ownerTimeZone });
     return drain();
   }
   await drain();

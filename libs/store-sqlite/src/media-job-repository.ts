@@ -25,7 +25,6 @@ import {
   requeueMediaJobStatement,
   rescheduleMediaJobStatement,
   retryFailedMediaJobsStatement,
-  retryFailedMediaPreparationsStatement,
   retryableFailedMediaJobCountStatement,
   retryMediaJobStatement,
 } from '@akasha/core';
@@ -158,6 +157,61 @@ function heldMediaJobsStatement({ sourceIds }: { sourceIds: string[] }): SqlStat
   };
 }
 
+function mediaJobStatusStatement({ sourceId, sha256 }: { sourceId: string; sha256: string }): SqlStatement {
+  return { sql: 'SELECT status AS status FROM media_jobs WHERE source_id = ? AND sha256 = ?', params: [sourceId, sha256] };
+}
+
+function renderedMediaJobStatement({
+  sourceId,
+  sha256,
+  at,
+  note,
+}: {
+  sourceId: string;
+  sha256: string;
+  at: string;
+  note: string | null;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET status = ?, last_error = ?, updated_at = ? WHERE source_id = ? AND sha256 = ?',
+    params: [MediaJobStatus.Rendered, note, at, sourceId, sha256],
+  };
+}
+
+function failPendingMediaJobsStatement({
+  sha256,
+  attempts,
+  reason,
+  at,
+}: {
+  sha256: string;
+  attempts: number;
+  reason: string;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET status = ?, attempts = ?, last_error = ?, updated_at = ? WHERE sha256 = ? AND status = ?',
+    params: [MediaJobStatus.Failed, attempts, reason, at, sha256, MediaJobStatus.Pending],
+  };
+}
+
+function reschedulePendingMediaJobsStatement({
+  sha256,
+  nextAttemptAt,
+  reason,
+  at,
+}: {
+  sha256: string;
+  nextAttemptAt: string;
+  reason: string | null;
+  at: string;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE media_jobs SET next_attempt_at = ?, last_error = ?, updated_at = ? WHERE sha256 = ? AND status = ?',
+    params: [nextAttemptAt, reason, at, sha256, MediaJobStatus.Pending],
+  };
+}
+
 function mediaJobsWithStatusStatement({ status }: { status: MediaJobStatus }): SqlStatement {
   return {
     sql: `SELECT j.source_id AS sourceId, j.sha256 AS sha256, m.mime AS mime, m.size AS size
@@ -207,7 +261,14 @@ export function sqlMediaJobRepository({ database }: { database: SqlDatabase }): 
     retryOperation: (request) => sqlWriteOperation({ statements: [retryMediaJobStatement(request)] }),
     requeueOperation: (request) => sqlWriteOperation({ statements: [requeueMediaJobStatement(request)] }),
     progressOperation: (request) => sqlWriteOperation({ statements: [progressMediaJobStatement(request)] }),
-    retryFailedOperation: ({ at }) =>
-      sqlWriteOperation({ statements: [retryFailedMediaPreparationsStatement({ at }), retryFailedMediaJobsStatement({ at })] }),
+    retryFailedOperation: ({ at }) => sqlWriteOperation({ statements: [retryFailedMediaJobsStatement({ at })] }),
+    failPendingOperation: (request) => sqlWriteOperation({ statements: [failPendingMediaJobsStatement(request)] }),
+    reschedulePendingOperation: (request) => sqlWriteOperation({ statements: [reschedulePendingMediaJobsStatement(request)] }),
+    renderedOperation: (request) => sqlWriteOperation({ statements: [renderedMediaJobStatement(request)] }),
+    mediaJobStatusOf: async ({ sourceId, sha256 }) => {
+      const row = await database.first<{ status: MediaJobStatus }>(mediaJobStatusStatement({ sourceId, sha256 }));
+      if (row === null) return null;
+      return row.status;
+    },
   };
 }

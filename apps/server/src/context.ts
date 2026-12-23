@@ -1,6 +1,7 @@
 import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
+  OwnerTimeZone,
   SourceVectorCache,
   Embedder,
   ExportRepository,
@@ -18,6 +19,8 @@ import type {
   ImportRepository,
   NotImportedRepository,
   MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
   SourceMoveRepository,
   IntakeRepository,
   VerificationRepository,
@@ -35,6 +38,7 @@ import type {
   Stopwatch,
   VectorIndex,
   UnitOfWork,
+  UserLocale,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -59,6 +63,8 @@ export type RoleContext = {
   intakeRepository: IntakeRepository;
   sourceMoveRepository: SourceMoveRepository;
   mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
@@ -82,4 +88,6 @@ export type RoleContext = {
   spendLedger: SpendLedger;
   random: Random;
   clock: Clock;
+  userLocale: UserLocale;
+  ownerTimeZone: OwnerTimeZone;
 };

@@ -1,4 +1,5 @@
 import type {
+  OwnerTimeZone,
   AuditLog,
   BoxRepository,
   BrainInventory,
@@ -29,6 +30,8 @@ import type {
   RestoreRepository,
   SourceMoveRepository,
   MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -36,6 +39,7 @@ import type {
   IntakeRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
+import type { ToolServerOf } from './tool-registrar';
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
@@ -50,8 +54,11 @@ export type BrainDependencies = {
   notImportedRepository: NotImportedRepository;
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
+  toolServerOf: ToolServerOf;
   sourceMoveRepository: SourceMoveRepository;
   mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
   intakeRepository: IntakeRepository;
   edgeJobRepository: EdgeJobRepository;
   edgeSourceCatalog: EdgeSourceCatalog;
@@ -76,4 +83,5 @@ export type BrainDependencies = {
   preparesMedia: boolean;
   edgeExtractor: EdgeExtractor | null;
   spendLedger: SpendLedger;
+  ownerTimeZone: OwnerTimeZone;
 };

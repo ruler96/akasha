@@ -1,23 +1,27 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   Tool,
   VerificationLanguage,
   type SqlDatabase,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
+  sqlAuditLog,
   sqlExportRepository,
   sqlImportRepository,
   sqlIntakeDuplicates,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlMediaJobRepository,
@@ -28,18 +32,18 @@ import {
   sqlGraphRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
-  sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
-  sqlGraphReadModel,
   sqlHandoffRepository,
   sqlHarnessReadModel,
+  sqlUnitOfWork,
+  sqlGraphReadModel,
   sqlLexicalIndex,
   sqlRoleReadModel,
-  sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { TEST_USER_LOCALE } from './owners';
 
 const INTAKE_MODEL = 'test-model';
 
@@ -61,19 +65,21 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     },
     boxRepository: sqlBoxRepository({ database }),
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    handoffRepository: sqlHandoffRepository({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     mediaJobRepository: sqlMediaJobRepository({ database }),
     intakeRepository: sqlIntakeRepository({ database }),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
-    handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
@@ -85,12 +91,20 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
-    random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
+    random: { uuid: () => crypto.randomUUID(), fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }
 

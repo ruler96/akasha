@@ -15,7 +15,7 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
@@ -63,7 +63,7 @@ export async function verificationRetryAfterSeconds({
   return Math.max(1, Math.ceil((releaseInstant - clock.now()) / MILLISECONDS_PER_SECOND));
 }
 
-export function registerOwnerVerificationTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerVerificationTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {

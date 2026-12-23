@@ -6,6 +6,7 @@ import { BASIC_INTAKE, callProtocol, callTool, obtainToken, oauthHelpers, source
 import { queryBrain, withBrain } from './brain';
 import { createOwner, primaryOwner, removeOwnerRow, suspendOwner, type TestOwner } from './owners';
 import { SOURCES, seedBrain } from './seed';
+import { testRandom } from './system-random';
 
 type Registration = { sourceId: string; alreadyRegistered: boolean };
 type Row = Record<string, unknown>;
@@ -218,7 +219,7 @@ describe('routing refuses owners that are suspended or gone', () => {
     const role = AgentRole.Owner;
     const token = `${primaryOwner().ownerId}:grant-one:secret`;
     const open = (props: unknown, presented: string | null = token) =>
-      openBrain({ env, helpers: oauthHelpers(), props, token: presented, clock: systemClock });
+      openBrain({ env, helpers: oauthHelpers(), props, token: presented, clock: systemClock, random: testRandom });
     expect(await open({ role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: 'not-a-uuid', role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: crypto.randomUUID(), role, clientId: 'client' })).toBeNull();

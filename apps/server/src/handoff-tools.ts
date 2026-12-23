@@ -9,7 +9,6 @@ import {
   assessIntake,
   boxSlugSchema,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -32,13 +31,14 @@ import { chooseBox } from './source-intake';
 import { handoffFitMessage, handoffLiveSinceOf, handoffSummaryOf, handoffTextOf, handoffViewOf, readableSourcesOf } from './handoffs';
 import { identifierSchema } from './schemas';
 import { instantOf } from './time';
+import type { ToolServer } from './tool-registrar';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 const handoffIdSchema = z.number().int().positive();
 const textItemsSchema = z.array(z.string().min(1).max(HANDOFF_ITEM_MAX_LENGTH)).max(HANDOFF_ITEMS_MAX_COUNT);
 
-export function registerHandoffTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerHandoffTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { scope, clock, handoffRepository, auditLog, unitOfWork, roleReadModel } = context;
   const { role } = scope;
 

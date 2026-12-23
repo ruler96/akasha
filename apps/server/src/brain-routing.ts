@@ -1,10 +1,10 @@
-import { AgentRole, allowedBoxesOf, type Clock, type UserLocale } from '@akasha/core';
+import { AgentRole, allowedBoxesOf, type Clock, type Random, type UserLocale } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { issuedTokenPartsOf } from './issued-token';
-import { DirectoryUnavailableError, findOwner } from './directory';
+import { DirectoryUnavailableError } from './directory';
 import type { BrainGrant, BrainStore } from './brain-store';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, requiredBindingOf } from './configuration';
@@ -12,6 +12,7 @@ import { MEDIA_PREPARATION_INSTANCE_SEPARATOR } from './constants';
 import type { MediaPreparationDurableContainer } from './media-preparation-container';
 import type { PreparationInstance } from './media-preparation-port';
 import { propsSchema } from './token-props';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 const DIRECTORY_UNAVAILABLE_MESSAGE = 'The directory cannot be read';
 
@@ -53,12 +54,14 @@ export async function openBrain({
   token,
   helpers,
   clock,
+  random,
 }: {
   env: Cloudflare.Env;
   props: unknown;
   token: string | null;
   helpers: OAuthHelpers;
   clock: Clock;
+  random: Random;
 }): Promise<OpenBrain | null> {
   const parsed = propsSchema.safeParse(props);
   if (!parsed.success) return null;
@@ -67,7 +70,7 @@ export async function openBrain({
   const issued = issuedTokenPartsOf({ token });
   if (issued === null || issued.ownerId !== ownerId) return null;
   const [owner, selection] = await Promise.all([
-    findOwner({ directory: directoryOf({ env }), ownerId }),
+    d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId }),
     d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findSelection({ grantId: issued.grantId }),
   ]).catch(() => {
     throw new DirectoryUnavailableError(DIRECTORY_UNAVAILABLE_MESSAGE);
@@ -76,13 +79,14 @@ export async function openBrain({
   if (owner.suspendedAt !== null) return null;
   const isSignedInBeforeCutOff = owner.sessionsValidAfter !== null && signedInAt <= owner.sessionsValidAfter;
   if (isSignedInBeforeCutOff) return null;
-  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers }) : null;
+  const account = role === AgentRole.Owner ? new AccountCapability({ ownerId, directory: directoryOf({ env }), helpers, clock }) : null;
   const connection = new ConnectionCapability({
     ownerId,
     grantId: issued.grantId,
     directory: directoryOf({ env }),
     origin: new URL(publicOriginOf({ env })).origin,
     clock,
+    random,
   });
   return {
     brain: brainStubOf({ env, ownerId }),
