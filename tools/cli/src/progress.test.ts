@@ -123,7 +123,7 @@ describe('withProgress', () => {
         write: (text) => writes.push(text),
         now: () => Date.now(),
         intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
-      repeat: repeatEvery,
+        repeat: repeatEvery,
         run: async () => {
           throw new Error('boom');
         },

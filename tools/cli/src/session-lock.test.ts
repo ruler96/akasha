@@ -85,13 +85,15 @@ describe('session lock', () => {
   it('does not take over a lock whose owner is still working past the stale window', async () => {
     const path = await lockPathInTemporaryDirectory();
     const first = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: SHORT_STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
     });
     const second = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: SHORT_STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -118,7 +120,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -138,7 +141,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -150,7 +154,8 @@ describe('session lock', () => {
     const path = await lockPathInTemporaryDirectory();
     await writeFile(path, '');
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: LONG_AGO_SECONDS * 1000,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -163,7 +168,13 @@ describe('session lock', () => {
   it('leaves the lock of the successor in place when the old holder finishes after a takeover', async () => {
     const path = await lockPathInTemporaryDirectory();
     const slow = createFileLock({ clock: systemClock.now, random: systemRandom, path, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
-    const successor = createFileLock({ clock: systemClock.now, random: systemRandom, path, staleMilliseconds: 0, retryMilliseconds: SHORT_RETRY_MILLISECONDS });
+    const successor = createFileLock({
+      clock: systemClock.now,
+      random: systemRandom,
+      path,
+      staleMilliseconds: 0,
+      retryMilliseconds: SHORT_RETRY_MILLISECONDS,
+    });
     const slowGate = deferred();
     const successorGate = deferred();
     const slowStarted = deferred();
@@ -193,7 +204,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -217,7 +229,8 @@ describe('session lock', () => {
     let mostHolders = 0;
     const runners = Array.from({ length: CONCURRENT_RUNNERS }, () =>
       createFileLock({
-        clock: systemClock.now, random: systemRandom,
+        clock: systemClock.now,
+        random: systemRandom,
         path,
         staleMilliseconds: STALE_MILLISECONDS,
         retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -241,7 +254,8 @@ describe('session lock', () => {
     await utimes(path, longAgo, longAgo);
     await utimes(`${path}.takeover`, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -264,7 +278,8 @@ describe('session lock', () => {
     const longAgo = new Date(Date.now() - LONG_AGO_SECONDS * 1000);
     await utimes(path, longAgo, longAgo);
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       retryMilliseconds: SHORT_RETRY_MILLISECONDS,
@@ -278,7 +293,8 @@ describe('session lock', () => {
   it('fails the work when the heartbeat cannot renew the lock', async () => {
     const path = await lockPathInTemporaryDirectory();
     const lock = createFileLock({
-      clock: systemClock.now, random: systemRandom,
+      clock: systemClock.now,
+      random: systemRandom,
       path,
       staleMilliseconds: STALE_MILLISECONDS,
       touchFile: async () => {

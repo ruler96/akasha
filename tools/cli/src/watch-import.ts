@@ -38,6 +38,6 @@ export async function importWatchedFilesOf({
     prepareLocally: false,
     progress: SILENT_PROGRESS,
     clock,
-  random,
+    random,
   });
 }

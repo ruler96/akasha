@@ -15,9 +15,9 @@ describe('processLockOf', () => {
     vi.mocked(homedir).mockImplementationOnce(() => {
       throw new Error('uv_os_homedir ENOENT');
     });
-    await expect(processLockOf({ clock: systemClock.now, random: systemRandom, environment: TOKEN_ENVIRONMENT }).run(async () => 'written')).resolves.toBe(
-      'written',
-    );
+    await expect(
+      processLockOf({ clock: systemClock.now, random: systemRandom, environment: TOKEN_ENVIRONMENT }).run(async () => 'written'),
+    ).resolves.toBe('written');
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });
 });

@@ -128,7 +128,7 @@ function importFilesOf({
       planPath: join(planDirectory, `${box}.jsonl`),
       estimateCostUsd,
       clock,
-  random,
+      random,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
