@@ -53,5 +53,6 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Command line report lines follow the owner's language](user-locale-cli-report-lines/spec.md) | Import, extraction, verify, move, restore, watch and whoami report lines are catalogue text in en-US and pt-BR; a missing locale is named, never silent | In review |
 | [Random bytes port](random-bytes-port/spec.md) | The Random port gives bytes; the system implementation is a server adapter with a contract test; random reaches the handlers through the bundle and serveRequest | In review |
 | [Text-ceiling split test is deterministic](media-text-split-deterministic/spec.md) | The PDF text split test uses an injected small ceiling instead of 30 MB of text, so it cannot time out under load | In review |
+| [The system pause rejects when aborted](pause-abort/spec.md) | An aborted pause rejects with the abort reason instead of waiting forever | In review |
 | [CLI fake session log contract](cli-fake-session-log-contract/spec.md) | The CLI fake session log persists lines like the real log, so tail assertions match production | In review |
 | [Output text and page language (L7, part 1)](user-locale-output-text/spec.md) | The catalogue keyed by output text, the Accept-Language locale on the sign-in page, and the recorded English fallback | In review |

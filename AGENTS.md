@@ -90,6 +90,7 @@ A change without tests is not done. Vitest for unit and request-level tests, red
 - A parameter never defaults to a system implementation, and only a composition root or an adapter reads the whole environment (`NodeJS.ProcessEnv`, `Env`, `Cloudflare.Env`) or `env.<binding>`.
 - In `apps/` and `libs/` source: no `as unknown as`, no `?? ''`, `?? 0`, `?? []` or `?? {}` fallback, no assignment to `registerTool`, and no exported type that repeats a core port name.
 - Enforced by the `architecture` gate's `import`, `forbidden-api`, `system-default`, `sql-now`, `network`, `host`, `processor`, `adapter-file`, `dependency`, `vendor-name`, `cast`, `fallback`, `patch`, `environment` and `port-shadow` rules. Existing exceptions are ratchet entries in `tools/architecture/allow-list.json`, each with its area; the list only shrinks.
+- SQL stays out of `libs/core`: the `no-sql-in-core` architecture rule is registered and its detector is tested, but it is not wired into the gate until the storage port plan lands its last PR ([ADR 0036](docs/adr/0036-core-holds-no-storage-engine.md)).
 
 ## Tooling
 
