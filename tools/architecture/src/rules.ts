@@ -29,6 +29,7 @@ export enum Rule {
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
   Locale = 'locale',
+  NoSqlInCore = 'no-sql-in-core',
   TestSupport = 'test-support',
   ContractSuite = 'contract-suite',
 }
@@ -291,6 +292,67 @@ export function sqlNowViolationsOf({ file, text }: { file: string; text: string 
     .filter((line) => !COMMENT_PATTERN.test(line))
     .join('\n');
   return codeText.includes(SQL_NOW_LITERAL) ? [{ file, rule: Rule.SqlNow, detail: SQL_NOW_LITERAL }] : [];
+}
+
+const SQL_UPPERCASE_PATTERN = /\b(SELECT|INSERT|UPDATE|DELETE FROM|CREATE (TABLE|VIRTUAL|INDEX)|ALTER TABLE|WITH RECURSIVE|PRAGMA)\b/;
+const SQL_SHAPE_PATTERN =
+  /^\s*(select\s[\s\S]+\sfrom\s|insert\s+into\s|update\s+\w+\s+set\s|delete\s+from\s|pragma\s+\w|with\s+\w+\s+as\s*\()|\bfrom\s+\w+\s+where\b/i;
+const SQL_DRIVER_TYPE_NAMES: string[] = ['SqlDatabase', 'SqlStatement', 'SqlParameter'];
+const SQL_PREPARE_NAME = 'prepare';
+const STORE_PACKAGE = '@akasha/store-sqlite';
+
+function isNoSqlInCoreScope({ file }: { file: string }): boolean {
+  return file.startsWith('libs/core/src/') && !TEST_PATTERN.test(file);
+}
+
+function isTextLiteral(
+  node: ts.Node,
+): node is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail {
+  return (
+    ts.isStringLiteral(node) ||
+    ts.isNoSubstitutionTemplateLiteral(node) ||
+    ts.isTemplateHead(node) ||
+    ts.isTemplateMiddle(node) ||
+    ts.isTemplateTail(node)
+  );
+}
+
+function sqlTextDetailsOf({ value }: { value: string }): string[] {
+  const keywordMatch = SQL_UPPERCASE_PATTERN.exec(value);
+  if (keywordMatch !== null) return [keywordMatch[0]];
+  const shapeMatch = SQL_SHAPE_PATTERN.exec(value);
+  return shapeMatch === null ? [] : [shapeMatch[0].trim()];
+}
+
+function sqlImportDetailsOf({ node }: { node: ts.ImportDeclaration }): string[] {
+  const specifier = ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : '';
+  if (specifier === STORE_PACKAGE) return [STORE_PACKAGE];
+  const bindings = node.importClause?.namedBindings;
+  if (bindings === undefined || !ts.isNamedImports(bindings)) return [];
+  return bindings.elements.map((element) => element.name.text).filter((name) => SQL_DRIVER_TYPE_NAMES.includes(name));
+}
+
+function sqlCallDetailsOf({ node }: { node: ts.CallExpression }): string[] {
+  if (!ts.isPropertyAccessExpression(node.expression)) return [];
+  return node.expression.name.text === SQL_PREPARE_NAME ? [SQL_PREPARE_NAME] : [];
+}
+
+function sqlNodeDetailsOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isImportDeclaration(node)) return sqlImportDetailsOf({ node });
+  if (ts.isCallExpression(node)) return sqlCallDetailsOf({ node });
+  if (isTextLiteral(node)) return sqlTextDetailsOf({ value: node.text });
+  return [];
+}
+
+export function noSqlInCoreViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isNoSqlInCoreScope({ file })) return [];
+  const details: string[] = [];
+  const visit = (node: ts.Node): void => {
+    details.push(...sqlNodeDetailsOf({ node }));
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceOf({ file, text }));
+  return details.map((detail) => ({ file, rule: Rule.NoSqlInCore, detail }));
 }
 
 function sourceOf({ file, text }: { file: string; text: string }): ts.SourceFile {
