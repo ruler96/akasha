@@ -15,7 +15,6 @@ import {
   OPENROUTER_EDGE_MODEL,
   OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS,
   OPENROUTER_JUDGE_MAX_TOKENS,
-  OPENROUTER_JUDGE_MODEL,
   OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
@@ -194,7 +193,7 @@ export function openRouterChunkKindJudgeOf({
         apiKey,
         baseUrl,
         fetcher,
-        model: OPENROUTER_JUDGE_MODEL,
+        model: OPENROUTER_EDGE_MODEL,
         maxTokens: OPENROUTER_JUDGE_MAX_TOKENS,
         messages: [
           { role: 'system', content: chunkKindPromptOf() },

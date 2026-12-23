@@ -6,7 +6,6 @@ export const OPENROUTER_EDGE_REQUEST_TIMEOUT_MILLISECONDS = 300_000;
 export const OPENROUTER_RATE_LIMITED_STATUS = 429;
 export const OPENROUTER_UNAUTHORIZED_STATUSES: number[] = [401, 403];
 export const OPENROUTER_TIMEOUT_ERROR_NAMES: string[] = ['TimeoutError', 'AbortError'];
-export const OPENROUTER_JUDGE_MODEL = 'qwen/qwen3.8-flash';
 export const OPENROUTER_JUDGE_MAX_TOKENS = 256;
 export const OPENROUTER_CHUNK_SCHEMA_NAME = 'chunk';
 export const OPENROUTER_JUDGE_SCHEMA_NAME = 'chunk_kind';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind, EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
-import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL, OPENROUTER_JUDGE_MODEL } from './constants';
+import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
 import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from './openrouter-edge-extractor-adapter';
 import {
   completionOf,
@@ -80,14 +80,14 @@ function judgmentOf({ respond }: { respond: () => Response }) {
 }
 
 describe('OpenRouter chunk kind judge', () => {
-  it('returns only the kind and the cost, using the cheaper judge model', async () => {
+  it('returns only the kind and the cost, on the same model as the extraction', async () => {
     const { outcome, requests } = judgmentOf({
       respond: () => completionOf({ content: JSON.stringify({ kind: ChunkKind.Conversation }), costUsd: OPENROUTER_TEST_COST_USD }),
     });
     expect(await outcome).toEqual({ kind: ChunkKind.Conversation, costUsd: OPENROUTER_TEST_COST_USD });
     const body = JSON.parse(String(requests[0]?.init.body));
     expect(requests[0]?.url).toBe(`${OPENROUTER_TEST_BASE_URL}${OPENROUTER_CHAT_COMPLETIONS_PATH}`);
-    expect(body).toMatchObject({ model: OPENROUTER_JUDGE_MODEL, provider: { data_collection: 'deny', require_parameters: true } });
+    expect(body).toMatchObject({ model: OPENROUTER_EDGE_MODEL, provider: { data_collection: 'deny', require_parameters: true } });
     expect(body.response_format.json_schema).toMatchObject({ strict: true, name: 'chunk_kind' });
   });
 
