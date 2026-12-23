@@ -5,6 +5,7 @@ export { sqlNotImportedRepository } from './not-imported-repository';
 export { sqlRestoreRepository } from './restore-repository';
 export { sqlSourceMoveRepository } from './source-move-repository';
 export { sqlAuditLog } from './audit-log';
+export { sqlBrainInventory } from './brain-inventory';
 export { sqlBoxRepository } from './boxes';
 export { sqlHandoffRepository } from './handoff-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
