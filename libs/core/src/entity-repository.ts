@@ -2,6 +2,7 @@ import type { GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
 import type { EntityCandidate } from './entity-pick';
 import type { EntityRequest } from './graph-writes';
+import type { EntityAliasMatch } from './unified-entity-repository';
 import type { WriteOperation } from './unit-of-work';
 
 export type EntityScopeRecord = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
@@ -12,6 +13,8 @@ export type CreateEntityRequest = {
   sensitivity: Sensitivity;
   boxId: number;
   originSourceId: string;
+  at: string;
+  aliasMatches: EntityAliasMatch[];
 };
 
 export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number };

@@ -1,4 +1,5 @@
-import { ChunkJudgmentStage, ChunkKind, Domain, FactStatus, RelationKind, Sensitivity, type ChunkJudgment } from '@akasha/core';
+import { NOW } from './graph-fixture';
+import { EntityKind, ChunkJudgmentStage, ChunkKind, Domain, FactStatus, RelationKind, Sensitivity, type ChunkJudgment } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
@@ -16,11 +17,13 @@ let edgeId: number;
 async function seedEntity(name: string): Promise<number> {
   await database.transaction(
     createEntityStatements({
-      request: { name, aliases: [] },
+      request: { name, aliases: [], kind: EntityKind.Person },
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
       boxId,
       originSourceId: SOURCE_ID,
+      at: NOW,
+      aliasMatches: [],
     }),
   );
   const row = await database.first<{ id: number }>({

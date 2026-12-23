@@ -13,6 +13,7 @@ import {
   Tool,
   AuditedTable,
   factIndexText,
+  EntityKind,
 } from '@akasha/core';
 import {
   completeQueueStatement,
@@ -121,11 +122,13 @@ describe('entities', () => {
     expect(aliases).toEqual([{ alias: 'maria' }, { alias: 'maria souza' }]);
     await database.transaction(
       createEntityStatements({
-        request: { name: 'Maria Souza', aliases: ['Mari'] },
+        request: { name: 'Maria Souza', aliases: ['Mari'], kind: EntityKind.Person },
         domain: Domain.Work,
         sensitivity: Sensitivity.Personal,
         boxId: boxIdOf({ source: WORK_SOURCE }),
         originSourceId: WORK_SOURCE.id,
+        at: NOW,
+        aliasMatches: [],
       }),
     );
     expect(await count({ table: 'entities', where: "canonical_name = 'Maria Souza'" })).toBe(1);
@@ -156,11 +159,13 @@ describe('entities created inside the intake transaction', () => {
     const reference = { name: 'Maria Souza', boxId };
     await database.transaction([
       ...createEntityStatements({
-        request: { name: 'Maria Souza', aliases: [] },
+        request: { name: 'Maria Souza', aliases: [], kind: EntityKind.Person },
         domain,
         sensitivity,
         boxId,
         originSourceId: WORK_SOURCE.id,
+        at: NOW,
+        aliasMatches: [],
       }),
       ...proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
@@ -189,11 +194,13 @@ describe('entities created inside the intake transaction', () => {
     const boxId = boxIdOf({ source: WORK_SOURCE });
     const failing = database.transaction([
       ...createEntityStatements({
-        request: { name: 'Maria Souza', aliases: [] },
+        request: { name: 'Maria Souza', aliases: [], kind: EntityKind.Person },
         domain,
         sensitivity,
         boxId,
         originSourceId: WORK_SOURCE.id,
+        at: NOW,
+        aliasMatches: [],
       }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,

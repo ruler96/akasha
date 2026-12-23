@@ -72,7 +72,9 @@ describe('two-box people fixture', () => {
   });
 });
 
-async function migratedLegacyDatabase({ beforeMigration }: { beforeMigration?: (database: NodeSqliteDatabase, people: TwoBoxPeople) => Promise<void> } = {}) {
+async function migratedLegacyDatabase({
+  beforeMigration,
+}: { beforeMigration?: (database: NodeSqliteDatabase, people: TwoBoxPeople) => Promise<void> } = {}) {
   const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
   const people = await seedTwoBoxPeople({ database });
   await beforeMigration?.(database, people);
@@ -82,7 +84,13 @@ async function migratedLegacyDatabase({ beforeMigration }: { beforeMigration?: (
 
 type RedirectRow = { legacy_entity_id: number; entity_id: number; merge_origin: string; review_state: string };
 
-async function redirectsOf({ database, legacyEntityIds }: { database: NodeSqliteDatabase; legacyEntityIds: number[] }): Promise<RedirectRow[]> {
+async function redirectsOf({
+  database,
+  legacyEntityIds,
+}: {
+  database: NodeSqliteDatabase;
+  legacyEntityIds: number[];
+}): Promise<RedirectRow[]> {
   return database.all<RedirectRow>({
     sql: `SELECT legacy_entity_id, entity_id, merge_origin, review_state FROM entity_redirects
       WHERE legacy_entity_id IN (${legacyEntityIds.map(() => '?').join(', ')}) ORDER BY legacy_entity_id`,

@@ -35,6 +35,7 @@ type WriteToolsContext = Pick<
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
+  | 'unifiedEntityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
   | 'intakeRepository'
@@ -139,7 +140,7 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
         classification.facts.map((fact) =>
-          resolveEntity({ entities: context.entityRepository, grant: scope, name: fact.subject, scope: item }),
+          resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: fact.subject, scope: item }),
         ),
       );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
@@ -148,8 +149,8 @@ export function registerWriteTools({ server, context }: { server: ToolServer; co
       const endpoints = await Promise.all(
         relationships.map(async (relationship) => ({
           relationship,
-          from: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.from, scope: item }),
-          to: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.to, scope: item }),
+          from: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: relationship.from, scope: item }),
+          to: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: relationship.to, scope: item }),
         })),
       );
       const unresolved = endpoints.filter(({ from, to }) => from === null || to === null || from.entityId === to.entityId);

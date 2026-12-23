@@ -10,6 +10,7 @@ import {
   type GrantScope,
   type SqlDatabase,
   type SqlStatement,
+  EntityKind,
 } from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 
@@ -81,11 +82,13 @@ export async function seedEntity({
 }): Promise<number> {
   await database.transaction(
     createEntityStatements({
-      request: { name, aliases },
+      request: { name, aliases, kind: EntityKind.Person },
       domain: source.domain,
       sensitivity: source.sensitivity,
       boxId: boxIdOf({ source }),
       originSourceId: source.id,
+      at: NOW,
+      aliasMatches: [],
     }),
   );
   const row = await database.first<{ id: number }>({

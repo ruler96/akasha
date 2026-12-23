@@ -29,6 +29,8 @@ import {
   type WriteOperation,
   type EdgeSourceCatalog,
   type EdgeSourcePlacement,
+  EntityKind,
+  type UnifiedEntityNames,
 } from '@akasha/core';
 import type { EdgeWriter, EdgeChunk } from './chunk-edge-runner';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
@@ -98,6 +100,7 @@ async function similarityScoresOf({
 async function resolveEndpoint({
   auditLog,
   entities,
+  unifiedEntities,
   embedder,
   name,
   placement,
@@ -107,6 +110,7 @@ async function resolveEndpoint({
 }: {
   auditLog: AuditLog;
   entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   embedder: Embedder;
   name: string;
   placement: EdgeSourcePlacement;
@@ -114,7 +118,7 @@ async function resolveEndpoint({
   originModel: string;
   at: string;
 }): Promise<EndpointResolution> {
-  const exact = await resolveEntity({ entities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
+  const exact = await resolveEntity({ unifiedEntities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
   if (exact !== null) return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
   const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
   const nearby = visible.filter((candidate) => candidate.boxId === placement.boxId && sharesTokenWith({ name, candidate }));
@@ -126,9 +130,10 @@ async function resolveEndpoint({
   });
   const ensured = await ensureEntities({
     entities,
+    unifiedEntities,
     auditLog,
     grant: OWNER_GRANT,
-    requests: [{ name, aliases: [] }],
+    requests: [{ name, aliases: [], kind: EntityKind.Person }],
     domain: placement.domain,
     sensitivity: placement.sensitivity,
     boxId: placement.boxId,
@@ -261,6 +266,7 @@ export function edgeWriterOf({
   edgeOriginRepository,
   sources,
   entities,
+  unifiedEntities,
   embedder,
   clock,
   ownerTimeZone,
@@ -272,6 +278,7 @@ export function edgeWriterOf({
   edgeOriginRepository: EdgeOriginRepository;
   sources: EdgeSourceCatalog;
   entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   embedder: Embedder;
   clock: Clock;
   ownerTimeZone: OwnerTimeZone;
@@ -286,7 +293,7 @@ export function edgeWriterOf({
       const at = new Date(clock.now()).toISOString();
       const validFrom = todayIsoDate({ clock, timeZone: await ownerTimeZone.current() });
       const endpointOf = endpointResolverOf({
-        resolve: (name) => resolveEndpoint({ auditLog, entities, embedder, name, placement, sourceId, originModel, at }),
+        resolve: (name) => resolveEndpoint({ auditLog, entities, unifiedEntities, embedder, name, placement, sourceId, originModel, at }),
       });
       const placedEdges = chunks.flatMap(({ windowIndex, windowSha256, edges }) =>
         edges.map((edge) => ({ edge, windowIndex, windowSha256 })),

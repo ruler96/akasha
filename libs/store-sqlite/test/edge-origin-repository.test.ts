@@ -1,4 +1,5 @@
-import { Domain, Sensitivity } from '@akasha/core';
+import { NOW } from './graph-fixture';
+import { EntityKind, Domain, Sensitivity } from '@akasha/core';
 import { describe } from 'vitest';
 import { runEdgeOriginRepositoryContract } from '../../core/test/contract/edge-origin-repository-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
@@ -11,11 +12,13 @@ const CONTRACT_SOURCE_ID = 'source-contract';
 async function seedEntity({ database, name, boxId }: { database: NodeSqliteDatabase; name: string; boxId: number }): Promise<number> {
   await database.transaction(
     createEntityStatements({
-      request: { name, aliases: [] },
+      request: { name, aliases: [], kind: EntityKind.Person },
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
       boxId,
       originSourceId: CONTRACT_SOURCE_ID,
+      at: NOW,
+      aliasMatches: [],
     }),
   );
   const row = await database.first<{ id: number }>({
