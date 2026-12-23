@@ -1,3 +1,3 @@
-export function systemFetcher(): typeof fetch {
+export function nodeFetcher(): typeof fetch {
   return fetch;
 }

@@ -591,19 +591,5 @@
     "detail": "process.env",
     "area": "recall-eval",
     "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/token-source.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "tools",
-    "adr": "0030"
-  },
-  {
-    "file": "tools/recall-eval/src/trace-proxy.ts",
-    "rule": "forbidden-api",
-    "detail": "Date.now",
-    "area": "recall-eval",
-    "adr": "0030"
   }
 ]
