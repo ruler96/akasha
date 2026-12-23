@@ -9,6 +9,7 @@ import {
   RelationKind,
   SCHEMA_MIGRATIONS,
   segmentsOf,
+  UNIFIED_ENTITIES_MIGRATION_SQL,
 } from '@akasha/core';
 import { insertEdgeStatement, intakeStatements } from './frozen/graph-statements-before-unified';
 import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
@@ -24,7 +25,9 @@ describe('chunk judgment migration', () => {
   });
 
   it('gives every edge that existed before it an explicit unjudged origin', async () => {
-    const database = new NodeSqliteDatabase();
+    const database = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedBoxes({ database, boxes: [CAREER_BOX] });
     const boxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
     await database.transaction(
