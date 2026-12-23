@@ -58,6 +58,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { nowInstant } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
+import { sqlEdgeJobRepository } from '@akasha/store-sqlite';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const ONE_MEGABYTE = 1024 * 1024;
@@ -1077,6 +1078,7 @@ describe('extraction_status preparesMedia', () => {
       server,
       context: {
         database,
+        edgeJobs: sqlEdgeJobRepository({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
