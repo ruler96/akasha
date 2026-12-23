@@ -1,5 +1,5 @@
 import { describe } from 'vitest';
-import { Domain, EntityKind, Sensitivity } from '@akasha/core';
+import { Domain, EntityKind, normalizeText, ReviewOrigin, Sensitivity } from '@akasha/core';
 import { runGraphReadModelContract, type GraphStore } from '../../core/test/contract/graph-read-model-contract';
 import { NOW, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
@@ -47,19 +47,20 @@ async function createSqlStore(): Promise<GraphStore> {
     },
     seedEntity: async ({ name, boxId }) => {
       await database.transaction([
+        { sql: 'INSERT INTO entities_unified (created_at) VALUES (?)', params: [NOW] },
         {
-          sql: `INSERT INTO entities (canonical_name, kind, domain, sensitivity, box_id, origin_source_id)
-            SELECT ?, ?, domain, sensitivity, id, ? FROM boxes WHERE id = ?`,
-          params: [name, EntityKind.Person, CONTRACT_SOURCE_ID, boxId],
+          sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+            SELECT last_insert_rowid(), ?, ?, ?, ?, ?, domain, sensitivity, id FROM boxes WHERE id = ?`,
+          params: [name, normalizeText({ text: name }), EntityKind.Person, CONTRACT_SOURCE_ID, NOW, boxId],
         },
       ]);
-      return idOf({ database, sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?', params: [name, boxId] });
+      return idOf({ database, sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?', params: [name, boxId] });
     },
     seedEdge: async (edge) => {
       await database.transaction([
         {
-          sql: `INSERT INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id)
-            SELECT ?, ?, ?, NULL, ?, ?, 1, 'contract', ?, '', ?, domain, sensitivity, id FROM boxes WHERE id = ?`,
+          sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id, review_origin)
+            SELECT ?, ?, ?, NULL, ?, ?, 1, 'contract', ?, '', ?, domain, sensitivity, id, ? FROM boxes WHERE id = ?`,
           params: [
             edge.fromEntityId,
             edge.toEntityId,
@@ -68,13 +69,14 @@ async function createSqlStore(): Promise<GraphStore> {
             edge.validTo,
             edge.status,
             CONTRACT_SOURCE_ID,
+            ReviewOrigin.Owner,
             edge.boxId,
           ],
         },
       ]);
       return idOf({
         database,
-        sql: 'SELECT id FROM edges WHERE from_entity_id = ? AND to_entity_id = ? AND relation = ? AND valid_from = ?',
+        sql: 'SELECT id FROM edges_unified WHERE from_entity_id = ? AND to_entity_id = ? AND relation = ? AND valid_from = ?',
         params: [edge.fromEntityId, edge.toEntityId, edge.relation, edge.validFrom],
       });
     },

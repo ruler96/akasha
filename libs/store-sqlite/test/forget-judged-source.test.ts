@@ -32,7 +32,7 @@ async function seedEntity(name: string): Promise<number> {
     }),
   );
   const row = await database.first<{ id: number }>({
-    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
     params: [name, boxId],
   });
   if (row === null) throw new Error(`Entity not seeded: ${name}`);
@@ -52,7 +52,7 @@ async function seedEntityOf({ name, originSourceId }: { name: string; originSour
     }),
   );
   const row = await database.first<{ id: number }>({
-    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
     params: [name, boxId],
   });
   if (row === null) throw new Error(`Entity not seeded: ${name}`);
@@ -244,7 +244,7 @@ describe('moving a source out of its box', () => {
       }),
     );
     const liaInTarget = await database.first<{ id: number }>({
-      sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+      sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
       params: ['Lia', target.id],
     });
     if (liaInTarget === null) throw new Error('Lia not seeded in the target box');

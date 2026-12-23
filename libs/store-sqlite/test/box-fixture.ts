@@ -102,7 +102,7 @@ export async function seedBoxEntity({
     }),
   ]);
   const entity = await database.first<{ id: number }>({
-    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
     params: [name, boxId],
   });
   if (entity === null) throw new Error(`Entity not seeded: ${name}`);
