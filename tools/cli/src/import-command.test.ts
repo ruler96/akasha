@@ -1,5 +1,5 @@
-import { estimateVerifyUsd } from './import-cost-adapter';
-import { nodeRetryAdapters } from './node-adapters';
+import { estimateVerifyUsd } from './adapters/import-cost-adapter';
+import { nodeRetryAdapters } from './adapters/node-adapters';
 import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';

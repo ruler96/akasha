@@ -1,4 +1,4 @@
-import { nodeRetryAdapters } from './node-adapters';
+import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
   RATE_LIMIT_MAX_DELAY_MILLISECONDS,
   RATE_LIMIT_MAX_RETRIES,

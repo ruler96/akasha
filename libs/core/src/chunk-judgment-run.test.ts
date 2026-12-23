@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS } from './chunk-kind';
 import { ChunkJudgmentStage, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
 import { memoryUnitOfWork } from './unit-of-work';
-import { ChunkRunStatus, judgeSourceChunksOf, type ChunkJudgmentIdentity } from './chunk-judgment-run';
+import { ChunkRunStatus, judgeSourceChunksOf } from './chunk-judgment-run';
 import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
-import { EdgeExtractionFailureReason, type ChunkEdgeExtractor, type ChunkKindJudge } from './edge-extractor-port';
+import {
+  EdgeExtractionFailureReason,
+  type ChunkEdgeExtractor,
+  type ChunkJudgmentIdentity,
+  type ChunkKindJudge,
+} from './edge-extractor-port';
 import { memoryChunkJudgmentRepository } from './memory-chunk-judgment-repository';
 import { VerificationLanguage } from './verification-language';
 
@@ -22,6 +27,7 @@ function recordingModelsOf({ kind }: { kind: ChunkKind }): ChunkKindJudge & Chun
   const models = {
     judged: 0,
     extracted: 0,
+    identity: EXTRACTION,
     judge: async () => {
       models.judged += 1;
       return { kind, costUsd: COST_USD };
@@ -149,6 +155,7 @@ describe('judging the chunks of a source', () => {
   it('fails with the reason of a failed judge call and makes no full call', async () => {
     const failing = {
       extracted: 0,
+      identity: EXTRACTION,
       judge: async () => ({ reason: EdgeExtractionFailureReason.RateLimited }),
       extract: async () => ({ reason: EdgeExtractionFailureReason.RateLimited }),
     };

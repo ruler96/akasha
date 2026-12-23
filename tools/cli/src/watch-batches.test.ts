@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pauseFor } from './node-adapters';
+import { pauseFor } from './adapters/node-adapters';
 import { mapInBatchesOf } from './watch-batches';
 
 const BATCH_SIZE = 4;

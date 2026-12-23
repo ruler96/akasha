@@ -50,6 +50,7 @@ function textOfWindowCount({ windowCount }: { windowCount: number }): string {
 
 function chunkExtractorOf({ kind }: { kind: ChunkKind }): ChunkEdgeExtractor & ChunkKindJudge & { calls: number; judged: number } {
   const extractor = {
+    identity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
     calls: 0,
     judged: 0,
     extract: async () => {
@@ -66,7 +67,7 @@ function chunkExtractorOf({ kind }: { kind: ChunkKind }): ChunkEdgeExtractor & C
 
 function failingExtractor(): ChunkEdgeExtractor & ChunkKindJudge {
   const failure = async () => ({ reason: EdgeExtractionFailureReason.RateLimited });
-  return { extract: failure, judge: failure };
+  return { identity: { model: 'fixture-model', promptVersion: 'fixture-v1' }, extract: failure, judge: failure };
 }
 
 function recordingWriter(): EdgeWriter & { writes: { sourceId: string; edges: unknown[] }[] } {

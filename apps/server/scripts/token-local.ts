@@ -5,7 +5,7 @@ import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUT
 import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, ownerStatements } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
-import { httpFetch } from './node-adapters';
+import { httpFetch } from './adapters/node-adapters';
 import { testRandom } from '../test/system-random';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';

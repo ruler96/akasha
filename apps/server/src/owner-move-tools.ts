@@ -58,6 +58,7 @@ type OwnerMoveToolsContext = Pick<
   | 'clock'
   | 'database'
   | 'edgeJobs'
+  | 'edgeJobIdentity'
   | 'intakeRepository'
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
@@ -165,6 +166,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
           repositories: {
             auditLog: context.auditLog,
             edgeJobs: context.edgeJobs,
+            edgeJobIdentity: context.edgeJobIdentity,
             intakeRepository: context.intakeRepository,
             mediaJobRepository: context.mediaJobRepository,
             mediaPreparationRepository: context.mediaPreparationRepository,

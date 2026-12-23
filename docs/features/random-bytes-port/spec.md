@@ -24,7 +24,7 @@ Random bytes were drawn from the global Web Crypto API in several server modules
 ## Design
 
 - `libs/core/src/random.ts`: `Random` gains `bytes`; `systemRandom` leaves core.
-- `apps/server/src/random-adapter.ts`: `systemRandom()` returns the system Random.
+- `apps/server/src/adapters/random-adapter.ts`: `systemRandom()` returns the system Random.
 - `index.ts` puts `systemRandom()` in `brainDependenciesOf`, so `BrainStore`, `e2e/worker.ts` and `test/worker-entry.ts` get it from the bundle.
 - `serveRequest` takes `random` from `index.ts` and passes it to the OAuth handlers, invites, connection approval, connection capability, brain routing and the page nonce.
 - Invite tokens and approval ids draw from `random.bytes`.

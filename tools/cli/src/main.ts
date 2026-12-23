@@ -1,11 +1,11 @@
 import { systemClock } from '@akasha/core';
-import { systemRandom } from './random-adapter';
+import { systemRandom } from './adapters/random-adapter';
 import { runCommand } from '@akasha/media-preparer';
-import { estimateVerifyUsd } from './import-cost-adapter';
+import { estimateVerifyUsd } from './adapters/import-cost-adapter';
 import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
-import { pauseFor, processEnvironment, repeatEvery } from './node-adapters';
+import { pauseFor, processEnvironment, repeatEvery } from './adapters/node-adapters';
 import { runWithProgress } from './progress';
 import { readBoxDefinitions } from './import-boxes';
 import { runPlannedImport } from './planned-import';

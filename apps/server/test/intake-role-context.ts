@@ -1,3 +1,4 @@
+import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
@@ -47,19 +48,19 @@ export function intakeRoleContextOf({
   database,
   repositories,
   random,
-  jevVerifier,
+  sourceVerifier,
 }: {
   database: SqlDatabase;
   repositories: TestRepositories;
   random: Random;
-  jevVerifier: Verifier;
+  sourceVerifier: Verifier;
 }): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
     ...repositories,
-    jevVerifier,
+    sourceVerifier,
     ownerLanguage: ownerLanguageOf({ locale: TEST_USER_LOCALE.locale }),
     connection: {} as ConnectionCapability,
     verificationFlight: { isRunning: false },
@@ -85,6 +86,7 @@ export function intakeRoleContextOf({
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: EDGE_EXTRACTION_PROMPT_VERSION },
     edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),

@@ -50,7 +50,6 @@ import {
   type VerificationDecision,
   type WriteOperation,
 } from '@akasha/core';
-import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
@@ -83,6 +82,7 @@ type MediaRunnerRepositories = Pick<
   RoleContext,
   | 'auditLog'
   | 'edgeJobs'
+  | 'edgeJobIdentity'
   | 'intakeRepository'
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
@@ -102,14 +102,14 @@ function extractedTextOperationsOf({
   plan: ExtractedTextPlan;
   at: string;
 }): WriteOperation[] {
-  const { auditLog, edgeJobs, intakeRepository, verificationRepository } = repositories;
+  const { auditLog, edgeJobs, edgeJobIdentity, intakeRepository, verificationRepository } = repositories;
   return [
     intakeRepository.appendTextOperation({ sourceId: current.sourceId, text: plan.text.appended }),
     edgeJobs.enqueueOperation({
       sourceId: current.sourceId,
       contentSha256: contentHashOf({ text: `${current.text}${plan.text.appended}` }),
-      promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
-      model: OPENROUTER_EDGE_MODEL,
+      promptVersion: edgeJobIdentity.promptVersion,
+      model: edgeJobIdentity.model,
       at,
     }),
     intakeRepository.clearChunksOperation({ sourceId: current.sourceId }),
@@ -337,7 +337,7 @@ async function reapplyHeldJob({
   });
 }
 
-// NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and Jev decision already kept.
+// NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and verifier decision already kept.
 export async function reapplyHeldJobs({
   repositories,
   sourceIds,

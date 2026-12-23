@@ -49,20 +49,25 @@ import {
   sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
-import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
+import {
+  EDGE_EXTRACTION_PROMPT_VERSION,
+  OPENROUTER_EDGE_MODEL,
+  openRouterChunkEdgeExtractorOf,
+  openRouterChunkKindJudgeOf,
+} from '@akasha/edge-extractor-openrouter';
 import { openRouterBaseUrlOf } from './config';
-import { systemStopwatch } from './stopwatch-adapter';
-import { mcpToolServerOf } from './tool-registrar-adapter';
+import { systemStopwatch } from './adapters/stopwatch-adapter';
+import { mcpToolServerOf } from './adapters/tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
-import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
-import { storedOwnerLanguageOf } from './owner-language-adapter';
-import { storedOwnerEdgeCeilingOf, storeOwnerEdgeCeiling } from './owner-edge-ceiling-adapter';
-import { storedOwnerRelationshipReviewOf, storeOwnerRelationshipReview } from './owner-relationship-review-adapter';
-import { storedJudgmentPolicyMemoryOf } from './judgment-policy-memory-adapter';
-import { storedOwnerIgnoredChunkKindsOf, storeOwnerIgnoredChunkKinds } from './owner-ignored-chunk-kinds-adapter';
-import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
-import { containerPreparationPort } from './media-preparation-adapter';
-import { systemPause } from './pause-adapter';
+import { systemFetchOf, typeSafeJevVerifier } from './adapters/typesafe-jev-verifier-adapter';
+import { storedOwnerLanguageOf } from './adapters/owner-language-adapter';
+import { storedOwnerEdgeCeilingOf, storeOwnerEdgeCeiling } from './adapters/owner-edge-ceiling-adapter';
+import { storedJudgmentPolicyMemoryOf } from './adapters/judgment-policy-memory-adapter';
+import { storedOwnerIgnoredChunkKindsOf, storeOwnerIgnoredChunkKinds } from './adapters/owner-ignored-chunk-kinds-adapter';
+import { storedOwnerTimeZoneOf } from './adapters/owner-time-zone-adapter';
+import { containerPreparationPort } from './adapters/media-preparation-adapter';
+import { storedOwnerRelationshipReviewOf, storeOwnerRelationshipReview } from './adapters/owner-relationship-review-adapter';
+import { systemPause } from './adapters/pause-adapter';
 import { verifierKeyOf } from './verifier-key';
 import { typeSafeTransportOf, JEV_SPEND_PROVIDER } from '@akasha/jev-client';
 import { ConfigKey, requiredConfigOf, spendCapUsdOf } from './configuration';
@@ -73,16 +78,16 @@ import { createDurableDatabase } from './durable-sql-database';
 import { preparationStubOf } from './brain-routing';
 import { HttpStatus } from './enums';
 import { MediaPreparationDurableContainer } from './media-preparation-container';
-import { serveRequest } from './oauth-adapter';
-import { systemRandom } from './random-adapter';
-import { systemTimingSafeComparer } from './timing-safe-comparer-adapter';
+import { serveRequest } from './adapters/oauth-adapter';
+import { systemRandom } from './adapters/random-adapter';
+import { systemTimingSafeComparer } from './adapters/timing-safe-comparer-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
-import { workersAiEmbedder } from './workers-ai-embedder-adapter';
-import { workersAiExtractor } from './workers-ai-extractor-adapter';
+import { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
+import { workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
 
-export { classifyAiError, plainTextExtractor, workersAiExtractor } from './workers-ai-extractor-adapter';
-export { workersAiEmbedder } from './workers-ai-embedder-adapter';
+export { classifyAiError, plainTextExtractor, workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
+export { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
@@ -99,7 +104,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
   const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
-  const jevVerifier = withSpendCap({
+  const sourceVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       transportOf: () =>
@@ -130,7 +135,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     clock: systemClock,
     random: systemRandom(),
     pause: systemPause,
-    jevVerifier,
+    sourceVerifier,
     sourceEmbedder: withEmbeddingSpendCap({ embedder: workersAiEmbedder({ ai: env.AI }), spend: embeddingSpend }),
     embeddingSpend,
     intakeDuplicates: sqlIntakeDuplicates({ database }),
@@ -167,6 +172,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
       port: preparationPortOf({ env }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
+    edgeJobIdentity: { model: OPENROUTER_EDGE_MODEL, promptVersion: EDGE_EXTRACTION_PROMPT_VERSION },
     chunkEdgeModels:
       env.OPENROUTER_API_KEY === undefined
         ? null

@@ -10,7 +10,7 @@ import {
   Tool,
   refusedMediaOf,
 } from '@akasha/core';
-import { pauseFor } from './node-adapters';
+import { pauseFor } from './adapters/node-adapters';
 
 type FakeImportCall = { name: string; itemCount: number };
 

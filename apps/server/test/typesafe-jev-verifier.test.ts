@@ -16,7 +16,7 @@ import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigurationError } from '../src/configuration';
-import { typeSafeJevVerifier } from '../src/typesafe-jev-verifier-adapter';
+import { typeSafeJevVerifier } from '../src/adapters/typesafe-jev-verifier-adapter';
 import { FAKE_JEV_ANSWERS, VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
 const STATUS_OK = 200;
