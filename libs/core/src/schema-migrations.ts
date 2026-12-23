@@ -1,6 +1,6 @@
 import { BOXES_SCHEMA_SQL } from './boxes-schema';
 import { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
-import { EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
+import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 import { SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL } from './embedding-failure-schema';
 import { GRAPH_SCHEMA_SQL } from './graph-schema';
 import { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
@@ -46,4 +46,5 @@ export const SCHEMA_MIGRATIONS: string[] = [
   SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL,
   NOT_IMPORTED_SCHEMA_SQL,
   EDGE_JOBS_SCHEMA_SQL,
+  EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL,
 ];

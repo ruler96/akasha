@@ -1,6 +1,8 @@
 import {
   AgentRole,
+  ChunkKind,
   constantOwnerTimeZoneOf,
+  memoryChunkJudgmentRepository,
   Domain,
   EDGE_SPEND_PROVIDER,
   EdgeJobState,
@@ -20,6 +22,7 @@ import { storedOwnerEdgeCeilingOf } from '../src/owner-edge-ceiling-adapter';
 import { describeOwnerEdgeCeilingContract } from '../../../libs/core/test/contract/owner-edge-ceiling-contract';
 import { callTool, obtainToken, toolContent } from './client';
 import { withBrain } from './brain';
+import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 import { primaryOwner } from './owners';
 import { testRandom } from './system-random';
 
@@ -71,14 +74,20 @@ describe('lowering the edge extraction ceiling', () => {
         const storedCeiling = await storage.get(OWNER_EDGE_CEILING_KEY);
         await runEdgeSlice({
           language: VerificationLanguage.Portuguese,
+          promptVersion: FAKE_PROMPT_VERSION,
+          model: FAKE_MODEL,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: storedOwnerEdgeCeilingOf({ storage }),
+          ownerIgnoredChunkKinds: ignoredKindsOf({}),
+          judgments: memoryChunkJudgmentRepository(),
+          judgmentPolicy: memoryJudgmentPolicyOf(),
+          windowSha256Of,
           edgeJobs: repositories.edgeJobs,
           spendLedger: sqlSpendLedger({ database }),
           extractor: {
             extract: async ({ text }) => {
               extractions.push(text);
-              return { edges: [], costUsd: 1 };
+              return { kind: ChunkKind.Conversation, edges: [], costUsd: 1 };
             },
           },
           sources: edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }),
