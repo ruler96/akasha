@@ -1,3 +1,4 @@
+import type { ChunkKind } from './chunk-kind';
 import type { ProposedEdge } from './edge-extraction';
 import type { VerificationLanguage } from './verification-language';
 
@@ -13,6 +14,12 @@ export enum EdgeExtractionFailureReason {
 export type EdgeExtraction = { edges: ProposedEdge[]; costUsd: number };
 
 export type EdgeExtractionFailure = { reason: EdgeExtractionFailureReason };
+
+export type ChunkEdgeExtraction = { kind: ChunkKind; edges: ProposedEdge[]; costUsd: number };
+
+export type ChunkEdgeExtractor = {
+  extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
+};
 
 export type EdgeExtractor = {
   extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
