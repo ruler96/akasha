@@ -7,7 +7,9 @@ import { createOwner, primaryOwner } from './owners';
 
 const STATUS_PAYLOAD_TOO_LARGE = 413;
 const STATUS_TOO_MANY_REQUESTS = 429;
-const MCP_ATTEMPTS = 200;
+const MCP_LIMIT_PER_WINDOW = 120;
+const MCP_WINDOWS_SPANNED = 2;
+const MCP_ATTEMPTS = MCP_LIMIT_PER_WINDOW * MCP_WINDOWS_SPANNED + 1;
 const HOME = { domain: Domain.Home, sensitivity: Sensitivity.Personal };
 
 async function mentorToken(): Promise<string> {

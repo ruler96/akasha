@@ -25,6 +25,17 @@ import type {
   Verifier,
   VerificationLanguage,
   VerificationRepository,
+  ExportRepository,
+  RestoreRepository,
+  SourceMoveRepository,
+  MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
+  EdgeJobRepository,
+  EdgeSourceCatalog,
+  EntityRepository,
+  GraphRepository,
+  IntakeRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
 import type { ToolServerOf } from './tool-registrar';
@@ -43,6 +54,17 @@ export type BrainDependencies = {
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
   toolServerOf: ToolServerOf;
+  sourceMoveRepository: SourceMoveRepository;
+  mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
+  intakeRepository: IntakeRepository;
+  edgeJobRepository: EdgeJobRepository;
+  edgeSourceCatalog: EdgeSourceCatalog;
+  entityRepository: EntityRepository;
+  graphRepository: GraphRepository;
+  exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
   sourceEmbedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;

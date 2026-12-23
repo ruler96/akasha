@@ -36,7 +36,10 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
     const box = await findVisibleBox({ context, slug: boxSlug });
     if (box === null) return null;
-    return { boxId: box.id, entity: await resolveEntity({ database, grant: scope, name, scope: { boxId: box.id } }) };
+    return {
+      boxId: box.id,
+      entity: await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: { boxId: box.id } }),
+    };
   }
 
   server.registerTool(
@@ -63,7 +66,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
           : await graphReadModel.neighborEdges({
               entityId: found.entityId,
               boxId,
-              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock }) : asOf,
+              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }) : asOf,
               relation,
               limit,
               boxScope: boxScopeOf({ scope }),
@@ -101,7 +104,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
         depth: maxDepth,
         limit: PATH_RESULT_LIMIT,
         boxId: origin.boxId,
-        asOf: todayIsoDate({ clock: context.clock }),
+        asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
       });

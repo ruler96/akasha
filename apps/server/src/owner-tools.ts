@@ -1,14 +1,4 @@
-import {
-  auditStatement,
-  AuditedTable,
-  canonicalLocaleOf,
-  canonicalTimeZoneOf,
-  entityScopeStatement,
-  mergeEntitiesStatements,
-  Tool,
-  type Domain,
-  type Sensitivity,
-} from '@akasha/core';
+import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Tool, type Domain, type Sensitivity } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
@@ -17,8 +7,6 @@ import { CREDENTIAL_ID_PREFIX_LENGTH, IDENTIFIER_MAX_LENGTH } from './constants'
 import type { RoleContext } from './context';
 import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { instantOf } from './time';
-
-type EntityScopeRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 const ENTITIES_MERGED_DETAIL = 'entities merged';
 const DIFFERENT_BOX_MESSAGE = 'Entities in different boxes cannot be merged';
@@ -43,7 +31,7 @@ export function registerOwnerTools({
   context: RoleContext;
   account: AccountCapability;
 }): void {
-  const { database, scope } = context;
+  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -56,25 +44,29 @@ export function registerOwnerTools({
     },
     async ({ fromEntityId, intoEntityId }) => {
       if (fromEntityId === intoEntityId) return errorResult({ message: SAME_ENTITY_MESSAGE });
-      const from = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: fromEntityId }));
-      const into = await database.first<EntityScopeRow>(entityScopeStatement({ entityId: intoEntityId }));
+      const from = await entityRepository.entityScope({ entityId: fromEntityId });
+      const into = await entityRepository.entityScope({ entityId: intoEntityId });
       if (from === null || into === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       const isSameBox = from.boxId === into.boxId;
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });
-      await database.transaction([
-        ...mergeEntitiesStatements({ fromEntityId, intoEntityId }),
-        auditStatement({
-          role,
-          action: Tool.MergeEntities,
-          table: AuditedTable.Entities,
-          target: `${fromEntityId}->${intoEntityId}`,
-          detail: ENTITIES_MERGED_DETAIL,
-          domain: into.domain,
-          sensitivity: into.sensitivity,
-          boxId: into.boxId,
-          at: instantOf({ clock: context.clock }),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          entityRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.MergeEntities,
+              table: AuditedTable.Entities,
+              target: `${fromEntityId}->${intoEntityId}`,
+              detail: ENTITIES_MERGED_DETAIL,
+              domain: into.domain,
+              sensitivity: into.sensitivity,
+              boxId: into.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { fromEntityId, intoEntityId, merged: true } });
     },
   );
