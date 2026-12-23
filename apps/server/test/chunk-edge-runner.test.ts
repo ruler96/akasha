@@ -218,11 +218,34 @@ describe('chunk edge runner', () => {
         ],
       };
       await expect(
-        runWith({ database, edgeJobs, extractor, writer: failingWriter, judgments, source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal } }),
+        runWith({
+          database,
+          edgeJobs,
+          extractor,
+          writer: failingWriter,
+          judgments,
+          source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal },
+        }),
       ).rejects.toThrow(EDGE_WRITE_FAILURE_MESSAGE);
       const windowSha256 = await windowSha256Of({ text: PERSONAL_TEXT });
-      expect(await judgments.find({ sourceId: SOURCE_ID, windowIndex: 0, windowSha256, promptVersion: FAKE_PROMPT_VERSION, stage: ChunkJudgmentStage.Sample })).toBeNull();
-      expect(await judgments.find({ sourceId: SOURCE_ID, windowIndex: 0, windowSha256, promptVersion: FAKE_PROMPT_VERSION, stage: ChunkJudgmentStage.Full })).toBeNull();
+      expect(
+        await judgments.find({
+          sourceId: SOURCE_ID,
+          windowIndex: 0,
+          windowSha256,
+          promptVersion: FAKE_PROMPT_VERSION,
+          stage: ChunkJudgmentStage.Sample,
+        }),
+      ).toBeNull();
+      expect(
+        await judgments.find({
+          sourceId: SOURCE_ID,
+          windowIndex: 0,
+          windowSha256,
+          promptVersion: FAKE_PROMPT_VERSION,
+          stage: ChunkJudgmentStage.Full,
+        }),
+      ).toBeNull();
     });
   });
 

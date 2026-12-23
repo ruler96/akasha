@@ -277,7 +277,9 @@ export function edgeWriterOf({
       const endpointOf = endpointResolverOf({
         resolve: (name) => resolveEndpoint({ auditLog, entities, embedder, name, placement, sourceId, originModel, at }),
       });
-      const placedEdges = chunks.flatMap(({ windowIndex, windowSha256, edges }) => edges.map((edge) => ({ edge, windowIndex, windowSha256 })));
+      const placedEdges = chunks.flatMap(({ windowIndex, windowSha256, edges }) =>
+        edges.map((edge) => ({ edge, windowIndex, windowSha256 })),
+      );
       return placedEdges.reduce<Promise<WriteOperation[]>>(
         async (previous, { edge, windowIndex, windowSha256 }) => [
           ...(await previous),

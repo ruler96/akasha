@@ -108,8 +108,14 @@ describe('edge origin kinds', () => {
 
   it('takes the full judgment of a window over its sample judgment', async () => {
     const judgments = sqlChunkJudgmentRepository({ database });
-    await sqlUnitOfWork({ database }).commit({ operations: [judgments.saveOperation(judgmentOf({ kind: ChunkKind.Code, stage: ChunkJudgmentStage.Sample, injectionSignal: false }))] });
-    await sqlUnitOfWork({ database }).commit({ operations: [judgments.saveOperation(judgmentOf({ kind: ChunkKind.Conversation, stage: ChunkJudgmentStage.Full, injectionSignal: true }))] });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [judgments.saveOperation(judgmentOf({ kind: ChunkKind.Code, stage: ChunkJudgmentStage.Sample, injectionSignal: false }))],
+    });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        judgments.saveOperation(judgmentOf({ kind: ChunkKind.Conversation, stage: ChunkJudgmentStage.Full, injectionSignal: true })),
+      ],
+    });
     await sqlUnitOfWork({ database }).commit({
       operations: [
         sqlEdgeOriginRepository().originOperation({

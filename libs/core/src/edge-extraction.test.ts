@@ -15,16 +15,32 @@ const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica 
 
 describe('edge eligibility', () => {
   it('refuses empty text and text above the ceiling, and accepts the rest', () => {
-    expect(edgeEligibilityOf({ text: ' \n ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(EdgeEligibility.EmptyText);
-    expect(edgeEligibilityOf({ text: NOTE, sensitivity: Sensitivity.Intimate, ceiling: Sensitivity.Personal })).toBe(EdgeEligibility.AboveCeiling);
-    expect(edgeEligibilityOf({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(EdgeEligibility.Eligible);
+    expect(edgeEligibilityOf({ text: ' \n ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(
+      EdgeEligibility.EmptyText,
+    );
+    expect(edgeEligibilityOf({ text: NOTE, sensitivity: Sensitivity.Intimate, ceiling: Sensitivity.Personal })).toBe(
+      EdgeEligibility.AboveCeiling,
+    );
+    expect(edgeEligibilityOf({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(
+      EdgeEligibility.Eligible,
+    );
   });
 
   it('judges code, templates and specs by kind now, so their text is eligible', () => {
     expect(
-      edgeEligibilityOf({ text: 'export const x = 1;\nimport { y } from "./z";', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal }),
+      edgeEligibilityOf({
+        text: 'export const x = 1;\nimport { y } from "./z";',
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+      }),
     ).toBe(EdgeEligibility.Eligible);
-    expect(edgeEligibilityOf({ text: '{"$schema": "https://json-schema.org/draft/2020-12/schema"}', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(EdgeEligibility.Eligible);
+    expect(
+      edgeEligibilityOf({
+        text: '{"$schema": "https://json-schema.org/draft/2020-12/schema"}',
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+      }),
+    ).toBe(EdgeEligibility.Eligible);
   });
 });
 

@@ -115,17 +115,21 @@ async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> 
             params: [origin.edgeId],
           });
           if (edge === null) throw new Error(`Edge not found: ${origin.edgeId}`);
-          await sqlUnitOfWork({ database }).commit({ operations: [judgments.saveOperation({
-            sourceId: edge.sourceId,
-            windowIndex: 0,
-            windowSha256: WINDOW_SHA256,
-            kind: origin.kind,
-            injectionSignal: origin.injectionSignal,
-            stage: ChunkJudgmentStage.Full,
-            model: 'e2e',
-            promptVersion: PROMPT_VERSION,
-            judgedAt: JUDGED_AT,
-          })] });
+          await sqlUnitOfWork({ database }).commit({
+            operations: [
+              judgments.saveOperation({
+                sourceId: edge.sourceId,
+                windowIndex: 0,
+                windowSha256: WINDOW_SHA256,
+                kind: origin.kind,
+                injectionSignal: origin.injectionSignal,
+                stage: ChunkJudgmentStage.Full,
+                model: 'e2e',
+                promptVersion: PROMPT_VERSION,
+                judgedAt: JUDGED_AT,
+              }),
+            ],
+          });
           return originRepository.originOperation({
             edgeKey: {
               from: { entityId: edge.fromEntityId },
