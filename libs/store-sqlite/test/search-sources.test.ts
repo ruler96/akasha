@@ -1163,6 +1163,28 @@ describe('unembedded sources', () => {
     expect(await nextSourceRetryAt({ embeddings: sqlEmbeddingBackfill({ database: database as SqlDatabase }) })).toBeNull();
   });
 
+  it('resumes a deferred backfill at the owner local midnight, not the UTC midnight', async () => {
+    const embedder: Embedder = {
+      model: 'keyword-test',
+      dimension: 2,
+      embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
+    };
+    const clock = { now: () => Date.UTC(2026, 11, 22, 1, 0) };
+    const capped = withEmbeddingSpendCap({
+      embedder,
+      spend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 0, clock, timeZone: 'America/Sao_Paulo' },
+    });
+    await seedSource({ sourceId: 'source-gamma', title: 'gamma plan', text: 'gamma details' });
+    const outcome = await backfillSourceVectorsUnlessCapped({
+      embeddings: sqlEmbeddingBackfill({ database: database as SqlDatabase }),
+      embedder: capped,
+      clock,
+      pause: timerPause,
+      timeZone: 'America/Sao_Paulo',
+    });
+    expect(outcome).toEqual({ status: BackfillStatus.Deferred, resumeAtMilliseconds: Date.UTC(2026, 11, 22, 3, 0) });
+  });
+
   it('embeds under the spend cap and reports how many sources it embedded', async () => {
     const embedder: Embedder = {
       model: 'keyword-test',
