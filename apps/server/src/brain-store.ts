@@ -41,8 +41,6 @@ import { instantOf } from './time';
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
-const COUNT_ROW_MISSING_MESSAGE = 'Brain count returned no row';
-
 function earliestWakeOf({ wakes }: { wakes: (string | null)[] }): string | null {
   return wakes.reduce<string | null>((earliest, wake) => {
     if (wake === null) return earliest;
@@ -94,14 +92,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async countSources(): Promise<number> {
-    const row = await this.database.first<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM sources', params: [] });
-    if (row === null) throw new Error(COUNT_ROW_MISSING_MESSAGE);
-    return row.count;
+    return this.dependencies.brainInventory.sourceCount();
   }
 
   async mediaSha256s(): Promise<string[]> {
-    const rows = await this.database.all<{ sha256: string }>({ sql: 'SELECT sha256 FROM media', params: [] });
-    return rows.map((row) => row.sha256);
+    return this.dependencies.brainInventory.mediaSha256s();
   }
 
   async registerMedia({ sha256, mime, size }: { sha256: string; mime: string; size: number }): Promise<void> {
