@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Domain,
+  EXPORT_FORMAT_VERSION,
   EvidenceKind,
   ExportRecordKind,
   MILLISECONDS_PER_DAY,
@@ -54,14 +55,15 @@ describe('restore buffer', () => {
       records: [entityOf({ id: 1 }), evidenceOf({ id: 2, sourceId: 'source-a' })],
       at: AT,
       isSessionOpen: false,
+      formatVersion: EXPORT_FORMAT_VERSION,
     });
-    await repository.stageBatch({ records: [entityOf({ id: 3 })], at: AT, isSessionOpen: true });
+    await repository.stageBatch({ records: [entityOf({ id: 3 })], at: AT, isSessionOpen: true, formatVersion: EXPORT_FORMAT_VERSION });
 
     expect(await countOf({ database, table: 'entities_unified' })).toBe(0);
     expect(await countOf({ database, table: 'evidence_unified' })).toBe(0);
     expect(await countOf({ database, table: 'restore_buffer' })).toBe(3);
     expect(await repository.isSessionOpen()).toBe(true);
-    expect((await repository.stagedRecords()).map((record) => record.record)).toEqual([
+    expect((await repository.stagedRestore()).records.map((record) => record.record)).toEqual([
       ExportRecordKind.Entity,
       ExportRecordKind.Evidence,
       ExportRecordKind.Entity,
@@ -71,9 +73,9 @@ describe('restore buffer', () => {
   it('commits the whole staged restore in one step and leaves no buffer or session behind', async () => {
     const database = freshDatabase();
     const repository = sqlRestoreRepository({ database });
-    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false });
-    await repository.stageBatch({ records: [entityOf({ id: 2 })], at: AT, isSessionOpen: true });
-    await repository.commit({ records: await repository.stagedRecords(), at: AT });
+    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false, formatVersion: EXPORT_FORMAT_VERSION });
+    await repository.stageBatch({ records: [entityOf({ id: 2 })], at: AT, isSessionOpen: true, formatVersion: EXPORT_FORMAT_VERSION });
+    await repository.commit({ at: AT });
 
     expect(await countOf({ database, table: 'entities_unified' })).toBe(2);
     expect(await countOf({ database, table: 'restore_buffer' })).toBe(0);
@@ -83,7 +85,7 @@ describe('restore buffer', () => {
   it('drops the buffer of a restore that outlived its lifetime and keeps a fresh one', async () => {
     const database = freshDatabase();
     const repository = sqlRestoreRepository({ database });
-    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false });
+    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false, formatVersion: EXPORT_FORMAT_VERSION });
 
     await repository.abandonExpiredSession({ at: new Date(Date.parse(AT) + LIFETIME_MS - 1).toISOString() });
     expect(await countOf({ database, table: 'restore_buffer' })).toBe(1);
@@ -101,16 +103,17 @@ describe('restore buffer', () => {
       records: [evidenceOf({ id: 1, sourceId: 'source-a' }), evidenceOf({ id: 2, sourceId: 'source-b' })],
       at: AT,
       isSessionOpen: false,
+      formatVersion: EXPORT_FORMAT_VERSION,
     });
     await database.transaction(forgetSourceStatements({ sourceId: 'source-a' }));
 
-    expect(await repository.stagedRecords()).toEqual([evidenceOf({ id: 2, sourceId: 'source-b' })]);
+    expect((await repository.stagedRestore()).records).toEqual([evidenceOf({ id: 2, sourceId: 'source-b' })]);
   });
 
   it('reports a staged entity as known to a later reference check', async () => {
     const database = freshDatabase();
     const repository = sqlRestoreRepository({ database });
-    await repository.stageBatch({ records: [entityOf({ id: 7 })], at: AT, isSessionOpen: false });
+    await repository.stageBatch({ records: [entityOf({ id: 7 })], at: AT, isSessionOpen: false, formatVersion: EXPORT_FORMAT_VERSION });
 
     expect(await repository.mappedOldIds({ kind: ExportRecordKind.Entity, oldIds: [7, 8] })).toEqual([7]);
   });

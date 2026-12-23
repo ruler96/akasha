@@ -1,12 +1,28 @@
+import { EXPORT_FORMAT_VERSION, LEGACY_EXPORT_FORMAT_VERSION } from './constants';
 import type { ExportRecordKind } from './export-records';
-import type { RestoreRecord } from './restore-records';
+import type { AnyRestoreRecord, LegacyRestoreRecord, RestoreRecord } from './restore-records';
+
+export type StagedRestore =
+  | { formatVersion: typeof LEGACY_EXPORT_FORMAT_VERSION; records: LegacyRestoreRecord[] }
+  | { formatVersion: typeof EXPORT_FORMAT_VERSION; records: RestoreRecord[] };
 
 export type RestoreRepository = {
   abandonExpiredSession({ at }: { at: string }): Promise<void>;
   isSessionOpen(): Promise<boolean>;
+  sessionFormatVersion(): Promise<number | null>;
   hasSources(): Promise<boolean>;
   mappedOldIds({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): Promise<number[]>;
-  stageBatch({ records, at, isSessionOpen }: { records: RestoreRecord[]; at: string; isSessionOpen: boolean }): Promise<void>;
-  stagedRecords(): Promise<RestoreRecord[]>;
-  commit({ records, at }: { records: RestoreRecord[]; at: string }): Promise<void>;
+  stageBatch({
+    records,
+    at,
+    isSessionOpen,
+    formatVersion,
+  }: {
+    records: AnyRestoreRecord[];
+    at: string;
+    isSessionOpen: boolean;
+    formatVersion: number;
+  }): Promise<void>;
+  stagedRestore(): Promise<StagedRestore>;
+  commit({ at }: { at: string }): Promise<void>;
 };

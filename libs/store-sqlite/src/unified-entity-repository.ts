@@ -9,6 +9,7 @@ import {
   type UnifiedEntityNames,
 } from '@akasha/core';
 import { boxScopeConditionSql } from './box-scope-sql';
+import { mergeEntityStatements, unmergeEntityStatements } from './entity-merge-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 function attachEntityNameStatement({
@@ -63,5 +64,7 @@ export function sqlUnifiedEntityRepository({ database }: { database: SqlDatabase
       });
     },
     attachNameOperation: (request) => sqlWriteOperation({ statements: [attachEntityNameStatement(request)] }),
+    mergeOperation: (request) => sqlWriteOperation({ statements: mergeEntityStatements(request) }),
+    unmergeOperation: (request) => sqlWriteOperation({ statements: unmergeEntityStatements(request) }),
   };
 }

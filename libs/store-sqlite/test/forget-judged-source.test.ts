@@ -5,7 +5,8 @@ import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
 
 const MOVE_TARGET_SLUG = 'work-moved';
-import { createEntityStatements, insertFactStatements, mergeEntitiesStatements } from '../src/graph-statements';
+import { createEntityStatements, insertFactStatements } from '../src/graph-statements';
+import { ownerMergeStatements } from '../src/entity-merge-statements';
 import { createBoxStatement } from '../src/boxes';
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlGraphRepository, sqlSourceMoveRepository, sqlUnitOfWork } from '../src';
 
@@ -200,7 +201,7 @@ describe('other paths that delete edges with origins', () => {
     await insertEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
     await citeEdge({ from: ana, to: bruno, sourceId: KEPT_SOURCE_ID });
 
-    await database.transaction(mergeEntitiesStatements({ fromEntityId: ana, intoEntityId: bruno }));
+    await database.transaction(ownerMergeStatements({ fromEntityId: ana, intoEntityId: bruno, at: VALID_FROM }));
 
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ?', params: [ana] })).toBe(0);
     expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins_unified', params: [] })).toBe(0);

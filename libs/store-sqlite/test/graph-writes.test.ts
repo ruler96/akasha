@@ -26,7 +26,8 @@ import {
   intakeStatements,
   proposedFactsStatements,
 } from '../src/graph-statements';
-import { mergeEntitiesStatements, reviewFactStatement } from '../src/graph-statements';
+import { reviewFactStatement } from '../src/graph-statements';
+import { ownerMergeStatements } from '../src/entity-merge-statements';
 
 import {
   HEALTH_SOURCE,
@@ -446,7 +447,7 @@ describe('merging entities', () => {
       edge({ from: intoEntityId, to: otherId }),
       edge({ from: fromEntityId, to: intoEntityId }),
     ]);
-    await database.transaction(mergeEntitiesStatements({ fromEntityId, intoEntityId }));
+    await database.transaction(ownerMergeStatements({ fromEntityId, intoEntityId, at: NOW }));
     expect(await count({ table: 'entities_unified', where: `id = ${fromEntityId}` })).toBe(0);
     expect(await count({ table: 'entity_aliases_unified', where: `entity_id = ${fromEntityId}` })).toBe(0);
     expect(
