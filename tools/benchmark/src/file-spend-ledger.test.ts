@@ -2,10 +2,19 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dayOf, Sensitivity, VerificationLanguage, VerificationVerdictStatus, withSpendCap, type Verifier } from '@akasha/core';
+import {
+  constantOwnerTimeZoneOf,
+  localDayOf,
+  Sensitivity,
+  VerificationLanguage,
+  VerificationVerdictStatus,
+  withSpendCap,
+  type Verifier,
+} from '@akasha/core';
 import { fileSpendLedgerOf } from './file-spend-ledger';
 
 const PROVIDER = 'openrouter';
+const OWNER_TIME_ZONE = 'America/Sao_Paulo';
 const FIRST_DAY_MILLISECONDS = Date.parse('2026-12-20T10:00:00.000Z');
 const SECOND_DAY_MILLISECONDS = Date.parse('2026-12-21T10:00:00.000Z');
 const FIRST_COST_USD = 1.2;
@@ -20,16 +29,22 @@ describe('fileSpendLedgerOf', () => {
   it('keeps one cumulative total across days and reads the spend file as before', async () => {
     const path = temporaryPath();
     const ledger = fileSpendLedgerOf({ path });
-    await ledger.record({ provider: PROVIDER, day: dayOf({ milliseconds: FIRST_DAY_MILLISECONDS }), costUsd: FIRST_COST_USD });
-    expect(await ledger.spentOn({ provider: PROVIDER, day: dayOf({ milliseconds: SECOND_DAY_MILLISECONDS }) })).toBeCloseTo(
-      FIRST_COST_USD,
-      10,
-    );
-    await ledger.record({ provider: PROVIDER, day: dayOf({ milliseconds: SECOND_DAY_MILLISECONDS }), costUsd: SECOND_COST_USD });
-    expect(await ledger.spentOn({ provider: PROVIDER, day: dayOf({ milliseconds: SECOND_DAY_MILLISECONDS }) })).toBeCloseTo(
-      FIRST_COST_USD + SECOND_COST_USD,
-      10,
-    );
+    await ledger.record({
+      provider: PROVIDER,
+      day: localDayOf({ milliseconds: FIRST_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
+      costUsd: FIRST_COST_USD,
+    });
+    expect(
+      await ledger.spentOn({ provider: PROVIDER, day: localDayOf({ milliseconds: SECOND_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }) }),
+    ).toBeCloseTo(FIRST_COST_USD, 10);
+    await ledger.record({
+      provider: PROVIDER,
+      day: localDayOf({ milliseconds: SECOND_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
+      costUsd: SECOND_COST_USD,
+    });
+    expect(
+      await ledger.spentOn({ provider: PROVIDER, day: localDayOf({ milliseconds: SECOND_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }) }),
+    ).toBeCloseTo(FIRST_COST_USD + SECOND_COST_USD, 10);
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ spentUsd: FIRST_COST_USD + SECOND_COST_USD, calls: 2 });
   });
 
@@ -42,11 +57,25 @@ describe('fileSpendLedgerOf', () => {
       }),
       estimateCostUsd: () => 0,
     };
-    await ledger.record({ provider: PROVIDER, day: dayOf({ milliseconds: FIRST_DAY_MILLISECONDS }), costUsd: FIRST_COST_USD });
-    await ledger.record({ provider: PROVIDER, day: dayOf({ milliseconds: SECOND_DAY_MILLISECONDS }), costUsd: SECOND_COST_USD });
+    await ledger.record({
+      provider: PROVIDER,
+      day: localDayOf({ milliseconds: FIRST_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
+      costUsd: FIRST_COST_USD,
+    });
+    await ledger.record({
+      provider: PROVIDER,
+      day: localDayOf({ milliseconds: SECOND_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
+      costUsd: SECOND_COST_USD,
+    });
     const cappedOnSecondDay = withSpendCap({
       verifier,
-      spend: { ledger, provider: PROVIDER, capUsd: CAP_USD, clock: { now: () => SECOND_DAY_MILLISECONDS } },
+      spend: {
+        ledger,
+        provider: PROVIDER,
+        capUsd: CAP_USD,
+        clock: { now: () => SECOND_DAY_MILLISECONDS },
+        ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: OWNER_TIME_ZONE }),
+      },
     });
     expect(await cappedOnSecondDay.verify({ text: 'x', language: VerificationLanguage.Portuguese })).toMatchObject({
       status: VerificationVerdictStatus.Failed,
@@ -57,7 +86,10 @@ describe('fileSpendLedgerOf', () => {
     const path = temporaryPath();
     writeFileSync(path, '{"spentUsd":"x"}');
     await expect(
-      fileSpendLedgerOf({ path }).spentOn({ provider: PROVIDER, day: dayOf({ milliseconds: FIRST_DAY_MILLISECONDS }) }),
+      fileSpendLedgerOf({ path }).spentOn({
+        provider: PROVIDER,
+        day: localDayOf({ milliseconds: FIRST_DAY_MILLISECONDS, timeZone: OWNER_TIME_ZONE }),
+      }),
     ).rejects.toThrow();
   });
 });
