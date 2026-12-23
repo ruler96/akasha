@@ -1,3 +1,4 @@
+import { systemClock } from '@akasha/core';
 import { env, SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { ORIGIN_ADDRESS } from './client';
@@ -36,6 +37,7 @@ describe('operator route', () => {
   it('answers 404 to every request when no operator token is configured', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
+      clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
       env: { ...env, OPERATOR_TOKEN: undefined },
     });
@@ -46,6 +48,7 @@ describe('operator route', () => {
   it('answers 404 when the configured operator token is empty, even to an empty bearer', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
+      clock: systemClock,
       request: new Request(ROUTE_URL, {
         method: HttpMethod.Post,
         headers: { authorization: 'Bearer ', 'content-type': 'application/json' },

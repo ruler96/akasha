@@ -4,7 +4,6 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
-import { pauseFor } from './node-adapters';
 import type { Session } from './session';
 
 export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
@@ -83,7 +82,7 @@ export async function runVerify({
   dryRun,
   includeUnrecorded,
   progress,
-  pause = pauseFor,
+  pause,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -91,7 +90,7 @@ export async function runVerify({
   dryRun: boolean;
   includeUnrecorded: boolean;
   progress: ProgressReporter;
-  pause?: Pause;
+  pause: Pause;
 }): Promise<VerifyReport> {
   const step = async ({ cursor, report }: { cursor: string | null; report: VerifyReport }): Promise<VerifyReport> => {
     const toolArguments = {

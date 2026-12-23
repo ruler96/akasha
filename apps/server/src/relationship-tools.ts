@@ -1,5 +1,5 @@
 import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -24,7 +24,7 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
     .map(Number);
 }
 
-export function registerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, graphReadModel, boxRepository } = context;
 
   async function entityInBox({
@@ -36,7 +36,10 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
   }): Promise<{ boxId: number; entity: ResolvedEntity | null } | null> {
     const box = await boxRepository.visibleBoxBySlug({ scope, slug: boxSlug });
     if (box === null) return null;
-    return { boxId: box.id, entity: await resolveEntity({ database, grant: scope, name, scope: { boxId: box.id } }) };
+    return {
+      boxId: box.id,
+      entity: await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: { boxId: box.id } }),
+    };
   }
 
   server.registerTool(
@@ -63,7 +66,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
           : await graphReadModel.neighborEdges({
               entityId: found.entityId,
               boxId,
-              asOf: asOf === undefined ? todayIsoDate() : asOf,
+              asOf: asOf === undefined ? todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }) : asOf,
               relation,
               limit,
               boxScope: boxScopeOf({ scope }),
@@ -101,7 +104,7 @@ export function registerRelationshipTools({ server, context }: { server: McpServ
         depth: maxDepth,
         limit: PATH_RESULT_LIMIT,
         boxId: origin.boxId,
-        asOf: todayIsoDate(),
+        asOf: todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone }),
         targetEntityId: target.entity.entityId,
         boxScope: boxScopeOf({ scope }),
       });
