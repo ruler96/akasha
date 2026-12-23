@@ -7,6 +7,9 @@ function encode(buffer) {
   const text = Array.from(new Uint8Array(buffer), (byte) => String.fromCharCode(byte)).join('');
   return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function browserLocale() {
+  return { language: navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+}
 async function postJson(url, body) {
   const response = await fetch(url, {
     method: 'POST',
@@ -32,6 +35,7 @@ form.addEventListener('submit', async (event) => {
     if (options.excludeCredentials) options.excludeCredentials.forEach((credential) => { credential.id = decode(credential.id); });
     const created = await navigator.credentials.create({ publicKey: options });
     await postJson(form.dataset.verifyUrl, {
+      browser: browserLocale(),
       response: {
         id: created.id,
         rawId: encode(created.rawId),
@@ -120,6 +124,7 @@ form.addEventListener('submit', async (event) => {
     const result = await postJson(form.dataset.submitUrl + window.location.search, {
       role: roleSelect.value,
       confirmedHost: typedHost(),
+      browser: browserLocale(),
       response: {
         id: asserted.id,
         rawId: encode(asserted.rawId),
