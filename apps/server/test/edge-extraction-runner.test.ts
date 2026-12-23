@@ -18,7 +18,7 @@ import {
   type EdgeExtractor,
   type SqlDatabase,
 } from '@akasha/core';
-import { enqueueEdgeJobStatement, sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
+import { sqlEdgeJobRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runEdgeSlice, type EdgeSource, type EdgeSourceReader, type EdgeWriter } from '../src/edge-extraction-runner';
@@ -299,15 +299,17 @@ describe('edge extraction runner', () => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
         await Promise.all(
           [1, 2, 3, 4, 5].map((index) =>
-            database.run(
-              enqueueEdgeJobStatement({
-                sourceId: SOURCE_ID,
-                contentSha256: `${index}`.padStart(64, 'b'),
-                promptVersion: PROMPT_VERSION,
-                model: MODEL,
-                at: NOW,
-              }),
-            ),
+            sqlUnitOfWork({ database }).commit({
+              operations: [
+                sqlEdgeJobRepository({ database }).enqueueOperation({
+                  sourceId: SOURCE_ID,
+                  contentSha256: `${index}`.padStart(64, 'b'),
+                  promptVersion: PROMPT_VERSION,
+                  model: MODEL,
+                  at: NOW,
+                }),
+              ],
+            }),
           ),
         );
         const extractor = extractorReturning({ outcomes: [{ edges: [], costUsd: 0 }] });
@@ -324,15 +326,15 @@ describe('edge extraction runner', () => {
       owner,
       work: async (database) => {
         await seedSource({ database, sensitivity: Sensitivity.Personal });
-        const statement = enqueueEdgeJobStatement({
+        const operation = sqlEdgeJobRepository({ database }).enqueueOperation({
           sourceId: SOURCE_ID,
           contentSha256: CONTENT_HASH,
           promptVersion: PROMPT_VERSION,
           model: MODEL,
           at: NOW,
         });
-        await database.run(statement);
-        await database.run(statement);
+        await sqlUnitOfWork({ database }).commit({ operations: [operation] });
+        await sqlUnitOfWork({ database }).commit({ operations: [operation] });
         expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Pending, attempts: 0, last_error: null, cost_usd: 0 }]);
       },
     });

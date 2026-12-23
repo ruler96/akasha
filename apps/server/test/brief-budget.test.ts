@@ -1,6 +1,17 @@
 import { createHash } from 'node:crypto';
-import { AgentRole, DATABASE_FALSE, Domain, MediaType, segmentsOf, Sensitivity, Tool, type SqlStatement } from '@akasha/core';
-import { intakeStatements } from '@akasha/store-sqlite';
+import {
+  AgentRole,
+  DATABASE_FALSE,
+  Domain,
+  MediaType,
+  segmentsOf,
+  Sensitivity,
+  Tool,
+  type SqlDatabase,
+  type SqlStatement,
+  type WriteOperation,
+} from '@akasha/core';
+import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { BRIEF_MAX_CHARACTERS, BRIEF_RECENT_SOURCES_LIMIT } from '../src/harness-constants';
 import { withBrain } from './brain';
@@ -15,17 +26,17 @@ type Brief = {
 
 const BATCH_BOX_COUNT = 40;
 const SOURCES_PER_BOX = 60;
-const CHUNK_STATEMENT_COUNT = 300;
+const CHUNK_OPERATION_COUNT = 300;
 const BASE_INSTANT = Date.parse('2030-01-01T00:00:00.000Z');
 const MINUTE_MS = 60_000;
 const SEED_MODEL = 'seed';
 const BATCH_SLUG_PREFIX = 'work-batch-';
 const LONG_TIMEOUT_MS = 120_000;
 
-function sourceStatementsOf({ boxId, index }: { boxId: number; index: number }): SqlStatement[] {
+function sourceOperationOf({ database, boxId, index }: { database: SqlDatabase; boxId: number; index: number }): WriteOperation {
   const text = `Batch note number ${index} in box ${boxId}`;
   const at = new Date(BASE_INSTANT + index * MINUTE_MS).toISOString();
-  return intakeStatements({
+  return sqlIntakeRepository({ database }).insertOperation({
     sourceId: `source-batch-${index}`,
     mediaType: MediaType.Note,
     contentHash: createHash('sha256').update(text).digest('hex'),
@@ -66,13 +77,13 @@ async function seedWideBrain(): Promise<void> {
         sql: 'SELECT id, slug FROM boxes WHERE slug LIKE ? ORDER BY id',
         params: [`${BATCH_SLUG_PREFIX}%`],
       });
-      const sourceStatements = Array.from({ length: BATCH_BOX_COUNT * SOURCES_PER_BOX }, (_, index) => {
+      const sourceOperations = Array.from({ length: BATCH_BOX_COUNT * SOURCES_PER_BOX }, (_, index) => {
         const box = boxes[index % BATCH_BOX_COUNT];
         if (box === undefined) throw new Error('Batch box missing');
-        return sourceStatementsOf({ boxId: box.id, index });
-      }).flat();
-      for (let start = 0; start < sourceStatements.length; start += CHUNK_STATEMENT_COUNT) {
-        await database.transaction(sourceStatements.slice(start, start + CHUNK_STATEMENT_COUNT));
+        return sourceOperationOf({ database, boxId: box.id, index });
+      });
+      for (let start = 0; start < sourceOperations.length; start += CHUNK_OPERATION_COUNT) {
+        await sqlUnitOfWork({ database }).commit({ operations: sourceOperations.slice(start, start + CHUNK_OPERATION_COUNT) });
       }
     },
   });

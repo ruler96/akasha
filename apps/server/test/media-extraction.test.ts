@@ -26,7 +26,6 @@ import {
   ImportOutcome,
   restoreBatchesOf,
   restoreRecordSchema,
-  linkMediaStatements,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_LABEL_HASH_LENGTH,
   MEDIA_MISSING_IMAGE_TEXT_REASON,
@@ -56,7 +55,7 @@ import {
   type VerificationDecision,
   systemClock,
 } from '@akasha/core';
-import { intakeStatements } from '@akasha/store-sqlite';
+import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
@@ -622,8 +621,11 @@ describe('media text extraction', () => {
         const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
         const at = instantOf({ clock: systemClock });
         const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
-        const statements = ids.flatMap((sourceId, index) => [
-          ...intakeStatements({
+        const database = createDurableDatabase({ storage: state.storage });
+        const intakeRepository = sqlIntakeRepository({ database });
+        const mediaJobRepository = sqlMediaJobRepository({ database });
+        const operations = ids.flatMap((sourceId, index) => [
+          intakeRepository.insertOperation({
             sourceId,
             mediaType: MediaType.Note,
             contentHash: `stress-hash-${index}`,
@@ -641,9 +643,9 @@ describe('media text extraction', () => {
             originalDate: null,
             externalReference: null,
           }),
-          ...linkMediaStatements({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
+          mediaJobRepository.linkOperation({ sourceId, media: [{ sha256: sha, mime: 'text/plain', size: STRESS_MEDIA_BYTES }], at }),
         ]);
-        await createDurableDatabase({ storage: state.storage }).transaction(statements);
+        await sqlUnitOfWork({ database }).commit({ operations });
         return ids;
       });
       expect(sourceIds).toHaveLength(STRESS_SOURCE_COUNT);

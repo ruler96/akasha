@@ -10,7 +10,7 @@ import {
   type SqlDatabase,
 } from '@akasha/core';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
-import { enqueueEdgeJobStatement, sqlEdgeJobRepository } from '@akasha/store-sqlite';
+import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { edgeExtractionStatusOf } from '../src/edge-status';
 import { EdgeExtractorState } from '../src/enums';
@@ -27,9 +27,17 @@ async function seedPendingJob({ database }: { database: SqlDatabase }): Promise<
       VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
     params: [SOURCE_ID, 'e'.repeat(64), `r2-${SOURCE_ID}`, NOW, BOX_SLUG],
   });
-  await database.run(
-    enqueueEdgeJobStatement({ sourceId: SOURCE_ID, contentSha256: 'e'.repeat(64), promptVersion: 'v1', model: 'test-model', at: NOW }),
-  );
+  await sqlUnitOfWork({ database }).commit({
+    operations: [
+      sqlEdgeJobRepository({ database }).enqueueOperation({
+        sourceId: SOURCE_ID,
+        contentSha256: 'e'.repeat(64),
+        promptVersion: 'v1',
+        model: 'test-model',
+        at: NOW,
+      }),
+    ],
+  });
 }
 
 describe('edge extraction status', () => {

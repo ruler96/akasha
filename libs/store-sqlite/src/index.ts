@@ -17,7 +17,6 @@ export { sqlHandoffRepository } from './handoff-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
 export { sqlEdgeJobRepository } from './edge-job-repository';
 export { sqlEdgeSourceCatalog } from './edge-source-catalog';
-export { enqueueEdgeJobStatement } from './edge-job-statements';
 export { sqlRoleReadModel } from './role-read-model';
 export { sqlSpendLedger } from './spend-ledger';
 export { sqlVerificationRepository } from './verification-repository';

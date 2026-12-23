@@ -12,16 +12,15 @@ import {
   MediaType,
   segmentsOf,
   Sensitivity,
-  type SqlStatement,
+  type WriteOperation,
   systemClock,
   boxScopeOf,
 } from '@akasha/core';
-import { intakeStatements } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
 import { createOwner, primaryOwner } from './owners';
 import { callTool, obtainToken, toolContent } from './client';
-import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '@akasha/store-sqlite';
+import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlLexicalIndex, sqlUnitOfWork, sqlVectorIndex } from '@akasha/store-sqlite';
 import { systemPause } from '../src/pause-adapter';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { defaultBoxIdOf } from './default-boxes';
@@ -38,9 +37,9 @@ const CONSTANT_EMBEDDER: Embedder = {
   embed: async ({ texts }) => ({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1, 0]) }),
 };
 
-function sourceStatementsOf({ index }: { index: number }): SqlStatement[] {
+function sourceOperationOf({ database, index }: { database: SqlDatabase; index: number }): WriteOperation {
   const text = `Roadmap note number ${index}`;
-  return intakeStatements({
+  return sqlIntakeRepository({ database }).insertOperation({
     sourceId: `source-${index}`,
     mediaType: MediaType.Note,
     contentHash: `hash-${index}`,
@@ -66,8 +65,8 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
     const outcome = await withBrain({
       owner,
       work: async (database) => {
-        const statements = Array.from({ length: SOURCE_COUNT }, (_, index) => sourceStatementsOf({ index })).flat();
-        await database.transaction(statements);
+        const operations = Array.from({ length: SOURCE_COUNT }, (_, index) => sourceOperationOf({ database, index }));
+        await sqlUnitOfWork({ database }).commit({ operations });
         const backfillRuns = Array.from({ length: SOURCE_COUNT / SOURCES_PER_BACKFILL }, () => undefined);
         await backfillRuns.reduce(async (previous) => {
           await previous;

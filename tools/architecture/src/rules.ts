@@ -29,6 +29,7 @@ export enum Rule {
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
   Locale = 'locale',
+  StatementImport = 'statement-import',
   UserText = 'user-text',
   NoSqlInCore = 'no-sql-in-core',
   TestSupport = 'test-support',
@@ -136,6 +137,10 @@ const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
 const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
+const STORE_PACKAGE = '@akasha/store-sqlite';
+const STORE_IMPORT_PATTERN = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@akasha\/store-sqlite';/g;
+const STATEMENT_NAME_PATTERN = /Statements?$/;
+const TYPE_KEYWORD_PATTERN = /^type\s+/;
 
 function packageDirOf({ file }: { file: string }): string {
   const [root, name] = file.split('/');
@@ -231,6 +236,19 @@ export function importViolationsOf({
   });
 }
 
+export function statementImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!file.startsWith(APP_PREFIX)) return [];
+  return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap((match) => {
+    const body = match[1];
+    if (body === undefined) throw new Error('STORE_IMPORT_PATTERN must capture the import list');
+    return body
+      .split(',')
+      .map((part) => part.trim().replace(TYPE_KEYWORD_PATTERN, ''))
+      .filter((name) => STATEMENT_NAME_PATTERN.test(name))
+      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
+  });
+}
+
 export function forbiddenApiViolationsOf({
   file,
   text,
@@ -308,7 +326,6 @@ const SQL_SHAPE_PATTERN =
   /^\s*(select\s[\s\S]+\sfrom\s|insert\s+into\s|update\s+\w+\s+set\s|delete\s+from\s|pragma\s+\w|with\s+\w+\s+as\s*\()|\bfrom\s+\w+\s+where\b/i;
 const SQL_DRIVER_TYPE_NAMES: string[] = ['SqlDatabase', 'SqlStatement', 'SqlParameter'];
 const SQL_PREPARE_NAME = 'prepare';
-const STORE_PACKAGE = '@akasha/store-sqlite';
 
 function isNoSqlInCoreScope({ file }: { file: string }): boolean {
   return file.startsWith('libs/core/src/') && !TEST_PATTERN.test(file);
@@ -1325,6 +1342,7 @@ function typeScriptViolationsOf({
     ...rootContentViolationsOf({ file, text }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
+    ...statementImportViolationsOf({ file, text }),
     ...userTextViolationsOf({ file, text }),
     ...testSupportViolationsOf({ file, text }),
   ];

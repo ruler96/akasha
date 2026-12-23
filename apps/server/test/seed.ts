@@ -17,8 +17,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
-import { intakeStatements } from '@akasha/store-sqlite';
-import { sqlEmbeddingBackfill } from '@akasha/store-sqlite';
+import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { systemPause } from '../src/pause-adapter';
 import { todayIsoDate } from '../src/time';
 import { defaultBoxIdOf } from './default-boxes';
@@ -303,8 +302,9 @@ function handoffStatements(): SqlStatement[] {
 
 export async function seedBrain({ database }: { database: SqlDatabase }): Promise<void> {
   const sources = Object.values(SOURCES);
-  const sourceStatements = sources.flatMap((source) =>
-    intakeStatements({
+  const intakeRepository = sqlIntakeRepository({ database });
+  const sourceOperations = sources.map((source) =>
+    intakeRepository.insertOperation({
       sourceId: source.id,
       mediaType: source.mediaType,
       contentHash: createHash('sha256').update(source.text).digest('hex'),
@@ -323,13 +323,8 @@ export async function seedBrain({ database }: { database: SqlDatabase }): Promis
       externalReference: null,
     }),
   );
-  await database.transaction([
-    ...entityStatements(),
-    ...sourceStatements,
-    ...factStatements(),
-    ...commitmentStatements(),
-    ...handoffStatements(),
-  ]);
+  await sqlUnitOfWork({ database }).commit({ operations: sourceOperations });
+  await database.transaction([...entityStatements(), ...factStatements(), ...commitmentStatements(), ...handoffStatements()]);
   await embedEverySource({ database, embedder: HASHING_EMBEDDER });
 }
 
