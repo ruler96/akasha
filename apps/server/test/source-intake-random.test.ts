@@ -18,7 +18,7 @@ describe('source intake reads source ids from the injected random source', () =>
         const context = intakeRoleContextOf({
           database,
           repositories,
-          random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 },
+          random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
           jevVerifier: UNUSED_VERIFIER,
         });
         const choice = await chooseBox({ context, slug: WORK_BOX });
