@@ -57,8 +57,6 @@ const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
 const FLOOR_SOURCE_ID = 'legacy-floor-source';
 const NORMALIZED_FIELDS = [
   'boxId',
-  'entityAId',
-  'entityBId',
   'entityId',
   'evidenceId',
   'fromEntityId',
@@ -77,8 +75,6 @@ const REFERENCE_KINDS: Record<string, ExportRecordKind> = {
   fromEntityId: ExportRecordKind.Entity,
   toEntityId: ExportRecordKind.Entity,
   ownerEntityId: ExportRecordKind.Entity,
-  entityAId: ExportRecordKind.Entity,
-  entityBId: ExportRecordKind.Entity,
   evidenceId: ExportRecordKind.Evidence,
 };
 const OWN_ID_KINDS = [
@@ -233,21 +229,21 @@ async function seedExtras({ owner }: { owner: TestOwner }): Promise<void> {
   await withBrain({
     owner,
     work: async (database) => {
-      await database.run({ sql: "UPDATE entities SET kind = 'company' WHERE canonical_name = 'Bruno Lima'", params: [] });
+      await database.run({ sql: "UPDATE entity_names SET kind = 'company' WHERE name = 'Bruno Lima'", params: [] });
       await database.run({
-        sql: `INSERT INTO evidence (source_id, kind, quote, entity_id, domain, sensitivity, box_id)
-          SELECT s.id, 'mention', 'Bruno', e.id, s.domain, s.sensitivity, s.box_id FROM sources s JOIN entities e ON e.box_id = s.box_id
-          WHERE s.external_reference = 'notion:roadmap' AND s.superseded_by IS NULL AND e.canonical_name = 'Bruno Lima'`,
+        sql: `INSERT INTO evidence_unified (source_id, kind, quote, entity_id, domain, sensitivity, box_id)
+          SELECT s.id, 'mention', 'Bruno', e.entity_id, s.domain, s.sensitivity, s.box_id FROM sources s JOIN entity_names e ON e.box_id = s.box_id
+          WHERE s.external_reference = 'notion:roadmap' AND s.superseded_by IS NULL AND e.name = 'Bruno Lima'`,
         params: [],
       });
       await database.run({
-        sql: `UPDATE facts SET object_entity_id = (SELECT id FROM entities WHERE canonical_name = 'Ana Souza' AND box_id = facts.box_id),
-          evidence_id = (SELECT id FROM evidence WHERE source_id = facts.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
+        sql: `UPDATE facts_unified SET object_entity_id = (SELECT entity_id FROM entity_names WHERE name = 'Ana Souza' AND box_id = facts_unified.box_id),
+          evidence_id = (SELECT id FROM evidence_unified WHERE source_id = facts_unified.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
           WHERE predicate = 'works_at'`,
         params: [],
       });
       await database.run({
-        sql: `UPDATE commitments SET evidence_id = (SELECT id FROM evidence WHERE source_id = commitments.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
+        sql: `UPDATE commitments_unified SET evidence_id = (SELECT id FROM evidence_unified WHERE source_id = commitments_unified.source_id AND kind = 'excerpt' ORDER BY id LIMIT 1)
           WHERE status = 'open'`,
         params: [],
       });
@@ -325,19 +321,10 @@ async function seedBrain({ owner, token }: { owner: TestOwner; token: string }):
   await call({ token, name: Tool.ArchiveBox, args: { slug: ARCHIVED_BOX.slug } });
   const accepted = await idOf({
     owner,
-    sql: "SELECT id FROM facts WHERE predicate = 'role' AND object_text = 'product lead'",
+    sql: "SELECT id FROM facts_unified WHERE predicate = 'role' AND object_text = 'product lead'",
   });
   await call({ token, name: Tool.CorrectFact, args: { factId: accepted, newObject: 'head of product', validFrom: '2020-01-01' } });
   await seedExtras({ owner });
-  const workAna = await idOf({
-    owner,
-    sql: "SELECT id FROM entities WHERE canonical_name = 'Ana Souza' AND box_id = (SELECT id FROM boxes WHERE slug = 'work-personal')",
-  });
-  const vaultAna = await idOf({
-    owner,
-    sql: "SELECT id FROM entities WHERE canonical_name = 'Ana Souza' AND box_id = (SELECT id FROM boxes WHERE slug = 'client-alpha')",
-  });
-  await call({ token, name: Tool.LinkIdentity, args: { entityAId: workAna, entityBId: vaultAna } });
   const [gone] = await rowsOf({ owner, sql: "SELECT id FROM sources WHERE external_reference = 'tmp:gone'" });
   await call({ token, name: Tool.Forget, args: { sourceId: gone?.id } });
   await seedRendition({ owner });

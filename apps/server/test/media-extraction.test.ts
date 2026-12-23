@@ -623,7 +623,10 @@ describe('media text extraction', () => {
         const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
         const at = instantOf({ clock: systemClock });
         const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
-        const database = createDurableDatabase({ storage: state.storage });
+        const database = createDurableDatabase({
+          storage: state.storage,
+          exposeCause: () => true,
+        });
         const intakeRepository = sqlIntakeRepository({ database });
         const mediaJobRepository = sqlMediaJobRepository({ database });
         const operations = ids.flatMap((sourceId, index) => [

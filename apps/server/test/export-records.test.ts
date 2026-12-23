@@ -70,7 +70,7 @@ describe('export_records', () => {
 
   it('carries the full text, hash, box and sensitivity of a source and facts of every status', async () => {
     const token = await ownerToken();
-    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts SET status = 'rejected' WHERE id = 3", params: [] });
+    await queryBrain({ owner: primaryOwner(), sql: "UPDATE facts_unified SET status = 'rejected' WHERE id = 3", params: [] });
     const records = await exportEverything({ token });
     const source = records.find((record) => record.id === SOURCES.carlaLegal.id);
     expect(source).toMatchObject({

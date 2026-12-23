@@ -10,6 +10,7 @@ export { default } from '../src/index';
 let armedDependencies: MediaAlarmDependencies | null = null;
 let armedSourceEmbedder: Embedder = HASHING_EMBEDDER;
 let armedJevVerifier: Verifier | null = null;
+let armedExposeSqlErrorCause = true;
 
 export function armMediaAlarm({ dependencies }: { dependencies: MediaAlarmDependencies | null }): void {
   armedDependencies = dependencies;
@@ -23,9 +24,13 @@ export function armJevVerifier({ verifier }: { verifier: Verifier | null }): voi
   armedJevVerifier = verifier;
 }
 
+export function armSqlErrorCause({ exposed }: { exposed: boolean }): void {
+  armedExposeSqlErrorCause = exposed;
+}
+
 export class BrainStore extends CoreBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
-    const production = brainDependenciesOf({ storage: state.storage, env });
+    const production = brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: () => armedExposeSqlErrorCause });
     super(state, env, {
       ...production,
       get mediaAlarm() {

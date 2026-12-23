@@ -12,7 +12,7 @@ import {
   type VerificationDecision,
   type Verifier,
 } from '@akasha/core';
-import index, { brainDependenciesOf, preparationPortOf } from '../src/index';
+import index, { brainDependenciesOf, preparationPortOf, sqlErrorCauseExposedOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { BrainStore as CoreBrainStore } from '../src/brain-store';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
@@ -42,7 +42,7 @@ const markerExtractor: MediaTextExtractor = {
 export class BrainStore extends CoreBrainStore {
   constructor(state: DurableObjectState, env: Cloudflare.Env) {
     super(state, env, {
-      ...brainDependenciesOf({ storage: state.storage, env }),
+      ...brainDependenciesOf({ storage: state.storage, env, exposeSqlErrorCause: sqlErrorCauseExposedOf({ env }) }),
       mediaAlarm: { extractor: markerExtractor, port: preparationPortOf({ env }) },
       sourceEmbedder: HASHING_EMBEDDER,
       sourceVerifier: cleanVerifier,
@@ -50,7 +50,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   rows({ sql, params }: { sql: string; params: SqlParameter[] }): Promise<Record<string, unknown>[]> {
-    return createDurableDatabase({ storage: this.ctx.storage }).all<Record<string, unknown>>({ sql, params });
+    return createDurableDatabase({
+      storage: this.ctx.storage,
+      exposeCause: sqlErrorCauseExposedOf({ env: this.env }),
+    }).all<Record<string, unknown>>({ sql, params });
   }
 }
 

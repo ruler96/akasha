@@ -80,7 +80,7 @@ describe('scope per role at query time', () => {
       owner: primaryOwner(),
       work: (database) =>
         database.run({
-          sql: "INSERT INTO commitments (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
+          sql: "INSERT INTO commitments_unified (owner_entity_id, description, due_date, status, source_id, domain, sensitivity, box_id) VALUES (3, 'Water the plants', ?, 'open', ?, 'home', 'personal', (SELECT id FROM boxes WHERE slug = 'home-personal'))",
           params: [new Date(Date.now() + 86400000).toISOString().slice(0, 10), SOURCES.rafaelWork.id],
         }),
     });

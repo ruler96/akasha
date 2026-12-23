@@ -5,6 +5,7 @@ import testConfigText from '../wrangler.test.toml?raw';
 import e2eConfigText from '../e2e/wrangler.toml?raw';
 
 const AI_BINDING_KEY = 'ai';
+const SQL_ERROR_CAUSE_KEY = 'EXPOSE_SQL_ERROR_CAUSE';
 
 type Binding = { binding: string };
 
@@ -91,5 +92,11 @@ describe('wrangler configs', () => {
     expect(local).toHaveProperty(AI_BINDING_KEY);
     expect(testCopy).not.toHaveProperty(AI_BINDING_KEY);
     expect(e2eCopy).not.toHaveProperty(AI_BINDING_KEY);
+  });
+
+  it('never exposes the SQL cause in a deployed or local configuration', () => {
+    expect(local.vars).not.toHaveProperty(SQL_ERROR_CAUSE_KEY);
+    expect(production.vars).not.toHaveProperty(SQL_ERROR_CAUSE_KEY);
+    expect(e2eCopy.vars).not.toHaveProperty(SQL_ERROR_CAUSE_KEY);
   });
 });

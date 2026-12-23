@@ -42,6 +42,7 @@ export const CREDENTIAL_ID_PREFIX_LENGTH = 12;
 export const CONNECTIONS_LIMIT = 100;
 export const SOURCE_NOT_FOUND_MESSAGE = 'Source not found';
 export const STORAGE_ERROR_MESSAGE = 'Storage error';
+export const SQL_ERROR_CAUSE_ENABLED_VALUE = 'true';
 export const RE_ENROLL_USER_NAME = 'akasha owner';
 export const NONCE_BYTES = 16;
 export const TOOLS_SERVER_NAME = 'akasha';

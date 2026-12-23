@@ -12,7 +12,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 
-const PROPOSAL_TABLES = ['facts', 'edges'];
+const PROPOSAL_TABLES = ['facts_unified', 'edges_unified'];
 
 function selectionClause({ selection }: { selection: AcceptSelection }): SqlStatement {
   const { sourceIds, externalReferencePrefix } = selection;
