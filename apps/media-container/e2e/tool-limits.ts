@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { MEDIA_MAX_BYTES, systemClock } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
-import { httpFetch, pauseFor } from './node-adapters';
+import { httpFetchOf, pauseFor } from './node-adapters';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,6 +36,7 @@ import {
   UploadOutcome,
 } from './tool-limits-constants';
 
+const httpFetch = httpFetchOf();
 const execute = promisify(execFile);
 const EXPECTED_MIME_PNG = 'image/png';
 const EXPECTED_MIME_JPEG = 'image/jpeg';
