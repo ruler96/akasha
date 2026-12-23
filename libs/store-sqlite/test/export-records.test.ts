@@ -11,10 +11,11 @@ import {
   RelationKind,
   sourceMediaStatements,
   type ExportRecord,
-} from '../src';
-import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
-import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { sqlExportRepository } from '../src/export-repository';
+import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
+import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const LARGE_BUDGET = 10_000_000;
@@ -27,7 +28,7 @@ const RENDITION_SHA = 'c'.repeat(64);
 let database: NodeSqliteDatabase;
 
 async function pageOf({ cursor, limit, byteBudget = LARGE_BUDGET }: { cursor: string | null; limit: number; byteBudget?: number }) {
-  return exportPage({ database, scope: OWNER, cursor, limit, byteBudget });
+  return exportPage({ repository: sqlExportRepository({ database }), scope: OWNER, cursor, limit, byteBudget });
 }
 
 async function everyRecord({ limit, byteBudget }: { limit: number; byteBudget?: number }): Promise<ExportRecord[]> {
@@ -236,7 +237,13 @@ describe('export pages', () => {
     const others = Object.values(AgentRole).filter((role) => role !== AgentRole.Owner);
     for (const role of others) {
       await expect(
-        exportPage({ database, scope: scopeOf({ role }), cursor: null, limit: SMALL_PAGE, byteBudget: LARGE_BUDGET }),
+        exportPage({
+          repository: sqlExportRepository({ database }),
+          scope: scopeOf({ role }),
+          cursor: null,
+          limit: SMALL_PAGE,
+          byteBudget: LARGE_BUDGET,
+        }),
       ).rejects.toThrow('Export is owner only');
     }
   });

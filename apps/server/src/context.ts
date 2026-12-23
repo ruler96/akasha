@@ -3,21 +3,29 @@ import type {
   Clock,
   SourceVectorCache,
   Embedder,
+  ExportRepository,
   GrantScope,
   AuditLog,
-  EntityRepository,
-  GraphRepository,
   EdgeJobRepository,
   EdgeSourceCatalog,
+  EntityRepository,
+  GraphRepository,
   RoleReadModel,
   HandoffRepository,
   GraphReadModel,
   HarnessReadModel,
   IntakeDuplicates,
+  ImportRepository,
+  NotImportedRepository,
+  MediaJobRepository,
+  SourceMoveRepository,
+  IntakeRepository,
+  VerificationRepository,
   VerificationLanguage,
   Verifier,
   Pause,
   Random,
+  RestoreRepository,
   SpendCap,
   SpendLedger,
   SqlDatabase,
@@ -45,11 +53,19 @@ export type RoleContext = {
   embedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
+  intakeRepository: IntakeRepository;
+  sourceMoveRepository: SourceMoveRepository;
+  mediaJobRepository: MediaJobRepository;
+  exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
-  entityRepository: EntityRepository;
-  graphRepository: GraphRepository;
   edgeJobs: EdgeJobRepository;
   edgeSources: EdgeSourceCatalog;
+  entityRepository: EntityRepository;
+  graphRepository: GraphRepository;
   harnessReadModel: HarnessReadModel;
   graphReadModel: GraphReadModel;
   auditLog: AuditLog;

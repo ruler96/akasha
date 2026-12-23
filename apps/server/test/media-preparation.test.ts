@@ -16,7 +16,6 @@ import {
   systemClock,
   Tool,
   type ExtractedText,
-  registeredMediaRowsStatement,
   textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
@@ -26,12 +25,12 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { sqlEdgeJobRepository, sqlEdgeSourceCatalog, sqlMediaJobRepository, sqlNotImportedRepository } from '@akasha/store-sqlite';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { preparationInstanceNameOf, preparationStubOf } from '../src/brain-routing';
 import type { RoleContext } from '../src/context';
-import { sqlEdgeJobRepository, sqlEdgeSourceCatalog } from '@akasha/store-sqlite';
 import {
   MEDIA_ORIGINAL_NOT_UPLOADED_REASON,
   MEDIA_OWNER_ID_KEY,
@@ -57,7 +56,7 @@ import {
 import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -250,7 +249,7 @@ function runSlice({
   extractor?: MediaTextExtractor;
 }): Promise<string | null> {
   return runInDurableObject(brainOf({ owner }), (instance) =>
-    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, port }),
+    instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: async () => null, port }),
   );
 }
 
@@ -258,7 +257,10 @@ async function makeDueNow({ owner }: { owner: TestOwner }): Promise<void> {
   await withBrain({
     owner,
     work: (database) =>
-      database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE status = ?', params: [nowInstant(), MediaJobStatus.Pending] }),
+      database.run({
+        sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE status = ?',
+        params: [instantOf({ clock: systemClock }), MediaJobStatus.Pending],
+      }),
   });
 }
 
@@ -323,11 +325,11 @@ async function importLinked({
   boxSlug?: string;
 }): Promise<string> {
   const sourceId = await importSource({ token, externalReference, boxSlug });
-  const at = nowInstant();
+  const at = instantOf({ clock: systemClock });
   await withBrain({
     owner,
-    work: async (database, storage) => {
-      const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: media }));
+    work: async (database, storage, { mediaJobRepository }) => {
+      const registered = await mediaJobRepository.registeredMedia({ sha256s: media });
       await database.transaction(linkMediaStatements({ sourceId, media: registered, at }));
       await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
     },
@@ -1078,11 +1080,13 @@ describe('extraction_status preparesMedia', () => {
       server,
       context: {
         database,
+        notImportedRepository: sqlNotImportedRepository({ database }),
+        mediaJobRepository: sqlMediaJobRepository({ database }),
+        edgeJobs: sqlEdgeJobRepository({ database }),
+        edgeSources: sqlEdgeSourceCatalog({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
-        edgeJobs: sqlEdgeJobRepository({ database }),
-        edgeSources: sqlEdgeSourceCatalog({ database }),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });
