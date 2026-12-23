@@ -17,8 +17,18 @@ Every checkbox states the input and the exact expected outcome. A ticked box car
 
 ## Merge behaviour
 
-- [x] Two branches each append a row at the end of the README, then merge — expected: exit 0, both rows kept. — evidence: scratch repo under the scratchpad, `git merge` exit 0 with both rows.
+- [x] Two branches each append a row at the end of the README, then merge — expected: exit 0, both rows kept. — evidence: scratch repo under the scratchpad, `git merge` exit 0 with both rows (see Case 4 for the same result on the real repository).
 - [x] Control: the same merge without `.gitattributes` — expected: a conflict on the row line. — evidence: scratch repo exit 1, `CONFLICT (content)`.
+
+## Run for real: `pnpm docs:check` on the repository
+
+Each case is a temporary branch off this branch, merged with `git merge` (union driver active), then `pnpm docs:check` on the merged tree. The temporary branches were deleted afterwards.
+
+- [x] Case 1: two branches add a row for the same new folder `alpha`, with different wording, and merge — expected: union keeps both rows; `docs:check` fails naming `alpha`. — evidence: merge exit 0, rows `Alpha delivers | Draft` and `Alpha, worded differently | Building` both kept; `docs:check` `FAIL ... "alpha has 2 index rows, expected 1"`, `Tests 1 failed | 103 passed (104)`.
+- [x] Case 1b: two branches add the identical row for `alpha` and merge — expected: git merges identical additions into one row, so `docs:check` passes on that tree. — evidence: merge exit 0, one `Alpha delivers | Draft` row. Duplicates under union come from differing wording, not identical lines; the check still guards the differing case in case 1.
+- [x] Case 2: a folder `orphan` with a `spec.md` and no row — expected: `docs:check` fails. — evidence: `FAIL ... "orphan has 0 index rows, expected 1"`, `Tests 1 failed | 103 passed (104)`.
+- [x] Case 3: a row `[Ghost](ghost/spec.md)` with no `ghost` folder — expected: `docs:check` fails. — evidence: `FAIL ... "index row ghost has no folder"`; the existing internal-links test also fails on `docs/features/README.md -> ghost/spec.md`, so two tests fail.
+- [x] Case 4: two branches add different rows for different folders `alpha` and `beta` and merge — expected: union keeps both rows; `docs:check` passes. — evidence: merge exit 0, both rows kept; `docs:check` `Tests 104 passed (104)`, `DOCS_EXIT 0`.
 
 ## Edge cases found during execution
 
