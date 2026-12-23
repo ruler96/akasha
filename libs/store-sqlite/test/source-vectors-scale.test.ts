@@ -166,7 +166,7 @@ describe('source vector scan time budget', () => {
     await expect(
       vectorSourceIds({
         clock: steppingClock({ stepMilliseconds: VECTOR_LEG_TIME_BUDGET_MS }),
-        database,
+        vectorIndex: sqlVectorIndex({ database }),
         scope: scopeOf({ role: AgentRole.Owner }),
         embedder: syntheticEmbedder(),
         query: 'question',

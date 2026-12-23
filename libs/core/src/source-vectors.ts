@@ -14,6 +14,7 @@ import {
   VECTOR_CACHE_CHUNK_OVERHEAD_BYTES,
   VECTOR_CHUNK_CURSOR_START,
   VECTOR_LEG_TIME_BUDGET_MS,
+  VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
 import type { GrantScope } from './boxes';
@@ -29,7 +30,6 @@ export class EmbeddingFailedError extends Error {}
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
-const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
 
 export type ChunkVectorCache = {
   fingerprint: string;
