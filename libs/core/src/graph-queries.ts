@@ -1,7 +1,15 @@
 import { boxVisibility, type GrantScope } from './boxes';
+import {
+  SEARCH_LINES_PER_SOURCE,
+  SEARCH_SNIPPET_CLOSING,
+  SEARCH_SNIPPET_ELLIPSIS,
+  SEARCH_SNIPPET_OPENING,
+  SEARCH_SNIPPET_TOKENS,
+} from './constants';
+import type { RelationKind } from './contract';
+import { CommitmentStatus, EvidenceKind, FactStatus, SearchKind, TermMatch } from './graph-enums';
 import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
 import type { SqlParameter, SqlStatement } from './sql-database';
-
 export function placeholders({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
 }
@@ -26,9 +34,24 @@ export function entityNameStatement({ entityId }: { entityId: number }): SqlStat
   return { sql: 'SELECT canonical_name AS canonicalName FROM entities WHERE id = ?', params: [entityId] };
 }
 
-export function entityScopeStatement({ entityId }: { entityId: number }): SqlStatement {
+export function mentionsStatement({ entityId, limit }: { entityId: number; limit: number }): SqlStatement {
   return {
-    sql: 'SELECT canonical_name AS canonicalName, domain, sensitivity, box_id AS boxId FROM entities WHERE id = ?',
-    params: [entityId],
+    sql: `SELECT source_id AS sourceId, quote, domain, sensitivity FROM evidence
+      WHERE entity_id = ? AND kind = '${EvidenceKind.Mention}' ORDER BY id LIMIT ?`,
+    params: [entityId, limit],
+  };
+}
+
+export function sourcesWithDateStatement({ isoDate }: { isoDate: string }): SqlStatement {
+  return {
+    sql: `SELECT DISTINCT source_id AS sourceId FROM evidence WHERE kind = '${EvidenceKind.Date}' AND iso_date = ?`,
+    params: [isoDate],
+  };
+}
+
+export function sourceDatesStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return {
+    sql: `SELECT quote, iso_date AS isoDate FROM evidence WHERE source_id = ? AND kind = '${EvidenceKind.Date}' ORDER BY id`,
+    params: [sourceId],
   };
 }
