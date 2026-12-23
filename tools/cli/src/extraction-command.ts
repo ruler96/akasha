@@ -1,7 +1,7 @@
 import { callTool, type Fetcher } from '@akasha/client';
-import { MediaJobStatus, Tool } from '@akasha/core';
+import { MediaJobStatus, outputTemplateOf, OutputTextKey, outputTextOf, Tool } from '@akasha/core';
 import { z } from 'zod';
-import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE, NO_FITTING_BOX_LABEL, NO_REASON_LABEL } from './constants';
+import { EXTRACTION_PAGE_PHASE, EXTRACTION_RETRY_PHASE } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 
@@ -43,8 +43,8 @@ const extractionAnswerSchema = z.object({
 
 export type ExtractionReport = z.infer<typeof extractionAnswerSchema>;
 
-function reasonOf({ item }: { item: ExtractionReport['items'][number] }): string {
-  if (item.reason === null) return NO_REASON_LABEL;
+function reasonOf({ item, locale }: { item: ExtractionReport['items'][number]; locale: string }): string {
+  if (item.reason === null) return outputTextOf({ key: OutputTextKey.NoReasonGiven, locale }).text;
   return item.reason;
 }
 
@@ -156,30 +156,55 @@ export async function runExtractionRetryFailed({
   return answer;
 }
 
-export function extractionRetryLines({ retried }: { retried: number }): string[] {
-  return [`queued ${retried} failed media jobs for another attempt`];
+export function extractionRetryLines({ retried, locale }: { retried: number; locale: string }): string[] {
+  return [outputTemplateOf({ key: OutputTextKey.ExtractionRetry, locale, values: { retried } }).text];
 }
 
-function fittingBoxLabelOf({ suggestedBox }: { suggestedBox: string | null }): string {
-  if (suggestedBox === null) return NO_FITTING_BOX_LABEL;
+function fittingBoxLabelOf({ suggestedBox, locale }: { suggestedBox: string | null; locale: string }): string {
+  if (suggestedBox === null) return outputTextOf({ key: OutputTextKey.NoVisibleBoxFits, locale }).text;
   return suggestedBox;
 }
 
-function itemLineOf({ item }: { item: ExtractionReport['items'][number] }): string {
-  const line = `${item.status} ${item.sourceId} ${item.sha256} ${item.mime}: ${reasonOf({ item })}`;
+function itemLineOf({ item, locale }: { item: ExtractionReport['items'][number]; locale: string }): string {
+  const line = outputTemplateOf({
+    key: OutputTextKey.ExtractionItem,
+    locale,
+    values: { status: item.status, sourceId: item.sourceId, sha256: item.sha256, mime: item.mime, reason: reasonOf({ item, locale }) },
+  }).text;
   if (item.hold === null) return line;
-  const fitting = fittingBoxLabelOf({ suggestedBox: item.hold.suggestedBox });
-  return `${line}; box ${item.hold.currentBox}, floor ${item.hold.floor}, box that fits: ${fitting}`;
+  const fitting = fittingBoxLabelOf({ suggestedBox: item.hold.suggestedBox, locale });
+  const holdText = outputTemplateOf({
+    key: OutputTextKey.ExtractionHold,
+    locale,
+    values: { currentBox: item.hold.currentBox, floor: item.hold.floor, fitting },
+  }).text;
+  return `${line}${holdText}`;
 }
 
-export function extractionReportLines({ report }: { report: ExtractionReport }): string[] {
+export function extractionReportLines({ report, locale }: { report: ExtractionReport; locale: string }): string[] {
   const counts = Object.values(MediaJobStatus).map((status) => `${status} ${report.counts[status]}`);
   return [
-    `extraction: ${counts.join(', ')}, awaiting attachment ${report.awaitingAttachment.length}`,
-    ...report.items.map((item) => itemLineOf({ item })),
-    ...report.awaitingAttachment.map((item) => `awaiting attachment ${item.sourceId} ${item.sha256}: its full text is not attached yet`),
+    outputTemplateOf({
+      key: OutputTextKey.ExtractionSummary,
+      locale,
+      values: { counts: counts.join(', '), awaiting: report.awaitingAttachment.length },
+    }).text,
+    ...report.items.map((item) => itemLineOf({ item, locale })),
+    ...report.awaitingAttachment.map(
+      (item) =>
+        outputTemplateOf({
+          key: OutputTextKey.ExtractionAwaitingAttachment,
+          locale,
+          values: { sourceId: item.sourceId, sha256: item.sha256 },
+        }).text,
+    ),
     ...report.pending.map(
-      (item) => `pending ${item.sourceId} ${item.sha256} ${item.mime}: ${item.reason}, next attempt ${item.nextAttemptAt}`,
+      (item) =>
+        outputTemplateOf({
+          key: OutputTextKey.ExtractionPending,
+          locale,
+          values: { sourceId: item.sourceId, sha256: item.sha256, mime: item.mime, reason: item.reason, nextAttemptAt: item.nextAttemptAt },
+        }).text,
     ),
   ];
 }

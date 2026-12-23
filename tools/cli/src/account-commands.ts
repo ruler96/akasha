@@ -1,4 +1,4 @@
-import type { Random } from '@akasha/core';
+import type { Random, UserLocale } from '@akasha/core';
 import { nodeFetcher, nodeRetryAdapters } from './node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
@@ -11,7 +11,7 @@ import { openProgramOfEnvironment, originOfEnvironment, openSession, type Opened
 import { createProcessSessionLog } from './session-log';
 import { createProcessLock } from './session-lock';
 import { parseSetupCommandLine, runSetup } from './setup-command';
-import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-command';
+import { fetchWhoami, parseWhoamiCommandLine, userLocaleOfSession, whoamiLines } from './whoami-command';
 
 function announce(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -21,17 +21,18 @@ function browserOpenerOf({ environment }: { environment: SessionEnvironment }): 
   return ({ address }) => openBrowser({ program: openProgramOfEnvironment({ environment }), address, runner: runCommand });
 }
 
-export function openProcessSession({
-  clock,
-  random,
-  environment,
-  keychain,
-}: {
+type ProcessSessionInputs = {
   clock: () => number;
   random: Random;
   environment: SessionEnvironment;
   keychain: Keychain;
-}): Promise<OpenedSession> {
+};
+
+export async function processUserLocale({ clock, random, environment, keychain }: ProcessSessionInputs): Promise<UserLocale> {
+  return userLocaleOfSession(await openProcessSession({ clock, random, environment, keychain }));
+}
+
+export function openProcessSession({ clock, random, environment, keychain }: ProcessSessionInputs): Promise<OpenedSession> {
   return openSession({
     environment,
     origin: originOfEnvironment({ environment }),
