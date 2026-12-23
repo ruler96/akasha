@@ -1,6 +1,13 @@
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
+import { LocaleSource, type UserLocale } from '@akasha/core';
 
-export type OwnerRecord = { id: string; displayName: string; suspendedAt: string | null; sessionsValidAfter: string | null };
+export type OwnerRecord = {
+  id: string;
+  displayName: string;
+  suspendedAt: string | null;
+  sessionsValidAfter: string | null;
+  userLocale: UserLocale;
+};
 
 export type PasskeyRecord = {
   credentialId: string;
@@ -15,7 +22,16 @@ export type PasskeySummary = { credentialId: string; createdAt: string; lastUsed
 
 export type InviteRecord = { tokenHash: string; label: string; ownerId: string | null };
 
-type OwnerRow = { id: string; display_name: string; suspended_at: string | null; sessions_valid_after: string | null };
+type OwnerRow = {
+  id: string;
+  display_name: string;
+  suspended_at: string | null;
+  sessions_valid_after: string | null;
+  locale: string;
+  locale_source: LocaleSource;
+  time_zone: string;
+  time_zone_source: LocaleSource;
+};
 
 type PasskeyRow = {
   credential_id: string;
@@ -37,7 +53,7 @@ export type NewPasskey = {
   transports: AuthenticatorTransport[];
 };
 
-const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after';
+const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source';
 const DATABASE_NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 const SINGLE_CHANGE = 1;
 
@@ -46,7 +62,59 @@ export class DirectoryUnavailableError extends Error {}
 export async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
   const row = await directory.prepare(`SELECT ${OWNER_COLUMNS} FROM owners WHERE id = ?`).bind(ownerId).first<OwnerRow>();
   if (row === null) return null;
-  return { id: row.id, displayName: row.display_name, suspendedAt: row.suspended_at, sessionsValidAfter: row.sessions_valid_after };
+  return {
+    id: row.id,
+    displayName: row.display_name,
+    suspendedAt: row.suspended_at,
+    sessionsValidAfter: row.sessions_valid_after,
+    userLocale: {
+      locale: row.locale,
+      timeZone: row.time_zone,
+      localeSource: row.locale_source,
+      timeZoneSource: row.time_zone_source,
+    },
+  };
+}
+
+const REFRESH_LOCALE_ASSIGNMENTS = `locale = CASE WHEN locale_source = '${LocaleSource.OwnerSet}' THEN locale ELSE ? END,
+  locale_source = CASE WHEN locale_source = '${LocaleSource.OwnerSet}' THEN locale_source ELSE ? END,
+  time_zone = CASE WHEN time_zone_source = '${LocaleSource.OwnerSet}' THEN time_zone ELSE ? END,
+  time_zone_source = CASE WHEN time_zone_source = '${LocaleSource.OwnerSet}' THEN time_zone_source ELSE ? END`;
+
+function refreshLocaleBindings({ userLocale }: { userLocale: UserLocale }): string[] {
+  return [userLocale.locale, userLocale.localeSource, userLocale.timeZone, userLocale.timeZoneSource];
+}
+
+export async function refreshUserLocale({
+  directory,
+  ownerId,
+  userLocale,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  userLocale: UserLocale;
+}): Promise<void> {
+  await directory
+    .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ?`)
+    .bind(...refreshLocaleBindings({ userLocale }), ownerId)
+    .run();
+}
+
+export async function setOwnerLocale({
+  directory,
+  ownerId,
+  locale,
+  timeZone,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  locale: string;
+  timeZone: string;
+}): Promise<void> {
+  await directory
+    .prepare('UPDATE owners SET locale = ?, locale_source = ?, time_zone = ?, time_zone_source = ? WHERE id = ?')
+    .bind(locale, LocaleSource.OwnerSet, timeZone, LocaleSource.OwnerSet, ownerId)
+    .run();
 }
 
 export async function findPasskey({
@@ -151,6 +219,7 @@ export async function redeemInvite({
   ownerId,
   displayName,
   passkey,
+  userLocale,
   at,
 }: {
   directory: D1Database;
@@ -158,22 +227,29 @@ export async function redeemInvite({
   ownerId: string;
   displayName: string;
   passkey: NewPasskey;
+  userLocale: UserLocale;
   at: string;
 }): Promise<boolean> {
   const { tokenHash } = invite;
   const insertOwner = directory
-    .prepare(`INSERT INTO owners (id, display_name, created_at) SELECT ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`)
-    .bind(ownerId, displayName, at, tokenHash, at);
+    .prepare(
+      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source)
+       SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
+    )
+    .bind(ownerId, displayName, at, ...refreshLocaleBindings({ userLocale }), tokenHash, at);
   const insertPasskey = directory
     .prepare(
       `INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at)
        SELECT ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
     )
     .bind(passkey.credentialId, ownerId, passkey.publicKey, passkey.counter, JSON.stringify(passkey.transports), at, tokenHash, at);
+  const refreshLocale = directory
+    .prepare(`UPDATE owners SET ${REFRESH_LOCALE_ASSIGNMENTS} WHERE id = ? AND ${OPEN_INVITE_CONDITION}`)
+    .bind(...refreshLocaleBindings({ userLocale }), ownerId, tokenHash, at);
   const consumeInvite = directory
     .prepare('UPDATE invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?')
     .bind(at, tokenHash, at);
-  const statements = invite.ownerId === null ? [insertOwner, insertPasskey, consumeInvite] : [insertPasskey, consumeInvite];
+  const statements = invite.ownerId === null ? [insertOwner, insertPasskey, consumeInvite] : [insertPasskey, refreshLocale, consumeInvite];
   const results = await directory.batch(statements);
   const consumed = results[statements.length - 1];
   return consumed !== undefined && consumed.meta.changes === SINGLE_CHANGE;
