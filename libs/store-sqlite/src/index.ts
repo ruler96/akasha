@@ -1,6 +1,7 @@
 export { sqlAuditLog } from './audit-log';
 export { sqlEntityRepository } from './entity-repository';
 export { sqlGraphRepository } from './graph-repository';
+export { sqlBrainInventory } from './brain-inventory';
 export { sqlBoxRepository } from './boxes';
 export { sqlHandoffRepository } from './handoff-repository';
 export { sqlHarnessReadModel } from './harness-read-model';
