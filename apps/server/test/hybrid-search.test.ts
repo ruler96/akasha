@@ -15,6 +15,7 @@ import {
   Sensitivity,
   type SqlStatement,
   systemClock,
+  boxScopeOf,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { withBrain } from './brain';
@@ -85,7 +86,7 @@ describe('hybrid search over more sources than the bound parameter limit', () =>
           stopwatch: FAKE_STOPWATCH,
           terms: ['absent'],
           vectorQuery: 'roadmap',
-          scope: { role: AgentRole.Owner, allowedBoxes: null },
+          boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: null } }),
           limit: SOURCE_COUNT + 1,
           embedder: CONSTANT_EMBEDDER,
           cache: createSourceVectorCache(),
