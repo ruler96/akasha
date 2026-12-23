@@ -45,6 +45,19 @@ export function isEligibleForEdges({
   return !EDGE_TECHNICAL_SPEC_PATTERN.test(text);
 }
 
+export function isEligibleForChunkJudgment({
+  text,
+  sensitivity,
+  ceiling,
+}: {
+  text: string;
+  sensitivity: Sensitivity;
+  ceiling: Sensitivity;
+}): boolean {
+  if (text.trim() === '') return false;
+  return SENSITIVITY_ORDER.indexOf(sensitivity) <= SENSITIVITY_ORDER.indexOf(ceiling);
+}
+
 export function redactedTextOf({ text }: { text: string }): string {
   return REDACTION_PATTERNS.reduce((redacted, pattern) => redacted.replace(pattern, EDGE_REDACTED_MARK), text);
 }

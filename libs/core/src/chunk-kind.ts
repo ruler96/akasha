@@ -17,6 +17,8 @@ export enum ChunkKind {
 
 export const DEFAULT_IGNORED_CHUNK_KINDS: ChunkKind[] = [ChunkKind.Code, ChunkKind.Template, ChunkKind.TechnicalSpec];
 
+export const JUDGED_CHUNK_KINDS: ChunkKind[] = Object.values(ChunkKind).filter((kind) => kind !== ChunkKind.Unjudged);
+
 const MIDDLE_DIVISOR = 2;
 
 export const SAMPLE_STAGE_MIN_WINDOW_COUNT = 4;
@@ -54,4 +56,8 @@ export function isEdgeHidden({
     originsEffectiveKinds.length > 0 &&
     originsEffectiveKinds.every((kinds) => kinds.some((kind) => isChunkKindIgnored({ kind, ignoredKinds })))
   );
+}
+
+export function judgmentPolicyKeyOf({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): string {
+  return [...ignoredKinds].sort().join(',');
 }

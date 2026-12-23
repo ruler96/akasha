@@ -21,10 +21,16 @@ export type ChunkEdgeExtractor = {
   extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<ChunkEdgeExtraction | EdgeExtractionFailure>;
 };
 
+export type ChunkKindJudgment = { kind: ChunkKind; costUsd: number };
+
+export type ChunkKindJudge = {
+  judge: ({ text }: { text: string }) => Promise<ChunkKindJudgment | EdgeExtractionFailure>;
+};
+
 export type EdgeExtractor = {
   extract: ({ text, language }: { text: string; language: VerificationLanguage }) => Promise<EdgeExtraction | EdgeExtractionFailure>;
 };
 
-export function isEdgeExtractionFailure(result: EdgeExtraction | EdgeExtractionFailure): result is EdgeExtractionFailure {
+export function isEdgeExtractionFailure<T extends object>(result: T | EdgeExtractionFailure): result is EdgeExtractionFailure {
   return 'reason' in result;
 }
