@@ -146,8 +146,26 @@ const LEGACY_SOURCES = [
   { id: 'legacy-legal', domain: 'legal', sensitivity: 'secret', entity: 'Legacy Carla', text: 'lighthouse of the legal notes' },
 ];
 
+const UNIFIED_TABLES = [
+  'edge_origins_unified',
+  'edges_unified',
+  'commitments_unified',
+  'evidence_unified',
+  'facts_unified',
+  'entity_merge_moves',
+  'entity_merge_candidates',
+  'merged_edge_archive',
+  'entity_redirects',
+  'entity_aliases_unified',
+  'entity_names',
+  'entities_unified',
+  'legacy_entity_map',
+];
+
 async function revertToPreviousShape({ storage }: { storage: DurableObjectStorage }): Promise<void> {
   storage.sql.exec('DROP VIEW IF EXISTS edge_origin_kinds');
+  storage.sql.exec('DROP VIEW IF EXISTS unified_open_entities');
+  UNIFIED_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
   PREVIOUS_SHAPE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
   RESTORE_TABLES.forEach((table) => storage.sql.exec(`DROP TABLE IF EXISTS ${table}`));
   storage.sql.exec(GRAPH_SCHEMA_SQL);
