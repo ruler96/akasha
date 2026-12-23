@@ -1,6 +1,8 @@
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
+  constantOwnerIgnoredChunkKindsOf,
+  DEFAULT_IGNORED_CHUNK_KINDS,
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
   createSourceVectorCache,
@@ -17,6 +19,7 @@ import {
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
+  sqlEdgeOriginRepository,
   sqlGraphRepository,
   sqlHandoffRepository,
   sqlHarnessReadModel,
@@ -83,6 +86,7 @@ export function intakeRoleContextOf({
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
+    edgeOriginRepository: sqlEdgeOriginRepository(),
     harnessReadModel: sqlHarnessReadModel({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
@@ -97,5 +101,7 @@ export function intakeRoleContextOf({
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     storeOwnerEdgeCeiling: async () => undefined,
+    ownerIgnoredChunkKinds: constantOwnerIgnoredChunkKindsOf({ ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
+    storeOwnerIgnoredChunkKinds: async () => undefined,
   };
 }

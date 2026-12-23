@@ -323,6 +323,7 @@ describe('paths', () => {
         asOf: ASOF,
         ...extra,
         ...(scope === undefined ? {} : { boxScope: boxScopeOf({ scope }) }),
+        ignoredChunkKinds: [],
       }),
     );
 
@@ -349,7 +350,7 @@ describe('paths', () => {
   it('does not cross boxes', async () => {
     const otherBoxId = boxIdOf({ source: LEGAL_SOURCE });
     const otherBoxWalk = await database.all<Row>(
-      pathsStatement({ entityId: rafaelId, depth: 3, limit: LIMIT, boxId: otherBoxId, asOf: ASOF }),
+      pathsStatement({ entityId: rafaelId, depth: 3, limit: LIMIT, boxId: otherBoxId, asOf: ASOF, ignoredChunkKinds: [] }),
     );
     expect(otherBoxWalk).toEqual([]);
   });

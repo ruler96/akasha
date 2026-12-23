@@ -23,8 +23,8 @@ function insertJob({ database, state, contentSha256 }: { database: DatabaseSync;
 }
 
 describe('edge jobs migration', () => {
-  it('is the last migration and creates the job table with its state index', () => {
-    expect(SCHEMA_MIGRATIONS[SCHEMA_MIGRATIONS.length - 1]).toBe(EDGE_JOBS_SCHEMA_SQL);
+  it('creates the job table with its state index', () => {
+    expect(SCHEMA_MIGRATIONS).toContain(EDGE_JOBS_SCHEMA_SQL);
     const database = databaseWithEdgeJobs();
     const names = database
       .prepare("SELECT name FROM sqlite_master WHERE name IN ('edge_jobs', 'edge_jobs_by_state', 'edge_jobs_by_key') ORDER BY name")
@@ -34,7 +34,7 @@ describe('edge jobs migration', () => {
 
   it('accepts every state the table allows and rejects a state outside them', () => {
     const database = databaseWithEdgeJobs();
-    const tableStates = [EdgeJobState.Pending, EdgeJobState.Running, EdgeJobState.Done, EdgeJobState.Failed];
+    const tableStates = Object.values(EdgeJobState);
     tableStates.forEach((state, index) => insertJob({ database, state, contentSha256: index.toString().padStart(64, 'd') }));
     expect(database.prepare('SELECT COUNT(*) AS total FROM edge_jobs').get()).toEqual({ total: tableStates.length });
     expect(() => insertJob({ database, state: 'Stranger', contentSha256: CONTENT_HASH })).toThrow();

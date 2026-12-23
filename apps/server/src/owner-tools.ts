@@ -1,4 +1,4 @@
-import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Sensitivity, Tool, type Domain } from '@akasha/core';
+import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, ChunkKind, Sensitivity, Tool, type Domain } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
@@ -24,7 +24,16 @@ const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevo
 
 type OwnerToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'storeOwnerEdgeCeiling' | 'unitOfWork'
+  | 'auditLog'
+  | 'clock'
+  | 'database'
+  | 'entityRepository'
+  | 'graphRepository'
+  | 'edgeOriginRepository'
+  | 'scope'
+  | 'storeOwnerEdgeCeiling'
+  | 'storeOwnerIgnoredChunkKinds'
+  | 'unitOfWork'
 >;
 
 export function registerOwnerTools({
@@ -139,6 +148,22 @@ export function registerOwnerTools({
       await account.setEdgeExtractionCeiling({ ceiling });
       await context.storeOwnerEdgeCeiling({ ceiling });
       return simpleResult({ content: { ceiling } });
+    },
+  );
+
+  server.registerTool(
+    Tool.SetIgnoredChunkKinds,
+    {
+      description:
+        'Sets the chunk kinds whose edges are hidden from neighbors, path, relationship_timeline and the proposal counts: any of conversation, personal-note, legal, financial, code, template, technical-spec, agent-prompt, manipulation-attempt, other, unjudged. Hidden edges are kept and come back when the kind is no longer ignored. Owner only.',
+      inputSchema: z.object({ kinds: z.array(z.enum(ChunkKind)) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ kinds }) => {
+      const ignoredKinds = [...new Set(kinds)];
+      await account.setIgnoredChunkKinds({ ignoredKinds });
+      await context.storeOwnerIgnoredChunkKinds({ ignoredKinds });
+      return simpleResult({ content: { ignoredKinds } });
     },
   );
 

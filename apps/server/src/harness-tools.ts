@@ -65,6 +65,7 @@ type HarnessToolsContext = Pick<
   | 'notImportedRepository'
   | 'ownerLanguage'
   | 'ownerEdgeCeiling'
+  | 'ownerIgnoredChunkKinds'
   | 'ownerTimeZone'
   | 'roleReadModel'
   | 'scope'
@@ -95,7 +96,10 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
       const boxRows = await harnessReadModel.boxCounts({ boxScope: boxScopeOf({ scope }) });
       const visibleBoxes = await boxRepository.visibleBoxes({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ boxScope: boxScopeOf({ scope }) });
-      const proposed = await harnessReadModel.proposedCounts({ boxScope: boxScopeOf({ scope }) });
+      const proposed = await harnessReadModel.proposedCounts({
+        boxScope: boxScopeOf({ scope }),
+        ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+      });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
       const openHandoffCount = await handoffRepository.openHandoffCount({ scope, since: handoffSince });
       const newestRow = (await handoffRepository.visibleHandoffs({ scope, beforeId: HANDOFF_NO_CURSOR, limit: 1, since: handoffSince })).at(
@@ -214,7 +218,12 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           pendingEnrichment,
           userLocale: context.userLocale,
           ...(scope.role === AgentRole.Owner
-            ? { vectorBackfill, language: context.ownerLanguage, edgeExtractionCeiling: await context.ownerEdgeCeiling.current() }
+            ? {
+                vectorBackfill,
+                language: context.ownerLanguage,
+                edgeExtractionCeiling: await context.ownerEdgeCeiling.current(),
+                ignoredChunkKinds: await context.ownerIgnoredChunkKinds.current(),
+              }
             : {}),
         },
       });
