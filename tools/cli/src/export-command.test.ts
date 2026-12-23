@@ -1,11 +1,11 @@
-import { EnvironmentVariable, type Fetcher, type ExportedRecord } from '@akasha/client';
+import { EnvironmentVariable, recordsOfKind, type Fetcher, type ExportedRecord } from '@akasha/client';
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind, MediaPreparationStatus, MediaRenderer, OutputTextKey } from '@akasha/core';
+import { ExportRecordKind, MediaPreparationStatus, MediaRenderer, OUTPUT_TOO_LARGE_TEXT, OutputTextKey } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
+import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
@@ -487,5 +487,119 @@ describe('command line and session', () => {
     expect(sessionFromEnvironment({ environment })).toEqual(SESSION);
     expect(() => sessionFromEnvironment({ environment: { [EnvironmentVariable.Url]: SERVER_URL } })).toThrow('AKASHA_TOKEN is not set');
     expect(() => sessionFromEnvironment({ environment: { [EnvironmentVariable.Token]: TOKEN } })).toThrow('AKASHA_URL is not set');
+  });
+});
+
+const SPLIT_SOURCE_TEXT = 'Contrato com "cláusulas" e quebras de linha\n'.repeat(40);
+const MAX_ACCEPTED_PAGE_LIMIT = 4;
+const OUTPUT_TOO_LARGE_STATUS = 500;
+
+describe('akasha export reads split sources back and adapts an oversized page', () => {
+  it('joins a source split across pages back whole, and counts it once', async () => {
+    const [source] = recordsOfKind({ records: FAKE_RECORDS, kind: ExportRecordKind.Source });
+    if (source === undefined) throw new Error('The fake records hold no source');
+    const cut = Math.floor(SPLIT_SOURCE_TEXT.length / 2);
+    const splitBy = (part: { text: string; offset: number }): ExportedRecord => ({
+      ...source,
+      text: part.text,
+      textPart: { field: 'text', offset: part.offset, length: SPLIT_SOURCE_TEXT.length },
+    });
+    const records = FAKE_RECORDS.flatMap((record) =>
+      record.record === ExportRecordKind.Source && record.id === source.id
+        ? [splitBy({ text: SPLIT_SOURCE_TEXT.slice(0, cut), offset: 0 }), splitBy({ text: SPLIT_SOURCE_TEXT.slice(cut), offset: cut })]
+        : [record],
+    );
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({ records, announced: FAKE_RECORDS }).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: SILENT_PROGRESS,
+    });
+    const exported = (await readFile(join(target, 'records.jsonl'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as ExportedRecord);
+    const exportedSources = exported.filter((record) => record.record === ExportRecordKind.Source && record.id === source.id);
+    expect(exportedSources).toHaveLength(1);
+    expect(exportedSources[0]).toMatchObject({ text: SPLIT_SOURCE_TEXT });
+  });
+
+  it('halves the page limit when the server answers that the output is too large, and finishes the export', async () => {
+    const server = createFakeServer({});
+    const requestedLimits: number[] = [];
+    const fetcher: Fetcher = async (input, init) => {
+      const body = JSON.parse(String(init?.body)) as { params: { arguments: { limit: number } } };
+      const limit = body.params.arguments.limit;
+      requestedLimits.push(limit);
+      if (limit > MAX_ACCEPTED_PAGE_LIMIT) return new Response(OUTPUT_TOO_LARGE_TEXT, { status: OUTPUT_TOO_LARGE_STATUS });
+      return server.fetcher(input, init);
+    };
+    const manifest = await runExport({
+      session: SESSION,
+      fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: false,
+      progress: SILENT_PROGRESS,
+    });
+    expect(requestedLimits[0]).toBe(EXPORT_PAGE_LIMIT);
+    expect(requestedLimits.at(-1)).toBeLessThanOrEqual(MAX_ACCEPTED_PAGE_LIMIT);
+    expect(manifest.counts).toEqual(countsOf({ records: FAKE_RECORDS }));
+  });
+
+  it('resumes an export that stopped between the two parts of one source', async () => {
+    const [source] = recordsOfKind({ records: FAKE_RECORDS, kind: ExportRecordKind.Source });
+    if (source === undefined) throw new Error('The fake records hold no source');
+    const cut = Math.floor(SPLIT_SOURCE_TEXT.length / 2);
+    const part = (text: string, offset: number): ExportedRecord => ({
+      ...source,
+      text,
+      textPart: { field: 'text', offset, length: SPLIT_SOURCE_TEXT.length },
+    });
+    const otherRecords = FAKE_RECORDS.filter((record) => record !== source);
+    const records = [
+      ...otherRecords.slice(0, 3),
+      part(SPLIT_SOURCE_TEXT.slice(0, cut), 0),
+      part(SPLIT_SOURCE_TEXT.slice(cut), cut),
+      ...otherRecords.slice(3),
+    ];
+    const server = createFakeServer({ records, announced: FAKE_RECORDS });
+    let requestCount = 0;
+    const failsOnSecondPage: Fetcher = async (input, init) => {
+      requestCount += 1;
+      if (requestCount === 2) throw new Error('connection reset');
+      return server.fetcher(input, init);
+    };
+    await expect(
+      runExport({
+        session: SESSION,
+        fetcher: failsOnSecondPage,
+        directory: target,
+        force: false,
+        withMedia: false,
+        resume: false,
+        progress: SILENT_PROGRESS,
+      }),
+    ).rejects.toThrow('connection reset');
+    await runExport({
+      session: SESSION,
+      fetcher: createFakeServer({ records, announced: FAKE_RECORDS }).fetcher,
+      directory: target,
+      force: false,
+      withMedia: false,
+      resume: true,
+      progress: SILENT_PROGRESS,
+    });
+    const exported = (await readFile(join(target, 'records.jsonl'), 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as ExportedRecord);
+    expect(exported.filter((record) => record.record === ExportRecordKind.Source && record.id === source.id)).toMatchObject([
+      { text: SPLIT_SOURCE_TEXT },
+    ]);
   });
 });

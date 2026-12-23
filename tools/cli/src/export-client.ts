@@ -1,6 +1,6 @@
 import { callTool, type Fetcher, exportPageSchema, type ExportedPage, type ExportedRecord } from '@akasha/client';
-import { ExportRecordKind, Tool, OutputTextKey } from '@akasha/core';
-import { EXPORT_PAGE_LIMIT } from './constants';
+import { completesTextPart, ExportRecordKind, joinExportTextParts, OUTPUT_TOO_LARGE_TEXT, Tool, OutputTextKey } from '@akasha/core';
+import { EXPORT_MIN_PAGE_LIMIT, EXPORT_PAGE_LIMIT } from './constants';
 import { ProgressUnit, type ProgressState } from './progress';
 import type { Session } from './session';
 import { CommandFailure } from './command-failure';
@@ -11,22 +11,36 @@ const KIND_SEPARATOR = ', ';
 type KindCounts = Record<ExportRecordKind, number>;
 export type ExportTally = { announced: KindCounts; received: KindCounts };
 
-function fetchExportPage({
+type FetchedPage = { page: ExportedPage; limit: number };
+
+function isOutputTooLarge({ error }: { error: unknown }): boolean {
+  return error instanceof Error && error.message.endsWith(OUTPUT_TOO_LARGE_TEXT);
+}
+
+async function fetchExportPage({
   session,
   cursor,
   fetcher,
+  limit,
 }: {
   session: Session;
   cursor: string | null;
   fetcher: Fetcher;
-}): Promise<ExportedPage> {
-  return callTool({
-    session,
-    fetcher,
-    name: Tool.ExportRecords,
-    toolArguments: cursor === null ? { limit: EXPORT_PAGE_LIMIT } : { cursor, limit: EXPORT_PAGE_LIMIT },
-    answer: exportPageSchema,
-  });
+  limit: number;
+}): Promise<FetchedPage> {
+  try {
+    const page = await callTool({
+      session,
+      fetcher,
+      name: Tool.ExportRecords,
+      toolArguments: cursor === null ? { limit } : { cursor, limit },
+      answer: exportPageSchema,
+    });
+    return { page, limit };
+  } catch (error) {
+    if (!isOutputTooLarge({ error }) || limit <= EXPORT_MIN_PAGE_LIMIT) throw error;
+    return fetchExportPage({ session, cursor, fetcher, limit: Math.floor(limit / 2) });
+  }
 }
 
 export async function fetchRemainingPages({
@@ -41,40 +55,45 @@ export async function fetchRemainingPages({
   onPage: (page: ExportedPage) => Promise<void>;
 }): Promise<ExportedPage[]> {
   const last = pages.at(-1);
-  if (last === undefined) return collectFrom({ session, fetcher, cursor: null, pages, onPage });
+  if (last === undefined) return collectFrom({ session, fetcher, cursor: null, limit: EXPORT_PAGE_LIMIT, pages, onPage });
   if (last.nextCursor === null) return pages;
-  return collectFrom({ session, fetcher, cursor: last.nextCursor, pages, onPage });
+  return collectFrom({ session, fetcher, cursor: last.nextCursor, limit: EXPORT_PAGE_LIMIT, pages, onPage });
 }
 
 async function collectFrom({
   session,
   fetcher,
   cursor,
+  limit,
   pages,
   onPage,
 }: {
   session: Session;
   fetcher: Fetcher;
   cursor: string | null;
+  limit: number;
   pages: ExportedPage[];
   onPage: (page: ExportedPage) => Promise<void>;
 }): Promise<ExportedPage[]> {
-  const page = await fetchExportPage({ session, cursor, fetcher });
-  await onPage(page);
-  const collected = [...pages, page];
-  if (page.nextCursor === null) return collected;
-  return collectFrom({ session, fetcher, cursor: page.nextCursor, pages: collected, onPage });
+  const fetched = await fetchExportPage({ session, cursor, fetcher, limit });
+  await onPage(fetched.page);
+  const collected = [...pages, fetched.page];
+  if (fetched.page.nextCursor === null) return collected;
+  return collectFrom({ session, fetcher, cursor: fetched.page.nextCursor, limit: fetched.limit, pages: collected, onPage });
 }
 
 export function brainOf({ pages }: { pages: ExportedPage[] }): ExportedBrain {
   const [first] = pages;
   if (first === undefined || first.counts === null) throw new CommandFailure({ key: OutputTextKey.ExportTotalsMissing, values: {} });
-  return { records: pages.flatMap((page) => page.records), counts: first.counts };
+  return { records: joinExportTextParts({ records: pages.flatMap((page) => page.records) }), counts: first.counts };
 }
 
 function countsOfRecords({ records }: { records: ExportedRecord[] }): KindCounts {
   return Object.fromEntries(
-    Object.values(ExportRecordKind).map((kind) => [kind, records.filter((record) => record.record === kind).length]),
+    Object.values(ExportRecordKind).map((kind) => [
+      kind,
+      records.filter((record) => record.record === kind && completesTextPart({ record })).length,
+    ]),
   ) as KindCounts;
 }
 
