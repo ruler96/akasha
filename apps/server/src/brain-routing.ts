@@ -1,4 +1,4 @@
-import { AgentRole, allowedBoxesOf, systemClock } from '@akasha/core';
+import { AgentRole, allowedBoxesOf, systemClock, type UserLocale } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -19,6 +19,7 @@ export type OpenBrain = {
   brain: DurableObjectStub<BrainStore>;
   grant: BrainGrant;
   ownerId: string;
+  userLocale: UserLocale;
   account: AccountCapability | null;
   connection: ConnectionCapability;
 };
@@ -85,6 +86,7 @@ export async function openBrain({
     brain: brainStubOf({ env, ownerId }),
     grant: { role, clientId, allowedBoxes: allowedBoxesOf({ selection }), isSetupNeeded: selection === null },
     ownerId,
+    userLocale: owner.userLocale,
     account,
     connection,
   };
