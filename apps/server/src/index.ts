@@ -7,6 +7,10 @@ import {
   withSpendCap,
   type SpendCap,
   type BoxRepository,
+  type EmbeddingBackfill,
+  type AuditLog,
+  type EntityRepository,
+  type GraphRepository,
   type BrainInventory,
   type ImportRepository,
   type NotImportedRepository,
@@ -16,6 +20,7 @@ import {
   type VerificationRepository,
 } from '@akasha/core';
 import {
+  sqlAuditLog,
   sqlImportRepository,
   sqlIntakeDuplicates,
   sqlNotImportedRepository,
@@ -32,7 +37,6 @@ import {
   sqlSourceMoveRepository,
   sqlSpendLedger,
   sqlVerificationRepository,
-  sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlBrainInventory,

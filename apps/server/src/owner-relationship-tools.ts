@@ -1,4 +1,4 @@
-import { AuditedTable, boxScopeOf, entityScopeStatement, FactStatus, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import { AuditedTable, boxScopeOf, FactStatus, Tool, type Domain, type Sensitivity } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
@@ -13,10 +13,8 @@ const SAME_BOX_MESSAGE = 'Entities in the same box cannot be linked; merge them 
 const RELATIONSHIP_NOT_FOUND_MESSAGE = 'Relationship not found in this scope';
 const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 
-type EntityBoxRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
-
 export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
+  const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -65,8 +63,8 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
     },
     async ({ entityAId, entityBId }) => {
       if (entityAId === entityBId) return errorResult({ message: SAME_ENTITY_MESSAGE });
-      const first = await database.first<EntityBoxRow>(entityScopeStatement({ entityId: entityAId }));
-      const second = await database.first<EntityBoxRow>(entityScopeStatement({ entityId: entityBId }));
+      const first = await entityRepository.entityScope({ entityId: entityAId });
+      const second = await entityRepository.entityScope({ entityId: entityBId });
       if (first === null || second === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       if (first.boxId === second.boxId) return errorResult({ message: SAME_BOX_MESSAGE });
       const at = instantOf({ clock: context.clock });

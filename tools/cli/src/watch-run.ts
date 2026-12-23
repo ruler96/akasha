@@ -111,11 +111,15 @@ function importFilesOf({
   planDirectory,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
   random,
 }: {
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: NodeJS.ProcessEnv;
+  platform: string;
   random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
@@ -128,6 +132,8 @@ function importFilesOf({
       planPath: join(planDirectory, `${box}.jsonl`),
       estimateCostUsd,
       clock,
+      environment,
+      platform,
       random,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
@@ -144,18 +150,22 @@ async function watchCycleCommandOf({
   planDirectory,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
   random,
 }: {
   storePath: string;
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: NodeJS.ProcessEnv;
+  platform: string;
   random: Random;
 }): Promise<WatchCycleOutcome> {
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, random }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform, random }),
     recordItems: recordItemsOf({ clock, random }),
   });
   process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
@@ -171,11 +181,15 @@ export async function watchCommand({
   argv,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
   random,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: NodeJS.ProcessEnv;
+  platform: string;
   random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
@@ -208,13 +222,13 @@ export async function watchCommand({
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, random });
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, random });
     if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
     return;
   }
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, random }),
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, random }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });

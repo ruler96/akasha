@@ -15,6 +15,8 @@ export async function importWatchedFilesOf({
   planPath,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
   random,
 }: {
   box: string;
@@ -22,6 +24,8 @@ export async function importWatchedFilesOf({
   planPath: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: NodeJS.ProcessEnv;
+  platform: string;
   random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
@@ -38,6 +42,8 @@ export async function importWatchedFilesOf({
     prepareLocally: false,
     progress: SILENT_PROGRESS,
     clock,
+    environment,
+    platform,
     random,
   });
 }

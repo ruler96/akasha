@@ -93,7 +93,19 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
       return dryRun
         ? plan.report
-        : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress, clock, random });
+        : runPlannedImport({
+            preparation,
+            plan,
+            statePath,
+            boxes,
+            floorPolicy,
+            prepareLocally,
+            progress,
+            clock,
+            environment: processEnvironment(),
+            platform: process.platform,
+            random,
+          });
     },
   });
   process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
@@ -153,7 +165,15 @@ async function main(): Promise<void> {
   if (command === Command.Verify) return verifyCommand({ argv });
   if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
-  if (command === Command.Watch) return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd, clock, random });
+  if (command === Command.Watch)
+    return watchCommand({
+      argv,
+      estimateCostUsd: estimateVerifyUsd,
+      clock,
+      environment: processEnvironment(),
+      platform: process.platform,
+      random,
+    });
   if (command === Command.Login) return loginCommand({ argv, clock, random, startCallback: startCallbackServer });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand({ argv, clock, random });
