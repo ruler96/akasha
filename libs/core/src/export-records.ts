@@ -51,12 +51,16 @@ const EXPORT_PARTS_MALFORMED_MESSAGE = 'Export text part has no text';
 const HIGH_SURROGATE_MIN = 0xd800;
 const HIGH_SURROGATE_MAX = 0xdbff;
 const exportMarkSchema = z.number().int().nonnegative();
-const exportCursorSchema = z.object({
+const exportCursorFieldsSchema = z.object({
   record: z.enum(ExportRecordKind),
   position: exportMarkSchema,
   marks: z.record(z.enum(ExportRecordKind), exportMarkSchema),
-  textOffset: exportMarkSchema.default(0),
 });
+const exportCursorSchema = exportCursorFieldsSchema.extend({ textOffset: exportMarkSchema });
+const legacyExportCursorWithoutTextPartSchema = exportCursorFieldsSchema.transform((legacyCursor) => ({
+  ...legacyCursor,
+  textOffset: 0,
+}));
 const textPartSchema = z.object({ field: z.string(), offset: exportMarkSchema, length: exportMarkSchema });
 export type ExportTextPart = z.infer<typeof textPartSchema>;
 const textEncoder = new TextEncoder();
@@ -71,7 +75,7 @@ export function encodeExportCursor({ cursor }: { cursor: ExportCursor }): string
 
 export function decodeExportCursor({ cursor }: { cursor: string }): ExportCursor {
   try {
-    return exportCursorSchema.parse(JSON.parse(atob(cursor)));
+    return z.union([exportCursorSchema, legacyExportCursorWithoutTextPartSchema]).parse(JSON.parse(atob(cursor)));
   } catch {
     throw new Error(EXPORT_CURSOR_MESSAGE);
   }

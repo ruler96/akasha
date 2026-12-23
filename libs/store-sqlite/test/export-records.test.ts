@@ -227,6 +227,17 @@ describe('export pages', () => {
     expect([...first.records, ...rest]).toEqual(whole.filter((record) => record.record !== ExportRecordKind.Commitment));
   });
 
+  it('resume a legacy cursor without a text part at the start of its record', async () => {
+    const first = await pageOf({ cursor: null, limit: SMALL_PAGE });
+    if (first.nextCursor === null) throw new Error('The fixture must span more than one page');
+    const current = decodeExportCursor({ cursor: first.nextCursor });
+    const legacy = btoa(JSON.stringify({ record: current.record, position: current.position, marks: current.marks }));
+    expect(decodeExportCursor({ cursor: legacy })).toEqual({ ...current, textOffset: 0 });
+    expect(await recordsAfter({ cursor: legacy, limit: WHOLE_EXPORT })).toEqual(
+      await recordsAfter({ cursor: first.nextCursor, limit: WHOLE_EXPORT }),
+    );
+  });
+
   it('refuse a cursor that is not one of ours', async () => {
     await expect(pageOf({ cursor: 'not-a-cursor', limit: SMALL_PAGE })).rejects.toThrow('Invalid export cursor');
     expect(() => decodeExportCursor({ cursor: btoa('{"record":"secrets","position":0}') })).toThrow('Invalid export cursor');
