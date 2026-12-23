@@ -24,7 +24,7 @@ import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
 const SEEDED_SOURCE_COUNT = 600;
-const SEED_BATCH_SIZE = 5;
+const SEED_BATCH_SIZE = 8;
 const SEED_PARAGRAPH_REPEATS = 850;
 const SEED_SENTENCE = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira com o Pedro. ';
 const SEED_ORIGINAL_DATE = '2026-03-04';
