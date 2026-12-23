@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import {
   MCP_ROUTE,
   MILLISECONDS_PER_SECOND,
@@ -48,9 +49,17 @@ export function hasEnvironmentToken({ environment }: { environment: SessionEnvir
 
 const UNLOCKED: SessionLock = { run: async (work) => work({ waitedMilliseconds: 0, isTakenOver: false }) };
 
-export function processLockOf({ environment, clock }: { environment: SessionEnvironment; clock: () => number }): SessionLock {
+export function processLockOf({
+  environment,
+  clock,
+  random,
+}: {
+  environment: SessionEnvironment;
+  clock: () => number;
+  random: Random;
+}): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
-  return createProcessLock({ clock });
+  return createProcessLock({ clock, random });
 }
 
 export function sessionFromEnvironment({ environment }: { environment: SessionEnvironment }): Session {

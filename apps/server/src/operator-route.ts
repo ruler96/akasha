@@ -1,12 +1,14 @@
 import type { Clock } from '@akasha/core';
 import { z } from 'zod';
 import { operatorTokenOf } from './config';
+import { BindingName, requiredBindingOf } from './configuration';
 import { bearerTokenOf } from './issued-token';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from './enums';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
-import { deleteOwner, planOwnerDeletion } from './owner-deletion';
+import { deleteOwner, planOwnerDeletion, type OwnerDeletionStores } from './owner-deletion';
+import { r2MediaBlobStoreOf } from './media-blob-store';
 
 const NOT_FOUND_TEXT = 'Not found';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
@@ -37,6 +39,13 @@ async function isAuthorized({ request, expected }: { request: Request; expected:
   return tokensMatch({ presented, expected });
 }
 
+function ownerDeletionStoresOf({ env }: { env: Cloudflare.Env }): OwnerDeletionStores {
+  return {
+    mediaBlobStoreOf: ({ ownerId }) => r2MediaBlobStoreOf({ env, ownerId }),
+    oauthNamespace: requiredBindingOf({ env, name: BindingName.OauthKv }),
+  };
+}
+
 // NB ADR 0023: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
 export async function handleOwnerDeletionOperator({
   request,
@@ -54,10 +63,11 @@ export async function handleOwnerDeletionOperator({
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const body = await readJsonBody({ request, schema: OPERATOR_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
+  const stores = ownerDeletionStoresOf({ env });
   const result =
     body.mode === OwnerDeletionMode.Plan
-      ? await planOwnerDeletion({ env, ownerId: body.ownerId, confirmation: body.confirmation })
-      : await deleteOwner({ env, ownerId: body.ownerId, confirmation: body.confirmation, clock });
+      ? await planOwnerDeletion({ env, stores, ownerId: body.ownerId, confirmation: body.confirmation })
+      : await deleteOwner({ env, stores, ownerId: body.ownerId, confirmation: body.confirmation, clock });
   if (result.refusal !== null) return jsonResponse({ body: { error: result.refusal }, status: REFUSAL_STATUS[result.refusal] });
   return jsonResponse({ body: { ownerId: body.ownerId, mode: body.mode, counts: result.counts }, status: HttpStatus.Ok });
 }

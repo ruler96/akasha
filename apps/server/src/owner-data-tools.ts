@@ -7,7 +7,7 @@ import {
   invalidateChunkCache,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
@@ -18,7 +18,7 @@ import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, vectorCache, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 

@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import type { Keychain } from './keychain';
 import type { SessionEnvironment } from './session';
 import { writeFile } from 'node:fs/promises';
@@ -19,6 +20,7 @@ export async function importWatchedFilesOf({
   environment,
   platform,
   keychain,
+  random,
 }: {
   box: string;
   files: IdentifiedFile[];
@@ -28,6 +30,7 @@ export async function importWatchedFilesOf({
   environment: SessionEnvironment;
   platform: string;
   keychain: Keychain;
+  random: Random;
 }) {
   const lines = watchPlanLinesOf({ box, files });
   await writeFile(planPath, `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`);
@@ -46,5 +49,6 @@ export async function importWatchedFilesOf({
     environment,
     platform,
     keychain,
+    random,
   });
 }

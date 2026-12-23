@@ -2,10 +2,11 @@ import {
   EDGE_SPEND_PROVIDER,
   EDGE_STATUS_FAILURE_LIMIT,
   EdgeJobState,
-  dayOf,
+  localDayOf,
   type Clock,
   type EdgeJobFailure,
   type EdgeJobRepository,
+  type OwnerTimeZone,
   type SpendLedger,
 } from '@akasha/core';
 import { EdgeExtractorState } from './enums';
@@ -22,17 +23,19 @@ export async function edgeExtractionStatusOf({
   isConfigured,
   clock,
   spendLedger,
+  ownerTimeZone,
 }: {
   edgeJobs: EdgeJobRepository;
   isConfigured: boolean;
   clock: Clock;
   spendLedger: SpendLedger;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<EdgeExtractionStatus> {
   const counts = await edgeJobs.countByState();
   const failures = await edgeJobs.failures({ limit: EDGE_STATUS_FAILURE_LIMIT });
   const spendTodayUsd = await spendLedger.spentOn({
     provider: EDGE_SPEND_PROVIDER,
-    day: dayOf({ milliseconds: clock.now() }),
+    day: localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }),
   });
   const countOf = (state: EdgeJobState): number => counts.filter((row) => row.state === state).reduce((total, row) => total + row.count, 0);
   return {

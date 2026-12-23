@@ -1,5 +1,5 @@
 import { boxSlugSchema, DEFAULT_LIMIT, RelationKind, Tool, type ResolvedEntity, boxScopeOf } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -24,7 +24,7 @@ function edgeIdsOf({ trail }: { trail: string }): number[] {
     .map(Number);
 }
 
-export function registerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, graphReadModel } = context;
 
   async function entityInBox({

@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import { nodeFetcher, nodeRetryAdapters } from './node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
@@ -22,10 +23,12 @@ function browserOpenerOf({ environment }: { environment: SessionEnvironment }): 
 
 export function openProcessSession({
   clock,
+  random,
   environment,
   keychain,
 }: {
   clock: () => number;
+  random: Random;
   environment: SessionEnvironment;
   keychain: Keychain;
 }): Promise<OpenedSession> {
@@ -33,7 +36,7 @@ export function openProcessSession({
     environment,
     origin: originOfEnvironment({ environment }),
     keychain,
-    lock: createProcessLock({ clock }),
+    lock: createProcessLock({ clock, random }),
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     attempts: createProcessSessionLog({ clock }),
     clock,
@@ -43,12 +46,14 @@ export function openProcessSession({
 export function loginCommand({
   argv,
   clock,
+  random,
   environment,
   keychain,
   startCallback,
 }: {
   argv: string[];
   clock: () => number;
+  random: Random;
   environment: SessionEnvironment;
   keychain: Keychain;
   startCallback: typeof startCallbackServer;
@@ -57,7 +62,7 @@ export function loginCommand({
   return runLogin({
     startCallback,
     url,
-    lock: createProcessLock({ clock }),
+    lock: createProcessLock({ clock, random }),
     keychain,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     openBrowser: browserOpenerOf({ environment }),
@@ -72,16 +77,18 @@ export function logoutCommand({ environment, keychain }: { environment: SessionE
 export async function whoamiCommand({
   argv,
   clock,
+  random,
   environment,
   keychain,
 }: {
   argv: string[];
   clock: () => number;
+  random: Random;
   environment: SessionEnvironment;
   keychain: Keychain;
 }): Promise<void> {
   const { isVerbose } = parseWhoamiCommandLine({ argv });
-  const { session, fetcher } = await openProcessSession({ clock, environment, keychain });
+  const { session, fetcher } = await openProcessSession({ clock, random, environment, keychain });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) }).forEach(announce);
   if (!isVerbose) return;
   (await createProcessSessionLog({ clock }).tail({ lines: SESSION_LOG_TAIL_LINES })).forEach(announce);
@@ -90,12 +97,14 @@ export async function whoamiCommand({
 export function setupCommand({
   argv,
   clock,
+  random,
   environment,
   keychain,
   startCallback,
 }: {
   argv: string[];
   clock: () => number;
+  random: Random;
   environment: SessionEnvironment;
   keychain: Keychain;
   startCallback: typeof startCallbackServer;
@@ -104,7 +113,7 @@ export function setupCommand({
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
     keychain,
-    lock: createProcessLock({ clock }),
+    lock: createProcessLock({ clock, random }),
     clock,
     fetcher: providerFetcherOf({ ...nodeRetryAdapters(), fetcher: nodeFetcher() }),
     environment,
