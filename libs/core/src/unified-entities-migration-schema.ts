@@ -224,7 +224,7 @@ CREATE TABLE IF NOT EXISTS facts_unified (
   ${BOX_COLUMNS}
 );
 
-CREATE INDEX IF NOT EXISTS facts_unified_by_subject ON facts_unified (subject_entity_id, predicate, status, valid_from);
+CREATE INDEX IF NOT EXISTS facts_unified_by_subject_time ON facts_unified (subject_entity_id, valid_from);
 
 CREATE TABLE IF NOT EXISTS commitments_unified (
   id INTEGER PRIMARY KEY,
