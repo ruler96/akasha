@@ -83,10 +83,26 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
     await repository.claim({ id: job.id, at: AT });
     await repository.defer({ id: job.id, attempts: 1, lastError: 'busy', at: LATER });
-    expect(await repository.dueJobs({ limit: 1 })).toEqual([{ id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, attempts: 1 }]);
+    expect(await repository.dueJobs({ limit: 1 })).toEqual([
+      { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 1 },
+    ]);
     await repository.claim({ id: job.id, at: LATER });
     await repository.finish({ id: job.id, state: EdgeJobState.Done, attempts: 1, lastError: null, costUsd: 0.25, at: LATER });
     expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
+  });
+
+  it('keeps judged-skipped jobs out of the due jobs until a policy change requeues them, and leaves done jobs alone', async () => {
+    const { repository } = await seededFixture(createFixture);
+    await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
+    const skippedJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: skippedJob.id, at: AT });
+    await repository.finish({ id: skippedJob.id, state: EdgeJobState.JudgedSkipped, attempts: 0, lastError: null, costUsd: 0, at: LATER });
+    const doneJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
+    await repository.claim({ id: doneJob.id, at: AT });
+    await repository.finish({ id: doneJob.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([]);
+    await repository.requeueJudgedSkipped({ at: LATER });
+    expect(await repository.dueJobs({ limit: 2 })).toEqual([skippedJob]);
   });
 
   it('returns running jobs older than the stale mark to pending', async () => {
@@ -95,7 +111,9 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
     await repository.claim({ id: job.id, at: AT });
     await repository.resetStaleRunning({ staleBefore: LATER, at: LATER });
-    expect(await repository.dueJobs({ limit: 1 })).toEqual([{ id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, attempts: 0 }]);
+    expect(await repository.dueJobs({ limit: 1 })).toEqual([
+      { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 0 },
+    ]);
   });
 
   it('lists the failed jobs with their last error', async () => {

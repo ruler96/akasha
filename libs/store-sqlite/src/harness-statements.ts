@@ -1,5 +1,6 @@
-import { DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, type BoxScope, type SqlStatement } from '@akasha/core';
+import { ChunkKind, DATABASE_FALSE, EnrichmentStatus, FactStatus, HIDDEN_OWNER_NAME, type BoxScope, type SqlStatement } from '@akasha/core';
 import { boxVisibilitySql, rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
+import { edgeVisibilitySql } from './edge-visibility-sql';
 
 export function roleRecentFactsStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
@@ -23,13 +24,20 @@ export function rolePendingCountStatement({ boxScope }: { boxScope: BoxScope }):
   };
 }
 
-export function roleProposedCountStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+export function roleProposedCountStatement({
+  boxScope,
+  ignoredChunkKinds,
+}: {
+  boxScope: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
+}): SqlStatement {
   const factFilter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   const edgeFilter = rowScopeClauseSql({ boxScope, prefix: 'g.' });
+  const edgeVisibility = edgeVisibilitySql({ prefix: 'g.', ignoredChunkKinds });
   return {
     sql: `SELECT (SELECT COUNT(*) FROM facts f WHERE f.status = ?${factFilter.sql}) AS facts,
-        (SELECT COUNT(*) FROM edges g WHERE g.status = ?${edgeFilter.sql}) AS relationships`,
-    params: [FactStatus.Proposed, ...factFilter.params, FactStatus.Proposed, ...edgeFilter.params],
+        (SELECT COUNT(*) FROM edges g WHERE g.status = ?${edgeFilter.sql}${edgeVisibility.sql}) AS relationships`,
+    params: [FactStatus.Proposed, ...factFilter.params, FactStatus.Proposed, ...edgeFilter.params, ...edgeVisibility.params],
   };
 }
 

@@ -14,6 +14,7 @@ import {
   type Domain,
   type EntityReference,
   type EntityRequest,
+  type RelationKind,
   type EntityTarget,
   queuedTextOf,
   type Excerpt,
@@ -447,6 +448,20 @@ export function createEntityStatements({
   return [entity, ...aliases];
 }
 
+export function edgeEndpointsOperand({ from, to, relation }: { from: EntityReference; to: EntityReference; relation: RelationKind }): {
+  sql: string;
+  params: SqlParameter[];
+} {
+  const fromOperand = entityOperand({ reference: from });
+  const toOperand = entityOperand({ reference: to });
+  if (!isSymmetricRelation({ relation }))
+    return { sql: `${fromOperand.sql}, ${toOperand.sql}`, params: [...fromOperand.params, ...toOperand.params] };
+  return {
+    sql: `MIN(${fromOperand.sql}, ${toOperand.sql}), MAX(${fromOperand.sql}, ${toOperand.sql})`,
+    params: [...fromOperand.params, ...toOperand.params, ...fromOperand.params, ...toOperand.params],
+  };
+}
+
 export function insertEdgeStatement({
   from,
   to,
@@ -468,15 +483,7 @@ export function insertEdgeStatement({
   sensitivity: Sensitivity;
   boxId: number;
 }): SqlStatement {
-  const fromOperand = entityOperand({ reference: from });
-  const toOperand = entityOperand({ reference: to });
-  const isSymmetric = isSymmetricRelation({ relation: relationship.relation });
-  const endpoints = isSymmetric
-    ? {
-        sql: `MIN(${fromOperand.sql}, ${toOperand.sql}), MAX(${fromOperand.sql}, ${toOperand.sql})`,
-        params: [...fromOperand.params, ...toOperand.params, ...fromOperand.params, ...toOperand.params],
-      }
-    : { sql: `${fromOperand.sql}, ${toOperand.sql}`, params: [...fromOperand.params, ...toOperand.params] };
+  const endpoints = edgeEndpointsOperand({ from, to, relation: relationship.relation });
   return {
     sql: `INSERT OR IGNORE INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id)
       VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

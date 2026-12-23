@@ -1,4 +1,5 @@
 import type { BoxScope } from './boxes';
+import type { ChunkKind } from './chunk-kind';
 import type { Domain, RelationKind, Sensitivity } from './contract';
 import type { FactStatus } from './graph-enums';
 
@@ -32,6 +33,7 @@ export type PathQuery = {
   asOf: string;
   targetEntityId?: number;
   boxScope?: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
 };
 
 export type NeighborEdgesQuery = {
@@ -41,6 +43,7 @@ export type NeighborEdgesQuery = {
   relation?: RelationKind;
   limit: number;
   boxScope: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
 };
 
 export type EdgesBetweenQuery = {
@@ -49,13 +52,14 @@ export type EdgesBetweenQuery = {
   boxId: number;
   limit: number;
   boxScope: BoxScope;
+  ignoredChunkKinds: ChunkKind[];
 };
 
 export type GraphReadModel = {
   reachedPath: (query: PathQuery) => Promise<PathRow | null>;
   neighborEdges: (query: NeighborEdgesQuery) => Promise<EdgeRow[]>;
   edgesBetween: (query: EdgesBetweenQuery) => Promise<EdgeRow[]>;
-  edgesByIds: (query: { edgeIds: number[]; boxScope: BoxScope }) => Promise<EdgeRow[]>;
+  edgesByIds: (query: { edgeIds: number[]; boxScope: BoxScope; ignoredChunkKinds: ChunkKind[] }) => Promise<EdgeRow[]>;
   edgeAccess: (query: { edgeId: number; boxScope: BoxScope }) => Promise<EdgeAccessRow | null>;
   identityLinksOf: (query: { entityId: number; boxScope: BoxScope }) => Promise<IdentityLinkRow[]>;
 };

@@ -59,6 +59,7 @@ export enum ReasoningEffort {
 }
 
 export const OPENROUTER_KEY_URL = 'https://openrouter.ai/api/v1/key';
+export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_MODELS_URL = 'https://openrouter.ai/api/v1/models';
 export const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions';
 export const OPENROUTER_SPEND_CAP_USD = 2;
@@ -221,3 +222,9 @@ export const EDGE_DOTS_PATTERN = /^\.+|\.+$/g;
 export const LIST_START_MARKER = '[';
 export const LIST_END_MARKER = ']';
 export const MISSING_POSITION = -1;
+
+export const LEGACY_CODE_LINE_PATTERN = /^\s*(import |export |const |let |function |class )/m;
+export const LEGACY_CODE_LINE_RATIO = 0.3;
+export const LEGACY_TEMPLATE_PLACEHOLDER_PATTERN = /\{\{[^}]*\}\}/;
+export const LEGACY_TECHNICAL_SPEC_PATTERN = /"\$schema"|^\s*openapi:/m;
+export const SAMPLE_MIDDLE_DIVISOR = 2;

@@ -4,7 +4,7 @@ import {
   decisionOf,
   AuditedTable,
   DATABASE_FALSE,
-  isEligibleForEdges,
+  isEligibleForChunkJudgment,
   restrictedBoxFloorDivergence,
   queuedTextOf,
   segmentsOf,
@@ -95,6 +95,7 @@ type IngestSourceContext = Pick<
   | 'edgeJobs'
   | 'entityRepository'
   | 'graphRepository'
+  | 'edgeOriginRepository'
   | 'intakeRepository'
   | 'ownerEdgeCeiling'
   | 'ownerLanguage'
@@ -176,6 +177,7 @@ export async function ingestSource({
           entities: context.entityRepository,
           auditLog,
           graphRepository: context.graphRepository,
+          edgeOriginRepository: context.edgeOriginRepository,
           grant: scope,
           classification,
           model,
@@ -212,7 +214,7 @@ export async function ingestSource({
         originalDate: provenance === null ? null : provenance.originalDate,
         externalReference: provenance === null ? null : provenance.externalReference,
       }),
-      ...(isEligibleForEdges({ text, sensitivity, ceiling: edgeCeiling, injectionSuspected })
+      ...(isEligibleForChunkJudgment({ text, sensitivity, ceiling: edgeCeiling })
         ? [
             edgeJobs.enqueueOperation({
               sourceId,

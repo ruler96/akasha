@@ -1,0 +1,167 @@
+import { allKindsIgnored, injectionSignalOf, type ChunkKind } from './chunk-kind';
+import { ChunkJudgmentStage, effectiveKindsOf, type ChunkJudgment, type ChunkJudgmentRepository } from './chunk-judgment';
+import { keptEdgesOf, redactedTextOf, textWindowsOf, type ProposedEdge } from './edge-extraction';
+import {
+  EdgeExtractionFailureReason,
+  isEdgeExtractionFailure,
+  type ChunkEdgeExtractor,
+  type ChunkKindJudge,
+  type EdgeExtractionFailure,
+} from './edge-extractor-port';
+import type { VerificationLanguage } from './verification-language';
+
+export enum ChunkRunStatus {
+  Judged = 'Judged',
+  JudgedSkipped = 'JudgedSkipped',
+  Failed = 'Failed',
+}
+
+export type JudgedChunk = { windowIndex: number; edges: ProposedEdge[]; judgment: ChunkJudgment };
+
+export type ChunkRunOutcome =
+  | { status: ChunkRunStatus.Judged; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; costUsd: number }
+  | { status: ChunkRunStatus.JudgedSkipped; newJudgments: ChunkJudgment[]; costUsd: number }
+  | { status: ChunkRunStatus.Failed; reason: EdgeExtractionFailureReason; newJudgments: ChunkJudgment[]; costUsd: number };
+
+export type ChunkJudgmentIdentity = { model: string; promptVersion: string };
+
+type ChunkCandidate = { windowIndex: number; window: string; windowSha256: string };
+
+type ChunkJudgmentStep = { judgment: ChunkJudgment; edges: ProposedEdge[]; costUsd: number; isNew: boolean };
+
+type ChunkStep = ChunkJudgmentStep | EdgeExtractionFailure;
+
+function isStepFailure(step: ChunkStep): step is EdgeExtractionFailure {
+  return 'reason' in step;
+}
+
+function isStepJudgment(step: ChunkStep): step is ChunkJudgmentStep {
+  return !isStepFailure(step);
+}
+
+function costOf({ steps }: { steps: ChunkStep[] }): number {
+  return steps.reduce((total, step) => (isStepJudgment(step) ? total + step.costUsd : total), 0);
+}
+
+function newJudgmentsOf({ steps }: { steps: ChunkStep[] }): ChunkJudgment[] {
+  return steps
+    .filter(isStepJudgment)
+    .filter((step) => step.isNew)
+    .map((step) => step.judgment);
+}
+
+export async function judgeSourceChunksOf({
+  sourceId,
+  text,
+  language,
+  judgedAt,
+  ignoredKinds,
+  judgments,
+  windowSha256Of,
+  judge,
+  judgeIdentity,
+  extractor,
+  extractionIdentity,
+}: {
+  sourceId: string;
+  text: string;
+  language: VerificationLanguage;
+  judgedAt: string;
+  ignoredKinds: ChunkKind[];
+  judgments: ChunkJudgmentRepository;
+  windowSha256Of: ({ text }: { text: string }) => Promise<string>;
+  judge: ChunkKindJudge;
+  judgeIdentity: ChunkJudgmentIdentity;
+  extractor: ChunkEdgeExtractor;
+  extractionIdentity: ChunkJudgmentIdentity;
+}): Promise<ChunkRunOutcome> {
+  const windows = textWindowsOf({ text: redactedTextOf({ text }) });
+  const chunks: ChunkCandidate[] = await Promise.all(
+    windows.map(async (window, windowIndex) => ({ windowIndex, window, windowSha256: await windowSha256Of({ text: window }) })),
+  );
+
+  const judgeChunk = async ({ chunk }: { chunk: ChunkCandidate }): Promise<ChunkStep> => {
+    const key = {
+      sourceId,
+      windowIndex: chunk.windowIndex,
+      windowSha256: chunk.windowSha256,
+      promptVersion: judgeIdentity.promptVersion,
+      stage: ChunkJudgmentStage.Sample,
+    };
+    const stored = await judgments.find(key);
+    if (stored !== null) return { judgment: stored, edges: [], costUsd: 0, isNew: false };
+    const result = await judge.judge({ text: chunk.window });
+    if (isEdgeExtractionFailure(result)) return result;
+    return {
+      judgment: {
+        ...key,
+        kind: result.kind,
+        injectionSignal: injectionSignalOf({ text: chunk.window }),
+        model: judgeIdentity.model,
+        judgedAt,
+      },
+      edges: [],
+      costUsd: result.costUsd,
+      isNew: true,
+    };
+  };
+
+  const extractChunk = async ({ chunk }: { chunk: ChunkCandidate }): Promise<ChunkStep> => {
+    const key = {
+      sourceId,
+      windowIndex: chunk.windowIndex,
+      windowSha256: chunk.windowSha256,
+      promptVersion: extractionIdentity.promptVersion,
+      stage: ChunkJudgmentStage.Full,
+    };
+    const stored = await judgments.find(key);
+    if (stored !== null) return { judgment: stored, edges: [], costUsd: 0, isNew: false };
+    const result = await extractor.extract({ text: chunk.window, language });
+    if (isEdgeExtractionFailure(result)) return result;
+    return {
+      judgment: {
+        ...key,
+        kind: result.kind,
+        injectionSignal: injectionSignalOf({ text: chunk.window }),
+        model: extractionIdentity.model,
+        judgedAt,
+      },
+      edges: keptEdgesOf({ edges: result.edges, window: chunk.window }),
+      costUsd: result.costUsd,
+      isNew: true,
+    };
+  };
+
+  const judged = await Promise.all(chunks.map(async (chunk) => ({ chunk, step: await judgeChunk({ chunk }) })));
+  const judgeSteps = judged.map(({ step }) => step);
+  const judgeFailure = judgeSteps.find(isStepFailure);
+  if (judgeFailure !== undefined)
+    return {
+      status: ChunkRunStatus.Failed,
+      reason: judgeFailure.reason,
+      newJudgments: newJudgmentsOf({ steps: judgeSteps }),
+      costUsd: costOf({ steps: judgeSteps }),
+    };
+
+  const visibleChunks = judged
+    .filter(({ step }) => isStepJudgment(step) && !allKindsIgnored({ kinds: effectiveKindsOf({ judgment: step.judgment }), ignoredKinds }))
+    .map(({ chunk }) => chunk);
+  const judgeCostUsd = costOf({ steps: judgeSteps });
+  if (visibleChunks.length === 0)
+    return { status: ChunkRunStatus.JudgedSkipped, newJudgments: newJudgmentsOf({ steps: judgeSteps }), costUsd: judgeCostUsd };
+
+  const extractionSteps = await Promise.all(visibleChunks.map((chunk) => extractChunk({ chunk })));
+  const newJudgments = [...newJudgmentsOf({ steps: judgeSteps }), ...newJudgmentsOf({ steps: extractionSteps })];
+  const costUsd = judgeCostUsd + costOf({ steps: extractionSteps });
+  const extractionFailure = extractionSteps.find(isStepFailure);
+  if (extractionFailure !== undefined) return { status: ChunkRunStatus.Failed, reason: extractionFailure.reason, newJudgments, costUsd };
+  return {
+    status: ChunkRunStatus.Judged,
+    chunks: extractionSteps
+      .filter(isStepJudgment)
+      .filter((step) => step.isNew)
+      .map((step) => ({ windowIndex: step.judgment.windowIndex, edges: step.edges, judgment: step.judgment })),
+    newJudgments,
+    costUsd,
+  };
+}

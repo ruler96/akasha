@@ -7,8 +7,8 @@ import { edgeSourceReaderOf } from '../src/edge-source-reader';
 
 const NOW = '2026-12-22T10:00:00.000Z';
 const SOURCE_ID = 'source-reader';
-const TEXT = 'Helena é sócia da Brisa Tecnologia.';
 const CONTENT_HASH = 'c'.repeat(64);
+const TEXT = 'Helena é sócia da Brisa Tecnologia.';
 
 async function seedSource({
   database,
@@ -31,7 +31,7 @@ async function seedSource({
 }
 
 describe('edge source reader', () => {
-  it('reads the queued text, its sensitivity and its injection flag from the brain, not from the blob store', async () => {
+  it('reads the queued text and its sensitivity from the brain, not from the blob store', async () => {
     const owner = await createOwner();
     await withBrain({
       owner,
@@ -40,12 +40,12 @@ describe('edge source reader', () => {
         const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
           sourceId: SOURCE_ID,
         });
-        expect(source).toEqual({ text: TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal, injectionSuspected: true });
+        expect(source).toEqual({ text: TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal });
       },
     });
   });
 
-  it('reads a source with no injection flag as not suspected', async () => {
+  it('reads a source with no injection flag', async () => {
     const owner = await createOwner();
     await withBrain({
       owner,
@@ -54,7 +54,7 @@ describe('edge source reader', () => {
         const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
           sourceId: SOURCE_ID,
         });
-        expect(source).toEqual({ text: TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal, injectionSuspected: false });
+        expect(source).toEqual({ text: TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal });
       },
     });
   });

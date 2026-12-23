@@ -1,7 +1,9 @@
 import {
-  isEligibleForEdges,
+  EdgeEligibility,
+  edgeEligibilityOf,
   type EdgeBacklogCursor,
   type EdgeBacklogSource,
+  type EdgeIneligibility,
   type EdgeJobKey,
   type EdgeJobRepository,
   type EdgeSourceCatalog,
@@ -11,19 +13,34 @@ import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/e
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
 import { contentHashOf } from './source-intake';
 
-export type EdgeBacklog = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
+export type EdgeBacklog = {
+  enqueued: number;
+  alreadyQueued: number;
+  ineligible: number;
+  ineligibleByReason: Record<EdgeIneligibility, number>;
+  remaining: number;
+};
 
 type BacklogTally = {
-  ineligible: number;
+  ineligibleByReason: Record<EdgeIneligibility, number>;
   alreadyQueued: number;
   pendingCount: number;
   pending: EdgeBacklogSource[];
 };
 
-const EMPTY_TALLY: BacklogTally = { ineligible: 0, alreadyQueued: 0, pendingCount: 0, pending: [] };
+const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
+  [EdgeEligibility.EmptyText]: 0,
+  [EdgeEligibility.AboveCeiling]: 0,
+};
+
+const EMPTY_TALLY: BacklogTally = { ineligibleByReason: NO_INELIGIBLE, alreadyQueued: 0, pendingCount: 0, pending: [] };
 
 function edgeKeyOf({ sourceId, contentSha256 }: EdgeJobKey): string {
   return `${sourceId}/${contentSha256}`;
+}
+
+function ineligibleTotalOf({ ineligibleByReason }: { ineligibleByReason: Record<EdgeIneligibility, number> }): number {
+  return Object.values(ineligibleByReason).reduce((total, count) => total + count, 0);
 }
 
 function tallyOf({
@@ -40,13 +57,17 @@ function tallyOf({
   ceiling: Sensitivity;
 }): BacklogTally {
   return page.reduce<BacklogTally>((accumulated, source) => {
-    const isEligible = isEligibleForEdges({
+    const eligibility = edgeEligibilityOf({
       text: source.text,
       sensitivity: source.sensitivity,
       ceiling,
-      injectionSuspected: source.injectionSuspected,
     });
-    if (!isEligible) return { ...accumulated, ineligible: accumulated.ineligible + 1 };
+    if (eligibility !== EdgeEligibility.Eligible) {
+      return {
+        ...accumulated,
+        ineligibleByReason: { ...accumulated.ineligibleByReason, [eligibility]: accumulated.ineligibleByReason[eligibility] + 1 },
+      };
+    }
     const isQueued =
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: contentHashOf({ text: source.text }) })) ||
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: source.contentHash }));
@@ -117,7 +138,8 @@ export async function enqueueEdgeBacklogOf({
   return {
     enqueued: tally.pending.length,
     alreadyQueued: tally.alreadyQueued,
-    ineligible: tally.ineligible,
+    ineligible: ineligibleTotalOf({ ineligibleByReason: tally.ineligibleByReason }),
+    ineligibleByReason: tally.ineligibleByReason,
     remaining: tally.pendingCount - tally.pending.length,
   };
 }

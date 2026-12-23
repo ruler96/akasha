@@ -1,7 +1,7 @@
 import type { EdgeJobState } from './edge-job';
 import type { WriteOperation } from './unit-of-work';
 
-export type DueEdgeJob = { id: number; sourceId: string; contentSha256: string; attempts: number };
+export type DueEdgeJob = { id: number; sourceId: string; contentSha256: string; promptVersion: string; model: string; attempts: number };
 
 export type EdgeJobKey = { sourceId: string; contentSha256: string };
 
@@ -17,6 +17,7 @@ export type EdgeJobRepository = {
   deleteForSourceOperation: ({ sourceId }: { sourceId: string }) => WriteOperation;
   queuedKeys: ({ promptVersion, model }: { promptVersion: string; model: string }) => Promise<EdgeJobKey[]>;
   resetStaleRunning: ({ staleBefore, at }: { staleBefore: string; at: string }) => Promise<void>;
+  requeueJudgedSkipped: ({ at }: { at: string }) => Promise<void>;
   dueJobs: ({ limit }: { limit: number }) => Promise<DueEdgeJob[]>;
   claim: ({ id, at }: { id: number; at: string }) => Promise<void>;
   defer: ({ id, attempts, lastError, at }: { id: number; attempts: number; lastError: string; at: string }) => Promise<void>;

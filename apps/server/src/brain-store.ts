@@ -13,17 +13,18 @@ import {
   type BackfillOutcome,
   type BoxRecord,
   type Embedder,
-  type EdgeExtractor,
+  type ChunkJudgmentIdentity,
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
   type SourceVectorCache,
   type SqlDatabase,
+  type ChunkKind,
   type Sensitivity,
   type UserLocale,
   ownerLanguageOf,
   type VerificationLanguage,
 } from '@akasha/core';
-import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
+import { CHUNK_EDGE_PROMPT_VERSION, CHUNK_KIND_JUDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -32,13 +33,15 @@ import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
 import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { edgeWriterOf } from './edge-entity-writer';
-import { runEdgeSlice } from './edge-extraction-runner';
+import { runChunkEdgeSlice } from './chunk-edge-runner';
+import { sha256Hex } from './sha256-hex';
 import { edgeSourceReaderOf } from './edge-source-reader';
 import {
   EXTENSION_ORIGIN_REFUSED_TEXT,
   MEDIA_OWNER_ID_KEY,
   OWNER_LOCALE_KEY,
   OWNER_EDGE_CEILING_KEY,
+  OWNER_IGNORED_CHUNK_KINDS_KEY,
   OWNER_TIME_ZONE_KEY,
   RESOURCE_ROUTE,
   SOURCE_BACKFILL_RETRY_MILLISECONDS,
@@ -54,6 +57,12 @@ import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { createToolsServer } from './server';
 import { instantOf } from './time';
+
+const CHUNK_JUDGE_IDENTITY: ChunkJudgmentIdentity = {
+  model: OPENROUTER_EDGE_MODEL,
+  promptVersion: CHUNK_KIND_JUDGE_PROMPT_VERSION,
+};
+const CHUNK_EXTRACTION_IDENTITY: ChunkJudgmentIdentity = { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION };
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
@@ -167,19 +176,40 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async runEdgeExtractionSlice({ language }: { language: VerificationLanguage }): Promise<string | null> {
-    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause, ownerTimeZone, ownerEdgeCeiling } = this.dependencies;
-    if (edgeExtractor === null) return null;
-    return runEdgeSlice({
+    const {
+      chunkEdgeModels,
+      chunkJudgmentRepository,
+      judgmentPolicyMemory,
+      ownerIgnoredChunkKinds,
+      sourceEmbedder,
+      spendLedger,
+      clock,
+      random,
+      pause,
+      ownerTimeZone,
+      ownerEdgeCeiling,
+    } = this.dependencies;
+    if (chunkEdgeModels === null) return null;
+    return runChunkEdgeSlice({
       language,
+      judge: chunkEdgeModels.judge,
+      judgeIdentity: CHUNK_JUDGE_IDENTITY,
+      extractionIdentity: CHUNK_EXTRACTION_IDENTITY,
       edgeJobs: this.dependencies.edgeJobRepository,
       ownerTimeZone,
       ownerEdgeCeiling,
-      extractor: edgeExtractor,
+      extractor: chunkEdgeModels.extractor,
+      judgments: chunkJudgmentRepository,
+      unitOfWork: this.dependencies.unitOfWork,
+      ownerIgnoredChunkKinds,
+      judgmentPolicy: judgmentPolicyMemory,
+      windowSha256Of: ({ text }) => sha256Hex({ text }),
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
       writer: edgeWriterOf({
-        unitOfWork: this.dependencies.unitOfWork,
+        ownerTimeZone,
         auditLog: this.dependencies.auditLog,
         graphRepository: this.dependencies.graphRepository,
+        edgeOriginRepository: this.dependencies.edgeOriginRepository,
         sources: this.dependencies.edgeSourceCatalog,
         entities: this.dependencies.entityRepository,
         embedder: sourceEmbedder,
@@ -252,6 +282,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     ownerId,
     userLocale,
     edgeCeiling,
+    ignoredChunkKinds,
   }: {
     request: Request;
     grant: BrainGrant;
@@ -260,6 +291,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     ownerId: string;
     userLocale: UserLocale;
     edgeCeiling: Sensitivity;
+    ignoredChunkKinds: ChunkKind[];
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
@@ -267,6 +299,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     await this.ctx.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
     await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     await this.ctx.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
+    await this.ctx.storage.put(OWNER_IGNORED_CHUNK_KINDS_KEY, ignoredChunkKinds);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
@@ -275,6 +308,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             ownerTimeZone: this.dependencies.ownerTimeZone,
             ownerEdgeCeiling: this.dependencies.ownerEdgeCeiling,
             storeOwnerEdgeCeiling: this.dependencies.storeOwnerEdgeCeiling,
+            ownerIgnoredChunkKinds: this.dependencies.ownerIgnoredChunkKinds,
+            storeOwnerIgnoredChunkKinds: this.dependencies.storeOwnerIgnoredChunkKinds,
             clientId: grant.clientId,
             database: this.database,
             boxRepository: this.dependencies.boxRepository,
@@ -283,6 +318,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             edgeSources: this.dependencies.edgeSourceCatalog,
             entityRepository: this.dependencies.entityRepository,
             graphRepository: this.dependencies.graphRepository,
+            edgeOriginRepository: this.dependencies.edgeOriginRepository,
             jevVerifier: this.dependencies.jevVerifier,
             ownerLanguage: ownerLanguageOf({ locale: userLocale.locale }),
             connection,
@@ -314,7 +350,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             vectorCache: this.sourceVectorCache,
             pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
-            isEdgeExtractorConfigured: this.dependencies.edgeExtractor !== null,
+            isEdgeExtractorConfigured: this.dependencies.chunkEdgeModels !== null,
             spendLedger: this.dependencies.spendLedger,
             random: this.dependencies.random,
             clock: this.dependencies.clock,

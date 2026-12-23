@@ -53,6 +53,7 @@ type MemoryGraphEdge = {
   fromEntityId: number;
   toEntityId: number;
   relation: RelationKind;
+  validFrom: string;
   status: FactStatus;
   sourceId: string;
   boxId: number;
@@ -85,8 +86,17 @@ type MemoryGraphCommitment = {
   sensitivity: Sensitivity;
 };
 
+type MemoryEdgeOrigin = {
+  id: number;
+  edgeId: number;
+  sourceId: string;
+  windowIndex: number | null;
+  windowSha256: string | null;
+};
+
 export type MemoryGraphState = {
   sources: MemoryGraphSource[];
+  edgeOrigins: MemoryEdgeOrigin[];
   queue: MemoryGraphQueueItem[];
   entities: MemoryGraphEntity[];
   aliases: MemoryGraphAlias[];
@@ -100,14 +110,25 @@ export type MemoryGraphState = {
 type NewMemoryGraphFact = Omit<MemoryGraphFact, 'id' | 'supersededBy'>;
 
 export function emptyMemoryGraphState(): MemoryGraphState {
-  return { sources: [], queue: [], entities: [], aliases: [], facts: [], edges: [], identityLinks: [], evidence: [], commitments: [] };
+  return {
+    sources: [],
+    queue: [],
+    entities: [],
+    aliases: [],
+    facts: [],
+    edges: [],
+    edgeOrigins: [],
+    identityLinks: [],
+    evidence: [],
+    commitments: [],
+  };
 }
 
 function nextIdOf({ rows }: { rows: { id: number }[] }): number {
   return rows.reduce((largest, row) => Math.max(largest, row.id), 0) + 1;
 }
 
-function entityOf({ state, reference }: { state: MemoryGraphState; reference: EntityReference }): MemoryGraphEntity {
+export function entityOf({ state, reference }: { state: MemoryGraphState; reference: EntityReference }): MemoryGraphEntity {
   const entity =
     'entityId' in reference
       ? state.entities.find((candidate) => candidate.id === reference.entityId)
@@ -176,6 +197,7 @@ function insertEdge({ state, edge }: { state: MemoryGraphState; edge: NewEdgeReq
     fromEntityId,
     toEntityId,
     relation: edge.relationship.relation,
+    validFrom: edge.relationship.validFrom,
     status,
     sourceId: edge.sourceId,
     boxId: edge.boxId,

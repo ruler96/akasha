@@ -4,7 +4,7 @@ import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { createBoxStatement } from '../src/boxes';
 
 const NOW = '2026-12-20T10:00:00.000Z';
-const BOX_SLUG = 'work-open';
+export const BOX_SLUG = 'work-open';
 
 export async function databaseWithBox(): Promise<NodeSqliteDatabase> {
   const database = new NodeSqliteDatabase();

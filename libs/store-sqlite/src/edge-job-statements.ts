@@ -31,9 +31,16 @@ export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: st
   };
 }
 
+export function requeueJudgedSkippedStatement({ at }: { at: string }): SqlStatement {
+  return {
+    sql: 'UPDATE edge_jobs SET state = ?, updated_at = ? WHERE state = ?',
+    params: [EdgeJobState.Pending, at, EdgeJobState.JudgedSkipped],
+  };
+}
+
 export function dueEdgeJobsStatement({ limit }: { limit: number }): SqlStatement {
   return {
-    sql: 'SELECT id, source_id AS sourceId, content_sha256 AS contentSha256, attempts FROM edge_jobs WHERE state = ? ORDER BY id LIMIT ?',
+    sql: 'SELECT id, source_id AS sourceId, content_sha256 AS contentSha256, prompt_version AS promptVersion, model, attempts FROM edge_jobs WHERE state = ? ORDER BY id LIMIT ?',
     params: [EdgeJobState.Pending, limit],
   };
 }

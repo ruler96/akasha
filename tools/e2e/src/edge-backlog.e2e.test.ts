@@ -1,7 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, ConnectionBoxMode, Domain, IMPORT_BATCH_MAX_ITEMS, ImportOutcome, MediaType, Sensitivity, Tool } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  Domain,
+  EdgeEligibility,
+  IMPORT_BATCH_MAX_ITEMS,
+  ImportOutcome,
+  MediaType,
+  Sensitivity,
+  Tool,
+  type EdgeIneligibility,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX } from './constants';
@@ -19,7 +30,18 @@ const BACKLOG_LIMIT = 5;
 const SEED_TIMEOUT_MILLISECONDS = 120 * 1000;
 const HOUSE = { slug: 'house', name: 'House', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 
-type BacklogOutcome = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
+const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
+  [EdgeEligibility.EmptyText]: 0,
+  [EdgeEligibility.AboveCeiling]: 0,
+};
+
+type BacklogOutcome = {
+  enqueued: number;
+  alreadyQueued: number;
+  ineligible: number;
+  ineligibleByReason: Record<EdgeIneligibility, number>;
+  remaining: number;
+};
 
 let directory: string;
 let server: RunningServer;
@@ -85,7 +107,13 @@ describe('edge extraction backlog on a large brain', () => {
         name: Tool.EdgeExtractionBacklog,
         args: { limit: BACKLOG_LIMIT },
       });
-      expect(backlog).toEqual({ enqueued: 0, alreadyQueued: SEEDED_SOURCE_COUNT, ineligible: 0, remaining: 0 });
+      expect(backlog).toEqual({
+        enqueued: 0,
+        alreadyQueued: SEEDED_SOURCE_COUNT,
+        ineligible: 0,
+        ineligibleByReason: NO_INELIGIBLE,
+        remaining: 0,
+      });
     },
     SEED_TIMEOUT_MILLISECONDS,
   );

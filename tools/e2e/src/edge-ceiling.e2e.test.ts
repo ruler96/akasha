@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, Domain, EdgeJobState, MediaType, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, EdgeEligibility, EdgeJobState, MediaType, Sensitivity, Tool, type EdgeIneligibility } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
@@ -14,8 +14,18 @@ const INTIMATE_BOX = { slug: 'intimo', name: 'Intimo', domain: Domain.Relationsh
 const INTIMATE_TEXT_FIRST = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
 const INTIMATE_TEXT_SECOND = 'Ana contou que a mudanca para a casa nova acontece em marco e que ela quer dividir as despesas com o irmao.';
 const BACKLOG_LIMIT = 50;
+const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
+  [EdgeEligibility.EmptyText]: 0,
+  [EdgeEligibility.AboveCeiling]: 0,
+};
 
-type BacklogCounts = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
+type BacklogCounts = {
+  enqueued: number;
+  alreadyQueued: number;
+  ineligible: number;
+  ineligibleByReason: Record<EdgeIneligibility, number>;
+  remaining: number;
+};
 type ExtractionStatus = { edgeExtraction: { ceiling: Sensitivity; countByState: Record<EdgeJobState, number> } };
 
 let directory: string;
@@ -70,7 +80,13 @@ describe('owner edge extraction ceiling', () => {
 
     const statusAtPersonal = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
     expect(statusAtPersonal.edgeExtraction.ceiling).toBe(Sensitivity.Personal);
-    expect(await queueEdgeBacklog()).toEqual({ enqueued: 0, alreadyQueued: 0, ineligible: 2, remaining: 0 });
+    expect(await queueEdgeBacklog()).toEqual({
+      enqueued: 0,
+      alreadyQueued: 0,
+      ineligible: 2,
+      ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 2 },
+      remaining: 0,
+    });
 
     const confirmed = await contentOfCall({
       token: owner.accessToken,
@@ -79,7 +95,13 @@ describe('owner edge extraction ceiling', () => {
     });
     expect(confirmed).toEqual({ ceiling: Sensitivity.Secret });
 
-    expect(await queueEdgeBacklog()).toEqual({ enqueued: 2, alreadyQueued: 0, ineligible: 0, remaining: 0 });
+    expect(await queueEdgeBacklog()).toEqual({
+      enqueued: 2,
+      alreadyQueued: 0,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+    });
     const statusAtSecret = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
     expect(statusAtSecret.edgeExtraction.ceiling).toBe(Sensitivity.Secret);
     expect(statusAtSecret.edgeExtraction.countByState[EdgeJobState.Pending]).toBe(2);

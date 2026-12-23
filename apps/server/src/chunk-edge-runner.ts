@@ -1,4 +1,8 @@
 import {
+  ChunkRunStatus,
+  type ProposedEdge,
+  type UnitOfWork,
+  type WriteOperation,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -7,33 +11,31 @@ import {
   EdgeExtractionFailureReason,
   EdgeJobEvent,
   EdgeJobState,
-  EdgeRunStatus,
   Sensitivity,
   VerificationLanguage,
   edgeRetryDelayMillisecondsOf,
   localDayOf,
-  extractEdgesOf,
-  isEligibleForEdges,
+  isEligibleForChunkJudgment,
+  judgeSourceChunksOf,
+  judgmentPolicyKeyOf,
   nextEdgeJobStateOf,
   nextLocalMidnightMilliseconds,
+  type ChunkEdgeExtractor,
+  type ChunkJudgmentIdentity,
+  type ChunkJudgmentRepository,
+  type ChunkKindJudge,
   type Clock,
   type DueEdgeJob,
-  type EdgeExtractor,
   type EdgeJobRepository,
   type OwnerEdgeCeiling,
+  type OwnerIgnoredChunkKinds,
   type OwnerTimeZone,
   type Pause,
-  type ProposedEdge,
   type Random,
   type SpendLedger,
 } from '@akasha/core';
+
 import { contentHashOf } from './source-intake';
-
-export type EdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity; injectionSuspected: boolean };
-
-export type EdgeSourceReader = { readSource: ({ sourceId }: { sourceId: string }) => Promise<EdgeSource | null> };
-
-export type EdgeWriter = { write: ({ sourceId, edges }: { sourceId: string; edges: ProposedEdge[] }) => Promise<void> };
 
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 
@@ -42,12 +44,33 @@ enum JobStep {
   Stop = 'Stop',
 }
 
+export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: ProposedEdge[] };
+
+export type EdgeWriter = { operationsOf: ({ sourceId, chunks }: { sourceId: string; chunks: EdgeChunk[] }) => Promise<WriteOperation[]> };
+
+export type ChunkEdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity };
+
+export type ChunkEdgeSourceReader = { readSource: ({ sourceId }: { sourceId: string }) => Promise<ChunkEdgeSource | null> };
+
+export type JudgmentPolicyMemory = {
+  lastKey: () => Promise<string | null>;
+  remember: ({ key }: { key: string }) => Promise<void>;
+};
+
 type EdgeRunEnvironment = {
   language: VerificationLanguage;
+  judge: ChunkKindJudge;
+  judgeIdentity: ChunkJudgmentIdentity;
+  extractionIdentity: ChunkJudgmentIdentity;
   edgeJobs: EdgeJobRepository;
   spendLedger: SpendLedger;
-  extractor: EdgeExtractor;
-  sources: EdgeSourceReader;
+  extractor: ChunkEdgeExtractor;
+  judgments: ChunkJudgmentRepository;
+  unitOfWork: UnitOfWork;
+  ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
+  judgmentPolicy: JudgmentPolicyMemory;
+  windowSha256Of: ({ text }: { text: string }) => Promise<string>;
+  sources: ChunkEdgeSourceReader;
   writer: EdgeWriter;
   clock: Clock;
   random: Random;
@@ -60,9 +83,40 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
   return new Date(milliseconds).toISOString();
 }
 
+async function isQueuedUnder({
+  edgeJobs,
+  job,
+  contentSha256,
+}: {
+  edgeJobs: EdgeJobRepository;
+  job: DueEdgeJob;
+  contentSha256: string;
+}): Promise<boolean> {
+  const keys = await edgeJobs.queuedKeys({ promptVersion: job.promptVersion, model: job.model });
+  return keys.some((key) => key.sourceId === job.sourceId && key.contentSha256 === contentSha256);
+}
+
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
-  const { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone, ownerEdgeCeiling } =
-    environment;
+  const {
+    language,
+    judge,
+    judgeIdentity,
+    extractionIdentity,
+    edgeJobs,
+    spendLedger,
+    extractor,
+    judgments,
+    unitOfWork,
+    ownerIgnoredChunkKinds,
+    windowSha256Of,
+    sources,
+    writer,
+    clock,
+    random,
+    pause,
+    ownerTimeZone,
+    ownerEdgeCeiling,
+  } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
   await edgeJobs.claim({ id: job.id, at });
@@ -78,8 +132,14 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  const isCurrentText = job.contentSha256 === contentHashOf({ text: source.text }) || job.contentSha256 === source.contentHash;
-  if (!isCurrentText) {
+  const currentContentSha256 = contentHashOf({ text: source.text });
+  const isCurrentText = job.contentSha256 === currentContentSha256 || job.contentSha256 === source.contentHash;
+  const isSupersededLegacy =
+    isCurrentText &&
+    job.contentSha256 === source.contentHash &&
+    currentContentSha256 !== source.contentHash &&
+    (await isQueuedUnder({ edgeJobs, job, contentSha256: currentContentSha256 }));
+  if (!isCurrentText || isSupersededLegacy) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
@@ -91,7 +151,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     return JobStep.Continue;
   }
   const ceiling = await ownerEdgeCeiling.current();
-  if (!isEligibleForEdges({ text: source.text, sensitivity: source.sensitivity, ceiling, injectionSuspected: source.injectionSuspected })) {
+  if (!isEligibleForChunkJudgment({ text: source.text, sensitivity: source.sensitivity, ceiling })) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
@@ -102,17 +162,51 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  const outcome = await extractEdgesOf({ extractor, text: source.text, language });
-  if (outcome.status === EdgeRunStatus.Extracted) {
+  const outcome = await judgeSourceChunksOf({
+    sourceId: job.sourceId,
+    text: source.text,
+    language,
+    judgedAt: at,
+    ignoredKinds: await ownerIgnoredChunkKinds.current(),
+    judge,
+    judgeIdentity,
+    extractor,
+    extractionIdentity,
+    judgments,
+    windowSha256Of,
+  });
+  if (outcome.costUsd > 0) {
     await spendLedger.record({
       provider: EDGE_SPEND_PROVIDER,
       day: localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }),
       costUsd: outcome.costUsd,
     });
-    await writer.write({ sourceId: job.sourceId, edges: outcome.edges });
+  }
+  const edgeOperations =
+    outcome.status === ChunkRunStatus.Judged
+      ? await writer.operationsOf({
+          sourceId: job.sourceId,
+          chunks: outcome.chunks.map(({ windowIndex, edges, judgment }) => ({ windowIndex, windowSha256: judgment.windowSha256, edges })),
+        })
+      : [];
+  await unitOfWork.commit({
+    operations: [...edgeOperations, ...outcome.newJudgments.map((judgment) => judgments.saveOperation(judgment))],
+  });
+  if (outcome.status === ChunkRunStatus.Judged) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
+      attempts: job.attempts,
+      lastError: null,
+      costUsd: outcome.costUsd,
+      at,
+    });
+    return JobStep.Continue;
+  }
+  if (outcome.status === ChunkRunStatus.JudgedSkipped) {
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Skip }),
       attempts: job.attempts,
       lastError: null,
       costUsd: outcome.costUsd,
@@ -155,23 +249,19 @@ async function drainWaves({ environment }: { environment: EdgeRunEnvironment }):
   return drainWaves({ environment });
 }
 
-export async function runEdgeSlice({
-  language,
-  edgeJobs,
-  spendLedger,
-  extractor,
-  sources,
-  writer,
-  clock,
-  random,
-  pause,
-  ownerTimeZone,
-  ownerEdgeCeiling,
-}: EdgeRunEnvironment): Promise<string | null> {
+async function requeueOnPolicyChange({ environment, at }: { environment: EdgeRunEnvironment; at: string }): Promise<void> {
+  const { edgeJobs, ownerIgnoredChunkKinds, judgmentPolicy } = environment;
+  const policyKey = judgmentPolicyKeyOf({ ignoredKinds: await ownerIgnoredChunkKinds.current() });
+  if ((await judgmentPolicy.lastKey()) === policyKey) return;
+  await edgeJobs.requeueJudgedSkipped({ at });
+  await judgmentPolicy.remember({ key: policyKey });
+}
+
+export async function runChunkEdgeSlice(environment: EdgeRunEnvironment): Promise<string | null> {
+  const { edgeJobs, clock } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
   await edgeJobs.resetStaleRunning({ staleBefore, at });
-  return drainWaves({
-    environment: { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone, ownerEdgeCeiling },
-  });
+  await requeueOnPolicyChange({ environment, at });
+  return drainWaves({ environment });
 }

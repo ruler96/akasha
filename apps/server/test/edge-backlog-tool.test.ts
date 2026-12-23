@@ -1,9 +1,24 @@
-import { AgentRole, defaultBoxSlug, Domain, MediaType, Sensitivity, Tool, type SqlDatabase } from '@akasha/core';
+import {
+  AgentRole,
+  defaultBoxSlug,
+  Domain,
+  EdgeEligibility,
+  MediaType,
+  Sensitivity,
+  Tool,
+  type EdgeIneligibility,
+  type SqlDatabase,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { callProtocol, callTool, obtainToken, toolContent, toolError } from './client';
 import { withBrain } from './brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
+
+const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
+  [EdgeEligibility.EmptyText]: 0,
+  [EdgeEligibility.AboveCeiling]: 0,
+};
 
 const ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';
 const OTHER_ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2025';
@@ -65,12 +80,14 @@ describe('edge extraction backlog tool', () => {
       enqueued: 1,
       alreadyQueued: 0,
       ineligible: 1,
+      ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 1 },
       remaining: 0,
     });
     expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } }))).toEqual({
       enqueued: 0,
       alreadyQueued: 1,
       ineligible: 1,
+      ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 1 },
       remaining: 0,
     });
   });
@@ -86,18 +103,21 @@ describe('edge extraction backlog tool', () => {
       enqueued: 1,
       alreadyQueued: 0,
       ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
       remaining: 1,
     });
     expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } }))).toEqual({
       enqueued: 1,
       alreadyQueued: 1,
       ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
     });
     expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } }))).toEqual({
       enqueued: 0,
       alreadyQueued: 2,
       ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
     });
   });

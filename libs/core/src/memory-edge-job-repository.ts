@@ -1,0 +1,147 @@
+import { EdgeJobState } from './edge-job';
+import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, NewEdgeJob } from './edge-job-repository';
+import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
+
+type StoredEdgeJob = {
+  id: number;
+  sourceId: string;
+  contentSha256: string;
+  promptVersion: string;
+  model: string;
+  state: EdgeJobState;
+  attempts: number;
+  lastError: string | null;
+  costUsd: number;
+  startedAt: string | null;
+  updatedAt: string;
+};
+
+function isSameKey({ job, other }: { job: NewEdgeJob; other: StoredEdgeJob }): boolean {
+  return (
+    other.sourceId === job.sourceId &&
+    other.contentSha256 === job.contentSha256 &&
+    other.promptVersion === job.promptVersion &&
+    other.model === job.model
+  );
+}
+
+export function memoryEdgeJobRepository(): EdgeJobRepository {
+  let jobs: StoredEdgeJob[] = [];
+  let lastId = 0;
+
+  const insertIfAbsent = ({ job }: { job: NewEdgeJob }): StoredEdgeJob | null => {
+    if (jobs.some((other) => isSameKey({ job, other }))) return null;
+    lastId += 1;
+    const stored: StoredEdgeJob = {
+      id: lastId,
+      sourceId: job.sourceId,
+      contentSha256: job.contentSha256,
+      promptVersion: job.promptVersion,
+      model: job.model,
+      state: EdgeJobState.Pending,
+      attempts: 0,
+      lastError: null,
+      costUsd: 0,
+      startedAt: null,
+      updatedAt: job.at,
+    };
+    jobs = [...jobs, stored];
+    return stored;
+  };
+
+  const updateWhere = ({
+    matches,
+    change,
+  }: {
+    matches: (job: StoredEdgeJob) => boolean;
+    change: (job: StoredEdgeJob) => StoredEdgeJob;
+  }) => {
+    jobs = jobs.map((job) => (matches(job) ? change(job) : job));
+  };
+
+  return {
+    enqueueAll: async ({ jobs: newJobs }) => {
+      newJobs.forEach((job) => insertIfAbsent({ job }));
+    },
+    enqueueOperation: (job: NewEdgeJob): WriteOperation => {
+      let inserted: StoredEdgeJob | null = null;
+      return memoryWriteOperationOf({
+        apply: () => {
+          inserted = insertIfAbsent({ job });
+        },
+        revert: () => {
+          const added = inserted;
+          if (added !== null) jobs = jobs.filter((other) => other.id !== added.id);
+        },
+      });
+    },
+    deleteForSourceOperation: ({ sourceId }): WriteOperation => {
+      let removed: StoredEdgeJob[] = [];
+      return memoryWriteOperationOf({
+        apply: () => {
+          removed = jobs.filter((job) => job.sourceId === sourceId);
+          jobs = jobs.filter((job) => job.sourceId !== sourceId);
+        },
+        revert: () => {
+          jobs = [...jobs, ...removed];
+        },
+      });
+    },
+    queuedKeys: async ({ promptVersion, model }): Promise<EdgeJobKey[]> =>
+      jobs
+        .filter((job) => job.promptVersion === promptVersion && job.model === model)
+        .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
+    resetStaleRunning: async ({ staleBefore, at }) => {
+      updateWhere({
+        matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
+      });
+    },
+    requeueJudgedSkipped: async ({ at }) => {
+      updateWhere({
+        matches: (job) => job.state === EdgeJobState.JudgedSkipped,
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, updatedAt: at }),
+      });
+    },
+    dueJobs: async ({ limit }): Promise<DueEdgeJob[]> =>
+      jobs
+        .filter((job) => job.state === EdgeJobState.Pending)
+        .slice(0, limit)
+        .map((job) => ({
+          id: job.id,
+          sourceId: job.sourceId,
+          contentSha256: job.contentSha256,
+          promptVersion: job.promptVersion,
+          model: job.model,
+          attempts: job.attempts,
+        })),
+    claim: async ({ id, at }) => {
+      updateWhere({
+        matches: (job) => job.id === id,
+        change: (job) => ({ ...job, state: EdgeJobState.Running, startedAt: at, updatedAt: at }),
+      });
+    },
+    defer: async ({ id, attempts, lastError, at }) => {
+      updateWhere({
+        matches: (job) => job.id === id,
+        change: (job) => ({ ...job, state: EdgeJobState.Pending, attempts, lastError, updatedAt: at }),
+      });
+    },
+    finish: async ({ id, state, attempts, lastError, costUsd, at }) => {
+      updateWhere({
+        matches: (job) => job.id === id,
+        change: (job) => ({ ...job, state, attempts, lastError, costUsd: job.costUsd + costUsd, updatedAt: at }),
+      });
+    },
+    countByState: async (): Promise<EdgeJobCount[]> =>
+      Object.values(EdgeJobState)
+        .map((state) => ({ state, count: jobs.filter((job) => job.state === state).length }))
+        .filter((row) => row.count > 0),
+    failures: async ({ limit }): Promise<EdgeJobFailure[]> =>
+      jobs
+        .filter((job): job is StoredEdgeJob & { lastError: string } => job.state === EdgeJobState.Failed && job.lastError !== null)
+        .sort((first, second) => Date.parse(second.updatedAt) - Date.parse(first.updatedAt))
+        .slice(0, limit)
+        .map((job) => ({ sourceId: job.sourceId, lastError: job.lastError })),
+  };
+}

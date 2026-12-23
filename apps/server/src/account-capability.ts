@@ -4,6 +4,7 @@ import {
   type Clock,
   type ConnectionBoxSelection,
   type ConnectionBoxState,
+  type ChunkKind,
   type Sensitivity,
 } from '@akasha/core';
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
@@ -110,6 +111,13 @@ export class AccountCapability extends RpcTarget {
 
   async setEdgeExtractionCeiling({ ceiling }: { ceiling: Sensitivity }): Promise<void> {
     await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerEdgeCeiling({ ownerId: this.#context.ownerId, ceiling });
+  }
+
+  async setIgnoredChunkKinds({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): Promise<void> {
+    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerIgnoredChunkKinds({
+      ownerId: this.#context.ownerId,
+      ignoredKinds,
+    });
   }
 
   async listPasskeys(): Promise<PasskeyListing[]> {

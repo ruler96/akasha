@@ -2,6 +2,8 @@ import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
   OwnerEdgeCeiling,
+  OwnerIgnoredChunkKinds,
+  ChunkKind,
   Sensitivity,
   OwnerTimeZone,
   SourceVectorCache,
@@ -13,6 +15,7 @@ import type {
   EdgeSourceCatalog,
   EntityRepository,
   GraphRepository,
+  EdgeOriginRepository,
   RoleReadModel,
   HandoffRepository,
   GraphReadModel,
@@ -74,6 +77,7 @@ export type RoleContext = {
   edgeSources: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   harnessReadModel: HarnessReadModel;
   graphReadModel: GraphReadModel;
   auditLog: AuditLog;
@@ -94,4 +98,6 @@ export type RoleContext = {
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
+  ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
+  storeOwnerIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
 };
