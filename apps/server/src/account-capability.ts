@@ -5,6 +5,7 @@ import {
   type ConnectionBoxSelection,
   type ConnectionBoxState,
   type ChunkKind,
+  type RelationshipReview,
   type Sensitivity,
 } from '@akasha/core';
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
@@ -111,6 +112,10 @@ export class AccountCapability extends RpcTarget {
 
   async setEdgeExtractionCeiling({ ceiling }: { ceiling: Sensitivity }): Promise<void> {
     await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerEdgeCeiling({ ownerId: this.#context.ownerId, ceiling });
+  }
+
+  async setRelationshipReview({ mode }: { mode: RelationshipReview }): Promise<void> {
+    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerRelationshipReview({ ownerId: this.#context.ownerId, mode });
   }
 
   async setIgnoredChunkKinds({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): Promise<void> {

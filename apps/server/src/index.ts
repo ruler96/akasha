@@ -57,6 +57,7 @@ import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './owner-language-adapter';
 import { storedOwnerEdgeCeilingOf, storeOwnerEdgeCeiling } from './owner-edge-ceiling-adapter';
+import { storedOwnerRelationshipReviewOf, storeOwnerRelationshipReview } from './owner-relationship-review-adapter';
 import { storedJudgmentPolicyMemoryOf } from './judgment-policy-memory-adapter';
 import { storedOwnerIgnoredChunkKindsOf, storeOwnerIgnoredChunkKinds } from './owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
@@ -96,6 +97,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   const ledger = sqlSpendLedger({ database });
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
+  const ownerRelationshipReview = storedOwnerRelationshipReviewOf({ storage });
   const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const jevVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
@@ -178,6 +180,8 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     ownerTimeZone,
     ownerEdgeCeiling,
     storeOwnerEdgeCeiling: ({ ceiling }) => storeOwnerEdgeCeiling({ storage, ceiling }),
+    ownerRelationshipReview,
+    storeOwnerRelationshipReview: ({ mode }) => storeOwnerRelationshipReview({ storage, mode }),
     ownerIgnoredChunkKinds,
     storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
   };

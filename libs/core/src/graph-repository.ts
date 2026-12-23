@@ -1,5 +1,5 @@
 import type { Domain, Sensitivity } from './contract';
-import type { CommitmentStatus, FactStatus } from './graph-enums';
+import type { CommitmentStatus, FactStatus, ReviewOrigin } from './graph-enums';
 import type { EntityReference, EntityTarget, ProposedFact, ProposedRelationship } from './graph-writes';
 import type { WriteOperation } from './unit-of-work';
 
@@ -22,6 +22,8 @@ export type ReviewFactRequest = { factId: number; status: FactStatus };
 
 export type ReviewEdgeRequest = { edgeId: number; status: FactStatus };
 
+export type AcceptAutomaticallyRequest = { edgeIds: number[] };
+
 export type LinkIdentityRequest = { entityAId: number; entityBId: number; at: string };
 
 export type ForgetSourceRequest = { sourceId: string };
@@ -36,6 +38,7 @@ export type NewEdgeRequest = {
   sensitivity: Sensitivity;
   boxId: number;
   status?: FactStatus;
+  reviewOrigin?: ReviewOrigin;
 };
 
 export type SubmitClassificationRequest = {
@@ -83,6 +86,7 @@ export type GraphRepository = {
   correctFactOperation(request: CorrectFactRequest): WriteOperation;
   reviewFactOperation(request: ReviewFactRequest): WriteOperation;
   reviewEdgeOperation(request: ReviewEdgeRequest): WriteOperation;
+  acceptAutomaticallyOperation(request: AcceptAutomaticallyRequest): WriteOperation;
   linkIdentityOperation(request: LinkIdentityRequest): WriteOperation;
   forgetSourceOperation(request: ForgetSourceRequest): WriteOperation;
   submitClassificationOperation(request: SubmitClassificationRequest): WriteOperation;

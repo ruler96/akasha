@@ -18,6 +18,7 @@ export enum Tool {
   RevokePasskey = 'revoke_passkey',
   SetUserLocale = 'set_user_locale',
   SetEdgeExtractionCeiling = 'set_edge_extraction_ceiling',
+  SetRelationshipReview = 'set_relationship_review',
   SetIgnoredChunkKinds = 'set_ignored_chunk_kinds',
   ListBoxes = 'list_boxes',
   Neighbors = 'neighbors',

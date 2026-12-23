@@ -95,7 +95,7 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
       }),
     edges: () =>
       database.all({
-        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, source_id AS sourceId FROM edges ORDER BY id',
+        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, review_origin AS reviewOrigin, source_id AS sourceId FROM edges ORDER BY id',
         params: [],
       }),
     evidence: () =>

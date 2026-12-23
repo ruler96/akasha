@@ -2,6 +2,8 @@ import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import {
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
+  DEFAULT_RELATIONSHIP_REVIEW,
+  RelationshipReview,
   LocaleSource,
   type ChunkKind,
   type Sensitivity,
@@ -19,6 +21,7 @@ type OwnerRow = {
   time_zone: string;
   time_zone_source: LocaleSource;
   edge_ceiling: Sensitivity;
+  relationship_review: RelationshipReview;
   ignored_chunk_kinds: string;
 };
 
@@ -36,7 +39,7 @@ type PasskeySummaryRow = { credential_id: string; created_at: string; last_used_
 type InviteRow = { token_hash: string; label: string; owner_id: string | null };
 
 const OWNER_COLUMNS =
-  'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source, edge_ceiling, ignored_chunk_kinds';
+  'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source, edge_ceiling, relationship_review, ignored_chunk_kinds';
 const SINGLE_CHANGE = 1;
 
 async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
@@ -54,6 +57,7 @@ async function findOwner({ directory, ownerId }: { directory: D1Database; ownerI
       timeZoneSource: row.time_zone_source,
     },
     edgeCeiling: row.edge_ceiling,
+    relationshipReview: row.relationship_review,
     ignoredChunkKinds: JSON.parse(row.ignored_chunk_kinds) as ChunkKind[],
   };
 }
@@ -109,6 +113,18 @@ async function setOwnerEdgeCeiling({
   ceiling: Sensitivity;
 }): Promise<void> {
   await directory.prepare('UPDATE owners SET edge_ceiling = ? WHERE id = ?').bind(ceiling, ownerId).run();
+}
+
+async function setOwnerRelationshipReview({
+  directory,
+  ownerId,
+  mode,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  mode: RelationshipReview;
+}): Promise<void> {
+  await directory.prepare('UPDATE owners SET relationship_review = ? WHERE id = ?').bind(mode, ownerId).run();
 }
 
 async function setOwnerIgnoredChunkKinds({
@@ -233,8 +249,8 @@ async function redeemInvite({
   const { tokenHash } = invite;
   const insertOwner = directory
     .prepare(
-      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling, ignored_chunk_kinds)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
+      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling, relationship_review, ignored_chunk_kinds)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
     )
     .bind(
       ownerId,
@@ -242,6 +258,7 @@ async function redeemInvite({
       at,
       ...refreshLocaleBindings({ userLocale }),
       DEFAULT_OWNER_EDGE_CEILING,
+      DEFAULT_RELATIONSHIP_REVIEW,
       JSON.stringify(DEFAULT_IGNORED_CHUNK_KINDS),
       tokenHash,
       at,
@@ -299,6 +316,7 @@ export function d1DirectoryStoreOf({ directory }: { directory: D1Database }): Di
     refreshUserLocale: ({ ownerId, userLocale }) => refreshUserLocale({ directory, ownerId, userLocale }),
     setOwnerLocale: ({ ownerId, locale, timeZone }) => setOwnerLocale({ directory, ownerId, locale, timeZone }),
     setOwnerEdgeCeiling: ({ ownerId, ceiling }) => setOwnerEdgeCeiling({ directory, ownerId, ceiling }),
+    setOwnerRelationshipReview: ({ ownerId, mode }) => setOwnerRelationshipReview({ directory, ownerId, mode }),
     setOwnerIgnoredChunkKinds: ({ ownerId, ignoredKinds }) => setOwnerIgnoredChunkKinds({ directory, ownerId, ignoredKinds }),
     findPasskey: ({ credentialId }) => findPasskey({ directory, credentialId }),
     listPasskeys: ({ ownerId }) => listPasskeys({ directory, ownerId }),

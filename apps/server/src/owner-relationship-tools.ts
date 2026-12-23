@@ -1,4 +1,4 @@
-import { AuditedTable, boxScopeOf, FactStatus, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import { AuditedTable, boxScopeOf, FactStatus, ReviewOrigin, Tool, type Domain, type Sensitivity } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
@@ -11,7 +11,7 @@ const SAME_ENTITY_MESSAGE = 'Choose two different entities';
 const ENTITY_NOT_FOUND_MESSAGE = 'Entity not found';
 const SAME_BOX_MESSAGE = 'Entities in the same box cannot be linked; merge them instead';
 const RELATIONSHIP_NOT_FOUND_MESSAGE = 'Relationship not found in this scope';
-const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
+const ONLY_PROPOSED_MESSAGE = 'Only proposed or automatically accepted relationships can be reviewed';
 
 type OwnerRelationshipToolsContext = Pick<
   RoleContext,
@@ -35,7 +35,9 @@ export function registerOwnerRelationshipTools({ server, context }: { server: To
     async ({ edgeId, verdict }) => {
       const edge = await context.graphReadModel.edgeAccess({ edgeId, boxScope: boxScopeOf({ scope }) });
       if (edge === null) return errorResult({ message: RELATIONSHIP_NOT_FOUND_MESSAGE });
-      if (edge.status !== FactStatus.Proposed) return errorResult({ message: ONLY_PROPOSED_MESSAGE });
+      const isReviewable =
+        edge.status === FactStatus.Proposed || (edge.status === FactStatus.Accepted && edge.reviewOrigin === ReviewOrigin.Automatic);
+      if (!isReviewable) return errorResult({ message: ONLY_PROPOSED_MESSAGE });
       await unitOfWork.commit({
         operations: [
           graphRepository.reviewEdgeOperation({ edgeId, status: verdict }),

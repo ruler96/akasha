@@ -3,6 +3,7 @@ import {
   sqlEdgeOriginRepository,
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
+  sqlGraphReadModel,
   sqlGraphRepository,
   sqlUnitOfWork,
 } from '@akasha/store-sqlite';
@@ -15,6 +16,7 @@ import {
   Domain,
   FactStatus,
   RelationKind,
+  ReviewOrigin,
   Sensitivity,
   defaultBoxSlug,
   type Embedder,
@@ -23,8 +25,17 @@ import {
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { edgeWriterOf } from '../src/edge-entity-writer';
+import { acceptProposedRelationships } from '../src/relationship-review';
+import { relationshipView } from '../src/relationships';
 import type { EdgeWriter } from '../src/chunk-edge-runner';
-import { constantOwnerTimeZoneOf, type UnitOfWork } from '@akasha/core';
+import {
+  AgentRole,
+  boxScopeOf,
+  constantOwnerRelationshipReviewOf,
+  constantOwnerTimeZoneOf,
+  RelationshipReview,
+  type UnitOfWork,
+} from '@akasha/core';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
@@ -114,6 +125,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -145,6 +157,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'America/Sao_Paulo' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -175,6 +188,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -214,6 +228,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -247,6 +262,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -272,6 +288,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -315,6 +332,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -340,6 +358,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -374,6 +393,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -403,6 +423,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -420,6 +441,7 @@ describe('edge entity writer', () => {
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.OwnerReviews }),
             auditLog: sqlAuditLog({ database }),
             graphRepository: sqlGraphRepository(),
             edgeOriginRepository: sqlEdgeOriginRepository(),
@@ -436,6 +458,132 @@ describe('edge entity writer', () => {
             chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos' }] }],
           }),
         ).rejects.toThrow();
+      },
+    });
+  });
+});
+
+const PROPOSED_EDGE_NAMES = ['Brisa Tecnologia', 'Orion Holding', 'Vale Forte', 'Nuvem Azul', 'Pico Verde'];
+const OWNER_SCOPE = { role: AgentRole.Owner, allowedBoxes: null };
+
+function writerWithReviewOf({
+  database,
+  mode,
+}: {
+  database: SqlDatabase;
+  mode: RelationshipReview;
+}): ReturnType<typeof committingWriterOf> {
+  return committingWriterOf({
+    unitOfWork: sqlUnitOfWork({ database }),
+    writer: edgeWriterOf({
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+      relationshipReview: constantOwnerRelationshipReviewOf({ mode }),
+      auditLog: sqlAuditLog({ database }),
+      graphRepository: sqlGraphRepository(),
+      edgeOriginRepository: sqlEdgeOriginRepository(),
+      sources: sqlEdgeSourceCatalog({ database }),
+      entities: sqlEntityRepository({ database }),
+      embedder: fakeEmbedderOf({ vectorsByText: {} }),
+      clock,
+      originModel: MODEL,
+    }),
+  });
+}
+
+async function edgeStatusesOf({ database }: { database: SqlDatabase }): Promise<{ status: string; reviewOrigin: string }[]> {
+  return database.all({ sql: 'SELECT status, review_origin AS reviewOrigin FROM edges ORDER BY id', params: [] });
+}
+
+async function entityIdOf({ database, name }: { database: SqlDatabase; name: string }): Promise<{ entityId: number; boxId: number }> {
+  const row = await database.first<{ entityId: number; boxId: number }>({
+    sql: 'SELECT id AS entityId, box_id AS boxId FROM entities WHERE canonical_name = ?',
+    params: [name],
+  });
+  if (row === null) throw new Error(`entity ${name} not found`);
+  return row;
+}
+
+describe('relationships accepted automatically', () => {
+  it('writes new relationships accepted and automatic when the owner accepts them automatically', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.AcceptAutomatically });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        expect(await edgeStatusesOf({ database })).toEqual([{ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic }]);
+      },
+    });
+  });
+
+  it('shows a relationship to the reader only after it is accepted automatically, and marks it not reviewed by the owner', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        const graphReadModel = sqlGraphReadModel({ database });
+        const helena = await entityIdOf({ database, name: 'Helena' });
+        const readNeighbors = () =>
+          graphReadModel.neighborEdges({
+            entityId: helena.entityId,
+            boxId: helena.boxId,
+            asOf: '2026-12-31',
+            limit: 10,
+            boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+            ignoredChunkKinds: [],
+          });
+        expect(await readNeighbors()).toEqual([]);
+
+        await acceptProposedRelationships({
+          graphReadModel,
+          graphRepository: sqlGraphRepository(),
+          unitOfWork: sqlUnitOfWork({ database }),
+          boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+        });
+
+        const neighbors = await readNeighbors();
+        expect(neighbors.map((edge) => relationshipView({ edge, viewpointEntityId: helena.entityId }))).toMatchObject([
+          { relation: RelationKind.MemberOf, other: 'Brisa Tecnologia', status: FactStatus.Accepted, reviewedByOwner: false },
+        ]);
+      },
+    });
+  });
+
+  it('accepts the proposed relationships once, and a second run changes nothing', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+        const edges = PROPOSED_EDGE_NAMES.map((name) => ({ ...HELENA_EDGE, to: name, evidence: `Helena com ${name}` }));
+        await writer.write({ sourceId: SOURCE_ID, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges }] });
+        const accept = () =>
+          acceptProposedRelationships({
+            graphReadModel: sqlGraphReadModel({ database }),
+            graphRepository: sqlGraphRepository(),
+            unitOfWork: sqlUnitOfWork({ database }),
+            boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+          });
+
+        await accept();
+        const afterFirstRun = await edgeStatusesOf({ database });
+        await accept();
+
+        expect(afterFirstRun).toEqual(
+          PROPOSED_EDGE_NAMES.map(() => ({ status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic })),
+        );
+        expect(await edgeStatusesOf({ database })).toEqual(afterFirstRun);
       },
     });
   });

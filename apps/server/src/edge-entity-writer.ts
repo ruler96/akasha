@@ -13,6 +13,9 @@ import {
   resolveEntityDecisionOf,
   type Clock,
   type OwnerTimeZone,
+  type OwnerRelationshipReview,
+  newEdgeReviewOf,
+  type NewEdgeReview,
   type Embedder,
   type EntityCandidate,
   type EntityRepository,
@@ -185,11 +188,13 @@ async function edgeOperationsOfEdge({
   validFrom,
   windowIndex,
   windowSha256,
+  review,
 }: {
   graphRepository: GraphRepository;
   edgeOriginRepository: EdgeOriginRepository;
   endpointOf: (name: string) => Promise<EndpointResolution>;
   edge: ProposedEdge;
+  review: NewEdgeReview;
   placement: EdgeSourcePlacement;
   sourceId: string;
   originModel: string;
@@ -215,7 +220,8 @@ async function edgeOperationsOfEdge({
       domain: placement.domain,
       sensitivity: placement.sensitivity,
       boxId: placement.boxId,
-      status: FactStatus.Proposed,
+      status: review.status,
+      reviewOrigin: review.reviewOrigin,
     },
   });
   const mergeOperations = from.mergeCandidates.flatMap(({ entityId, similarity }) =>
@@ -240,7 +246,8 @@ async function edgeOperationsOfEdge({
         domain: placement.domain,
         sensitivity: placement.sensitivity,
         boxId: placement.boxId,
-        status: FactStatus.Proposed,
+        status: review.status,
+        reviewOrigin: review.reviewOrigin,
       },
     }),
   );
@@ -257,6 +264,7 @@ export function edgeWriterOf({
   clock,
   ownerTimeZone,
   originModel,
+  relationshipReview,
 }: {
   auditLog: AuditLog;
   graphRepository: GraphRepository;
@@ -267,11 +275,13 @@ export function edgeWriterOf({
   clock: Clock;
   ownerTimeZone: OwnerTimeZone;
   originModel: string;
+  relationshipReview: OwnerRelationshipReview;
 }): EdgeWriter {
   return {
     operationsOf: async ({ sourceId, chunks }) => {
       const placement = await sources.placementOf({ sourceId });
       if (placement === null) throw new Error(SOURCE_PLACEMENT_MISSING_MESSAGE);
+      const review = newEdgeReviewOf({ mode: await relationshipReview.current() });
       const at = new Date(clock.now()).toISOString();
       const validFrom = todayIsoDate({ clock, timeZone: await ownerTimeZone.current() });
       const endpointOf = endpointResolverOf({
@@ -295,6 +305,7 @@ export function edgeWriterOf({
             validFrom,
             windowIndex,
             windowSha256,
+            review,
           })),
         ],
         Promise.resolve([]),

@@ -20,7 +20,7 @@ import { createOwner, primaryOwner, type TestOwner } from './owners';
 type Brief = {
   openCommitments: { description: string }[];
   recentFacts: { predicate: string; object: string }[];
-  pending: { enrichment: number; proposedFacts: number; proposedRelationships: number };
+  pending: { enrichment: number; proposedFacts: number; proposedRelationships: number; automaticRelationships: number };
   truncated: boolean;
 };
 type Status = {
@@ -166,7 +166,7 @@ describe('brief', () => {
     const brief = await content<Brief>({ token: await tokenOf({ role: AgentRole.Content }), name: Tool.Brief });
     expect(brief.openCommitments).toEqual([]);
     expect(brief.recentFacts).toEqual([]);
-    expect(brief.pending).toEqual({ enrichment: 0, proposedFacts: 0, proposedRelationships: 0 });
+    expect(brief.pending).toEqual({ enrichment: 0, proposedFacts: 0, proposedRelationships: 0, automaticRelationships: 0 });
   });
 
   it('respects the connection selection', async () => {

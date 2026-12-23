@@ -44,7 +44,11 @@ describe('sqlHarnessReadModel', () => {
 
     expect(await readModel.recentFacts({ boxScope, limit: 5 })).toEqual([]);
     expect(await readModel.pendingEnrichmentCount({ boxScope })).toBe(0);
-    expect(await readModel.proposedCounts({ boxScope, ignoredChunkKinds: [] })).toEqual({ facts: 0, relationships: 0 });
+    expect(await readModel.proposedCounts({ boxScope, ignoredChunkKinds: [] })).toEqual({
+      facts: 0,
+      relationships: 0,
+      automaticRelationships: 0,
+    });
     const boxes = await readModel.boxCounts({ boxScope });
     expect(boxes.map((box) => box.slug)).toEqual(expect.arrayContaining([OPEN_BOX, VAULT_BOX]));
     expect(boxes.every((box) => box.sources === 0 && box.facts === 0 && box.entities === 0)).toBe(true);

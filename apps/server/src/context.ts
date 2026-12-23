@@ -2,6 +2,8 @@ import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
   OwnerEdgeCeiling,
+  OwnerRelationshipReview,
+  RelationshipReview,
   OwnerIgnoredChunkKinds,
   ChunkJudgmentRepository,
   ChunkKind,
@@ -99,6 +101,8 @@ export type RoleContext = {
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
+  ownerRelationshipReview: OwnerRelationshipReview;
+  storeOwnerRelationshipReview: ({ mode }: { mode: RelationshipReview }) => Promise<void>;
   ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
   chunkJudgments: ChunkJudgmentRepository;
   storeOwnerIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;

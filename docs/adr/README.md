@@ -61,3 +61,4 @@ A `Proposed` ADR moves to `Accepted` by editing its status line and date. Any ot
 | [0038](0038-user-locale-and-timezone.md) | Each user has a language and a timezone captured from the browser; instants stay UTC and day math uses the user's zone | Proposed | 2026-12-22 |
 | [0039](0039-owner-chosen-edge-extraction-ceiling.md) | The owner chooses how sensitive a source may be and still get edges, default personal, sent to OpenRouter with data collection denied | Accepted | 2026-12-23 |
 | [0040](0040-ai-judges-chunk-kinds-owner-ignores-kinds.md) | The model judges the kind of each chunk and the owner chooses which kinds get no edges; the literal code and template rules leave eligibility | Accepted | 2026-12-23 |
+| [0041](0041-relationships-accepted-automatically-per-owner.md) | Relationships can be accepted automatically per owner, marked as not reviewed by the owner, and backfilled; facts keep owner review | Accepted | 2026-12-23 |
