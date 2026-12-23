@@ -17,10 +17,9 @@ import {
   type EdgeExtractor,
   type SqlDatabase,
 } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
+import { enqueueEdgeJobStatement, sqlEdgeJobRepository, sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
-import { enqueueEdgeJobStatement } from '../src/edge-job-statements';
 import { runEdgeSlice, type EdgeSource, type EdgeSourceReader, type EdgeWriter } from '../src/edge-extraction-runner';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
@@ -125,7 +124,7 @@ async function runWith({
   pauses?: ReturnType<typeof recordingPause>;
 }): Promise<string | null> {
   return runEdgeSlice({
-    database,
+    edgeJobs: sqlEdgeJobRepository({ database }),
     spendLedger: sqlSpendLedger({ database }),
     extractor,
     sources: readerOf({ source }),

@@ -1,6 +1,10 @@
 import {
+  divergencesStatement,
   scopeClause,
+  sourceVerificationRequestedStatement,
+  sourceVerifiedStatement,
   Tool,
+  verifiedSourceStatements,
   type GrantScope,
   type RecentVerification,
   type SqlDatabase,
@@ -9,6 +13,7 @@ import {
   type UnverifiedSource,
   type VerificationRepository,
 } from '@akasha/core';
+import { sqlWriteOperation } from './unit-of-work';
 
 export function unverifiedSourcesStatement({
   scope,
@@ -56,5 +61,11 @@ export function sqlVerificationRepository({ database }: { database: SqlDatabase 
   return {
     unverifiedSources: (request) => database.all<UnverifiedSource>(unverifiedSourcesStatement(request)),
     recentVerifications: ({ since, limit }) => database.all<RecentVerification>(recentVerificationsStatement({ since, limit })),
+    requestedOperation: ({ sourceId, at }) => sqlWriteOperation({ statements: [sourceVerificationRequestedStatement({ sourceId, at })] }),
+    verifiedOperation: ({ sourceId, at }) => sqlWriteOperation({ statements: [sourceVerifiedStatement({ sourceId, at })] }),
+    flagOperation: ({ sourceId, divergences, injectionSuspected }) =>
+      sqlWriteOperation({ statements: [divergencesStatement({ sourceId, divergences, injectionSuspected })] }),
+    verifyOperation: ({ sourceId, divergences, injectionSuspected, at }) =>
+      sqlWriteOperation({ statements: verifiedSourceStatements({ sourceId, divergences, injectionSuspected, at }) }),
   };
 }
