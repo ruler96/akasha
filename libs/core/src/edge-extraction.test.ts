@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind, Sensitivity } from './contract';
-import { isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
+import { isEligibleForChunkJudgment, isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
 import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
 
 const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica em Curitiba.';
@@ -101,6 +101,16 @@ describe('edge eligibility', () => {
     expect(
       isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: true }),
     ).toBe(false);
+  });
+});
+
+describe('chunk judgment eligibility', () => {
+  it('refuses empty text and text above the ceiling only, the owner ignores code, templates and specs per chunk', () => {
+    expect(isEligibleForChunkJudgment({ text: ' ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(false);
+    expect(
+      isEligibleForChunkJudgment({ text: 'export const x = 1;', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal }),
+    ).toBe(true);
+    expect(isEligibleForChunkJudgment({ text: NOTE, sensitivity: Sensitivity.Intimate, ceiling: Sensitivity.Personal })).toBe(false);
   });
 });
 

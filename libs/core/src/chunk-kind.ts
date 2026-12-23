@@ -57,3 +57,7 @@ export function isEdgeHidden({
     originsEffectiveKinds.every((kinds) => kinds.some((kind) => isChunkKindIgnored({ kind, ignoredKinds })))
   );
 }
+
+export function judgmentPolicyKeyOf({ ignoredKinds }: { ignoredKinds: ChunkKind[] }): string {
+  return [...ignoredKinds].sort().join(',');
+}

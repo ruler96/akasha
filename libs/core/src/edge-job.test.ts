@@ -30,4 +30,10 @@ describe('the edge job state machine', () => {
   it('refuses a finish on a job that is not running', () => {
     expect(() => nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Succeed })).toThrow('invalid edge job transition');
   });
+
+  it('marks a running job judged-skipped and requeues it only from that state', () => {
+    expect(nextEdgeJobStateOf({ state: EdgeJobState.Running, event: EdgeJobEvent.Skip })).toBe(EdgeJobState.JudgedSkipped);
+    expect(nextEdgeJobStateOf({ state: EdgeJobState.JudgedSkipped, event: EdgeJobEvent.Requeue })).toBe(EdgeJobState.Pending);
+    expect(() => nextEdgeJobStateOf({ state: EdgeJobState.Done, event: EdgeJobEvent.Requeue })).toThrow('invalid edge job transition');
+  });
 });
