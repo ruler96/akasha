@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemClock } from '@akasha/core';
 import { build } from 'esbuild';
-import { pauseFor, postJson } from '../src/node-adapters';
+import { pauseFor, postJson } from '../src/adapters/node-adapters';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
 import { DEFAULT_LOCALE } from '@akasha/core';

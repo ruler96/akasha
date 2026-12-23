@@ -5,6 +5,7 @@ import {
   EdgeExtractionFailureReason,
   isEdgeExtractionFailure,
   type ChunkEdgeExtractor,
+  type ChunkJudgmentIdentity,
   type ChunkKindJudge,
   type EdgeExtractionFailure,
 } from './edge-extractor-port';
@@ -22,8 +23,6 @@ export type ChunkRunOutcome =
   | { status: ChunkRunStatus.Judged; chunks: JudgedChunk[]; newJudgments: ChunkJudgment[]; costUsd: number }
   | { status: ChunkRunStatus.JudgedSkipped; newJudgments: ChunkJudgment[]; costUsd: number }
   | { status: ChunkRunStatus.Failed; reason: EdgeExtractionFailureReason; newJudgments: ChunkJudgment[]; costUsd: number };
-
-export type ChunkJudgmentIdentity = { model: string; promptVersion: string };
 
 type ChunkCandidate = { windowIndex: number; window: string; windowSha256: string };
 

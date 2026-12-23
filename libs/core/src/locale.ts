@@ -2,7 +2,7 @@ import { MILLISECONDS_PER_SECOND, UTC_DAY_STEP, UTC_MIDNIGHT_SUFFIX } from './co
 import { addDays } from './text';
 
 export const DEFAULT_LOCALE = 'en-US';
-export enum JevTextLocale {
+export enum VerificationLocale {
   PortugueseBrazil = 'pt-BR',
   AmericanEnglish = 'en-US',
 }

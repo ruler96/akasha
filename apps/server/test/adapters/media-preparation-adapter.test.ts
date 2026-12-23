@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { containerPreparationPort } from '../src/media-preparation-adapter';
-import { TransientPreparationError } from '../src/media-preparation-port';
+import { containerPreparationPort } from '../../src/adapters/media-preparation-adapter';
+import { TransientPreparationError } from '../../src/media-preparation-port';
 import { MediaKind } from '@akasha/core';
-import { mediaTilerOf } from '../src/media-tiler';
+import { mediaTilerOf } from '../../src/media-tiler';
 
 const INSTANCE = { ownerId: 'owner-one', sha256: 'c'.repeat(64) };
 const RENDITION = { name: 'band-01.png', mime: 'image/png', size: 5 };

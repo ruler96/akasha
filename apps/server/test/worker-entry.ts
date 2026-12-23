@@ -34,8 +34,8 @@ export class BrainStore extends CoreBrainStore {
       get sourceEmbedder() {
         return armedSourceEmbedder;
       },
-      get jevVerifier() {
-        if (armedJevVerifier === null) return production.jevVerifier;
+      get sourceVerifier() {
+        if (armedJevVerifier === null) return production.sourceVerifier;
         return armedJevVerifier;
       },
     });

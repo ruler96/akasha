@@ -327,7 +327,7 @@ async function reapplyHeldJob({
   });
 }
 
-// NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and Jev decision already kept.
+// NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and verifier decision already kept.
 export async function reapplyHeldJobs({
   repositories,
   sourceIds,

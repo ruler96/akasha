@@ -7,6 +7,8 @@ export enum ConfigKey {
   EmbeddingDailySpendCapUsd = 'EMBEDDING_DAILY_SPEND_CAP_USD',
 }
 
+export const MEDIA_TRANSCRIPTION_MODEL = '@cf/openai/whisper-large-v3-turbo';
+
 export class ConfigurationError extends Error {}
 
 export enum ExtensionOrigin {

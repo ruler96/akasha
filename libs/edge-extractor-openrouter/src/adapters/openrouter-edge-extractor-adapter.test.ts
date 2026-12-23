@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EdgeExtractionFailureReason, RelationKind, VerificationLanguage } from '@akasha/core';
-import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from './constants';
+import { OPENROUTER_CHAT_COMPLETIONS_PATH, OPENROUTER_EDGE_MODEL } from '../constants';
 import { openRouterEdgeExtractorOf } from './openrouter-edge-extractor-adapter';
 
 const API_KEY = 'fake-key-for-tests';

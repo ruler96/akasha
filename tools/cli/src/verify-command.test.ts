@@ -1,4 +1,4 @@
-import { nodeRetryAdapters } from './node-adapters';
+import { nodeRetryAdapters } from './adapters/node-adapters';
 import { MILLISECONDS_PER_SECOND, withRateLimitRetry } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
 import { Command, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';

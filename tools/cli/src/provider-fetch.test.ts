@@ -1,4 +1,4 @@
-import { nodeRetryAdapters } from './node-adapters';
+import { nodeRetryAdapters } from './adapters/node-adapters';
 import {
   NOT_JSON_MESSAGE,
   PROVIDER_TIMEOUT_MESSAGE,

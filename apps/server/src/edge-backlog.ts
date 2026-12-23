@@ -3,6 +3,7 @@ import {
   EdgeEligibility,
   edgeEligibilityOf,
   judgedKindCountsOf,
+  type ChunkJudgmentIdentity,
   type ChunkJudgmentRepository,
   type KindVisibilityCounts,
   type EdgeBacklogCursor,
@@ -12,7 +13,6 @@ import {
   type EdgeSourceCatalog,
   type Sensitivity,
 } from '@akasha/core';
-import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
 
 export type EdgeBacklog = {
@@ -108,6 +108,7 @@ async function scanBacklogOf({
 export async function enqueueEdgeBacklogOf({
   edgeSources,
   edgeJobs,
+  edgeJobIdentity,
   at,
   limit,
   ceiling,
@@ -116,6 +117,7 @@ export async function enqueueEdgeBacklogOf({
 }: {
   edgeSources: EdgeSourceCatalog;
   edgeJobs: EdgeJobRepository;
+  edgeJobIdentity: ChunkJudgmentIdentity;
   at: string;
   limit: number;
   ceiling: Sensitivity;
@@ -123,15 +125,15 @@ export async function enqueueEdgeBacklogOf({
   ignoredChunkKinds: ChunkKind[];
 }): Promise<EdgeBacklog> {
   const queuedSourceIds = new Set(
-    await edgeJobs.queuedSourceIds({ promptVersion: EDGE_EXTRACTION_PROMPT_VERSION, model: OPENROUTER_EDGE_MODEL }),
+    await edgeJobs.queuedSourceIds({ promptVersion: edgeJobIdentity.promptVersion, model: edgeJobIdentity.model }),
   );
   const tally = await scanBacklogOf({ edgeSources, queuedSourceIds, limit, ceiling, after: null, tally: EMPTY_TALLY });
   await edgeJobs.enqueueAll({
     jobs: tally.pending.map((source) => ({
       sourceId: source.sourceId,
       contentSha256: source.contentHash,
-      promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
-      model: OPENROUTER_EDGE_MODEL,
+      promptVersion: edgeJobIdentity.promptVersion,
+      model: edgeJobIdentity.model,
       at,
     })),
   });

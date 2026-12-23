@@ -1,4 +1,4 @@
-import { JevTextLocale } from './locale';
+import { VerificationLocale } from './locale';
 
 export enum VerificationLanguage {
   Portuguese = 'pt-BR',
@@ -26,12 +26,12 @@ export type OwnerLanguage = {
   reason: LanguageFallbackReason | null;
 };
 
-const OWNER_LANGUAGE_BY_LOCALE: Record<JevTextLocale, Omit<OwnerLanguage, 'source' | 'reason'>> = {
-  [JevTextLocale.PortugueseBrazil]: {
+const OWNER_LANGUAGE_BY_LOCALE: Record<VerificationLocale, Omit<OwnerLanguage, 'source' | 'reason'>> = {
+  [VerificationLocale.PortugueseBrazil]: {
     verification: VerificationLanguage.Portuguese,
     transcription: TranscriptionLanguage.Portuguese,
   },
-  [JevTextLocale.AmericanEnglish]: {
+  [VerificationLocale.AmericanEnglish]: {
     verification: VerificationLanguage.English,
     transcription: TranscriptionLanguage.English,
   },
@@ -43,7 +43,7 @@ const FALLBACK_OWNER_LANGUAGE = {
 };
 
 export function ownerLanguageOf({ locale }: { locale: string }): OwnerLanguage {
-  const matched = Object.values(JevTextLocale).find((candidate) => candidate === locale);
+  const matched = Object.values(VerificationLocale).find((candidate) => candidate === locale);
   if (matched === undefined) {
     return { ...FALLBACK_OWNER_LANGUAGE, source: LanguageSource.Fallback, reason: LanguageFallbackReason.NoTextForLocale };
   }

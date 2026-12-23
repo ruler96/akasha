@@ -1,4 +1,4 @@
-import { nodeRetryAdapters } from './node-adapters';
+import { nodeRetryAdapters } from './adapters/node-adapters';
 import { HTTP_SERVER_ERROR, HTTP_TOO_MANY_REQUESTS, type Fetcher, type TimedRequestInit, withRateLimitRetry } from '@akasha/client';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';

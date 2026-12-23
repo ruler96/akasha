@@ -1,6 +1,6 @@
 import type { OwnerLanguagePort } from '@akasha/core';
 import { ownerLanguageOf } from '@akasha/core';
-import { OWNER_LOCALE_KEY, OWNER_LOCALE_UNKNOWN_MESSAGE } from './constants';
+import { OWNER_LOCALE_KEY, OWNER_LOCALE_UNKNOWN_MESSAGE } from '../constants';
 
 export function storedOwnerLanguageOf({ storage }: { storage: DurableObjectStorage }): OwnerLanguagePort {
   return {

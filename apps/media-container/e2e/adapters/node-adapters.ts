@@ -1,4 +1,4 @@
-import { RUNS_UNTIL_KILLED_MILLISECONDS } from './tool-limits-constants';
+import { RUNS_UNTIL_KILLED_MILLISECONDS } from '../tool-limits-constants';
 
 export function httpFetchOf(): typeof fetch {
   return (input, init) => fetch(input, init);

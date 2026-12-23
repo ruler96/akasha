@@ -4,7 +4,7 @@ import {
   openRouterChunkEdgeExtractorOf,
   openRouterChunkKindJudgeOf,
   openRouterEdgeExtractorOf,
-} from '../src/openrouter-edge-extractor-adapter';
+} from '../../src/adapters/openrouter-edge-extractor-adapter';
 
 const API_KEY = process.env.OPENROUTER_API_KEY;
 const LIVE_BASE_URL = 'https://openrouter.ai/api/v1';

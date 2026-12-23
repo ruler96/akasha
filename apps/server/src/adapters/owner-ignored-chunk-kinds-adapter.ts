@@ -1,5 +1,5 @@
 import type { ChunkKind, OwnerIgnoredChunkKinds } from '@akasha/core';
-import { OWNER_IGNORED_CHUNK_KINDS_KEY, OWNER_IGNORED_CHUNK_KINDS_UNKNOWN_MESSAGE } from './constants';
+import { OWNER_IGNORED_CHUNK_KINDS_KEY, OWNER_IGNORED_CHUNK_KINDS_UNKNOWN_MESSAGE } from '../constants';
 
 export async function storeOwnerIgnoredChunkKinds({
   storage,

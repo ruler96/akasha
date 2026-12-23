@@ -107,7 +107,7 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | Concern                              | File                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------ |
 | Worker entry, Durable Object subclass | `apps/server/src/index.ts`                                                     |
-| OAuth provider wiring and fetch routing | `apps/server/src/oauth-adapter.ts`
+| OAuth provider wiring and fetch routing | `apps/server/src/adapters/oauth-adapter.ts`
 | Owner to object routing (only place) | `apps/server/src/brain-routing.ts`                                             |
 | The Durable Object and its schema    | `apps/server/src/brain-store.ts`, `brain-schema.ts`, `durable-sql-database.ts` |
 | Sign-in at `/authorize`              | `apps/server/src/authorization.ts`                                             |
@@ -115,8 +115,8 @@ A `BrainStore` applies a versioned list of schema statements when it wakes (`sch
 | WebAuthn and challenges              | `apps/server/src/passkeys.ts`, `challenges.ts`, `passkey-schemas.ts`           |
 | Directory queries                    | `apps/server/src/directory.ts`                                                 |
 | Owner tools and their capability     | `apps/server/src/owner-tools.ts`, `owner-data-tools.ts`, `account-capability.ts` |
-| Media extraction and preparation     | `apps/server/src/workers-ai-extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
-| Source embeddings                    | `apps/server/src/workers-ai-embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
+| Media extraction and preparation     | `apps/server/src/adapters/workers-ai-extractor-adapter.ts`, `media-preparation-container.ts`, `apps/media-container` |
+| Source embeddings                    | `apps/server/src/adapters/workers-ai-embedder-adapter.ts`, `libs/core/src/source-vectors.ts`        |
 | Refresh token reuse guard            | `apps/server/src/refresh-reuse.ts`                                             |
 | Redirect host confirmation           | `apps/server/src/redirect-confirmation.ts`                                     |
 | Body caps                            | `apps/server/src/request-body.ts`                                              |

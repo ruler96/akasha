@@ -1,9 +1,9 @@
 import { systemClock, type Clock, type Random, type TimingSafeComparer } from '@akasha/core';
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
-import { handleAuthorization } from './authorization';
-import { openBrain, type OpenBrain } from './brain-routing';
-import { publicOriginOf } from './config';
-import { handleConnectionApproval } from './connection-approval';
+import { handleAuthorization } from '../authorization';
+import { openBrain, type OpenBrain } from '../brain-routing';
+import { publicOriginOf } from '../config';
+import { handleConnectionApproval } from '../connection-approval';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   APPROVAL_ROUTE_PREFIX,
@@ -18,19 +18,19 @@ import {
   REQUEST_BODY_MAX_BYTES,
   RESOURCE_ROUTE,
   TOKEN_ROUTE,
-} from './constants';
-import { HttpHeader, HttpMethod, HttpStatus } from './enums';
-import { bearerTokenOf } from './issued-token';
-import { handleInvite } from './invites';
-import { handleOwnerDeletionOperator } from './operator-route';
-import { serveMedia } from './media';
-import { kvGrantStore } from './grant-store';
-import { serveWithRefreshGuard } from './refresh-reuse';
-import { admitRegistration, refuseOversizedRegistration } from './registration';
-import { boundedRequestOf } from './request-body';
-import { bindingLimiterOf } from './rate-limiter';
-import { isOwnerRateLimited } from './request-guards';
-import { textResponse } from './responses';
+} from '../constants';
+import { HttpHeader, HttpMethod, HttpStatus } from '../enums';
+import { bearerTokenOf } from '../issued-token';
+import { handleInvite } from '../invites';
+import { handleOwnerDeletionOperator } from '../operator-route';
+import { serveMedia } from '../media';
+import { kvGrantStore } from '../grant-store';
+import { serveWithRefreshGuard } from '../refresh-reuse';
+import { admitRegistration, refuseOversizedRegistration } from '../registration';
+import { boundedRequestOf } from '../request-body';
+import { bindingLimiterOf } from '../rate-limiter';
+import { isOwnerRateLimited } from '../request-guards';
+import { textResponse } from '../responses';
 
 const UNAUTHORIZED_TEXT = 'Unauthorized';
 const BEARER_CHALLENGE = 'Bearer';

@@ -1,5 +1,5 @@
 import type { Random, UserLocale } from '@akasha/core';
-import { nodeFetcher, nodeRetryAdapters } from './node-adapters';
+import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';

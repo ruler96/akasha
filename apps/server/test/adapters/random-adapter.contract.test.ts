@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { systemRandom } from '../src/random-adapter';
+import { systemRandom } from '../../src/adapters/random-adapter';
 
 const BYTE_COUNT = 16;
 

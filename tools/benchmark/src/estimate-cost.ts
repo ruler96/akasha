@@ -2,7 +2,7 @@ import { OPENROUTER_SAFETY_MARGIN_USD } from './constants';
 import { readBenchmarkArguments } from './benchmark-arguments';
 import { fetchOpenRouterModels, estimateAllModels, formatTable, summarizeProjection } from './openrouter-cost';
 import { loadGold } from './input';
-import { nodeFetcher } from './node-adapters';
+import { nodeFetcher } from './adapters/node-adapters';
 
 async function main(): Promise<void> {
   const { runs, capUsd, only } = readBenchmarkArguments();

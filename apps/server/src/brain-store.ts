@@ -13,7 +13,6 @@ import {
   type BackfillOutcome,
   type BoxRecord,
   type Embedder,
-  type ChunkJudgmentIdentity,
   EMBEDDING_SPEND_PROVIDER,
   type Pause,
   type SourceVectorCache,
@@ -24,7 +23,6 @@ import {
   ownerLanguageOf,
   type VerificationLanguage,
 } from '@akasha/core';
-import { CHUNK_EDGE_PROMPT_VERSION, CHUNK_KIND_JUDGE_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
 import type { AccountCapability } from './account-capability';
@@ -50,19 +48,13 @@ import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
 import { r2MediaBlobStoreOf } from './media-blob-store';
-import { mediaVerifierOf } from './media-jev-verifier';
+import { mediaVerifierOf } from './media-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';
 import { cappedResponseOf } from './brain-response';
 import { isExtensionOriginOf } from './configuration';
 import { createToolsServer } from './server';
 import { instantOf } from './time';
-
-const CHUNK_JUDGE_IDENTITY: ChunkJudgmentIdentity = {
-  model: OPENROUTER_EDGE_MODEL,
-  promptVersion: CHUNK_KIND_JUDGE_PROMPT_VERSION,
-};
-const CHUNK_EXTRACTION_IDENTITY: ChunkJudgmentIdentity = { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION };
 
 export type BrainGrant = { role: AgentRole; clientId: string; allowedBoxes: string[] | null; isSetupNeeded: boolean };
 
@@ -192,8 +184,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runChunkEdgeSlice({
       language,
       judge: chunkEdgeModels.judge,
-      judgeIdentity: CHUNK_JUDGE_IDENTITY,
-      extractionIdentity: CHUNK_EXTRACTION_IDENTITY,
+      judgeIdentity: chunkEdgeModels.judge.identity,
+      extractionIdentity: chunkEdgeModels.extractor.identity,
       edgeJobs: this.dependencies.edgeJobRepository,
       ownerTimeZone,
       ownerEdgeCeiling,
@@ -213,7 +205,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         entities: this.dependencies.entityRepository,
         embedder: sourceEmbedder,
         clock,
-        originModel: OPENROUTER_EDGE_MODEL,
+        originModel: chunkEdgeModels.extractor.identity.model,
       }),
       spendLedger,
       clock,
@@ -255,7 +247,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
         ? null
         : await this.runMediaExtractionSlice({
             ...mediaAlarm,
-            verify: mediaVerifierOf({ verifier: this.dependencies.jevVerifier, language: ownerLanguage.verification }),
+            verify: mediaVerifierOf({ verifier: this.dependencies.sourceVerifier, language: ownerLanguage.verification }),
             random: this.dependencies.random,
             clock: this.dependencies.clock,
           });
@@ -315,11 +307,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             boxRepository: this.dependencies.boxRepository,
             intakeRepository: this.dependencies.intakeRepository,
             edgeJobs: this.dependencies.edgeJobRepository,
+            edgeJobIdentity: this.dependencies.edgeJobIdentity,
             edgeSources: this.dependencies.edgeSourceCatalog,
             entityRepository: this.dependencies.entityRepository,
             graphRepository: this.dependencies.graphRepository,
             edgeOriginRepository: this.dependencies.edgeOriginRepository,
-            jevVerifier: this.dependencies.jevVerifier,
+            sourceVerifier: this.dependencies.sourceVerifier,
             ownerLanguage: ownerLanguageOf({ locale: userLocale.locale }),
             connection,
             verificationFlight: this.verificationFlight,

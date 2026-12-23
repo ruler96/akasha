@@ -183,7 +183,7 @@ async function runExtractionSlice(): Promise<number> {
     work: async (database, storage, repositories) => {
       await runChunkEdgeSlice({
         language: VerificationLanguage.Portuguese,
-        judge: { judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
+        judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
         judgeIdentity: JUDGE_IDENTITY,
         extractionIdentity: JUDGE_IDENTITY,
         ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
@@ -196,6 +196,7 @@ async function runExtractionSlice(): Promise<number> {
         edgeJobs: repositories.edgeJobs,
         spendLedger: sqlSpendLedger({ database }),
         extractor: {
+          identity: JUDGE_IDENTITY,
           extract: async ({ text }) => {
             extractions.push(text);
             return { kind: ChunkKind.Code, edges: [], costUsd: 0 };

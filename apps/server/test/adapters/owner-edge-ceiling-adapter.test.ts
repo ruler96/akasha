@@ -14,17 +14,17 @@ import {
 } from '@akasha/core';
 import { sqlChunkJudgmentRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
-import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../src/constants';
-import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
-import { sha256Hex } from '../src/sha256-hex';
-import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
-import { edgeSourceReaderOf } from '../src/edge-source-reader';
-import { storedOwnerEdgeCeilingOf } from '../src/owner-edge-ceiling-adapter';
-import { describeOwnerEdgeCeilingContract } from '../../../libs/core/test/contract/owner-edge-ceiling-contract';
-import { callTool, obtainToken, toolContent } from './client';
-import { withBrain } from './brain';
-import { primaryOwner } from './owners';
-import { testRandom } from './system-random';
+import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../../src/constants';
+import { runChunkEdgeSlice } from '../../src/chunk-edge-runner';
+import { sha256Hex } from '../../src/sha256-hex';
+import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from '../chunk-judgment-fakes';
+import { edgeSourceReaderOf } from '../../src/edge-source-reader';
+import { storedOwnerEdgeCeilingOf } from '../../src/adapters/owner-edge-ceiling-adapter';
+import { describeOwnerEdgeCeilingContract } from '../../../../libs/core/test/contract/owner-edge-ceiling-contract';
+import { callTool, obtainToken, toolContent } from '../client';
+import { withBrain } from '../brain';
+import { primaryOwner } from '../owners';
+import { testRandom } from '../system-random';
 
 function storageOf({ values }: { values: Map<string, unknown> }): DurableObjectStorage {
   return { get: async (key: string) => values.get(key) } as unknown as DurableObjectStorage;
@@ -76,7 +76,7 @@ describe('lowering the edge extraction ceiling', () => {
         const storedCeiling = await storage.get(OWNER_EDGE_CEILING_KEY);
         await runChunkEdgeSlice({
           language: VerificationLanguage.Portuguese,
-          judge: { judge: async () => ({ kind: ChunkKind.Other, costUsd: 1 }) },
+          judge: { identity: JUDGE_IDENTITY, judge: async () => ({ kind: ChunkKind.Other, costUsd: 1 }) },
           judgeIdentity: JUDGE_IDENTITY,
           extractionIdentity: JUDGE_IDENTITY,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
@@ -89,6 +89,7 @@ describe('lowering the edge extraction ceiling', () => {
           edgeJobs: repositories.edgeJobs,
           spendLedger: sqlSpendLedger({ database }),
           extractor: {
+            identity: JUDGE_IDENTITY,
             extract: async ({ text }) => {
               extractions.push(text);
               return { kind: ChunkKind.Other, edges: [], costUsd: 1 };

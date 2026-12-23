@@ -89,6 +89,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits, largestPage }),
       edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
@@ -121,6 +122,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedIds: [sourceIdOf({ index: 0 })], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
@@ -149,6 +151,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Secret,
       limit: LIMIT,
@@ -177,6 +180,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
@@ -208,6 +212,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
@@ -234,6 +239,7 @@ describe('enqueueEdgeBacklogOf', () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued: [] }),
+      edgeJobIdentity: { model: 'fixture-model', promptVersion: 'fixture-v1' },
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,

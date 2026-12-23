@@ -12,6 +12,7 @@ import type {
   ExportRepository,
   GrantScope,
   AuditLog,
+  ChunkJudgmentIdentity,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -54,7 +55,7 @@ export type RoleContext = {
   clientId: string;
   database: SqlDatabase;
   boxRepository: BoxRepository;
-  jevVerifier: Verifier;
+  sourceVerifier: Verifier;
   ownerLanguage: OwnerLanguage;
   connection: ConnectionCapability;
   verificationFlight: VerificationFlight;
@@ -75,6 +76,7 @@ export type RoleContext = {
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
   edgeJobs: EdgeJobRepository;
+  edgeJobIdentity: ChunkJudgmentIdentity;
   edgeSources: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   graphRepository: GraphRepository;
