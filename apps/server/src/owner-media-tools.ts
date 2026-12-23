@@ -26,7 +26,7 @@ import {
   NotImportedReason,
   NOT_IMPORTED_LIST_LIMIT,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import {
@@ -219,7 +219,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   };
 }
 
-export function registerOwnerMediaTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(

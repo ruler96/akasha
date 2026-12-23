@@ -13,7 +13,7 @@ import {
   DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -49,7 +49,7 @@ async function vectorBackfillOf({ context }: { context: RoleContext }) {
   return { pendingSources, spentTodayUsd, capUsd, reason, resetsAt };
 }
 
-export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerHarnessTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(
