@@ -22,7 +22,7 @@ export type ChunkJudgmentKey = Pick<ChunkJudgment, 'sourceId' | 'windowIndex' | 
 
 export type ChunkJudgmentRepository = {
   find: (key: ChunkJudgmentKey) => Promise<ChunkJudgment | null>;
-  saveOperation: (judgment: ChunkJudgment) => WriteOperation;
+  save: (judgment: ChunkJudgment) => Promise<void>;
 };
 
 export type EdgeChunkOrigin = {
