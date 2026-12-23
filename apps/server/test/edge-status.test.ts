@@ -9,8 +9,8 @@ import {
   dayOf,
   type SqlDatabase,
 } from '@akasha/core';
+import { enqueueEdgeJobStatement, sqlEdgeJobRepository } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
-import { enqueueEdgeJobStatement } from '../src/edge-job-statements';
 import { edgeExtractionStatusOf } from '../src/edge-status';
 import { EdgeExtractorState } from '../src/enums';
 import { withBrain } from './brain';
@@ -39,7 +39,7 @@ describe('edge extraction status', () => {
       work: async (database) => {
         await seedPendingJob({ database });
         const status = await edgeExtractionStatusOf({
-          database,
+          edgeJobs: sqlEdgeJobRepository({ database }),
           isConfigured: false,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
@@ -58,7 +58,12 @@ describe('edge extraction status', () => {
     await withBrain({
       owner,
       work: async (database) => {
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger: memorySpendLedger() });
+        const status = await edgeExtractionStatusOf({
+          edgeJobs: sqlEdgeJobRepository({ database }),
+          isConfigured: true,
+          clock: systemClock,
+          spendLedger: memorySpendLedger(),
+        });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
       },
     });
@@ -80,7 +85,12 @@ describe('edge extraction status', () => {
           day: dayOf({ milliseconds: systemClock.now() }),
           costUsd: 0.25,
         });
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger });
+        const status = await edgeExtractionStatusOf({
+          edgeJobs: sqlEdgeJobRepository({ database }),
+          isConfigured: true,
+          clock: systemClock,
+          spendLedger,
+        });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,
           countByState: { [EdgeJobState.Failed]: 1 },

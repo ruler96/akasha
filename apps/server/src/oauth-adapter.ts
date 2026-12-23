@@ -1,4 +1,4 @@
-import { systemClock, systemRandom } from '@akasha/core';
+import { systemClock, systemRandom, type Clock } from '@akasha/core';
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
@@ -43,17 +43,20 @@ async function admittedOwner({
   env,
   executionContext,
   options,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
+  clock: Clock;
 }): Promise<OpenBrain | Response> {
   const opened = await openBrain({
     env,
     props: executionContext.props,
     token: bearerTokenOf({ request }),
     helpers: getOAuthApi(options, env),
+    clock,
   });
   if (opened === null) {
     const refusal = textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
@@ -71,13 +74,15 @@ async function handleResource({
   env,
   executionContext,
   options,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
+  clock: Clock;
 }): Promise<Response> {
-  const opened = await admittedOwner({ request, env, executionContext, options });
+  const opened = await admittedOwner({ request, env, executionContext, options, clock });
   if (opened instanceof Response) return opened;
   const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
@@ -95,13 +100,15 @@ async function handleMedia({
   env,
   executionContext,
   options,
+  clock,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
+  clock: Clock;
 }): Promise<Response> {
-  const opened = await admittedOwner({ request, env, executionContext, options });
+  const opened = await admittedOwner({ request, env, executionContext, options, clock });
   if (opened instanceof Response) return opened;
   return serveMedia({ request, env, opened });
 }
@@ -123,12 +130,12 @@ export function createAuthorizationOptions({
     apiHandlers: {
       [RESOURCE_ROUTE]: {
         fetch(request, env, executionContext) {
-          return handleResource({ request, env, executionContext, options });
+          return handleResource({ request, env, executionContext, options, clock: systemClock });
         },
       },
       [MEDIA_ROUTE]: {
         fetch(request, env, executionContext) {
-          return handleMedia({ request, env, executionContext, options });
+          return handleMedia({ request, env, executionContext, options, clock: systemClock });
         },
       },
     },
@@ -140,7 +147,7 @@ export function createAuthorizationOptions({
             const { pathname } = new URL(servedRequest.url);
             if (pathname.startsWith(INVITE_ROUTE_PREFIX))
               return handleInvite({ request: servedRequest, env, clock: systemClock, random: systemRandom });
-            if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request: servedRequest, env });
+            if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request: servedRequest, env, clock: systemClock });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
               return handleConnectionApproval({ request: servedRequest, env, helpers: getOAuthApi(options, env), clock: systemClock });
             }
