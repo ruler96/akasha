@@ -7,7 +7,6 @@ import {
   MoveOutcome,
   SENSITIVITY_ORDER,
   Tool,
-  visibleBoxesStatement,
   type BoxRecord,
   type ChainSource,
 } from '@akasha/core';
@@ -53,7 +52,7 @@ function isLoweringProtection({ from, to }: { from: BoxRecord; to: BoxRecord }):
 }
 
 export function registerOwnerMoveTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope } = context;
+  const { database, scope, boxRepository } = context;
   const { role } = scope;
 
   async function locate({ requested, isReference }: { requested: string; isReference: boolean }): Promise<Located[]> {
@@ -107,7 +106,7 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ sourceIds, externalReferences, toBox }) => {
-      const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const boxes = await boxRepository.visibleBoxes({ scope });
       const target = boxes.find((box) => box.slug === toBox);
       if (target === undefined) return errorResult({ message: BOX_NOT_FOUND_MESSAGE });
       if (target.archivedAt !== null) return errorResult({ message: ARCHIVED_TARGET_MESSAGE });
