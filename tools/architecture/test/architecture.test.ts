@@ -509,6 +509,48 @@ describe('processor import rule', () => {
     const text = "import { runJev } from '@akasha/jev-client';";
     expect(processorImportViolationsOf({ file: 'apps/server/src/planted-client.ts', text }).length).toBe(1);
   });
+
+  it('lets an adapter be imported by its own unit test of the same basename', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text })).toEqual([]);
+  });
+
+  it('lets an adapter be imported by its own test of another kind, such as a live test', () => {
+    const text = "import { openrouterEdgeExtractor } from '../src/openrouter-edge-extractor-adapter';";
+    expect(
+      processorImportViolationsOf({ file: 'libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts', text }),
+    ).toEqual([]);
+  });
+
+  it('flags an adapter imported by a live test of another adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.live.test.ts', text }).length).toBe(1);
+  });
+
+  it('lets an adapter be imported by any contract test', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.contract.test.ts', text })).toEqual([]);
+  });
+
+  it('flags an adapter imported by a test of another name', () => {
+    const text = "import { pauseOf } from '../src/pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/verifier.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported by its own unit test under a different adapter name', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/pause-adapter.test.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a source file, even one named after it', () => {
+    const text = "import { pauseOf } from './pause-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/src/planted.ts', text }).length).toBe(1);
+  });
+
+  it('flags an adapter imported from a file named like a contract test without the contract suffix', () => {
+    const text = "import { randomOf } from '../src/random-adapter';";
+    expect(processorImportViolationsOf({ file: 'apps/server/test/random.test.ts', text }).length).toBe(1);
+  });
 });
 
 describe('composition root content', () => {

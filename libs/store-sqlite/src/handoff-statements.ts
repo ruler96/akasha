@@ -1,4 +1,5 @@
-import { scopeCondition, type GrantScope, type NewHandoff, type SqlStatement } from '@akasha/core';
+import { type BoxScope, type NewHandoff, type SqlStatement } from '@akasha/core';
+import { rowScopeClauseSql } from './box-scope-sql';
 
 const HANDOFF_COLUMNS = `h.id AS id, h.title AS title, h.goal AS goal, h.current_state AS currentState, h.decisions AS decisions,
   h.next_steps AS nextSteps, h.open_questions AS openQuestions, h.source_ids AS sourceIds, h.model AS model, h.target_hint AS targetHint,
@@ -31,45 +32,45 @@ export function insertHandoffStatement(handoff: NewHandoff): SqlStatement {
 }
 
 export function visibleHandoffsStatement({
-  scope,
+  boxScope,
   beforeId,
   limit,
   since,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   beforeId: number;
   limit: number;
   since: string;
 }): SqlStatement {
-  const visibility = scopeCondition({ scope, prefix: 'h.' });
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'h.' });
   return {
     sql: `SELECT ${HANDOFF_COLUMNS}, (SELECT COUNT(*) FROM handoff_pickups p WHERE p.handoff_id = h.id) AS pickupCount ${HANDOFF_FROM}
-      WHERE h.closed_at IS NULL AND h.created_at > ? AND h.id < ? AND ${visibility.sql}
+      WHERE h.closed_at IS NULL AND h.created_at > ? AND h.id < ?${visibility.sql}
       ORDER BY h.id DESC LIMIT ?`,
     params: [since, beforeId, ...visibility.params, limit],
   };
 }
 
 export function visibleHandoffStatement({
-  scope,
+  boxScope,
   handoffId,
   since,
 }: {
-  scope: GrantScope;
+  boxScope: BoxScope;
   handoffId: number;
   since: string;
 }): SqlStatement {
-  const visibility = scopeCondition({ scope, prefix: 'h.' });
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'h.' });
   return {
-    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM} WHERE h.id = ? AND h.closed_at IS NULL AND h.created_at > ? AND ${visibility.sql}`,
+    sql: `SELECT ${HANDOFF_COLUMNS} ${HANDOFF_FROM} WHERE h.id = ? AND h.closed_at IS NULL AND h.created_at > ?${visibility.sql}`,
     params: [handoffId, since, ...visibility.params],
   };
 }
 
-export function handoffSummaryStatement({ scope, since }: { scope: GrantScope; since: string }): SqlStatement {
-  const visibility = scopeCondition({ scope, prefix: 'h.' });
+export function handoffSummaryStatement({ boxScope, since }: { boxScope: BoxScope; since: string }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'h.' });
   return {
-    sql: `SELECT COUNT(*) AS open FROM handoffs h WHERE h.closed_at IS NULL AND h.created_at > ? AND ${visibility.sql}`,
+    sql: `SELECT COUNT(*) AS open FROM handoffs h WHERE h.closed_at IS NULL AND h.created_at > ?${visibility.sql}`,
     params: [since, ...visibility.params],
   };
 }
@@ -81,10 +82,10 @@ export function supersedeHandoffsStatement({ boxId, title, at }: { boxId: number
   };
 }
 
-export function closeHandoffStatement({ scope, handoffId, at }: { scope: GrantScope; handoffId: number; at: string }): SqlStatement {
-  const visibility = scopeCondition({ scope, prefix: '' });
+export function closeHandoffStatement({ boxScope, handoffId, at }: { boxScope: BoxScope; handoffId: number; at: string }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: '' });
   return {
-    sql: `UPDATE handoffs SET closed_at = ? WHERE id = ? AND closed_at IS NULL AND ${visibility.sql}`,
+    sql: `UPDATE handoffs SET closed_at = ? WHERE id = ? AND closed_at IS NULL${visibility.sql}`,
     params: [at, handoffId, ...visibility.params],
   };
 }

@@ -38,7 +38,7 @@ describe('a failed verification leaves the source unverified on intake', () => {
         const context = intakeRoleContextOf({
           database,
           repositories,
-          random: { uuid: () => SOURCE_ID, fraction: () => 0 },
+          random: { uuid: () => SOURCE_ID, fraction: () => 0, bytes: ({ length }) => new Uint8Array(length) },
           jevVerifier: verifierReturning({ verdict: FAILED_VERDICT }),
         });
         const choice = await chooseBox({ context, slug: WORK_BOX });
