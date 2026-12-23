@@ -398,3 +398,40 @@ describe('unified entities merge ledger per column and copies', () => {
     expect(await countsOf(copy.database)).toEqual(await countsOf(live.database));
   });
 });
+
+describe('unified entities migration atomicity', () => {
+  it('leaves no row in the new tables when it fails halfway, and keeps the legacy rows', async () => {
+    const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+    await seedTwoBoxPeople({ database });
+    const legacyEntitiesBefore = await database.first<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM entities', params: [] });
+    const brokenLegacy: LegacyTableNames = { ...LIVE_LEGACY_TABLE_NAMES, commitments: 'missing_commitments' };
+
+    database.exec('BEGIN');
+    expect(() => database.exec(unifiedEntitiesMigrationSql({ legacy: brokenLegacy }))).toThrow('no such table: missing_commitments');
+    database.exec('ROLLBACK');
+
+    const newTableNames = [
+      'entities_unified',
+      'entity_names',
+      'entity_aliases_unified',
+      'entity_redirects',
+      'entity_merge_moves',
+      'facts_unified',
+      'commitments_unified',
+      'evidence_unified',
+      'edges_unified',
+      'edge_origins_unified',
+    ];
+    const existingTables = await database.all<{ name: string }>({
+      sql: `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${newTableNames.map(() => '?').join(', ')})`,
+      params: newTableNames,
+    });
+    const rowCounts = await Promise.all(
+      existingTables.map(({ name }) => database.first<{ total: number }>({ sql: `SELECT COUNT(*) AS total FROM ${name}`, params: [] })),
+    );
+    const legacyEntitiesAfter = await database.first<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM entities', params: [] });
+
+    expect(rowCounts).toEqual(existingTables.map(() => ({ total: 0 })));
+    expect(legacyEntitiesAfter).toEqual(legacyEntitiesBefore);
+  });
+});
