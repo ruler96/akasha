@@ -37,6 +37,7 @@ import type {
   Stopwatch,
   VectorIndex,
   UnitOfWork,
+  UserLocale,
 } from '@akasha/core';
 
 export type VerificationFlight = { isRunning: boolean };
@@ -86,4 +87,5 @@ export type RoleContext = {
   spendLedger: SpendLedger;
   random: Random;
   clock: Clock;
+  userLocale: UserLocale;
 };

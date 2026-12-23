@@ -1,5 +1,6 @@
 import { systemClock, systemRandom } from '@akasha/core';
 import { estimateVerifyUsd } from './import-cost-adapter';
+import { startCallbackServer } from './callback-server';
 import { loginCommand, logoutCommand, openProcessSession, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { pauseFor, processEnvironment, repeatEvery } from './node-adapters';
@@ -90,7 +91,9 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
       const statePath = statePathOf({ kind, path });
       const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun, maxVerifyUsd });
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
-      return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress, clock, random });
+      return dryRun
+        ? plan.report
+        : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress, clock, random });
     },
   });
   process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
@@ -123,7 +126,8 @@ async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
     clock,
     repeat: repeatEvery,
     label: Command.Verify,
-    run: async (progress) => runVerify({ ...(await openProcessSession({ clock, random })), boxSlug, dryRun, includeUnrecorded, progress, pause: pauseFor }),
+    run: async (progress) =>
+      runVerify({ ...(await openProcessSession({ clock, random })), boxSlug, dryRun, includeUnrecorded, progress, pause: pauseFor }),
   });
   process.stdout.write(`${verifyReportLines({ report, dryRun }).join('\n')}\n`);
 }
@@ -150,10 +154,10 @@ async function main(): Promise<void> {
   if (command === Command.Extraction) return extractionCommand({ argv });
   if (command === Command.Move) return moveCommand({ argv });
   if (command === Command.Watch) return watchCommand({ argv, estimateCostUsd: estimateVerifyUsd, clock, random });
-  if (command === Command.Login) return loginCommand({ argv, clock, random });
+  if (command === Command.Login) return loginCommand({ argv, clock, random, startCallback: startCallbackServer });
   if (command === Command.Logout) return logoutCommand();
   if (command === Command.Whoami) return whoamiCommand({ argv, clock, random });
-  if (command === Command.Setup) return setupCommand({ argv, clock, random });
+  if (command === Command.Setup) return setupCommand({ argv, clock, random, startCallback: startCallbackServer });
   return exportCommand({ argv });
 }
 

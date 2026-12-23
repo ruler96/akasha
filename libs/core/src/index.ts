@@ -4,6 +4,7 @@ export {
   canonicalTimeZoneOf,
   DEFAULT_LOCALE,
   DEFAULT_TIME_ZONE,
+  localDayOf,
   LocaleSource,
   parseBrowserLocale,
   parseBrowserTimeZone,

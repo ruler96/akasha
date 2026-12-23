@@ -4,6 +4,7 @@ import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import { createKeychain } from './keychain';
+import type { startCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { keychainServiceOfEnvironment, openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession } from './session';
@@ -38,9 +39,20 @@ export function openProcessSession({ clock, random }: { clock: () => number; ran
   });
 }
 
-export function loginCommand({ argv, clock, random }: { argv: string[]; clock: () => number; random: Random }): Promise<void> {
+export function loginCommand({
+  argv,
+  clock,
+  random,
+  startCallback,
+}: {
+  argv: string[];
+  clock: () => number;
+  random: Random;
+  startCallback: typeof startCallbackServer;
+}): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   return runLogin({
+    startCallback,
     url,
     lock: createProcessLock({ clock, random }),
     keychain,
@@ -62,7 +74,17 @@ export async function whoamiCommand({ argv, clock, random }: { argv: string[]; c
   (await createProcessSessionLog({ clock }).tail({ lines: SESSION_LOG_TAIL_LINES })).forEach(announce);
 }
 
-export function setupCommand({ argv, clock, random }: { argv: string[]; clock: () => number; random: Random }): Promise<void> {
+export function setupCommand({
+  argv,
+  clock,
+  random,
+  startCallback,
+}: {
+  argv: string[];
+  clock: () => number;
+  random: Random;
+  startCallback: typeof startCallbackServer;
+}): Promise<void> {
   return runSetup({
     arguments: parseSetupCommandLine({ argv }),
     runner: runCommand,
@@ -74,5 +96,6 @@ export function setupCommand({ argv, clock, random }: { argv: string[]; clock: (
     isInteractive: process.stdin.isTTY,
     openBrowser: openProcessBrowser,
     announce,
+    startCallback,
   });
 }
