@@ -26,23 +26,41 @@ function isCodeShaped({ text }: { text: string }): boolean {
   return codeLines.length >= lines.length * EDGE_CODE_LINE_RATIO;
 }
 
-export function isEligibleForEdges({
+export enum EdgeEligibility {
+  Eligible = 'eligible',
+  EmptyText = 'empty_text',
+  AboveCeiling = 'above_ceiling',
+  InjectionSuspected = 'injection_suspected',
+  CodeShaped = 'code_shaped',
+  TemplatePlaceholder = 'template_placeholder',
+  TechnicalSpec = 'technical_spec',
+}
+
+export type EdgeIneligibility = Exclude<EdgeEligibility, EdgeEligibility.Eligible>;
+
+export type EdgeEligibilityInput = { text: string; sensitivity: Sensitivity; ceiling: Sensitivity; injectionSuspected: boolean };
+
+export function edgeEligibilityOf({ text, sensitivity, ceiling, injectionSuspected }: EdgeEligibilityInput): EdgeEligibility {
+  if (text.trim() === '') return EdgeEligibility.EmptyText;
+  if (SENSITIVITY_ORDER.indexOf(sensitivity) > SENSITIVITY_ORDER.indexOf(ceiling)) return EdgeEligibility.AboveCeiling;
+  if (injectionSuspected) return EdgeEligibility.InjectionSuspected;
+  if (isCodeShaped({ text })) return EdgeEligibility.CodeShaped;
+  if (EDGE_TEMPLATE_PLACEHOLDER_PATTERN.test(text)) return EdgeEligibility.TemplatePlaceholder;
+  if (EDGE_TECHNICAL_SPEC_PATTERN.test(text)) return EdgeEligibility.TechnicalSpec;
+  return EdgeEligibility.Eligible;
+}
+
+export function isEligibleForChunkJudgment({
   text,
   sensitivity,
   ceiling,
-  injectionSuspected,
 }: {
   text: string;
   sensitivity: Sensitivity;
   ceiling: Sensitivity;
-  injectionSuspected: boolean;
 }): boolean {
   if (text.trim() === '') return false;
-  if (SENSITIVITY_ORDER.indexOf(sensitivity) > SENSITIVITY_ORDER.indexOf(ceiling)) return false;
-  if (injectionSuspected) return false;
-  if (isCodeShaped({ text })) return false;
-  if (EDGE_TEMPLATE_PLACEHOLDER_PATTERN.test(text)) return false;
-  return !EDGE_TECHNICAL_SPEC_PATTERN.test(text);
+  return SENSITIVITY_ORDER.indexOf(sensitivity) <= SENSITIVITY_ORDER.indexOf(ceiling);
 }
 
 export function redactedTextOf({ text }: { text: string }): string {

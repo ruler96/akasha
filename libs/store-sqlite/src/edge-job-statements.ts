@@ -31,6 +31,13 @@ export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: st
   };
 }
 
+export function requeueJudgedSkippedStatement({ at }: { at: string }): SqlStatement {
+  return {
+    sql: 'UPDATE edge_jobs SET state = ?, updated_at = ? WHERE state = ?',
+    params: [EdgeJobState.Pending, at, EdgeJobState.JudgedSkipped],
+  };
+}
+
 export function dueEdgeJobsStatement({ limit }: { limit: number }): SqlStatement {
   return {
     sql: 'SELECT id, source_id AS sourceId, attempts FROM edge_jobs WHERE state = ? ORDER BY id LIMIT ?',

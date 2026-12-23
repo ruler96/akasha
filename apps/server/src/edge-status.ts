@@ -49,6 +49,7 @@ export async function edgeExtractionStatusOf({
       [EdgeJobState.Pending]: countOf(EdgeJobState.Pending),
       [EdgeJobState.Running]: countOf(EdgeJobState.Running),
       [EdgeJobState.Done]: countOf(EdgeJobState.Done),
+      [EdgeJobState.JudgedSkipped]: countOf(EdgeJobState.JudgedSkipped),
       [EdgeJobState.Failed]: countOf(EdgeJobState.Failed),
     },
     spendTodayUsd,
