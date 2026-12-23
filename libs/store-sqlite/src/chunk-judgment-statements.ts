@@ -3,9 +3,10 @@ import {
   DATABASE_TRUE,
   type ChunkJudgment,
   type ChunkJudgmentKey,
-  type EdgeChunkOrigin,
+  type EdgeOriginRequest,
   type SqlStatement,
 } from '@akasha/core';
+import { edgeEndpointsOperand } from './graph-statements';
 
 export function insertChunkJudgmentStatement(judgment: ChunkJudgment): SqlStatement {
   return {
@@ -34,9 +35,22 @@ export function chunkJudgmentByKeyStatement(key: ChunkJudgmentKey): SqlStatement
   };
 }
 
-export function insertEdgeChunkOriginStatement(origin: EdgeChunkOrigin): SqlStatement {
-  return {
-    sql: 'INSERT OR IGNORE INTO edge_chunk_origins (edge_id, source_id, window_index, kind, injection_signal) VALUES (?, ?, ?, ?, ?)',
-    params: [origin.edgeId, origin.sourceId, origin.windowIndex, origin.kind, origin.injectionSignal ? DATABASE_TRUE : DATABASE_FALSE],
-  };
+export function insertEdgeOriginStatements({ edgeKey, sourceId, windowIndex, windowSha256 }: EdgeOriginRequest): SqlStatement[] {
+  const endpoints = edgeEndpointsOperand({ from: edgeKey.from, to: edgeKey.to, relation: edgeKey.relation });
+  const edgeMatch = `(e.from_entity_id, e.to_entity_id) = (${endpoints.sql}) AND e.relation = ? AND e.valid_from = ?`;
+  const edgeParams = [...endpoints.params, edgeKey.relation, edgeKey.validFrom];
+  return [
+    {
+      sql: `DELETE FROM edge_origins WHERE window_index IS NULL AND ? IS NOT NULL
+        AND edge_id IN (SELECT e.id FROM edges e WHERE ${edgeMatch})`,
+      params: [windowIndex, ...edgeParams],
+    },
+    {
+      sql: `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
+        SELECT e.id, ?, ?, ? FROM edges e
+        WHERE ${edgeMatch}
+          AND NOT EXISTS (SELECT 1 FROM edge_origins o WHERE o.edge_id = e.id AND o.source_id = ? AND o.window_index IS ?)`,
+      params: [sourceId, windowIndex, windowSha256, ...edgeParams, sourceId, windowIndex],
+    },
+  ];
 }

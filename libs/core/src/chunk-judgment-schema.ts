@@ -1,12 +1,13 @@
 import { ChunkKind } from './chunk-kind';
 import { ChunkJudgmentStage } from './chunk-judgment';
 import { sqlList } from './boxes-schema';
+import { DATABASE_FALSE } from './constants';
 
 const CHUNK_KIND_VALUES = sqlList({ values: Object.values(ChunkKind) });
 const CHUNK_JUDGMENT_STAGE_VALUES = sqlList({ values: Object.values(ChunkJudgmentStage) });
 
-export const LEGACY_EDGE_ORIGINS_SQL = `INSERT INTO edge_chunk_origins (edge_id, source_id, window_index, kind, injection_signal)
-  SELECT id, source_id, NULL, '${ChunkKind.Unjudged}', 0 FROM edges;`;
+export const LEGACY_EDGE_ORIGINS_SQL = `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
+  SELECT id, source_id, NULL, NULL FROM edges;`;
 
 export const CHUNK_JUDGMENT_SCHEMA_SQL = `CREATE TABLE edge_chunk_judgments (
   id INTEGER PRIMARY KEY,
@@ -22,16 +23,26 @@ export const CHUNK_JUDGMENT_SCHEMA_SQL = `CREATE TABLE edge_chunk_judgments (
   UNIQUE (source_id, window_index, window_sha256, prompt_version, stage)
 ) STRICT;
 
-CREATE TABLE edge_chunk_origins (
+CREATE TABLE edge_origins (
   id INTEGER PRIMARY KEY,
   edge_id INTEGER NOT NULL REFERENCES edges (id),
   source_id TEXT NOT NULL REFERENCES sources (id),
-  window_index INTEGER,
-  kind TEXT NOT NULL CHECK (kind IN (${CHUNK_KIND_VALUES})),
-  injection_signal INTEGER NOT NULL CHECK (injection_signal IN (0, 1)),
-  UNIQUE (edge_id, source_id, window_index)
+  window_index INTEGER CHECK (window_index >= 0),
+  window_sha256 TEXT
 ) STRICT;
 
-CREATE INDEX edge_chunk_origins_by_edge ON edge_chunk_origins (edge_id);
+CREATE INDEX edge_origins_by_edge ON edge_origins (edge_id);
+
+CREATE VIEW edge_origin_kinds AS
+  SELECT o.id AS origin_id, o.edge_id AS edge_id,
+    COALESCE(j.kind, '${ChunkKind.Unjudged}') AS kind,
+    COALESCE(j.injection_signal, ${DATABASE_FALSE}) AS injection_signal
+  FROM edge_origins o
+  LEFT JOIN edge_chunk_judgments j ON j.id = (
+    SELECT w.id FROM edge_chunk_judgments w
+    WHERE w.source_id = o.source_id AND w.window_index = o.window_index AND w.window_sha256 = o.window_sha256
+    ORDER BY w.stage = '${ChunkJudgmentStage.Full}' DESC
+    LIMIT 1
+  );
 
 ${LEGACY_EDGE_ORIGINS_SQL}`;

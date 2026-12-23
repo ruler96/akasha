@@ -4,6 +4,8 @@ import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus } from '..
 import type { GraphRepository } from '../../src/graph-repository';
 import type { UnitOfWork } from '../../src/unit-of-work';
 
+const CONTRACT_VALID_FROM = '2026-12-20';
+
 export type GraphSeed = {
   source(request: { id: string; boxId: number; domain: Domain; sensitivity: Sensitivity }): Promise<void>;
   entity(request: { name: string; boxId: number; domain: Domain; sensitivity: Sensitivity; originSourceId: string }): Promise<number>;
@@ -23,6 +25,7 @@ export type GraphSeed = {
     fromEntityId: number;
     toEntityId: number;
     relation: RelationKind;
+    validFrom: string;
     status: FactStatus;
     sourceId: string;
     boxId: number;
@@ -168,6 +171,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       fromEntityId,
       toEntityId,
       relation: RelationKind.Friend,
+      validFrom: CONTRACT_VALID_FROM,
       status: FactStatus.Proposed,
       sourceId: 'source-edge',
       boxId,
@@ -325,6 +329,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       fromEntityId: sharedEntityId,
       toEntityId: otherEntityId,
       relation: RelationKind.Friend,
+      validFrom: CONTRACT_VALID_FROM,
       status: FactStatus.Proposed,
       sourceId: 'source-one',
       boxId,

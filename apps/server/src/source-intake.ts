@@ -94,6 +94,7 @@ type IngestSourceContext = Pick<
   | 'edgeJobs'
   | 'entityRepository'
   | 'graphRepository'
+  | 'edgeOriginRepository'
   | 'intakeRepository'
   | 'ownerEdgeCeiling'
   | 'ownerLanguage'
@@ -174,6 +175,7 @@ export async function ingestSource({
           entities: context.entityRepository,
           auditLog,
           graphRepository: context.graphRepository,
+          edgeOriginRepository: context.edgeOriginRepository,
           grant: scope,
           classification,
           model,

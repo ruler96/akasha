@@ -19,6 +19,7 @@ import {
   manifestViolationsOf,
   networkViolationsOf,
   patchViolationsOf,
+  graphEdgeReadViolationsOf,
   packageRoleViolationsOf,
   portNamesOf,
   portShadowViolationsOf,
@@ -880,6 +881,19 @@ describe('cast, fallback and patch rules', () => {
       { file: 'apps/server/src/planted.ts', rule: Rule.Patch, detail: 'registerTool' },
     ]);
     expect(patchViolationsOf({ file: 'apps/server/src/planted.ts', text: 'server.registerTool(name, spec);' })).toEqual([]);
+  });
+
+  it('flags a graph edge read that does not pass the ignored chunk kinds, and allows one that does', () => {
+    const file = 'apps/server/src/planted.ts';
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, boxId });' })).toEqual([
+      { file, rule: Rule.GraphEdgeRead, detail: 'neighborEdges' },
+    ]);
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.edgesBetween({ ignoredChunkKinds: [] });' })).toEqual([
+      { file, rule: Rule.GraphEdgeRead, detail: 'edgesBetween' },
+    ]);
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.reachedPath({ ignoredChunkKinds: kinds });' })).toEqual([]);
+    expect(graphEdgeReadViolationsOf({ file, text: 'await graph.neighborEdges({ entityId, ignoredChunkKinds });' })).toEqual([]);
+    expect(graphEdgeReadViolationsOf({ file: 'apps/server/test/planted.test.ts', text: 'graph.edgesByIds({});' })).toEqual([]);
   });
 });
 

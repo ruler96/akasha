@@ -39,6 +39,7 @@ import type {
   EdgeSourceCatalog,
   EntityRepository,
   GraphRepository,
+  EdgeOriginRepository,
   IntakeRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
@@ -66,6 +67,7 @@ export type BrainDependencies = {
   edgeSourceCatalog: EdgeSourceCatalog;
   entityRepository: EntityRepository;
   graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   sourceEmbedder: Embedder;

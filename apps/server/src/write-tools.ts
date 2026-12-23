@@ -35,6 +35,7 @@ type WriteToolsContext = Pick<
   | 'edgeJobs'
   | 'entityRepository'
   | 'graphRepository'
+  | 'edgeOriginRepository'
   | 'intakeRepository'
   | 'ownerLanguage'
   | 'jevVerifier'

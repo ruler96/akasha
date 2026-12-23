@@ -1,5 +1,4 @@
 import { ChunkKind } from './chunk-kind';
-import type { WriteOperation } from './unit-of-work';
 
 export enum ChunkJudgmentStage {
   Sample = 'sample',
@@ -23,18 +22,6 @@ export type ChunkJudgmentKey = Pick<ChunkJudgment, 'sourceId' | 'windowIndex' | 
 export type ChunkJudgmentRepository = {
   find: (key: ChunkJudgmentKey) => Promise<ChunkJudgment | null>;
   save: (judgment: ChunkJudgment) => Promise<void>;
-};
-
-export type EdgeChunkOrigin = {
-  edgeId: number;
-  sourceId: string;
-  windowIndex: number | null;
-  kind: ChunkKind;
-  injectionSignal: boolean;
-};
-
-export type EdgeChunkOriginRepository = {
-  addOperation: (origin: EdgeChunkOrigin) => WriteOperation;
 };
 
 export function effectiveKindsOf({ judgment }: { judgment: Pick<ChunkJudgment, 'kind' | 'injectionSignal'> }): ChunkKind[] {

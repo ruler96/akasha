@@ -1,0 +1,124 @@
+import { expect, it } from 'vitest';
+import { Domain, RelationKind, Sensitivity } from '../../src/contract';
+import type { EdgeKey, EdgeOriginRepository } from '../../src/edge-origin';
+import { FactStatus } from '../../src/graph-enums';
+import type { GraphRepository, NewEdgeRequest } from '../../src/graph-repository';
+import type { EntityReference } from '../../src/graph-writes';
+import type { UnitOfWork } from '../../src/unit-of-work';
+
+export type EdgeOriginRepositoryFixture = {
+  repository: EdgeOriginRepository;
+  graph: GraphRepository;
+  unitOfWork: UnitOfWork;
+  seedEndpoints: () => Promise<{ boxId: number; from: EntityReference; to: EntityReference }>;
+  originCount: () => Promise<number>;
+};
+
+const CONTRACT_SOURCE_ID = 'source-contract';
+const CONTRACT_MODEL = 'contract-model';
+const VALID_FROM = '2026-12-20T10:00:00.000Z';
+const FIRST_WINDOW = { windowIndex: 0, windowSha256: 'a'.repeat(64) };
+const SECOND_WINDOW = { windowIndex: 1, windowSha256: 'b'.repeat(64) };
+
+function edgeRequestOf({ boxId, from, to }: { boxId: number; from: EntityReference; to: EntityReference }): NewEdgeRequest {
+  return {
+    from,
+    to,
+    relationship: { relation: RelationKind.Friend, label: null, validFrom: VALID_FROM, validTo: null, confidence: 1, evidence: 'contract' },
+    originModel: CONTRACT_MODEL,
+    sourceId: CONTRACT_SOURCE_ID,
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    boxId,
+    status: FactStatus.Proposed,
+  };
+}
+
+function edgeKeyOf({ from, to }: { from: EntityReference; to: EntityReference }): EdgeKey {
+  return { from, to, relation: RelationKind.Friend, validFrom: VALID_FROM };
+}
+
+export function runEdgeOriginRepositoryContract({ createFixture }: { createFixture: () => Promise<EdgeOriginRepositoryFixture> }): void {
+  it('records the origin of an edge written in the same unit of work', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW }),
+      ],
+    });
+    expect(await originCount()).toBe(1);
+  });
+
+  it('adds a second chunk origin to an existing edge', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...SECOND_WINDOW })],
+    });
+    expect(await originCount()).toBe(2);
+  });
+
+  it('ignores a duplicate origin of the same edge, source and window', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW })],
+    });
+    expect(await originCount()).toBe(1);
+  });
+
+  it('records an unjudged origin, with no window, once', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    const unjudged = { windowIndex: null, windowSha256: null };
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...unjudged }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...unjudged })],
+    });
+    expect(await originCount()).toBe(1);
+  });
+
+  it('replaces the unjudged origin of an edge with its first judged origin', async () => {
+    const { repository, graph, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { boxId, from, to } = await seedEndpoints();
+    const unjudged = { windowIndex: null, windowSha256: null };
+    await unitOfWork.commit({
+      operations: [
+        graph.insertEdgeOperation(edgeRequestOf({ boxId, from, to })),
+        repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...unjudged }),
+      ],
+    });
+    await unitOfWork.commit({
+      operations: [repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW })],
+    });
+    expect(await originCount()).toBe(1);
+  });
+
+  it('records no origin when the edge it names does not exist', async () => {
+    const { repository, unitOfWork, seedEndpoints, originCount } = await createFixture();
+    const { from, to } = await seedEndpoints();
+    await unitOfWork.commit({
+      operations: [repository.originOperation({ edgeKey: edgeKeyOf({ from, to }), sourceId: CONTRACT_SOURCE_ID, ...FIRST_WINDOW })],
+    });
+    expect(await originCount()).toBe(0);
+  });
+}

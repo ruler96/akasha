@@ -1,6 +1,6 @@
-import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentRepository, EdgeChunkOriginRepository, SqlDatabase } from '@akasha/core';
+import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentRepository, EdgeOriginRepository, SqlDatabase } from '@akasha/core';
 import { DATABASE_TRUE } from '@akasha/core';
-import { chunkJudgmentByKeyStatement, insertChunkJudgmentStatement, insertEdgeChunkOriginStatement } from './chunk-judgment-statements';
+import { chunkJudgmentByKeyStatement, insertChunkJudgmentStatement, insertEdgeOriginStatements } from './chunk-judgment-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 type ChunkJudgmentRow = Omit<ChunkJudgment, 'injectionSignal'> & { injectionSignal: number };
@@ -16,8 +16,8 @@ export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase
   };
 }
 
-export function sqlEdgeChunkOriginRepository(): EdgeChunkOriginRepository {
+export function sqlEdgeOriginRepository(): EdgeOriginRepository {
   return {
-    addOperation: (origin) => sqlWriteOperation({ statements: [insertEdgeChunkOriginStatement(origin)] }),
+    originOperation: (request) => sqlWriteOperation({ statements: insertEdgeOriginStatements(request) }),
   };
 }
