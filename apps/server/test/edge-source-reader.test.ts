@@ -7,6 +7,7 @@ import { edgeSourceReaderOf } from '../src/edge-source-reader';
 
 const NOW = '2026-12-22T10:00:00.000Z';
 const SOURCE_ID = 'source-reader';
+const CONTENT_HASH = 'c'.repeat(64);
 const TEXT = 'Helena é sócia da Brisa Tecnologia.';
 
 async function seedSource({
@@ -20,7 +21,7 @@ async function seedSource({
   await database.run({
     sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
       VALUES (?, 'note', ?, ?, ?, 'work', 'personal', ?, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [SOURCE_ID, 'c'.repeat(64), `r2-${SOURCE_ID}`, NOW, injectionSuspected, boxSlug],
+    params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, injectionSuspected, boxSlug],
   });
   await database.run({
     sql: `INSERT INTO enrichment_queue (source_id, text, status, queued_at, domain, sensitivity, box_id)
@@ -39,7 +40,7 @@ describe('edge source reader', () => {
         const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
           sourceId: SOURCE_ID,
         });
-        expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal });
+        expect(source).toEqual({ text: TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal });
       },
     });
   });
@@ -53,7 +54,7 @@ describe('edge source reader', () => {
         const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
           sourceId: SOURCE_ID,
         });
-        expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal });
+        expect(source).toEqual({ text: TEXT, contentHash: CONTENT_HASH, sensitivity: Sensitivity.Personal });
       },
     });
   });

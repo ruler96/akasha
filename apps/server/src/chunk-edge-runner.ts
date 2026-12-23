@@ -35,6 +35,8 @@ import {
   type SpendLedger,
 } from '@akasha/core';
 
+import { contentHashOf } from './source-intake';
+
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 
 enum JobStep {
@@ -46,7 +48,7 @@ export type EdgeChunk = { windowIndex: number; windowSha256: string; edges: Prop
 
 export type EdgeWriter = { operationsOf: ({ sourceId, chunks }: { sourceId: string; chunks: EdgeChunk[] }) => Promise<WriteOperation[]> };
 
-export type ChunkEdgeSource = { text: string; sensitivity: Sensitivity };
+export type ChunkEdgeSource = { text: string; contentHash: string; sensitivity: Sensitivity };
 
 export type ChunkEdgeSourceReader = { readSource: ({ sourceId }: { sourceId: string }) => Promise<ChunkEdgeSource | null> };
 
@@ -81,6 +83,19 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
   return new Date(milliseconds).toISOString();
 }
 
+async function isQueuedUnder({
+  edgeJobs,
+  job,
+  contentSha256,
+}: {
+  edgeJobs: EdgeJobRepository;
+  job: DueEdgeJob;
+  contentSha256: string;
+}): Promise<boolean> {
+  const keys = await edgeJobs.queuedKeys({ promptVersion: job.promptVersion, model: job.model });
+  return keys.some((key) => key.sourceId === job.sourceId && key.contentSha256 === contentSha256);
+}
+
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
   const {
     language,
@@ -112,6 +127,24 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
       attempts: job.attempts,
       lastError: EDGE_SOURCE_MISSING_ERROR,
+      costUsd: 0,
+      at,
+    });
+    return JobStep.Continue;
+  }
+  const currentContentSha256 = contentHashOf({ text: source.text });
+  const isCurrentText = job.contentSha256 === currentContentSha256 || job.contentSha256 === source.contentHash;
+  const isSupersededLegacy =
+    isCurrentText &&
+    job.contentSha256 === source.contentHash &&
+    currentContentSha256 !== source.contentHash &&
+    (await isQueuedUnder({ edgeJobs, job, contentSha256: currentContentSha256 }));
+  if (!isCurrentText || isSupersededLegacy) {
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
+      attempts: job.attempts,
+      lastError: null,
       costUsd: 0,
       at,
     });

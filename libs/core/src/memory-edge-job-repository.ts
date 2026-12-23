@@ -1,5 +1,5 @@
 import { EdgeJobState } from './edge-job';
-import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobRepository, NewEdgeJob } from './edge-job-repository';
+import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, NewEdgeJob } from './edge-job-repository';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
 type StoredEdgeJob = {
@@ -87,8 +87,10 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
         },
       });
     },
-    queuedSourceIds: async ({ promptVersion, model }) =>
-      jobs.filter((job) => job.promptVersion === promptVersion && job.model === model).map((job) => job.sourceId),
+    queuedKeys: async ({ promptVersion, model }): Promise<EdgeJobKey[]> =>
+      jobs
+        .filter((job) => job.promptVersion === promptVersion && job.model === model)
+        .map((job) => ({ sourceId: job.sourceId, contentSha256: job.contentSha256 })),
     resetStaleRunning: async ({ staleBefore, at }) => {
       updateWhere({
         matches: (job) => job.state === EdgeJobState.Running && job.updatedAt < staleBefore,
@@ -105,7 +107,14 @@ export function memoryEdgeJobRepository(): EdgeJobRepository {
       jobs
         .filter((job) => job.state === EdgeJobState.Pending)
         .slice(0, limit)
-        .map((job) => ({ id: job.id, sourceId: job.sourceId, attempts: job.attempts })),
+        .map((job) => ({
+          id: job.id,
+          sourceId: job.sourceId,
+          contentSha256: job.contentSha256,
+          promptVersion: job.promptVersion,
+          model: job.model,
+          attempts: job.attempts,
+        })),
     claim: async ({ id, at }) => {
       updateWhere({
         matches: (job) => job.id === id,

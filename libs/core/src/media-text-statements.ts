@@ -11,6 +11,7 @@ import { verifierDivergences } from './verifier';
 
 export type SourceTextRow = {
   sourceId: string;
+  contentHash: string;
   text: string;
   domain: Domain;
   sensitivity: Sensitivity;
