@@ -3,7 +3,7 @@ import { OPERATOR_ROUTE } from '../src/constants';
 import { HttpHeader } from '../src/enums';
 import { operatorBodyOf, OPERATOR_TOKEN_VARIABLE, operatorTokenOf, parseOwnerDeletionArguments } from './delete-owner-command';
 import { publicOriginOf } from './invite-command';
-import { httpFetch, processEnvironment } from './node-adapters';
+import { httpFetch, processEnvironment } from './adapters/node-adapters';
 
 const CONFIGURATION_PATH = 'wrangler.toml';
 

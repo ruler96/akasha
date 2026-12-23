@@ -18,8 +18,14 @@ import {
   OPENROUTER_RATE_LIMITED_STATUS,
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
-} from './constants';
-import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from './edge-extraction.prompt';
+} from '../constants';
+import {
+  CHUNK_EDGE_PROMPT_VERSION,
+  CHUNK_KIND_JUDGE_PROMPT_VERSION,
+  chunkEdgePromptOf,
+  chunkKindPromptOf,
+  edgePromptOf,
+} from '../edge-extraction.prompt';
 import {
   CHUNK_EDGE_RESPONSE_JSON_SCHEMA,
   CHUNK_KIND_RESPONSE_JSON_SCHEMA,
@@ -27,8 +33,8 @@ import {
   chunkEdgeResponseSchema,
   chunkKindResponseSchema,
   edgeResponseSchema,
-} from './edge-response';
-import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from './openrouter-enums';
+} from '../edge-response';
+import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from '../openrouter-enums';
 
 const completionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
@@ -157,6 +163,7 @@ export function openRouterChunkEdgeExtractorOf({
   fetcher?: typeof fetch;
 }): ChunkEdgeExtractor {
   return {
+    identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_EDGE_PROMPT_VERSION },
     extract: async ({ text }): Promise<ChunkEdgeExtraction | EdgeExtractionFailure> => {
       const completion = await openRouterCompletionOf({
         apiKey,
@@ -188,6 +195,7 @@ export function openRouterChunkKindJudgeOf({
   fetcher?: typeof fetch;
 }): ChunkKindJudge {
   return {
+    identity: { model: OPENROUTER_EDGE_MODEL, promptVersion: CHUNK_KIND_JUDGE_PROMPT_VERSION },
     judge: async ({ text }): Promise<ChunkKindJudgment | EdgeExtractionFailure> => {
       const completion = await openRouterCompletionOf({
         apiKey,

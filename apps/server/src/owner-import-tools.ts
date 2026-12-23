@@ -73,13 +73,14 @@ type OwnerImportToolsContext = Pick<
   | 'clock'
   | 'database'
   | 'edgeJobs'
+  | 'edgeJobIdentity'
   | 'entityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
   | 'importRepository'
   | 'intakeRepository'
   | 'ownerLanguage'
-  | 'jevVerifier'
+  | 'sourceVerifier'
   | 'mediaJobRepository'
   | 'ownerEdgeCeiling'
   | 'random'
@@ -159,7 +160,7 @@ export function registerOwnerImportTools({ server, context }: { server: ToolServ
     Tool.ImportSources,
     {
       description:
-        'Imports a batch of notes with their provenance through the same intake as remember. Each item carries an external reference and its original date: the same reference with the same content is skipped, with new content it becomes a new version that supersedes the old one. Jev reads an item, in any box, only when it sets verify. One bad item never stops the batch. Owner only.',
+        'Imports a batch of notes with their provenance through the same intake as remember. Each item carries an external reference and its original date: the same reference with the same content is skipped, with new content it becomes a new version that supersedes the old one. The verifier reads an item, in any box, only when it sets verify. One bad item never stops the batch. Owner only.',
       inputSchema: z.object({
         items: z
           .array(z.unknown())

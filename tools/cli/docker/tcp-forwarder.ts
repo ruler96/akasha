@@ -1,5 +1,5 @@
 import { createServer, connect } from 'node:net';
-import { processEnvironment } from '../src/node-adapters';
+import { processEnvironment } from '../src/adapters/node-adapters';
 
 const READY_LINE = 'forwarder listening\n';
 

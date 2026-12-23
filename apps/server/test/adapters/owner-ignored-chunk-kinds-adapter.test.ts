@@ -1,8 +1,8 @@
 import { ChunkKind } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { OWNER_IGNORED_CHUNK_KINDS_KEY, OWNER_IGNORED_CHUNK_KINDS_UNKNOWN_MESSAGE } from '../src/constants';
-import { storedOwnerIgnoredChunkKindsOf } from '../src/owner-ignored-chunk-kinds-adapter';
-import { describeOwnerIgnoredChunkKindsContract } from '../../../libs/core/test/contract/owner-ignored-chunk-kinds-contract';
+import { OWNER_IGNORED_CHUNK_KINDS_KEY, OWNER_IGNORED_CHUNK_KINDS_UNKNOWN_MESSAGE } from '../../src/constants';
+import { storedOwnerIgnoredChunkKindsOf } from '../../src/adapters/owner-ignored-chunk-kinds-adapter';
+import { describeOwnerIgnoredChunkKindsContract } from '../../../../libs/core/test/contract/owner-ignored-chunk-kinds-contract';
 
 function storageOf({ values }: { values: Map<string, unknown> }): DurableObjectStorage {
   return { get: async (key: string) => values.get(key) } as unknown as DurableObjectStorage;

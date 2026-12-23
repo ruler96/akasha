@@ -70,6 +70,9 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
+const ADAPTER_NAMED_FILE_PATTERN = /-adapters?(\.[\w-]+)?(\.test)?\.ts$|^node-adapters(\.test)?\.ts$/;
+const ADAPTERS_FOLDER_PATTERN = /\/adapters\/[^/]+$/;
+const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/[^/]+$/;
 const COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
   'apps/server/src/config.ts',
@@ -138,6 +141,7 @@ const PROCESSOR_MODULE = '@akasha/jev-client';
 const PACKAGE_MANIFEST_NAME = 'package.json';
 const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
+const ADAPTER_FOLDER_DETAIL = 'named like an adapter outside an adapters folder';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
 const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
 const STORE_PACKAGE = '@akasha/store-sqlite';
@@ -155,7 +159,7 @@ function isInAdapterDirectory({ file, adapterDirectories }: { file: string; adap
 }
 
 function isAdapterFile({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return ADAPTER_FILE_PATTERN.test(file) && isInAdapterDirectory({ file, adapterDirectories });
+  return ADAPTERS_FOLDER_PATTERN.test(file) && !TEST_PATTERN.test(file) && isInAdapterDirectory({ file, adapterDirectories });
 }
 
 function isCompositionOrAdapter({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
@@ -599,6 +603,11 @@ function isExportedValueStatement({ statement }: { statement: ts.Statement }): b
   return isExported && (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement) || ts.isVariableStatement(statement));
 }
 
+export function adapterPlacementViolationsOf({ file }: { file: string }): Violation[] {
+  if (!ADAPTER_NAMED_FILE_PATTERN.test(file) || ADAPTERS_FOLDER_PATTERN.test(file)) return [];
+  return [{ file, rule: Rule.AdapterFile, detail: ADAPTER_FOLDER_DETAIL }];
+}
+
 export function adapterFileViolationsOf({
   file,
   text,
@@ -790,17 +799,30 @@ const VENDOR_TOKENS: string[] = [
   'openrouter',
 ];
 
-const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_TOKENS].map((name) => normalizedNameOf({ text: name }));
+const PROVIDER_TOKENS: string[] = ['jev', 'typesafe', 'openrouter', 'qwen', 'whisper', 'workers ai', 'cloudflare ai'];
+
+const VENDOR_NAMES: string[] = [...Object.values(ExternalProcessor), ...VENDOR_TOKENS, ...PROVIDER_TOKENS].map((name) =>
+  normalizedNameOf({ text: name }),
+);
+
+const PROVIDER_NAMES: string[] = PROVIDER_TOKENS.map((name) => normalizedNameOf({ text: name }));
 
 const VENDOR_IDENTIFIER = 'container';
+const SERVER_DIRECTORY_PREFIX = 'apps/server/';
+const VENDOR_EXEMPT_FILE_NAMES = ['configuration.ts', 'env.d.ts', 'vitest.config.ts'];
 
 const VENDOR_HOSTS: string[] = REGISTERED_PROCESSOR_HOSTS.map((host) => host.toLowerCase());
 
 const VENDOR_BINDINGS: string[] = REGISTERED_PROCESSOR_BINDINGS.map((binding) => binding.toLowerCase());
 
-function namesVendorOf({ text }: { text: string }): boolean {
+function isCoreFile({ file }: { file: string }): boolean {
+  return file.startsWith(`${CORE_DIRECTORY}/`);
+}
+
+function namesVendorOf({ file, text }: { file: string; text: string }): boolean {
   const normalized = normalizedNameOf({ text });
-  return VENDOR_NAMES.some((name) => normalized.includes(name));
+  const names = isCoreFile({ file }) ? VENDOR_NAMES : PROVIDER_NAMES;
+  return names.some((name) => normalized.includes(name));
 }
 
 function hostsVendorOf({ text }: { text: string }): boolean {
@@ -812,17 +834,28 @@ function bindsVendorOf({ text }: { text: string }): boolean {
   return VENDOR_BINDINGS.includes(text.toLowerCase());
 }
 
-function vendorTokenOf({ node }: { node: ts.Node }): string | null {
-  if (ts.isIdentifier(node)) return namesVendorOf({ text: node.text }) || node.text === VENDOR_IDENTIFIER ? node.text : null;
+function vendorTokenOf({ file, node }: { file: string; node: ts.Node }): string | null {
+  if (ts.isIdentifier(node))
+    return namesVendorOf({ file, text: node.text }) || (isCoreFile({ file }) && node.text === VENDOR_IDENTIFIER) ? node.text : null;
   if (!ts.isStringLiteral(node) && !ts.isNoSubstitutionTemplateLiteral(node)) return null;
-  return namesVendorOf({ text: node.text }) || hostsVendorOf({ text: node.text }) || bindsVendorOf({ text: node.text }) ? node.text : null;
+  return namesVendorOf({ file, text: node.text }) || hostsVendorOf({ text: node.text }) || bindsVendorOf({ text: node.text })
+    ? node.text
+    : null;
+}
+
+function isVendorExemptFile({ file }: { file: string }): boolean {
+  return SRC_ADAPTERS_FOLDER_PATTERN.test(file) || COMPOSITION_ROOTS.includes(file) || VENDOR_EXEMPT_FILE_NAMES.includes(basename(file));
+}
+
+function isBusinessFile({ file }: { file: string }): boolean {
+  return file.startsWith(`${CORE_DIRECTORY}/src/`) || (file.startsWith(SERVER_DIRECTORY_PREFIX) && !TEST_PATTERN.test(file));
 }
 
 export function vendorNameViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!file.startsWith(`${CORE_DIRECTORY}/src/`)) return [];
+  if (!isBusinessFile({ file }) || isVendorExemptFile({ file })) return [];
   return descendantsOf({ node: sourceOf({ file, text }) })
     .flatMap((node) => {
-      const token = vendorTokenOf({ node });
+      const token = vendorTokenOf({ file, node });
       return token === null ? [] : [token];
     })
     .map((detail) => ({ file, rule: Rule.VendorName, detail }));
@@ -1362,6 +1395,7 @@ function typeScriptViolationsOf({
     ...networkViolationsOf({ file, text }),
     ...processorImportViolationsOf({ file, text, adapterDirectories }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories }),
+    ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text }),
     ...runtimeDependencyViolationsOf({ file, text, allowed: runtimeAllowed }),
     ...castViolationsOf({ file, text }),

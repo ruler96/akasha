@@ -6,7 +6,7 @@ import { type Budget, loadBudget, recordSpend, requireBalance } from './budget';
 import { type ChunkKindCorpusRow, type ChunkPrediction, chunkKindSummaryOf, judgeAgreementOf } from './chunk-kind-summary';
 import { JSON_INDENT, OPENROUTER_BASE_URL, OPENROUTER_SAFETY_MARGIN_USD, OPENROUTER_SPEND_CAP_USD } from './constants';
 import { durationRecordingFetcherOf, loadOpenRouterKey } from './openrouter';
-import { nodeFetcher } from './node-adapters';
+import { nodeFetcher } from './adapters/node-adapters';
 import {
   CHUNK_KIND_ANSWER_KEY_PATH,
   CHUNK_KIND_CORPUS_PATH,

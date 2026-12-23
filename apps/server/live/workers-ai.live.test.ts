@@ -17,7 +17,8 @@ import {
   LIVE_WAV_SAMPLE_RATE,
 } from './constants';
 import { PDF_MIME, PPTX_MIME } from '@akasha/core';
-import { MEDIA_TRANSCRIPTION_MODEL, MEDIA_VISION_MODEL, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../src/constants';
+import { MEDIA_TRANSCRIPTION_MODEL } from '../src/configuration';
+import { MEDIA_VISION_MODEL, SOURCE_EMBEDDING_DIMENSION, SOURCE_EMBEDDING_MODEL } from '../src/constants';
 
 const ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
 const API_TOKEN = process.env.CLOUDFLARE_API_TOKEN;

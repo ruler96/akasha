@@ -5,7 +5,7 @@ import { REPOSITORY_ROOT } from './constants';
 import { portRowsOf, portsOf, type Port, type PortSource } from './ports';
 
 const CORE_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'libs/core/src');
-const SERVER_SOURCE_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src');
+const SERVER_ADAPTER_DIRECTORY = join(REPOSITORY_ROOT, 'apps/server/src/adapters');
 const DECISION_RECORD_PATH = join(REPOSITORY_ROOT, 'docs/adr/0030-dependency-rule-and-composition-root.md');
 
 function sourcesIn({
@@ -25,7 +25,11 @@ function sourcesIn({
 function portSourcesOf(): PortSource[] {
   return [
     ...sourcesIn({ directory: CORE_SOURCE_DIRECTORY, relative: 'libs/core/src', matches: () => true }),
-    ...sourcesIn({ directory: SERVER_SOURCE_DIRECTORY, relative: 'apps/server/src', matches: (name) => name.endsWith('-adapter.ts') }),
+    ...sourcesIn({
+      directory: SERVER_ADAPTER_DIRECTORY,
+      relative: 'apps/server/src/adapters',
+      matches: (name) => name.endsWith('-adapter.ts'),
+    }),
   ];
 }
 
@@ -40,7 +44,7 @@ describe('ports', () => {
         file: 'libs/core/src/pause.ts',
         text: 'export type Pause = { wait: () => Promise<void> };\nexport type Shape = { width: number };',
       },
-      { file: 'apps/server/src/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => Promise.resolve() };' },
+      { file: 'apps/server/src/adapters/pause-adapter.ts', text: 'export const systemPause: Pause = { wait: () => Promise.resolve() };' },
     ];
     expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/pause.ts' }]);
   });
@@ -58,7 +62,10 @@ describe('ports', () => {
   it('counts a libs/core type whose system implementation is an exported function in an adapter', () => {
     const sources = [
       { file: 'libs/core/src/pause.ts', text: 'export type Pause = { wait: () => Promise<void> };' },
-      { file: 'apps/server/src/pause-adapter.ts', text: 'export function systemPause({ wait }: { wait: number }): Promise<void> {}' },
+      {
+        file: 'apps/server/src/adapters/pause-adapter.ts',
+        text: 'export function systemPause({ wait }: { wait: number }): Promise<void> {}',
+      },
     ];
     expect(portsOf({ sources })).toEqual([{ name: 'Pause', systemName: 'systemPause', file: 'libs/core/src/pause.ts' }]);
   });

@@ -18,7 +18,7 @@ import {
   type SqlStatement,
 } from '@akasha/core';
 import { sqlEmbeddingBackfill, sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
-import { systemPause } from '../src/pause-adapter';
+import { systemPause } from '../src/adapters/pause-adapter';
 import { todayIsoDate } from '../src/time';
 import { defaultBoxIdOf } from './default-boxes';
 import { HASHING_EMBEDDER } from './hashing-embedder';

@@ -80,7 +80,7 @@ import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from '
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { instantOf } from '../src/time';
-import { systemPause } from '../src/pause-adapter';
+import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -1697,7 +1697,7 @@ describe('media bytes are read by what they are, not by the declared mime', () =
 });
 
 const TEN_MEGABYTES = 10 * 1024 * 1024;
-const MEDIA_VERIFIER_NOT_CONFIGURED_REASON = 'Jev verification is not configured: TYPESAFE_API_KEY is missing';
+const MEDIA_VERIFIER_NOT_CONFIGURED_REASON = 'the source verifier is not configured';
 const JEV_TRANSIENT_REASON = 'TypeSafe answered Jev with status 429';
 
 function isWellFormedOf(text: string): boolean {

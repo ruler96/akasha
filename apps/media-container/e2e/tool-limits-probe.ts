@@ -2,7 +2,7 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES, systemClock } from '@akasha/core';
 import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ignoresTerminationScriptOf } from './node-adapters';
+import { ignoresTerminationScriptOf } from './adapters/node-adapters';
 import {
   commandRunnerOf,
   createMediaPreparer,

@@ -10,7 +10,7 @@ import { createFakeServer, FAKE_RECORDS } from '../src/fake-server';
 import { createFakeVerifyServer } from '../src/fake-verify-server';
 import type { ExportedRecord, Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
-import { processEnvironment } from '../src/node-adapters';
+import { processEnvironment } from '../src/adapters/node-adapters';
 
 const MEDIA_PATH_SEGMENT = '/media/';
 const MCP_PATH = '/mcp';

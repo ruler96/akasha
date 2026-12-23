@@ -42,7 +42,7 @@ const verifyInputSchema = z.object({
 type VerifyInput = z.infer<typeof verifyInputSchema>;
 type SourceVerdict = { isVerified: boolean; isInjection: boolean };
 
-const SOURCE_VERIFIED_DETAIL = 'verified by Jev after storage';
+const SOURCE_VERIFIED_DETAIL = 'verified after storage';
 
 export async function verificationRetryAfterSeconds({
   clock,
@@ -65,7 +65,7 @@ export async function verificationRetryAfterSeconds({
 
 type OwnerVerificationToolsContext = Pick<
   RoleContext,
-  'boxRepository' | 'clock' | 'database' | 'ownerLanguage' | 'jevVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
+  'boxRepository' | 'clock' | 'database' | 'ownerLanguage' | 'sourceVerifier' | 'scope' | 'verificationFlight' | 'verificationRepository'
 >;
 
 export function registerOwnerVerificationTools({ server, context }: { server: ToolServer; context: OwnerVerificationToolsContext }): void {
@@ -73,7 +73,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
 
   async function verifyStored({ source }: { source: UnverifiedSource }): Promise<SourceVerdict> {
     const decision = decisionOf({
-      verdict: await context.jevVerifier.verify({ text: source.text, language: context.ownerLanguage.verification }),
+      verdict: await context.sourceVerifier.verify({ text: source.text, language: context.ownerLanguage.verification }),
     });
     if (decision === null) return { isVerified: false, isInjection: false };
     const stored = (JSON.parse(source.divergences) as string[]).filter((flag) => flag !== Divergence.VerifierUnavailable);
@@ -127,7 +127,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
     });
     const last = sources.at(-1);
     const nextCursor = sources.length === maxSources && last !== undefined ? last.sourceId : null;
-    const estimatedUsd = context.jevVerifier.estimateCostUsd({
+    const estimatedUsd = context.sourceVerifier.estimateCostUsd({
       texts: sources.map((source) => source.text),
       language: context.ownerLanguage.verification,
     });
@@ -157,7 +157,7 @@ export function registerOwnerVerificationTools({ server, context }: { server: To
     Tool.VerifySources,
     {
       description:
-        'Sends the stored text of sources whose verification was requested at intake and is not done yet to TypeSafe, in every box, restricted included, and records its divergences. Sources stored before requests were recorded have no record and are touched only with includeUnrecorded. At most maxSources per call, in id order; call again with the returned nextCursor until it is null. With dryRun it only counts and estimates the cost. Owner only.',
+        'Sends the stored text of sources whose verification was requested at intake and is not done yet to the verifier, in every box, restricted included, and records its divergences. Sources stored before requests were recorded have no record and are touched only with includeUnrecorded. At most maxSources per call, in id order; call again with the returned nextCursor until it is null. With dryRun it only counts and estimates the cost. Owner only.',
       inputSchema: verifyInputSchema,
       annotations: WRITE_ANNOTATIONS,
     },

@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { systemClock, VerificationLanguage } from '@akasha/core';
 import { TYPESAFE_SYSTEM_ONE_URL } from '@akasha/processors';
 import { buildJevBody, decideByJev, runJev, typeSafeTransportOf, verificationRequestCostUsd } from '@akasha/jev-client';
-import { loadBudget } from './budget';
+import { loadBudget } from '../budget';
 import {
   COST_DECIMALS,
   EnvVariable,
@@ -10,13 +10,13 @@ import {
   RULES_REFERENCE_NAME,
   TYPESAFE_SAFETY_MARGIN_USD,
   TYPESAFE_SPEND_CAP_USD,
-} from './constants';
-import { loadKeyFromEnv } from './env';
-import { loadGold } from './input';
-import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevPort, type JevRun } from './jev-benchmark';
-import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from './openrouter-benchmark';
-import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from './paths';
-import { jevSpendRecorderOf } from './jev-spend-recorder';
+} from '../constants';
+import { loadKeyFromEnv } from '../env';
+import { loadGold } from '../input';
+import { formatJevComparison, loadOpenRouterRows, runJevBenchmark, type JevPort, type JevRun } from '../jev-benchmark';
+import { formatRanking, loadReference, QUALITY_NOTE, roundRow, type BenchmarkRow } from '../openrouter-benchmark';
+import { JEV_BENCHMARK_PATH, OPENROUTER_BENCHMARK_PATH, RULES_REFERENCE_PATH, TYPESAFE_SPEND_PATH } from '../paths';
+import { jevSpendRecorderOf } from '../jev-spend-recorder';
 
 async function main(): Promise<void> {
   const golds = loadGold();

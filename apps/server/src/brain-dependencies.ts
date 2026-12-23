@@ -37,6 +37,7 @@ import type {
   MediaJobRepository,
   MediaPreparationRepository,
   SplitRepository,
+  ChunkJudgmentIdentity,
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
@@ -56,7 +57,7 @@ export type BrainDependencies = {
   clock: Clock;
   random: Random;
   pause: Pause;
-  jevVerifier: Verifier;
+  sourceVerifier: Verifier;
   boxRepository: BoxRepository;
   brainInventory: BrainInventory;
   notImportedRepository: NotImportedRepository;
@@ -91,6 +92,7 @@ export type BrainDependencies = {
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
   chunkEdgeModels: ChunkEdgeModels | null;
+  edgeJobIdentity: ChunkJudgmentIdentity;
   chunkJudgmentRepository: ChunkJudgmentRepository;
   judgmentPolicyMemory: JudgmentPolicyMemory;
   spendLedger: SpendLedger;

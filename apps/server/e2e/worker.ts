@@ -45,7 +45,7 @@ export class BrainStore extends CoreBrainStore {
       ...brainDependenciesOf({ storage: state.storage, env }),
       mediaAlarm: { extractor: markerExtractor, port: preparationPortOf({ env }) },
       sourceEmbedder: HASHING_EMBEDDER,
-      jevVerifier: cleanVerifier,
+      sourceVerifier: cleanVerifier,
     });
   }
 

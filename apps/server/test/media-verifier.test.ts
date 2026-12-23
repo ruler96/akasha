@@ -10,7 +10,7 @@ import {
   type Verifier,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { mediaVerifierOf } from '../src/media-jev-verifier';
+import { mediaVerifierOf } from '../src/media-verifier';
 import { VERIFIER_CONFIRMED_DOMAIN, VERIFIER_SENSITIVITY } from './typesafe-fake';
 
 const TEXT = 'Pedir o orcamento da pintura.';

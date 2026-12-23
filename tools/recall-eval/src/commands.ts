@@ -1,4 +1,4 @@
-import { nodeFetcher, nodeRetryAdapters } from './node-adapters';
+import { nodeFetcher, nodeRetryAdapters } from './adapters/node-adapters';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { withRateLimitRetry } from '@akasha/client';

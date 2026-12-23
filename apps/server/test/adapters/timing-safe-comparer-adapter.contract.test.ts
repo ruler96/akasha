@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { systemTimingSafeComparer } from '../src/timing-safe-comparer-adapter';
+import { systemTimingSafeComparer } from '../../src/adapters/timing-safe-comparer-adapter';
 
 const SAME_TEXT = 'a'.repeat(64);
 const OTHER_TEXT = `${'a'.repeat(63)}b`;
