@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE } from '@akasha/core';
 import { FUSION_CONSTANT, RECALL_CUTOFFS } from './constants';
 
 type CutoffRecall = { cutoff: number; recall: number };
@@ -13,7 +14,9 @@ export function fuseRankings({ rankings }: { rankings: string[][] }): string[] {
     });
     return accumulated;
   }, new Map<string, number>());
-  return [...scores.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0])).map(([sourceId]) => sourceId);
+  return [...scores.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], DEFAULT_LOCALE))
+    .map(([sourceId]) => sourceId);
 }
 
 export function goldRankOf({ ranking, gold }: { ranking: string[]; gold: string[] }): number | null {
