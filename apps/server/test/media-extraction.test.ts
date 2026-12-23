@@ -26,7 +26,6 @@ import {
   ImportOutcome,
   restoreBatchesOf,
   restoreRecordSchema,
-  intakeStatements,
   linkMediaStatements,
   MEDIA_JOB_MAX_ATTEMPTS,
   MEDIA_LABEL_HASH_LENGTH,
@@ -57,6 +56,7 @@ import {
   type VerificationDecision,
   systemClock,
 } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';

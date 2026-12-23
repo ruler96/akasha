@@ -1,4 +1,5 @@
-import { Domain, intakeStatements, MediaType, segmentsOf, Sensitivity, type SqlDatabase, type SqlStatement } from '@akasha/core';
+import { Domain, MediaType, segmentsOf, Sensitivity, type SqlDatabase, type SqlStatement } from '@akasha/core';
+import { intakeStatements } from '../src/graph-statements';
 
 import { createBoxStatement } from '../src/boxes';
 

@@ -1,12 +1,5 @@
-import {
-  boxScopeOf,
-  createEntityStatements,
-  type EntityCandidate,
-  type EntityRepository,
-  type EntityScopeRecord,
-  type SqlDatabase,
-} from '@akasha/core';
-import { mergeEntitiesStatements } from './graph-statements';
+import { boxScopeOf, type EntityCandidate, type EntityRepository, type EntityScopeRecord, type SqlDatabase } from '@akasha/core';
+import { createEntityStatements, mergeEntitiesStatements } from './graph-statements';
 import { entitiesInScopeStatement, entityByAliasStatement } from './role-statements';
 import { sqlWriteOperation } from './unit-of-work';
 

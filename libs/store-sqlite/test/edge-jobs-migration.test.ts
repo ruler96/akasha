@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { EDGE_JOBS_SCHEMA_SQL, EdgeJobState, SCHEMA_MIGRATIONS } from '@akasha/core';
-import { NOW, sourceStatements, WORK_SOURCE } from '../../core/test/graph-fixture';
+import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 
 const CONTENT_HASH = 'c'.repeat(64);
 const PROMPT_VERSION = 'v1';

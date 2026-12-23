@@ -7,16 +7,14 @@ import {
   DATABASE_TRUE,
   RelationKind,
   FactStatus,
-  informedDateStatement,
-  insertEdgeStatement,
-  intakeStatements,
   MediaType,
   SCHEMA_MIGRATIONS,
   segmentsOf,
   type SqlDatabase,
 } from '@akasha/core';
-import { boxIdBySlug, CAREER_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
-import { NOW } from '../../core/test/graph-fixture';
+import { informedDateStatement, insertEdgeStatement, intakeStatements } from '../src/graph-statements';
+import { boxIdBySlug, CAREER_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
+import { NOW } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const IMPORTED_ID = 'source-imported';

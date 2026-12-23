@@ -1,4 +1,5 @@
-import { AgentRole, Domain, intakeStatements, MediaType, NotImportedReason, Sensitivity, type GrantScope } from '@akasha/core';
+import { AgentRole, Domain, MediaType, NotImportedReason, Sensitivity, type GrantScope } from '@akasha/core';
+import { intakeStatements } from '../src/graph-statements';
 import { describe, expect, it } from 'vitest';
 import { sqlIntakeDuplicates } from '../src';
 import { createBoxStatement } from '../src/boxes';

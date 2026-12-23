@@ -9,7 +9,7 @@ import {
   sqlUnitOfWork,
   sqlVerificationRepository,
 } from '../src';
-import { NOW } from '../../core/test/graph-fixture';
+import { NOW } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const RESTRICTED_SLUG = 'restricted-work';

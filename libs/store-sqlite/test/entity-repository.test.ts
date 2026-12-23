@@ -1,7 +1,7 @@
 import { AgentRole, normalizeText } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlEntityRepository, sqlUnitOfWork } from '../src';
-import { WORK_SOURCE, boxIdOf, seedEntity, seedSources } from '../../core/test/graph-fixture';
+import { WORK_SOURCE, boxIdOf, seedEntity, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER_GRANT = { role: AgentRole.Owner, allowedBoxes: null };
