@@ -19,7 +19,7 @@ The owner asked for the model to judge the kind of each piece of text, keep that
 4. The literal injection rule stays, per chunk, as a second signal (`injectionSignal`). The model's judgment can be manipulated, so the effective kinds of a flagged chunk include `manipulation-attempt`, whatever kind the model gave it. The chunk is still read, and its proposals still wait for the owner.
 5. The owner has a policy, `ignoredChunkKinds`, read through the `OwnerIgnoredChunkKinds` port like the edge ceiling. The default is written explicitly on every owner row and set by migration on existing rows: `code`, `template`, `technical-spec`, which is today's behaviour. Ignoring a kind hides its edges from the graph reads and from the proposals. Un-ignoring brings them back with no new reading and no new cost. Nothing is deleted.
 6. Two stages, both through the same spend ledger, recorded by stage:
-   - a. A source with at least four chunks is sampled: a cheaper model judges its first, middle and last chunks. If every sample is an ignored kind, the source is `judged-skipped`, and no full extraction runs. A source with fewer chunks skips this stage, so no chunk is read twice.
+   - a. A source with at least four chunks is sampled: the judge (the same model as the extraction) reads its first, middle and last chunks. If every sample is an ignored kind, the source is `judged-skipped`, and no full extraction runs. A source with fewer chunks skips this stage, so no chunk is read twice.
    - b. Otherwise the full extraction runs on every chunk, and returns the kind and the edges.
    When the owner changes the policy, the backlog re-queues the `judged-skipped` sources that are no longer all ignored.
 7. Eligibility keeps two rules only: text that is empty, and the owner's edge ceiling (ADR 0039). The code, template, technical-spec and injection regexes leave eligibility; they become the model's judgment and the literal alarm of decision 4.
@@ -36,7 +36,7 @@ The owner asked for the model to judge the kind of each piece of text, keep that
 ## Consequences
 
 - The model sees the text of every chunk it judges, through the same provider settings as ADR 0039 (`provider.data_collection: deny`). No new recipient of data.
-- The cheaper judge is a second model call per source. It costs less than the full extraction, and it is the price of skipping the full extraction for ignored sources.
+- The judge is a second model call per source. It costs less than the full extraction because it reads three chunks and produces no edges, not because of the model; the judge uses the extraction model. Prices on 2026-12-23 (OpenRouter, US$ per million tokens in/out): `qwen/qwen4-35b-a3b` 0.02 / 0.15, `qwen/qwen3.8-flash` 0.15 / 0.47, so the cheaper alternative was 7 times more expensive. It is the price of skipping the full extraction for ignored sources.
 - A source judged skipped keeps its judgment. When the owner un-ignores a kind, the source is re-queued and its judgment is reused; no new reading is paid for a chunk already judged under the same prompt version.
 - A prompt version change re-judges every chunk once under the new version. The unique key makes this explicit rather than silent.
 

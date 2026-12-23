@@ -84,7 +84,7 @@ An edge is hidden only when every origin is ignored. An origin counts as ignored
 
 ### Two stages
 
-- **Stage a, sample.** When the source has at least `SAMPLE_STAGE_MIN_WINDOW_COUNT` chunks (4), the cheaper judge model reads the chunks at `judgmentSampleIndexesOf` (the first, the middle and the last). If `allSampleKindsIgnored` holds, the source is `judged-skipped`. No full extraction runs. A source with fewer chunks skips stage a: its sample would be the whole text, so it goes straight to stage b and no chunk is read twice.
+- **Stage a, sample.** When the source has at least `SAMPLE_STAGE_MIN_WINDOW_COUNT` chunks (4), the judge reads the chunks (the same model as the extraction, `OPENROUTER_EDGE_MODEL`) at `judgmentSampleIndexesOf` (the first, the middle and the last). If `allSampleKindsIgnored` holds, the source is `judged-skipped`. No full extraction runs. A source with fewer chunks skips stage a: its sample would be the whole text, so it goes straight to stage b and no chunk is read twice.
 - **Stage b, full.** Otherwise each chunk is extracted with `ChunkEdgeExtractor`, and the judgments and the edges are written.
 
 When the owner changes the policy, the backlog re-queues the `judged-skipped` sources that are no longer all ignored. Their stored judgments are reused, so only the chunks without a judgment under the current prompt version are read again.
