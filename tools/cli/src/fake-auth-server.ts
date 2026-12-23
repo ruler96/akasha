@@ -1,6 +1,6 @@
 import { type Fetcher } from '@akasha/client';
 import { createHash } from 'node:crypto';
-import { Tool } from '@akasha/core';
+import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, Tool } from '@akasha/core';
 
 export const ORIGIN = 'https://akasha.example';
 export const CLIENT_IDENTIFIER = 'client-1';
@@ -31,6 +31,12 @@ const STATUS_CONTENT = {
   connection: { state: 'all', selection: null },
   boxes: [{ slug: 'work-personal' }],
   pendingEnrichment: 2,
+  userLocale: {
+    locale: DEFAULT_LOCALE,
+    timeZone: DEFAULT_TIME_ZONE,
+    localeSource: LocaleSource.Fallback,
+    timeZoneSource: LocaleSource.Fallback,
+  },
 };
 
 function requiredParameter({ parameters, name }: { parameters: URLSearchParams; name: string }): string {
