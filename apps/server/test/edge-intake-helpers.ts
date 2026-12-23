@@ -16,7 +16,6 @@ import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
-  sqlAuditLog,
   sqlExportRepository,
   sqlImportRepository,
   sqlIntakeDuplicates,
@@ -32,14 +31,15 @@ import {
   sqlGraphRepository,
   sqlSourceMoveRepository,
   sqlVerificationRepository,
+  sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
+  sqlGraphReadModel,
   sqlHandoffRepository,
   sqlHarnessReadModel,
-  sqlUnitOfWork,
-  sqlGraphReadModel,
   sqlLexicalIndex,
   sqlRoleReadModel,
+  sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';

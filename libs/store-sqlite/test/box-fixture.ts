@@ -1,17 +1,6 @@
 import { createHash } from 'node:crypto';
-import {
-  createEntityStatements,
-  DATABASE_FALSE,
-  DATABASE_TRUE,
-  Domain,
-  FactStatus,
-  insertFactStatements,
-  intakeStatements,
-  MediaType,
-  segmentsOf,
-  Sensitivity,
-  type SqlDatabase,
-} from '../src';
+import { DATABASE_FALSE, DATABASE_TRUE, Domain, FactStatus, MediaType, segmentsOf, Sensitivity, type SqlDatabase } from '@akasha/core';
+import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { NOW } from './graph-fixture';
 
 export type BoxSeed = { slug: string; domain: Domain; sensitivity: Sensitivity; restricted: boolean; archived: boolean };

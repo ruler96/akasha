@@ -1,15 +1,6 @@
 import { createHash } from 'node:crypto';
-import {
-  AgentRole,
-  DATABASE_FALSE,
-  Domain,
-  intakeStatements,
-  MediaType,
-  segmentsOf,
-  Sensitivity,
-  Tool,
-  type SqlStatement,
-} from '@akasha/core';
+import { AgentRole, DATABASE_FALSE, Domain, MediaType, segmentsOf, Sensitivity, Tool, type SqlStatement } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { BRIEF_MAX_CHARACTERS, BRIEF_RECENT_SOURCES_LIMIT } from '../src/harness-constants';
 import { withBrain } from './brain';
