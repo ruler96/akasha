@@ -1,15 +1,13 @@
 import {
   heldFloorOf,
   MediaJobStatus,
-  sourceTextStatement,
   type AttentionMediaJob,
   type BoxRecord,
   type BoxRepository,
   type GrantScope,
+  type IntakeRepository,
   type MediaJobRepository,
   type Sensitivity,
-  type SourceTextRow,
-  type SqlDatabase,
 } from '@akasha/core';
 import { MEDIA_HOLD_MISSING_MESSAGE } from './constants';
 import { fittingBoxOf } from './source-intake';
@@ -17,13 +15,13 @@ import { fittingBoxOf } from './source-intake';
 export type MediaHold = { currentBox: string; floor: Sensitivity; suggestedBox: string | null };
 
 export async function mediaHoldOf({
-  database,
+  intakeRepository,
   mediaJobRepository,
   scope,
   item,
   boxRepository,
 }: {
-  database: SqlDatabase;
+  intakeRepository: IntakeRepository;
   mediaJobRepository: MediaJobRepository;
   scope: GrantScope;
   boxRepository: BoxRepository;
@@ -31,7 +29,7 @@ export async function mediaHoldOf({
 }): Promise<MediaHold | null> {
   if (item.status !== MediaJobStatus.Held) return null;
   const held = (await mediaJobRepository.heldMediaJobs({ sourceIds: [item.sourceId] })).find((row) => row.sha256 === item.sha256);
-  const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: item.sourceId }));
+  const current = await intakeRepository.sourceTextOf({ sourceId: item.sourceId });
   if (held === undefined || current === null) throw new Error(MEDIA_HOLD_MISSING_MESSAGE);
   if (held.heldText === null) return null;
   const floor = heldFloorOf({ current, extracted: held.heldText });

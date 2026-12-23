@@ -147,7 +147,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, limit }) => {
-      const found = await resolveEntity({ database, grant: scope, name: entity, scope: null });
+      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
       const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
       await recordRead({ context, tool: Tool.Timeline, count: records.length });
       return resultWithSource({ tool: Tool.Timeline, content: { entity: found, facts: records } });
@@ -165,7 +165,7 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ name, limit }) => {
-      const found = await resolveEntity({ database, grant: scope, name, scope: null });
+      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: null });
       if (found === null) {
         await recordRead({ context, tool: Tool.Person, count: 0 });
         return resultWithSource({ tool: Tool.Person, content: { entity: null, currentFacts: [], openCommitments: [], relationships: [] } });
@@ -203,7 +203,10 @@ export function registerReadTools({ server, context }: { server: McpServer; cont
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, until, limit }) => {
-      const found = entity === undefined ? undefined : await resolveEntity({ database, grant: scope, name: entity, scope: null });
+      const found =
+        entity === undefined
+          ? undefined
+          : await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
       const isEntityOutOfScope = entity !== undefined && found === null;
       const records = isEntityOutOfScope
         ? []

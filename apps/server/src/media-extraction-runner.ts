@@ -5,11 +5,10 @@ import {
   isGenericMimeOf,
   MEDIA_SNIFF_HEAD_BYTES,
   parseEmailOf,
-  holdMediaJobStatement,
+  indexExtractedTextPlan,
   holdReasonOf,
-  indexExtractedTextStatements,
+  type ExtractedTextPlan,
   ExtractionOutcome,
-  finishMediaJobStatement,
   MEDIA_EXTRACTION_SLICE_MILLISECONDS,
   DATABASE_TRUE,
   MEDIA_JOB_MAX_ATTEMPTS,
@@ -21,7 +20,6 @@ import {
   ProviderFailureKind,
   QuotaExhaustedError,
   dispositionOf,
-  rescheduleMediaJobStatement,
   isPreparationNeeded,
   mediaPreparationStatement,
   MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS,
@@ -36,9 +34,6 @@ import {
   unrecognizedMediaReasonOf,
   mediaKindOf,
   MediaJobStatus,
-  requeueMediaJobStatement,
-  retryMediaJobStatement,
-  sourceTextStatement,
   isSplitJobOf,
   TransientExtractionError,
   TransientVerificationError,
@@ -56,8 +51,10 @@ import {
   type Clock,
   type Random,
   type VerificationDecision,
+  type WriteOperation,
 } from '@akasha/core';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
+import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
 import { reasonOf } from './media-error-reason';
 import { TransientPreparationError } from './media-preparation-port';
@@ -83,8 +80,41 @@ export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
   };
 }
 
+type MediaRunnerRepositories = Pick<
+  RoleContext,
+  'auditLog' | 'intakeRepository' | 'mediaJobRepository' | 'unitOfWork' | 'verificationRepository'
+>;
+
+function extractedTextOperationsOf({
+  repositories,
+  current,
+  plan,
+  at,
+}: {
+  repositories: MediaRunnerRepositories;
+  current: SourceTextRow;
+  plan: ExtractedTextPlan;
+  at: string;
+}): WriteOperation[] {
+  const { auditLog, intakeRepository, verificationRepository } = repositories;
+  return [
+    intakeRepository.appendTextOperation({ sourceId: current.sourceId, text: plan.text.appended }),
+    intakeRepository.clearChunksOperation({ sourceId: current.sourceId }),
+    intakeRepository.indexExcerptsOperation({
+      sourceId: current.sourceId,
+      excerpts: plan.text.excerpts,
+      domain: current.domain,
+      sensitivity: current.sensitivity,
+      boxId: current.boxId,
+    }),
+    ...(plan.verification === null ? [] : [verificationRepository.verifyOperation({ ...plan.verification, at })]),
+    ...(plan.flag === null ? [] : [verificationRepository.flagOperation(plan.flag)]),
+    ...(plan.audit === null ? [] : [auditLog.auditOperation({ entry: plan.audit })]),
+  ];
+}
+
 async function finishJob({
-  database,
+  repositories,
   job,
   status,
   attempts,
@@ -92,7 +122,7 @@ async function finishJob({
   extractedCharacters,
   clock,
 }: {
-  database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   status: MediaJobStatus;
   attempts: number;
@@ -100,17 +130,19 @@ async function finishJob({
   extractedCharacters: number | null;
   clock: Clock;
 }): Promise<void> {
-  await database.run(
-    finishMediaJobStatement({
-      sourceId: job.sourceId,
-      sha256: job.sha256,
-      status,
-      attempts,
-      reason,
-      extractedCharacters,
-      at: instantOf({ clock }),
-    }),
-  );
+  await repositories.unitOfWork.commit({
+    operations: [
+      repositories.mediaJobRepository.finishOperation({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        status,
+        attempts,
+        reason,
+        extractedCharacters,
+        at: instantOf({ clock }),
+      }),
+    ],
+  });
 }
 
 function noTextReasonOf({ kind }: { kind: MediaKind }): string {
@@ -132,6 +164,7 @@ async function decisionOrUnavailable({ verify, text }: { verify: MediaVerifier; 
 
 async function completeJob({
   database,
+  repositories,
   job,
   kind,
   extracted,
@@ -140,6 +173,7 @@ async function completeJob({
   clock,
 }: {
   database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   kind: MediaKind;
   extracted: ExtractedText;
@@ -157,7 +191,7 @@ async function completeJob({
   if (extracted.outcome === ExtractionOutcome.NoText || isBlankText) {
     await finishJob({
       clock,
-      database,
+      repositories,
       job,
       status: MediaJobStatus.Failed,
       attempts,
@@ -166,11 +200,11 @@ async function completeJob({
     });
     return;
   }
-  const requested = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  const requested = await repositories.intakeRepository.sourceTextOf({ sourceId: job.sourceId });
   if (requested === null) {
     await finishJob({
       clock,
-      database,
+      repositories,
       job,
       status: MediaJobStatus.Failed,
       attempts,
@@ -181,12 +215,12 @@ async function completeJob({
   }
   const isVerificationAsked = requested.isVerificationRequested === DATABASE_TRUE;
   const decision = isVerificationAsked ? await decisionOrUnavailable({ verify, text: extracted.text }) : null;
-  const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  const current = await repositories.intakeRepository.sourceTextOf({ sourceId: job.sourceId });
   const at = instantOf({ clock });
   if (current === null) {
     await finishJob({
       clock,
-      database,
+      repositories,
       job,
       status: MediaJobStatus.Failed,
       attempts,
@@ -197,95 +231,113 @@ async function completeJob({
   }
   const holdReason = holdReasonOf({ current, extracted: extracted.text });
   if (holdReason !== null) {
-    await database.run(
-      holdMediaJobStatement({
+    await repositories.unitOfWork.commit({
+      operations: [
+        repositories.mediaJobRepository.holdOperation({
+          sourceId: job.sourceId,
+          sha256: job.sha256,
+          attempts,
+          reason: holdReason,
+          heldText: extracted.text,
+          heldDecision: decision === null ? null : JSON.stringify(decision),
+          at,
+        }),
+      ],
+    });
+    return;
+  }
+  const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
+  await repositories.unitOfWork.commit({
+    operations: [
+      ...extractedTextOperationsOf({ repositories, current, plan, at }),
+      repositories.mediaJobRepository.finishOperation({
         sourceId: job.sourceId,
         sha256: job.sha256,
+        status: MediaJobStatus.Done,
         attempts,
-        reason: holdReason,
-        heldText: extracted.text,
-        heldDecision: decision === null ? null : JSON.stringify(decision),
+        reason: null,
+        extractedCharacters: extracted.outcome === ExtractionOutcome.Text ? extracted.text.length : null,
         at,
       }),
-    );
-    return;
-  }
-  const indexStatements = indexExtractedTextStatements({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
-  await database.transaction([
-    ...indexStatements,
-    finishMediaJobStatement({
-      sourceId: job.sourceId,
-      sha256: job.sha256,
-      status: MediaJobStatus.Done,
-      attempts,
-      reason: null,
-      extractedCharacters: extracted.outcome === ExtractionOutcome.Text ? extracted.text.length : null,
-      at,
-    }),
-  ]);
+    ],
+  });
 }
 
-async function reapplyHeldJob({ database, job, clock }: { database: SqlDatabase; job: HeldMediaJob; clock: Clock }): Promise<void> {
+async function reapplyHeldJob({
+  repositories,
+  job,
+  clock,
+}: {
+  repositories: MediaRunnerRepositories;
+  job: HeldMediaJob;
+  clock: Clock;
+}): Promise<void> {
+  const { unitOfWork, mediaJobRepository, intakeRepository } = repositories;
   if (job.heldText === null) {
-    await database.run(
-      requeueMediaJobStatement({
-        sourceId: job.sourceId,
-        sha256: job.sha256,
-        nextAttemptAt: instantOf({ clock }),
-        at: instantOf({ clock }),
-      }),
-    );
+    await unitOfWork.commit({
+      operations: [
+        mediaJobRepository.requeueOperation({
+          sourceId: job.sourceId,
+          sha256: job.sha256,
+          nextAttemptAt: instantOf({ clock }),
+          at: instantOf({ clock }),
+        }),
+      ],
+    });
     return;
   }
-  const current = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  const current = await intakeRepository.sourceTextOf({ sourceId: job.sourceId });
   if (current === null) throw new Error('Held media job has no source');
   const at = instantOf({ clock });
   const holdReason = holdReasonOf({ current, extracted: job.heldText });
   if (holdReason !== null) {
-    await database.run(
-      holdMediaJobStatement({
-        sourceId: job.sourceId,
-        sha256: job.sha256,
-        attempts: job.attempts,
-        reason: holdReason,
-        heldText: job.heldText,
-        heldDecision: job.heldDecision,
-        at,
-      }),
-    );
+    await unitOfWork.commit({
+      operations: [
+        mediaJobRepository.holdOperation({
+          sourceId: job.sourceId,
+          sha256: job.sha256,
+          attempts: job.attempts,
+          reason: holdReason,
+          heldText: job.heldText,
+          heldDecision: job.heldDecision,
+          at,
+        }),
+      ],
+    });
     return;
   }
   const decision = job.heldDecision === null ? null : (JSON.parse(job.heldDecision) as VerificationDecision);
-  await database.transaction([
-    ...indexExtractedTextStatements({ current, sha256: job.sha256, extracted: job.heldText, decision, at }),
-    finishMediaJobStatement({
-      sourceId: job.sourceId,
-      sha256: job.sha256,
-      status: MediaJobStatus.Done,
-      attempts: job.attempts,
-      reason: null,
-      extractedCharacters: job.heldText.length,
-      at,
-    }),
-  ]);
+  const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: job.heldText, decision, at });
+  await unitOfWork.commit({
+    operations: [
+      ...extractedTextOperationsOf({ repositories, current, plan, at }),
+      mediaJobRepository.finishOperation({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        status: MediaJobStatus.Done,
+        attempts: job.attempts,
+        reason: null,
+        extractedCharacters: job.heldText.length,
+        at,
+      }),
+    ],
+  });
 }
 
 // NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and Jev decision already kept.
 export async function reapplyHeldJobs({
-  database,
-  mediaJobRepository,
+  repositories,
   sourceIds,
   clock,
 }: {
-  database: SqlDatabase;
-  mediaJobRepository: MediaJobRepository;
+  repositories: MediaRunnerRepositories;
   sourceIds: string[];
   clock: Clock;
 }): Promise<void> {
-  const held = await mediaJobRepository.heldMediaJobs({ sourceIds });
+  const held = await repositories.mediaJobRepository.heldMediaJobs({ sourceIds });
   await held.reduce(async (previous, job) => {
     await previous;
-    await reapplyHeldJob({ clock, database, job });
+    await reapplyHeldJob({ clock, repositories, job });
   }, Promise.resolve());
 }
 
@@ -299,13 +351,13 @@ function failureKindOf({ error }: { error: unknown }): ProviderFailureKind | nul
 }
 
 async function failJob({
-  database,
+  repositories,
   job,
   error,
   clock,
   random,
 }: {
-  database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   error: unknown;
   clock: Clock;
@@ -314,7 +366,7 @@ async function failJob({
   if (error instanceof UnsupportedMediaError) {
     await finishJob({
       clock,
-      database,
+      repositories,
       job,
       status: MediaJobStatus.Unsupported,
       attempts: job.attempts + 1,
@@ -327,7 +379,7 @@ async function failJob({
   const disposition =
     failureKind === null ? FailureDisposition.Permanent : dispositionOf({ consumer: ProviderConsumer.Extraction, kind: failureKind });
   if (disposition === FailureDisposition.Defer) {
-    await rescheduleForDailyWindow({ random, clock, database, job, error });
+    await rescheduleForDailyWindow({ random, clock, repositories, job, error });
     return;
   }
   const attempts = job.attempts + 1;
@@ -335,7 +387,7 @@ async function failJob({
   if (!isRetryable) {
     await finishJob({
       clock,
-      database,
+      repositories,
       job,
       status: MediaJobStatus.Failed,
       attempts,
@@ -346,26 +398,28 @@ async function failJob({
   }
   const jitter = Math.floor(random.fraction() * MEDIA_JOB_BACKOFF_JITTER_MAX_MILLISECONDS);
   const nextAttemptAt = new Date(clock.now() + backoffMillisecondsOf({ attempts }) + jitter).toISOString();
-  await database.run(
-    retryMediaJobStatement({
-      sourceId: job.sourceId,
-      sha256: job.sha256,
-      attempts,
-      nextAttemptAt,
-      reason: reasonOf({ error }),
-      at: instantOf({ clock }),
-    }),
-  );
+  await repositories.unitOfWork.commit({
+    operations: [
+      repositories.mediaJobRepository.retryOperation({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        attempts,
+        nextAttemptAt,
+        reason: reasonOf({ error }),
+        at: instantOf({ clock }),
+      }),
+    ],
+  });
 }
 
 async function rescheduleForDailyWindow({
-  database,
+  repositories,
   job,
   error,
   clock,
   random,
 }: {
-  database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   error: unknown;
   clock: Clock;
@@ -373,19 +427,22 @@ async function rescheduleForDailyWindow({
 }): Promise<void> {
   const resetAt = nextUtcMidnightOf({ at: new Date(clock.now()) }).getTime();
   const jitter = Math.floor(random.fraction() * MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
-  await database.run(
-    rescheduleMediaJobStatement({
-      sourceId: job.sourceId,
-      sha256: job.sha256,
-      nextAttemptAt: new Date(resetAt + jitter).toISOString(),
-      reason: reasonOf({ error }),
-      at: instantOf({ clock }),
-    }),
-  );
+  await repositories.unitOfWork.commit({
+    operations: [
+      repositories.mediaJobRepository.rescheduleOperation({
+        sourceId: job.sourceId,
+        sha256: job.sha256,
+        nextAttemptAt: new Date(resetAt + jitter).toISOString(),
+        reason: reasonOf({ error }),
+        at: instantOf({ clock }),
+      }),
+    ],
+  });
 }
 
 async function runSplitJob({
   database,
+  repositories,
   job,
   readMedia,
   verify,
@@ -393,17 +450,18 @@ async function runSplitJob({
   random,
 }: {
   database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   readMedia: ReadMedia;
   verify: MediaVerifier;
   clock: Clock;
   random: Random;
 }): Promise<void> {
-  const original = await database.first<SourceTextRow>(sourceTextStatement({ sourceId: job.sourceId }));
+  const original = await repositories.intakeRepository.sourceTextOf({ sourceId: job.sourceId });
   if (original === null) {
     await finishJob({
       clock,
-      database,
+      repositories,
       job,
       status: MediaJobStatus.Failed,
       attempts: job.attempts + 1,
@@ -413,11 +471,20 @@ async function runSplitJob({
     return;
   }
   try {
-    const outcome = await runTextSplitStep({ random, clock, database, job, original, readMedia, verify });
+    const outcome = await runTextSplitStep({
+      random,
+      clock,
+      database,
+      intakeRepository: repositories.intakeRepository,
+      job,
+      original,
+      readMedia,
+      verify,
+    });
     if (outcome === SplitOutcome.Missing) {
       await finishJob({
         clock,
-        database,
+        repositories,
         job,
         status: MediaJobStatus.Failed,
         attempts: job.attempts + 1,
@@ -426,18 +493,20 @@ async function runSplitJob({
       });
     }
   } catch (error) {
-    await failJob({ random, clock, database, job, error });
+    await failJob({ random, clock, repositories, job, error });
   }
 }
 
 async function sniffedJobOf({
   database,
+  repositories,
   job,
   readMedia,
   clock,
   random,
 }: {
   database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   readMedia: ReadMedia;
   clock: Clock;
@@ -448,7 +517,7 @@ async function sniffedJobOf({
     if (head === null) {
       await finishJob({
         clock,
-        database,
+        repositories,
         job,
         status: MediaJobStatus.Failed,
         attempts: job.attempts + 1,
@@ -461,7 +530,7 @@ async function sniffedJobOf({
     if (mediaKindOf({ mime }) === MediaKind.Unsupported) {
       await finishJob({
         clock,
-        database,
+        repositories,
         job,
         status: MediaJobStatus.Unsupported,
         attempts: job.attempts,
@@ -472,13 +541,14 @@ async function sniffedJobOf({
     }
     return { ...job, mime };
   } catch (error) {
-    await failJob({ random, clock, database, job, error });
+    await failJob({ random, clock, repositories, job, error });
     return null;
   }
 }
 
 async function runJob({
   database,
+  repositories,
   job,
   extractor,
   readMedia,
@@ -490,6 +560,7 @@ async function runJob({
   random,
 }: {
   database: SqlDatabase;
+  repositories: MediaRunnerRepositories;
   job: DueMediaJob;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
@@ -507,11 +578,11 @@ async function runJob({
   }
   const status = mediaJobStatusOf({ mime: job.mime, size: job.size });
   if (status !== MediaJobStatus.Pending) {
-    await finishJob({ clock, database, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
+    await finishJob({ clock, repositories, job, status, attempts: job.attempts, reason: null, extractedCharacters: null });
     return;
   }
   if (isSplitJobOf({ mime: job.mime, size: job.size })) {
-    await runSplitJob({ random, clock, database, job, readMedia, verify });
+    await runSplitJob({ random, clock, database, repositories, job, readMedia, verify });
     return;
   }
   try {
@@ -519,7 +590,7 @@ async function runJob({
     if (bytes === null) {
       await finishJob({
         clock,
-        database,
+        repositories,
         job,
         status: MediaJobStatus.Failed,
         attempts: job.attempts + 1,
@@ -535,6 +606,7 @@ async function runJob({
       await completeJob({
         clock,
         database,
+        repositories,
         job,
         kind: MediaKind.Document,
         extracted,
@@ -551,16 +623,16 @@ async function runJob({
       tiler,
       input: { bytes, mime, kind, name: job.sha256 },
     });
-    await completeJob({ clock, database, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
+    await completeJob({ clock, database, repositories, job, kind, extracted, verify, isPreparationAvailable: preparation !== null });
   } catch (error) {
-    await failJob({ random, clock, database, job, error });
+    await failJob({ random, clock, repositories, job, error });
   }
 }
 
 // NB ADR 0015: a slice stops starting jobs after its time box, so one alarm never holds the owner's object for long.
 export async function runExtractionSlice({
   database,
-  mediaJobRepository,
+  repositories,
   extractor,
   readMedia,
   verify,
@@ -570,7 +642,7 @@ export async function runExtractionSlice({
   random,
 }: {
   database: SqlDatabase;
-  mediaJobRepository: MediaJobRepository;
+  repositories: MediaRunnerRepositories;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
@@ -583,16 +655,17 @@ export async function runExtractionSlice({
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
     if (clock.now() >= deadline) return;
-    const [declaredJob] = await mediaJobRepository.dueMediaJobs({ at: instantOf({ clock }), limit: 1 });
+    const [declaredJob] = await repositories.mediaJobRepository.dueMediaJobs({ at: instantOf({ clock }), limit: 1 });
     if (declaredJob === undefined) return;
     const job = isGenericMimeOf({ mime: declaredJob.mime })
-      ? await sniffedJobOf({ random, clock, database, job: declaredJob, readMedia })
+      ? await sniffedJobOf({ random, clock, database, repositories, job: declaredJob, readMedia })
       : declaredJob;
-    if (job !== null) await runJob({ random, clock, database, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
+    if (job !== null)
+      await runJob({ random, clock, database, repositories, job, extractor, readMedia, verify, preparation, deadline, writeMedia });
     return drain();
   }
   await drain();
-  const nextAttemptAt = await mediaJobRepository.nextMediaJobAttemptAt();
+  const nextAttemptAt = await repositories.mediaJobRepository.nextMediaJobAttemptAt();
   if (nextAttemptAt === null) return null;
   const wakeAt = Math.max(Date.parse(nextAttemptAt), clock.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
   return new Date(wakeAt).toISOString();

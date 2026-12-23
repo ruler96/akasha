@@ -320,7 +320,13 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         attention.map(async (item) => ({
           ...item,
           reason: attentionReasonOf({ item }),
-          hold: await mediaHoldOf({ database, mediaJobRepository, scope, item, boxRepository: context.boxRepository }),
+          hold: await mediaHoldOf({
+            intakeRepository: context.intakeRepository,
+            mediaJobRepository,
+            scope,
+            item,
+            boxRepository: context.boxRepository,
+          }),
         })),
       );
       const itemTotal = await mediaJobRepository.attentionMediaJobCount({ statuses: attentionStatuses });
@@ -348,7 +354,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       });
       const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
       const edgeExtraction = await edgeExtractionStatusOf({
-        database,
+        edgeJobs: context.edgeJobs,
         isConfigured: context.isEdgeExtractorConfigured,
         clock: context.clock,
         spendLedger: context.spendLedger,
@@ -413,7 +419,12 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const backlog = await enqueueEdgeBacklogOf({ database, at: instantOf({ clock: context.clock }), limit });
+      const backlog = await enqueueEdgeBacklogOf({
+        edgeSources: context.edgeSources,
+        edgeJobs: context.edgeJobs,
+        at: instantOf({ clock: context.clock }),
+        limit,
+      });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },

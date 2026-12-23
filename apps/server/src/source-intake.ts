@@ -1,33 +1,25 @@
 import { createHash } from 'node:crypto';
 import {
   assessIntake,
-  auditStatement,
   decisionOf,
   AuditedTable,
   DATABASE_FALSE,
-  intakeStatements,
   isEligibleForEdges,
   restrictedBoxFloorDivergence,
-  linkMediaStatements,
   segmentsOf,
   SENSITIVITY_ORDER,
-  sourceByHashStatement,
-  sourceVerificationRequestedStatement,
-  sourceVerifiedStatement,
-  supersedeSourceStatements,
   verifierDivergences,
   type BoxRecord,
   type Domain,
-  type LinkableMedia,
   type MediaType,
   type Sensitivity,
   type Tool,
+  type WriteOperation,
 } from '@akasha/core';
 import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
-import { enqueueEdgeJobStatement } from './edge-job-statements';
 import type { RoleContext } from './context';
-import { classificationStatements, type ClassificationOutcome, type ReviewedClassification } from './intake';
+import { classificationOperations, type ClassificationOutcome, type ReviewedClassification } from './intake';
 import { instantOf } from './time';
 
 export enum IntakeStatus {
@@ -46,7 +38,7 @@ export type IntakeOutcome =
 export type BoxChoice = { box: BoxRecord; message: null } | { box: null; message: string };
 
 const ARCHIVED_BOX_MESSAGE = 'Box is archived';
-const NO_CLASSIFICATION: ClassificationOutcome = { statements: [], divergences: [] };
+const NO_CLASSIFICATION: ClassificationOutcome = { operations: [], divergences: [] };
 
 export function contentHashOf({ text }: { text: string }): string {
   return createHash('sha256').update(text).digest('hex');
@@ -112,7 +104,8 @@ export async function ingestSource({
   provenance: Provenance | null;
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
-  const { database, scope, boxRepository } = context;
+  const { database, scope, boxRepository, auditLog, intakeRepository, edgeJobs, verificationRepository, mediaJobRepository, unitOfWork } =
+    context;
   const domain: Domain = box.domain;
   const assessment = assessIntake({ text, title, domain, proposedSensitivity });
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
@@ -130,85 +123,103 @@ export async function ingestSource({
   const { sensitivity } = box;
   const boxId = box.id;
   const contentHash = contentHashOf({ text });
-  const duplicate = await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId }));
-  if (duplicate !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicate.id };
+  const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
+  if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
   const decision = shouldVerify ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.jevLanguage }) }) : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
   const sourceId = context.random.uuid();
   const at = instantOf({ clock: context.clock });
-  const media = provenance === null ? [] : await context.mediaJobRepository.registeredMedia({ sha256s: provenance.media });
+  const media = provenance === null ? [] : await mediaJobRepository.registeredMedia({ sha256s: provenance.media });
   const classified =
     classification === null
       ? NO_CLASSIFICATION
-      : await classificationStatements({ database, grant: scope, classification, model, sourceId, domain, sensitivity, boxId, at });
+      : await classificationOperations({
+          entities: context.entityRepository,
+          auditLog,
+          graphRepository: context.graphRepository,
+          grant: scope,
+          classification,
+          model,
+          sourceId,
+          domain,
+          sensitivity,
+          boxId,
+          at,
+        });
   const floorDivergences = isRaisedAboveBox ? [restrictedBoxFloorDivergence({ floor: assessment.sensitivity, boxSlug: box.slug })] : [];
   const divergences = [...floorDivergences, ...verifierFlags, ...classified.divergences];
-  const supersession =
+  const supersession: WriteOperation[] =
     provenance === null || provenance.supersedes === null
       ? []
-      : supersedeSourceStatements({ previousSourceId: provenance.supersedes, sourceId });
-  await database.transaction([
-    ...supersession,
-    ...intakeStatements({
-      sourceId,
-      mediaType: sourceType,
-      contentHash,
-      domain,
-      sensitivity,
-      boxId,
-      at,
-      excerpts: segmentsOf({ text }),
-      title,
-      occurredAt,
-      url,
-      intakeModel: model,
-      injectionSuspected,
-      divergences,
-      originalDate: provenance === null ? null : provenance.originalDate,
-      externalReference: provenance === null ? null : provenance.externalReference,
-    }),
-    ...(isEligibleForEdges({ text, sensitivity, injectionSuspected })
-      ? [
-          enqueueEdgeJobStatement({
-            sourceId,
-            contentSha256: contentHash,
-            promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
-            model: OPENROUTER_EDGE_MODEL,
-            at,
-          }),
-        ]
-      : []),
-    ...(shouldVerify ? [sourceVerificationRequestedStatement({ sourceId, at })] : []),
-    ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId, at })]),
-    ...classified.statements,
-    ...linkMediaStatements({ sourceId, media, at }),
-    auditStatement({
-      role: scope.role,
-      action: tool,
-      table: AuditedTable.Sources,
-      target: sourceId,
-      detail: `${sourceType} by ${model}`,
-      domain,
-      sensitivity,
-      boxId,
-      at,
-    }),
-    ...floorDivergences.map((detail) =>
-      auditStatement({
-        role: scope.role,
-        action: tool,
-        table: AuditedTable.Sources,
-        target: sourceId,
-        detail,
+      : [intakeRepository.supersedeOperation({ previousSourceId: provenance.supersedes, sourceId })];
+  await unitOfWork.commit({
+    operations: [
+      ...supersession,
+      intakeRepository.insertOperation({
+        sourceId,
+        mediaType: sourceType,
+        contentHash,
         domain,
         sensitivity,
         boxId,
         at,
+        excerpts: segmentsOf({ text }),
+        title,
+        occurredAt,
+        url,
+        intakeModel: model,
+        injectionSuspected,
+        divergences,
+        originalDate: provenance === null ? null : provenance.originalDate,
+        externalReference: provenance === null ? null : provenance.externalReference,
       }),
-    ),
-  ]);
+      ...(isEligibleForEdges({ text, sensitivity, injectionSuspected })
+        ? [
+            edgeJobs.enqueueOperation({
+              sourceId,
+              contentSha256: contentHash,
+              promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
+              model: OPENROUTER_EDGE_MODEL,
+              at,
+            }),
+          ]
+        : []),
+      ...(shouldVerify ? [verificationRepository.requestedOperation({ sourceId, at })] : []),
+      ...(decision === null ? [] : [verificationRepository.verifiedOperation({ sourceId, at })]),
+      ...classified.operations,
+      mediaJobRepository.linkOperation({ sourceId, media, at }),
+      auditLog.auditOperation({
+        entry: {
+          role: scope.role,
+          action: tool,
+          table: AuditedTable.Sources,
+          target: sourceId,
+          detail: `${sourceType} by ${model}`,
+          domain,
+          sensitivity,
+          boxId,
+          at,
+        },
+      }),
+      ...floorDivergences.map((detail) =>
+        auditLog.auditOperation({
+          entry: {
+            role: scope.role,
+            action: tool,
+            table: AuditedTable.Sources,
+            target: sourceId,
+            detail,
+            domain,
+            sensitivity,
+            boxId,
+            at,
+          },
+        }),
+      ),
+    ],
+  });
   if (media.length > 0) await context.scheduleMediaExtraction();
   await context.scheduleSourceVectors();
   return { status: IntakeStatus.Created, sourceId, sensitivity, injectionSuspected, divergences };

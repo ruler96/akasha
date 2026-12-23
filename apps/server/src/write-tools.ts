@@ -109,7 +109,9 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const item = await roleReadModel.queueItem({ scope, sourceId: itemId });
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
-        classification.facts.map((fact) => resolveEntity({ database, grant: scope, name: fact.subject, scope: item })),
+        classification.facts.map((fact) =>
+          resolveEntity({ entities: context.entityRepository, grant: scope, name: fact.subject, scope: item }),
+        ),
       );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
       if (withoutEntity.length > 0) throw new Error(`Subject without entity in this scope: ${withoutEntity.join(', ')}`);
@@ -117,8 +119,8 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const endpoints = await Promise.all(
         relationships.map(async (relationship) => ({
           relationship,
-          from: await resolveEntity({ database, grant: scope, name: relationship.from, scope: item }),
-          to: await resolveEntity({ database, grant: scope, name: relationship.to, scope: item }),
+          from: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.from, scope: item }),
+          to: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.to, scope: item }),
         })),
       );
       const unresolved = endpoints.filter(({ from, to }) => from === null || to === null || from.entityId === to.entityId);

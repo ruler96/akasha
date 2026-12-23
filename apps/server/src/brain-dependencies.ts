@@ -29,6 +29,11 @@ import type {
   RestoreRepository,
   SourceMoveRepository,
   MediaJobRepository,
+  EdgeJobRepository,
+  EdgeSourceCatalog,
+  EntityRepository,
+  GraphRepository,
+  IntakeRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
 
@@ -47,6 +52,11 @@ export type BrainDependencies = {
   verificationRepository: VerificationRepository;
   sourceMoveRepository: SourceMoveRepository;
   mediaJobRepository: MediaJobRepository;
+  intakeRepository: IntakeRepository;
+  edgeJobRepository: EdgeJobRepository;
+  edgeSourceCatalog: EdgeSourceCatalog;
+  entityRepository: EntityRepository;
+  graphRepository: GraphRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   sourceEmbedder: Embedder;

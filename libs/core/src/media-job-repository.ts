@@ -1,4 +1,5 @@
 import type { MediaJobStatus } from './media-extraction';
+import type { WriteOperation } from './unit-of-work';
 import type {
   AttentionMediaJob,
   AwaitingAttachment,
@@ -30,4 +31,91 @@ export type MediaJobRepository = {
   awaitingAttachmentCount({ pointerPrefix }: { pointerPrefix: string }): Promise<number>;
   heldMediaJobs({ sourceIds }: { sourceIds: string[] }): Promise<HeldMediaJob[]>;
   mediaJobsWithStatus({ status }: { status: MediaJobStatus }): Promise<MediaJobWithMedia[]>;
+  retryableFailedMediaJobCount(): Promise<number>;
+  linkOperation({ sourceId, media, at }: { sourceId: string; media: LinkableMedia[]; at: string }): WriteOperation;
+  holdOperation({
+    sourceId,
+    sha256,
+    attempts,
+    reason,
+    heldText,
+    heldDecision,
+    at,
+  }: {
+    sourceId: string;
+    sha256: string;
+    attempts: number;
+    reason: string;
+    heldText: string | null;
+    heldDecision: string | null;
+    at: string;
+  }): WriteOperation;
+  finishOperation({
+    sourceId,
+    sha256,
+    status,
+    attempts,
+    reason,
+    extractedCharacters,
+    at,
+  }: {
+    sourceId: string;
+    sha256: string;
+    status: MediaJobStatus;
+    attempts: number;
+    reason: string | null;
+    extractedCharacters: number | null;
+    at: string;
+  }): WriteOperation;
+  rescheduleOperation({
+    sourceId,
+    sha256,
+    nextAttemptAt,
+    reason,
+    at,
+  }: {
+    sourceId: string;
+    sha256: string;
+    nextAttemptAt: string;
+    reason: string;
+    at: string;
+  }): WriteOperation;
+  retryOperation({
+    sourceId,
+    sha256,
+    attempts,
+    nextAttemptAt,
+    reason,
+    at,
+  }: {
+    sourceId: string;
+    sha256: string;
+    attempts: number;
+    nextAttemptAt: string;
+    reason: string;
+    at: string;
+  }): WriteOperation;
+  requeueOperation({
+    sourceId,
+    sha256,
+    nextAttemptAt,
+    at,
+  }: {
+    sourceId: string;
+    sha256: string;
+    nextAttemptAt: string;
+    at: string;
+  }): WriteOperation;
+  progressOperation({
+    sourceId,
+    sha256,
+    nextAttemptAt,
+    at,
+  }: {
+    sourceId: string;
+    sha256: string;
+    nextAttemptAt: string;
+    at: string;
+  }): WriteOperation;
+  retryFailedOperation({ at }: { at: string }): WriteOperation;
 };
