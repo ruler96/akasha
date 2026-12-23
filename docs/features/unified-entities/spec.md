@@ -4,7 +4,7 @@ Status: proposed. Decision: [ADR 0041](../../adr/0041-one-person-across-boxes.md
 
 ## Problem
 
-The same person is stored once per box. Ana is entity 640 in box 40 and entity 1481 in box 45, so `person`, `neighbors` and `path` return her split in two, and `identity_of` has to reconnect them through a link the owner confirmed.
+The same person is stored once per box. Ana is entity 1 in box A and entity 2 in box B, so `person`, `neighbors` and `path` return her split in two, and `identity_of` has to reconnect them through a link the owner confirmed.
 
 ## Current model
 
