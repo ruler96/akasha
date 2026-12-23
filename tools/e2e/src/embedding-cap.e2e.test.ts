@@ -26,7 +26,7 @@ const SEARCH_TERM = 'embedding';
 
 type SearchOutcome = { sources: { sourceId: string }[]; vectorLeg: string };
 type StatusOutcome = {
-  vectorBackfill: { pendingSources: number; spentTodayUsd: number; capUsd: number; reason: string | null };
+  vectorBackfill: { pendingSources: number; spentTodayUsd: number; capUsd: number; reason: string | null; resetsAt: string };
 };
 
 let directory: string;
@@ -75,6 +75,7 @@ describe('the daily embedding spend cap at zero', () => {
       spentTodayUsd: 0,
       capUsd: Number(ZERO_CAP),
       reason: EMBEDDING_SPEND_CAP_REASON,
+      resetsAt: expect.any(String),
     });
   });
 });

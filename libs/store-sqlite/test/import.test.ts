@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  acceptProposedStatements,
   AgentRole,
-  currentSourceByReferenceStatement,
   EXPORT_REFERENCE_PREFIX,
   ExportRecordKind,
   FactStatus,
@@ -14,17 +12,17 @@ import {
   insertFactStatements,
   intakeStatements,
   MediaType,
-  proposedBySourceStatement,
   registeredMediaStatement,
   registerMediaStatement,
   replayOf,
   segmentsOf,
   supersedeSourceStatements,
   type ExportRecord,
-} from '../src';
-import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
-import { NOW, scopeOf } from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '@akasha/core';
+import { acceptProposedStatements, currentSourceByReferenceStatement, proposedBySourceStatement } from '../src/import-repository';
+import { boxIdBySlug, CAREER_BOX, seedBoxes } from '../../core/test/box-fixture';
+import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
 const OUTSIDER = scopeOf({ role: AgentRole.Health });
