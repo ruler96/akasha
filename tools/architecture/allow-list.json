@@ -91,13 +91,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/scripts/token-local.ts",
-    "rule": "system-default",
-    "detail": "systemRandom",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/brain-store.ts",
     "rule": "environment",
     "detail": "Cloudflare.Env",
@@ -112,23 +105,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/connection-selection.ts",
-    "rule": "forbidden-api",
-    "detail": "getRandomValues",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/constants.ts",
     "rule": "host",
     "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/invite-token.ts",
-    "rule": "forbidden-api",
-    "detail": "getRandomValues",
     "area": "server",
     "adr": "0030"
   },
@@ -143,20 +122,6 @@
     "file": "apps/server/src/media-preparation-container.ts",
     "rule": "forbidden-api",
     "detail": "setTimeout",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/operator-route.ts",
-    "rule": "forbidden-api",
-    "detail": "crypto.subtle",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/responses.ts",
-    "rule": "forbidden-api",
-    "detail": "getRandomValues",
     "area": "server",
     "adr": "0030"
   },
@@ -224,13 +189,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/test/media-preparation-adapter.test.ts",
-    "rule": "processor",
-    "detail": "../src/media-preparation-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/test/media-preparation.test.ts",
     "rule": "processor",
     "detail": "../src/media-preparation-adapter",
@@ -262,13 +220,6 @@
     "file": "apps/server/test/owner-tools.test.ts",
     "rule": "processor",
     "detail": "../src/oauth-adapter",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/test/pause-adapter.test.ts",
-    "rule": "processor",
-    "detail": "../src/pause-adapter",
     "area": "server",
     "adr": "0030"
   },
@@ -378,20 +329,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/core/src/random.ts",
-    "rule": "forbidden-api",
-    "detail": "Math.random",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/src/random.ts",
-    "rule": "forbidden-api",
-    "detail": "randomUUID",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/verification-language.ts",
     "rule": "locale",
     "detail": "pt-BR",
@@ -470,21 +407,7 @@
     "adr": "0030"
   },
   {
-    "file": "libs/edge-extractor-openrouter/live/openrouter-edge-extractor-adapter.live.test.ts",
-    "rule": "processor",
-    "detail": "../src/openrouter-edge-extractor-adapter",
-    "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
     "file": "libs/edge-extractor-openrouter/src/index.ts",
-    "rule": "processor",
-    "detail": "./openrouter-edge-extractor-adapter",
-    "area": "edge-extractor-openrouter",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/edge-extractor-openrouter/src/openrouter-edge-extractor-adapter.test.ts",
     "rule": "processor",
     "detail": "./openrouter-edge-extractor-adapter",
     "area": "edge-extractor-openrouter",
