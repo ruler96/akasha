@@ -1,3 +1,6 @@
+import type { Random } from '@akasha/core';
+import type { Keychain } from './keychain';
+import type { SessionEnvironment } from './session';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -110,10 +113,18 @@ function importFilesOf({
   planDirectory,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
     const identifiedFiles = files.filter(isIdentifiedFile);
@@ -125,14 +136,28 @@ function importFilesOf({
       planPath: join(planDirectory, `${box}.jsonl`),
       estimateCostUsd,
       clock,
+      environment,
+      platform,
+      keychain,
+      random,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
 
-function recordItemsOf({ clock }: { clock: () => number }): RecordItems {
-  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock })), items });
+function recordItemsOf({
+  clock,
+  environment,
+  keychain,
+  random,
+}: {
+  clock: () => number;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+  random: Random;
+}): RecordItems {
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock, environment, keychain, random })), items });
 }
 
 async function watchCycleCommandOf({
@@ -140,17 +165,25 @@ async function watchCycleCommandOf({
   planDirectory,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   storePath: string;
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }): Promise<WatchCycleOutcome> {
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock }),
-    recordItems: recordItemsOf({ clock }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform, keychain, random }),
+    recordItems: recordItemsOf({ clock, environment, keychain, random }),
   });
   process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
   return outcome;
@@ -165,48 +198,65 @@ export async function watchCommand({
   argv,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
-  if (parsed.action === WatchAction.Install) {
-    const invokedPath = process.argv[1];
-    if (invokedPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
-    const scriptPath = realpathSync(invokedPath);
-    const userId = process.getuid?.();
-    if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
-    const outcome = await installLaunchAgentOf({
-      home: homeDirectoryOf(),
-      userId,
-      programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
-      runLaunchctl,
-    });
-    process.stdout.write(`${outcome.steps.join('\n')}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Status) {
-    const store = await loadWatchStore({ path: storePath });
-    process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Add) {
-    const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
-    await saveWatchStore({ path: storePath, store });
-    process.stdout.write(`watching ${parsed.folder} into box ${parsed.box}\n`);
-    return;
-  }
-  if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock });
-    if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
-    return;
-  }
+  if (parsed.action === WatchAction.Install) return installWatchAgentCommand();
+  if (parsed.action === WatchAction.Status) return statusWatchCommand({ storePath });
+  if (parsed.action === WatchAction.Add) return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box });
+  const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random });
+  if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
+  return runLoopCommand({ runCycle });
+}
+
+async function installWatchAgentCommand(): Promise<void> {
+  const invokedPath = process.argv[1];
+  if (invokedPath === undefined) throw new Error('cannot find the akasha script path to install the watch agent');
+  const scriptPath = realpathSync(invokedPath);
+  const userId = process.getuid?.();
+  if (userId === undefined) throw new Error('launchctl needs a user id, which this platform does not report');
+  const outcome = await installLaunchAgentOf({
+    home: homeDirectoryOf(),
+    userId,
+    programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
+    runLaunchctl,
+  });
+  process.stdout.write(`${outcome.steps.join('\n')}\n`);
+}
+
+async function statusWatchCommand({ storePath }: { storePath: string }): Promise<void> {
+  const store = await loadWatchStore({ path: storePath });
+  process.stdout.write(`${watchStatusLinesOf({ store }).join('\n')}\n`);
+}
+
+async function addWatchFolderCommand({ storePath, folder, box }: { storePath: string; folder: string; box: string }): Promise<void> {
+  const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder, box });
+  await saveWatchStore({ path: storePath, store });
+  process.stdout.write(`watching ${folder} into box ${box}\n`);
+}
+
+export async function runOnceCommand({ runCycle }: { runCycle: () => Promise<WatchCycleOutcome> }): Promise<void> {
+  const outcome = await runCycle();
+  if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
+}
+
+async function runLoopCommand({ runCycle }: { runCycle: () => Promise<WatchCycleOutcome> }): Promise<void> {
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock }),
+      runCycle,
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });

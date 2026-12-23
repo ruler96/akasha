@@ -42,7 +42,7 @@ import {
   MediaType,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   sourceVerificationRequestedStatement,
-  nextUtcMidnightOf,
+  nextLocalMidnightMilliseconds,
   BudgetExhaustedError,
   QuotaExhaustedError,
   Sensitivity,
@@ -56,7 +56,6 @@ import {
   type Random,
   type VerificationDecision,
   systemClock,
-  systemRandom,
 } from '@akasha/core';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
@@ -67,7 +66,7 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifyAiError, workersAiExtractor } from '../src/media-extractors';
+import { classifyAiError, workersAiExtractor } from '../src/index';
 import {
   MEDIA_IMAGE_TOO_SMALL_MESSAGE,
   MEDIA_QUEUED_REASON,
@@ -82,6 +81,7 @@ import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
+import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -250,7 +250,7 @@ function runSlice({
   extractor,
   port = null,
   verify = cleanVerifier,
-  random = systemRandom,
+  random = testRandom,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
@@ -415,7 +415,7 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1 });
   });
 
-  it('reschedules a daily allocation error for the next UTC midnight without counting an attempt', async () => {
+  it('reschedules a daily allocation error for the owner local midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print diario') });
     const sourceId = await importWithMedia({ token, externalReference: 'daily', media: [sha] });
@@ -424,12 +424,12 @@ describe('media text extraction', () => {
     const waiting = await jobOf({ owner, sourceId });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
     const wakeAt = Date.parse(String(waiting.nextAttemptAt));
-    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    const midnight = nextLocalMidnightMilliseconds({ milliseconds: Date.now(), timeZone: 'America/Sao_Paulo' });
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   });
 
-  it('reschedules a spend cap hit for the next UTC midnight without counting an attempt', async () => {
+  it('reschedules a spend cap hit for the owner local midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print teto') });
     const sourceId = await importWithMedia({ token, externalReference: 'budget', media: [sha] });
@@ -438,7 +438,7 @@ describe('media text extraction', () => {
     const waiting = await jobOf({ owner, sourceId });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
     const wakeAt = Date.parse(String(waiting.nextAttemptAt));
-    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    const midnight = nextLocalMidnightMilliseconds({ milliseconds: Date.now(), timeZone: 'America/Sao_Paulo' });
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   });
@@ -741,7 +741,7 @@ describe('Jev on extracted text', () => {
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -775,7 +775,7 @@ describe('Jev on extracted text', () => {
     };
     const { extractor, calls } = echoExtractor();
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
+      instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
     );
     expect(calls).toHaveLength(1);
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -793,7 +793,7 @@ describe('Jev on extracted text', () => {
     };
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify: rejectingVerify,
@@ -817,7 +817,7 @@ describe('Jev on extracted text', () => {
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -837,7 +837,7 @@ describe('Jev on extracted text', () => {
     const { verify } = recordingVerifier(null);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -1269,7 +1269,7 @@ describe('held extracted text in an open box', () => {
     const calls: string[] = [];
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: psychiatristExtractor(),
         verify: async ({ text }) => {
@@ -1861,6 +1861,7 @@ describe('splitting oversized text into linked parts', () => {
         return `fake-part-${partsCreated}`;
       },
       fraction: () => 0,
+      bytes: ({ length }) => new Uint8Array(length),
     };
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, random });
     const parts = await partsOfSourceOf({ owner, sourceId });

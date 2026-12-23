@@ -1,19 +1,17 @@
 import {
   ExtractionOutcome,
   decodeTextOf,
-  mediaRenditionStatement,
   parseEmailOf,
-  registerMediaStatement,
   TEXT_LINE_BREAK,
   type DueMediaJob,
   type EmailPart,
   type ExtractedText,
   type ParsedEmail,
-  type SqlDatabase,
-  type SqlStatement,
+  type WriteOperation,
 } from '@akasha/core';
-import { linkAttachmentStatementsOf } from './media-attachments';
+import { linkAttachmentOperationsOf } from './media-attachments';
 import { MEDIA_EMAIL_BLOCK_SEPARATOR, MEDIA_EMAIL_HEADER_LABELS, MEDIA_EMAIL_TEXT_MIME, MEDIA_HTML_MIMES } from './constants';
+import type { RoleContext } from './context';
 import { htmlTextOf } from './html-text';
 import type { WriteMedia } from './media-preparation-runner';
 import { bytesSha256Hex } from './sha256-hex';
@@ -44,14 +42,19 @@ export async function emailExtractionOf({ email }: { email: ParsedEmail }): Prom
   return { outcome: ExtractionOutcome.Text, text };
 }
 
+export type EmailAttachmentRepositories = Pick<
+  RoleContext,
+  'intakeRepository' | 'mediaJobRepository' | 'mediaPreparationRepository' | 'unitOfWork'
+>;
+
 export async function linkEmailAttachmentsOf({
-  database,
+  repositories,
   job,
   parts,
   writeMedia,
   at,
 }: {
-  database: SqlDatabase;
+  repositories: EmailAttachmentRepositories;
   job: DueMediaJob;
   parts: EmailPart[];
   writeMedia: WriteMedia;
@@ -66,10 +69,11 @@ export async function linkEmailAttachmentsOf({
         return { sha256, mime: part.mime, size: part.bytes.byteLength };
       }),
   );
-  const registrations: SqlStatement[] = attachments.flatMap(({ sha256, mime, size }) => [
-    registerMediaStatement({ sha256, mime, size, at }),
-    mediaRenditionStatement({ originalSha256: job.sha256, renditionSha256: sha256 }),
+  const { intakeRepository, mediaPreparationRepository, unitOfWork } = repositories;
+  const registrations: WriteOperation[] = attachments.flatMap(({ sha256, mime, size }) => [
+    intakeRepository.registerMediaOperation({ sha256, mime, size, at }),
+    mediaPreparationRepository.renditionOperation({ originalSha256: job.sha256, renditionSha256: sha256 }),
   ]);
-  const links = await linkAttachmentStatementsOf({ database, original: job, attachments, at });
-  await database.transaction([...registrations, ...links]);
+  const links = await linkAttachmentOperationsOf({ repositories, original: job, attachments, at });
+  await unitOfWork.commit({ operations: [...registrations, ...links] });
 }
