@@ -1,4 +1,6 @@
 import {
+  EXPORT_FORMAT_VERSION,
+  exportFormatSchema,
   IMPORT_BATCH_MAX_BYTES,
   importBatchBytes,
   restoreExternalReferences,
@@ -21,6 +23,11 @@ const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has so
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
 const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent; the restore stays open';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
+const FORMAT_MISSING_MESSAGE =
+  'The first restore call must carry the format of the export; exports made before format 2 are not restorable yet';
+const FORMAT_UNEXPECTED_MESSAGE = 'The format is sent only on the first restore call';
+const unsupportedFormatMessage = ({ version }: { version: number }): string =>
+  `Export format ${version} is not supported; this server restores format ${EXPORT_FORMAT_VERSION}`;
 
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
@@ -67,17 +74,22 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           .min(1)
           .max(RESTORE_BATCH_MAX_RECORDS)
           .refine((records) => importBatchBytes({ items: records }) <= IMPORT_BATCH_MAX_BYTES, { message: BATCH_TOO_LARGE_MESSAGE }),
+        format: exportFormatSchema.optional(),
         isLastBatch: z.boolean(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
-    async ({ records, isLastBatch }) => {
+    async ({ records, format, isLastBatch }) => {
       const parsed = z.array(restoreRecordSchema).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
       try {
         const isOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
+        if (!isOpen && format === undefined) return errorResult({ message: FORMAT_MISSING_MESSAGE });
+        if (isOpen && format !== undefined) return errorResult({ message: FORMAT_UNEXPECTED_MESSAGE });
+        if (format !== undefined && format.version !== EXPORT_FORMAT_VERSION)
+          return errorResult({ message: unsupportedFormatMessage({ version: format.version }) });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
         const at = instantOf({ clock: context.clock });

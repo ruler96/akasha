@@ -43,6 +43,7 @@ import {
   sourceVerificationRequestedStatement,
   nextLocalMidnightMilliseconds,
   BudgetExhaustedError,
+  CURRENT_EXPORT_FORMAT,
   QuotaExhaustedError,
   Sensitivity,
   Tool,
@@ -931,7 +932,13 @@ describe('media jobs survive export and restore', () => {
       await previous;
       const isLastBatch = index === restoreBatches.length - 1;
       expect(
-        toolError(await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })),
+        toolError(
+          await callTool({
+            token: targetToken,
+            name: Tool.RestoreRecords,
+            args: { records: batch, format: index === 0 ? CURRENT_EXPORT_FORMAT : undefined, isLastBatch },
+          }),
+        ),
       ).toBeNull();
     }, Promise.resolve());
 
@@ -1300,7 +1307,13 @@ describe('held extracted text in an open box', () => {
       await previous;
       const isLastBatch = index === restoreBatches.length - 1;
       expect(
-        toolError(await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })),
+        toolError(
+          await callTool({
+            token: targetToken,
+            name: Tool.RestoreRecords,
+            args: { records: batch, format: index === 0 ? CURRENT_EXPORT_FORMAT : undefined, isLastBatch },
+          }),
+        ),
       ).toBeNull();
     }, Promise.resolve());
     expect(await jobOf({ owner: target, sourceId })).toMatchObject({ status: MediaJobStatus.Held, lastError: HELD_REASON });
