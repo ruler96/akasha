@@ -40,5 +40,25 @@ export function describeChunkJudgmentRepositoryContract({ fixtureOf }: { fixture
       await unitOfWork.commit({ operations: [repository.saveOperation(JUDGMENT)] });
       expect(await repository.find({ ...JUDGMENT, ...change })).toBeNull();
     });
+
+    it('counts the winning judgment of each chunk by kind and injection signal', async () => {
+      const { repository, unitOfWork } = fixtureOf();
+      await unitOfWork.commit({
+        operations: [
+          repository.saveOperation(JUDGMENT),
+          repository.saveOperation({ ...JUDGMENT, kind: ChunkKind.Legal, stage: ChunkJudgmentStage.Full }),
+          repository.saveOperation({ ...JUDGMENT, windowIndex: 1, windowSha256: 'hash-b', kind: ChunkKind.Code }),
+          repository.saveOperation({ ...JUDGMENT, windowIndex: 2, windowSha256: 'hash-c', injectionSignal: true }),
+        ],
+      });
+      expect(await repository.countWinningByKind()).toEqual(
+        expect.arrayContaining([
+          { kind: ChunkKind.Legal, injectionSignal: false, count: 1 },
+          { kind: ChunkKind.Code, injectionSignal: false, count: 1 },
+          { kind: ChunkKind.Conversation, injectionSignal: true, count: 1 },
+        ]),
+      );
+      expect(await repository.countWinningByKind()).toHaveLength(3);
+    });
   });
 }

@@ -1,7 +1,19 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentRole, Domain, EdgeEligibility, EdgeJobState, MediaType, Sensitivity, Tool, type EdgeIneligibility } from '@akasha/core';
+import {
+  AgentRole,
+  Domain,
+  EdgeEligibility,
+  EdgeJobState,
+  judgedKindCountsOf,
+  MediaType,
+  Sensitivity,
+  Tool,
+  type ChunkKind,
+  type EdgeIneligibility,
+  type KindVisibility,
+} from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
 import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
@@ -18,6 +30,7 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
 };
+const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 type BacklogCounts = {
   enqueued: number;
@@ -25,6 +38,7 @@ type BacklogCounts = {
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
   remaining: number;
+  byJudgedKind: Record<ChunkKind, Record<KindVisibility, number>>;
 };
 type ExtractionStatus = { edgeExtraction: { ceiling: Sensitivity; countByState: Record<EdgeJobState, number> } };
 
@@ -86,6 +100,7 @@ describe('owner edge extraction ceiling', () => {
       ineligible: 2,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 2 },
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
 
     const confirmed = await contentOfCall({
@@ -101,6 +116,7 @@ describe('owner edge extraction ceiling', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     const statusAtSecret = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
     expect(statusAtSecret.edgeExtraction.ceiling).toBe(Sensitivity.Secret);

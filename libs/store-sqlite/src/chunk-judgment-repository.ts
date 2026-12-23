@@ -1,9 +1,23 @@
-import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentRepository, EdgeOriginRepository, SqlDatabase } from '@akasha/core';
+import type {
+  ChunkJudgment,
+  ChunkJudgmentKey,
+  ChunkJudgmentRepository,
+  ChunkJudgmentTally,
+  EdgeOriginRepository,
+  SqlDatabase,
+} from '@akasha/core';
 import { DATABASE_TRUE } from '@akasha/core';
-import { chunkJudgmentByKeyStatement, insertChunkJudgmentStatement, insertEdgeOriginStatements } from './chunk-judgment-statements';
+import {
+  chunkJudgmentByKeyStatement,
+  insertChunkJudgmentStatement,
+  insertEdgeOriginStatements,
+  winningChunkJudgmentTalliesStatement,
+} from './chunk-judgment-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 type ChunkJudgmentRow = Omit<ChunkJudgment, 'injectionSignal'> & { injectionSignal: number };
+
+type ChunkJudgmentTallyRow = Omit<ChunkJudgmentTally, 'injectionSignal'> & { injectionSignal: number };
 
 export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase }): ChunkJudgmentRepository {
   return {
@@ -13,6 +27,10 @@ export function sqlChunkJudgmentRepository({ database }: { database: SqlDatabase
       return { ...row, injectionSignal: row.injectionSignal === DATABASE_TRUE };
     },
     saveOperation: (judgment: ChunkJudgment) => sqlWriteOperation({ statements: [insertChunkJudgmentStatement(judgment)] }),
+    countWinningByKind: async () => {
+      const rows = await database.all<ChunkJudgmentTallyRow>(winningChunkJudgmentTalliesStatement());
+      return rows.map((row) => ({ ...row, injectionSignal: row.injectionSignal === DATABASE_TRUE }));
+    },
   };
 }
 

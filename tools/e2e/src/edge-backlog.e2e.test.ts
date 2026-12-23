@@ -8,6 +8,9 @@ import {
   EdgeEligibility,
   IMPORT_BATCH_MAX_ITEMS,
   ImportOutcome,
+  judgedKindCountsOf,
+  type ChunkKind,
+  type KindVisibility,
   MediaType,
   Sensitivity,
   Tool,
@@ -34,6 +37,7 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
 };
+const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 type BacklogOutcome = {
   enqueued: number;
@@ -41,6 +45,7 @@ type BacklogOutcome = {
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
   remaining: number;
+  byJudgedKind: Record<ChunkKind, Record<KindVisibility, number>>;
 };
 
 let directory: string;
@@ -113,6 +118,7 @@ describe('edge extraction backlog on a large brain', () => {
         ineligible: 0,
         ineligibleByReason: NO_INELIGIBLE,
         remaining: 0,
+        byJudgedKind: NO_JUDGED_KINDS,
       });
     },
     SEED_TIMEOUT_MILLISECONDS,

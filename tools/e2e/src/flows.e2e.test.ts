@@ -25,6 +25,8 @@ const HINT_KEY = 'connection_setup_needed';
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const CLIENT = { slug: 'client-alpha', name: 'Client Alpha', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
 const CAREER_TEXT = 'Roadmap memo\nPending: send the synthetic roadmap to Marta';
+const LONG_SOURCE_CONTROL_CHARACTERS = 155_000;
+const LONG_SOURCE_TEXT = `Contrato longo${'\u0001'.repeat(LONG_SOURCE_CONTROL_CHARACTERS)}`;
 const CLIENT_TEXT = 'Kickoff memo\nPending: renew the synthetic alpha contract';
 
 type Setup = { state: ConnectionBoxState; boxes: { slug: string }[]; selection: { mode: ConnectionBoxMode; boxes: string[] } | null };
@@ -211,11 +213,21 @@ describe.runIf(process.platform === 'darwin')('the akasha command line', () => {
     const whoami = runCli({ args: ['whoami'], keychainService });
     expect(whoami.status, whoami.output).toBe(0);
     expect(whoami.output).toContain(`role: ${AgentRole.Owner}`);
+    const longSourceId = await remember({
+      box: { ...CAREER, slug: 'work-secret', sensitivity: Sensitivity.Secret },
+      title: 'Contrato longo',
+      text: LONG_SOURCE_TEXT,
+    });
     const exportDirectory = join(directory, 'export');
     const exported = runCli({ args: ['export', '--out', exportDirectory], keychainService });
     expect(exported.status, exported.output).toBe(0);
     await access(join(exportDirectory, 'manifest.json'));
-    expect(await readFile(join(exportDirectory, 'records.jsonl'), 'utf8')).toContain('synthetic alpha contract');
+    const exportedLines = (await readFile(join(exportDirectory, 'records.jsonl'), 'utf8')).trim().split('\n');
+    expect(exportedLines.join('\n')).toContain('synthetic alpha contract');
+    const longSource = exportedLines
+      .map((line) => JSON.parse(line) as { record: string; id: string; text?: string })
+      .find((record) => record.record === 'source' && record.id === longSourceId);
+    expect(longSource?.text).toBe(LONG_SOURCE_TEXT);
     const logout = runCli({ args: ['logout'], keychainService });
     expect(logout.status, logout.output).toBe(0);
     expect(hasKeychainItem({ keychainService })).toBe(false);

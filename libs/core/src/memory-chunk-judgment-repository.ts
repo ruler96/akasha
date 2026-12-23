@@ -1,8 +1,30 @@
-import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentRepository } from './chunk-judgment';
+import {
+  type ChunkJudgment,
+  type ChunkJudgmentKey,
+  type ChunkJudgmentRepository,
+  type ChunkJudgmentTally,
+  winningJudgmentOf,
+} from './chunk-judgment';
 import { memoryWriteOperationOf } from './unit-of-work';
 
 function keyTextOf({ key }: { key: ChunkJudgmentKey }): string {
   return [key.sourceId, key.windowIndex, key.windowSha256, key.promptVersion, key.stage].join('|');
+}
+
+function chunkTextOf({ judgment }: { judgment: ChunkJudgment }): string {
+  return [judgment.sourceId, judgment.windowIndex, judgment.windowSha256].join('|');
+}
+
+function talliesOf({ judgments }: { judgments: ChunkJudgment[] }): ChunkJudgmentTally[] {
+  const chunkTexts = [...new Set(judgments.map((judgment) => chunkTextOf({ judgment })))];
+  const winners = chunkTexts
+    .map((chunkText) => winningJudgmentOf({ judgments: judgments.filter((judgment) => chunkTextOf({ judgment }) === chunkText) }))
+    .filter((winner): winner is ChunkJudgment => winner !== null);
+  return winners.reduce<ChunkJudgmentTally[]>((tallies, winner) => {
+    const existing = tallies.find((tally) => tally.kind === winner.kind && tally.injectionSignal === winner.injectionSignal);
+    if (existing === undefined) return [...tallies, { kind: winner.kind, injectionSignal: winner.injectionSignal, count: 1 }];
+    return tallies.map((tally) => (tally === existing ? { ...tally, count: tally.count + 1 } : tally));
+  }, []);
 }
 
 export function memoryChunkJudgmentRepository(): ChunkJudgmentRepository {
@@ -21,5 +43,6 @@ export function memoryChunkJudgmentRepository(): ChunkJudgmentRepository {
           stored.delete(keyTextOf({ key: judgment }));
         },
       }),
+    countWinningByKind: async () => talliesOf({ judgments: [...stored.values()] }),
   };
 }

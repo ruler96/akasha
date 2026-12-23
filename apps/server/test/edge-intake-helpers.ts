@@ -2,6 +2,7 @@ import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
   constantOwnerIgnoredChunkKindsOf,
+  memoryChunkJudgmentRepository,
   DEFAULT_IGNORED_CHUNK_KINDS,
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -115,6 +116,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     storeOwnerEdgeCeiling: async () => undefined,
     ownerIgnoredChunkKinds: constantOwnerIgnoredChunkKindsOf({ ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
+    chunkJudgments: memoryChunkJudgmentRepository(),
     storeOwnerIgnoredChunkKinds: async () => undefined,
   };
 }

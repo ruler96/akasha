@@ -9,6 +9,8 @@ import {
   Domain,
   EdgeEligibility,
   EdgeJobState,
+  judgedKindCountsOf,
+  KindVisibility,
   MediaType,
   RelationKind,
   Sensitivity,
@@ -66,6 +68,7 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
 };
+const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 type BacklogOutcome = {
   enqueued: number;
@@ -73,6 +76,7 @@ type BacklogOutcome = {
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
   remaining: number;
+  byJudgedKind: Record<ChunkKind, Record<KindVisibility, number>>;
 };
 
 let directory: string;
@@ -162,6 +166,7 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      byJudgedKind: { ...NO_JUDGED_KINDS, [ChunkKind.Conversation]: { [KindVisibility.Visible]: 1, [KindVisibility.Ignored]: 0 } },
     });
     expect(await proposedRelationshipsOf()).toBe(1);
     expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(1);
