@@ -1,5 +1,5 @@
 import { estimateVerifyUsd } from './import-cost-adapter';
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeRetryAdapters } from './node-adapters';
 import { type Fetcher, withRateLimitRetry } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
@@ -124,7 +124,7 @@ describe('stress: plans, slow servers and big files', () => {
         retryAfter: '0',
       });
       const startedAt = performance.now();
-      const report = await runPlan({ fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher: slow.fetcher }) });
+      const report = await runPlan({ fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher: slow.fetcher }) });
       const seconds = secondsOf({ startedAt });
       console.info(`slow plan of ${SLOW_ITEM_COUNT} items with ${RATE_LIMITED_CALLS} rate limits: ${seconds.toFixed(2)} s`);
       expect(report).toMatchObject({ created: SLOW_ITEM_COUNT, failures: [] });
