@@ -25,6 +25,7 @@ import { sqlEdgeJobRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/sto
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runEdgeSlice, type EdgeSource, type EdgeSourceReader, type EdgeWriter } from '../src/edge-extraction-runner';
+import { contentHashOf } from '../src/source-intake';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
@@ -38,7 +39,7 @@ const EDGE = {
   evidence: 'sócia da Brisa Tecnologia',
 };
 const COST_USD = 0.01;
-const CONTENT_HASH = 'a'.repeat(64);
+const CONTENT_HASH = contentHashOf({ text: TEXT });
 const PROMPT_VERSION = 'v1';
 const MODEL = 'qwen/qwen4-35b-a3b';
 const SOURCE_ID = 'source-work';
@@ -46,11 +47,26 @@ const SOURCE_ID = 'source-work';
 const clock = { now: () => NOW_MILLISECONDS };
 const random = { uuid: () => 'unused', fraction: () => 1, bytes: ({ length }: { length: number }) => new Uint8Array(length) };
 
-async function seedSource({ database, sensitivity }: { database: SqlDatabase; sensitivity: Sensitivity }): Promise<void> {
+async function seedSource({
+  database,
+  sensitivity,
+  sourceId = SOURCE_ID,
+}: {
+  database: SqlDatabase;
+  sensitivity: Sensitivity;
+  sourceId?: string;
+}): Promise<void> {
   await database.run({
     sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
       VALUES (?, 'note', ?, ?, ?, 'work', ?, 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [SOURCE_ID, CONTENT_HASH, `r2-${SOURCE_ID}`, NOW, sensitivity, defaultBoxSlug({ domain: Domain.Work, sensitivity })],
+    params: [
+      sourceId,
+      contentHashOf({ text: sourceId }),
+      `r2-${sourceId}`,
+      NOW,
+      sensitivity,
+      defaultBoxSlug({ domain: Domain.Work, sensitivity }),
+    ],
   });
 }
 
@@ -102,6 +118,10 @@ function readerOf({ source }: { source: EdgeSource | null }): EdgeSourceReader {
   return { readSource: async () => source };
 }
 
+function textOf({ sourceId }: { sourceId: string }): string {
+  return `${TEXT} ${sourceId}`;
+}
+
 function personalSource(): EdgeSource {
   return { text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: false };
 }
@@ -123,6 +143,7 @@ async function runWith({
   writer = recordingWriter(),
   pauses = recordingPause(),
   language = VerificationLanguage.Portuguese,
+  reader = readerOf({ source }),
 }: {
   database: SqlDatabase;
   extractor: EdgeExtractor;
@@ -130,6 +151,7 @@ async function runWith({
   writer?: EdgeWriter;
   pauses?: ReturnType<typeof recordingPause>;
   language?: VerificationLanguage;
+  reader?: EdgeSourceReader;
 }): Promise<string | null> {
   return runEdgeSlice({
     language,
@@ -138,7 +160,7 @@ async function runWith({
     edgeJobs: sqlEdgeJobRepository({ database }),
     spendLedger: sqlSpendLedger({ database }),
     extractor,
-    sources: readerOf({ source }),
+    sources: reader,
     writer,
     clock,
     random,
@@ -164,6 +186,26 @@ async function spendToday({ database }: { database: SqlDatabase }): Promise<numb
 }
 
 describe('edge extraction runner', () => {
+  it('finishes a job whose text was grown by media text without extracting it, the job of the grown text runs', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database, sensitivity: Sensitivity.Personal });
+        await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
+        const extractor = extractorReturning({ outcomes: [{ edges: [EDGE], costUsd: COST_USD }] });
+        const grownText = `${TEXT}\n\nTranscrição do áudio.`;
+        await runWith({
+          database,
+          extractor,
+          source: { text: grownText, sensitivity: Sensitivity.Personal, injectionSuspected: false },
+        });
+        expect(extractor.calls).toBe(0);
+        expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Done, attempts: 0, last_error: null, cost_usd: 0 }]);
+      },
+    });
+  });
+
   it('extracts a pending job, writes its edges and records the spend', async () => {
     const owner = await createOwner();
     await withBrain({
@@ -319,14 +361,15 @@ describe('edge extraction runner', () => {
     await withBrain({
       owner,
       work: async (database) => {
-        await seedSource({ database, sensitivity: Sensitivity.Personal });
+        const sourceIds = [1, 2, 3, 4, 5].map((index) => `source-${index}`);
+        await Promise.all(sourceIds.map((sourceId) => seedSource({ database, sensitivity: Sensitivity.Personal, sourceId })));
         await Promise.all(
-          [1, 2, 3, 4, 5].map((index) =>
+          sourceIds.map((sourceId) =>
             sqlUnitOfWork({ database }).commit({
               operations: [
                 sqlEdgeJobRepository({ database }).enqueueOperation({
-                  sourceId: SOURCE_ID,
-                  contentSha256: `${index}`.padStart(64, 'b'),
+                  sourceId,
+                  contentSha256: contentHashOf({ text: textOf({ sourceId }) }),
                   promptVersion: PROMPT_VERSION,
                   model: MODEL,
                   at: NOW,
@@ -336,7 +379,14 @@ describe('edge extraction runner', () => {
           ),
         );
         const extractor = extractorReturning({ outcomes: [{ edges: [], costUsd: 0 }] });
-        await runWith({ database, extractor });
+        const reader: EdgeSourceReader = {
+          readSource: async ({ sourceId }) => ({
+            text: textOf({ sourceId }),
+            sensitivity: Sensitivity.Personal,
+            injectionSuspected: false,
+          }),
+        };
+        await runWith({ database, extractor, reader });
         expect(extractor.calls).toBe(5);
         expect(extractor.maxInFlight).toBeLessThanOrEqual(EDGE_CONCURRENCY);
       },

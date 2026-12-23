@@ -1,9 +1,18 @@
-import { Sensitivity, type EdgeBacklogSource, type EdgeJobRepository, type EdgeSourceCatalog, type NewEdgeJob } from '@akasha/core';
+import {
+  Sensitivity,
+  type EdgeBacklogSource,
+  type EdgeJobKey,
+  type EdgeJobRepository,
+  type EdgeSourceCatalog,
+  type NewEdgeJob,
+} from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { enqueueEdgeBacklogOf } from '../src/edge-backlog';
 import { EDGE_BACKLOG_PAGE_SIZE } from '../src/constants';
+import { contentHashOf } from '../src/source-intake';
 
 const ELIGIBLE_TEXT = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
+const GROWN_TEXT = `${ELIGIBLE_TEXT}\n\nTranscricao do audio: a Ana aceitou revisar o orcamento.`;
 const AT = '2026-12-22T10:00:00.000Z';
 const LIMIT = 5;
 const SOURCE_COUNT = EDGE_BACKLOG_PAGE_SIZE * 5 + 7;
@@ -43,11 +52,15 @@ function pagedCatalogOf({
   };
 }
 
-function jobRepositoryOf({ queuedIds, enqueued }: { queuedIds: string[]; enqueued: string[] }): EdgeJobRepository {
+function keyOf({ sourceId, text }: { sourceId: string; text: string }): EdgeJobKey {
+  return { sourceId, contentSha256: contentHashOf({ text }) };
+}
+
+function jobRepositoryOf({ queuedKeys, enqueued }: { queuedKeys: EdgeJobKey[]; enqueued: EdgeJobKey[] }): EdgeJobRepository {
   return {
-    queuedSourceIds: () => Promise.resolve(queuedIds),
+    queuedKeys: () => Promise.resolve(queuedKeys),
     enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => {
-      enqueued.push(...jobs.map((job) => job.sourceId));
+      enqueued.push(...jobs.map(({ sourceId, contentSha256 }) => ({ sourceId, contentSha256 })));
       return Promise.resolve();
     },
   } as unknown as EdgeJobRepository;
@@ -58,18 +71,18 @@ describe('enqueueEdgeBacklogOf', () => {
     const sources = Array.from({ length: SOURCE_COUNT }, (_, index) => sourceOf({ index, text: ELIGIBLE_TEXT }));
     const requestedLimits: number[] = [];
     const largestPage: number[] = [];
-    const enqueued: string[] = [];
+    const enqueued: EdgeJobKey[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits, largestPage }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
     });
 
     expect(backlog).toEqual({ enqueued: LIMIT, alreadyQueued: 0, ineligible: 0, remaining: SOURCE_COUNT - LIMIT });
-    expect(enqueued).toEqual(sources.slice(0, LIMIT).map((source) => source.sourceId));
+    expect(enqueued).toEqual(sources.slice(0, LIMIT).map((source) => keyOf({ sourceId: source.sourceId, text: ELIGIBLE_TEXT })));
     expect(requestedLimits.every((limit) => limit === EDGE_BACKLOG_PAGE_SIZE)).toBe(true);
     expect(Math.max(...largestPage)).toBeLessThanOrEqual(EDGE_BACKLOG_PAGE_SIZE);
   });
@@ -81,18 +94,18 @@ describe('enqueueEdgeBacklogOf', () => {
       sourceOf({ index: 2, text: ELIGIBLE_TEXT }),
       sourceOf({ index: 3, text: '   ' }),
     ];
-    const enqueued: string[] = [];
+    const enqueued: EdgeJobKey[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [sourceIdOf({ index: 0 })], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
     });
 
     expect(backlog).toEqual({ enqueued: 2, alreadyQueued: 1, ineligible: 1, remaining: 0 });
-    expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 })]);
+    expect(enqueued).toEqual([1, 2].map((index) => keyOf({ sourceId: sourceIdOf({ index }), text: ELIGIBLE_TEXT })));
   });
 
   it('queues the intimate and secret sources when the owner ceiling is secret', async () => {
@@ -100,18 +113,42 @@ describe('enqueueEdgeBacklogOf', () => {
       { ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Intimate },
       { ...sourceOf({ index: 1, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Secret },
     ];
-    const enqueued: string[] = [];
+    const enqueued: EdgeJobKey[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       at: AT,
       ceiling: Sensitivity.Secret,
       limit: LIMIT,
     });
 
     expect(backlog).toEqual({ enqueued: 2, alreadyQueued: 0, ineligible: 0, remaining: 0 });
-    expect(enqueued).toEqual([sourceIdOf({ index: 0 }), sourceIdOf({ index: 1 })]);
+    expect(enqueued).toEqual([0, 1].map((index) => keyOf({ sourceId: sourceIdOf({ index }), text: ELIGIBLE_TEXT })));
+  });
+
+  it('queues a source again when its text grew, and not when the grown text is already queued', async () => {
+    const sources = [sourceOf({ index: 0, text: GROWN_TEXT })];
+    const enqueued: EdgeJobKey[] = [];
+
+    const grown = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: ELIGIBLE_TEXT })], enqueued }),
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+    });
+    expect(grown).toEqual({ enqueued: 1, alreadyQueued: 0, ineligible: 0, remaining: 0 });
+    expect(enqueued).toEqual([keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })]);
+
+    const queued = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [keyOf({ sourceId: sourceIdOf({ index: 0 }), text: GROWN_TEXT })], enqueued: [] }),
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+    });
+    expect(queued).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, remaining: 0 });
   });
 
   it('counts the intimate and secret sources as ineligible under the default personal ceiling', async () => {
@@ -119,11 +156,11 @@ describe('enqueueEdgeBacklogOf', () => {
       { ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Intimate },
       { ...sourceOf({ index: 1, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Secret },
     ];
-    const enqueued: string[] = [];
+    const enqueued: EdgeJobKey[] = [];
 
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,

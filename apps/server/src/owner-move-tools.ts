@@ -57,6 +57,7 @@ type OwnerMoveToolsContext = Pick<
   | 'boxRepository'
   | 'clock'
   | 'database'
+  | 'edgeJobs'
   | 'intakeRepository'
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
@@ -163,6 +164,7 @@ export function registerOwnerMoveTools({ server, context }: { server: ToolServer
           clock: context.clock,
           repositories: {
             auditLog: context.auditLog,
+            edgeJobs: context.edgeJobs,
             intakeRepository: context.intakeRepository,
             mediaJobRepository: context.mediaJobRepository,
             mediaPreparationRepository: context.mediaPreparationRepository,

@@ -27,6 +27,7 @@ import {
   type Random,
   type SpendLedger,
 } from '@akasha/core';
+import { contentHashOf } from './source-intake';
 
 export type EdgeSource = { text: string; sensitivity: Sensitivity; injectionSuspected: boolean };
 
@@ -72,6 +73,17 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
       attempts: job.attempts,
       lastError: EDGE_SOURCE_MISSING_ERROR,
+      costUsd: 0,
+      at,
+    });
+    return JobStep.Continue;
+  }
+  if (contentHashOf({ text: source.text }) !== job.contentSha256) {
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
+      attempts: job.attempts,
+      lastError: null,
       costUsd: 0,
       at,
     });

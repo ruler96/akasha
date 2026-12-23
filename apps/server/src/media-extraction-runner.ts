@@ -50,6 +50,7 @@ import {
   type VerificationDecision,
   type WriteOperation,
 } from '@akasha/core';
+import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
 import type { RoleContext } from './context';
 import { MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS, MEDIA_MISSING_OBJECT_REASON, MEDIA_SOURCE_MISSING_REASON } from './constants';
@@ -60,6 +61,7 @@ import { runPreparation, type PreparationEnvironment, type WriteMedia } from './
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
+import { contentHashOf } from './source-intake';
 
 type MediaRange = { offset: number; length: number };
 
@@ -80,6 +82,7 @@ export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
 type MediaRunnerRepositories = Pick<
   RoleContext,
   | 'auditLog'
+  | 'edgeJobs'
   | 'intakeRepository'
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
@@ -99,9 +102,16 @@ function extractedTextOperationsOf({
   plan: ExtractedTextPlan;
   at: string;
 }): WriteOperation[] {
-  const { auditLog, intakeRepository, verificationRepository } = repositories;
+  const { auditLog, edgeJobs, intakeRepository, verificationRepository } = repositories;
   return [
     intakeRepository.appendTextOperation({ sourceId: current.sourceId, text: plan.text.appended }),
+    edgeJobs.enqueueOperation({
+      sourceId: current.sourceId,
+      contentSha256: contentHashOf({ text: `${current.text}${plan.text.appended}` }),
+      promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
+      model: OPENROUTER_EDGE_MODEL,
+      at,
+    }),
     intakeRepository.clearChunksOperation({ sourceId: current.sourceId }),
     intakeRepository.indexExcerptsOperation({
       sourceId: current.sourceId,

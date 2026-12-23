@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AgentRole, ConnectionBoxMode, Domain, EdgeJobState, MediaType, RelationKind, Sensitivity, Tool } from '@akasha/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
-import { DIRECTORY_PREFIX } from './constants';
+import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
@@ -35,6 +36,18 @@ const OTHER_EDGE = {
 type Remembered = { sourceId: string; alreadyRegistered: boolean };
 type BriefOutcome = { pending: { proposedRelationships: number } };
 type ExtractionOutcome = { edgeExtraction: { countByState: Record<EdgeJobState, number>; spendTodayUsd: number } };
+const MEDIA_NOTE_TEXT = 'Nota de carreira sobre a reunião de planejamento da equipe de produto.';
+const MEDIA_TEXT = 'Rafael é cliente da Atlas desde 2025 e assinou a renovação da parceria em dezembro.';
+const MEDIA_EDGE = {
+  from: 'Rafael',
+  relation: RelationKind.ClientOf,
+  label: RelationKind.ClientOf,
+  to: 'Atlas',
+  evidence: 'Rafael é cliente da Atlas',
+};
+const MEDIA_MIME = 'text/plain';
+const MEDIA_REFERENCE = 'edge-media-note';
+const ORIGINAL_DATE = '2026-03-04';
 const BACKLOG_LIMIT = 10;
 
 type BacklogOutcome = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
@@ -136,4 +149,64 @@ describe('edge extraction with a stubbed OpenRouter', () => {
     );
     expect(stub.requests).toHaveLength(2);
   });
+
+  it(
+    'extracts once more when media text is attached to a source whose edges already ran',
+    async () => {
+      const requestsBefore = stub.requests.length;
+      stub.answer({ edges: [MEDIA_EDGE] });
+      await contentOfCall({
+        token: owner.accessToken,
+        name: Tool.ImportSources,
+        args: {
+          items: [
+            {
+              externalReference: MEDIA_REFERENCE,
+              originalDate: ORIGINAL_DATE,
+              box: CAREER.slug,
+              sourceType: MediaType.Note,
+              title: 'Nota de carreira com anexo',
+              text: MEDIA_NOTE_TEXT,
+              model: 'e2e',
+              media: [],
+            },
+          ],
+        },
+      });
+      await vi.waitFor(
+        () => {
+          expect(stub.requests).toHaveLength(requestsBefore + 1);
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
+      const bytes = new TextEncoder().encode(MEDIA_TEXT);
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      const stored = await fetch(`${SERVER_ORIGIN}/mcp/media/${sha256}`, {
+        method: 'PUT',
+        headers: { authorization: `Bearer ${owner.accessToken}`, 'content-type': MEDIA_MIME },
+        body: bytes,
+      });
+      expect(stored.status).toBe(200);
+      await contentOfCall({
+        token: owner.accessToken,
+        name: Tool.AttachMedia,
+        args: { attachments: [{ externalReference: MEDIA_REFERENCE, sha256s: [sha256] }] },
+      });
+      await vi.waitFor(
+        () => {
+          expect(stub.requests).toHaveLength(requestsBefore + 2);
+        },
+        { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
+      );
+      expect(stub.requests.at(-1)?.body).toContain(MEDIA_TEXT);
+      const backlog = await contentOfCall<BacklogOutcome>({
+        token: owner.accessToken,
+        name: Tool.EdgeExtractionBacklog,
+        args: { limit: BACKLOG_LIMIT },
+      });
+      expect(backlog.enqueued).toBe(0);
+      expect(stub.requests).toHaveLength(requestsBefore + 2);
+    },
+    EXTRACTION_TIMEOUT_MILLISECONDS * 3,
+  );
 });

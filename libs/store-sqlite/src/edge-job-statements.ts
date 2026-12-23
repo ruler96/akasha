@@ -33,7 +33,7 @@ export function staleRunningJobsStatement({ staleBefore, at }: { staleBefore: st
 
 export function dueEdgeJobsStatement({ limit }: { limit: number }): SqlStatement {
   return {
-    sql: 'SELECT id, source_id AS sourceId, attempts FROM edge_jobs WHERE state = ? ORDER BY id LIMIT ?',
+    sql: 'SELECT id, source_id AS sourceId, content_sha256 AS contentSha256, attempts FROM edge_jobs WHERE state = ? ORDER BY id LIMIT ?',
     params: [EdgeJobState.Pending, limit],
   };
 }
@@ -94,6 +94,9 @@ export function failedEdgeJobsStatement({ limit }: { limit: number }): SqlStatem
   };
 }
 
-export function queuedEdgeSourcesStatement({ promptVersion, model }: { promptVersion: string; model: string }): SqlStatement {
-  return { sql: 'SELECT source_id AS sourceId FROM edge_jobs WHERE prompt_version = ? AND model = ?', params: [promptVersion, model] };
+export function queuedEdgeKeysStatement({ promptVersion, model }: { promptVersion: string; model: string }): SqlStatement {
+  return {
+    sql: 'SELECT source_id AS sourceId, content_sha256 AS contentSha256 FROM edge_jobs WHERE prompt_version = ? AND model = ?',
+    params: [promptVersion, model],
+  };
 }

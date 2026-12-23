@@ -1,4 +1,4 @@
-import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobRepository, SqlDatabase } from '@akasha/core';
+import type { DueEdgeJob, EdgeJobCount, EdgeJobFailure, EdgeJobKey, EdgeJobRepository, SqlDatabase } from '@akasha/core';
 import { sqlWriteOperation } from './unit-of-work';
 import {
   claimEdgeJobStatement,
@@ -9,7 +9,7 @@ import {
   enqueueEdgeJobStatement,
   failedEdgeJobsStatement,
   finishEdgeJobStatement,
-  queuedEdgeSourcesStatement,
+  queuedEdgeKeysStatement,
   staleRunningJobsStatement,
 } from './edge-job-statements';
 
@@ -18,10 +18,7 @@ export function sqlEdgeJobRepository({ database }: { database: SqlDatabase }): E
     enqueueAll: ({ jobs }) => database.transaction(jobs.map((job) => enqueueEdgeJobStatement(job))),
     enqueueOperation: (job) => sqlWriteOperation({ statements: [enqueueEdgeJobStatement(job)] }),
     deleteForSourceOperation: ({ sourceId }) => sqlWriteOperation({ statements: [deleteEdgeJobsForSourceStatement({ sourceId })] }),
-    queuedSourceIds: async ({ promptVersion, model }) => {
-      const rows = await database.all<{ sourceId: string }>(queuedEdgeSourcesStatement({ promptVersion, model }));
-      return rows.map(({ sourceId }) => sourceId);
-    },
+    queuedKeys: ({ promptVersion, model }) => database.all<EdgeJobKey>(queuedEdgeKeysStatement({ promptVersion, model })),
     resetStaleRunning: ({ staleBefore, at }) => database.run(staleRunningJobsStatement({ staleBefore, at })),
     dueJobs: ({ limit }) => database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit })),
     claim: ({ id, at }) => database.run(claimEdgeJobStatement({ id, at })),

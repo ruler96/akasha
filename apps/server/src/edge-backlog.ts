@@ -2,12 +2,14 @@ import {
   isEligibleForEdges,
   type EdgeBacklogCursor,
   type EdgeBacklogSource,
+  type EdgeJobKey,
   type EdgeJobRepository,
   type EdgeSourceCatalog,
   type Sensitivity,
 } from '@akasha/core';
 import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { EDGE_BACKLOG_PAGE_SIZE } from './constants';
+import { contentHashOf } from './source-intake';
 
 export type EdgeBacklog = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
 
@@ -20,16 +22,20 @@ type BacklogTally = {
 
 const EMPTY_TALLY: BacklogTally = { ineligible: 0, alreadyQueued: 0, pendingCount: 0, pending: [] };
 
+function edgeKeyOf({ sourceId, contentSha256 }: EdgeJobKey): string {
+  return `${sourceId}/${contentSha256}`;
+}
+
 function tallyOf({
   tally,
   page,
-  queuedSourceIds,
+  queuedKeys,
   limit,
   ceiling,
 }: {
   tally: BacklogTally;
   page: EdgeBacklogSource[];
-  queuedSourceIds: Set<string>;
+  queuedKeys: Set<string>;
   limit: number;
   ceiling: Sensitivity;
 }): BacklogTally {
@@ -41,7 +47,9 @@ function tallyOf({
       injectionSuspected: source.injectionSuspected,
     });
     if (!isEligible) return { ...accumulated, ineligible: accumulated.ineligible + 1 };
-    if (queuedSourceIds.has(source.sourceId)) return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
+    const contentSha256 = contentHashOf({ text: source.text });
+    if (queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256 })))
+      return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
     return {
       ...accumulated,
       pendingCount: accumulated.pendingCount + 1,
@@ -52,26 +60,26 @@ function tallyOf({
 
 async function scanBacklogOf({
   edgeSources,
-  queuedSourceIds,
+  queuedKeys,
   limit,
   ceiling,
   after,
   tally,
 }: {
   edgeSources: EdgeSourceCatalog;
-  queuedSourceIds: Set<string>;
+  queuedKeys: Set<string>;
   limit: number;
   ceiling: Sensitivity;
   after: EdgeBacklogCursor | null;
   tally: BacklogTally;
 }): Promise<BacklogTally> {
   const page = await edgeSources.backlogPage({ after, limit: EDGE_BACKLOG_PAGE_SIZE });
-  const next = tallyOf({ tally, page, queuedSourceIds, limit, ceiling });
+  const next = tallyOf({ tally, page, queuedKeys, limit, ceiling });
   const lastSource = page.at(-1);
   if (page.length < EDGE_BACKLOG_PAGE_SIZE || lastSource === undefined) return next;
   return scanBacklogOf({
     edgeSources,
-    queuedSourceIds,
+    queuedKeys,
     limit,
     ceiling,
     after: { ingestedAt: lastSource.ingestedAt, sourceId: lastSource.sourceId },
@@ -92,14 +100,14 @@ export async function enqueueEdgeBacklogOf({
   limit: number;
   ceiling: Sensitivity;
 }): Promise<EdgeBacklog> {
-  const queuedSourceIds = new Set(
-    await edgeJobs.queuedSourceIds({ promptVersion: EDGE_EXTRACTION_PROMPT_VERSION, model: OPENROUTER_EDGE_MODEL }),
+  const queuedKeys = new Set(
+    (await edgeJobs.queuedKeys({ promptVersion: EDGE_EXTRACTION_PROMPT_VERSION, model: OPENROUTER_EDGE_MODEL })).map(edgeKeyOf),
   );
-  const tally = await scanBacklogOf({ edgeSources, queuedSourceIds, limit, ceiling, after: null, tally: EMPTY_TALLY });
+  const tally = await scanBacklogOf({ edgeSources, queuedKeys, limit, ceiling, after: null, tally: EMPTY_TALLY });
   await edgeJobs.enqueueAll({
     jobs: tally.pending.map((source) => ({
       sourceId: source.sourceId,
-      contentSha256: source.contentHash,
+      contentSha256: contentHashOf({ text: source.text }),
       promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
       model: OPENROUTER_EDGE_MODEL,
       at,
