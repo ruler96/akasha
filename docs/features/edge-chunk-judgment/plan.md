@@ -14,10 +14,10 @@
 
 ## PR A: storage, policy and the filtered reads
 
-- Migration: `owners.ignored_chunk_kinds` (explicit default on every row), `edge_chunk_judgments` table with the unique key, `edges` gets `source_window_index` and the `unjudged` backfill of kind for existing edges.
+- Migration: `owners.ignored_chunk_kinds` (explicit default on every row), `edge_chunk_judgments` table with the unique key including the stage, `edge_origins` (one row per edge and chunk), and the `unjudged` backfill of kind for existing edges.
 - Store: `ChunkJudgmentRepository` in `libs/store-sqlite`, with the repository contract run against the fake and the SQL adapter.
 - Policy: `set_ignored_chunk_kinds` owner-only tool; the value cached in the Durable Object with each MCP request, as the edge ceiling is.
-- Reads: `neighbors`, `path`, `relationship_timeline` and the proposal list hide edges of ignored kinds. Tests assert hidden edges are still in the table.
+- Reads: every edge-returning tool goes through the visibility filter (`neighbors`, `path`, `relationship_timeline`, `person`, `brief`, `review_relationship`); the architecture gate flags a graph edge read outside it. Tests assert hidden edges are still in the table.
 
 ## PR B: extractor, prompt and the real contract
 

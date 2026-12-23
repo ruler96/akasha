@@ -13,10 +13,15 @@ Every checkbox states the input and the exact expected outcome. A ticked box car
 
 ## PR A (storage, policy, filtered reads)
 
+- [x] `libs/core/test/chunk-judgment-rules.test.ts` — effective kinds add `manipulation-attempt` when the injection signal fired, whatever the model kind; the winner is the full judgment when present, otherwise the sample, otherwise none; a source with 3 chunks skips the sample stage and 4 does not; an edge is hidden only when every origin is ignored, and an origin with any ignored effective kind counts as ignored; an edge with no origins is not hidden. — evidence: red run failed on the undefined `ChunkJudgmentStage`, then passed after implementation.
+
 - [ ] Repository contract (fake and SQL): `save` then `find` with the same key returns the judgment; a second `save` with the same key is a no-op and does not duplicate.
 - [ ] A judgment with another prompt version is not found for the current key.
 - [ ] Migration: an existing edge gets `unjudged`; an existing owner gets the default policy; a row with no policy is an error at read time.
-- [ ] `neighbors`/`path`/`relationship_timeline`/proposals: an edge of an ignored kind is hidden; after un-ignoring it is shown again; the row count is unchanged in both states.
+- [ ] Every edge-returning tool hides an edge whose origins are all ignored: `neighbors`, `path` (the walk does not use it), `relationship_timeline`, `person`, `brief` (proposed relationships), and `review_relationship` (refuses with the policy named). One test per tool, each asserting the edge is absent in the ignored state and present again after un-ignoring; the row count is unchanged in both states.
+- [ ] An edge with one ignored origin and one read origin is shown in every tool above.
+- [ ] Architecture gate: a call to a graph edge read (`neighborEdges`, `edgesBetween`, `reachedPath`, `edgesByIds`) outside the visibility filter is a violation, so a new tool cannot skip the filter.
+- [ ] A manipulated chunk (`injectionSignal` true) of an ordinary kind is hidden when `manipulation-attempt` is ignored, and shown when it is not.
 
 ## PR B (extractor and prompt)
 
@@ -32,6 +37,8 @@ Every checkbox states the input and the exact expected outcome. A ticked box car
 - [ ] Spend: both stages record their spend with the stage; the total is counted against the daily cap; a cap hit stops the run without a new read.
 - [ ] Eligibility: code-shaped text, a `{{` placeholder and an injection phrase are eligible (the rules left eligibility); empty text and text above the ceiling are not.
 - [ ] Injection signal: a flagged chunk is read; its proposals are stored; they are not visible as confirmed relationships.
+- [ ] Sample and full judgments of one chunk coexist under the key with the stage; the winner is the full one.
+- [ ] Short source (3 chunks) goes straight to the full stage: the fake extractor is called once per chunk and no sample call is made.
 - [ ] Re-run is idempotent: the same source, the same policy and the same prompt version produce no second judgment and no second charge.
 
 ## PR D (backfill)
