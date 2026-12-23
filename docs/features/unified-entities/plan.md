@@ -8,7 +8,7 @@ This PR is docs only. No code moves until the owner approves the plan. Merge, mo
 
 This PR is docs only. No code moves until the owner approves the plan. Merge, move and forget code (`merge_entities`, `move_sources`, `forget`) is not touched before PR 5, because other tracks are working in those areas.
 
-**Dependency.** PR 2 changes the `edges` key and the edge reads, so it comes after track-x's relationships auto-accept PR (branch `feat/relationship-auto-accept`), which also touches edges. PR 2 is rebased onto that PR's merge, not in parallel with it.
+**Dependency.** PR 2 changes the `edges` key and the edge reads, so it comes after track-x's relationships auto-accept PR (branch `feat/relationship-auto-accept`), which also touches edges. PR 2 merges main after that PR lands, not in parallel with it.
 
 Each PR keeps the app working on its own. The schema change lands with its migration, and every read keeps its current filter until its PR switches it.
 

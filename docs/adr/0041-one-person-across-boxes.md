@@ -1,6 +1,6 @@
 # 0041. One person across boxes, with names, facts and edges kept in their box
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [ADR 0008](0008-boxes-and-relationships-inside-one-owner.md) (the box model this amends), [ADR 0009](0009-per-connection-box-selection-and-passkey-approval-for-restricted-boxes.md) (grant box sets), [the unified entities design](../features/unified-entities/spec.md)
