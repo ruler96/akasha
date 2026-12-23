@@ -3,9 +3,12 @@ import {
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
   jsonInSql,
+  MILLISECONDS_PER_DAY,
   PREDICATE_SEPARATOR_CHARACTER,
   registerMediaStatement,
+  RESTORE_SESSION_LIFETIME_DAYS,
   restoreOrdered,
+  restoreRecordSchema,
   SearchKind,
   sourceMediaStatements,
   type RestoreRecord,
@@ -404,8 +407,9 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
 function mappedReferencesStatement({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): SqlStatement {
   const oldIdCondition = jsonInSql({ column: 'old_id', values: oldIds });
   return {
-    sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND ${oldIdCondition.sql}`,
-    params: [kind, ...oldIdCondition.params],
+    sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND ${oldIdCondition.sql}
+      UNION SELECT old_id AS oldId FROM restore_buffer WHERE kind = ? AND ${oldIdCondition.sql}`,
+    params: [kind, ...oldIdCondition.params, kind, ...oldIdCondition.params],
   };
 }
 
@@ -421,8 +425,23 @@ function openRestoreSessionStatement({ at }: { at: string }): SqlStatement {
   return { sql: 'INSERT INTO restore_session (id, started_at) VALUES (?, ?)', params: [SESSION_ROW_ID, at] };
 }
 
-function pendingSupersessionStatement(): SqlStatement {
-  return { sql: 'SELECT COUNT(*) AS total FROM restore_pending', params: [] };
+function oldIdOf({ record }: { record: RestoreRecord }): number | null {
+  if (!('id' in record)) return null;
+  if (typeof record.id !== 'number') return null;
+  return record.id;
+}
+
+function sourceIdOf({ record }: { record: RestoreRecord }): string | null {
+  if (record.record === ExportRecordKind.Source) return record.id;
+  if (!('sourceId' in record)) return null;
+  return record.sourceId;
+}
+
+function bufferedRecordStatements({ records }: { records: RestoreRecord[] }): SqlStatement[] {
+  return records.map((record) => ({
+    sql: 'INSERT INTO restore_buffer (record_json, kind, old_id, source_id) VALUES (?, ?, ?, ?)',
+    params: [JSON.stringify(record), record.record, oldIdOf({ record }), sourceIdOf({ record })],
+  }));
 }
 
 function resolvedSupersessionsSql(): string {
@@ -451,7 +470,10 @@ export function restoreBatchStatements({ records, at }: { records: RestoreRecord
 }
 
 function closeRestoreStatements(): SqlStatement[] {
-  return ['restore_pending', 'restore_map', 'restore_session'].map((table) => ({ sql: `DELETE FROM ${table}`, params: [] }));
+  return ['restore_buffer', 'restore_pending', 'restore_map', 'restore_session'].map((table) => ({
+    sql: `DELETE FROM ${table}`,
+    params: [],
+  }));
 }
 
 export function sqlRestoreRepository({ database }: { database: SqlDatabase }): RestoreRepository {
@@ -462,19 +484,35 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
   }
 
   return {
+    abandonExpiredSession: async ({ at }) => {
+      const session = await database.first<{ startedAt: string }>({
+        sql: 'SELECT started_at AS startedAt FROM restore_session',
+        params: [],
+      });
+      if (session === null) return;
+      const expiresAt = Date.parse(session.startedAt) + RESTORE_SESSION_LIFETIME_DAYS * MILLISECONDS_PER_DAY;
+      if (Date.parse(at) < expiresAt) return;
+      await database.transaction(closeRestoreStatements());
+    },
     isSessionOpen: async () => (await totalOf({ statement: restoreSessionStatement() })) > 0,
     hasSources: async () => (await totalOf({ statement: brainHasSourcesStatement() })) > 0,
-    hasPendingSupersessions: async () => (await totalOf({ statement: pendingSupersessionStatement() })) > 0,
     mappedOldIds: async ({ kind, oldIds }) => {
       const rows = await database.all<{ oldId: number }>(mappedReferencesStatement({ kind, oldIds }));
       return rows.map((row) => row.oldId);
     },
-    restoreBatch: async ({ records, at, isSessionOpen }) => {
+    stageBatch: async ({ records, at, isSessionOpen }) => {
       const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at })];
-      await database.transaction([...openStatements, ...restoreBatchStatements({ records, at })]);
+      await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
     },
-    close: async () => {
-      await database.transaction(closeRestoreStatements());
+    stagedRecords: async () => {
+      const rows = await database.all<{ recordJson: string }>({
+        sql: 'SELECT record_json AS recordJson FROM restore_buffer ORDER BY position',
+        params: [],
+      });
+      return rows.map((row) => restoreRecordSchema.parse(JSON.parse(row.recordJson)));
+    },
+    commit: async ({ records, at }) => {
+      await database.transaction([...restoreBatchStatements({ records, at }), ...closeRestoreStatements()]);
     },
   };
 }

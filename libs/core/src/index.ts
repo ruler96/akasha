@@ -99,7 +99,7 @@ export * from './policy';
 export { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 export * from './relations';
 export * from './restore-records';
-export { RESTORE_SCHEMA_SQL } from './restore-schema';
+export { RESTORE_BUFFER_SCHEMA_SQL, RESTORE_SCHEMA_SQL } from './restore-schema';
 export * from './restore-references';
 export * from './restore-repository';
 export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS } from './rule-keywords';

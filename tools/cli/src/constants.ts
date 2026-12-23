@@ -66,7 +66,6 @@ export const EXPORT_STATE_FILE = 'import.state.json';
 export const STATE_SEPARATOR = '#';
 export const STATE_INDENT = 2;
 export const JSON_LINES_SEPARATOR = '\n';
-export const FIRST_BATCH_INDEX = 0;
 export const RESTORE_BATCH_KEY_PREFIX = 'restore-batch-';
 export const RENDITION_DIRECTORY_PREFIX = 'akasha-renditions-';
 export const INLINE_TEXT_MAX_BYTES = 256 * 1024;

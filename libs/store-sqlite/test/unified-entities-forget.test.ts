@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
+import { RESTORE_BUFFER_SCHEMA_SQL, SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { forgetSourceStatements } from '../src/graph-statements';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
@@ -30,9 +30,12 @@ const UNIFIED_MODEL_TABLES = [
 ] as const;
 
 async function migratedDatabase(): Promise<{ database: NodeSqliteDatabase; people: TwoBoxPeople }> {
-  const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+  const database = new NodeSqliteDatabase({
+    migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+  });
   const people = await seedTwoBoxPeople({ database });
   database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
+  database.exec(RESTORE_BUFFER_SCHEMA_SQL);
   return { database, people };
 }
 

@@ -7,7 +7,8 @@ import {
   restoreRecordSchema,
   RESTORE_BATCH_MAX_RECORDS,
   Tool,
-  type ExportRecordKind,
+  ExportRecordKind,
+  type RestoreRecord,
   type RestoreReference,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
@@ -23,14 +24,18 @@ const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has so
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
 const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent; the restore stays open';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
-const FORMAT_MISSING_MESSAGE =
-  'The first restore call must carry the format of the export; exports made before format 2 are not restorable yet';
-const FORMAT_UNEXPECTED_MESSAGE = 'The format is sent only on the first restore call';
 const unsupportedFormatMessage = ({ version }: { version: number }): string =>
   `Export format ${version} is not supported; this server restores format ${EXPORT_FORMAT_VERSION}`;
 
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+}
+
+function unresolvedSupersessionsOf({ records }: { records: RestoreRecord[] }): boolean {
+  const factIds = new Set(records.flatMap((record) => (record.record === ExportRecordKind.Fact ? [record.id] : [])));
+  return records.some(
+    (record) => record.record === ExportRecordKind.Fact && record.supersededBy !== null && !factIds.has(record.supersededBy),
+  );
 }
 
 function chunksOf<Item>({ items }: { items: Item[] }): Item[][] {
@@ -67,14 +72,14 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     Tool.RestoreRecords,
     {
       description:
-        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no verifier. Send the export pages in order, at most 200 records per call; exported ids are remapped so references stay consistent across calls. Set isLastBatch on the final call to close the restore. Refused when the brain already has sources and no restore is open. Owner only.',
+        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no verifier. Send the export pages in order, each call with the format of the export, at most 200 records per call; exported ids are remapped. Nothing is written to the brain until the call with isLastBatch, which writes the whole restore in one commit. Refused when the brain already has sources and no restore is open. Owner only.',
       inputSchema: z.object({
         records: z
           .array(z.unknown())
           .min(1)
           .max(RESTORE_BATCH_MAX_RECORDS)
           .refine((records) => importBatchBytes({ items: records }) <= IMPORT_BATCH_MAX_BYTES, { message: BATCH_TOO_LARGE_MESSAGE }),
-        format: exportFormatSchema.optional(),
+        format: exportFormatSchema,
         isLastBatch: z.boolean(),
       }),
       annotations: WRITE_ANNOTATIONS,
@@ -82,21 +87,21 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     async ({ records, format, isLastBatch }) => {
       const parsed = z.array(restoreRecordSchema).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
+      if (format.version !== EXPORT_FORMAT_VERSION) return errorResult({ message: unsupportedFormatMessage({ version: format.version }) });
       try {
+        const at = instantOf({ clock: context.clock });
+        await restoreRepository.abandonExpiredSession({ at });
         const isOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
-        if (!isOpen && format === undefined) return errorResult({ message: FORMAT_MISSING_MESSAGE });
-        if (isOpen && format !== undefined) return errorResult({ message: FORMAT_UNEXPECTED_MESSAGE });
-        if (format !== undefined && format.version !== EXPORT_FORMAT_VERSION)
-          return errorResult({ message: unsupportedFormatMessage({ version: format.version }) });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
-        const at = instantOf({ clock: context.clock });
-        await restoreRepository.restoreBatch({ records: parsed.data, at, isSessionOpen: isOpen });
-        const isPending = await restoreRepository.hasPendingSupersessions();
-        if (isLastBatch && isPending) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
-        if (isLastBatch) await restoreRepository.close();
+        await restoreRepository.stageBatch({ records: parsed.data, at, isSessionOpen: isOpen });
+        if (isLastBatch) {
+          const staged = await restoreRepository.stagedRecords();
+          if (unresolvedSupersessionsOf({ records: staged })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
+          await restoreRepository.commit({ records: staged, at });
+        }
         await recordRead({
           auditLog: context.auditLog,
           scope: context.scope,

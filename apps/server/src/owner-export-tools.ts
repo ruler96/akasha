@@ -41,7 +41,7 @@ export function registerOwnerExportTools({ server, context }: { server: ToolServ
       });
       return compactResultWithSource({
         tool: Tool.ExportRecords,
-        content: cursor === undefined ? { ...page, format: CURRENT_EXPORT_FORMAT } : page,
+        content: { ...page, format: CURRENT_EXPORT_FORMAT },
       });
     },
   );

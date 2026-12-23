@@ -936,7 +936,7 @@ describe('media jobs survive export and restore', () => {
           await callTool({
             token: targetToken,
             name: Tool.RestoreRecords,
-            args: { records: batch, format: index === 0 ? CURRENT_EXPORT_FORMAT : undefined, isLastBatch },
+            args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch },
           }),
         ),
       ).toBeNull();
@@ -1311,7 +1311,7 @@ describe('held extracted text in an open box', () => {
           await callTool({
             token: targetToken,
             name: Tool.RestoreRecords,
-            args: { records: batch, format: index === 0 ? CURRENT_EXPORT_FORMAT : undefined, isLastBatch },
+            args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch },
           }),
         ),
       ).toBeNull();

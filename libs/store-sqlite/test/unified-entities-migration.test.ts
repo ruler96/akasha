@@ -81,7 +81,9 @@ describe('two-box people fixture', () => {
 async function migratedLegacyDatabase({
   beforeMigration,
 }: { beforeMigration?: (database: NodeSqliteDatabase, people: TwoBoxPeople) => Promise<void> } = {}) {
-  const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+  const database = new NodeSqliteDatabase({
+    migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+  });
   const people = await seedTwoBoxPeople({ database });
   await beforeMigration?.(database, people);
   database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
@@ -302,7 +304,9 @@ describe('unified entities merge ledger', () => {
 
   it('gives the same result when it runs against legacy_ copies of the tables', async () => {
     const live = await migratedLegacyDatabase();
-    const copy = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+    const copy = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedTwoBoxPeople({ database: copy });
     const copyNames: LegacyTableNames = Object.fromEntries(
       Object.entries(LIVE_LEGACY_TABLE_NAMES).map(([key, table]) => [key, `legacy_${table}`]),

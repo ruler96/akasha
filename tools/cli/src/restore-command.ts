@@ -11,14 +11,7 @@ import {
   type RestoreRecord,
 } from '@akasha/core';
 import { z } from 'zod';
-import {
-  ExportFileName,
-  FIRST_BATCH_INDEX,
-  JSON_LINES_SEPARATOR,
-  MEDIA_DIRECTORY,
-  RESTORE_BATCH_KEY_PREFIX,
-  RESTORE_PHASE,
-} from './constants';
+import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { isMissingFile } from './file-errors';
 import { loadState, saveState, type ImportState } from './import-state';
 import { filePathOf, MediaLocationKind, type MediaFile } from './media-file';
@@ -147,7 +140,7 @@ export async function runRestore({
         name: Tool.RestoreRecords,
         toolArguments: {
           records: batch,
-          format: index === FIRST_BATCH_INDEX ? preparation.format : undefined,
+          format: preparation.format,
           isLastBatch: index === preparation.batches.length - 1,
         },
         answer: restoreAnswerSchema,

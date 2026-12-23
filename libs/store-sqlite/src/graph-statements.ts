@@ -316,6 +316,7 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM restore_buffer WHERE source_id = ?', params: [sourceId] },
     staleChunksStatement({ sourceId }),
     { sql: 'DELETE FROM edge_chunk_judgments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM media_split_progress WHERE source_id = ?', params: [sourceId] },
@@ -384,7 +385,11 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
       sql: 'DELETE FROM entity_merge_candidates WHERE entity_a_id NOT IN (SELECT id FROM entities_unified) OR entity_b_id NOT IN (SELECT id FROM entities_unified)',
       params: [],
     },
-    { sql: 'DELETE FROM entity_redirects WHERE legacy_entity_id NOT IN (SELECT id FROM entities)', params: [] },
+    {
+      sql: 'DELETE FROM entity_merge_moves WHERE from_entity_id IN (SELECT from_entity_id FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified))',
+      params: [],
+    },
+    { sql: 'DELETE FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified)', params: [] },
     {
       sql: 'DELETE FROM identity_links WHERE entity_a_id NOT IN (SELECT id FROM entities) OR entity_b_id NOT IN (SELECT id FROM entities)',
       params: [],
