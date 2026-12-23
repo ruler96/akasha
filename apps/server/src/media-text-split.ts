@@ -1,42 +1,29 @@
 import {
   assessIntake,
   isCsvOf,
-  deleteSplitProgressStatement,
   completeUtf8LengthOf,
   Divergence,
-  finishMediaJobStatement,
-  holdMediaJobStatement,
   holdReasonOf,
-  intakeStatements,
   KeyRejectedVerificationError,
   MediaJobStatus,
   RejectedVerificationError,
-  partLinkStatement,
-  progressMediaJobStatement,
-  saveSplitProgressStatement,
   segmentsOf,
   SENSITIVITY_ORDER,
-  type SplitParent,
   SplitPhase,
   type SplitProgress,
   sanitizeTextOf,
-  sourceByHashStatement,
-  sourceByParentHashStatement,
-  sourceVerifiedStatement,
-  splitParentStatement,
-  splitProgressStatement,
   takeTextPartsOf,
   TEXT_LINE_BREAK,
   textPartTitleOf,
   verifierDivergences,
   type DueMediaJob,
   type SourceTextRow,
-  type SqlDatabase,
   type Clock,
   type Random,
   type VerificationDecision,
 } from '@akasha/core';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
+import type { RoleContext } from './context';
 import type { MediaVerifier, ReadMedia } from './media-extraction-runner';
 import {
   MEDIA_CSV_HEADER_MAX_BYTES,
@@ -118,8 +105,13 @@ function nextAttemptAtOf({ clock }: { clock: Clock }): string {
   return new Date(clock.now() + MEDIA_TEXT_SPLIT_RESUME_MILLISECONDS).toISOString();
 }
 
+export type TextSplitRepositories = Pick<
+  RoleContext,
+  'intakeRepository' | 'mediaJobRepository' | 'splitRepository' | 'unitOfWork' | 'verificationRepository'
+>;
+
 export async function runTextSplitStep({
-  database,
+  repositories,
   job,
   original,
   readMedia,
@@ -127,7 +119,7 @@ export async function runTextSplitStep({
   clock,
   random,
 }: {
-  database: SqlDatabase;
+  repositories: TextSplitRepositories;
   job: DueMediaJob;
   original: SourceTextRow;
   readMedia: ReadMedia;
@@ -135,11 +127,12 @@ export async function runTextSplitStep({
   clock: Clock;
   random: Random;
 }): Promise<SplitOutcome> {
-  const parent = await database.first<SplitParent>(splitParentStatement({ sourceId: job.sourceId }));
+  const { intakeRepository, mediaJobRepository, splitRepository, unitOfWork, verificationRepository } = repositories;
+  const parent = await splitRepository.parentOf({ sourceId: job.sourceId });
   if (parent === null) throw new Error(MEDIA_SOURCE_MISSING_REASON);
   const layout = isCsvOf({ mime: job.mime }) ? await csvLayoutOf({ sha256: job.sha256, readMedia }) : PLAIN_TEXT_LAYOUT;
   if (layout === null) return SplitOutcome.Missing;
-  const saved = await database.first<SplitProgress>(splitProgressStatement({ sourceId: job.sourceId, sha256: job.sha256 }));
+  const saved = await splitRepository.progressOf({ sourceId: job.sourceId, sha256: job.sha256 });
   const progress = saved === null ? initialProgressOf({ byteOffset: layout.byteLength }) : saved;
   const bytes = await readMedia({ sha256: job.sha256, range: { offset: progress.byteOffset, length: MEDIA_TEXT_WINDOW_BYTES } });
   if (bytes === null) return SplitOutcome.Missing;
@@ -154,17 +147,26 @@ export async function runTextSplitStep({
   const nextOffset = progress.byteOffset + consumedBytes;
   const at = instantOf({ clock });
   const sourceKey = { sourceId: job.sourceId, sha256: job.sha256 };
-  const resumeStatement = progressMediaJobStatement({ ...sourceKey, nextAttemptAt: nextAttemptAtOf({ clock }), at });
+  const resumeOperation = mediaJobRepository.progressOperation({ ...sourceKey, nextAttemptAt: nextAttemptAtOf({ clock }), at });
 
   if (progress.phase === SplitPhase.Check) {
     const heldReason = take.parts
       .map((part) => holdReasonOf({ current: original, extracted: withHeaderOf({ layout, text: part }) }))
       .find(isHeldReason);
     if (heldReason !== undefined) {
-      await database.transaction([
-        holdMediaJobStatement({ ...sourceKey, attempts: job.attempts, reason: heldReason, heldText: null, heldDecision: null, at }),
-        deleteSplitProgressStatement(sourceKey),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          mediaJobRepository.holdOperation({
+            ...sourceKey,
+            attempts: job.attempts,
+            reason: heldReason,
+            heldText: null,
+            heldDecision: null,
+            at,
+          }),
+          splitRepository.deleteProgressOperation(sourceKey),
+        ],
+      });
       return SplitOutcome.Held;
     }
     const partsDone = progress.partsDone + take.parts.length;
@@ -172,7 +174,7 @@ export async function runTextSplitStep({
     const next: SplitProgress = isPassEnd
       ? { phase: SplitPhase.Write, byteOffset: 0, partsDone: 0, partCount: partsDone, heldReason: null, duplicateCount: 0, characters }
       : { ...progress, phase: SplitPhase.Check, byteOffset: nextOffset, partsDone, characters };
-    await database.transaction([saveSplitProgressStatement({ ...sourceKey, progress: next }), resumeStatement]);
+    await unitOfWork.commit({ operations: [splitRepository.saveProgressOperation({ ...sourceKey, progress: next }), resumeOperation] });
     return SplitOutcome.Continued;
   }
 
@@ -183,11 +185,9 @@ export async function runTextSplitStep({
       const previous = await previousPromise;
       const part = withHeaderOf({ layout, text: sanitizeTextOf({ text: rawPart }) });
       const contentHash = await sha256Hex({ text: part });
-      const isWrittenHere =
-        (await database.first<{ id: string }>(sourceByParentHashStatement({ parentId: job.sourceId, contentHash }))) !== null;
+      const isWrittenHere = (await intakeRepository.sourceIdByParentHash({ parentId: job.sourceId, contentHash })) !== null;
       if (isWrittenHere) return previous;
-      const isStoredDuplicate =
-        (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
+      const isStoredDuplicate = (await intakeRepository.sourceIdByHash({ contentHash, boxId: original.boxId })) !== null;
       if (isStoredDuplicate) return { duplicates: previous.duplicates + 1 };
       const { decision } = await partVerificationOf({ verify, text: part });
       const partIndex = progress.partsDone + index + 1;
@@ -201,45 +201,49 @@ export async function runTextSplitStep({
           ...(decision === null ? [] : verifierDivergences({ decision, domain: original.domain, sensitivity: original.sensitivity })),
         ]),
       ];
-      await database.transaction([
-        ...intakeStatements({
-          sourceId: partId,
-          mediaType: parent.mediaType,
-          contentHash,
-          domain: original.domain,
-          sensitivity: original.sensitivity,
-          boxId: original.boxId,
-          at,
-          excerpts: segmentsOf({ text: part }),
-          title,
-          occurredAt: parent.occurredAt,
-          url: parent.url,
-          intakeModel: parent.intakeModel,
-          injectionSuspected: assessment.injectionSuspected || (decision !== null && decision.injection),
-          divergences,
-          originalDate: parent.originalDate,
-          externalReference: null,
-        }),
-        partLinkStatement({ partId, parentId: job.sourceId, partIndex }),
-        ...(decision === null ? [] : [sourceVerifiedStatement({ sourceId: partId, at })]),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          intakeRepository.insertOperation({
+            sourceId: partId,
+            mediaType: parent.mediaType,
+            contentHash,
+            domain: original.domain,
+            sensitivity: original.sensitivity,
+            boxId: original.boxId,
+            at,
+            excerpts: segmentsOf({ text: part }),
+            title,
+            occurredAt: parent.occurredAt,
+            url: parent.url,
+            intakeModel: parent.intakeModel,
+            injectionSuspected: assessment.injectionSuspected || (decision !== null && decision.injection),
+            divergences,
+            originalDate: parent.originalDate,
+            externalReference: null,
+          }),
+          splitRepository.partLinkOperation({ partId, parentId: job.sourceId, partIndex }),
+          ...(decision === null ? [] : [verificationRepository.verifiedOperation({ sourceId: partId, at })]),
+        ],
+      });
       return previous;
     },
     Promise.resolve({ duplicates: 0 }),
   );
   const duplicateCount = progress.duplicateCount + written.duplicates;
   if (isPassEnd) {
-    await database.transaction([
-      deleteSplitProgressStatement(sourceKey),
-      finishMediaJobStatement({
-        ...sourceKey,
-        status: MediaJobStatus.Done,
-        attempts: job.attempts,
-        reason: duplicateCount === 0 ? null : `${MEDIA_DUPLICATE_PARTS_REASON}: ${duplicateCount}`,
-        extractedCharacters: progress.characters,
-        at,
-      }),
-    ]);
+    await unitOfWork.commit({
+      operations: [
+        splitRepository.deleteProgressOperation(sourceKey),
+        mediaJobRepository.finishOperation({
+          ...sourceKey,
+          status: MediaJobStatus.Done,
+          attempts: job.attempts,
+          reason: duplicateCount === 0 ? null : `${MEDIA_DUPLICATE_PARTS_REASON}: ${duplicateCount}`,
+          extractedCharacters: progress.characters,
+          at,
+        }),
+      ],
+    });
     return SplitOutcome.Done;
   }
   const next: SplitProgress = {
@@ -248,6 +252,6 @@ export async function runTextSplitStep({
     partsDone: progress.partsDone + take.parts.length,
     duplicateCount,
   };
-  await database.transaction([saveSplitProgressStatement({ ...sourceKey, progress: next }), resumeStatement]);
+  await unitOfWork.commit({ operations: [splitRepository.saveProgressOperation({ ...sourceKey, progress: next }), resumeOperation] });
   return SplitOutcome.Continued;
 }

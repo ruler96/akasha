@@ -1,5 +1,22 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
+import {
+  sqlBoxRepository,
+  sqlExportRepository,
+  sqlImportRepository,
+  sqlMediaJobRepository,
+  sqlIntakeRepository,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
+  sqlNotImportedRepository,
+  sqlRestoreRepository,
+  sqlSourceMoveRepository,
+  sqlVerificationRepository,
+} from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import type { TestOwner } from './owners';
 
@@ -9,16 +26,39 @@ function brainOf({ owner }: { owner: TestOwner }) {
   return env.BRAIN.get(env.BRAIN.idFromName(owner.ownerId));
 }
 
+function repositoriesOf({ database }: { database: SqlDatabase }) {
+  return {
+    boxRepository: sqlBoxRepository({ database }),
+    notImportedRepository: sqlNotImportedRepository({ database }),
+    importRepository: sqlImportRepository({ database }),
+    verificationRepository: sqlVerificationRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
+    intakeRepository: sqlIntakeRepository({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
+  };
+}
+
+export type TestRepositories = ReturnType<typeof repositoriesOf>;
+
 export function withBrain<Result>({
   owner,
   work,
 }: {
   owner: TestOwner;
-  work: (database: SqlDatabase, storage: DurableObjectStorage) => Promise<Result>;
+  work: (database: SqlDatabase, storage: DurableObjectStorage, repositories: TestRepositories) => Promise<Result>;
 }): Promise<Result> {
-  return runInDurableObject(brainOf({ owner }), (_instance, state) =>
-    work(createDurableDatabase({ storage: state.storage }), state.storage),
-  );
+  return runInDurableObject(brainOf({ owner }), (_instance, state) => {
+    const database = createDurableDatabase({ storage: state.storage });
+    return work(database, state.storage, repositoriesOf({ database }));
+  });
 }
 
 export function queryBrain({ owner, sql, params }: { owner: TestOwner; sql: string; params: SqlParameter[] }): Promise<Row[]> {

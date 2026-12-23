@@ -1,17 +1,43 @@
 import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
+  OwnerTimeZone,
   SourceVectorCache,
   Embedder,
+  ExportRepository,
   GrantScope,
+  AuditLog,
+  EdgeJobRepository,
+  EdgeSourceCatalog,
+  EntityRepository,
+  GraphRepository,
+  RoleReadModel,
+  HandoffRepository,
+  GraphReadModel,
+  HarnessReadModel,
   IntakeDuplicates,
+  ImportRepository,
+  NotImportedRepository,
+  MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
+  SourceMoveRepository,
+  IntakeRepository,
+  VerificationRepository,
   VerificationLanguage,
   Verifier,
   Pause,
   Random,
+  RestoreRepository,
   SpendCap,
   SpendLedger,
   SqlDatabase,
+  BoxRepository,
+  EmbeddingBackfill,
+  LexicalIndex,
+  Stopwatch,
+  VectorIndex,
+  UnitOfWork,
   UserLocale,
 } from '@akasha/core';
 
@@ -21,6 +47,7 @@ export type RoleContext = {
   scope: GrantScope;
   clientId: string;
   database: SqlDatabase;
+  boxRepository: BoxRepository;
   jevVerifier: Verifier;
   jevLanguage: VerificationLanguage;
   connection: ConnectionCapability;
@@ -30,7 +57,31 @@ export type RoleContext = {
   embedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
+  intakeRepository: IntakeRepository;
+  sourceMoveRepository: SourceMoveRepository;
+  mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
+  exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
+  handoffRepository: HandoffRepository;
+  edgeJobs: EdgeJobRepository;
+  edgeSources: EdgeSourceCatalog;
+  entityRepository: EntityRepository;
+  graphRepository: GraphRepository;
+  harnessReadModel: HarnessReadModel;
+  graphReadModel: GraphReadModel;
+  auditLog: AuditLog;
+  unitOfWork: UnitOfWork;
+  roleReadModel: RoleReadModel;
   vectorCache: SourceVectorCache;
+  lexicalIndex: LexicalIndex;
+  vectorIndex: VectorIndex;
+  embeddingBackfill: EmbeddingBackfill;
+  stopwatch: Stopwatch;
   pause: Pause;
   scheduleSourceVectors: () => Promise<void>;
   isEdgeExtractorConfigured: boolean;
@@ -38,4 +89,5 @@ export type RoleContext = {
   random: Random;
   clock: Clock;
   userLocale: UserLocale;
+  ownerTimeZone: OwnerTimeZone;
 };
