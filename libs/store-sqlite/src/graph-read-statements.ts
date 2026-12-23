@@ -6,7 +6,7 @@ import {
   EDGE_MERGE_CANDIDATE_LABEL,
   EvidenceKind,
   FactStatus,
-  placeholders,
+  jsonInSql,
   type BoxScope,
   type RelationKind,
   type SqlParameter,
@@ -211,9 +211,10 @@ export function edgesByIdsStatement({
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const edgeIdCondition = jsonInSql({ column: 'e.id', values: edgeIds });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE e.id IN (${placeholders({ values: edgeIds })})${scopeFilter.sql}${visibilityFilter.sql}`,
-    params: [...edgeIds, ...scopeFilter.params, ...visibilityFilter.params],
+    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE ${edgeIdCondition.sql}${scopeFilter.sql}${visibilityFilter.sql}`,
+    params: [...edgeIdCondition.params, ...scopeFilter.params, ...visibilityFilter.params],
   };
 }
 

@@ -1,9 +1,5 @@
 import { FactStatus } from './graph-enums';
-import type { SqlStatement } from './sql-database';
-
-function placeholders({ count }: { count: number }): string {
-  return Array.from({ length: count }, () => '?').join(', ');
-}
+import { jsonInSql, type SqlStatement } from './sql-database';
 
 export function supersedeSourceStatements({ previousSourceId, sourceId }: { previousSourceId: string; sourceId: string }): SqlStatement[] {
   return [
@@ -20,7 +16,8 @@ export function supersedeSourceStatements({ previousSourceId, sourceId }: { prev
 }
 
 export function registeredMediaStatement({ sha256s }: { sha256s: string[] }): SqlStatement {
-  return { sql: `SELECT sha256 FROM media WHERE sha256 IN (${placeholders({ count: sha256s.length })})`, params: sha256s };
+  const sha256Condition = jsonInSql({ column: 'sha256', values: sha256s });
+  return { sql: `SELECT sha256 FROM media WHERE ${sha256Condition.sql}`, params: sha256Condition.params };
 }
 
 export function registerMediaStatement({
