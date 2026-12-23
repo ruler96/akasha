@@ -60,7 +60,7 @@ import { runPreparation, type PreparationEnvironment, type WriteMedia } from './
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
-import { contentHashOf } from './adapters/content-hash';
+import { sha256Hex } from './sha256-hex';
 
 type MediaRange = { offset: number; length: number };
 
@@ -91,7 +91,7 @@ type MediaRunnerRepositories = Pick<
   | 'verificationRepository'
 >;
 
-function extractedTextOperationsOf({
+async function extractedTextOperationsOf({
   repositories,
   current,
   plan,
@@ -101,13 +101,13 @@ function extractedTextOperationsOf({
   current: SourceTextRow;
   plan: ExtractedTextPlan;
   at: string;
-}): WriteOperation[] {
+}): Promise<WriteOperation[]> {
   const { auditLog, edgeJobs, edgeJobIdentity, intakeRepository, verificationRepository } = repositories;
   return [
     intakeRepository.appendTextOperation({ sourceId: current.sourceId, text: plan.text.appended }),
     edgeJobs.enqueueOperation({
       sourceId: current.sourceId,
-      contentSha256: contentHashOf({ text: `${current.text}${plan.text.appended}` }),
+      contentSha256: await sha256Hex({ text: `${current.text}${plan.text.appended}` }),
       promptVersion: edgeJobIdentity.promptVersion,
       model: edgeJobIdentity.model,
       at,
@@ -262,7 +262,7 @@ async function completeJob({
   const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: extracted.text, decision, at });
   await repositories.unitOfWork.commit({
     operations: [
-      ...extractedTextOperationsOf({ repositories, current, plan, at }),
+      ...(await extractedTextOperationsOf({ repositories, current, plan, at })),
       repositories.mediaJobRepository.finishOperation({
         sourceId: job.sourceId,
         sha256: job.sha256,
@@ -323,7 +323,7 @@ async function reapplyHeldJob({
   const plan = indexExtractedTextPlan({ current, sha256: job.sha256, extracted: job.heldText, decision, at });
   await unitOfWork.commit({
     operations: [
-      ...extractedTextOperationsOf({ repositories, current, plan, at }),
+      ...(await extractedTextOperationsOf({ repositories, current, plan, at })),
       mediaJobRepository.finishOperation({
         sourceId: job.sourceId,
         sha256: job.sha256,

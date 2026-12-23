@@ -21,6 +21,7 @@ export enum Rule {
   AdapterFile = 'adapter-file',
   InfraRole = 'infra-role',
   AdapterPackageImport = 'adapter-package-import',
+  AdapterImportDirection = 'adapter-import-direction',
   Dependency = 'dependency',
   VendorName = 'vendor-name',
   Cast = 'cast',
@@ -92,6 +93,8 @@ const INFRA_MODULE_PREFIXES: string[] = ['node:', 'cloudflare:'];
 const INFRA_ENTRY_FILES: string[] = ['apps/server/src/brain-store.ts', 'apps/server/src/env.d.ts', 'apps/media-container/src/main.ts'];
 const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
 const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
+const ADAPTER_IMPORT_DETAIL = 'business code imports an adapters folder';
+const SRC_ADAPTERS_IMPORT_PATTERN = /\/src\/adapters\//;
 const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/[^/]+$/;
 const COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
@@ -297,6 +300,13 @@ export function infraRoleViolationsOf({ file, text }: { file: string; text: stri
   if (!isInfraRoleScope({ file })) return [];
   const details = descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => infraUsesOf({ node }));
   return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
+}
+
+export function adapterImportDirectionViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isInfraRoleScope({ file })) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => specifier.startsWith('.') && SRC_ADAPTERS_IMPORT_PATTERN.test(normalize(join(dirname(file), specifier))))
+    .map((specifier) => ({ file, rule: Rule.AdapterImportDirection, detail: `${specifier}: ${ADAPTER_IMPORT_DETAIL}` }));
 }
 
 export function adapterPackageImportViolationsOf({
@@ -1460,6 +1470,7 @@ function typeScriptViolationsOf({
     ...processorImportViolationsOf({ file, text, adapterDirectories }),
     ...infraRoleViolationsOf({ file, text }),
     ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
+    ...adapterImportDirectionViolationsOf({ file, text }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text }),

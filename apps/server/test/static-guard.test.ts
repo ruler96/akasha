@@ -11,6 +11,8 @@ const OBJECT_ID_FACTORIES = /\b(idFromName|idFromString|newUniqueId|getByName|ge
 const NAMESPACE_TYPE = /\bDurableObjectNamespace\b/;
 const REMOVED_SECRET = /OWNER_SECRET/;
 const ACCOUNT_CAPABILITY_CONSTRUCTION = /new AccountCapability\b/;
+const SERVER_STORES_MODULE = '../src/adapters/server-stores.ts';
+const ACCOUNT_CAPABILITY_FACTORY = /\baccountCapabilityOf\b/;
 const ACCOUNT_RESOURCES = /\b(DIRECTORY|OAUTH_KV|OAUTH_PROVIDER|getOAuthApi|OAuthHelpers)\b/;
 const BRAIN_SIDE_MODULES = ['write-tools', 'read-tools', 'owner-tools', 'brain-store', 'server', 'entities', 'intake', 'audit'].map(
   (name) => `../src/${name}.ts`,
@@ -52,10 +54,10 @@ describe('static guard on the server source', () => {
   });
 
   it('only the routing module builds the account capability', () => {
-    expect(filesMatching({ pattern: ACCOUNT_CAPABILITY_CONSTRUCTION, allowed: [ROUTING_MODULE] })).toEqual([]);
+    expect(filesMatching({ pattern: ACCOUNT_CAPABILITY_CONSTRUCTION, allowed: [SERVER_STORES_MODULE] })).toEqual([]);
     const routing = sources[ROUTING_MODULE];
     if (routing === undefined) throw new Error('Routing module missing');
-    expect(ACCOUNT_CAPABILITY_CONSTRUCTION.test(routing)).toBe(true);
+    expect(ACCOUNT_CAPABILITY_FACTORY.test(routing)).toBe(true);
   });
 
   it('the tool and brain side modules never reach the directory, the OAuth store or the OAuth helpers', () => {
