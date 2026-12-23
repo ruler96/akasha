@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { AgentRole, systemClock, systemRandom } from '@akasha/core';
+import { AgentRole, systemClock } from '@akasha/core';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, REGISTER_ROUTE, RESOURCE_ROUTE, TOKEN_ROUTE } from '../src/constants';
 import { SoftwareAuthenticator } from '../test/software-authenticator';
 import { assertLocalOrigin, ownerStatements } from './local-origin';
 import { wranglerExecuteArguments } from './invite-command';
 import { httpFetch } from './node-adapters';
+import { testRandom } from '../test/system-random';
 
 const DEFAULT_ORIGIN = 'http://localhost:8787';
 const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
@@ -162,7 +163,7 @@ async function issueToken({
   role: AgentRole;
   persistTo: string | null;
 }): Promise<IssuedToken> {
-  const ownerId = systemRandom.uuid();
+  const ownerId = testRandom.uuid();
   const authenticator = await SoftwareAuthenticator.create({ ownerId });
   createLocalOwner({ authenticator, ownerId, persistTo });
   const resource = `${origin}${RESOURCE_ROUTE}`;

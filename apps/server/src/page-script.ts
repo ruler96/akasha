@@ -83,7 +83,7 @@ form.addEventListener('submit', async (event) => {
     document.getElementById('approval').remove();
     document.getElementById('done').hidden = false;
   } catch (error) {
-    status.textContent = 'The approval was refused. Check the link and try again with your passkey.';
+    status.textContent = JSON.parse(document.getElementById('refused-text').textContent);
   }
 });
 `;

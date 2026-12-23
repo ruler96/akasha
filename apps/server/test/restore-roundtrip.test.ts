@@ -17,7 +17,6 @@ import {
   type MediaTextExtractor,
   type RestoreRecord,
   systemClock,
-  systemRandom,
 } from '@akasha/core';
 import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
@@ -28,6 +27,7 @@ import { callProtocol, callTool, listTools, obtainToken, ORIGIN_ADDRESS, toolCon
 import { defaultBoxIdOf } from './default-boxes';
 import { exportEverything, exportPageOf, type ExportedRecord } from './export-everything';
 import { createOwner, type TestOwner } from './owners';
+import { testRandom } from './system-random';
 
 type Restored = { restored: number; finished: boolean };
 type Row = Record<string, unknown>;
@@ -548,7 +548,7 @@ describe('restore_records', () => {
     };
     await runInDurableObject(env.BRAIN.get(env.BRAIN.idFromName(target.ownerId)), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: refusingExtractor,
         verify: async () => null,

@@ -14,6 +14,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
   systemClock,
+  boxScopeOf,
 } from '@akasha/core';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { CAREER_BOX, boxIdBySlug, seedBoxes } from './search-fixtures';
@@ -137,7 +138,7 @@ async function measureSearch({ database }: { database: NodeSqliteDatabase }): Pr
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: measured }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder: syntheticEmbedder(),
       query: `question ${run}`,
       limit: 10,
@@ -167,7 +168,7 @@ describe('source vector scan time budget', () => {
       vectorSourceIds({
         clock: steppingClock({ stepMilliseconds: VECTOR_LEG_TIME_BUDGET_MS }),
         vectorIndex: sqlVectorIndex({ database }),
-        scope: scopeOf({ role: AgentRole.Owner }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         embedder: syntheticEmbedder(),
         query: 'question',
         limit: 10,

@@ -1,7 +1,7 @@
-import { NotImportedReason } from '@akasha/core';
+import { DEFAULT_LOCALE, NotImportedReason } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE } from './watch-store';
-import { addWatchFolderOf, watchStatusLinesOf } from './watch-run';
+import { addWatchFolderOf, runOnceCommand, watchStatusLinesOf } from './watch-run';
 
 describe('addWatchFolderOf', () => {
   it('adds a folder with its box, and adding the same folder with the same box changes nothing', () => {
@@ -28,7 +28,7 @@ describe('watchStatusLinesOf', () => {
       },
       pending: [],
     };
-    expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 2 files seen']);
+    expect(watchStatusLinesOf({ store, locale: DEFAULT_LOCALE })).toEqual(['/Receipts -> box home: 2 files seen']);
   });
 
   it('shows the reports still pending, so a failed record is never silent', () => {
@@ -47,6 +47,28 @@ describe('watchStatusLinesOf', () => {
         },
       ],
     };
-    expect(watchStatusLinesOf({ store })).toEqual(['/Receipts -> box home: 0 files seen', '1 not-imported pending report']);
+    expect(watchStatusLinesOf({ store, locale: DEFAULT_LOCALE })).toEqual([
+      '/Receipts -> box home: 0 files seen',
+      '1 not-imported pending report',
+    ]);
+  });
+});
+
+describe('runOnceCommand', () => {
+  it('runs a single cycle and finishes when that cycle records everything', async () => {
+    let cycles = 0;
+    await runOnceCommand({
+      runCycle: async () => {
+        cycles += 1;
+        return { store: EMPTY_WATCH_STORE, recordFailure: null };
+      },
+    });
+    expect(cycles).toBe(1);
+  });
+
+  it('fails with the record failure so a failed record is never silent', async () => {
+    await expect(
+      runOnceCommand({ runCycle: async () => ({ store: EMPTY_WATCH_STORE, recordFailure: 'could not record the import' }) }),
+    ).rejects.toThrow('could not record the import');
   });
 });

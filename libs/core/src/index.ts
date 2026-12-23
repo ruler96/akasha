@@ -7,8 +7,10 @@ export {
   localDayOf,
   LocaleSource,
   nextLocalMidnightMilliseconds,
+  localeOfAcceptLanguage,
   parseBrowserLocale,
   parseBrowserTimeZone,
+  PORTUGUESE_LOCALE,
   userLocaleOf,
   type UserLocale,
 } from './locale';
@@ -49,6 +51,7 @@ export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, typ
 export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
+export * from './retry-after';
 export * from './owner-time-zone';
 export * from './spend-ledger';
 export * from './unit-of-work';
@@ -96,7 +99,9 @@ export * from './search-sources';
 export * from './source-chunk-schema';
 export * from './source-chunks';
 export * from './clock';
+export * from './output-text';
 export * from './random';
+export * from './timing-safe-comparer';
 export * from './source-vectors';
 export * from './source-page';
 export * from './source-passages';

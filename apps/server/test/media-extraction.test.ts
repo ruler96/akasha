@@ -54,7 +54,6 @@ import {
   type Random,
   type VerificationDecision,
   systemClock,
-  systemRandom,
 } from '@akasha/core';
 import { sqlIntakeRepository, sqlMediaJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { env, runInDurableObject } from 'cloudflare:test';
@@ -81,6 +80,7 @@ import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
+import { testRandom } from './system-random';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -249,7 +249,7 @@ function runSlice({
   extractor,
   port = null,
   verify = cleanVerifier,
-  random = systemRandom,
+  random = testRandom,
 }: {
   owner: TestOwner;
   extractor: MediaTextExtractor;
@@ -743,7 +743,7 @@ describe('Jev on extracted text', () => {
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -777,7 +777,7 @@ describe('Jev on extracted text', () => {
     };
     const { extractor, calls } = echoExtractor();
     await runInDurableObject(brainOf({ owner }), (instance) =>
-      instance.runMediaExtractionSlice({ random: systemRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
+      instance.runMediaExtractionSlice({ random: testRandom, clock: systemClock, extractor, verify: unavailableVerify, port: null }),
     );
     expect(calls).toHaveLength(1);
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Done });
@@ -795,7 +795,7 @@ describe('Jev on extracted text', () => {
     };
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify: rejectingVerify,
@@ -819,7 +819,7 @@ describe('Jev on extracted text', () => {
     const { verify, calls } = recordingVerifier(HEALTH_DECISION);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -839,7 +839,7 @@ describe('Jev on extracted text', () => {
     const { verify } = recordingVerifier(null);
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: echoExtractor().extractor,
         verify,
@@ -1271,7 +1271,7 @@ describe('held extracted text in an open box', () => {
     const calls: string[] = [];
     await runInDurableObject(brainOf({ owner }), (instance) =>
       instance.runMediaExtractionSlice({
-        random: systemRandom,
+        random: testRandom,
         clock: systemClock,
         extractor: psychiatristExtractor(),
         verify: async ({ text }) => {
@@ -1863,6 +1863,7 @@ describe('splitting oversized text into linked parts', () => {
         return `fake-part-${partsCreated}`;
       },
       fraction: () => 0,
+      bytes: ({ length }) => new Uint8Array(length),
     };
     await runUntilDone({ owner, sourceId, status: MediaJobStatus.Done, random });
     const parts = await partsOfSourceOf({ owner, sourceId });

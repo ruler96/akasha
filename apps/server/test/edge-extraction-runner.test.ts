@@ -41,7 +41,7 @@ const MODEL = 'qwen/qwen4-35b-a3b';
 const SOURCE_ID = 'source-work';
 
 const clock = { now: () => NOW_MILLISECONDS };
-const random = { uuid: () => 'unused', fraction: () => 1 };
+const random = { uuid: () => 'unused', fraction: () => 1, bytes: ({ length }: { length: number }) => new Uint8Array(length) };
 
 async function seedSource({ database, sensitivity }: { database: SqlDatabase; sensitivity: Sensitivity }): Promise<void> {
   await database.run({

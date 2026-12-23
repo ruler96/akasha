@@ -1,4 +1,4 @@
-import { systemClock, systemRandom, type Clock } from '@akasha/core';
+import { systemClock, type Clock, type Random, type TimingSafeComparer } from '@akasha/core';
 import { getOAuthApi, OAuthProvider, type OAuthProviderOptions } from '@cloudflare/workers-oauth-provider';
 import { handleAuthorization } from './authorization';
 import { openBrain, type OpenBrain } from './brain-routing';
@@ -44,12 +44,14 @@ async function admittedOwner({
   executionContext,
   options,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
   clock: Clock;
+  random: Random;
 }): Promise<OpenBrain | Response> {
   const opened = await openBrain({
     env,
@@ -57,6 +59,7 @@ async function admittedOwner({
     token: bearerTokenOf({ request }),
     helpers: getOAuthApi(options, env),
     clock,
+    random,
   });
   if (opened === null) {
     const refusal = textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
@@ -75,14 +78,16 @@ async function handleResource({
   executionContext,
   options,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
-  const opened = await admittedOwner({ request, env, executionContext, options, clock });
+  const opened = await admittedOwner({ request, env, executionContext, options, clock, random });
   if (opened instanceof Response) return opened;
   const bounded = await boundedRequestOf({ request, maxBytes: MCP_BODY_MAX_BYTES });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
@@ -102,14 +107,16 @@ async function handleMedia({
   executionContext,
   options,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext & { props: unknown };
   options: OAuthProviderOptions<Cloudflare.Env>;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
-  const opened = await admittedOwner({ request, env, executionContext, options, clock });
+  const opened = await admittedOwner({ request, env, executionContext, options, clock, random });
   if (opened instanceof Response) return opened;
   return serveMedia({ request, env, opened });
 }
@@ -123,20 +130,24 @@ async function serveAsGet({ request, serve }: { request: Request; serve: (reques
 export function createAuthorizationOptions({
   resource,
   origin,
+  random,
+  timingSafeComparer,
 }: {
   resource: string;
   origin: string;
+  random: Random;
+  timingSafeComparer: TimingSafeComparer;
 }): OAuthProviderOptions<Cloudflare.Env> {
   const options: OAuthProviderOptions<Cloudflare.Env> = {
     apiHandlers: {
       [RESOURCE_ROUTE]: {
         fetch(request, env, executionContext) {
-          return handleResource({ request, env, executionContext, options, clock: systemClock });
+          return handleResource({ request, env, executionContext, options, clock: systemClock, random });
         },
       },
       [MEDIA_ROUTE]: {
         fetch(request, env, executionContext) {
-          return handleMedia({ request, env, executionContext, options, clock: systemClock });
+          return handleMedia({ request, env, executionContext, options, clock: systemClock, random });
         },
       },
     },
@@ -146,14 +157,20 @@ export function createAuthorizationOptions({
           request,
           serve(servedRequest) {
             const { pathname } = new URL(servedRequest.url);
-            if (pathname.startsWith(INVITE_ROUTE_PREFIX))
-              return handleInvite({ request: servedRequest, env, clock: systemClock, random: systemRandom });
-            if (pathname === OPERATOR_ROUTE) return handleOwnerDeletionOperator({ request: servedRequest, env, clock: systemClock });
+            if (pathname.startsWith(INVITE_ROUTE_PREFIX)) return handleInvite({ request: servedRequest, env, clock: systemClock, random });
+            if (pathname === OPERATOR_ROUTE)
+              return handleOwnerDeletionOperator({ request: servedRequest, env, clock: systemClock, timingSafeComparer });
             if (pathname.startsWith(APPROVAL_ROUTE_PREFIX)) {
-              return handleConnectionApproval({ request: servedRequest, env, helpers: getOAuthApi(options, env), clock: systemClock });
+              return handleConnectionApproval({
+                request: servedRequest,
+                env,
+                helpers: getOAuthApi(options, env),
+                clock: systemClock,
+                random,
+              });
             }
             if (pathname === AUTHORIZE_ROUTE || pathname === AUTHORIZE_OPTIONS_ROUTE) {
-              return handleAuthorization({ request: servedRequest, env, options, resource, clock: systemClock });
+              return handleAuthorization({ request: servedRequest, env, options, resource, clock: systemClock, random });
             }
             return Promise.resolve(textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound }));
           },
@@ -173,8 +190,18 @@ export function createAuthorizationOptions({
   return options;
 }
 
-export function createApplication({ resource, origin }: { resource: string; origin: string }): OAuthProvider<Cloudflare.Env> {
-  return new OAuthProvider(createAuthorizationOptions({ resource, origin }));
+export function createApplication({
+  resource,
+  origin,
+  random,
+  timingSafeComparer,
+}: {
+  resource: string;
+  origin: string;
+  random: Random;
+  timingSafeComparer: TimingSafeComparer;
+}): OAuthProvider<Cloudflare.Env> {
+  return new OAuthProvider(createAuthorizationOptions({ resource, origin, random, timingSafeComparer }));
 }
 
 function isStreamedRoute({ pathname }: { pathname: string }): boolean {
@@ -190,17 +217,21 @@ export async function serveRequest({
   request,
   env,
   executionContext,
+  random,
+  timingSafeComparer,
 }: {
   request: Request;
   env: Cloudflare.Env;
   executionContext: ExecutionContext;
+  random: Random;
+  timingSafeComparer: TimingSafeComparer;
 }): Promise<Response> {
   const rejection = await admitRegistration({ request, env });
   if (rejection !== null) return rejection;
   const bounded = await publicRequestOf({ request });
   if (bounded === null) return textResponse({ text: PAYLOAD_TOO_LARGE_TEXT, status: HttpStatus.PayloadTooLarge });
   const origin = new URL(publicOriginOf({ env })).origin;
-  const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin });
+  const options = createAuthorizationOptions({ resource: `${origin}${RESOURCE_ROUTE}`, origin, random, timingSafeComparer });
   const application = new OAuthProvider(options);
   return serveWithRefreshGuard({
     request: bounded,
