@@ -10,7 +10,9 @@ function userMessage({ text }: { text: string }): GetPromptResult {
   return { messages: [{ role: PROMPT_USER_ROLE, content: { type: 'text', text } }] };
 }
 
-export function registerPrompts({ server, context }: { server: McpServer; context: RoleContext }): void {
+export type PromptsContext = Pick<RoleContext, 'scope'>;
+
+export function registerPrompts({ server, context }: { server: McpServer; context: PromptsContext }): void {
   const isOwner = context.scope.role === AgentRole.Owner;
 
   server.registerPrompt(

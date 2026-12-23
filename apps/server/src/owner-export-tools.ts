@@ -7,7 +7,9 @@ import { EXPORT_CURSOR_MAX_LENGTH, EXPORT_DEFAULT_LIMIT, EXPORT_MAX_LIMIT, EXPOR
 import type { RoleContext } from './context';
 import { resultWithSource } from './envelope';
 
-export function registerOwnerExportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type OwnerExportToolsContext = Pick<RoleContext, 'auditLog' | 'clientId' | 'clock' | 'exportRepository' | 'scope'>;
+
+export function registerOwnerExportTools({ server, context }: { server: ToolServer; context: OwnerExportToolsContext }): void {
   const { exportRepository, scope } = context;
 
   server.registerTool(
