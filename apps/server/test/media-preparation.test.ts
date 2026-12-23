@@ -25,6 +25,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { sqlNotImportedRepository } from '@akasha/store-sqlite';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -1077,6 +1078,7 @@ describe('extraction_status preparesMedia', () => {
       server,
       context: {
         database,
+        notImportedRepository: sqlNotImportedRepository({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
