@@ -49,7 +49,10 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     name: string;
   }): Promise<{ boxId: number | null; entity: ResolvedEntity | null } | null> {
     if (boxSlug === undefined) {
-      return { boxId: null, entity: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null }) };
+      return {
+        boxId: null,
+        entity: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null }),
+      };
     }
     return entityInBox({ boxSlug, name });
   }
