@@ -1,14 +1,14 @@
 import {
-  scopeClause,
   VECTOR_SCAN_PAGE_ROWS,
   type ChunkFingerprint,
-  type GrantScope,
+  type BoxScope,
   type IndexedChunk,
   type SqlDatabase,
   type SqlStatement,
   type VectorIndex,
   type VisibleChunk,
 } from '@akasha/core';
+import { rowScopeClauseSql } from './box-scope-sql';
 
 type ScannedChunkRow = { rowId: number; sourceId: string; vector: string };
 
@@ -23,8 +23,8 @@ function fingerprintStatement({ model }: { model: string }): SqlStatement {
   };
 }
 
-function visibleRowIdsStatement({ scope, model }: { scope: GrantScope; model: string }): SqlStatement {
-  const visibility = scopeClause({ scope, prefix: 'sc.' });
+function visibleRowIdsStatement({ boxScope, model }: { boxScope: BoxScope; model: string }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'sc.' });
   return {
     sql: `SELECT json_group_array(json_array(sc.rowid, sc.source_id)) AS rows FROM source_chunks sc WHERE sc.model = ?${visibility.sql}`,
     params: [model, ...visibility.params],
@@ -38,8 +38,8 @@ function loadPageStatement({ model, afterRowId }: { model: string; afterRowId: n
   };
 }
 
-function scanPageStatement({ scope, model, afterRowId }: { scope: GrantScope; model: string; afterRowId: number }): SqlStatement {
-  const visibility = scopeClause({ scope, prefix: 'sc.' });
+function scanPageStatement({ boxScope, model, afterRowId }: { boxScope: BoxScope; model: string; afterRowId: number }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 'sc.' });
   return {
     sql: `SELECT sc.rowid AS rowId, sc.source_id AS sourceId, sc.vector AS vector FROM source_chunks sc
       WHERE sc.model = ? AND sc.rowid > ?${visibility.sql} ORDER BY sc.rowid LIMIT ?`,
@@ -56,13 +56,13 @@ export function sqlVectorIndex({ database }: { database: SqlDatabase }): VectorI
     },
     chunkPage: async ({ model, afterChunkId }) =>
       toIndexedChunks(await database.all<ScannedChunkRow>(loadPageStatement({ model, afterRowId: Number(afterChunkId) }))),
-    visibleChunks: async ({ scope, model }): Promise<VisibleChunk[]> => {
-      const [row] = await database.all<{ rows: string }>(visibleRowIdsStatement({ scope, model }));
+    visibleChunks: async ({ boxScope, model }): Promise<VisibleChunk[]> => {
+      const [row] = await database.all<{ rows: string }>(visibleRowIdsStatement({ boxScope, model }));
       if (row === undefined) throw new Error('Visible chunk count returned no row');
       const visible = JSON.parse(row.rows) as Array<[number, string]>;
       return visible.map(([rowId, sourceId]) => ({ chunkId: String(rowId), sourceId }));
     },
-    scanPage: async ({ scope, model, afterChunkId }) =>
-      toIndexedChunks(await database.all<ScannedChunkRow>(scanPageStatement({ scope, model, afterRowId: Number(afterChunkId) }))),
+    scanPage: async ({ boxScope, model, afterChunkId }) =>
+      toIndexedChunks(await database.all<ScannedChunkRow>(scanPageStatement({ boxScope, model, afterRowId: Number(afterChunkId) }))),
   };
 }

@@ -2,6 +2,7 @@ import { MILLISECONDS_PER_SECOND, UTC_DAY_STEP, UTC_MIDNIGHT_SUFFIX } from './co
 import { addDays } from './text';
 
 export const DEFAULT_LOCALE = 'en-US';
+export const PORTUGUESE_LOCALE = 'pt-BR';
 export const DEFAULT_TIME_ZONE = 'UTC';
 
 export enum LocaleSource {
@@ -97,4 +98,10 @@ export function userLocaleOf({ browserLanguage, browserTimeZone }: { browserLang
   const { locale, source: localeSource } = parseBrowserLocale({ candidate: browserLanguage });
   const { timeZone, source: timeZoneSource } = parseBrowserTimeZone({ candidate: browserTimeZone });
   return { locale, timeZone, localeSource, timeZoneSource };
+}
+
+export function localeOfAcceptLanguage({ acceptLanguage }: { acceptLanguage: string | null }): { locale: string; source: LocaleSource } {
+  if (acceptLanguage === null) return { locale: DEFAULT_LOCALE, source: LocaleSource.Fallback };
+  const [firstTag] = acceptLanguage.split(',').map((range) => range.split(';')[0]);
+  return parseBrowserLocale({ candidate: firstTag });
 }

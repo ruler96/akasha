@@ -10,8 +10,8 @@ const VIRTUAL_AUTHENTICATOR_OPTIONS = {
   automaticPresenceSimulation: true,
 } as const;
 const VISIBLE_TIMEOUT_MILLISECONDS = 30 * 1000;
-const CREATE_PASSKEY_BUTTON = 'Create passkey';
-const APPROVE_BUTTON = 'Approve with your passkey';
+const PASSKEY_SUBMIT_SELECTOR = '#passkey-form button[type="submit"]';
+const DISPLAY_NAME_SELECTOR = '#displayName';
 const CLIENT_ADDRESS_HEADER = 'cf-connecting-ip';
 const CLIENT_ADDRESS_PREFIX = '127.1.0.';
 const FIRST_CLIENT_ADDRESS_SUFFIX = 1;
@@ -38,8 +38,8 @@ async function useFreshClientAddress({ page }: { page: Page }): Promise<void> {
 export async function enrollPasskey({ page, inviteAddress }: { page: Page; inviteAddress: string }): Promise<string> {
   await useFreshClientAddress({ page });
   await page.goto(inviteAddress);
-  await page.getByLabel('Your name').fill(PASSKEY_HOLDER_NAME);
-  await page.getByRole('button', { name: CREATE_PASSKEY_BUTTON }).click();
+  await page.locator(DISPLAY_NAME_SELECTOR).fill(PASSKEY_HOLDER_NAME);
+  await page.locator(PASSKEY_SUBMIT_SELECTOR).click();
   await page.locator('#done').waitFor({ state: 'visible', timeout: VISIBLE_TIMEOUT_MILLISECONDS });
   return page.locator('#mcp-url').innerText();
 }
@@ -52,7 +52,7 @@ export async function approveInBrowser({ page, approvalAddress }: { page: Page; 
   await useFreshClientAddress({ page });
   await page.goto(approvalAddress);
   const requestText = await pageTextOf({ page });
-  await page.getByRole('button', { name: APPROVE_BUTTON }).click();
+  await page.locator(PASSKEY_SUBMIT_SELECTOR).click();
   await page.locator('#done').waitFor({ state: 'visible', timeout: VISIBLE_TIMEOUT_MILLISECONDS });
   return requestText;
 }
