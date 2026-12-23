@@ -5,34 +5,26 @@ import {
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
   EDGE_CONCURRENCY,
-  EDGE_WINDOW_MAX_CHARACTERS,
-  EDGE_WINDOW_OVERLAP_CHARACTERS,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
   EDGE_MAX_ATTEMPTS,
   EDGE_RETRY_BASE_MILLISECONDS,
   EDGE_SPEND_PROVIDER,
-  ChunkKind,
-  type ChunkJudgmentRepository,
   EdgeExtractionFailureReason,
-  memoryChunkJudgmentRepository,
   EdgeJobState,
-  DEFAULT_IGNORED_CHUNK_KINDS,
   Domain,
-  isEdgeExtractionFailure,
   RelationKind,
   Sensitivity,
   defaultBoxSlug,
-  type ChunkEdgeExtractor,
   type EdgeExtraction,
   type EdgeExtractionFailure,
+  type EdgeExtractor,
   type SqlDatabase,
 } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runEdgeSlice, type EdgeSource, type EdgeSourceReader, type EdgeWriter } from '../src/edge-extraction-runner';
-import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
@@ -74,7 +66,7 @@ function extractorReturning({
   outcomes,
 }: {
   outcomes: (EdgeExtraction | EdgeExtractionFailure)[];
-}): ChunkEdgeExtractor & { calls: number; inFlight: number; maxInFlight: number; languages: VerificationLanguage[] } {
+}): EdgeExtractor & { calls: number; inFlight: number; maxInFlight: number; languages: VerificationLanguage[] } {
   const extractor = {
     calls: 0,
     inFlight: 0,
@@ -90,8 +82,7 @@ function extractorReturning({
       extractor.inFlight -= 1;
       const outcome = outcomes[Math.min(extractor.calls - 1, outcomes.length - 1)];
       if (outcome === undefined) throw new Error('no outcome');
-      if (isEdgeExtractionFailure(outcome)) return outcome;
-      return { kind: ChunkKind.Conversation, ...outcome };
+      return outcome;
     },
   };
   return extractor;
@@ -112,7 +103,7 @@ function readerOf({ source }: { source: EdgeSource | null }): EdgeSourceReader {
 }
 
 function personalSource(): EdgeSource {
-  return { text: TEXT, sensitivity: Sensitivity.Personal };
+  return { text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: false };
 }
 
 function recordingPause(): { pause: (wait: { milliseconds: number; signal: AbortSignal }) => Promise<void>; waits: number[] } {
@@ -132,30 +123,18 @@ async function runWith({
   writer = recordingWriter(),
   pauses = recordingPause(),
   language = VerificationLanguage.Portuguese,
-  judgments = memoryChunkJudgmentRepository(),
-  judgmentPolicy = memoryJudgmentPolicyOf(),
-  ignoredKinds,
 }: {
   database: SqlDatabase;
-  extractor: ChunkEdgeExtractor;
+  extractor: EdgeExtractor;
   source?: EdgeSource | null;
   writer?: EdgeWriter;
   pauses?: ReturnType<typeof recordingPause>;
   language?: VerificationLanguage;
-  judgments?: ChunkJudgmentRepository;
-  judgmentPolicy?: ReturnType<typeof memoryJudgmentPolicyOf>;
-  ignoredKinds?: ChunkKind[];
 }): Promise<string | null> {
   return runEdgeSlice({
     language,
-    promptVersion: FAKE_PROMPT_VERSION,
-    model: FAKE_MODEL,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
-    ownerIgnoredChunkKinds: ignoredKindsOf({ ignoredKinds }),
-    judgments,
-    judgmentPolicy,
-    windowSha256Of,
     edgeJobs: sqlEdgeJobRepository({ database }),
     spendLedger: sqlSpendLedger({ database }),
     extractor,
@@ -182,21 +161,6 @@ async function spendToday({ database }: { database: SqlDatabase }): Promise<numb
   });
   if (row === null) return 0;
   return row.total;
-}
-
-function chunkExtractorOf({ kind }: { kind: ChunkKind }): ChunkEdgeExtractor & { calls: number } {
-  const extractor = {
-    calls: 0,
-    extract: async () => {
-      extractor.calls += 1;
-      return { kind, edges: [], costUsd: COST_USD };
-    },
-  };
-  return extractor;
-}
-
-function textOfWindowCount({ windowCount }: { windowCount: number }): string {
-  return 'a'.repeat(EDGE_WINDOW_OVERLAP_CHARACTERS + (windowCount - 1) * (EDGE_WINDOW_MAX_CHARACTERS - EDGE_WINDOW_OVERLAP_CHARACTERS) + 1);
 }
 
 describe('edge extraction runner', () => {
@@ -244,7 +208,7 @@ describe('edge extraction runner', () => {
         await runWith({
           database,
           extractor,
-          source: { text: TEXT, sensitivity: Sensitivity.Intimate },
+          source: { text: TEXT, sensitivity: Sensitivity.Intimate, injectionSuspected: false },
           writer,
         });
         expect(extractor.calls).toBe(0);
@@ -372,7 +336,7 @@ describe('edge extraction runner', () => {
           ),
         );
         const extractor = extractorReturning({ outcomes: [{ edges: [], costUsd: 0 }] });
-        await runWith({ database, extractor, judgments: { find: async () => null, save: async () => undefined } });
+        await runWith({ database, extractor });
         expect(extractor.calls).toBe(5);
         expect(extractor.maxInFlight).toBeLessThanOrEqual(EDGE_CONCURRENCY);
       },
@@ -396,89 +360,6 @@ describe('edge extraction runner', () => {
         await sqlUnitOfWork({ database }).commit({ operations: [operation] });
         expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Pending, attempts: 0, last_error: null, cost_usd: 0 }]);
       },
-    });
-  });
-
-  describe('chunk judgment', () => {
-    it('makes one full call for a one-chunk source', async () => {
-      const owner = await createOwner();
-      await withBrain({
-        owner,
-        work: async (database) => {
-          await seedSource({ database, sensitivity: Sensitivity.Personal });
-          await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
-          const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
-          await runWith({ database, extractor });
-          expect(extractor.calls).toBe(1);
-          expect(await jobRows({ database })).toEqual([{ state: EdgeJobState.Done, attempts: 0, last_error: null, cost_usd: COST_USD }]);
-        },
-      });
-    });
-
-    it('marks a six-chunk source judged-skipped with three sample calls and no full call when every sample is ignored', async () => {
-      const owner = await createOwner();
-      await withBrain({
-        owner,
-        work: async (database) => {
-          await seedSource({ database, sensitivity: Sensitivity.Personal });
-          await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
-          const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
-          const writer = recordingWriter();
-          await runWith({
-            database,
-            extractor,
-            writer,
-            source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal },
-          });
-          expect(extractor.calls).toBe(3);
-          expect(writer.writes).toEqual([]);
-          expect(await jobRows({ database })).toEqual([
-            { state: EdgeJobState.JudgedSkipped, attempts: 0, last_error: null, cost_usd: 3 * COST_USD },
-          ]);
-        },
-      });
-    });
-
-    it('requeues a judged-skipped job when the ignored kinds change, and makes a full call only on the chunks without one', async () => {
-      const owner = await createOwner();
-      await withBrain({
-        owner,
-        work: async (database) => {
-          await seedSource({ database, sensitivity: Sensitivity.Personal });
-          await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
-          const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal };
-          const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
-          const judgments = memoryChunkJudgmentRepository();
-          const judgmentPolicy = memoryJudgmentPolicyOf();
-          await runWith({ database, extractor, source, judgments, judgmentPolicy });
-          await runWith({ database, extractor, source, judgments, judgmentPolicy, ignoredKinds: [] });
-          expect(extractor.calls).toBe(3 + 6);
-          expect(await jobRows({ database })).toEqual([
-            { state: EdgeJobState.Done, attempts: 0, last_error: null, cost_usd: 9 * COST_USD },
-          ]);
-        },
-      });
-    });
-
-    it('leaves a judged-skipped job alone while the ignored kinds are unchanged', async () => {
-      const owner = await createOwner();
-      await withBrain({
-        owner,
-        work: async (database) => {
-          await seedSource({ database, sensitivity: Sensitivity.Personal });
-          await seedJob({ database, state: EdgeJobState.Pending, updatedAt: NOW });
-          const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal };
-          const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
-          const judgmentPolicy = memoryJudgmentPolicyOf();
-          await runWith({ database, extractor, source, judgmentPolicy });
-          await runWith({ database, extractor, source, judgmentPolicy });
-          expect(extractor.calls).toBe(3);
-          expect(judgmentPolicy.remembered).toEqual([DEFAULT_IGNORED_CHUNK_KINDS.slice().sort().join(',')]);
-          expect(await jobRows({ database })).toEqual([
-            { state: EdgeJobState.JudgedSkipped, attempts: 0, last_error: null, cost_usd: 3 * COST_USD },
-          ]);
-        },
-      });
     });
   });
 });

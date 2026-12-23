@@ -1,30 +1,79 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind, Sensitivity } from './contract';
-import { isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
+import { isEligibleForChunkJudgment, isEligibleForEdges, keptEdgesOf, redactedTextOf, textWindowsOf } from './edge-extraction';
 import { EDGE_WINDOW_MAX_CHARACTERS, EDGE_WINDOW_OVERLAP_CHARACTERS } from './constants';
 
 const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica em Curitiba.';
 
 describe('edge eligibility', () => {
   it('accepts ordinary text in a personal box', () => {
-    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(true);
+    expect(
+      isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: false }),
+    ).toBe(true);
   });
 
   it('refuses empty or blank text', () => {
-    expect(isEligibleForEdges({ text: '   \n ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(false);
+    expect(
+      isEligibleForEdges({ text: '   \n ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: false }),
+    ).toBe(false);
   });
 
-  it('no longer refuses code, templates or technical specs, the owner ignores those kinds per chunk', () => {
-    const sources = [
-      'export const x = 1;\nimport { y } from "./z";',
-      'Olá {{nome}}, segue o contrato da {{empresa}}.',
-      '{"$schema": "https://json-schema.org/draft-07/schema", "type": "object"}',
-    ];
-    expect(sources.map((text) => isEligibleForEdges({ text, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal }))).toEqual([
-      true,
-      true,
-      true,
-    ]);
+  it('refuses code', () => {
+    expect(
+      isEligibleForEdges({
+        text: 'export const x = 1;\nimport { y } from "./z";',
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps a long note that quotes one code snippet', () => {
+    const prose = Array.from({ length: 9 }, () => 'Helena é sócia da Brisa Tecnologia desde 2024.');
+    expect(
+      isEligibleForEdges({
+        text: [...prose, 'const x = 1;'].join('\n'),
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(true);
+  });
+
+  it('refuses a file where code lines are at least the code line ratio of its lines', () => {
+    const code = Array.from({ length: 4 }, (_, index) => `const value${index} = ${index};`);
+    const prose = ['Helena é sócia da Brisa Tecnologia desde 2024.'];
+    expect(
+      isEligibleForEdges({
+        text: [...code, ...prose].join('\n'),
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a template with unfilled placeholders', () => {
+    expect(
+      isEligibleForEdges({
+        text: 'Olá {{nome}}, segue o contrato da {{empresa}}.',
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a technical spec document', () => {
+    expect(
+      isEligibleForEdges({
+        text: '{"$schema": "https://json-schema.org/draft-07/schema", "type": "object"}',
+        sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
+        injectionSuspected: false,
+      }),
+    ).toBe(false);
   });
 
   it.each([
@@ -45,7 +94,23 @@ describe('edge eligibility', () => {
     [Sensitivity.Intimate, Sensitivity.Secret, true],
     [Sensitivity.Secret, Sensitivity.Secret, true],
   ])('for a %s source with the %s ceiling is eligible: %s', (sensitivity, ceiling, expected) => {
-    expect(isEligibleForEdges({ text: NOTE, sensitivity, ceiling })).toBe(expected);
+    expect(isEligibleForEdges({ text: NOTE, sensitivity, ceiling, injectionSuspected: false })).toBe(expected);
+  });
+
+  it('refuses a source flagged for injection', () => {
+    expect(
+      isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: true }),
+    ).toBe(false);
+  });
+});
+
+describe('chunk judgment eligibility', () => {
+  it('refuses empty text and text above the ceiling only, the owner ignores code, templates and specs per chunk', () => {
+    expect(isEligibleForChunkJudgment({ text: ' ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal })).toBe(false);
+    expect(
+      isEligibleForChunkJudgment({ text: 'export const x = 1;', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal }),
+    ).toBe(true);
+    expect(isEligibleForChunkJudgment({ text: NOTE, sensitivity: Sensitivity.Intimate, ceiling: Sensitivity.Personal })).toBe(false);
   });
 });
 

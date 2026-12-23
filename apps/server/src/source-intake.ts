@@ -210,7 +210,7 @@ export async function ingestSource({
         originalDate: provenance === null ? null : provenance.originalDate,
         externalReference: provenance === null ? null : provenance.externalReference,
       }),
-      ...(isEligibleForEdges({ text, sensitivity, ceiling: edgeCeiling })
+      ...(isEligibleForEdges({ text, sensitivity, ceiling: edgeCeiling, injectionSuspected })
         ? [
             edgeJobs.enqueueOperation({
               sourceId,

@@ -25,9 +25,3 @@ CREATE INDEX edge_jobs_by_state ON edge_jobs (state, updated_at);`;
 export const EDGE_JOBS_SCHEMA_SQL = `${edgeJobsTableSql({ tableName: 'edge_jobs', states: EDGE_JOBS_STATES_AT_CREATION })};
 
 ${EDGE_JOBS_INDEXES_SQL}`;
-
-export const EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL = `${edgeJobsTableSql({ tableName: 'edge_jobs_next', states: Object.values(EdgeJobState) })};
-INSERT INTO edge_jobs_next SELECT * FROM edge_jobs;
-DROP TABLE edge_jobs;
-ALTER TABLE edge_jobs_next RENAME TO edge_jobs;
-${EDGE_JOBS_INDEXES_SQL}`;

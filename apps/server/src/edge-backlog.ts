@@ -38,6 +38,7 @@ function tallyOf({
       text: source.text,
       sensitivity: source.sensitivity,
       ceiling,
+      injectionSuspected: source.injectionSuspected,
     });
     if (!isEligible) return { ...accumulated, ineligible: accumulated.ineligible + 1 };
     if (queuedSourceIds.has(source.sourceId)) return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };

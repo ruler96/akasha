@@ -1,11 +1,15 @@
 import { RelationKind, Sensitivity } from './contract';
 import {
   EDGE_CNPJ_PATTERN,
+  EDGE_CODE_LINE_PATTERN,
+  EDGE_CODE_LINE_RATIO,
   EDGE_CPF_PATTERN,
   EDGE_LONG_DIGIT_RUN_PATTERN,
   EDGE_PHONE_PATTERN,
   EDGE_PLACEHOLDER_NAMES,
   EDGE_REDACTED_MARK,
+  EDGE_TECHNICAL_SPEC_PATTERN,
+  EDGE_TEMPLATE_PLACEHOLDER_PATTERN,
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
 } from './constants';
@@ -16,7 +20,32 @@ export type ProposedEdge = { from: string; relation: RelationKind; label: string
 
 const REDACTION_PATTERNS: RegExp[] = [EDGE_CNPJ_PATTERN, EDGE_CPF_PATTERN, EDGE_PHONE_PATTERN, EDGE_LONG_DIGIT_RUN_PATTERN];
 
+function isCodeShaped({ text }: { text: string }): boolean {
+  const lines = text.split('\n').filter((line) => line.trim() !== '');
+  const codeLines = lines.filter((line) => EDGE_CODE_LINE_PATTERN.test(line));
+  return codeLines.length >= lines.length * EDGE_CODE_LINE_RATIO;
+}
+
 export function isEligibleForEdges({
+  text,
+  sensitivity,
+  ceiling,
+  injectionSuspected,
+}: {
+  text: string;
+  sensitivity: Sensitivity;
+  ceiling: Sensitivity;
+  injectionSuspected: boolean;
+}): boolean {
+  if (text.trim() === '') return false;
+  if (SENSITIVITY_ORDER.indexOf(sensitivity) > SENSITIVITY_ORDER.indexOf(ceiling)) return false;
+  if (injectionSuspected) return false;
+  if (isCodeShaped({ text })) return false;
+  if (EDGE_TEMPLATE_PLACEHOLDER_PATTERN.test(text)) return false;
+  return !EDGE_TECHNICAL_SPEC_PATTERN.test(text);
+}
+
+export function isEligibleForChunkJudgment({
   text,
   sensitivity,
   ceiling,

@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL, EdgeJobState, SCHEMA_MIGRATIONS } from '@akasha/core';
+import { EDGE_JOBS_SCHEMA_SQL, EdgeJobState, SCHEMA_MIGRATIONS } from '@akasha/core';
 import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 
 const CONTENT_HASH = 'c'.repeat(64);
@@ -23,8 +23,8 @@ function insertJob({ database, state, contentSha256 }: { database: DatabaseSync;
 }
 
 describe('edge jobs migration', () => {
-  it('is the last migration and leaves the job table with its state index', () => {
-    expect(SCHEMA_MIGRATIONS[SCHEMA_MIGRATIONS.length - 1]).toBe(EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL);
+  it('is the last migration and creates the job table with its state index', () => {
+    expect(SCHEMA_MIGRATIONS[SCHEMA_MIGRATIONS.length - 1]).toBe(EDGE_JOBS_SCHEMA_SQL);
     const database = databaseWithEdgeJobs();
     const names = database
       .prepare("SELECT name FROM sqlite_master WHERE name IN ('edge_jobs', 'edge_jobs_by_state', 'edge_jobs_by_key') ORDER BY name")
@@ -32,25 +32,11 @@ describe('edge jobs migration', () => {
     expect(names).toEqual([{ name: 'edge_jobs' }, { name: 'edge_jobs_by_key' }, { name: 'edge_jobs_by_state' }]);
   });
 
-  it('keeps the jobs already stored when the judged-skipped migration rebuilds the table', () => {
-    const database = new DatabaseSync(':memory:');
-    SCHEMA_MIGRATIONS.slice(0, -1).forEach((migration) => database.exec(migration));
-    sourceStatements({ source: WORK_SOURCE }).forEach((statement) => database.prepare(statement.sql).run(...statement.params));
-    insertJob({ database, state: EdgeJobState.Done, contentSha256: CONTENT_HASH });
-    database.exec(EDGE_JOBS_JUDGED_SKIPPED_SCHEMA_SQL);
-    expect(database.prepare('SELECT state, content_sha256 AS contentSha256 FROM edge_jobs').all()).toEqual([
-      { state: EdgeJobState.Done, contentSha256: CONTENT_HASH },
-    ]);
-    insertJob({ database, state: EdgeJobState.JudgedSkipped, contentSha256: 'e'.repeat(64) });
-    expect(database.prepare('SELECT COUNT(*) AS total FROM edge_jobs').get()).toEqual({ total: 2 });
-  });
-
-  it('accepts every job state and rejects a state outside the enum', () => {
+  it('accepts every state the table allows and rejects a state outside them', () => {
     const database = databaseWithEdgeJobs();
-    Object.values(EdgeJobState).forEach((state, index) =>
-      insertJob({ database, state, contentSha256: index.toString().padStart(64, 'd') }),
-    );
-    expect(database.prepare('SELECT COUNT(*) AS total FROM edge_jobs').get()).toEqual({ total: Object.values(EdgeJobState).length });
+    const tableStates = [EdgeJobState.Pending, EdgeJobState.Running, EdgeJobState.Done, EdgeJobState.Failed];
+    tableStates.forEach((state, index) => insertJob({ database, state, contentSha256: index.toString().padStart(64, 'd') }));
+    expect(database.prepare('SELECT COUNT(*) AS total FROM edge_jobs').get()).toEqual({ total: tableStates.length });
     expect(() => insertJob({ database, state: 'Stranger', contentSha256: CONTENT_HASH })).toThrow();
   });
 
