@@ -30,7 +30,6 @@ export class EmbeddingFailedError extends Error {}
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
 
-
 export type ChunkVectorCache = {
   fingerprint: string;
   dimensions: number;
