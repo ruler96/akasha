@@ -1,7 +1,9 @@
 import {
   paidCallRecorderOf,
   systemClock,
+  systemRandom,
   withSpendCap,
+  type BoxRepository,
   type EmbeddingBackfill,
   type AuditLog,
   type GraphRepository,
@@ -21,6 +23,7 @@ import {
 import {
   sqlAuditLog,
   sqlGraphRepository,
+  sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlHandoffRepository,
   sqlGraphReadModel,
@@ -55,6 +58,10 @@ const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 export class BrainStore extends CoreBrainStore {
   protected ownerSpendLedger(): SpendLedger {
     return sqlSpendLedger({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected boxRepository(): BoxRepository {
+    return sqlBoxRepository({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected intakeDuplicates(): IntakeDuplicates {
