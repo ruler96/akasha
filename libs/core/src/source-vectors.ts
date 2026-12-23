@@ -14,6 +14,7 @@ import {
   VECTOR_CACHE_CHUNK_OVERHEAD_BYTES,
   VECTOR_CHUNK_CURSOR_START,
   VECTOR_LEG_TIME_BUDGET_MS,
+  VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
 import type { GrantScope } from './boxes';
@@ -21,15 +22,15 @@ import { withProviderBudget } from './deadline';
 import { EmbedOutcomeKind, type Embedder } from './embedder';
 import type { Pause } from './pause';
 import { chunkText, decodeQuantizedVector, quantizeVector } from './source-chunks';
-import { nextUtcMidnightMilliseconds, SpendCapReachedError } from './spend-ledger';
+import { nextLocalMidnightMilliseconds } from './locale';
+import type { OwnerTimeZone } from './owner-time-zone';
+import { SpendCapReachedError } from './spend-ledger';
 import type { EmbeddedChunkVector, EmbeddingBackfill, UnembeddedSource } from './embedding-backfill-port';
 import type { IndexedChunk, VectorIndex } from './vector-index-port';
 
 export class EmbeddingFailedError extends Error {}
 
 type ChunkToStore = { source: UnembeddedSource; chunkIndex: number; text: string };
-
-const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
 
 export type ChunkVectorCache = {
   fingerprint: string;
@@ -292,18 +293,23 @@ export async function backfillSourceVectorsUnlessCapped({
   embedder,
   clock,
   pause,
+  ownerTimeZone,
 }: {
   embeddings: EmbeddingBackfill;
   embedder: Embedder;
   clock: Clock;
   pause: Pause;
+  ownerTimeZone: OwnerTimeZone;
 }): Promise<BackfillOutcome> {
   try {
     const embeddedCount = await backfillSourceVectors({ embeddings, embedder, pause, clock });
     return { status: BackfillStatus.Embedded, embeddedCount };
   } catch (error) {
     if (!(error instanceof SpendCapReachedError)) throw error;
-    return { status: BackfillStatus.Deferred, resumeAtMilliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) };
+    return {
+      status: BackfillStatus.Deferred,
+      resumeAtMilliseconds: nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }),
+    };
   }
 }
 

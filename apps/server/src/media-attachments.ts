@@ -1,30 +1,23 @@
-import {
-  linkedMediaOfSourceStatement,
-  linkMediaStatements,
-  sourcesLinkingMediaStatement,
-  type DueMediaJob,
-  type LinkableMedia,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import type { DueMediaJob, LinkableMedia, WriteOperation } from '@akasha/core';
+import type { RenditionRepositories } from './media-renditions';
 
-export async function linkAttachmentStatementsOf({
-  database,
+export async function linkAttachmentOperationsOf({
+  repositories,
   original,
   attachments,
   at,
 }: {
-  database: SqlDatabase;
+  repositories: RenditionRepositories;
   original: DueMediaJob;
   attachments: LinkableMedia[];
   at: string;
-}): Promise<SqlStatement[]> {
-  const sources = await database.all<{ sourceId: string }>(sourcesLinkingMediaStatement({ sha256: original.sha256 }));
-  const linkPlans = await Promise.all(
-    sources.map(async ({ sourceId }) => {
-      const linked = (await database.all<{ sha256: string }>(linkedMediaOfSourceStatement({ sourceId }))).map((row) => row.sha256);
-      return linkMediaStatements({ sourceId, media: attachments.filter((media) => !linked.includes(media.sha256)), at });
+}): Promise<WriteOperation[]> {
+  const { mediaJobRepository, mediaPreparationRepository } = repositories;
+  const sourceIds = await mediaPreparationRepository.sourcesLinkingMedia({ sha256: original.sha256 });
+  return Promise.all(
+    sourceIds.map(async (sourceId) => {
+      const linked = await mediaPreparationRepository.linkedMediaOfSource({ sourceId });
+      return mediaJobRepository.linkOperation({ sourceId, media: attachments.filter((media) => !linked.includes(media.sha256)), at });
     }),
   );
-  return linkPlans.flat();
 }
