@@ -51,4 +51,5 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Benchmark fetcher injected](benchmark-fetcher-injected/spec.md) | The benchmark takes its fetcher from the entry point instead of defaulting to global fetch | In review |
 | [Random bytes port](random-bytes-port/spec.md) | The Random port gives bytes; the system implementation is a server adapter with a contract test; random reaches the handlers through the bundle and serveRequest | In review |
 | [Text-ceiling split test is deterministic](media-text-split-deterministic/spec.md) | The PDF text split test uses an injected small ceiling instead of 30 MB of text, so it cannot time out under load | In review |
+| [CLI fake session log contract](cli-fake-session-log-contract/spec.md) | The CLI fake session log persists lines like the real log, so tail assertions match production | In review |
 | [Output text and page language (L7, part 1)](user-locale-output-text/spec.md) | The catalogue keyed by output text, the Accept-Language locale on the sign-in page, and the recorded English fallback | In review |
