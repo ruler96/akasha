@@ -273,6 +273,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             ownerTimeZone: this.dependencies.ownerTimeZone,
             ownerEdgeCeiling: this.dependencies.ownerEdgeCeiling,
+            storeOwnerEdgeCeiling: this.dependencies.storeOwnerEdgeCeiling,
             clientId: grant.clientId,
             database: this.database,
             boxRepository: this.dependencies.boxRepository,

@@ -24,7 +24,7 @@ const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevo
 
 type OwnerToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'unitOfWork'
+  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'storeOwnerEdgeCeiling' | 'unitOfWork'
 >;
 
 export function registerOwnerTools({
@@ -137,6 +137,7 @@ export function registerOwnerTools({
     },
     async ({ ceiling }) => {
       await account.setEdgeExtractionCeiling({ ceiling });
+      await context.storeOwnerEdgeCeiling({ ceiling });
       return simpleResult({ content: { ceiling } });
     },
   );

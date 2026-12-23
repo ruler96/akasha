@@ -54,7 +54,7 @@ import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './owner-language-adapter';
-import { storedOwnerEdgeCeilingOf } from './owner-edge-ceiling-adapter';
+import { storedOwnerEdgeCeilingOf, storeOwnerEdgeCeiling } from './owner-edge-ceiling-adapter';
 import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
@@ -166,6 +166,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     spendLedger: ledger,
     ownerTimeZone,
     ownerEdgeCeiling,
+    storeOwnerEdgeCeiling: ({ ceiling }) => storeOwnerEdgeCeiling({ storage, ceiling }),
   };
 }
 

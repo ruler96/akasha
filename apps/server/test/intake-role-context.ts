@@ -96,5 +96,6 @@ export function intakeRoleContextOf({
     userLocale: TEST_USER_LOCALE,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+    storeOwnerEdgeCeiling: async () => undefined,
   };
 }
