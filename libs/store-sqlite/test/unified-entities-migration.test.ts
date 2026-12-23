@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
+import {
+  LIVE_LEGACY_TABLE_NAMES,
+  SCHEMA_MIGRATIONS,
+  unifiedEntitiesMigrationSql,
+  UNIFIED_ENTITIES_MIGRATION_SQL,
+  type LegacyTableNames,
+} from '@akasha/core';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
 
@@ -92,8 +98,8 @@ async function redirectsOf({
   legacyEntityIds: number[];
 }): Promise<RedirectRow[]> {
   return database.all<RedirectRow>({
-    sql: `SELECT legacy_entity_id, entity_id, merge_origin, review_state FROM entity_redirects
-      WHERE legacy_entity_id IN (${legacyEntityIds.map(() => '?').join(', ')}) ORDER BY legacy_entity_id`,
+    sql: `SELECT from_entity_id AS legacy_entity_id, to_entity_id AS entity_id, merge_origin, review_state FROM entity_redirects
+      WHERE from_entity_id IN (${legacyEntityIds.map(() => '?').join(', ')}) ORDER BY from_entity_id`,
     params: legacyEntityIds,
   });
 }
@@ -221,6 +227,7 @@ describe('unified entities migration', () => {
       'SELECT COUNT(*) AS total FROM entities_unified',
       'SELECT COUNT(*) AS total FROM edges_unified',
       'SELECT COUNT(*) AS total FROM merged_edge_archive',
+      'SELECT COUNT(*) AS total FROM entity_merge_moves',
     ];
     const snapshotOf = () => Promise.all(snapshotSql.map((sql) => database.all<{ total: number }>({ sql, params: [] })));
     const before = await snapshotOf();
@@ -241,5 +248,79 @@ describe('unified entities migration', () => {
     });
 
     expect(reusedLegacyIds).toEqual([]);
+  });
+});
+
+type MoveRow = { moved_table: string; action: string };
+
+async function movesOf({ database, fromEntityId }: { database: NodeSqliteDatabase; fromEntityId: number }): Promise<MoveRow[]> {
+  return database.all<MoveRow>({
+    sql: 'SELECT moved_table, action FROM entity_merge_moves WHERE from_entity_id = ? ORDER BY moved_table, moved_row_id',
+    params: [fromEntityId],
+  });
+}
+
+describe('unified entities merge ledger', () => {
+  it('records the merged entity row and its name as moves of the merge', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    expect(await movesOf({ database, fromEntityId: people.anaClientId })).toEqual(
+      expect.arrayContaining([
+        { moved_table: 'entities', action: 'removed' },
+        { moved_table: 'entity_names', action: 'repointed' },
+        { moved_table: 'facts', action: 'repointed' },
+      ]),
+    );
+  });
+
+  it('records a name that collides with the survivor in the same box as removed', async () => {
+    const { database, people } = await migratedLegacyDatabase({
+      beforeMigration: async (legacyDatabase, legacyPeople) => {
+        await legacyDatabase.run({
+          sql: 'INSERT INTO identity_links (entity_a_id, entity_b_id, confirmed_at) VALUES (?, ?, ?)',
+          params: [legacyPeople.carlosCareerId, legacyPeople.carlosLowerCareerId, '2026-01-01'],
+        });
+      },
+    });
+
+    expect(await movesOf({ database, fromEntityId: people.carlosLowerCareerId })).toContainEqual({
+      moved_table: 'entity_names',
+      action: 'removed',
+    });
+  });
+
+  it('keeps the creation date of each merge', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    const row = await database.first<{ created_at: string }>({
+      sql: 'SELECT created_at FROM entity_redirects WHERE from_entity_id = ?',
+      params: [people.anaClientId],
+    });
+
+    expect(row?.created_at).toEqual(expect.any(String));
+  });
+
+  it('gives the same result when it runs against legacy_ copies of the tables', async () => {
+    const live = await migratedLegacyDatabase();
+    const copy = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+    await seedTwoBoxPeople({ database: copy });
+    const copyNames: LegacyTableNames = Object.fromEntries(
+      Object.entries(LIVE_LEGACY_TABLE_NAMES).map(([key, table]) => [key, `legacy_${table}`]),
+    ) as LegacyTableNames;
+    copy.exec(
+      Object.values(LIVE_LEGACY_TABLE_NAMES)
+        .map((table) => `CREATE TABLE legacy_${table} AS SELECT * FROM ${table};`)
+        .join('\n'),
+    );
+    copy.exec(unifiedEntitiesMigrationSql({ legacy: copyNames }));
+
+    const countsOf = (database: NodeSqliteDatabase) =>
+      Promise.all(
+        ['entity_redirects', 'entity_merge_moves', 'entity_names'].map((table) =>
+          database.first<{ total: number }>({ sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] }),
+        ),
+      );
+
+    expect(await countsOf(copy)).toEqual(await countsOf(live.database));
   });
 });

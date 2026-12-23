@@ -43,9 +43,9 @@ describe('unified entity tables', () => {
 
     await expect(
       database.run({
-        sql: `INSERT INTO entity_redirects (legacy_entity_id, legacy_box_id, entity_id, merge_origin, review_state, migration_run)
-          VALUES (1, ?, 2, 'guessed', ?, 1)`,
-        params: [box.id, ReviewState.NotApplicable],
+        sql: `INSERT INTO entity_redirects (from_entity_id, to_entity_id, merge_origin, review_state, migration_run, created_at)
+          VALUES (1, 2, 'guessed', ?, 1, '2026-12-01')`,
+        params: [ReviewState.NotApplicable],
       }),
     ).rejects.toThrow();
   });
@@ -56,9 +56,9 @@ describe('unified entity tables', () => {
 
     await expect(
       database.run({
-        sql: `INSERT INTO entity_redirects (legacy_entity_id, legacy_box_id, entity_id, merge_origin, review_state, migration_run)
-          VALUES (1, ?, 2, ?, NULL, 1)`,
-        params: [box.id, MergeOrigin.IdentityConfirmed],
+        sql: `INSERT INTO entity_redirects (from_entity_id, to_entity_id, merge_origin, review_state, migration_run, created_at)
+          VALUES (1, 2, ?, NULL, 1, '2026-12-01')`,
+        params: [MergeOrigin.IdentityConfirmed],
       }),
     ).rejects.toThrow();
   });
@@ -75,9 +75,9 @@ describe('unified entity tables', () => {
     await Promise.all(
       pairs.map(([origin, state], index) =>
         database.run({
-          sql: `INSERT INTO entity_redirects (legacy_entity_id, legacy_box_id, entity_id, merge_origin, review_state, migration_run)
-            VALUES (?, ?, 100, ?, ?, 1)`,
-          params: [index + 1, box.id, origin, state],
+          sql: `INSERT INTO entity_redirects (from_entity_id, to_entity_id, merge_origin, review_state, migration_run, created_at)
+            VALUES (?, 100, ?, ?, 1, '2026-12-01')`,
+          params: [index + 1, origin, state],
         }),
       ),
     );

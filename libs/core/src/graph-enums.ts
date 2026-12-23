@@ -98,3 +98,18 @@ export enum CandidateStatus {
   Approved = 'approved',
   Rejected = 'rejected',
 }
+
+export enum MovedTable {
+  Entities = 'entities',
+  EntityNames = 'entity_names',
+  EntityAliases = 'entity_aliases',
+  Evidence = 'evidence',
+  Facts = 'facts',
+  Commitments = 'commitments',
+  Edges = 'edges',
+}
+
+export enum MoveAction {
+  Repointed = 'repointed',
+  Removed = 'removed',
+}
