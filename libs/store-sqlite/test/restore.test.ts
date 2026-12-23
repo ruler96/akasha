@@ -19,14 +19,7 @@ const AT = '2026-12-17T00:00:00.000Z';
 const SCOPE = { domain: Domain.Work, sensitivity: Sensitivity.Personal, boxId: 40 };
 
 function entityOf({ id }: { id: number }): RestoreRecord {
-  return restoreRecordSchema.parse({
-    record: ExportRecordKind.Entity,
-    id,
-    canonicalName: `Entity ${id}`,
-    entityKind: EntityKind.Other,
-    originSourceId: 'none',
-    ...SCOPE,
-  });
+  return restoreRecordSchema.parse({ record: ExportRecordKind.Entity, id, createdAt: AT });
 }
 
 function factOf({
@@ -135,10 +128,12 @@ describe('restore statements', () => {
     ]);
     const first = [entityOf({ id: 7 }), factOf({ id: 1, subjectEntityId: 7, supersededBy: 2 })];
     await database.transaction(restoreBatchStatements({ records: first, at: AT }));
-    expect(await database.all({ sql: 'SELECT superseded_by AS supersededBy FROM facts', params: [] })).toEqual([{ supersededBy: null }]);
+    expect(await database.all({ sql: 'SELECT superseded_by AS supersededBy FROM facts_unified', params: [] })).toEqual([
+      { supersededBy: null },
+    ]);
     expect(await database.all({ sql: 'SELECT COUNT(*) AS total FROM restore_pending', params: [] })).toEqual([{ total: 1 }]);
     await database.transaction(restoreBatchStatements({ records: [factOf({ id: 2, subjectEntityId: 7, supersededBy: null })], at: AT }));
-    expect(await database.all({ sql: 'SELECT id, superseded_by AS supersededBy FROM facts ORDER BY id', params: [] })).toEqual([
+    expect(await database.all({ sql: 'SELECT id, superseded_by AS supersededBy FROM facts_unified ORDER BY id', params: [] })).toEqual([
       { id: 1, supersededBy: 2 },
       { id: 2, supersededBy: null },
     ]);

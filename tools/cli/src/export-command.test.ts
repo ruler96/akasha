@@ -3,7 +3,14 @@ import { createHash } from 'node:crypto';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind, MediaPreparationStatus, MediaRenderer, OUTPUT_TOO_LARGE_TEXT, OutputTextKey } from '@akasha/core';
+import {
+  CURRENT_EXPORT_FORMAT,
+  ExportRecordKind,
+  MediaPreparationStatus,
+  MediaRenderer,
+  OUTPUT_TOO_LARGE_TEXT,
+  OutputTextKey,
+} from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Command, EXPORT_PAGE_LIMIT, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
@@ -12,6 +19,7 @@ import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './f
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
 import { sessionFromEnvironment } from './session';
 
+const FORMAT_LINE_COUNT = 1;
 const SESSION = { serverUrl: SERVER_URL, token: TOKEN };
 const PARTIAL_NAME = `export${PARTIAL_EXPORT_SUFFIX}`;
 const EXPORTED_FILES = [
@@ -134,8 +142,8 @@ describe('akasha export', () => {
     const manifest = JSON.parse(await readFile(join(target, ExportFileName.Manifest), 'utf8')) as Manifest;
     expect(manifest.counts).toEqual(countsOf({ records: FAKE_RECORDS }));
     const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
-    expect(rawLines).toHaveLength(FAKE_RECORDS.length);
-    expect(Object.values(manifest.counts).reduce((sum, total) => sum + total, 0)).toBe(rawLines.length);
+    expect(rawLines).toHaveLength(FAKE_RECORDS.length + FORMAT_LINE_COUNT);
+    expect(Object.values(manifest.counts).reduce((sum, total) => sum + total, 0)).toBe(rawLines.length - FORMAT_LINE_COUNT);
     expect(manifest.files.map((file) => file.path)).toContain(ExportFileName.Records);
     for (const file of manifest.files) {
       const content = await readFile(join(target, file.path));
@@ -147,7 +155,7 @@ describe('akasha export', () => {
   it('keeps the raw records lossless and in order', async () => {
     await exportBrain();
     const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
-    expect(rawLines.map((line) => JSON.parse(line))).toEqual(FAKE_RECORDS);
+    expect(rawLines.map((line) => JSON.parse(line))).toEqual([CURRENT_EXPORT_FORMAT, ...FAKE_RECORDS]);
   });
 
   it('exports the media preparation and rendition kinds the server sends, losslessly', async () => {
@@ -175,7 +183,7 @@ describe('akasha export', () => {
       progress: SILENT_PROGRESS,
     });
     const rawLines = (await readFile(join(target, ExportFileName.Records), 'utf8')).trim().split('\n');
-    expect(rawLines.map((line) => JSON.parse(line))).toEqual(records);
+    expect(rawLines.map((line) => JSON.parse(line))).toEqual([CURRENT_EXPORT_FORMAT, ...records]);
     expect(manifest.counts).toMatchObject({ [ExportRecordKind.MediaPreparation]: 1, [ExportRecordKind.MediaRendition]: 1 });
   });
 

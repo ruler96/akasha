@@ -73,12 +73,12 @@ export async function runExport({
     },
   });
   try {
-    const { records, counts } = brainOf({ pages: fetched });
+    const { format, records, counts } = brainOf({ pages: fetched });
     if (tally !== null) progress.update(progressStateOf({ phase: EXPORT_WRITE_PHASE, tally, alreadyDone }));
     Object.values(ExportRecordKind).forEach((kind) =>
       assertCountsMatch({ received: records.filter((record) => record.record === kind).length, announced: counts[kind] }),
     );
-    const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ records }), counts, force });
+    const manifest = await writeExportDirectory({ directory, files: buildExportFiles({ format, records }), counts, force });
     if (withMedia) await downloadExportMedia({ session, fetcher, directory, records, progress });
     return manifest;
   } finally {

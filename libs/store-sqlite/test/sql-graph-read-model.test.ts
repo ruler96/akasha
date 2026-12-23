@@ -54,17 +54,13 @@ async function createSqlStore(): Promise<GraphStore> {
           params: [name, normalizeText({ text: name }), EntityKind.Person, CONTRACT_SOURCE_ID, NOW, boxId],
         },
       ]);
-      return idOf({
-        database,
-        sql: 'SELECT entity_id AS id FROM entity_names WHERE normalized_name = ? AND box_id = ?',
-        params: [normalizeText({ text: name }), boxId],
-      });
+      return idOf({ database, sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?', params: [name, boxId] });
     },
     seedEdge: async (edge) => {
       await database.transaction([
         {
-          sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, review_origin, domain, sensitivity, box_id)
-            SELECT ?, ?, ?, NULL, ?, ?, 1, 'contract', ?, '', ?, ?, domain, sensitivity, id FROM boxes WHERE id = ?`,
+          sql: `INSERT INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id, review_origin)
+            SELECT ?, ?, ?, NULL, ?, ?, 1, 'contract', ?, '', ?, domain, sensitivity, id, ? FROM boxes WHERE id = ?`,
           params: [
             edge.fromEntityId,
             edge.toEntityId,

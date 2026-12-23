@@ -55,7 +55,6 @@ describe('export_records', () => {
           (kind) =>
             ![
               ExportRecordKind.Edge,
-              ExportRecordKind.IdentityLink,
               ExportRecordKind.SourceMedia,
               ExportRecordKind.MediaJob,
               ExportRecordKind.MediaPreparation,

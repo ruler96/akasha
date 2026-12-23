@@ -3,9 +3,12 @@ import {
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
   jsonInSql,
+  MILLISECONDS_PER_DAY,
   PREDICATE_SEPARATOR_CHARACTER,
   registerMediaStatement,
+  RESTORE_SESSION_LIFETIME_DAYS,
   restoreOrdered,
+  restoreRecordSchema,
   SearchKind,
   sourceMediaStatements,
   type RestoreRecord,
@@ -126,7 +129,7 @@ function sourceStatements({ record }: { record: Extract<RestoreRecord, { record:
 
 function evidenceStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Evidence }> }): SqlStatement[] {
   const evidence = insertStatement({
-    table: 'evidence',
+    table: 'evidence_unified',
     values: {
       source_id: record.sourceId,
       kind: record.evidenceKind,
@@ -155,7 +158,7 @@ function evidenceStatements({ record }: { record: Extract<RestoreRecord, { recor
 
 function factStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Fact }> }): SqlStatement[] {
   const fact = insertStatement({
-    table: 'facts',
+    table: 'facts_unified',
     values: {
       subject_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.subjectEntityId }),
       predicate: record.predicate,
@@ -174,8 +177,8 @@ function factStatements({ record }: { record: Extract<RestoreRecord, { record: E
   });
   const index: SqlStatement = {
     sql: `INSERT INTO search_index (text, kind, reference, source_id, domain, sensitivity, box_id)
-      SELECT e.canonical_name || ? || replace(f.predicate, ?, ?) || ? || f.object_text, ?, f.id, f.source_id, f.domain, f.sensitivity, f.box_id
-      FROM facts f JOIN entities e ON e.id = f.subject_entity_id WHERE f.id = ${MAPPED_ID_SQL}`,
+      SELECT (SELECT n.name FROM entity_names n WHERE n.entity_id = f.subject_entity_id AND n.box_id = f.box_id ORDER BY n.created_at, n.normalized_name LIMIT 1) || ? || replace(f.predicate, ?, ?) || ? || f.object_text, ?, f.id, f.source_id, f.domain, f.sensitivity, f.box_id
+      FROM facts_unified f WHERE f.id = ${MAPPED_ID_SQL}`,
     params: [
       FACT_INDEX_SEPARATOR,
       PREDICATE_SEPARATOR_CHARACTER,
@@ -196,7 +199,7 @@ function factStatements({ record }: { record: Extract<RestoreRecord, { record: E
 function edgeStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Edge }> }): SqlStatement[] {
   return [
     insertStatement({
-      table: 'edges',
+      table: 'edges_unified',
       values: {
         from_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.fromEntityId }),
         to_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.toEntityId }),
@@ -209,6 +212,7 @@ function edgeStatements({ record }: { record: Extract<RestoreRecord, { record: E
         status: record.status,
         evidence: record.evidence,
         source_id: record.sourceId,
+        review_origin: record.reviewOrigin,
         ...scopeOf({ record }),
       },
     }),
@@ -218,23 +222,32 @@ function edgeStatements({ record }: { record: Extract<RestoreRecord, { record: E
 
 function entityStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Entity }> }): SqlStatement[] {
   return [
+    insertStatement({ table: 'entities_unified', values: { created_at: record.createdAt } }),
+    mapStatement({ kind: ExportRecordKind.Entity, oldId: record.id }),
+  ];
+}
+
+function entityNameStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.EntityName }> }): SqlStatement[] {
+  return [
     insertStatement({
-      table: 'entities',
+      table: 'entity_names',
       values: {
-        canonical_name: record.canonicalName,
-        kind: record.entityKind,
+        entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.entityId }),
+        name: record.name,
+        normalized_name: record.normalizedName,
+        kind: record.kind,
         origin_source_id: record.originSourceId,
+        created_at: record.createdAt,
         ...scopeOf({ record }),
       },
     }),
-    mapStatement({ kind: ExportRecordKind.Entity, oldId: record.id }),
   ];
 }
 
 function aliasStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Alias }> }): SqlStatement[] {
   return [
     insertStatement({
-      table: 'entity_aliases',
+      table: 'entity_aliases_unified',
       values: {
         normalized_alias: record.normalizedAlias,
         alias: record.alias,
@@ -246,21 +259,10 @@ function aliasStatements({ record }: { record: Extract<RestoreRecord, { record: 
   ];
 }
 
-function identityLinkStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.IdentityLink }> }): SqlStatement[] {
-  const first = fragmentOf({ value: { kind: ExportRecordKind.Entity, oldId: record.entityAId } });
-  const second = fragmentOf({ value: { kind: ExportRecordKind.Entity, oldId: record.entityBId } });
-  return [
-    {
-      sql: `INSERT INTO identity_links (entity_a_id, entity_b_id, confirmed_at) VALUES (MIN(${first.sql}, ${second.sql}), MAX(${first.sql}, ${second.sql}), ?)`,
-      params: [...first.params, ...second.params, ...first.params, ...second.params, record.confirmedAt],
-    },
-  ];
-}
-
 function commitmentStatements({ record }: { record: Extract<RestoreRecord, { record: ExportRecordKind.Commitment }> }): SqlStatement[] {
   return [
     insertStatement({
-      table: 'commitments',
+      table: 'commitments_unified',
       values: {
         owner_entity_id: reference({ kind: ExportRecordKind.Entity, oldId: record.ownerEntityId }),
         description: record.description,
@@ -388,9 +390,9 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   if (record.record === ExportRecordKind.Box) return boxStatements({ record });
   if (record.record === ExportRecordKind.Source) return sourceStatements({ record });
   if (record.record === ExportRecordKind.Entity) return entityStatements({ record });
+  if (record.record === ExportRecordKind.EntityName) return entityNameStatements({ record });
   if (record.record === ExportRecordKind.Evidence) return evidenceStatements({ record });
   if (record.record === ExportRecordKind.Alias) return aliasStatements({ record });
-  if (record.record === ExportRecordKind.IdentityLink) return identityLinkStatements({ record });
   if (record.record === ExportRecordKind.Fact) return factStatements({ record });
   if (record.record === ExportRecordKind.Edge) return edgeStatements({ record });
   if (record.record === ExportRecordKind.Commitment) return commitmentStatements({ record });
@@ -405,8 +407,9 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
 function mappedReferencesStatement({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): SqlStatement {
   const oldIdCondition = jsonInSql({ column: 'old_id', values: oldIds });
   return {
-    sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND ${oldIdCondition.sql}`,
-    params: [kind, ...oldIdCondition.params],
+    sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND ${oldIdCondition.sql}
+      UNION SELECT old_id AS oldId FROM restore_buffer WHERE kind = ? AND ${oldIdCondition.sql}`,
+    params: [kind, ...oldIdCondition.params, kind, ...oldIdCondition.params],
   };
 }
 
@@ -422,8 +425,23 @@ function openRestoreSessionStatement({ at }: { at: string }): SqlStatement {
   return { sql: 'INSERT INTO restore_session (id, started_at) VALUES (?, ?)', params: [SESSION_ROW_ID, at] };
 }
 
-function pendingSupersessionStatement(): SqlStatement {
-  return { sql: 'SELECT COUNT(*) AS total FROM restore_pending', params: [] };
+function oldIdOf({ record }: { record: RestoreRecord }): number | null {
+  if (!('id' in record)) return null;
+  if (typeof record.id !== 'number') return null;
+  return record.id;
+}
+
+function sourceIdOf({ record }: { record: RestoreRecord }): string | null {
+  if (record.record === ExportRecordKind.Source) return record.id;
+  if (!('sourceId' in record)) return null;
+  return record.sourceId;
+}
+
+function bufferedRecordStatements({ records }: { records: RestoreRecord[] }): SqlStatement[] {
+  return records.map((record) => ({
+    sql: 'INSERT INTO restore_buffer (record_json, kind, old_id, source_id) VALUES (?, ?, ?, ?)',
+    params: [JSON.stringify(record), record.record, oldIdOf({ record }), sourceIdOf({ record })],
+  }));
 }
 
 function resolvedSupersessionsSql(): string {
@@ -436,7 +454,7 @@ function resolveSupersessionStatements(): SqlStatement[] {
   const kinds = [ExportRecordKind.Fact, ExportRecordKind.Fact];
   return [
     {
-      sql: `UPDATE facts SET superseded_by = (SELECT resolved.targetId FROM (${resolvedSupersessionsSql()}) resolved WHERE resolved.factId = facts.id)
+      sql: `UPDATE facts_unified SET superseded_by = (SELECT resolved.targetId FROM (${resolvedSupersessionsSql()}) resolved WHERE resolved.factId = facts_unified.id)
         WHERE id IN (SELECT resolved.factId FROM (${resolvedSupersessionsSql()}) resolved)`,
       params: [...kinds, ...kinds],
     },
@@ -452,7 +470,10 @@ export function restoreBatchStatements({ records, at }: { records: RestoreRecord
 }
 
 function closeRestoreStatements(): SqlStatement[] {
-  return ['restore_pending', 'restore_map', 'restore_session'].map((table) => ({ sql: `DELETE FROM ${table}`, params: [] }));
+  return ['restore_buffer', 'restore_pending', 'restore_map', 'restore_session'].map((table) => ({
+    sql: `DELETE FROM ${table}`,
+    params: [],
+  }));
 }
 
 export function sqlRestoreRepository({ database }: { database: SqlDatabase }): RestoreRepository {
@@ -463,19 +484,35 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
   }
 
   return {
+    abandonExpiredSession: async ({ at }) => {
+      const session = await database.first<{ startedAt: string }>({
+        sql: 'SELECT started_at AS startedAt FROM restore_session',
+        params: [],
+      });
+      if (session === null) return;
+      const expiresAt = Date.parse(session.startedAt) + RESTORE_SESSION_LIFETIME_DAYS * MILLISECONDS_PER_DAY;
+      if (Date.parse(at) < expiresAt) return;
+      await database.transaction(closeRestoreStatements());
+    },
     isSessionOpen: async () => (await totalOf({ statement: restoreSessionStatement() })) > 0,
     hasSources: async () => (await totalOf({ statement: brainHasSourcesStatement() })) > 0,
-    hasPendingSupersessions: async () => (await totalOf({ statement: pendingSupersessionStatement() })) > 0,
     mappedOldIds: async ({ kind, oldIds }) => {
       const rows = await database.all<{ oldId: number }>(mappedReferencesStatement({ kind, oldIds }));
       return rows.map((row) => row.oldId);
     },
-    restoreBatch: async ({ records, at, isSessionOpen }) => {
+    stageBatch: async ({ records, at, isSessionOpen }) => {
       const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at })];
-      await database.transaction([...openStatements, ...restoreBatchStatements({ records, at })]);
+      await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
     },
-    close: async () => {
-      await database.transaction(closeRestoreStatements());
+    stagedRecords: async () => {
+      const rows = await database.all<{ recordJson: string }>({
+        sql: 'SELECT record_json AS recordJson FROM restore_buffer ORDER BY position',
+        params: [],
+      });
+      return rows.map((row) => restoreRecordSchema.parse(JSON.parse(row.recordJson)));
+    },
+    commit: async ({ records, at }) => {
+      await database.transaction([...restoreBatchStatements({ records, at }), ...closeRestoreStatements()]);
     },
   };
 }

@@ -19,6 +19,7 @@ const FAILURE_CASES: [OutputTextKey, FailureValues][] = [
   [OutputTextKey.UsageSetup, {}],
   [OutputTextKey.PartialExportUnreadable, {}],
   [OutputTextKey.ExportTotalsMissing, {}],
+  [OutputTextKey.ExportFormatMissing, {}],
   [OutputTextKey.ExportExcessRecords, { kinds: 'box, fact' }],
   [OutputTextKey.ExportIncomplete, { received: 3, announced: 5 }],
   [OutputTextKey.ExportDirectoryNotEmpty, { directory: '/tmp/out' }],

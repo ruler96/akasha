@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { DATABASE_FALSE, DATABASE_TRUE } from './constants';
+import { DATABASE_FALSE, DATABASE_TRUE, EXPORT_FORMAT_VERSION } from './constants';
 import { Domain, MediaType, RelationKind, Sensitivity } from './contract';
-import { ExportRecordKind } from './export-records';
+import { ExportFormatKind, ExportRecordKind } from './export-records';
 import { MediaJobStatus } from './media-extraction';
 import { MediaPreparationStatus, MediaRenderer } from './media-preparation';
 import { boxSlugSchema, mediaSha256Schema } from './path-schemas';
-import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus } from './graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EntityKind, EvidenceKind, FactStatus, ReviewOrigin } from './graph-enums';
 
 const nullableText = z.string().nullable();
 const absentAsNull = <T>(value: T | undefined): T | null => (value === undefined ? null : value);
@@ -75,9 +75,16 @@ const restoreEvidenceSchema = z.strictObject({
 const restoreEntitySchema = z.strictObject({
   record: z.literal(ExportRecordKind.Entity),
   id: identifier,
-  canonicalName: z.string(),
-  entityKind: z.enum(EntityKind),
-  originSourceId: z.string(),
+  createdAt: z.string(),
+});
+const restoreEntityNameSchema = z.strictObject({
+  record: z.literal(ExportRecordKind.EntityName),
+  entityId: identifier,
+  name: z.string().min(1),
+  normalizedName: z.string(),
+  kind: z.enum(EntityKind),
+  originSourceId: z.string().min(1),
+  createdAt: z.string(),
   ...scope,
 });
 const restoreAliasSchema = z.strictObject({
@@ -87,12 +94,6 @@ const restoreAliasSchema = z.strictObject({
   entityId: identifier,
   originSourceId: z.string(),
   ...scope,
-});
-const restoreIdentityLinkSchema = z.strictObject({
-  record: z.literal(ExportRecordKind.IdentityLink),
-  entityAId: identifier,
-  entityBId: identifier,
-  confirmedAt: z.string(),
 });
 const restoreFactSchema = z.strictObject({
   record: z.literal(ExportRecordKind.Fact),
@@ -125,6 +126,7 @@ const restoreEdgeSchema = z.strictObject({
   status: z.enum(FactStatus),
   evidence: z.string(),
   sourceId: z.string().min(1),
+  reviewOrigin: z.enum(ReviewOrigin),
   ...scope,
 });
 const restoreCommitmentSchema = z.strictObject({
@@ -204,13 +206,20 @@ const restoreHandoffPickupSchema = z.strictObject({
   pickedUpAt: z.string(),
 });
 
+export const exportFormatSchema = z.strictObject({
+  record: z.literal(ExportFormatKind.Format),
+  version: z.number().int(),
+});
+export type ExportFormat = z.infer<typeof exportFormatSchema>;
+export const CURRENT_EXPORT_FORMAT: ExportFormat = { record: ExportFormatKind.Format, version: EXPORT_FORMAT_VERSION };
+
 export const restoreRecordSchema = z.discriminatedUnion('record', [
   restoreBoxSchema,
   restoreSourceSchema,
   restoreEntitySchema,
+  restoreEntityNameSchema,
   restoreEvidenceSchema,
   restoreAliasSchema,
-  restoreIdentityLinkSchema,
   restoreFactSchema,
   restoreEdgeSchema,
   restoreCommitmentSchema,

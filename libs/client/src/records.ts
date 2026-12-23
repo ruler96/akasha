@@ -4,6 +4,7 @@ import {
   Domain,
   EntityKind,
   ExportRecordKind,
+  exportFormatSchema,
   FactStatus,
   MediaJobStatus,
   mediaSha256Schema,
@@ -59,23 +60,19 @@ const sourceSchema = z.looseObject({
 
 const evidenceSchema = z.looseObject({ record: z.literal(ExportRecordKind.Evidence), id: z.number(), sourceId: z.string() });
 
-const entitySchema = z.looseObject({
-  record: z.literal(ExportRecordKind.Entity),
-  id: z.number(),
-  canonicalName: z.string(),
-  entityKind: z.enum(EntityKind),
+const entitySchema = z.looseObject({ record: z.literal(ExportRecordKind.Entity), id: z.number(), createdAt: z.string() });
+
+const entityNameSchema = z.looseObject({
+  record: z.literal(ExportRecordKind.EntityName),
+  entityId: z.number(),
+  name: z.string(),
+  kind: z.enum(EntityKind),
   domain: z.enum(Domain),
   sensitivity: z.enum(Sensitivity),
   boxId: z.number(),
 });
 
 const aliasSchema = z.looseObject({ record: z.literal(ExportRecordKind.Alias), alias: z.string(), entityId: z.number() });
-
-const identityLinkSchema = z.looseObject({
-  record: z.literal(ExportRecordKind.IdentityLink),
-  entityAId: z.number(),
-  entityBId: z.number(),
-});
 
 const factSchema = z.looseObject({
   record: z.literal(ExportRecordKind.Fact),
@@ -173,7 +170,7 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
   evidenceSchema,
   entitySchema,
   aliasSchema,
-  identityLinkSchema,
+  entityNameSchema,
   factSchema,
   edgeSchema,
   commitmentSchema,
@@ -186,6 +183,7 @@ export const exportRecordSchema = z.discriminatedUnion('record', [
 ]);
 
 export const exportPageSchema = z.object({
+  format: exportFormatSchema.optional(),
   records: z.array(exportRecordSchema),
   nextCursor: z.string().nullable(),
   counts: z.record(z.enum(ExportRecordKind), z.number()).nullable(),
