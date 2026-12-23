@@ -223,7 +223,7 @@ describe('the approval page of an owner connection asking for all boxes', () => 
     const { approval_url: approvalUrl } = toolContent(response) as { approval_url: string };
     const page = await (await fetchFromNewAddress({ url: approvalUrl })).text();
     expect(page).toContain(
-      'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)',
+      'Todas as caixas, incluindo as restritas, e as ferramentas da conta do dono (exportar, importar, conexões, chaves de acesso)',
     );
     expect(page).not.toContain('non-restricted');
   });

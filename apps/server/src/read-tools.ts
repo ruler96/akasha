@@ -68,7 +68,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         terms: words,
         vectorQuery: vectorQueryOf({ question, terms }),
         kind,
-        scope,
+        boxScope: boxScopeOf({ scope }),
         limit,
         embedder: context.embedder,
         cache: context.vectorCache,
@@ -78,7 +78,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       if (await hasUnembeddedSources({ clock: context.clock, embeddings: context.embeddingBackfill }))
         await context.scheduleSourceVectors();
       if (outcome.vectorLeg === VectorLegStatus.Unavailable) console.error(VECTOR_LEG_UNAVAILABLE_LOG);
-      await recordRead({ context, tool: Tool.Search, count: outcome.sources.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Search,
+        count: outcome.sources.length,
+      });
       const { timings, ...outcomeWithoutTimings } = outcome;
       const visibleOutcome = scope.role === AgentRole.Owner ? outcome : outcomeWithoutTimings;
       const enrichmentHints = await enrichmentHintsOf({
@@ -108,7 +115,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         query === undefined
           ? await readSourcePage({ database, roleReadModel, scope, sourceId, offset, limit })
           : await readSourcePassages({ database, roleReadModel, scope, sourceId, terms: readingTerms({ query }) });
-      await recordRead({ context, tool: Tool.ReadSource, count: reading === null ? 0 : 1 });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ReadSource,
+        count: reading === null ? 0 : 1,
+      });
       if (reading === null) return errorResult({ message: SOURCE_NOT_FOUND_MESSAGE });
       const enrichmentHints = await enrichmentHintsOf({ roleReadModel, scope, sourceIds: [reading.sourceId] });
       return resultWithSource({ tool: Tool.ReadSource, content: { ...reading, enrichmentHints } });
@@ -128,7 +142,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
     async ({ sourceIds, query }) => {
       const terms = readingTerms({ query });
       const entries = await readSourcesPassages({ database, roleReadModel, scope, sourceIds, terms });
-      await recordRead({ context, tool: Tool.ReadSources, count: entries.filter(({ reading }) => reading !== null).length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ReadSources,
+        count: entries.filter(({ reading }) => reading !== null).length,
+      });
       const sources = entries.map(({ sourceId, reading }) => (reading === null ? { sourceId, error: SOURCE_NOT_FOUND_MESSAGE } : reading));
       const readIds = entries.flatMap(({ sourceId, reading }) => (reading === null ? [] : [sourceId]));
       const enrichmentHints = await enrichmentHintsOf({ roleReadModel, scope, sourceIds: readIds });
@@ -149,7 +170,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
     async ({ entity, limit }) => {
       const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
       const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
-      await recordRead({ context, tool: Tool.Timeline, count: records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Timeline,
+        count: records.length,
+      });
       return resultWithSource({ tool: Tool.Timeline, content: { entity: found, facts: records } });
     },
   );
@@ -167,7 +195,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
     async ({ name, limit }) => {
       const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: null });
       if (found === null) {
-        await recordRead({ context, tool: Tool.Person, count: 0 });
+        await recordRead({
+          auditLog: context.auditLog,
+          scope: context.scope,
+          clientId: context.clientId,
+          clock: context.clock,
+          tool: Tool.Person,
+          count: 0,
+        });
         return resultWithSource({ tool: Tool.Person, content: { entity: null, currentFacts: [], openCommitments: [], relationships: [] } });
       }
       const currentFacts = await roleReadModel.currentFacts({ scope, entityId: found.entityId, limit });
@@ -189,7 +224,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         boxScope: boxScopeOf({ scope }),
       });
       const relationships = edges.map((edge) => relationshipView({ edge, viewpointEntityId: found.entityId }));
-      await recordRead({ context, tool: Tool.Person, count: currentFacts.length + openCommitments.length + relationships.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.Person,
+        count: currentFacts.length + openCommitments.length + relationships.length,
+      });
       return resultWithSource({ tool: Tool.Person, content: { entity: found, currentFacts, openCommitments, relationships } });
     },
   );
@@ -223,7 +265,14 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
             until: until === undefined ? UNBOUNDED_DATE : until,
             limit,
           });
-      await recordRead({ context, tool: Tool.OpenCommitments, count: records.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.OpenCommitments,
+        count: records.length,
+      });
       return resultWithSource({ tool: Tool.OpenCommitments, content: records });
     },
   );

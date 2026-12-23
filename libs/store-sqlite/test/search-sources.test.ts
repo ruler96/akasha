@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { constantOwnerTimeZoneOf, DEFAULT_TIME_ZONE, EMBEDDING_SPEND_PROVIDER, type Stopwatch } from '@akasha/core';
+import { boxScopeOf, constantOwnerTimeZoneOf, DEFAULT_TIME_ZONE, EMBEDDING_SPEND_PROVIDER, type Stopwatch } from '@akasha/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentRole,
@@ -104,7 +104,13 @@ function search({
   limit?: number;
   kind?: SearchKind;
 }): Promise<SearchOutcome> {
-  return searchSources({ lexicalIndex: sqlLexicalIndex({ database: database as SqlDatabase }), terms, scope, limit, kind });
+  return searchSources({
+    lexicalIndex: sqlLexicalIndex({ database: database as SqlDatabase }),
+    terms,
+    boxScope: boxScopeOf({ scope }),
+    limit,
+    kind,
+  });
 }
 
 beforeEach(async () => {
@@ -489,7 +495,7 @@ describe('source vectors', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 2,
@@ -511,7 +517,7 @@ describe('source vectors', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }) }),
       embedder,
       query: 'alpha',
       limit: 5,
@@ -534,7 +540,7 @@ describe('source vectors', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 5,
@@ -556,7 +562,7 @@ describe('source vectors', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 5,
@@ -572,7 +578,7 @@ describe('source vectors', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 5,
@@ -594,7 +600,7 @@ describe('source vectors', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 5,
@@ -604,7 +610,7 @@ describe('source vectors', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 5,
@@ -628,7 +634,7 @@ describe('source vectors', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope,
+      boxScope: boxScopeOf({ scope }),
       embedder,
       query: 'Alpha plan?',
       limit: 5,
@@ -637,7 +643,7 @@ describe('source vectors', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope,
+      boxScope: boxScopeOf({ scope }),
       embedder,
       query: 'alpha   PLAN',
       limit: 5,
@@ -664,7 +670,7 @@ describe('source vectors', () => {
       vectorSourceIds({
         clock: systemClock,
         vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-        scope,
+        boxScope: boxScopeOf({ scope }),
         embedder,
         query,
         limit: 5,
@@ -694,7 +700,7 @@ describe('source vectors', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder,
       query: 'alpha',
       limit: 2,
@@ -722,7 +728,7 @@ describe('source vectors', () => {
       terms: ['vendor'],
       vectorQuery: 'alpha',
       cache: createSourceVectorCache(),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       limit: 5,
       embedder,
     });
@@ -786,7 +792,7 @@ describe('source vector leg under failure and scale', () => {
       terms: ['vendor'],
       vectorQuery: 'alpha',
       cache: createSourceVectorCache(),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       limit: 5,
       embedder,
       vectorBudgetMilliseconds,
@@ -847,7 +853,7 @@ describe('source vector leg under failure and scale', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: measured }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -865,7 +871,7 @@ describe('source vector leg under failure and scale', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }) }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -923,7 +929,7 @@ describe('source vector cache, search timings and budgets', () => {
     await expect(
       vectorSourceIds({
         vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-        scope: scopeOf({ role: AgentRole.Owner }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         embedder: keywordEmbedder(),
         query: 'alpha',
         limit: 5,
@@ -949,7 +955,7 @@ describe('source vector cache, search timings and budgets', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: recorder.database }),
-      scope,
+      boxScope: boxScopeOf({ scope }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -960,7 +966,7 @@ describe('source vector cache, search timings and budgets', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: recorder.database }),
-      scope,
+      boxScope: boxScopeOf({ scope }),
       embedder: keywordEmbedder(),
       query: 'beta',
       limit: 5,
@@ -983,7 +989,7 @@ describe('source vector cache, search timings and budgets', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -992,7 +998,7 @@ describe('source vector cache, search timings and budgets', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner, allowedBoxes: [CAREER_BOX.slug] }) }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -1015,7 +1021,7 @@ describe('source vector cache, search timings and budgets', () => {
       vectorSourceIds({
         clock: systemClock,
         vectorIndex: sqlVectorIndex({ database: recorder.database }),
-        scope: scopeOf({ role: AgentRole.Owner }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         embedder: keywordEmbedder(),
         query: 'alpha',
         limit: 5,
@@ -1045,7 +1051,7 @@ describe('source vector cache, search timings and budgets', () => {
       terms: ['vendor'],
       vectorQuery: 'alpha',
       cache: createSourceVectorCache(),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       limit: 5,
       embedder: keywordEmbedder(),
     });
@@ -1066,7 +1072,7 @@ describe('source vector cache, search timings and budgets', () => {
     await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -1083,7 +1089,7 @@ describe('source vector cache, search timings and budgets', () => {
     const ids = await vectorSourceIds({
       clock: systemClock,
       vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-      scope: scopeOf({ role: AgentRole.Owner }),
+      boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
       embedder: keywordEmbedder(),
       query: 'alpha',
       limit: 5,
@@ -1107,7 +1113,7 @@ describe('source vector cache, search timings and budgets', () => {
       vectorSourceIds({
         clock: systemClock,
         vectorIndex: sqlVectorIndex({ database: database as SqlDatabase }),
-        scope: scopeOf({ role: AgentRole.Owner }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Owner }) }),
         embedder: keywordEmbedder(),
         query: 'alpha',
         limit: 5,

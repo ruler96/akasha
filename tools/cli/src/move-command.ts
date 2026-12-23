@@ -1,5 +1,5 @@
 import { callTool, type Fetcher } from '@akasha/client';
-import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, Tool } from '@akasha/core';
+import { MOVE_SOURCES_MAX_COUNT, MoveOutcome, outputTemplateOf, OutputTextKey, Tool } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, MOVE_PHASE, MOVE_USAGE } from './constants';
@@ -93,9 +93,13 @@ export async function runMove({
   }, Promise.resolve(EMPTY_REPORT));
 }
 
-export function moveReportLines({ report }: { report: MoveReport }): string[] {
+export function moveReportLines({ report, locale }: { report: MoveReport; locale: string }): string[] {
   return [
-    `moved ${report.moved}, ${report.unchanged} already in the box, ${report.failures.length} failed`,
+    outputTemplateOf({
+      key: OutputTextKey.MoveSummary,
+      locale,
+      values: { moved: report.moved, unchanged: report.unchanged, failed: report.failures.length },
+    }).text,
     ...report.failures.map(
       (failure) =>
         `${shortReferenceOf({ reference: failure.requested })}: ${redactedReasonOf({ reason: failure.reason, reference: failure.requested })}`,
