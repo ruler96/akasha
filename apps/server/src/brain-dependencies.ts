@@ -1,4 +1,5 @@
 import type {
+  OwnerEdgeCeiling,
   OwnerTimeZone,
   AuditLog,
   BoxRepository,
@@ -82,4 +83,5 @@ export type BrainDependencies = {
   edgeExtractor: EdgeExtractor | null;
   spendLedger: SpendLedger;
   ownerTimeZone: OwnerTimeZone;
+  ownerEdgeCeiling: OwnerEdgeCeiling;
 };

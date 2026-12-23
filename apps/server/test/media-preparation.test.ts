@@ -1,5 +1,7 @@
 import {
+  constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
+  DEFAULT_OWNER_EDGE_CEILING,
   AgentRole,
   Domain,
   ExtractionOutcome,
@@ -1138,6 +1140,7 @@ describe('extraction_status preparesMedia', () => {
         clock: systemClock,
         spendLedger: memorySpendLedger(),
         ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+        ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });

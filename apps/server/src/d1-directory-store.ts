@@ -1,5 +1,5 @@
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
-import { LocaleSource, type UserLocale } from '@akasha/core';
+import { DEFAULT_OWNER_EDGE_CEILING, LocaleSource, type Sensitivity, type UserLocale } from '@akasha/core';
 import type { DirectoryStore, InviteRecord, NewPasskey, OwnerRecord, PasskeyRecord, PasskeySummary } from './directory';
 
 type OwnerRow = {
@@ -11,6 +11,7 @@ type OwnerRow = {
   locale_source: LocaleSource;
   time_zone: string;
   time_zone_source: LocaleSource;
+  edge_ceiling: Sensitivity;
 };
 
 type PasskeyRow = {
@@ -26,7 +27,8 @@ type PasskeySummaryRow = { credential_id: string; created_at: string; last_used_
 
 type InviteRow = { token_hash: string; label: string; owner_id: string | null };
 
-const OWNER_COLUMNS = 'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source';
+const OWNER_COLUMNS =
+  'id, display_name, suspended_at, sessions_valid_after, locale, locale_source, time_zone, time_zone_source, edge_ceiling';
 const SINGLE_CHANGE = 1;
 
 async function findOwner({ directory, ownerId }: { directory: D1Database; ownerId: string }): Promise<OwnerRecord | null> {
@@ -43,6 +45,7 @@ async function findOwner({ directory, ownerId }: { directory: D1Database; ownerI
       localeSource: row.locale_source,
       timeZoneSource: row.time_zone_source,
     },
+    edgeCeiling: row.edge_ceiling,
   };
 }
 
@@ -85,6 +88,18 @@ async function setOwnerLocale({
     .prepare('UPDATE owners SET locale = ?, locale_source = ?, time_zone = ?, time_zone_source = ? WHERE id = ?')
     .bind(locale, LocaleSource.OwnerSet, timeZone, LocaleSource.OwnerSet, ownerId)
     .run();
+}
+
+async function setOwnerEdgeCeiling({
+  directory,
+  ownerId,
+  ceiling,
+}: {
+  directory: D1Database;
+  ownerId: string;
+  ceiling: Sensitivity;
+}): Promise<void> {
+  await directory.prepare('UPDATE owners SET edge_ceiling = ? WHERE id = ?').bind(ceiling, ownerId).run();
 }
 
 async function findPasskey({ directory, credentialId }: { directory: D1Database; credentialId: string }): Promise<PasskeyRecord | null> {
@@ -197,10 +212,10 @@ async function redeemInvite({
   const { tokenHash } = invite;
   const insertOwner = directory
     .prepare(
-      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source)
-       SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
+      `INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${OPEN_INVITE_CONDITION}`,
     )
-    .bind(ownerId, displayName, at, ...refreshLocaleBindings({ userLocale }), tokenHash, at);
+    .bind(ownerId, displayName, at, ...refreshLocaleBindings({ userLocale }), DEFAULT_OWNER_EDGE_CEILING, tokenHash, at);
   const insertPasskey = directory
     .prepare(
       `INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at)
@@ -253,6 +268,7 @@ export function d1DirectoryStoreOf({ directory }: { directory: D1Database }): Di
     findOwner: ({ ownerId }) => findOwner({ directory, ownerId }),
     refreshUserLocale: ({ ownerId, userLocale }) => refreshUserLocale({ directory, ownerId, userLocale }),
     setOwnerLocale: ({ ownerId, locale, timeZone }) => setOwnerLocale({ directory, ownerId, locale, timeZone }),
+    setOwnerEdgeCeiling: ({ ownerId, ceiling }) => setOwnerEdgeCeiling({ directory, ownerId, ceiling }),
     findPasskey: ({ credentialId }) => findPasskey({ directory, credentialId }),
     listPasskeys: ({ ownerId }) => listPasskeys({ directory, ownerId }),
     deletePasskey: ({ ownerId, credentialId, at }) => deletePasskey({ directory, ownerId, credentialId, at }),

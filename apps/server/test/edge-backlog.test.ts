@@ -64,6 +64,7 @@ describe('enqueueEdgeBacklogOf', () => {
       edgeSources: pagedCatalogOf({ sources, requestedLimits, largestPage }),
       edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
       at: AT,
+      ceiling: Sensitivity.Personal,
       limit: LIMIT,
     });
 
@@ -86,10 +87,49 @@ describe('enqueueEdgeBacklogOf', () => {
       edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
       edgeJobs: jobRepositoryOf({ queuedIds: [sourceIdOf({ index: 0 })], enqueued }),
       at: AT,
+      ceiling: Sensitivity.Personal,
       limit: LIMIT,
     });
 
     expect(backlog).toEqual({ enqueued: 2, alreadyQueued: 1, ineligible: 1, remaining: 0 });
     expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 })]);
+  });
+
+  it('queues the intimate and secret sources when the owner ceiling is secret', async () => {
+    const sources = [
+      { ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Intimate },
+      { ...sourceOf({ index: 1, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Secret },
+    ];
+    const enqueued: string[] = [];
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      at: AT,
+      ceiling: Sensitivity.Secret,
+      limit: LIMIT,
+    });
+
+    expect(backlog).toEqual({ enqueued: 2, alreadyQueued: 0, ineligible: 0, remaining: 0 });
+    expect(enqueued).toEqual([sourceIdOf({ index: 0 }), sourceIdOf({ index: 1 })]);
+  });
+
+  it('counts the intimate and secret sources as ineligible under the default personal ceiling', async () => {
+    const sources = [
+      { ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Intimate },
+      { ...sourceOf({ index: 1, text: ELIGIBLE_TEXT }), sensitivity: Sensitivity.Secret },
+    ];
+    const enqueued: string[] = [];
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources, requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued }),
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+    });
+
+    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 0, ineligible: 2, remaining: 0 });
+    expect(enqueued).toEqual([]);
   });
 });

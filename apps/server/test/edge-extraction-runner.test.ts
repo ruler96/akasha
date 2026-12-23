@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   VerificationLanguage,
+  constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
+  DEFAULT_OWNER_EDGE_CEILING,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -132,6 +134,7 @@ async function runWith({
   return runEdgeSlice({
     language,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+    ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     spendLedger: sqlSpendLedger({ database }),
     extractor,

@@ -20,6 +20,7 @@ import {
   type DueEdgeJob,
   type EdgeExtractor,
   type EdgeJobRepository,
+  type OwnerEdgeCeiling,
   type OwnerTimeZone,
   type Pause,
   type ProposedEdge,
@@ -51,6 +52,7 @@ type EdgeRunEnvironment = {
   random: Random;
   pause: Pause;
   ownerTimeZone: OwnerTimeZone;
+  ownerEdgeCeiling: OwnerEdgeCeiling;
 };
 
 function isoOf({ milliseconds }: { milliseconds: number }): string {
@@ -58,7 +60,8 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
 }
 
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
-  const { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone } = environment;
+  const { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone, ownerEdgeCeiling } =
+    environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
   await edgeJobs.claim({ id: job.id, at });
@@ -74,7 +77,8 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     });
     return JobStep.Continue;
   }
-  if (!isEligibleForEdges({ text: source.text, sensitivity: source.sensitivity, injectionSuspected: source.injectionSuspected })) {
+  const ceiling = await ownerEdgeCeiling.current();
+  if (!isEligibleForEdges({ text: source.text, sensitivity: source.sensitivity, ceiling, injectionSuspected: source.injectionSuspected })) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
@@ -149,9 +153,12 @@ export async function runEdgeSlice({
   random,
   pause,
   ownerTimeZone,
+  ownerEdgeCeiling,
 }: EdgeRunEnvironment): Promise<string | null> {
   const at = isoOf({ milliseconds: clock.now() });
   const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
   await edgeJobs.resetStaleRunning({ staleBefore, at });
-  return drainWaves({ environment: { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone } });
+  return drainWaves({
+    environment: { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone, ownerEdgeCeiling },
+  });
 }

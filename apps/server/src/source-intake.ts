@@ -95,6 +95,7 @@ type IngestSourceContext = Pick<
   | 'entityRepository'
   | 'graphRepository'
   | 'intakeRepository'
+  | 'ownerEdgeCeiling'
   | 'ownerLanguage'
   | 'jevVerifier'
   | 'mediaJobRepository'
@@ -138,6 +139,7 @@ export async function ingestSource({
   const { database, scope, boxRepository, auditLog, intakeRepository, edgeJobs, verificationRepository, mediaJobRepository, unitOfWork } =
     context;
   const domain: Domain = box.domain;
+  const edgeCeiling = await context.ownerEdgeCeiling.current();
   const assessment = assessIntake({ text, title, domain, proposedSensitivity });
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
   const isOpenBox = box.restricted === DATABASE_FALSE;
@@ -208,7 +210,7 @@ export async function ingestSource({
         originalDate: provenance === null ? null : provenance.originalDate,
         externalReference: provenance === null ? null : provenance.externalReference,
       }),
-      ...(isEligibleForEdges({ text, sensitivity, injectionSuspected })
+      ...(isEligibleForEdges({ text, sensitivity, ceiling: edgeCeiling, injectionSuspected })
         ? [
             edgeJobs.enqueueOperation({
               sourceId,

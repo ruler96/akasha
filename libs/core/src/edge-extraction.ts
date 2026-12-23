@@ -13,11 +13,10 @@ import {
   EDGE_WINDOW_MAX_CHARACTERS,
   EDGE_WINDOW_OVERLAP_CHARACTERS,
 } from './constants';
+import { SENSITIVITY_ORDER } from './policy';
 import { normalizeText } from './text';
 
 export type ProposedEdge = { from: string; relation: RelationKind; label: string; to: string; evidence: string };
-
-const EDGE_BLOCKED_SENSITIVITIES: Sensitivity[] = [Sensitivity.Intimate, Sensitivity.Secret];
 
 const REDACTION_PATTERNS: RegExp[] = [EDGE_CNPJ_PATTERN, EDGE_CPF_PATTERN, EDGE_PHONE_PATTERN, EDGE_LONG_DIGIT_RUN_PATTERN];
 
@@ -30,14 +29,16 @@ function isCodeShaped({ text }: { text: string }): boolean {
 export function isEligibleForEdges({
   text,
   sensitivity,
+  ceiling,
   injectionSuspected,
 }: {
   text: string;
   sensitivity: Sensitivity;
+  ceiling: Sensitivity;
   injectionSuspected: boolean;
 }): boolean {
   if (text.trim() === '') return false;
-  if (EDGE_BLOCKED_SENSITIVITIES.includes(sensitivity)) return false;
+  if (SENSITIVITY_ORDER.indexOf(sensitivity) > SENSITIVITY_ORDER.indexOf(ceiling)) return false;
   if (injectionSuspected) return false;
   if (isCodeShaped({ text })) return false;
   if (EDGE_TEMPLATE_PLACEHOLDER_PATTERN.test(text)) return false;

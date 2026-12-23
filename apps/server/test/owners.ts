@@ -1,5 +1,6 @@
 import {
   DEFAULT_LOCALE,
+  DEFAULT_OWNER_EDGE_CEILING,
   DEFAULT_TIME_ZONE,
   LocaleSource,
   ownerLanguageOf,
@@ -32,7 +33,7 @@ export async function createOwner(): Promise<TestOwner> {
   const at = instantOf({ clock: systemClock });
   await env.DIRECTORY.batch([
     env.DIRECTORY.prepare(
-      'INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source, edge_ceiling) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(
       ownerId,
       TEST_DISPLAY_NAME,
@@ -41,6 +42,7 @@ export async function createOwner(): Promise<TestOwner> {
       TEST_USER_LOCALE.localeSource,
       TEST_USER_LOCALE.timeZone,
       TEST_USER_LOCALE.timeZoneSource,
+      DEFAULT_OWNER_EDGE_CEILING,
     ),
     env.DIRECTORY.prepare(
       'INSERT INTO passkeys (credential_id, owner_id, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)',

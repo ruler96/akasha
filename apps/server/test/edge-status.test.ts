@@ -1,5 +1,7 @@
 import {
+  constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
+  DEFAULT_OWNER_EDGE_CEILING,
   defaultBoxSlug,
   Domain,
   EDGE_SPEND_PROVIDER,
@@ -53,6 +55,7 @@ describe('edge extraction status', () => {
           clock: systemClock,
           spendLedger: memorySpendLedger(),
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+          ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
         });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
@@ -74,6 +77,7 @@ describe('edge extraction status', () => {
           clock: systemClock,
           spendLedger: memorySpendLedger(),
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+          ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
         });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
       },
@@ -102,6 +106,7 @@ describe('edge extraction status', () => {
           clock: systemClock,
           spendLedger,
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+          ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
         });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,

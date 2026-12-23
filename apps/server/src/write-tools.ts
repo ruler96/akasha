@@ -39,6 +39,7 @@ type WriteToolsContext = Pick<
   | 'ownerLanguage'
   | 'jevVerifier'
   | 'mediaJobRepository'
+  | 'ownerEdgeCeiling'
   | 'random'
   | 'roleReadModel'
   | 'scheduleMediaExtraction'

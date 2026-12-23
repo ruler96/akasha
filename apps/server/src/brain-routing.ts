@@ -1,4 +1,4 @@
-import { AgentRole, allowedBoxesOf, type Clock, type Random, type UserLocale } from '@akasha/core';
+import { AgentRole, allowedBoxesOf, type Clock, type Random, type Sensitivity, type UserLocale } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { AccountCapability } from './account-capability';
 import { ConnectionCapability } from './connection-capability';
@@ -21,6 +21,7 @@ export type OpenBrain = {
   grant: BrainGrant;
   ownerId: string;
   userLocale: UserLocale;
+  edgeCeiling: Sensitivity;
   account: AccountCapability | null;
   connection: ConnectionCapability;
 };
@@ -93,6 +94,7 @@ export async function openBrain({
     grant: { role, clientId, allowedBoxes: allowedBoxesOf({ selection }), isSetupNeeded: selection === null },
     ownerId,
     userLocale: owner.userLocale,
+    edgeCeiling: owner.edgeCeiling,
     account,
     connection,
   };

@@ -6,7 +6,9 @@ import {
   type Clock,
   type EdgeJobFailure,
   type EdgeJobRepository,
+  type OwnerEdgeCeiling,
   type OwnerTimeZone,
+  type Sensitivity,
   type SpendLedger,
 } from '@akasha/core';
 import { EdgeExtractorState } from './enums';
@@ -16,6 +18,7 @@ export type EdgeExtractionStatus = {
   countByState: Record<EdgeJobState, number>;
   spendTodayUsd: number;
   failures: EdgeJobFailure[];
+  ceiling: Sensitivity;
 };
 
 export async function edgeExtractionStatusOf({
@@ -24,12 +27,14 @@ export async function edgeExtractionStatusOf({
   clock,
   spendLedger,
   ownerTimeZone,
+  ownerEdgeCeiling,
 }: {
   edgeJobs: EdgeJobRepository;
   isConfigured: boolean;
   clock: Clock;
   spendLedger: SpendLedger;
   ownerTimeZone: OwnerTimeZone;
+  ownerEdgeCeiling: OwnerEdgeCeiling;
 }): Promise<EdgeExtractionStatus> {
   const counts = await edgeJobs.countByState();
   const failures = await edgeJobs.failures({ limit: EDGE_STATUS_FAILURE_LIMIT });
@@ -48,5 +53,6 @@ export async function edgeExtractionStatusOf({
     },
     spendTodayUsd,
     failures,
+    ceiling: await ownerEdgeCeiling.current(),
   };
 }

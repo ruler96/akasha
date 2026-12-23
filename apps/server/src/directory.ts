@@ -1,5 +1,5 @@
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
-import type { UserLocale } from '@akasha/core';
+import type { Sensitivity, UserLocale } from '@akasha/core';
 import { d1DirectoryStoreOf } from './d1-directory-store';
 
 export type OwnerRecord = {
@@ -8,6 +8,7 @@ export type OwnerRecord = {
   suspendedAt: string | null;
   sessionsValidAfter: string | null;
   userLocale: UserLocale;
+  edgeCeiling: Sensitivity;
 };
 
 export type PasskeyRecord = {
@@ -36,6 +37,7 @@ export type DirectoryStore = {
   findOwner: ({ ownerId }: { ownerId: string }) => Promise<OwnerRecord | null>;
   refreshUserLocale: ({ ownerId, userLocale }: { ownerId: string; userLocale: UserLocale }) => Promise<void>;
   setOwnerLocale: ({ ownerId, locale, timeZone }: { ownerId: string; locale: string; timeZone: string }) => Promise<void>;
+  setOwnerEdgeCeiling: ({ ownerId, ceiling }: { ownerId: string; ceiling: Sensitivity }) => Promise<void>;
   findPasskey: ({ credentialId }: { credentialId: string }) => Promise<PasskeyRecord | null>;
   listPasskeys: ({ ownerId }: { ownerId: string }) => Promise<PasskeySummary[]>;
   deletePasskey: ({ ownerId, credentialId, at }: { ownerId: string; credentialId: string; at: string }) => Promise<boolean>;

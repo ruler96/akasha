@@ -54,6 +54,7 @@ import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './owner-language-adapter';
+import { storedOwnerEdgeCeilingOf } from './owner-edge-ceiling-adapter';
 import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
@@ -90,6 +91,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   const database = createDurableDatabase({ storage });
   const ledger = sqlSpendLedger({ database });
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
+  const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
   const jevVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
@@ -163,6 +165,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
         : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
     spendLedger: ledger,
     ownerTimeZone,
+    ownerEdgeCeiling,
   };
 }
 

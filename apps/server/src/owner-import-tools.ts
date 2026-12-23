@@ -80,6 +80,7 @@ type OwnerImportToolsContext = Pick<
   | 'ownerLanguage'
   | 'jevVerifier'
   | 'mediaJobRepository'
+  | 'ownerEdgeCeiling'
   | 'random'
   | 'scheduleMediaExtraction'
   | 'scheduleSourceVectors'
