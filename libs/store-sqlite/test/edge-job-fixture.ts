@@ -1,4 +1,5 @@
-import { Domain, intakeStatements, MediaType, Sensitivity } from '@akasha/core';
+import { Domain, MediaType, Sensitivity } from '@akasha/core';
+import { intakeStatements } from '../src/graph-statements';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { createBoxStatement } from '../src/boxes';
 

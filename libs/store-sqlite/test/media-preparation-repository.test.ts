@@ -3,8 +3,8 @@ import { MediaJobStatus, MediaPreparationStatus, MediaRenderer, registerMediaSta
 import { sqlMediaJobRepository } from '../src/media-job-repository';
 import { sqlMediaPreparationRepository } from '../src/media-preparation-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
-import { CLIENT_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
-import { NOW, sourceStatements, WORK_SOURCE } from '../../core/test/graph-fixture';
+import { CLIENT_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
+import { NOW, sourceStatements, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const MEDIA = { sha256: 'media-sha-1', mime: 'application/pdf', size: 2048 };

@@ -1,10 +1,8 @@
 import type { Domain, Sensitivity } from './contract';
-import type { intakeStatements } from './graph-writes';
+import type { IntakeInsert } from './graph-writes';
 import type { SourceTextRow } from './media-text-statements';
 import type { Excerpt } from './segments';
 import type { WriteOperation } from './unit-of-work';
-
-export type IntakeInsert = Parameters<typeof intakeStatements>[0];
 
 export type IntakeRepository = {
   insertOperation(insert: IntakeInsert): WriteOperation;

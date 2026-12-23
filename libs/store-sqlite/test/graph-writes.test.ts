@@ -2,20 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
   auditStatement,
-  completeQueueStatement,
-  correctFactStatements,
-  createEntityStatements,
   Divergence,
   Domain,
   EnrichmentStatus,
   FactStatus,
-  forgetSourceStatements,
-  informedCommitmentStatement,
-  informedDateStatement,
-  insertEdgeStatement,
-  intakeStatements,
   MediaType,
-  proposedFactsStatements,
   RelationKind,
   segmentsOf,
   Sensitivity,
@@ -23,6 +14,17 @@ import {
   AuditedTable,
   factIndexText,
 } from '@akasha/core';
+import {
+  completeQueueStatement,
+  correctFactStatements,
+  createEntityStatements,
+  forgetSourceStatements,
+  informedCommitmentStatement,
+  informedDateStatement,
+  insertEdgeStatement,
+  intakeStatements,
+  proposedFactsStatements,
+} from '../src/graph-statements';
 import { mergeEntitiesStatements, reviewFactStatement } from '../src/graph-statements';
 
 import {
@@ -36,7 +38,7 @@ import {
   seedSources,
   sourceStatements,
   WORK_SOURCE,
-} from '../../core/test/graph-fixture';
+} from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;

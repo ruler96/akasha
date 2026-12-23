@@ -12,7 +12,7 @@ import {
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlAuditLog, sqlEdgeJobRepository, sqlGraphRepository, sqlUnitOfWork } from '../src';
-import { WORK_SOURCE, boxIdOf, NOW, seedEntity, seedFact, seedSources } from '../../core/test/graph-fixture';
+import { WORK_SOURCE, boxIdOf, NOW, seedEntity, seedFact, seedSources } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const LATER = '2026-12-20T11:00:00.000Z';

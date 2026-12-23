@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { intakeStatements, MediaType, segmentsOf } from '@akasha/core';
+import { MediaType, segmentsOf } from '@akasha/core';
+import { intakeStatements } from '../src/graph-statements';
 import { describeSearchStoreContract, type SearchStore, type SeedBox, type SeedSource } from '@akasha/core/test-support';
 import { sqlEmbeddingBackfill, sqlLexicalIndex, sqlVectorIndex } from '../src';
 import { createBoxStatement } from '../src/boxes';

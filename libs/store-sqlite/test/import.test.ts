@@ -9,8 +9,6 @@ import {
   IMPORT_BATCH_MAX_ITEMS,
   importBatchBytes,
   importBatchesOf,
-  insertFactStatements,
-  intakeStatements,
   MediaType,
   registeredMediaStatement,
   registerMediaStatement,
@@ -19,9 +17,10 @@ import {
   supersedeSourceStatements,
   type ExportRecord,
 } from '@akasha/core';
+import { insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { acceptProposedStatements, currentSourceByReferenceStatement, proposedBySourceStatement } from '../src/import-repository';
-import { boxIdBySlug, CAREER_BOX, seedBoxes } from '../../core/test/box-fixture';
-import { NOW, scopeOf } from '../../core/test/graph-fixture';
+import { boxIdBySlug, CAREER_BOX, seedBoxes } from './box-fixture';
+import { NOW, scopeOf } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const OWNER = scopeOf({ role: AgentRole.Owner });
