@@ -22,6 +22,7 @@ import {
   portShadowViolationsOf,
   processorImportViolationsOf,
   localeViolationsOf,
+  contractSuiteViolationsOf,
   rootContentViolationsOf,
   promptFileViolationsOf,
   Rule,
@@ -29,6 +30,7 @@ import {
   sourceFilesOf,
   sqlNowViolationsOf,
   systemDefaultViolationsOf,
+  testSupportViolationsOf,
   type Violation,
   vendorNameViolationsOf,
 } from '../src/rules';
@@ -1223,5 +1225,68 @@ describe('merge base of the allow-list ratchet', () => {
 
   it('compares with the merge head while a merge is in progress, so the approved main entries are not new', () => {
     expect(mergeBaseArgsOf({ mergeHead: 'abc123', baseRef: 'origin/main' })).toEqual(['merge-base', 'abc123', 'origin/main']);
+  });
+});
+
+describe('contract suite rule', () => {
+  const PORT_TYPES = ['SpendLedger'];
+
+  function sourcesOf(fixtures: Record<string, string>): { file: string; text: string }[] {
+    return Object.entries(fixtures).map(([file, text]) => ({ file, text }));
+  }
+
+  it('flags a new fake with no contract suite that imports it', () => {
+    const sources = sourcesOf({ 'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'tools/cli/src/fake-planted.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('passes a fake whose contract suite imports it', () => {
+    const sources = sourcesOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.contract.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('does not count an ordinary test that imports the fake as its contract suite', () => {
+    const sources = sourcesOf({
+      'tools/cli/src/fake-planted.ts': 'export function createFakePlanted() {}',
+      'tools/cli/src/planted.test.ts': "import { createFakePlanted } from './fake-planted';",
+    });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toHaveLength(1);
+  });
+
+  it('flags a fake or memory factory whose return type is an exported port with no contract suite', () => {
+    const sources = sourcesOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger({ name }: { name: string }): SpendLedger {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([
+      { file: 'libs/planted/src/ledger.ts', rule: Rule.ContractSuite, detail: 'no contract suite' },
+    ]);
+  });
+
+  it('ignores a factory whose return type is not an exported port', () => {
+    const sources = sourcesOf({ 'libs/planted/src/ledger.ts': 'export function memoryLedger(): Plain {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+
+  it('skips a fake that is on the explicit exclusion list', () => {
+    const sources = sourcesOf({ 'tools/cli/src/fake-server.ts': 'export function createFakeServer() {}' });
+    expect(contractSuiteViolationsOf({ sources, portTypeNames: PORT_TYPES })).toEqual([]);
+  });
+});
+
+describe('test support rule', () => {
+  it('flags a production file importing the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/src/planted.ts', text })).toEqual([
+      { file: 'apps/server/src/planted.ts', rule: Rule.TestSupport, detail: '@akasha/core/test-support' },
+    ]);
+  });
+
+  it('allows a test file to import the test support', () => {
+    const text = "import { describePauseContract } from '@akasha/core/test-support';";
+    expect(testSupportViolationsOf({ file: 'apps/server/test/pause.contract.test.ts', text })).toEqual([]);
+    expect(testSupportViolationsOf({ file: 'tools/cli/test/fixture.ts', text })).toEqual([]);
   });
 });
