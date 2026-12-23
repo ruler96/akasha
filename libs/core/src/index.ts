@@ -17,11 +17,14 @@ export {
 export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
+export * from './chunk-judgment';
+export * from './chunk-kind';
 export * from './connection-boxes';
 export * from './bounded-body';
 export * from './constants';
 export * from './contract';
 export * from './entity-pick';
+export * from './owner-ignored-chunk-kinds';
 export * from './export-records';
 export * from './graph-enums';
 export * from './graph-queries';
