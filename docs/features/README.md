@@ -48,3 +48,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Provider answers validated](provider-answers-validated/spec.md) | Workers AI and media container answers are parsed with schemas at the adapter; a mismatch is the typed malformed failure | In review |
 | [Per-user language and timezone](user-locale/spec.md) | Each user's language and timezone, captured from the browser at invite acceptance, followed by prompts, day math, caps and output | Approved (plan), code pending |
 | [Text-ceiling split test is deterministic](media-text-split-deterministic/spec.md) | The PDF text split test uses an injected small ceiling instead of 30 MB of text, so it cannot time out under load | In review |
+| [The system pause rejects when aborted](pause-abort/spec.md) | An aborted pause rejects with the abort reason instead of waiting forever | In review |
