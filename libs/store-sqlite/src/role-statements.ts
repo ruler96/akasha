@@ -1,0 +1,168 @@
+import {
+  CommitmentStatus,
+  DATABASE_FALSE,
+  EnrichmentStatus,
+  FactStatus,
+  HIDDEN_OWNER_NAME,
+  type BoxScope,
+  type SqlParameter,
+  type SqlStatement,
+} from '@akasha/core';
+import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
+
+const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,
+  f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity`;
+
+export function roleTimelineStatement({
+  boxScope,
+  entityId,
+  limit,
+}: {
+  boxScope: BoxScope;
+  entityId: number;
+  limit: number;
+}): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  return {
+    sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts f
+      WHERE f.subject_entity_id = ? AND f.status <> ?${filter.sql}
+      ORDER BY f.valid_from, f.id LIMIT ?`,
+    params: [entityId, FactStatus.Rejected, ...filter.params, limit],
+  };
+}
+
+export function roleCurrentFactsStatement({
+  boxScope,
+  entityId,
+  limit,
+}: {
+  boxScope: BoxScope;
+  entityId: number;
+  limit: number;
+}): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  return {
+    sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts f
+      WHERE f.subject_entity_id = ? AND f.status = ? AND f.valid_to IS NULL${filter.sql}
+      ORDER BY f.valid_from, f.id LIMIT ?`,
+    params: [entityId, FactStatus.Accepted, ...filter.params, limit],
+  };
+}
+
+export function roleOpenCommitmentsStatement({
+  boxScope,
+  entityId,
+  from,
+  until,
+  limit,
+}: {
+  boxScope: BoxScope;
+  entityId: number | undefined;
+  from: string;
+  until: string;
+  limit: number;
+}): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'c.' });
+  const ownerScope = boxScopeConditionSql({ boxScope, prefix: 'o.' });
+  const ownerFilter: { sql: string; params: SqlParameter[] } =
+    entityId === undefined ? { sql: '', params: [] } : { sql: ' AND c.owner_entity_id = ?', params: [entityId] };
+  return {
+    sql: `SELECT c.id AS id, CASE WHEN ${ownerScope.sql} THEN o.canonical_name ELSE ? END AS owner, c.description AS description, c.due_date AS dueDate,
+        c.status AS status, c.source_id AS sourceId, c.domain AS domain, c.sensitivity AS sensitivity
+      FROM commitments c JOIN entities o ON o.id = c.owner_entity_id
+      WHERE c.status = ? AND c.due_date >= ? AND c.due_date <= ?${ownerFilter.sql}${filter.sql}
+      ORDER BY c.due_date, c.id LIMIT ?`,
+    params: [...ownerScope.params, HIDDEN_OWNER_NAME, CommitmentStatus.Open, from, until, ...ownerFilter.params, ...filter.params, limit],
+  };
+}
+
+export function roleSourceStatement({ boxScope, sourceId }: { boxScope: BoxScope; sourceId: string }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
+  return {
+    sql: `SELECT s.id AS id, s.media_type AS mediaType, s.domain AS domain, s.sensitivity AS sensitivity, s.box_id AS boxId
+      FROM sources s WHERE s.id = ?${filter.sql}`,
+    params: [sourceId, ...filter.params],
+  };
+}
+
+export function readableSourceStatement({ boxScope, sourceId }: { boxScope: BoxScope; sourceId: string }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
+  const successorScope = boxScopeConditionSql({ boxScope, prefix: 'successor.' });
+  return {
+    sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.media_type AS mediaType, s.original_date AS originalDate,
+        s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url, s.injection_suspected AS injectionSuspected,
+        (SELECT successor.id FROM sources successor WHERE successor.id = s.superseded_by AND ${successorScope.sql}) AS supersededBy,
+        s.part_of_source_id AS partOfSourceId, s.part_index AS partIndex, q.text AS text
+      FROM sources s JOIN boxes b ON b.id = s.box_id LEFT JOIN enrichment_queue q ON q.source_id = s.id
+      WHERE s.id = ?${filter.sql}`,
+    params: [...successorScope.params, sourceId, ...filter.params],
+  };
+}
+
+export function sourceMediaStatement({ sourceId }: { sourceId: string }): SqlStatement {
+  return {
+    sql: `SELECT m.sha256 AS sha256, m.mime AS mime, m.size AS size
+      FROM source_media sm JOIN media m ON m.sha256 = sm.sha256 WHERE sm.source_id = ? ORDER BY m.sha256`,
+    params: [sourceId],
+  };
+}
+
+export function roleQueueItemStatement({ boxScope, sourceId }: { boxScope: BoxScope; sourceId: string }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
+  return {
+    sql: `SELECT q.source_id AS itemId, q.status AS status, q.domain AS domain, q.sensitivity AS sensitivity, q.box_id AS boxId
+      FROM enrichment_queue q WHERE q.source_id = ?${filter.sql}`,
+    params: [sourceId, ...filter.params],
+  };
+}
+
+export function rolePendingStatement({ boxScope, limit }: { boxScope: BoxScope; limit: number }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
+  return {
+    sql: `SELECT q.source_id AS itemId, s.media_type AS mediaType, q.text AS text, q.queued_at AS queuedAt,
+        q.domain AS domain, q.sensitivity AS sensitivity
+      FROM enrichment_queue q JOIN sources s ON s.id = q.source_id
+      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      ORDER BY q.queued_at, q.source_id LIMIT ?`,
+    params: [EnrichmentStatus.Pending, ...filter.params, limit],
+  };
+}
+
+export function roleQueuedSourcesStatement({
+  boxScope,
+  sourceIds,
+  limit,
+}: {
+  boxScope: BoxScope;
+  sourceIds: string[];
+  limit: number;
+}): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'q.' });
+  return {
+    sql: `SELECT q.source_id AS itemId FROM json_each(?) AS ids
+      JOIN enrichment_queue q ON q.source_id = ids.value
+      JOIN sources s ON s.id = q.source_id
+      WHERE q.status = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      ORDER BY ids.key LIMIT ?`,
+    params: [JSON.stringify(sourceIds), EnrichmentStatus.Pending, ...filter.params, limit],
+  };
+}
+
+export function roleRecentSourcesStatement({ boxScope, boxId, limit }: { boxScope: BoxScope; boxId: number; limit: number }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
+  return {
+    sql: `SELECT s.title AS title, s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt FROM sources s
+      WHERE s.box_id = ? AND s.superseded_by IS NULL AND s.injection_suspected = ${DATABASE_FALSE}${filter.sql}
+      ORDER BY s.ingested_at DESC, s.id DESC LIMIT ?`,
+    params: [boxId, ...filter.params, limit],
+  };
+}
+
+export function roleFactStatement({ boxScope, factId }: { boxScope: BoxScope; factId: number }): SqlStatement {
+  const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
+  return {
+    sql: `SELECT ${ROLE_FACT_COLUMNS}, f.subject_entity_id AS entityId, f.superseded_by AS supersededBy, f.box_id AS boxId
+      FROM facts f WHERE f.id = ?${filter.sql}`,
+    params: [factId, ...filter.params],
+  };
+}
