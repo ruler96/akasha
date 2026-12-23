@@ -9,10 +9,10 @@ import {
   systemClock,
 } from '@akasha/core';
 import { RpcTarget } from 'cloudflare:workers';
-import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from './constants';
-import { generateApprovalId } from './connection-selection';
+import { APPROVAL_ROUTE_PREFIX, APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../constants';
+import { generateApprovalId } from '../connection-selection';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
-import { instantAfter, instantOf } from './time';
+import { instantAfter, instantOf } from '../time';
 
 export enum SelectionOutcome {
   Stored = 'stored',

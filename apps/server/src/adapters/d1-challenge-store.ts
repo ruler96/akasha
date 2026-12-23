@@ -1,4 +1,4 @@
-import type { ChallengeConsume, ChallengeInsert, ChallengeStore } from './challenges';
+import type { ChallengeConsume, ChallengeInsert, ChallengeStore } from '../challenges';
 import { d1SqlDatabaseOf } from './d1-sql-database';
 
 export function d1ChallengeStoreOf({ directory }: { directory: D1Database }): ChallengeStore {

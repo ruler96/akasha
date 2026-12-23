@@ -23,7 +23,8 @@ import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants'
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { chooseBox, contentHashOf, ingestSource, IntakeStatus } from './source-intake';
+import { contentHashOf } from './adapters/content-hash';
+import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { instantOf } from './time';
 
 type ImportResult = {

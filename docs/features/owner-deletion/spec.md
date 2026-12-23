@@ -26,7 +26,7 @@ Suspension refuses an owner's tokens and sign-in, but every byte stays stored. T
 
 ### Data flow
 
-`scripts/delete-owner.ts` → `POST /operator/owner-deletion` (bearer `OPERATOR_TOKEN`) → `handleOwnerDeletionOperator` → `planOwnerDeletion` or `deleteOwner` (`src/owner-deletion.ts`) → stores (`src/owner-deletion-stores.ts`): containers, brain `deleteAll`, R2 prefix, D1 rows, KV prefixes, owner row last, audit row before and after.
+`scripts/delete-owner.ts` → `POST /operator/owner-deletion` (bearer `OPERATOR_TOKEN`) → `handleOwnerDeletionOperator` → `planOwnerDeletion` or `deleteOwner` (`src/owner-deletion.ts`) → stores (`src/adapters/owner-deletion-stores.ts`): containers, brain `deleteAll`, R2 prefix, D1 rows, KV prefixes, owner row last, audit row before and after.
 
 ### Interfaces
 

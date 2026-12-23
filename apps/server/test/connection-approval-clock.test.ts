@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { AgentRole, ConnectionBoxMode, DATABASE_TRUE, Domain, Sensitivity, type BoxRecord } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { ConnectionCapability, SelectionOutcome } from '../src/connection-capability';
+import { ConnectionCapability, SelectionOutcome } from '../src/adapters/connection-capability';
 import { APPROVAL_TTL_SECONDS, MILLISECONDS_PER_SECOND } from '../src/constants';
 import { ORIGIN_ADDRESS } from './client';
 import { primaryOwner } from './owners';

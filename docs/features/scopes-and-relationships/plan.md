@@ -2,7 +2,7 @@
 
 **Spec:** spec.md
 **Tier:** 🔴
-**Seam:** the Durable Object SQLite schema (`apps/server/src/brain-schema.ts`, `libs/core/src/graph-schema.ts`) and the policy that every read tool applies (`libs/core/src/policy.ts`).
+**Seam:** the Durable Object SQLite schema (`apps/server/src/adapters/brain-schema.ts`, `libs/core/src/graph-schema.ts`) and the policy that every read tool applies (`libs/core/src/policy.ts`).
 **Written after the build:** this plan was written from the merged commits and the spec, so its steps are the record of what was built, not a plan that was followed step by step.
 
 **Assumptions (decided in the spec, owner approved 2026-12-17):**
@@ -15,7 +15,7 @@
 
 | Group | Paths owned | Built in |
 | ----- | ----------- | -------- |
-| G1 | `libs/core/src/graph-schema.ts`, `apps/server/src/brain-schema.ts` (rebuild migrations, `boxes`, `box_id` on every row table, `edges`) | `4fcb5e1`, merge `a6a41b6` |
+| G1 | `libs/core/src/graph-schema.ts`, `apps/server/src/adapters/brain-schema.ts` (rebuild migrations, `boxes`, `box_id` on every row table, `edges`) | `4fcb5e1`, merge `a6a41b6` |
 | G2 | `libs/core/src/policy.ts`, `libs/core/src/graph-queries.ts` (scope clause with box set, undirected path walk, neighbours) | merge `a6a41b6` |
 | G3 | `libs/core/src/graph-writes.ts`, `libs/core/src/intake-floor.ts`, `apps/server/src/write-tools.ts` (box required on `remember`, box rule before dedup) | merge `a6a41b6` |
 | G4 | `apps/server/src/read-tools.ts`, `apps/server/src/owner-data-tools.ts`, `apps/server/src/owner-tools.ts` (`list_boxes`, `neighbors`, `path`, `relationship_timeline`, `identity_of`, `review_relationship`, `link_identity`, `create_box`, `archive_box`, `set_box_restriction`) | merge `a6a41b6` |

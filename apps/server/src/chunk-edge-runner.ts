@@ -35,7 +35,7 @@ import {
   type SpendLedger,
 } from '@akasha/core';
 
-import { contentHashOf } from './source-intake';
+import { contentHashOf } from './adapters/content-hash';
 
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 

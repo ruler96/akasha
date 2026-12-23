@@ -86,7 +86,7 @@ Changed:
 | edges | add `relation` as the closed enum (see below), `status` (proposed, accepted, rejected), `evidence_id`, `origin_model`, `valid_from`, `valid_to`, `superseded_by`. UNIQUE(from, to, relation, box_id) and an index on (box_id, from_entity_id) and (box_id, to_entity_id). |
 | facts | no change to shape. `object_entity_id` is set when the object resolves to an entity in the same box. |
 
-SQLite cannot add a NOT NULL column with a reference to an existing table without a rebuild, and the existing `CHECK (domain IN (...))` lists require a rebuild whenever a domain is added. Plan the migration as table rebuilds inside one transaction, following the append-only migration list (`apps/server/src/brain-schema.ts`).
+SQLite cannot add a NOT NULL column with a reference to an existing table without a rebuild, and the existing `CHECK (domain IN (...))` lists require a rebuild whenever a domain is added. Plan the migration as table rebuilds inside one transaction, following the append-only migration list (`apps/server/src/adapters/brain-schema.ts`).
 
 Watch the DO SQLite trap: compound SELECT with six or more terms fails with a generic "Storage error". Path and neighbor queries use `UNION` of at most five terms or a recursive CTE with a single term per step.
 
@@ -174,7 +174,7 @@ Migration of a whole external archive (text, notes, local-only files) into a new
 
 - `libs/core/src/contract.ts`: `RelationKind` enum, `BoxRestriction` (none), relationship types in `Classification`.
 - `libs/core/src/policy.ts`: `grantCanSee` with box set; `POLICY_BY_ROLE` unchanged.
-- `libs/core/src/graph-schema.ts`, `apps/server/src/brain-schema.ts`: rebuild migrations, new tables, `box_id` in every row table, the CHECK lists unchanged except new domains.
+- `libs/core/src/graph-schema.ts`, `apps/server/src/adapters/brain-schema.ts`: rebuild migrations, new tables, `box_id` in every row table, the CHECK lists unchanged except new domains.
 - `libs/core/src/graph-queries.ts`: scope clause with box set; undirected path walk; neighbor query.
 - `libs/core/src/graph-writes.ts`: box on every insert; edge writes at accept time; the `object_entity_id` resolution inside the box.
 - `libs/core/src/intake-floor.ts`, `verifier.ts`, Jev question builder: relationship question and the `relationship_not_in_excerpt` and `unresolved_endpoint` divergence kinds.

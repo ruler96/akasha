@@ -9,7 +9,7 @@ import {
   type Sensitivity,
   type UserLocale,
 } from '@akasha/core';
-import type { DirectoryStore, InviteRecord, NewPasskey, OwnerRecord, PasskeyRecord, PasskeySummary } from './directory';
+import type { DirectoryStore, InviteRecord, NewPasskey, OwnerRecord, PasskeyRecord, PasskeySummary } from '../directory';
 
 type OwnerRow = {
   id: string;

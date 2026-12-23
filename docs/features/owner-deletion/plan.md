@@ -5,11 +5,11 @@
 | Path                                                                  | Change                                                        |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `apps/server/migrations/0003_owner_deletions.sql`                     | audit table                                                   |
-| `apps/server/src/owner-deletion-stores.ts`                            | per-store reads and deletes                                   |
+| `apps/server/src/adapters/owner-deletion-stores.ts`                            | per-store reads and deletes                                   |
 | `apps/server/src/owner-deletion.ts`                                   | refusals, counts, ordered deletion, audit                     |
 | `apps/server/src/operator-route.ts`                                   | the operator route                                            |
 | `apps/server/src/brain-store.ts`                                      | `deleteAll`, `countSources`, `mediaSha256s`                   |
-| `apps/server/src/media-preparation-container.ts`                      | `destroyInstance`                                             |
+| `apps/server/src/adapters/media-preparation-container.ts`                      | `destroyInstance`                                             |
 | `apps/server/src/brain-routing.ts`                                    | `brainStubOf`, the one place an owner id becomes a brain stub |
 | `apps/server/src/media-key.ts`                                        | `ownerObjectsPrefixOf`                                        |
 | `apps/server/src/index.ts`, `env.d.ts`, `constants.ts`, `enums.ts`    | route, secret, constants, enums                               |

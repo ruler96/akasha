@@ -1,6 +1,6 @@
 import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import type { ChunkKind, RelationshipReview, Sensitivity, UserLocale } from '@akasha/core';
-import { d1DirectoryStoreOf } from './d1-directory-store';
+import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 export type OwnerRecord = {
   id: string;

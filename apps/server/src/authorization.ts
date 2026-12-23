@@ -9,7 +9,7 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { d1ChallengeStoreOf } from './d1-challenge-store';
+import { d1ChallengeStoreOf } from './adapters/d1-challenge-store';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, HOST_MAX_LENGTH } from './constants';
 
 import { requestLocaleOf } from './request-locale';
@@ -27,7 +27,7 @@ import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './d1-directory-store';
+import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({

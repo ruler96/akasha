@@ -37,7 +37,7 @@ import {
 } from '@akasha/store-sqlite';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import type { RoleContext } from '../src/context';
-import type { ConnectionCapability } from '../src/connection-capability';
+import type { ConnectionCapability } from '../src/adapters/connection-capability';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import type { TestRepositories } from './brain';
 import { TEST_USER_LOCALE } from './owners';

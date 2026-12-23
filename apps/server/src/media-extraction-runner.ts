@@ -60,7 +60,7 @@ import { runPreparation, type PreparationEnvironment, type WriteMedia } from './
 import { emailExtractionOf, linkEmailAttachmentsOf } from './media-email';
 import { instantOf } from './time';
 import { runTextSplitStep, SplitOutcome } from './media-text-split';
-import { contentHashOf } from './source-intake';
+import { contentHashOf } from './adapters/content-hash';
 
 type MediaRange = { offset: number; length: number };
 

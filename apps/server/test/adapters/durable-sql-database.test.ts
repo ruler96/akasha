@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { withBrain } from './brain';
-import { createOwner } from './owners';
+import { withBrain } from '../brain';
+import { createOwner } from '../owners';
 
 const INSERT_ENTITY =
   "INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (?, ?, ?, ?, ?, (SELECT id FROM boxes WHERE slug = ? || '-' || ?), ?)";
