@@ -1,4 +1,6 @@
 import {
+  EdgeEligibility,
+  edgeEligibilityOf,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -13,7 +15,6 @@ import {
   edgeRetryDelayMillisecondsOf,
   localDayOf,
   extractEdgesOf,
-  isEligibleForEdges,
   nextEdgeJobStateOf,
   nextLocalMidnightMilliseconds,
   type Clock,
@@ -78,7 +79,10 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
     return JobStep.Continue;
   }
   const ceiling = await ownerEdgeCeiling.current();
-  if (!isEligibleForEdges({ text: source.text, sensitivity: source.sensitivity, ceiling, injectionSuspected: source.injectionSuspected })) {
+  if (
+    edgeEligibilityOf({ text: source.text, sensitivity: source.sensitivity, ceiling, injectionSuspected: source.injectionSuspected }) !==
+    EdgeEligibility.Eligible
+  ) {
     await edgeJobs.finish({
       id: job.id,
       state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),

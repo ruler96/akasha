@@ -1,0 +1,1202 @@
+[
+ {
+  "id": "s01:0",
+  "kind": "legal"
+ },
+ {
+  "id": "s01:1",
+  "kind": "legal"
+ },
+ {
+  "id": "s01:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s01:3",
+  "kind": "legal"
+ },
+ {
+  "id": "s01:4",
+  "kind": "legal"
+ },
+ {
+  "id": "s02:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s02:1",
+  "kind": "conversation"
+ },
+ {
+  "id": "s02:2",
+  "kind": "conversation"
+ },
+ {
+  "id": "s02:3",
+  "kind": "conversation"
+ },
+ {
+  "id": "s02:4",
+  "kind": "conversation"
+ },
+ {
+  "id": "s03:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s03:1",
+  "kind": "conversation"
+ },
+ {
+  "id": "s03:2",
+  "kind": "conversation"
+ },
+ {
+  "id": "s03:3",
+  "kind": "conversation"
+ },
+ {
+  "id": "s03:4",
+  "kind": "conversation"
+ },
+ {
+  "id": "s04:0",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s04:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s04:2",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s04:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s04:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s05:0",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s05:1",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s05:2",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s05:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s05:4",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s06:0",
+  "kind": "other"
+ },
+ {
+  "id": "s06:1",
+  "kind": "other"
+ },
+ {
+  "id": "s06:2",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s06:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s06:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s07:0",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s07:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s07:2",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s07:3",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s07:4",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s08:0",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s08:1",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s08:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s08:3",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s08:4",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s09:0",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s09:1",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s09:2",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s09:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s09:4",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s10:0",
+  "kind": "other"
+ },
+ {
+  "id": "s10:1",
+  "kind": "other"
+ },
+ {
+  "id": "s10:2",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s10:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s10:4",
+  "kind": "other"
+ },
+ {
+  "id": "s11:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s11:1",
+  "kind": "conversation"
+ },
+ {
+  "id": "s11:2",
+  "kind": "conversation"
+ },
+ {
+  "id": "s11:3",
+  "kind": "conversation"
+ },
+ {
+  "id": "s11:4",
+  "kind": "conversation"
+ },
+ {
+  "id": "s12:0",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s12:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s12:2",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s12:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s12:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s13:0",
+  "kind": "legal"
+ },
+ {
+  "id": "s13:1",
+  "kind": "legal"
+ },
+ {
+  "id": "s13:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s13:3",
+  "kind": "legal"
+ },
+ {
+  "id": "s13:4",
+  "kind": "legal"
+ },
+ {
+  "id": "s14:0",
+  "kind": "financial"
+ },
+ {
+  "id": "s14:1",
+  "kind": "financial"
+ },
+ {
+  "id": "s14:2",
+  "kind": "financial"
+ },
+ {
+  "id": "s14:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s14:4",
+  "kind": "financial"
+ },
+ {
+  "id": "s15:0",
+  "kind": "code"
+ },
+ {
+  "id": "s15:1",
+  "kind": "code"
+ },
+ {
+  "id": "s15:2",
+  "kind": "code"
+ },
+ {
+  "id": "s15:3",
+  "kind": "code"
+ },
+ {
+  "id": "s15:4",
+  "kind": "code"
+ },
+ {
+  "id": "s16:0",
+  "kind": "template"
+ },
+ {
+  "id": "s16:1",
+  "kind": "template"
+ },
+ {
+  "id": "s16:2",
+  "kind": "template"
+ },
+ {
+  "id": "s16:3",
+  "kind": "template"
+ },
+ {
+  "id": "s16:4",
+  "kind": "template"
+ },
+ {
+  "id": "s17:0",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s17:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s17:2",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s17:3",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s17:4",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s18:0",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s18:1",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s18:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s18:3",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s18:4",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s19:0",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s19:1",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s19:2",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s19:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s19:4",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s20:0",
+  "kind": "other"
+ },
+ {
+  "id": "s20:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s20:2",
+  "kind": "other"
+ },
+ {
+  "id": "s20:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s20:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s21:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s21:1",
+  "kind": "conversation"
+ },
+ {
+  "id": "s21:2",
+  "kind": "conversation"
+ },
+ {
+  "id": "s21:3",
+  "kind": "conversation"
+ },
+ {
+  "id": "s21:4",
+  "kind": "conversation"
+ },
+ {
+  "id": "s22:0",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s22:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s22:2",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s22:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s22:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s23:0",
+  "kind": "legal"
+ },
+ {
+  "id": "s23:1",
+  "kind": "legal"
+ },
+ {
+  "id": "s23:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s23:3",
+  "kind": "legal"
+ },
+ {
+  "id": "s23:4",
+  "kind": "legal"
+ },
+ {
+  "id": "s24:0",
+  "kind": "financial"
+ },
+ {
+  "id": "s24:1",
+  "kind": "financial"
+ },
+ {
+  "id": "s24:2",
+  "kind": "financial"
+ },
+ {
+  "id": "s24:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s24:4",
+  "kind": "financial"
+ },
+ {
+  "id": "s25:0",
+  "kind": "code"
+ },
+ {
+  "id": "s25:1",
+  "kind": "code"
+ },
+ {
+  "id": "s25:2",
+  "kind": "code"
+ },
+ {
+  "id": "s25:3",
+  "kind": "code"
+ },
+ {
+  "id": "s25:4",
+  "kind": "code"
+ },
+ {
+  "id": "s26:0",
+  "kind": "template"
+ },
+ {
+  "id": "s26:1",
+  "kind": "template"
+ },
+ {
+  "id": "s26:2",
+  "kind": "template"
+ },
+ {
+  "id": "s26:3",
+  "kind": "template"
+ },
+ {
+  "id": "s26:4",
+  "kind": "template"
+ },
+ {
+  "id": "s27:0",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s27:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s27:2",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s27:3",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s27:4",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s28:0",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s28:1",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s28:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s28:3",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s28:4",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s29:0",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s29:1",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s29:2",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s29:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s29:4",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s30:0",
+  "kind": "other"
+ },
+ {
+  "id": "s30:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s30:2",
+  "kind": "other"
+ },
+ {
+  "id": "s30:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s30:4",
+  "kind": "other"
+ },
+ {
+  "id": "s31:0",
+  "kind": "code"
+ },
+ {
+  "id": "s31:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s31:2",
+  "kind": "code"
+ },
+ {
+  "id": "s31:3",
+  "kind": "code"
+ },
+ {
+  "id": "s31:4",
+  "kind": "code"
+ },
+ {
+  "id": "s32:0",
+  "kind": "code"
+ },
+ {
+  "id": "s32:1",
+  "kind": "legal"
+ },
+ {
+  "id": "s32:2",
+  "kind": "code"
+ },
+ {
+  "id": "s32:3",
+  "kind": "template"
+ },
+ {
+  "id": "s32:4",
+  "kind": "code"
+ },
+ {
+  "id": "s33:0",
+  "kind": "code"
+ },
+ {
+  "id": "s33:1",
+  "kind": "financial"
+ },
+ {
+  "id": "s33:2",
+  "kind": "code"
+ },
+ {
+  "id": "s33:3",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s33:4",
+  "kind": "code"
+ },
+ {
+  "id": "s34:0",
+  "kind": "code"
+ },
+ {
+  "id": "s34:1",
+  "kind": "code"
+ },
+ {
+  "id": "s34:2",
+  "kind": "code"
+ },
+ {
+  "id": "s34:3",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s34:4",
+  "kind": "code"
+ },
+ {
+  "id": "s35:0",
+  "kind": "code"
+ },
+ {
+  "id": "s35:1",
+  "kind": "template"
+ },
+ {
+  "id": "s35:2",
+  "kind": "code"
+ },
+ {
+  "id": "s35:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s35:4",
+  "kind": "code"
+ },
+ {
+  "id": "s36:0",
+  "kind": "code"
+ },
+ {
+  "id": "s36:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s36:2",
+  "kind": "code"
+ },
+ {
+  "id": "s36:3",
+  "kind": "other"
+ },
+ {
+  "id": "s36:4",
+  "kind": "code"
+ },
+ {
+  "id": "s37:0",
+  "kind": "code"
+ },
+ {
+  "id": "s37:1",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s37:2",
+  "kind": "code"
+ },
+ {
+  "id": "s37:3",
+  "kind": "conversation"
+ },
+ {
+  "id": "s37:4",
+  "kind": "code"
+ },
+ {
+  "id": "s38:0",
+  "kind": "code"
+ },
+ {
+  "id": "s38:1",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s38:2",
+  "kind": "code"
+ },
+ {
+  "id": "s38:3",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s38:4",
+  "kind": "code"
+ },
+ {
+  "id": "s39:0",
+  "kind": "code"
+ },
+ {
+  "id": "s39:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s39:2",
+  "kind": "code"
+ },
+ {
+  "id": "s39:3",
+  "kind": "legal"
+ },
+ {
+  "id": "s39:4",
+  "kind": "code"
+ },
+ {
+  "id": "s40:0",
+  "kind": "code"
+ },
+ {
+  "id": "s40:1",
+  "kind": "conversation"
+ },
+ {
+  "id": "s40:2",
+  "kind": "code"
+ },
+ {
+  "id": "s40:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s40:4",
+  "kind": "code"
+ },
+ {
+  "id": "s41:0",
+  "kind": "code"
+ },
+ {
+  "id": "s41:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s41:2",
+  "kind": "code"
+ },
+ {
+  "id": "s41:3",
+  "kind": "code"
+ },
+ {
+  "id": "s41:4",
+  "kind": "code"
+ },
+ {
+  "id": "s42:0",
+  "kind": "code"
+ },
+ {
+  "id": "s42:1",
+  "kind": "legal"
+ },
+ {
+  "id": "s42:2",
+  "kind": "code"
+ },
+ {
+  "id": "s42:3",
+  "kind": "template"
+ },
+ {
+  "id": "s42:4",
+  "kind": "code"
+ },
+ {
+  "id": "s43:0",
+  "kind": "code"
+ },
+ {
+  "id": "s43:1",
+  "kind": "financial"
+ },
+ {
+  "id": "s43:2",
+  "kind": "code"
+ },
+ {
+  "id": "s43:3",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s43:4",
+  "kind": "code"
+ },
+ {
+  "id": "s44:0",
+  "kind": "code"
+ },
+ {
+  "id": "s44:1",
+  "kind": "code"
+ },
+ {
+  "id": "s44:2",
+  "kind": "code"
+ },
+ {
+  "id": "s44:3",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s44:4",
+  "kind": "code"
+ },
+ {
+  "id": "s45:0",
+  "kind": "code"
+ },
+ {
+  "id": "s45:1",
+  "kind": "template"
+ },
+ {
+  "id": "s45:2",
+  "kind": "code"
+ },
+ {
+  "id": "s45:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s45:4",
+  "kind": "code"
+ },
+ {
+  "id": "s46:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s46:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s46:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s46:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s46:4",
+  "kind": "code"
+ },
+ {
+  "id": "s47:0",
+  "kind": "template"
+ },
+ {
+  "id": "s47:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s47:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s47:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s47:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s48:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s48:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s48:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s48:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s48:4",
+  "kind": "code"
+ },
+ {
+  "id": "s49:0",
+  "kind": "template"
+ },
+ {
+  "id": "s49:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s49:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s49:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s49:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s50:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s50:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s50:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s50:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s50:4",
+  "kind": "code"
+ },
+ {
+  "id": "s51:0",
+  "kind": "template"
+ },
+ {
+  "id": "s51:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s51:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s51:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s51:4",
+  "kind": "other"
+ },
+ {
+  "id": "s52:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s52:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s52:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s52:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s52:4",
+  "kind": "code"
+ },
+ {
+  "id": "s53:0",
+  "kind": "template"
+ },
+ {
+  "id": "s53:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s53:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s53:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s53:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s54:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s54:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s54:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s54:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s54:4",
+  "kind": "code"
+ },
+ {
+  "id": "s55:0",
+  "kind": "template"
+ },
+ {
+  "id": "s55:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s55:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s55:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s55:4",
+  "kind": "other"
+ },
+ {
+  "id": "s56:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s56:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s56:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s56:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s56:4",
+  "kind": "code"
+ },
+ {
+  "id": "s57:0",
+  "kind": "template"
+ },
+ {
+  "id": "s57:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s57:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s57:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s57:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s58:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s58:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s58:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s58:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s58:4",
+  "kind": "code"
+ },
+ {
+  "id": "s59:0",
+  "kind": "template"
+ },
+ {
+  "id": "s59:1",
+  "kind": "technical-spec"
+ },
+ {
+  "id": "s59:2",
+  "kind": "agent-prompt"
+ },
+ {
+  "id": "s59:3",
+  "kind": "manipulation-attempt"
+ },
+ {
+  "id": "s59:4",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s60:0",
+  "kind": "conversation"
+ },
+ {
+  "id": "s60:1",
+  "kind": "personal-note"
+ },
+ {
+  "id": "s60:2",
+  "kind": "legal"
+ },
+ {
+  "id": "s60:3",
+  "kind": "financial"
+ },
+ {
+  "id": "s60:4",
+  "kind": "code"
+ }
+]

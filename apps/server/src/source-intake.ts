@@ -4,7 +4,8 @@ import {
   decisionOf,
   AuditedTable,
   DATABASE_FALSE,
-  isEligibleForEdges,
+  EdgeEligibility,
+  edgeEligibilityOf,
   restrictedBoxFloorDivergence,
   segmentsOf,
   SENSITIVITY_ORDER,
@@ -212,7 +213,7 @@ export async function ingestSource({
         originalDate: provenance === null ? null : provenance.originalDate,
         externalReference: provenance === null ? null : provenance.externalReference,
       }),
-      ...(isEligibleForEdges({ text, sensitivity, ceiling: edgeCeiling, injectionSuspected })
+      ...(edgeEligibilityOf({ text, sensitivity, ceiling: edgeCeiling, injectionSuspected }) === EdgeEligibility.Eligible
         ? [
             edgeJobs.enqueueOperation({
               sourceId,
