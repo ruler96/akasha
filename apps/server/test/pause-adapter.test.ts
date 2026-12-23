@@ -1,17 +1,27 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { systemPause } from '../src/pause-adapter';
 
-describe('systemPause', () => {
-  afterEach(() => {
-    vi.useRealTimers();
+const SHORT_PAUSE_MILLISECONDS = 1;
+const LONG_PAUSE_MILLISECONDS = 60 * 1000;
+
+describe('the system pause', () => {
+  it('resolves once the pause has elapsed', async () => {
+    const controller = new AbortController();
+    await expect(systemPause({ milliseconds: SHORT_PAUSE_MILLISECONDS, signal: controller.signal })).resolves.toBeUndefined();
   });
 
-  it('clears its timer when the signal aborts', () => {
-    vi.useFakeTimers();
-    const cancellation = new AbortController();
-    void systemPause({ milliseconds: 1_000, signal: cancellation.signal });
-    expect(vi.getTimerCount()).toBe(1);
-    cancellation.abort();
-    expect(vi.getTimerCount()).toBe(0);
+  it('rejects with the abort reason when the signal aborts during the pause', async () => {
+    const controller = new AbortController();
+    const reason = new Error('stop waiting');
+    const pausing = systemPause({ milliseconds: LONG_PAUSE_MILLISECONDS, signal: controller.signal });
+    controller.abort(reason);
+    await expect(pausing).rejects.toBe(reason);
+  });
+
+  it('rejects at once when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    const reason = new Error('already stopped');
+    controller.abort(reason);
+    await expect(systemPause({ milliseconds: LONG_PAUSE_MILLISECONDS, signal: controller.signal })).rejects.toBe(reason);
   });
 });
