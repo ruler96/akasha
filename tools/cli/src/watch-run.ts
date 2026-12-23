@@ -222,7 +222,8 @@ export async function watchCommand({
   await mkdir(planDirectory, { recursive: true });
   if (parsed.action === WatchAction.Install) return installWatchAgentCommand();
   if (parsed.action === WatchAction.Status) return statusWatchCommand({ storePath, clock, random, environment, keychain });
-  if (parsed.action === WatchAction.Add) return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box, clock, random, environment, keychain });
+  if (parsed.action === WatchAction.Add)
+    return addWatchFolderCommand({ storePath, folder: parsed.folder, box: parsed.box, clock, random, environment, keychain });
   const runCycle = () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random });
   if (parsed.action === WatchAction.Run && parsed.once) return runOnceCommand({ runCycle });
   return runLoopCommand({ runCycle });
