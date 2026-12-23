@@ -261,7 +261,7 @@ describe('session attempts log and lost responses', () => {
   it('logs each refresh with its answer and keychain outcome, never the token', async () => {
     const server = createFakeAuthServer();
     server.seedRefreshToken({ refreshToken: INITIAL_REFRESH_TOKEN });
-    const attempts = createFakeSessionLog();
+    const attempts = createFakeSessionLog({ clock: systemClock, pid: process.pid, command: 'login' });
     await openSession({
       clock: systemClock.now,
       lock,
