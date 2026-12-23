@@ -1,6 +1,7 @@
 import {
   boxScopeOf,
   type AttachEntityNameRequest,
+  type EntityAliasMatch,
   type GrantScope,
   type SqlDatabase,
   type SqlStatement,
@@ -45,6 +46,20 @@ export function sqlUnifiedEntityRepository({ database }: { database: SqlDatabase
           FROM entity_names n JOIN boxes b ON b.id = n.box_id
           WHERE n.normalized_name = ? AND ${filter.sql} ORDER BY n.entity_id, n.box_id`,
         params: [normalizedName, ...filter.params],
+      });
+    },
+    visibleAliasMatchesByNormalizedAlias: ({
+      grant,
+      normalizedAlias,
+    }: {
+      grant: GrantScope;
+      normalizedAlias: string;
+    }): Promise<EntityAliasMatch[]> => {
+      const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'a.' });
+      return database.all<EntityAliasMatch>({
+        sql: `SELECT a.entity_id AS entityId, a.box_id AS boxId FROM entity_aliases_unified a
+          WHERE a.normalized_alias = ? AND ${filter.sql} ORDER BY a.entity_id, a.box_id`,
+        params: [normalizedAlias, ...filter.params],
       });
     },
     attachNameOperation: (request) => sqlWriteOperation({ statements: [attachEntityNameStatement(request)] }),

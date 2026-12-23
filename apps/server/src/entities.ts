@@ -1,38 +1,47 @@
 import {
   AuditedTable,
   normalizeText,
-  pickEntity,
   targetOfEntity,
   Tool,
   type AuditLog,
   type Domain,
-  type GrantScope,
+  type EntityAliasMatch,
   type EntityRepository,
   type EntityRequest,
   type EntityScope,
   type EntityTarget,
+  type GrantScope,
   type ResolvedEntity,
   type Sensitivity,
+  type UnifiedEntityName,
+  type UnifiedEntityNames,
   type WriteOperation,
 } from '@akasha/core';
 
+function preferredNameOf({ names, boxId }: { names: UnifiedEntityName[]; boxId: number | null }): UnifiedEntityName | undefined {
+  const [best] = [...names].sort((left, right) => {
+    const sameBoxOrder = Number(right.boxId === boxId) - Number(left.boxId === boxId);
+    if (sameBoxOrder !== 0) return sameBoxOrder;
+    return left.entityId - right.entityId;
+  });
+  return best;
+}
+
 export async function resolveEntity({
-  entities,
+  unifiedEntities,
   grant,
   name,
   scope,
 }: {
-  entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   grant: GrantScope;
   name: string;
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
-  const normalizedName = normalizeText({ text: name });
-  const aliased = await entities.aliasCandidates({ grant, normalizedAlias: normalizedName });
-  const aliasMatch = pickEntity({ candidates: aliased, scope });
-  if (aliasMatch !== null) return aliasMatch;
-  const visible = await entities.visibleEntities({ grant });
-  return pickEntity({ candidates: visible.filter((candidate) => normalizeText({ text: candidate.name }) === normalizedName), scope });
+  const names = await unifiedEntities.visibleNamesByNormalizedName({ grant, normalizedName: normalizeText({ text: name }) });
+  const best = preferredNameOf({ names, boxId: scope === null ? null : scope.boxId });
+  if (best === undefined) return null;
+  return { entityId: best.entityId, name: best.name, kind: best.kind, boxId: best.boxId };
 }
 
 function namesOf({ request }: { request: EntityRequest }): string[] {
@@ -48,31 +57,53 @@ function uniqueRequests({ requests }: { requests: EntityRequest[] }): EntityRequ
     const keys = keysOf({ request });
     const repeated = accepted.find((candidate) => keysOf({ request: candidate }).some((key) => keys.includes(key)));
     if (repeated === undefined) return [...accepted, request];
-    const merged: EntityRequest = { name: repeated.name, aliases: [...repeated.aliases, request.name, ...request.aliases] };
+    const merged: EntityRequest = {
+      name: repeated.name,
+      aliases: [...repeated.aliases, request.name, ...request.aliases],
+      kind: repeated.kind,
+    };
     return accepted.map((candidate) => (candidate === repeated ? merged : candidate));
   }, []);
 }
 
 async function resolveRequest({
-  entities,
+  unifiedEntities,
   grant,
   request,
   scope,
 }: {
-  entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   grant: GrantScope;
   request: EntityRequest;
   scope: EntityScope;
 }): Promise<ResolvedEntity | null> {
-  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ entities, grant, name, scope })));
+  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ unifiedEntities, grant, name, scope })));
   const entity = found.find((candidate) => candidate !== null);
   return entity === undefined ? null : entity;
+}
+
+async function aliasMatchesOf({
+  unifiedEntities,
+  grant,
+  request,
+}: {
+  unifiedEntities: UnifiedEntityNames;
+  grant: GrantScope;
+  request: EntityRequest;
+}): Promise<EntityAliasMatch[]> {
+  const matches = await Promise.all(
+    keysOf({ request }).map((normalizedAlias) => unifiedEntities.visibleAliasMatchesByNormalizedAlias({ grant, normalizedAlias })),
+  );
+  return matches
+    .flat()
+    .filter((match, index, all) => all.findIndex((other) => other.entityId === match.entityId && other.boxId === match.boxId) === index);
 }
 
 export type EnsuredEntities = { operations: WriteOperation[]; targets: Map<string, EntityTarget> };
 
 export async function ensureEntities({
   entities,
+  unifiedEntities,
   auditLog,
   grant,
   requests,
@@ -84,6 +115,7 @@ export async function ensureEntities({
   at,
 }: {
   entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   auditLog: AuditLog;
   grant: GrantScope;
   requests: EntityRequest[];
@@ -95,11 +127,31 @@ export async function ensureEntities({
   at: string;
 }): Promise<EnsuredEntities> {
   const unique = uniqueRequests({ requests });
-  const found = await Promise.all(unique.map((request) => resolveRequest({ entities, grant, request, scope: { boxId } })));
-  const operations = unique.flatMap((request, index): WriteOperation[] => {
-    if (found[index] !== null) return [];
+  const resolved = await Promise.all(
+    unique.map(async (request) => {
+      const found = await resolveRequest({ unifiedEntities, grant, request, scope: { boxId } });
+      const aliasMatches = found === null ? await aliasMatchesOf({ unifiedEntities, grant, request }) : [];
+      return { request, found, aliasMatches };
+    }),
+  );
+  const operations = resolved.flatMap(({ request, found, aliasMatches }): WriteOperation[] => {
+    if (found !== null) {
+      return [
+        unifiedEntities.attachNameOperation({
+          entityId: found.entityId,
+          boxId,
+          name: request.name,
+          normalizedName: normalizeText({ text: request.name }),
+          kind: request.kind,
+          domain,
+          sensitivity,
+          originSourceId: sourceId,
+          at,
+        }),
+      ];
+    }
     return [
-      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
+      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId, at, aliasMatches }),
       auditLog.auditOperation({
         entry: {
           role: grant.role,
@@ -116,12 +168,9 @@ export async function ensureEntities({
     ];
   });
   const targets = new Map(
-    unique.flatMap((request, index) => {
-      const entity = found[index];
+    resolved.flatMap(({ request, found }) => {
       const target: EntityTarget =
-        entity === null || entity === undefined
-          ? { name: request.name, reference: { name: request.name, boxId } }
-          : targetOfEntity({ entity });
+        found === null ? { name: request.name, reference: { name: request.name, boxId } } : targetOfEntity({ entity: found });
       return keysOf({ request }).map((key): [string, EntityTarget] => [key, target]);
     }),
   );

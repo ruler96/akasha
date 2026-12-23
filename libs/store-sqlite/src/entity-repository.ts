@@ -13,8 +13,8 @@ export function sqlEntityRepository({ database }: { database: SqlDatabase }): En
     aliasCandidates: ({ grant, normalizedAlias }) =>
       database.all<EntityCandidate>(entityByAliasStatement({ boxScope: boxScopeOf({ scope: grant }), normalizedAlias })),
     visibleEntities: ({ grant }) => database.all<EntityCandidate>(entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: grant }) })),
-    createEntityOperation: ({ request, domain, sensitivity, boxId, originSourceId }) =>
-      sqlWriteOperation({ statements: createEntityStatements({ request, domain, sensitivity, boxId, originSourceId }) }),
+    createEntityOperation: ({ request, domain, sensitivity, boxId, originSourceId, at, aliasMatches }) =>
+      sqlWriteOperation({ statements: createEntityStatements({ request, domain, sensitivity, boxId, originSourceId, at, aliasMatches }) }),
     mergeEntitiesOperation: (request) => sqlWriteOperation({ statements: mergeEntitiesStatements(request) }),
   };
 }

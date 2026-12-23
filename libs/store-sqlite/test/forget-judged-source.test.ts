@@ -1,4 +1,5 @@
-import { ChunkJudgmentStage, ChunkKind, Domain, FactStatus, RelationKind, Sensitivity, type ChunkJudgment } from '@akasha/core';
+import { NOW } from './graph-fixture';
+import { EntityKind, ChunkJudgmentStage, ChunkKind, Domain, FactStatus, RelationKind, Sensitivity, type ChunkJudgment } from '@akasha/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
@@ -21,11 +22,13 @@ let bruno: number;
 async function seedEntity(name: string): Promise<number> {
   await database.transaction(
     createEntityStatements({
-      request: { name, aliases: [] },
+      request: { name, aliases: [], kind: EntityKind.Person },
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
       boxId,
       originSourceId: FORGOTTEN_SOURCE_ID,
+      at: NOW,
+      aliasMatches: [],
     }),
   );
   const row = await database.first<{ id: number }>({
@@ -39,11 +42,13 @@ async function seedEntity(name: string): Promise<number> {
 async function seedEntityOf({ name, originSourceId }: { name: string; originSourceId: string }): Promise<number> {
   await database.transaction(
     createEntityStatements({
-      request: { name, aliases: [] },
+      request: { name, aliases: [], kind: EntityKind.Person },
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
       boxId,
       originSourceId,
+      at: NOW,
+      aliasMatches: [],
     }),
   );
   const row = await database.first<{ id: number }>({
@@ -229,11 +234,13 @@ describe('moving a source out of its box', () => {
     );
     await database.transaction(
       createEntityStatements({
-        request: { name: 'Lia', aliases: [] },
+        request: { name: 'Lia', aliases: [], kind: EntityKind.Person },
         domain: Domain.Work,
         sensitivity: Sensitivity.Personal,
         boxId: target.id,
         originSourceId: KEPT_SOURCE_ID,
+        at: NOW,
+        aliasMatches: [],
       }),
     );
     const liaInTarget = await database.first<{ id: number }>({
