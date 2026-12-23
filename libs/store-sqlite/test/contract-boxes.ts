@@ -1,4 +1,5 @@
-import { archiveBoxStatement, createBoxStatement, Domain, Sensitivity, type SqlDatabase } from '@akasha/core';
+import { Domain, Sensitivity, type SqlDatabase } from '@akasha/core';
+import { archiveBoxStatement, createBoxStatement } from '../src/boxes';
 import type { ContractBox } from '../../core/test/contract/entity-repository-contract';
 
 const CONTRACT_AT = '2026-12-20T09:00:00.000Z';
