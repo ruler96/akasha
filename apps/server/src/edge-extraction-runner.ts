@@ -17,21 +17,14 @@ import {
   nextEdgeJobStateOf,
   nextUtcMidnightMilliseconds,
   type Clock,
+  type DueEdgeJob,
   type EdgeExtractor,
+  type EdgeJobRepository,
   type Pause,
   type ProposedEdge,
   type Random,
   type SpendLedger,
-  type SqlDatabase,
 } from '@akasha/core';
-import {
-  claimEdgeJobStatement,
-  deferEdgeJobStatement,
-  dueEdgeJobsStatement,
-  finishEdgeJobStatement,
-  staleRunningJobsStatement,
-  type DueEdgeJob,
-} from './edge-job-statements';
 
 export type EdgeSource = { text: string; sensitivity: Sensitivity; injectionSuspected: boolean };
 
@@ -47,7 +40,7 @@ enum JobStep {
 }
 
 type EdgeRunEnvironment = {
-  database: SqlDatabase;
+  edgeJobs: EdgeJobRepository;
   spendLedger: SpendLedger;
   extractor: EdgeExtractor;
   sources: EdgeSourceReader;
@@ -62,35 +55,31 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
 }
 
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
-  const { database, spendLedger, extractor, sources, writer, clock, random, pause } = environment;
+  const { edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
-  await database.run(claimEdgeJobStatement({ id: job.id, at }));
+  await edgeJobs.claim({ id: job.id, at });
   const source = await sources.readSource({ sourceId: job.sourceId });
   if (source === null) {
-    await database.run(
-      finishEdgeJobStatement({
-        id: job.id,
-        state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
-        attempts: job.attempts,
-        lastError: EDGE_SOURCE_MISSING_ERROR,
-        costUsd: 0,
-        at,
-      }),
-    );
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
+      attempts: job.attempts,
+      lastError: EDGE_SOURCE_MISSING_ERROR,
+      costUsd: 0,
+      at,
+    });
     return JobStep.Continue;
   }
   if (!isEligibleForEdges({ text: source.text, sensitivity: source.sensitivity, injectionSuspected: source.injectionSuspected })) {
-    await database.run(
-      finishEdgeJobStatement({
-        id: job.id,
-        state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
-        attempts: job.attempts,
-        lastError: null,
-        costUsd: 0,
-        at,
-      }),
-    );
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
+      attempts: job.attempts,
+      lastError: null,
+      costUsd: 0,
+      at,
+    });
     return JobStep.Continue;
   }
   const outcome = await extractEdgesOf({ extractor, text: source.text, language: VerificationLanguage.Portuguese });
@@ -101,47 +90,43 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
       costUsd: outcome.costUsd,
     });
     await writer.write({ sourceId: job.sourceId, edges: outcome.edges });
-    await database.run(
-      finishEdgeJobStatement({
-        id: job.id,
-        state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
-        attempts: job.attempts,
-        lastError: null,
-        costUsd: outcome.costUsd,
-        at,
-      }),
-    );
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Succeed }),
+      attempts: job.attempts,
+      lastError: null,
+      costUsd: outcome.costUsd,
+      at,
+    });
     return JobStep.Continue;
   }
   if (outcome.reason === EdgeExtractionFailureReason.Unauthorized) {
-    await database.run(deferEdgeJobStatement({ id: job.id, attempts: job.attempts, lastError: outcome.reason, at }));
+    await edgeJobs.defer({ id: job.id, attempts: job.attempts, lastError: outcome.reason, at });
     return JobStep.Stop;
   }
   const attempts = job.attempts + 1;
   if (attempts >= EDGE_MAX_ATTEMPTS) {
-    await database.run(
-      finishEdgeJobStatement({
-        id: job.id,
-        state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
-        attempts,
-        lastError: outcome.reason,
-        costUsd: 0,
-        at,
-      }),
-    );
+    await edgeJobs.finish({
+      id: job.id,
+      state: nextEdgeJobStateOf({ state: running, event: EdgeJobEvent.Exhaust }),
+      attempts,
+      lastError: outcome.reason,
+      costUsd: 0,
+      at,
+    });
     return JobStep.Continue;
   }
-  await database.run(deferEdgeJobStatement({ id: job.id, attempts, lastError: outcome.reason, at }));
+  await edgeJobs.defer({ id: job.id, attempts, lastError: outcome.reason, at });
   await pause({ milliseconds: edgeRetryDelayMillisecondsOf({ attempts, random }), signal: new AbortController().signal });
   return JobStep.Continue;
 }
 
 async function drainWaves({ environment }: { environment: EdgeRunEnvironment }): Promise<string | null> {
-  const { database, spendLedger, clock } = environment;
+  const { edgeJobs, spendLedger, clock } = environment;
   const day = dayOf({ milliseconds: clock.now() });
   const spentUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
   if (spentUsd >= EDGE_DAILY_SPEND_LIMIT_USD) return isoOf({ milliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) });
-  const dueJobs = await database.all<DueEdgeJob>(dueEdgeJobsStatement({ limit: EDGE_CONCURRENCY }));
+  const dueJobs = await edgeJobs.dueJobs({ limit: EDGE_CONCURRENCY });
   if (dueJobs.length === 0) return null;
   const steps = await Promise.all(dueJobs.map((job) => runJob({ environment, job })));
   if (steps.includes(JobStep.Stop)) return null;
@@ -149,7 +134,7 @@ async function drainWaves({ environment }: { environment: EdgeRunEnvironment }):
 }
 
 export async function runEdgeSlice({
-  database,
+  edgeJobs,
   spendLedger,
   extractor,
   sources,
@@ -160,6 +145,6 @@ export async function runEdgeSlice({
 }: EdgeRunEnvironment): Promise<string | null> {
   const at = isoOf({ milliseconds: clock.now() });
   const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
-  await database.run(staleRunningJobsStatement({ staleBefore, at }));
-  return drainWaves({ environment: { database, spendLedger, extractor, sources, writer, clock, random, pause } });
+  await edgeJobs.resetStaleRunning({ staleBefore, at });
+  return drainWaves({ environment: { edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } });
 }
