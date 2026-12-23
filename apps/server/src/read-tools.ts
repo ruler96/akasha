@@ -257,7 +257,10 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         tool: Tool.Person,
         count: currentFacts.length + openCommitments.length + relationships.length,
       });
-      return resultWithSource({ tool: Tool.Person, content: { entity: { ...found, boxSlugs }, currentFacts, openCommitments, relationships } });
+      return resultWithSource({
+        tool: Tool.Person,
+        content: { entity: { ...found, boxSlugs }, currentFacts, openCommitments, relationships },
+      });
     },
   );
 

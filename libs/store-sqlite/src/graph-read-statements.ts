@@ -171,7 +171,17 @@ export function neighborEdgesStatement({
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
       WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, entityId, ...boxFilter.params, asOf, asOf, ...relationFilter.params, ...scopeFilter.params, ...visibilityFilter.params, limit],
+    params: [
+      entityId,
+      entityId,
+      ...boxFilter.params,
+      asOf,
+      asOf,
+      ...relationFilter.params,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      limit,
+    ],
   };
 }
 
@@ -202,7 +212,16 @@ export function edgesBetweenStatement({
       WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))${boxFilter.sql}
         AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, otherEntityId, otherEntityId, entityId, ...boxFilter.params, ...scopeFilter.params, ...visibilityFilter.params, limit],
+    params: [
+      entityId,
+      otherEntityId,
+      otherEntityId,
+      entityId,
+      ...boxFilter.params,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      limit,
+    ],
   };
 }
 

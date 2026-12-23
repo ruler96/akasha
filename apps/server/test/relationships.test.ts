@@ -485,7 +485,11 @@ describe('reading relationships without a box, and failing loudly', () => {
     await seedCareer({ token });
     await acceptAll({ token });
 
-    const timeline = (await call({ token, name: Tool.RelationshipTimeline, args: { entity: 'Marta Dias', other: 'Paulo Reis' } })) as Timeline;
+    const timeline = (await call({
+      token,
+      name: Tool.RelationshipTimeline,
+      args: { entity: 'Marta Dias', other: 'Paulo Reis' },
+    })) as Timeline;
 
     expect(timeline.relationships.length).toBeGreaterThan(0);
   });
@@ -512,7 +516,11 @@ describe('reading relationships without a box, and failing loudly', () => {
     const token = await ownerToken();
     await seedCareer({ token });
 
-    const response = await callTool({ token, name: Tool.RelationshipTimeline, args: { box: CAREER.slug, entity: 'Marta Dias', other: 'Nobody Here' } });
+    const response = await callTool({
+      token,
+      name: Tool.RelationshipTimeline,
+      args: { box: CAREER.slug, entity: 'Marta Dias', other: 'Nobody Here' },
+    });
 
     expect(toolError(response)).toBe('Entity not found');
   });
