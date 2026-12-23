@@ -3,18 +3,19 @@ import { describe, expect, it } from 'vitest';
 import {
   AgentRole,
   BOXES_SCHEMA_SQL,
-  domainsAllowedFor,
+  boxScopeOf,
   Domain,
+  domainsAllowedFor,
   GRAPH_SCHEMA_SQL,
   PROVENANCE_SCHEMA_SQL,
-  SERVER_SCHEMA_SQL,
   sensitivitiesAllowedFor,
   Sensitivity,
+  SERVER_SCHEMA_SQL,
   TermMatch,
-  roleTimelineStatement,
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { roleTimelineStatement } from '../src/role-statements';
 import { visibleBoxesStatement } from '../src/boxes';
 import { sqlLexicalIndex } from '../src';
 
@@ -156,7 +157,11 @@ describe('migrating a database in the previous shape to boxes', () => {
     await Promise.all(expectedByRole.map(async ({ role, sources }) => expect(await allowedByRole({ database, role })).toEqual(sources)));
     const chain = rows({ database, sql: 'SELECT id, superseded_by AS supersededBy, valid_to AS validTo FROM facts ORDER BY id' });
     expect(chain.filter((fact) => fact.supersededBy !== null)).toHaveLength(3);
-    const timeline = roleTimelineStatement({ scope: { role: AgentRole.Owner, allowedBoxes: null }, entityId: 1, limit: LIMIT });
+    const timeline = roleTimelineStatement({
+      boxScope: boxScopeOf({ scope: { role: AgentRole.Owner, allowedBoxes: null } }),
+      entityId: 1,
+      limit: LIMIT,
+    });
     expect(database.prepare(timeline.sql).all(...timeline.params)).toHaveLength(2);
   });
 

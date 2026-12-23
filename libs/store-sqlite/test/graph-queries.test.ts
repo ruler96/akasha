@@ -1,16 +1,21 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   AgentRole,
+  boxScopeOf,
   Domain,
-  HIDDEN_OWNER_NAME,
-  Sensitivity,
   entitiesInScopeStatement,
   entityByAliasStatement,
   entityNameStatement,
   FactStatus,
+  HIDDEN_OWNER_NAME,
   insertEdgeStatement,
   RelationKind,
+  scopeClause,
+  Sensitivity,
+  sourceByHashStatement,
   type GrantScope,
+} from '@akasha/core';
+import {
   roleCurrentFactsStatement,
   roleFactStatement,
   roleOpenCommitmentsStatement,
@@ -18,10 +23,7 @@ import {
   roleQueueItemStatement,
   roleSourceStatement,
   roleTimelineStatement,
-  scopeClause,
-  sourceByHashStatement,
-  boxScopeOf,
-} from '@akasha/core';
+} from '../src/role-statements';
 import {
   commitmentByIdStatement,
   factByIdStatement,
@@ -113,10 +115,10 @@ describe('facts over time', () => {
   it('role timeline hides rejected facts and facts outside the scope', async () => {
     await database.run({ sql: "UPDATE facts SET status = 'rejected' WHERE object_text = '20 mg'", params: [] });
     const asMentor = await database.all<Row>(
-      roleTimelineStatement({ scope: scopeOf({ role: AgentRole.Mentor }), entityId: henriqueId, limit: LIMIT }),
+      roleTimelineStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), entityId: henriqueId, limit: LIMIT }),
     );
     const asFinance = await database.all<Row>(
-      roleTimelineStatement({ scope: scopeOf({ role: AgentRole.Finance }), entityId: henriqueId, limit: LIMIT }),
+      roleTimelineStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Finance }) }), entityId: henriqueId, limit: LIMIT }),
     );
     expect(asMentor.map((row) => row.object)).toEqual(['10 mg', '15 mg']);
     expect(asFinance).toEqual([]);
@@ -124,15 +126,23 @@ describe('facts over time', () => {
 
   it('role current facts keep only accepted open-ended facts', async () => {
     const rows = await database.all<Row>(
-      roleCurrentFactsStatement({ scope: scopeOf({ role: AgentRole.Mentor }), entityId: henriqueId, limit: LIMIT }),
+      roleCurrentFactsStatement({
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
+        entityId: henriqueId,
+        limit: LIMIT,
+      }),
     );
     expect(rows.map((row) => row.object)).toEqual(['15 mg']);
   });
 
   it('role fact lookup is scoped and exposes the entity and the replacement', async () => {
     const [first] = await database.all<Row>(timelineStatement({ entityId: carlaId, limit: LIMIT }));
-    const visible = await database.first<Row>(roleFactStatement({ scope: scopeOf({ role: AgentRole.Legal }), factId: Number(first?.id) }));
-    const hidden = await database.first<Row>(roleFactStatement({ scope: scopeOf({ role: AgentRole.Mentor }), factId: Number(first?.id) }));
+    const visible = await database.first<Row>(
+      roleFactStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), factId: Number(first?.id) }),
+    );
+    const hidden = await database.first<Row>(
+      roleFactStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), factId: Number(first?.id) }),
+    );
     expect(visible).toMatchObject({ entityId: carlaId, supersededBy: null });
     expect(hidden).toBeNull();
   });
@@ -153,7 +163,7 @@ describe('commitments', () => {
   it('role open commitments never include what the role cannot see', async () => {
     const asMentor = await database.all<Row>(
       roleOpenCommitmentsStatement({
-        scope: scopeOf({ role: AgentRole.Mentor }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
         entityId: undefined,
         from: LONG_AGO,
         until: FAR_AWAY,
@@ -162,7 +172,7 @@ describe('commitments', () => {
     );
     const ownedByCarla = await database.all<Row>(
       roleOpenCommitmentsStatement({
-        scope: scopeOf({ role: AgentRole.Legal }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }),
         entityId: carlaId,
         from: LONG_AGO,
         until: FAR_AWAY,
@@ -229,10 +239,18 @@ describe('entities, evidence and sources', () => {
   });
 
   it('scopes source and queue lookups by role', async () => {
-    const visible = await database.first(roleSourceStatement({ scope: scopeOf({ role: AgentRole.Legal }), sourceId: LEGAL_SOURCE.id }));
-    const hidden = await database.first(roleSourceStatement({ scope: scopeOf({ role: AgentRole.Mentor }), sourceId: LEGAL_SOURCE.id }));
-    const queued = await database.first(roleQueueItemStatement({ scope: scopeOf({ role: AgentRole.Mentor }), sourceId: WORK_SOURCE.id }));
-    const pending = await database.all<Row>(rolePendingStatement({ scope: scopeOf({ role: AgentRole.Mentor }), limit: LIMIT }));
+    const visible = await database.first(
+      roleSourceStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), sourceId: LEGAL_SOURCE.id }),
+    );
+    const hidden = await database.first(
+      roleSourceStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: LEGAL_SOURCE.id }),
+    );
+    const queued = await database.first(
+      roleQueueItemStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: WORK_SOURCE.id }),
+    );
+    const pending = await database.all<Row>(
+      rolePendingStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), limit: LIMIT }),
+    );
     expect(visible).toMatchObject({ id: LEGAL_SOURCE.id, mediaType: 'note' });
     expect(hidden).toBeNull();
     expect(queued).toMatchObject({ itemId: WORK_SOURCE.id, status: 'pending' });
@@ -256,7 +274,7 @@ describe('entities, evidence and sources', () => {
     await seedCommitment({ database, ownerId: outsider, description: 'Call back', dueDate: '2026-12-11', source: WORK_SOURCE });
     const asMentor = await database.all<Row>(
       roleOpenCommitmentsStatement({
-        scope: scopeOf({ role: AgentRole.Mentor }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
         entityId: undefined,
         from: LONG_AGO,
         until: FAR_AWAY,
@@ -265,7 +283,7 @@ describe('entities, evidence and sources', () => {
     );
     const asLegal = await database.all<Row>(
       roleOpenCommitmentsStatement({
-        scope: scopeOf({ role: AgentRole.Legal }),
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }),
         entityId: undefined,
         from: LONG_AGO,
         until: FAR_AWAY,
