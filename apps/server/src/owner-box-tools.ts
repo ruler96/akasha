@@ -17,7 +17,9 @@ const BOX_ARCHIVED_DETAIL = 'box archived';
 
 const boxNameSchema = z.string().min(1).max(BOX_NAME_MAX_LENGTH);
 
-export function registerOwnerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type OwnerBoxToolsContext = Pick<RoleContext, 'boxRepository' | 'clock' | 'database' | 'scope'>;
+
+export function registerOwnerBoxTools({ server, context }: { server: McpServer; context: OwnerBoxToolsContext }): void {
   const { database, scope, boxRepository } = context;
   const { role } = scope;
 

@@ -18,7 +18,9 @@ export function boxView({ box }: { box: BoxRecord }) {
   };
 }
 
-export function registerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type BoxToolsContext = Pick<RoleContext, 'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'scope'>;
+
+export function registerBoxTools({ server, context }: { server: McpServer; context: BoxToolsContext }): void {
   const { boxRepository, scope } = context;
 
   server.registerTool(

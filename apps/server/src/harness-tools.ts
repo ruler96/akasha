@@ -38,7 +38,7 @@ function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
 }
 
-async function vectorBackfillOf({ context }: { context: RoleContext }) {
+async function vectorBackfillOf({ context }: { context: Pick<RoleContext, 'embeddingBackfill' | 'embeddingSpend'> }) {
   const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
   const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
@@ -46,7 +46,24 @@ async function vectorBackfillOf({ context }: { context: RoleContext }) {
   return { pendingSources, spentTodayUsd, capUsd, reason };
 }
 
-export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+type HarnessToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clientId'
+  | 'clock'
+  | 'connection'
+  | 'database'
+  | 'embeddingBackfill'
+  | 'embeddingSpend'
+  | 'handoffRepository'
+  | 'harnessReadModel'
+  | 'notImportedRepository'
+  | 'roleReadModel'
+  | 'scope'
+>;
+
+export function registerHarnessTools({ server, context }: { server: McpServer; context: HarnessToolsContext }): void {
   const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(

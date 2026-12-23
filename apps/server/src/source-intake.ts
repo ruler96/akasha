@@ -53,7 +53,13 @@ export function contentHashOf({ text }: { text: string }): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-export async function chooseBox({ context, slug }: { context: RoleContext; slug: string }): Promise<BoxChoice> {
+export async function chooseBox({
+  context,
+  slug,
+}: {
+  context: Pick<RoleContext, 'boxRepository' | 'scope'>;
+  slug: string;
+}): Promise<BoxChoice> {
   const box = await findVisibleBox({ context, slug });
   if (box === null) return { box: null, message: BOX_NOT_FOUND_MESSAGE };
   if (box.archivedAt !== null) return { box: null, message: ARCHIVED_BOX_MESSAGE };
