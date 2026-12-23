@@ -74,38 +74,6 @@ export function truthAtStatement({ entityId, predicate, date }: { entityId: numb
   };
 }
 
-export function openCommitmentsStatement({ dueFrom, dueUntil, limit }: { dueFrom: string; dueUntil: string; limit: number }): SqlStatement {
-  return {
-    sql: `SELECT c.id, o.canonical_name AS owner, c.description, c.due_date AS dueDate, c.status,
-        c.source_id AS sourceId, c.domain, c.sensitivity
-      FROM commitments c JOIN entities o ON o.id = c.owner_entity_id
-      WHERE c.status = '${CommitmentStatus.Open}' AND c.due_date >= ? AND c.due_date <= ?
-      ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [dueFrom, dueUntil, limit],
-  };
-}
-
-export function ownerCommitmentsStatement({
-  entityId,
-  dueFrom,
-  dueUntil,
-  limit,
-}: {
-  entityId: number;
-  dueFrom: string;
-  dueUntil: string;
-  limit: number;
-}): SqlStatement {
-  return {
-    sql: `SELECT c.id, o.canonical_name AS owner, c.description, c.due_date AS dueDate, c.status,
-        c.source_id AS sourceId, c.domain, c.sensitivity
-      FROM commitments c JOIN entities o ON o.id = c.owner_entity_id
-      WHERE c.owner_entity_id = ? AND c.status = '${CommitmentStatus.Open}' AND c.due_date >= ? AND c.due_date <= ?
-      ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [entityId, dueFrom, dueUntil, limit],
-  };
-}
-
 export function pathsStatement({
   entityId,
   depth,
@@ -286,15 +254,6 @@ export function identityLinksOfStatement({ entityId, boxScope }: { entityId: num
       WHERE s.id = ?${ownScope.sql}${otherScope.sql}
       ORDER BY o.id`,
     params: [entityId, ...ownScope.params, ...otherScope.params],
-  };
-}
-
-export function commitmentByIdStatement({ commitmentId }: { commitmentId: number }): SqlStatement {
-  return {
-    sql: `SELECT c.id, o.canonical_name AS owner, c.description, c.due_date AS dueDate, c.status,
-        c.source_id AS sourceId, c.domain, c.sensitivity
-      FROM commitments c JOIN entities o ON o.id = c.owner_entity_id WHERE c.id = ?`,
-    params: [commitmentId],
   };
 }
 
