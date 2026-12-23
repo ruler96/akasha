@@ -64,8 +64,9 @@ function tallyOf({
   ceiling: Sensitivity;
 }): BacklogTally {
   return page.reduce<BacklogTally>((accumulated, source) => {
+    const { text } = source;
     const eligibility = edgeEligibilityOf({
-      text: source.text,
+      text,
       sensitivity: source.sensitivity,
       ceiling,
     });
@@ -75,7 +76,7 @@ function tallyOf({
         ineligibleByReason: { ...accumulated.ineligibleByReason, [eligibility]: accumulated.ineligibleByReason[eligibility] + 1 },
       };
     }
-    const contentSha256 = contentHashOf({ text: source.text });
+    const contentSha256 = contentHashOf({ text });
     const isQueued =
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256 })) ||
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: source.contentHash }));

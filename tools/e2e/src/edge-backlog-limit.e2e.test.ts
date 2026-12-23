@@ -6,7 +6,6 @@ import {
   ConnectionBoxMode,
   Domain,
   EdgeEligibility,
-  IMPORT_BATCH_MAX_ITEMS,
   ImportOutcome,
   judgedKindCountsOf,
   type ChunkKind,
@@ -25,13 +24,15 @@ import { connect, type Connection } from './oauth';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
 const SEEDED_SOURCE_COUNT = 600;
-const SEED_PARAGRAPH_REPEATS = 120;
+const SEED_BATCH_SIZE = 5;
+const SEED_PARAGRAPH_REPEATS = 850;
 const SEED_SENTENCE = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira com o Pedro. ';
 const SEED_ORIGINAL_DATE = '2026-03-04';
 const SEED_MODEL = 'e2e';
 const BACKLOG_LIMIT = 500;
 const SEED_TIMEOUT_MILLISECONDS = 300 * 1000;
 const BACKLOG_TIMEOUT_MILLISECONDS = 300 * 1000;
+const BACKLOG_MAX_MILLISECONDS = 30 * 1000;
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Intimate };
 
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
@@ -69,13 +70,10 @@ function seedItemOf({ index }: { index: number }): Record<string, string | strin
 }
 
 async function seedSources(): Promise<void> {
-  const batchStarts = Array.from(
-    { length: Math.ceil(SEEDED_SOURCE_COUNT / IMPORT_BATCH_MAX_ITEMS) },
-    (_, batch) => batch * IMPORT_BATCH_MAX_ITEMS,
-  );
+  const batchStarts = Array.from({ length: Math.ceil(SEEDED_SOURCE_COUNT / SEED_BATCH_SIZE) }, (_, batch) => batch * SEED_BATCH_SIZE);
   await batchStarts.reduce<Promise<void>>(async (previous, start) => {
     await previous;
-    const items = Array.from({ length: Math.min(IMPORT_BATCH_MAX_ITEMS, SEEDED_SOURCE_COUNT - start) }, (_, offset) =>
+    const items = Array.from({ length: Math.min(SEED_BATCH_SIZE, SEEDED_SOURCE_COUNT - start) }, (_, offset) =>
       seedItemOf({ index: start + offset }),
     );
     const outcome = await contentOfCall<{ results: { outcome: string }[] }>({
@@ -118,11 +116,13 @@ describe('edge extraction backlog at the 500 limit', () => {
       expect(beforeCeiling.ineligible).toBe(SEEDED_SOURCE_COUNT);
 
       await contentOfCall({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: Sensitivity.Secret } });
+      const startedAt = performance.now();
       const backlog = await contentOfCall<BacklogOutcome>({
         token: owner.accessToken,
         name: Tool.EdgeExtractionBacklog,
         args: { limit: BACKLOG_LIMIT },
       });
+      expect(performance.now() - startedAt).toBeLessThan(BACKLOG_MAX_MILLISECONDS);
       expect(backlog).toEqual({
         enqueued: BACKLOG_LIMIT,
         alreadyQueued: 0,

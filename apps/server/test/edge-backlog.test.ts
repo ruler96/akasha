@@ -326,4 +326,32 @@ describe('enqueueEdgeBacklogOf', () => {
     expect(backlog.byJudgedKind[ChunkKind.Code]).toEqual({ visible: 0, ignored: 2 });
     expect(Object.keys(backlog.byJudgedKind)).toEqual(JUDGED_CHUNK_KINDS);
   });
+
+  it('reads each source text once and keeps no text for the jobs it queues', async () => {
+    const reads: string[] = [];
+    const readOnce = (sourceId: string, text: string): EdgeBacklogSource => {
+      const source = { ...sourceOf({ index: 0, text: ELIGIBLE_TEXT }), sourceId };
+      return Object.defineProperty(source, 'text', {
+        get: () => {
+          if (reads.includes(sourceId)) throw new Error(`text of ${sourceId} read twice`);
+          reads.push(sourceId);
+          return text;
+        },
+      }) as EdgeBacklogSource;
+    };
+    const enqueued: string[] = [];
+
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources: [readOnce(sourceIdOf({ index: 0 }), ELIGIBLE_TEXT)], requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued }),
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+
+    expect(backlog.enqueued).toBe(1);
+    expect(enqueued).toEqual([sourceIdOf({ index: 0 })]);
+  });
 });
