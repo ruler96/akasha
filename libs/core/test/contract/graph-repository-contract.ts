@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Domain, RelationKind, Sensitivity } from '../../src/contract';
-import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, ReviewOrigin } from '../../src/graph-enums';
+import { CommitmentStatus, EnrichmentStatus, EvidenceKind, FactStatus, MergeOrigin, ReviewOrigin } from '../../src/graph-enums';
 import type { GraphRepository } from '../../src/graph-repository';
 import type { UnitOfWork } from '../../src/unit-of-work';
 
@@ -55,7 +55,8 @@ export type GraphInspector = {
   edges(): Promise<
     { id: number; fromEntityId: number; toEntityId: number; relation: RelationKind; status: FactStatus; sourceId: string }[]
   >;
-  identityLinks(): Promise<{ entityAId: number; entityBId: number }[]>;
+  entityRedirects(): Promise<{ fromEntityId: number; toEntityId: number; mergeOrigin: MergeOrigin }[]>;
+  entityNames(): Promise<{ entityId: number; name: string; boxId: number }[]>;
   evidence(): Promise<{ id: number; sourceId: string; kind: EvidenceKind; quote: string; isoDate: string | null; boxId: number }[]>;
   commitments(): Promise<
     { id: number; ownerEntityId: number; description: string; dueDate: string; status: CommitmentStatus; sourceId: string; boxId: number }[]
@@ -275,9 +276,10 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
     expect(await inspect.edges()).toMatchObject([{ id: edgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Owner }]);
   });
 
-  it('links two entities once, storing the lower id first', async () => {
-    const { repository, unitOfWork, seed, inspect, boxId } = await createFixture();
+  it('an owner-approved identity link merges the two entities into one, once, with a name in each box', async () => {
+    const { repository, unitOfWork, seed, inspect, boxId, restrictedBoxId } = await createFixture();
     await seed.source({ id: 'source-link', boxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
+    await seed.source({ id: 'source-link-vault', boxId: restrictedBoxId, domain: Domain.Work, sensitivity: Sensitivity.Personal });
     const firstEntityId = await seed.entity({
       name: 'Ana Lopes',
       boxId,
@@ -286,17 +288,23 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       originSourceId: 'source-link',
     });
     const secondEntityId = await seed.entity({
-      name: 'Ana L.',
-      boxId,
+      name: 'Ana Lima',
+      boxId: restrictedBoxId,
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
-      originSourceId: 'source-link',
+      originSourceId: 'source-link-vault',
     });
     const linkOperation = () => repository.linkIdentityOperation({ entityAId: secondEntityId, entityBId: firstEntityId, at: AT });
 
     await unitOfWork.commit({ operations: [linkOperation(), linkOperation()] });
 
-    expect(await inspect.identityLinks()).toEqual([{ entityAId: firstEntityId, entityBId: secondEntityId }]);
+    expect(await inspect.entityRedirects()).toEqual([
+      { fromEntityId: secondEntityId, toEntityId: firstEntityId, mergeOrigin: MergeOrigin.OwnerApproved },
+    ]);
+    expect(await inspect.entityNames()).toEqual([
+      { entityId: firstEntityId, name: 'Ana Lopes', boxId },
+      { entityId: firstEntityId, name: 'Ana Lima', boxId: restrictedBoxId },
+    ]);
   });
 
   it('stores proposed facts and relationships for resolved entities and completes the queue', async () => {
