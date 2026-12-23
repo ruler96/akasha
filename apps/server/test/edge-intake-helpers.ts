@@ -1,6 +1,8 @@
 import {
   ownerLanguageOf,
+  constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
+  DEFAULT_OWNER_EDGE_CEILING,
   AgentRole,
   createSourceVectorCache,
   EMBEDDING_SPEND_PROVIDER,
@@ -106,6 +108,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+    storeOwnerEdgeCeiling: async () => undefined,
   };
 }
 

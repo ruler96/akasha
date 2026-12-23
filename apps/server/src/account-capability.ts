@@ -1,4 +1,11 @@
-import { connectionBoxStateOf, type AgentRole, type Clock, type ConnectionBoxSelection, type ConnectionBoxState } from '@akasha/core';
+import {
+  connectionBoxStateOf,
+  type AgentRole,
+  type Clock,
+  type ConnectionBoxSelection,
+  type ConnectionBoxState,
+  type Sensitivity,
+} from '@akasha/core';
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
 import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from './constants';
@@ -99,6 +106,10 @@ export class AccountCapability extends RpcTarget {
 
   async setUserLocale({ locale, timeZone }: { locale: string; timeZone: string }): Promise<void> {
     await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerLocale({ ownerId: this.#context.ownerId, locale, timeZone });
+  }
+
+  async setEdgeExtractionCeiling({ ceiling }: { ceiling: Sensitivity }): Promise<void> {
+    await d1DirectoryStoreOf({ directory: this.#context.directory }).setOwnerEdgeCeiling({ ownerId: this.#context.ownerId, ceiling });
   }
 
   async listPasskeys(): Promise<PasskeyListing[]> {

@@ -98,6 +98,7 @@ async function handleResource({
     connection: opened.connection,
     ownerId: opened.ownerId,
     userLocale: opened.userLocale,
+    edgeCeiling: opened.edgeCeiling,
   });
 }
 

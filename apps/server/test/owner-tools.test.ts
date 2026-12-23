@@ -458,3 +458,41 @@ describe('set_user_locale', () => {
     expect(toolError(response)).toBe('Choose a valid language tag and time zone');
   });
 });
+
+describe('set_edge_extraction_ceiling', () => {
+  it('starts every owner at personal, which status and extraction_status both show', async () => {
+    const owner = await ownerToken();
+    const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as {
+      edgeExtractionCeiling: string;
+    };
+    const extraction = toolContent(await callTool({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} })) as {
+      edgeExtraction: { ceiling: string };
+    };
+    expect(status.edgeExtractionCeiling).toBe('personal');
+    expect(extraction.edgeExtraction.ceiling).toBe('personal');
+  });
+
+  it('stores the ceiling for the owner and shows it in status and extraction_status', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'secret' } });
+    expect(toolContent(response)).toEqual({ ceiling: 'secret' });
+    const row = await env.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    expect(row).toEqual({ edge_ceiling: 'secret' });
+    const status = toolContent(await callTool({ token: owner.accessToken, name: Tool.Status, args: {} })) as {
+      edgeExtractionCeiling: string;
+    };
+    const extraction = toolContent(await callTool({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} })) as {
+      edgeExtraction: { ceiling: string };
+    };
+    expect(status.edgeExtractionCeiling).toBe('secret');
+    expect(extraction.edgeExtraction.ceiling).toBe('secret');
+  });
+
+  it('refuses a value outside the sensitivity levels and changes nothing', async () => {
+    const owner = await ownerToken();
+    const response = await callTool({ token: owner.accessToken, name: Tool.SetEdgeExtractionCeiling, args: { ceiling: 'top-secret' } });
+    expect(toolError(response)).not.toBeNull();
+    const row = await env.DIRECTORY.prepare('SELECT edge_ceiling FROM owners WHERE id = ?').bind(primaryOwner().ownerId).first();
+    expect(row).toEqual({ edge_ceiling: 'personal' });
+  });
+});

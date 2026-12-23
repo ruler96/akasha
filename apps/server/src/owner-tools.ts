@@ -1,4 +1,4 @@
-import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Tool, type Domain, type Sensitivity } from '@akasha/core';
+import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Sensitivity, Tool, type Domain } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
@@ -24,7 +24,7 @@ const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevo
 
 type OwnerToolsContext = Pick<
   RoleContext,
-  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'unitOfWork'
+  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'storeOwnerEdgeCeiling' | 'unitOfWork'
 >;
 
 export function registerOwnerTools({
@@ -124,6 +124,21 @@ export function registerOwnerTools({
       if (canonicalLocale === null || canonicalTimeZone === null) return errorResult({ message: INVALID_LOCALE_MESSAGE });
       await account.setUserLocale({ locale: canonicalLocale, timeZone: canonicalTimeZone });
       return simpleResult({ content: { locale: canonicalLocale, timeZone: canonicalTimeZone } });
+    },
+  );
+
+  server.registerTool(
+    Tool.SetEdgeExtractionCeiling,
+    {
+      description:
+        'Sets the highest sensitivity of the sources whose edges are extracted: public, personal, intimate or secret. Sources above it get no edges. Owner only.',
+      inputSchema: z.object({ ceiling: z.enum(Sensitivity) }),
+      annotations: WRITE_ANNOTATIONS,
+    },
+    async ({ ceiling }) => {
+      await account.setEdgeExtractionCeiling({ ceiling });
+      await context.storeOwnerEdgeCeiling({ ceiling });
+      return simpleResult({ content: { ceiling } });
     },
   );
 

@@ -18,6 +18,7 @@ import {
   type Pause,
   type SourceVectorCache,
   type SqlDatabase,
+  type Sensitivity,
   type UserLocale,
   ownerLanguageOf,
   type VerificationLanguage,
@@ -37,6 +38,7 @@ import {
   EXTENSION_ORIGIN_REFUSED_TEXT,
   MEDIA_OWNER_ID_KEY,
   OWNER_LOCALE_KEY,
+  OWNER_EDGE_CEILING_KEY,
   OWNER_TIME_ZONE_KEY,
   RESOURCE_ROUTE,
   SOURCE_BACKFILL_RETRY_MILLISECONDS,
@@ -164,12 +166,13 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async runEdgeExtractionSlice({ language }: { language: VerificationLanguage }): Promise<string | null> {
-    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause, ownerTimeZone } = this.dependencies;
+    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause, ownerTimeZone, ownerEdgeCeiling } = this.dependencies;
     if (edgeExtractor === null) return null;
     return runEdgeSlice({
       language,
       edgeJobs: this.dependencies.edgeJobRepository,
       ownerTimeZone,
+      ownerEdgeCeiling,
       extractor: edgeExtractor,
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
       writer: edgeWriterOf({
@@ -247,6 +250,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     connection,
     ownerId,
     userLocale,
+    edgeCeiling,
   }: {
     request: Request;
     grant: BrainGrant;
@@ -254,18 +258,22 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     connection: ConnectionCapability;
     ownerId: string;
     userLocale: UserLocale;
+    edgeCeiling: Sensitivity;
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
     await this.ctx.storage.put(OWNER_LOCALE_KEY, userLocale.locale);
     await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
+    await this.ctx.storage.put(OWNER_EDGE_CEILING_KEY, edgeCeiling);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
           context: {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
             ownerTimeZone: this.dependencies.ownerTimeZone,
+            ownerEdgeCeiling: this.dependencies.ownerEdgeCeiling,
+            storeOwnerEdgeCeiling: this.dependencies.storeOwnerEdgeCeiling,
             clientId: grant.clientId,
             database: this.database,
             boxRepository: this.dependencies.boxRepository,

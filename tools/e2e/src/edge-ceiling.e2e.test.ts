@@ -1,0 +1,87 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AgentRole, Domain, EdgeJobState, MediaType, Sensitivity, Tool } from '@akasha/core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { enrollPasskey, openBrowser, type SignedInBrowser } from './browser';
+import { DIRECTORY_PREFIX, SERVER_ORIGIN } from './constants';
+import { createInvite } from './invite';
+import { contentOfCall } from './mcp-client';
+import { connect, type Connection } from './oauth';
+import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
+
+const INTIMATE_BOX = { slug: 'intimo', name: 'Intimo', domain: Domain.Relationships, sensitivity: Sensitivity.Intimate };
+const INTIMATE_TEXT_FIRST = 'Conversei com a Ana sobre o projeto da casa nova e ela vai revisar o orcamento na sexta-feira.';
+const INTIMATE_TEXT_SECOND = 'Ana contou que a mudanca para a casa nova acontece em marco e que ela quer dividir as despesas com o irmao.';
+const BACKLOG_LIMIT = 50;
+
+type BacklogCounts = { enqueued: number; alreadyQueued: number; ineligible: number; remaining: number };
+type ExtractionStatus = { edgeExtraction: { ceiling: Sensitivity; countByState: Record<EdgeJobState, number> } };
+
+let directory: string;
+let server: RunningServer;
+let browser: SignedInBrowser;
+let owner: Connection;
+
+function rememberIntimate({ text, title }: { text: string; title: string }): Promise<unknown> {
+  return contentOfCall({
+    token: owner.accessToken,
+    name: Tool.Remember,
+    args: {
+      text,
+      sourceType: MediaType.Note,
+      title,
+      model: 'e2e',
+      box: INTIMATE_BOX.slug,
+      domain: INTIMATE_BOX.domain,
+      sensitivity: INTIMATE_BOX.sensitivity,
+    },
+  });
+}
+
+function queueEdgeBacklog(): Promise<BacklogCounts> {
+  return contentOfCall<BacklogCounts>({ token: owner.accessToken, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } });
+}
+
+beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
+  migrateDatabase({ directory });
+  server = await startServer({ directory, ai: AiMode.Local });
+  browser = await openBrowser();
+  const mcpAddress = await enrollPasskey({
+    page: browser.page,
+    inviteAddress: await createInvite({ directory, label: 'e2e edge ceiling' }),
+  });
+  expect(mcpAddress).toBe(`${SERVER_ORIGIN}/mcp`);
+  owner = await connect({ page: browser.page, role: AgentRole.Owner });
+});
+
+afterAll(async () => {
+  await browser.browser.close();
+  await server.stop();
+  await rm(directory, { recursive: true, force: true });
+});
+
+describe('owner edge extraction ceiling', () => {
+  it('queues the intimate sources only after the owner raises the ceiling to secret', async () => {
+    await contentOfCall({ token: owner.accessToken, name: Tool.CreateBox, args: INTIMATE_BOX });
+    await rememberIntimate({ text: INTIMATE_TEXT_FIRST, title: 'Casa nova' });
+    await rememberIntimate({ text: INTIMATE_TEXT_SECOND, title: 'Despesas da casa' });
+
+    const statusAtPersonal = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
+    expect(statusAtPersonal.edgeExtraction.ceiling).toBe(Sensitivity.Personal);
+    expect(await queueEdgeBacklog()).toEqual({ enqueued: 0, alreadyQueued: 0, ineligible: 2, remaining: 0 });
+
+    const confirmed = await contentOfCall({
+      token: owner.accessToken,
+      name: Tool.SetEdgeExtractionCeiling,
+      args: { ceiling: Sensitivity.Secret },
+    });
+    expect(confirmed).toEqual({ ceiling: Sensitivity.Secret });
+
+    expect(await queueEdgeBacklog()).toEqual({ enqueued: 2, alreadyQueued: 0, ineligible: 0, remaining: 0 });
+    const statusAtSecret = await contentOfCall<ExtractionStatus>({ token: owner.accessToken, name: Tool.ExtractionStatus, args: {} });
+    expect(statusAtSecret.edgeExtraction.ceiling).toBe(Sensitivity.Secret);
+    expect(statusAtSecret.edgeExtraction.countByState[EdgeJobState.Pending]).toBe(2);
+  });
+});

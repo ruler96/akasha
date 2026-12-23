@@ -17,6 +17,7 @@ export enum Tool {
   ListPasskeys = 'list_passkeys',
   RevokePasskey = 'revoke_passkey',
   SetUserLocale = 'set_user_locale',
+  SetEdgeExtractionCeiling = 'set_edge_extraction_ceiling',
   ListBoxes = 'list_boxes',
   Neighbors = 'neighbors',
   Path = 'path',

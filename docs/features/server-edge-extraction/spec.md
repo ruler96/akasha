@@ -3,8 +3,8 @@
 **Status:** In review
 **Tier:** 🔴
 **Owner approval:** feature direction approved by the owner (2026-12-22); spec and plan pending owner review
-**ADRs:** [0037](../../adr/0037-server-entity-linking-amends-0028.md) (amends [0028](../../adr/0028-hybrid-enrichment-imports-queue-and-reads-hint-the-client.md))
-**Not changing:** the client-side path (`pending_enrichment` / `submit_enrichment`) stays the only path for intimate and secret boxes; the Jev verifier; the search index; the `review_relationship` and `merge_entities` tools.
+**ADRs:** [0037](../../adr/0037-server-entity-linking-amends-0028.md) (amends [0028](../../adr/0028-hybrid-enrichment-imports-queue-and-reads-hint-the-client.md)); [0039](../../adr/0039-owner-chosen-edge-extraction-ceiling.md) (the owner's edge ceiling, default `personal`)
+**Not changing:** sources above the owner's edge ceiling keep the client-side path (`pending_enrichment` / `submit_enrichment`), and the ceiling defaults to `personal` (ADR 0039); the Jev verifier; the search index; the `review_relationship` and `merge_entities` tools.
 
 ## Problem
 
@@ -24,7 +24,7 @@ The owner approved a server-side pass: a hosted model reads each eligible text o
 ## Non-goals
 
 - A second-pass verifier model (the benchmark's `verifier` option). Not in this feature; see the open question.
-- Extraction for intimate and secret boxes. Those keep the client path.
+- Extraction for intimate and secret sources unless the owner raises the edge ceiling (ADR 0039). Those keep the client path otherwise.
 - Automatic merges of entities. Ambiguous matches become proposals.
 - Changing the prompt's relations or the benchmark's scoring.
 - Any deploy, any secret set by the implementer.
@@ -33,7 +33,7 @@ The owner approved a server-side pass: a hosted model reads each eligible text o
 
 ### Pipeline
 
-1. **Eligibility** (core, pure): a source is eligible when its text is not empty, it is not code, a spec, a template or an export of the owner's own tooling, its box is not intimate or secret, and it has no injection flag. Eligibility is decided per source, once per content hash.
+1. **Eligibility** (core, pure): a source is eligible when its text is not empty, it is not code, a spec, a template or an export of the owner's own tooling, its sensitivity is not above the owner's edge ceiling (ADR 0039, default `personal`), and it has no injection flag. Eligibility is decided per source, once per content hash.
 2. **Redaction** (core, pure, before the port): CPF, CNPJ, phone numbers and digit runs of 8 or more characters are replaced by a fixed token. The port receives the redacted text.
 3. **Windows** (core, pure): text over `EDGE_WINDOW_MAX_CHARACTERS` (30,000) is split into windows of 30,000 characters with `EDGE_WINDOW_OVERLAP_CHARACTERS` (200) overlap, and the edges of all windows are merged.
 4. **Extraction** (port `EdgeExtractor`): one call per window, returning `{edges, costUsd}` or a failure. The adapter validates the response with zod. One retry on a broken or invalid response, then the item is `failed` with the reason.

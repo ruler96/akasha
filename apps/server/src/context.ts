@@ -1,6 +1,8 @@
 import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
+  OwnerEdgeCeiling,
+  Sensitivity,
   OwnerTimeZone,
   SourceVectorCache,
   Embedder,
@@ -90,4 +92,6 @@ export type RoleContext = {
   clock: Clock;
   userLocale: UserLocale;
   ownerTimeZone: OwnerTimeZone;
+  ownerEdgeCeiling: OwnerEdgeCeiling;
+  storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
 };

@@ -1,4 +1,6 @@
 import type {
+  OwnerEdgeCeiling,
+  Sensitivity,
   OwnerTimeZone,
   AuditLog,
   BoxRepository,
@@ -82,4 +84,6 @@ export type BrainDependencies = {
   edgeExtractor: EdgeExtractor | null;
   spendLedger: SpendLedger;
   ownerTimeZone: OwnerTimeZone;
+  ownerEdgeCeiling: OwnerEdgeCeiling;
+  storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
 };

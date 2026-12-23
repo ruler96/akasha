@@ -1,6 +1,8 @@
 import {
   AgentRole,
+  constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
+  DEFAULT_OWNER_EDGE_CEILING,
   createSourceVectorCache,
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
@@ -93,5 +95,7 @@ export function intakeRoleContextOf({
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
+    storeOwnerEdgeCeiling: async () => undefined,
   };
 }

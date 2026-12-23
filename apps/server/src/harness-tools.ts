@@ -64,6 +64,7 @@ type HarnessToolsContext = Pick<
   | 'harnessReadModel'
   | 'notImportedRepository'
   | 'ownerLanguage'
+  | 'ownerEdgeCeiling'
   | 'ownerTimeZone'
   | 'roleReadModel'
   | 'scope'
@@ -212,7 +213,9 @@ export function registerHarnessTools({ server, context }: { server: ToolServer; 
           boxes,
           pendingEnrichment,
           userLocale: context.userLocale,
-          ...(scope.role === AgentRole.Owner ? { vectorBackfill, language: context.ownerLanguage } : {}),
+          ...(scope.role === AgentRole.Owner
+            ? { vectorBackfill, language: context.ownerLanguage, edgeExtractionCeiling: await context.ownerEdgeCeiling.current() }
+            : {}),
         },
       });
     },

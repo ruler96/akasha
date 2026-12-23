@@ -238,6 +238,7 @@ type OwnerMediaToolsContext = Pick<
   | 'mediaJobRepository'
   | 'mediaPreparationRepository'
   | 'notImportedRepository'
+  | 'ownerEdgeCeiling'
   | 'ownerTimeZone'
   | 'preparesMedia'
   | 'scheduleMediaExtraction'
@@ -391,6 +392,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         clock: context.clock,
         spendLedger: context.spendLedger,
         ownerTimeZone: context.ownerTimeZone,
+        ownerEdgeCeiling: context.ownerEdgeCeiling,
       });
       return simpleResult({
         content: {
@@ -458,6 +460,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
         edgeJobs: context.edgeJobs,
         at: instantOf({ clock: context.clock }),
         limit,
+        ceiling: await context.ownerEdgeCeiling.current(),
       });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });

@@ -7,11 +7,15 @@ const NOTE = 'Helena é a esposa do dono e sócia da Brisa Tecnologia, que fica 
 
 describe('edge eligibility', () => {
   it('accepts ordinary text in a personal box', () => {
-    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(true);
+    expect(
+      isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: false }),
+    ).toBe(true);
   });
 
   it('refuses empty or blank text', () => {
-    expect(isEligibleForEdges({ text: '   \n ', sensitivity: Sensitivity.Personal, injectionSuspected: false })).toBe(false);
+    expect(
+      isEligibleForEdges({ text: '   \n ', sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: false }),
+    ).toBe(false);
   });
 
   it('refuses code', () => {
@@ -19,6 +23,7 @@ describe('edge eligibility', () => {
       isEligibleForEdges({
         text: 'export const x = 1;\nimport { y } from "./z";',
         sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
         injectionSuspected: false,
       }),
     ).toBe(false);
@@ -30,6 +35,7 @@ describe('edge eligibility', () => {
       isEligibleForEdges({
         text: [...prose, 'const x = 1;'].join('\n'),
         sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
         injectionSuspected: false,
       }),
     ).toBe(true);
@@ -42,6 +48,7 @@ describe('edge eligibility', () => {
       isEligibleForEdges({
         text: [...code, ...prose].join('\n'),
         sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
         injectionSuspected: false,
       }),
     ).toBe(false);
@@ -52,6 +59,7 @@ describe('edge eligibility', () => {
       isEligibleForEdges({
         text: 'Olá {{nome}}, segue o contrato da {{empresa}}.',
         sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
         injectionSuspected: false,
       }),
     ).toBe(false);
@@ -62,18 +70,37 @@ describe('edge eligibility', () => {
       isEligibleForEdges({
         text: '{"$schema": "https://json-schema.org/draft-07/schema", "type": "object"}',
         sensitivity: Sensitivity.Personal,
+        ceiling: Sensitivity.Personal,
         injectionSuspected: false,
       }),
     ).toBe(false);
   });
 
-  it('refuses intimate and secret boxes', () => {
-    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Intimate, injectionSuspected: false })).toBe(false);
-    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Secret, injectionSuspected: false })).toBe(false);
+  it.each([
+    [Sensitivity.Public, Sensitivity.Public, true],
+    [Sensitivity.Personal, Sensitivity.Public, false],
+    [Sensitivity.Intimate, Sensitivity.Public, false],
+    [Sensitivity.Secret, Sensitivity.Public, false],
+    [Sensitivity.Public, Sensitivity.Personal, true],
+    [Sensitivity.Personal, Sensitivity.Personal, true],
+    [Sensitivity.Intimate, Sensitivity.Personal, false],
+    [Sensitivity.Secret, Sensitivity.Personal, false],
+    [Sensitivity.Public, Sensitivity.Intimate, true],
+    [Sensitivity.Personal, Sensitivity.Intimate, true],
+    [Sensitivity.Intimate, Sensitivity.Intimate, true],
+    [Sensitivity.Secret, Sensitivity.Intimate, false],
+    [Sensitivity.Public, Sensitivity.Secret, true],
+    [Sensitivity.Personal, Sensitivity.Secret, true],
+    [Sensitivity.Intimate, Sensitivity.Secret, true],
+    [Sensitivity.Secret, Sensitivity.Secret, true],
+  ])('for a %s source with the %s ceiling is eligible: %s', (sensitivity, ceiling, expected) => {
+    expect(isEligibleForEdges({ text: NOTE, sensitivity, ceiling, injectionSuspected: false })).toBe(expected);
   });
 
   it('refuses a source flagged for injection', () => {
-    expect(isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, injectionSuspected: true })).toBe(false);
+    expect(
+      isEligibleForEdges({ text: NOTE, sensitivity: Sensitivity.Personal, ceiling: Sensitivity.Personal, injectionSuspected: true }),
+    ).toBe(false);
   });
 });
 
