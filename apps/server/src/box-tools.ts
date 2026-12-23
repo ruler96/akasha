@@ -1,5 +1,5 @@
 import { DATABASE_TRUE, Tool, type BoxRecord } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -18,7 +18,7 @@ export function boxView({ box }: { box: BoxRecord }) {
   };
 }
 
-export function registerBoxTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerBoxTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { boxRepository, scope } = context;
 
   server.registerTool(
