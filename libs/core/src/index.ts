@@ -17,6 +17,7 @@ export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
 export * from './entity-repository';
 export * from './graph-repository';
+export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 export { NotImportedReason } from './not-imported-reason';

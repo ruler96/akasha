@@ -10,6 +10,7 @@ import {
   type GraphRepository,
   type EdgeJobRepository,
   type EdgeSourceCatalog,
+  type BrainInventory,
   type HandoffRepository,
   type GraphReadModel,
   type HarnessReadModel,
@@ -31,6 +32,7 @@ import {
   sqlEdgeSourceCatalog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
+  sqlBrainInventory,
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
@@ -108,6 +110,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected edgeSourceCatalog(): EdgeSourceCatalog {
     return sqlEdgeSourceCatalog({ database: createDurableDatabase({ storage: this.ctx.storage }) });
+  }
+
+  protected brainInventory(): BrainInventory {
+    return sqlBrainInventory({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected roleReadModel(): RoleReadModel {
