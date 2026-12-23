@@ -14,12 +14,16 @@ export async function importWatchedFilesOf({
   planPath,
   estimateCostUsd,
   clock,
+  environment,
+  platform,
 }: {
   box: string;
   files: IdentifiedFile[];
   planPath: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
+  environment: NodeJS.ProcessEnv;
+  platform: string;
 }) {
   const lines = watchPlanLinesOf({ box, files });
   await writeFile(planPath, `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`);
@@ -35,5 +39,7 @@ export async function importWatchedFilesOf({
     prepareLocally: false,
     progress: SILENT_PROGRESS,
     clock,
+    environment,
+    platform,
   });
 }

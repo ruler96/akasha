@@ -11,8 +11,6 @@ import {
   type AuditLog,
   type EntityRepository,
   type GraphRepository,
-  type EdgeJobRepository,
-  type EdgeSourceCatalog,
   type BrainInventory,
   type ImportRepository,
   type NotImportedRepository,
