@@ -7,11 +7,13 @@
     "test": "vitest run",
     "estimate-cost": "tsx src/estimate-cost.ts",
     "benchmark:openrouter": "tsx src/run-openrouter-benchmark.ts",
+    "benchmark:chunk-kinds": "tsx src/run-chunk-kind-benchmark.ts",
     "benchmark:jev": "tsx src/run-jev-benchmark-adapter.ts",
     "baseline:rules": "tsx src/run-rules-baseline.ts"
   },
   "dependencies": {
     "@akasha/core": "workspace:*",
+    "@akasha/edge-extractor-openrouter": "workspace:*",
     "@akasha/jev-client": "workspace:*",
     "@akasha/processors": "workspace:*",
     "zod": "4.6.7"

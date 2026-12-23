@@ -16,3 +16,4 @@ coverage/
 .playwright-mcp/
 dist/
 tools/cli/docker/.build/
+tools/benchmark/results/chunk-kind-predictions.json

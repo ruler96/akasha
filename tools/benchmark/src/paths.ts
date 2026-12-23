@@ -11,3 +11,6 @@ export const OPENROUTER_SPEND_PATH = `${RESULTS_PATH}/spend-openrouter.json`;
 export const OPENROUTER_BENCHMARK_PATH = `${RESULTS_PATH}/benchmark-openrouter.json`;
 export const TYPESAFE_SPEND_PATH = `${RESULTS_PATH}/spend-typesafe.json`;
 export const JEV_BENCHMARK_PATH = `${RESULTS_PATH}/benchmark-jev.json`;
+export const CHUNK_KIND_CORPUS_PATH = `${FIXTURES_PATH}/chunk-kinds/corpus.json`;
+export const CHUNK_KIND_ANSWER_KEY_PATH = `${FIXTURES_PATH}/chunk-kinds/answer-key.json`;
+export const CHUNK_KIND_PREDICTIONS_PATH = `${RESULTS_PATH}/chunk-kind-predictions.json`;
