@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { ChunkKind } from '../../src/chunk-kind';
-import type { ChunkJudgment, ChunkJudgmentRepository } from '../../src/chunk-judgment';
+import { ChunkJudgmentStage, type ChunkJudgment, type ChunkJudgmentRepository } from '../../src/chunk-judgment';
 import type { UnitOfWork } from '../../src/unit-of-work';
 
 export type ChunkJudgmentRepositoryFixture = {
@@ -21,6 +21,7 @@ function judgmentOf(overrides: Partial<ChunkJudgment> = {}): ChunkJudgment {
     windowSha256: 'a'.repeat(64),
     kind: ChunkKind.Conversation,
     injectionSignal: false,
+    stage: ChunkJudgmentStage.Full,
     model: 'contract-model',
     promptVersion: PROMPT_VERSION,
     judgedAt: JUDGMENT_AT,

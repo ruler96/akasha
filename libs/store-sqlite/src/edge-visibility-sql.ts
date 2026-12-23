@@ -4,10 +4,11 @@ export function edgeVisibilitySql({ prefix, ignoredChunkKinds }: { prefix: strin
   sql: string;
   params: SqlParameter[];
 } {
-  const effectiveKind = `CASE WHEN o.injection_signal = ${DATABASE_TRUE} THEN '${ChunkKind.ManipulationAttempt}' ELSE o.kind END`;
+  const ignored = placeholders({ values: ignoredChunkKinds });
+  const originVisible = `(o.kind NOT IN (${ignored}) AND (o.injection_signal <> ${DATABASE_TRUE} OR '${ChunkKind.ManipulationAttempt}' NOT IN (${ignored})))`;
   return {
     sql: ` AND (NOT EXISTS (SELECT 1 FROM edge_chunk_origins o WHERE o.edge_id = ${prefix}id)
-      OR EXISTS (SELECT 1 FROM edge_chunk_origins o WHERE o.edge_id = ${prefix}id AND ${effectiveKind} NOT IN (${placeholders({ values: ignoredChunkKinds })})))`,
-    params: ignoredChunkKinds,
+      OR EXISTS (SELECT 1 FROM edge_chunk_origins o WHERE o.edge_id = ${prefix}id AND ${originVisible}))`,
+    params: [...ignoredChunkKinds, ...ignoredChunkKinds],
   };
 }

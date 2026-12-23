@@ -179,13 +179,17 @@ describe('hiding edges of ignored chunk kinds', () => {
     expect(await edgeCount()).toBe(storedCount);
   });
 
-  it('keeps an edge visible when its injection signal fires, whatever kind the model gave it', async () => {
+  it('hides a flagged chunk as manipulation-attempt only when the owner ignores that kind', async () => {
     const token = await ownerToken();
     await seedAcceptedRelationships({ token });
     const friendEdgeId = await edgeIdOf({ relation: RelationKind.Friend });
     await recordOrigins({ origins: [{ edgeId: friendEdgeId, kind: ChunkKind.Code, injectionSignal: true }] });
 
+    await call({ token, name: Tool.SetIgnoredChunkKinds, args: { kinds: [] } });
     expect(await neighborsOf({ token, entity: 'Marta Dias' })).toEqual([FRIEND]);
+
+    await call({ token, name: Tool.SetIgnoredChunkKinds, args: { kinds: [ChunkKind.ManipulationAttempt] } });
+    expect(await neighborsOf({ token, entity: 'Marta Dias' })).toEqual([]);
   });
 
   it('stores the explicit default policy in the owner storage the adapter reads', async () => {
