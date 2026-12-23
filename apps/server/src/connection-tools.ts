@@ -52,7 +52,14 @@ export function registerConnectionTools({ server, context }: { server: ToolServe
       const choices = isSelectedOwner({ role, selection })
         ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
         : reachableBoxes;
-      await recordRead({ context, tool: Tool.ConnectionSetup, count: choices.length });
+      await recordRead({
+        auditLog: context.auditLog,
+        scope: context.scope,
+        clientId: context.clientId,
+        clock: context.clock,
+        tool: Tool.ConnectionSetup,
+        count: choices.length,
+      });
       return resultWithSource({
         tool: Tool.ConnectionSetup,
         content: {
