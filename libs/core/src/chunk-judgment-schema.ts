@@ -6,6 +6,20 @@ import { DATABASE_FALSE } from './constants';
 const CHUNK_KIND_VALUES = sqlList({ values: Object.values(ChunkKind) });
 const CHUNK_JUDGMENT_STAGE_VALUES = sqlList({ values: Object.values(ChunkJudgmentStage) });
 
+export function edgeOriginKindsViewSql({ origins }: { origins: string }): string {
+  return `CREATE VIEW edge_origin_kinds AS
+  SELECT o.id AS origin_id, o.edge_id AS edge_id,
+    COALESCE(j.kind, '${ChunkKind.Unjudged}') AS kind,
+    COALESCE(j.injection_signal, ${DATABASE_FALSE}) AS injection_signal
+  FROM ${origins} o
+  LEFT JOIN edge_chunk_judgments j ON j.id = (
+    SELECT w.id FROM edge_chunk_judgments w
+    WHERE w.source_id = o.source_id AND w.window_index = o.window_index AND w.window_sha256 = o.window_sha256
+    ORDER BY w.stage = '${ChunkJudgmentStage.Full}' DESC
+    LIMIT 1
+  );`;
+}
+
 export const LEGACY_EDGE_ORIGINS_SQL = `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
   SELECT id, source_id, NULL, NULL FROM edges;`;
 
@@ -33,16 +47,6 @@ CREATE TABLE edge_origins (
 
 CREATE INDEX edge_origins_by_edge ON edge_origins (edge_id);
 
-CREATE VIEW edge_origin_kinds AS
-  SELECT o.id AS origin_id, o.edge_id AS edge_id,
-    COALESCE(j.kind, '${ChunkKind.Unjudged}') AS kind,
-    COALESCE(j.injection_signal, ${DATABASE_FALSE}) AS injection_signal
-  FROM edge_origins o
-  LEFT JOIN edge_chunk_judgments j ON j.id = (
-    SELECT w.id FROM edge_chunk_judgments w
-    WHERE w.source_id = o.source_id AND w.window_index = o.window_index AND w.window_sha256 = o.window_sha256
-    ORDER BY w.stage = '${ChunkJudgmentStage.Full}' DESC
-    LIMIT 1
-  );
+${edgeOriginKindsViewSql({ origins: 'edge_origins' })}
 
 ${LEGACY_EDGE_ORIGINS_SQL}`;
