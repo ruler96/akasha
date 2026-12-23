@@ -18,7 +18,7 @@ const PRE_COMMIT_HOOK = '.githooks/pre-commit';
 const HOOKS_DIRECTORY = '.agents/hooks';
 const INSTALL_HOOKS_SCRIPT = 'scripts/install-git-hooks.sh';
 const ARCHITECTURE_HOOK = 'check-architecture.sh';
-const GUARD_HOOKS = ['guard-secrets.sh', 'guard-git-add-all.sh', 'guard-verify-records.sh', 'guard-architecture.sh'];
+const GUARD_HOOKS = ['guard-secrets.sh', 'guard-git-add-all.sh', 'guard-verify-records.sh', 'guard-architecture.sh', 'guard-busy-wait.sh'];
 const PRE_COMMIT_GATES = ['pnpm --filter @akasha/architecture test', 'pnpm dead-code', 'gitleaks git --staged --redact'];
 const EXECUTABLE_MODE = '100755';
 const MODE_LENGTH = 6;
@@ -26,10 +26,11 @@ const HOOK_SHA256 = [
   '82e607e8af3731943682051febafbb07656825a3d49aa7ec501b503c4ce25d07',
   '9cb199f5e39ea02f89cd093f4364170b2c63fcc8db9121270dea40157ced8974',
   '3a9058470ca7d0006a9732c2875815dd10b1cef10440127946aa295ad700a970',
+  'fd86288d2047d55e6221911fecec5a8402e037be5a161144a4f79b26c5482ead',
   '179351a031f5bf2ed8e95a6f31c41c98383afac448a8fa1e42329ef4627040f6',
   '34d507c0ec23dca5af09af3972724266406d216a218e999aa5647576428690ac',
   '9e3dcfdd1a266d4366a34d2b05fe9921a7684692cf38b074189526bc42deeb4b',
-  '896c8ead078150372411c9685fa9dd0f40134fbb521772de9c1e1881c3e237a7',
+  'f7decfc713ac73508d5c93da4ea143849834930a7dd72e78609a423023845c98',
   '228a51520133b190fa0ce386d313a61c9cc7616596642cfb88f4b314635201ff',
   '0dfef475f41d49aaa647b6a9ceae81249074ce8cc669e9266250cf7a66a8d2f3',
   'fbe82aa1fce85a13f596b8effc1193d38bccae25055c83db352e659d4b7e1fa0',

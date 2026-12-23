@@ -14,6 +14,6 @@ export async function lockPathInTemporaryDirectory(): Promise<string> {
   return join(await mkdtemp(join(tmpdir(), TEMPORARY_PREFIX)), SESSION_LOCK_FILE);
 }
 
-export async function createTemporaryLock(): Promise<SessionLock> {
-  return createFileLock({ path: await lockPathInTemporaryDirectory() });
+export async function createTemporaryLock({ clock }: { clock: () => number }): Promise<SessionLock> {
+  return createFileLock({ path: await lockPathInTemporaryDirectory(), clock });
 }
