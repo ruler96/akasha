@@ -18,6 +18,7 @@ export async function runPlannedImport({
   floorPolicy,
   prepareLocally,
   progress,
+  locale,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -26,8 +27,9 @@ export async function runPlannedImport({
   floorPolicy: FloorPolicy;
   prepareLocally: boolean;
   progress: ProgressReporter;
+  locale: string;
 }): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession();
+  const { session, fetcher } = await openProcessSession({ locale });
   const localPreparer = await localPreparerOf({ run: runCommand, platform: process.platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({

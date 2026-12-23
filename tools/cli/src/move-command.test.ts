@@ -1,6 +1,6 @@
-import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT } from '@akasha/core';
+import { DEFAULT_LOCALE, MOVE_SOURCES_MAX_COUNT, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { Command, MOVE_USAGE } from './constants';
+import { Command } from './constants';
 import { createFakeMoveServer } from './fake-move-server';
 import { moveReportLines, parseMoveCommandLine, runMove } from './move-command';
 import { SILENT_PROGRESS } from './progress';
@@ -17,9 +17,9 @@ describe('move command line', () => {
   });
 
   it('refuses a missing box, an empty selection and another command', () => {
-    expect(() => parseMoveCommandLine({ argv: [Command.Move, '--source-id', 'a'] })).toThrow(MOVE_USAGE);
-    expect(() => parseMoveCommandLine({ argv: [Command.Move, '--to', 'work-vault'] })).toThrow(MOVE_USAGE);
-    expect(() => parseMoveCommandLine({ argv: [Command.Verify, '--to', 'work-vault', '--source-id', 'a'] })).toThrow(MOVE_USAGE);
+    expect(() => parseMoveCommandLine({ argv: [Command.Move, '--source-id', 'a'] })).toThrow('usage: akasha move');
+    expect(() => parseMoveCommandLine({ argv: [Command.Move, '--to', 'work-vault'] })).toThrow('usage: akasha move');
+    expect(() => parseMoveCommandLine({ argv: [Command.Verify, '--to', 'work-vault', '--source-id', 'a'] })).toThrow('usage: akasha move');
   });
 });
 
@@ -58,5 +58,19 @@ describe('runMove', () => {
     expect(server.requests.map((request) => request.sourceIds.length)).toEqual([MOVE_SOURCES_MAX_COUNT, 5]);
     expect(server.requests.every((request) => request.externalReferences.length === 0)).toBe(true);
     expect(report.moved).toBe(MOVE_SOURCES_MAX_COUNT + 5);
+  });
+});
+
+describe('moveReportLines', () => {
+  it('says no reason was reported, in the locale of the person, when the server gave none', () => {
+    const report = { moved: 0, unchanged: 0, failures: [{ requested: 'missing', reason: null }] };
+    expect(moveReportLines({ report, locale: DEFAULT_LOCALE })).toEqual([
+      'moved 0, 0 already in the box, 1 failed',
+      'missing: no reason reported',
+    ]);
+    expect(moveReportLines({ report, locale: PORTUGUESE_LOCALE })).toEqual([
+      'movidos 0, 0 já estavam na caixa, 1 falharam',
+      'missing: nenhum motivo relatado',
+    ]);
   });
 });

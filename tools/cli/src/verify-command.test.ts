@@ -1,7 +1,7 @@
 import { NODE_RETRY_ADAPTERS } from './node-adapters';
 import { MILLISECONDS_PER_SECOND, withRateLimitRetry } from '@akasha/client';
 import { describe, expect, it } from 'vitest';
-import { Command, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
+import { Command, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
 import { createFakeVerifyServer, RATE_LIMIT_RETRY_SECONDS } from './fake-verify-server';
 import { parseVerifyCommandLine, runVerify, verifyReportLines } from './verify-command';
 import { ProgressUnit, SILENT_PROGRESS, type ProgressState } from './progress';
@@ -30,8 +30,8 @@ describe('verify command line', () => {
   });
 
   it('refuses a missing box and another command', () => {
-    expect(() => parseVerifyCommandLine({ argv: [Command.Verify] })).toThrow(VERIFY_USAGE);
-    expect(() => parseVerifyCommandLine({ argv: [Command.Import, '--box', 'x'] })).toThrow(VERIFY_USAGE);
+    expect(() => parseVerifyCommandLine({ argv: [Command.Verify] })).toThrow('usage: akasha verify');
+    expect(() => parseVerifyCommandLine({ argv: [Command.Import, '--box', 'x'] })).toThrow('usage: akasha verify');
   });
 });
 

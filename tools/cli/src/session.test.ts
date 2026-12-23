@@ -15,6 +15,7 @@ import { KeychainWriteOutcome, LockState } from './session-log';
 import { createTemporaryLock } from './fake-session-lock';
 import {
   hasEnvironmentToken,
+  hasSession,
   keychainServiceOfEnvironment,
   openProgramOfEnvironment,
   openSession,
@@ -216,6 +217,24 @@ describe('session', () => {
     expect(texts.every((text) => text.includes('untrusted_content'))).toBe(true);
     expect(server.isGrantRevoked()).toBe(false);
     expect(keychain.items.get(HOST)?.refreshToken).toBe(server.latestRefreshToken());
+  });
+});
+
+describe('whether a session exists', () => {
+  const ENVIRONMENT_TOKEN = { AKASHA_URL: ORIGIN, AKASHA_TOKEN: 'token' };
+
+  it('is true with a token in the environment, without reading the keychain', async () => {
+    const keychain = createFakeKeychain();
+    expect(await hasSession({ environment: ENVIRONMENT_TOKEN, origin: ORIGIN, keychain })).toBe(true);
+    expect(keychain.events).toEqual([]);
+  });
+
+  it('is true when the keychain holds the refresh token of the origin', async () => {
+    expect(await hasSession({ environment: {}, origin: ORIGIN, keychain: signedInKeychain() })).toBe(true);
+  });
+
+  it('is false with no token in the environment and nothing in the keychain', async () => {
+    expect(await hasSession({ environment: {}, origin: ORIGIN, keychain: createFakeKeychain() })).toBe(false);
   });
 });
 

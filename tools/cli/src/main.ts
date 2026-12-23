@@ -1,5 +1,5 @@
 import { estimateVerifyUsd } from './import-cost-adapter';
-import { loginCommand, logoutCommand, openProcessSession, processUserLocale, setupCommand, whoamiCommand } from './account-commands';
+import { loginCommand, logoutCommand, openProcessSession, processLocaleOrFallback, setupCommand, whoamiCommand } from './account-commands';
 import { Command, RETRY_FAILED_FLAG } from './constants';
 import { processEnvironment } from './node-adapters';
 import { runWithProgress } from './progress';
@@ -17,13 +17,16 @@ import { isHelpRequest, usageOfCommand } from './usage';
 import packageDescriptor from '../package.json';
 import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { dryRunPrefixOf, writeReportOf } from './report-output';
+import { errorTextOf } from './command-failure';
+import { FALLBACK_USER_LOCALE } from './whoami-command';
 
 const VERSION_FLAG = '--version';
 
 const FAILURE_EXIT_CODE = 1;
 
-function announceUsageOf({ command }: { command: string | undefined }): void {
-  process.stdout.write(`${usageOfCommand({ command })}\n`);
+async function announceUsageOf({ command }: { command: string | undefined }): Promise<void> {
+  const { locale } = await processLocaleOrFallback();
+  process.stdout.write(`${usageOfCommand({ command, locale })}\n`);
 }
 
 function announceVersion(): void {
@@ -54,7 +57,9 @@ function restoreReportLines({ report, locale }: { report: RestoreReport; locale:
 }
 
 async function restoreCommand({ directory, dryRun }: { directory: string; dryRun: boolean }): Promise<void> {
+  const { locale } = await processLocaleOrFallback();
   const finished = await runWithProgress({
+    locale,
     label: Command.Import,
     run: async (progress) => {
       const preparation = await readRestorePreparation({ directory });
@@ -62,7 +67,7 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
       const planned = await planRestore({ preparation, statePath, dryRun });
       if (dryRun) return planned.report;
       return runRestore({
-        ...(await openProcessSession()),
+        ...(await openProcessSession({ locale })),
         preparation,
         state: planned.state,
         report: planned.report,
@@ -72,17 +77,17 @@ async function restoreCommand({ directory, dryRun }: { directory: string; dryRun
       });
     },
   });
-  const { locale } = await processUserLocale();
   writeReportOf({ lines: restoreReportLines({ report: finished, locale }), locale });
 }
 
 async function exportCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: exportArguments } = parseCommandLine({ argv });
+  const { locale } = await processLocaleOrFallback();
   const manifest = await runWithProgress({
+    locale,
     label: Command.Export,
-    run: async (progress) => runExport({ ...(await openProcessSession()), ...exportArguments, progress }),
+    run: async (progress) => runExport({ ...(await openProcessSession({ locale })), ...exportArguments, progress }),
   });
-  const { locale } = await processUserLocale();
   writeReportOf({
     lines: [
       outputTemplateOf({
@@ -99,56 +104,62 @@ async function importCommand({ argv }: { argv: string[] }): Promise<void> {
   const { arguments: importArguments } = parseImportCommandLine({ argv });
   const { kind, path, dryRun, maxVerifyUsd, boxesPath, floorPolicy, prepareLocally } = importArguments;
   if (kind === ImportSourceKind.Export) return restoreCommand({ directory: path, dryRun });
+  const { locale } = await processLocaleOrFallback();
   const report = await runWithProgress({
+    locale,
     label: Command.Import,
     run: async (progress) => {
       const preparation = await prepareImport({ path });
       const statePath = statePathOf({ kind, path });
       const plan = await planImport({ estimateCostUsd: estimateVerifyUsd, preparation, statePath, dryRun, maxVerifyUsd });
       const boxes = boxesPath === null ? [] : await readBoxDefinitions({ path: boxesPath });
-      return dryRun ? plan.report : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress });
+      return dryRun
+        ? plan.report
+        : runPlannedImport({ preparation, plan, statePath, boxes, floorPolicy, prepareLocally, progress, locale });
     },
   });
-  const { locale } = await processUserLocale();
   writeReportOf({ lines: importReportLines({ report, locale }), locale });
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
 
 async function extractionCommand({ argv }: { argv: string[] }): Promise<void> {
+  const { locale } = await processLocaleOrFallback();
   if (argv.includes(RETRY_FAILED_FLAG)) {
     const { retried } = await runWithProgress({
+      locale,
       label: Command.Extraction,
-      run: async (progress) => runExtractionRetryFailed({ ...(await openProcessSession()), progress }),
+      run: async (progress) => runExtractionRetryFailed({ ...(await openProcessSession({ locale })), progress }),
     });
-    const { locale } = await processUserLocale();
     writeReportOf({ lines: extractionRetryLines({ retried, locale }), locale });
     return;
   }
   const report = await runWithProgress({
+    locale,
     label: Command.Extraction,
-    run: async (progress) => runExtractionStatus({ ...(await openProcessSession()), progress }),
+    run: async (progress) => runExtractionStatus({ ...(await openProcessSession({ locale })), progress }),
   });
-  const { locale } = await processUserLocale();
   writeReportOf({ lines: extractionReportLines({ report, locale }), locale });
 }
 
 async function verifyCommand({ argv }: { argv: string[] }): Promise<void> {
   const { boxSlug, dryRun, includeUnrecorded } = parseVerifyCommandLine({ argv });
+  const { locale } = await processLocaleOrFallback();
   const report = await runWithProgress({
+    locale,
     label: Command.Verify,
-    run: async (progress) => runVerify({ ...(await openProcessSession()), boxSlug, dryRun, includeUnrecorded, progress }),
+    run: async (progress) => runVerify({ ...(await openProcessSession({ locale })), boxSlug, dryRun, includeUnrecorded, progress }),
   });
-  const { locale } = await processUserLocale();
   writeReportOf({ lines: verifyReportLines({ report, dryRun, locale }), locale });
 }
 
 async function moveCommand({ argv }: { argv: string[] }): Promise<void> {
   const { toBox, sourceIds, externalReferences } = parseMoveCommandLine({ argv });
+  const { locale } = await processLocaleOrFallback();
   const report = await runWithProgress({
+    locale,
     label: Command.Move,
-    run: async (progress) => runMove({ ...(await openProcessSession()), toBox, sourceIds, externalReferences, progress }),
+    run: async (progress) => runMove({ ...(await openProcessSession({ locale })), toBox, sourceIds, externalReferences, progress }),
   });
-  const { locale } = await processUserLocale();
   writeReportOf({ lines: moveReportLines({ report, locale }), locale });
   if (report.failures.length > 0) process.exit(FAILURE_EXIT_CODE);
 }
@@ -170,7 +181,14 @@ async function main(): Promise<void> {
   return exportCommand({ argv });
 }
 
-main().catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+async function failureLocaleOf(): Promise<string> {
+  return processLocaleOrFallback().then(
+    ({ locale }) => locale,
+    () => FALLBACK_USER_LOCALE.locale,
+  );
+}
+
+main().catch(async (error: unknown) => {
+  process.stderr.write(`${errorTextOf({ error, locale: await failureLocaleOf() })}\n`);
   process.exit(FAILURE_EXIT_CODE);
 });

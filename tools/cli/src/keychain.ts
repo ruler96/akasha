@@ -11,10 +11,11 @@ import {
   SECURITY_SERVICE_FLAG,
   SECURITY_UPDATE_FLAG,
   SecurityCommand,
-  UNSUPPORTED_PLATFORM_MESSAGE,
 } from './auth-constants';
 import { completedOf } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey } from '@akasha/core';
 
 const HEXADECIMAL_ENCODING = 'hex';
 const SUCCESS_STATUS = 0;
@@ -34,8 +35,8 @@ function itemArguments({ command, host, service }: { command: SecurityCommand; h
   return [command, SECURITY_SERVICE_FLAG, service, SECURITY_ACCOUNT_FLAG, host];
 }
 
-function assertSucceeded({ status, action }: { status: number; action: string }): void {
-  if (status !== SUCCESS_STATUS) throw new Error(`Keychain ${action} failed with status ${status}`);
+function assertSucceeded({ status, key }: { status: number; key: OutputTextKey }): void {
+  if (status !== SUCCESS_STATUS) throw new CommandFailure({ key, values: { status } });
 }
 
 // NB ADR 0011: the secret travels through the standard input of `security -i` as hexadecimal data, so it never appears in a process argument list.
@@ -52,7 +53,7 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
         }),
       });
       if (status === SECURITY_ITEM_NOT_FOUND_STATUS) return null;
-      assertSucceeded({ status, action: 'read' });
+      assertSucceeded({ status, key: OutputTextKey.KeychainReadFailed });
       return credentialsSchema.parse(JSON.parse(output));
     },
     async write({ host, credentials }) {
@@ -67,7 +68,7 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
         program: SECURITY_PROGRAM,
         outcome: await runner({ program: SECURITY_PROGRAM, args: [SECURITY_INTERACTIVE_FLAG], input: `${command}\n` }),
       });
-      assertSucceeded({ status, action: 'write' });
+      assertSucceeded({ status, key: OutputTextKey.KeychainWriteFailed });
     },
     async remove({ host }) {
       const { status } = completedOf({
@@ -79,13 +80,13 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
         }),
       });
       if (status === SECURITY_ITEM_NOT_FOUND_STATUS) return;
-      assertSucceeded({ status, action: 'delete' });
+      assertSucceeded({ status, key: OutputTextKey.KeychainDeleteFailed });
     },
   };
 }
 
 function unsupportedKeychain(): Keychain {
-  const refuse = (): Promise<never> => Promise.reject(new Error(UNSUPPORTED_PLATFORM_MESSAGE));
+  const refuse = (): Promise<never> => Promise.reject(new CommandFailure({ key: OutputTextKey.KeychainUnavailable, values: {} }));
   return { isAvailable: false, read: async () => null, write: refuse, remove: refuse };
 }
 

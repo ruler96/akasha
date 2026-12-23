@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,9 +59,17 @@ describe('session log', () => {
   it('reports a failed append and keeps the refresh going', async () => {
     const reports: string[] = [];
     const failing = { append: () => Promise.reject(new Error('disk is full')), tail: async () => [] };
-    const log = reportingFailures({ log: failing, report: (message) => reports.push(message) });
+    const log = reportingFailures({ locale: DEFAULT_LOCALE, log: failing, report: (message) => reports.push(message) });
     await expect(log.append(ATTEMPT)).resolves.toBeUndefined();
     expect(reports).toEqual([expect.stringContaining('disk is full')]);
+  });
+
+  it('reports a failed append in Portuguese when the person reads Portuguese', async () => {
+    const reports: string[] = [];
+    const failing = { append: () => Promise.reject(new Error('disk is full')), tail: async () => [] };
+    const log = reportingFailures({ locale: PORTUGUESE_LOCALE, log: failing, report: (message) => reports.push(message) });
+    await log.append(ATTEMPT);
+    expect(reports).toEqual(['log da sessão não gravado: disk is full']);
   });
 
   it('rotates the log once it passes its byte cap, so the current file stays bounded', async () => {
@@ -76,7 +85,7 @@ describe('session log', () => {
     vi.mocked(homedir).mockImplementationOnce(() => {
       throw new Error('uv_os_homedir ENOENT');
     });
-    const log = createProcessSessionLog();
+    const log = createProcessSessionLog({ locale: DEFAULT_LOCALE });
     expect(log).toBeDefined();
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });

@@ -1,11 +1,20 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { importItemSchema, MEDIA_SHA256_PATTERN, OVERSIZED_TEXT_POINTER_PREFIX, TEXT_MAX_LENGTH } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  importItemSchema,
+  MEDIA_SHA256_PATTERN,
+  OVERSIZED_TEXT_POINTER_PREFIX,
+  TEXT_MAX_LENGTH,
+  OutputTextKey,
+  outputTemplateOf,
+} from '@akasha/core';
 import { z } from 'zod';
 import { MediaMime } from '@akasha/media-preparer';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR } from './constants';
 import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-client';
+import { CommandFailure, errorTextOf } from './command-failure';
 
 export type PreparedItem = {
   item: Record<string, unknown>;
@@ -43,11 +52,11 @@ function listOf<Item>({ items }: { items: Item[] | undefined }): Item[] {
 
 async function textOf({ line, directory }: { line: PlanLine; directory: string }): Promise<string> {
   const { text, path } = line;
-  if (text !== undefined && path !== undefined) throw new Error('give either text or path, not both');
+  if (text !== undefined && path !== undefined) throw new CommandFailure({ key: OutputTextKey.ImportPlanTextAndPath, values: {} });
   if (text !== undefined) return text;
-  if (path === undefined) throw new Error('give text or path');
+  if (path === undefined) throw new CommandFailure({ key: OutputTextKey.ImportPlanTextOrPath, values: {} });
   const fromFile = await readUtf8File({ path: resolve(directory, path) });
-  if (fromFile.length === 0) throw new Error(`${path} is empty`);
+  if (fromFile.length === 0) throw new CommandFailure({ key: OutputTextKey.FileEmpty, values: { path } });
   return fromFile;
 }
 
@@ -86,16 +95,44 @@ async function prepareLine({ line, directory }: { line: PlanLine; directory: str
 
 export async function readUtf8File({ path, maxBytes = IMPORT_FILE_MAX_BYTES }: { path: string; maxBytes?: number }): Promise<string> {
   const { size } = await stat(path);
-  if (size > maxBytes) throw new Error(`${path} is larger than ${maxBytes} bytes`);
+  if (size > maxBytes) throw new CommandFailure({ key: OutputTextKey.FileTooLarge, values: { path, bytes: maxBytes } });
   const bytes = await readFile(path);
   try {
     return new TextDecoder(UTF8_ENCODING, { fatal: true }).decode(bytes);
   } catch {
-    throw new Error(`${path} is not UTF-8 text: save it as UTF-8 and run the import again`);
+    throw new CommandFailure({ key: OutputTextKey.FileNotUtf8, values: { path } });
   }
 }
 
-type PlanProblem = { lineNumber: number; reason: string };
+type PlanProblem = { lineNumber: number; reason: unknown };
+
+const PROBLEM_SEPARATOR = '\n';
+
+function planProblemsTextOf({ problems, locale }: { problems: PlanProblem[]; locale: string }): string {
+  return problems
+    .map(
+      ({ lineNumber, reason }) =>
+        outputTemplateOf({
+          key: OutputTextKey.ImportPlanLine,
+          locale,
+          values: { lineNumber, reason: errorTextOf({ error: reason, locale }) },
+        }).text,
+    )
+    .join(PROBLEM_SEPARATOR);
+}
+
+export class ImportPlanFailure extends CommandFailure {
+  readonly problems: PlanProblem[];
+
+  constructor({ problems }: { problems: PlanProblem[] }) {
+    super({ key: OutputTextKey.ImportPlanProblems, values: { lines: planProblemsTextOf({ problems, locale: DEFAULT_LOCALE }) } });
+    this.problems = problems;
+  }
+
+  override textOf({ locale }: { locale: string }): string {
+    return planProblemsTextOf({ problems: this.problems, locale });
+  }
+}
 
 type NumberedLine = { content: string; number: number };
 
@@ -117,7 +154,7 @@ async function outcomeOf({ line, directory }: { line: NumberedLine; directory: s
     const problem = validationProblemOf({ prepared, number: line.number });
     return { prepared: problem === null ? prepared : null, problem };
   } catch (error) {
-    return { prepared: null, problem: { lineNumber: line.number, reason: error instanceof Error ? error.message : String(error) } };
+    return { prepared: null, problem: { lineNumber: line.number, reason: error } };
   }
 }
 
@@ -130,7 +167,7 @@ export async function readPlan({ path }: { path: string }): Promise<Preparation>
   const outcomes = await Promise.all(numbered.map((line) => outcomeOf({ line, directory })));
   const problems = outcomes.flatMap(({ problem }) => (problem === null ? [] : [problem]));
   if (problems.length > 0) {
-    throw new Error(problems.map(({ lineNumber, reason }) => `Plan line ${lineNumber}: ${reason}`).join('\n'));
+    throw new ImportPlanFailure({ problems });
   }
   return { items: outcomes.flatMap(({ prepared }) => (prepared === null ? [] : [prepared])) };
 }

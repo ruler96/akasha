@@ -2,11 +2,12 @@ import { MILLISECONDS_PER_SECOND, callTool, type Fetcher, type Pause } from '@ak
 import { outputTemplateOf, OutputTextKey, Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS, VERIFY_USAGE } from './constants';
+import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
 import { pauseFor } from './node-adapters';
 import type { Session } from './session';
 import { dryRunPrefixOf } from './report-output';
+import { CommandFailure } from './command-failure';
 
 export type VerifyArguments = { boxSlug: string; dryRun: boolean; includeUnrecorded: boolean };
 
@@ -26,13 +27,13 @@ const EMPTY_REPORT: VerifyReport = { pages: 0, sources: 0, verified: 0, unavaila
 
 export function parseVerifyCommandLine({ argv }: { argv: string[] }): VerifyArguments {
   const [command, ...rest] = argv;
-  if (command !== Command.Verify) throw new Error(VERIFY_USAGE);
+  if (command !== Command.Verify) throw new CommandFailure({ key: OutputTextKey.UsageVerify, values: {} });
   const { values } = parseArgs({
     args: rest,
     options: { box: { type: 'string' }, 'dry-run': { type: 'boolean' }, 'include-unrecorded': { type: 'boolean' } },
     strict: true,
   });
-  if (values.box === undefined) throw new Error(VERIFY_USAGE);
+  if (values.box === undefined) throw new CommandFailure({ key: OutputTextKey.UsageVerify, values: {} });
   return { boxSlug: values.box, dryRun: values['dry-run'] === true, includeUnrecorded: values['include-unrecorded'] === true };
 }
 
@@ -67,7 +68,8 @@ async function pageOf({
     if (retryAfterMilliseconds === null || waits >= VERIFY_RATE_LIMIT_MAX_WAITS) throw error;
     progress.update({
       alreadyDone: 0,
-      phase: `${RATE_LIMIT_PHASE}, waiting ${retryAfterMilliseconds / MILLISECONDS_PER_SECOND}s`,
+      phase: RATE_LIMIT_PHASE,
+      phaseValues: { seconds: retryAfterMilliseconds / MILLISECONDS_PER_SECOND },
       unit: ProgressUnit.Pages,
       done: pagesSoFar,
       total: null,

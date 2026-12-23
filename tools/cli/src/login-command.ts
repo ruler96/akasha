@@ -7,18 +7,20 @@ import {
   type Fetcher,
 } from '@akasha/client';
 import { parseArgs } from 'node:util';
-import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS, UNSUPPORTED_PLATFORM_MESSAGE } from './auth-constants';
+import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { startCallbackServer } from './callback-server';
 import { createCodeChallenge, createState } from './code-challenge';
-import { Command, LOGIN_USAGE } from './constants';
+import { Command } from './constants';
 import type { Keychain } from './keychain';
 import type { SessionLock } from './session-lock';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey, outputTemplateOf } from '@akasha/core';
 
 export type LoginArguments = { url: string };
 
 export function parseLoginCommandLine({ argv }: { argv: string[] }): LoginArguments {
   const [command, ...rest] = argv;
-  if (command !== Command.Login) throw new Error(LOGIN_USAGE);
+  if (command !== Command.Login) throw new CommandFailure({ key: OutputTextKey.UsageLogin, values: {} });
   const { values } = parseArgs({ args: rest, options: { url: { type: 'string' } }, strict: true });
   return { url: values.url === undefined ? DEFAULT_URL : values.url };
 }
@@ -30,6 +32,7 @@ export async function runLogin({
   fetcher,
   openBrowser,
   announce,
+  locale,
   timeoutMilliseconds = LOGIN_TIMEOUT_MILLISECONDS,
 }: {
   url: string;
@@ -38,17 +41,18 @@ export async function runLogin({
   fetcher: Fetcher;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
+  locale: string;
   timeoutMilliseconds?: number;
 }): Promise<void> {
   const origin = originOfAddress({ address: url });
-  if (!keychain.isAvailable) throw new Error(UNSUPPORTED_PLATFORM_MESSAGE);
+  if (!keychain.isAvailable) throw new CommandFailure({ key: OutputTextKey.KeychainUnavailable, values: {} });
   const state = createState();
   const { verifier, challenge } = createCodeChallenge();
-  const callback = await startCallbackServer({ state, timeoutMilliseconds });
+  const callback = await startCallbackServer({ state, timeoutMilliseconds, locale });
   try {
     const clientId = await registerClient({ origin, redirectUri: callback.redirectUri, clientName: CLI_CLIENT_NAME, fetcher });
     const address = authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });
-    announce(`Opening ${address} (PKCE ${CODE_CHALLENGE_METHOD}); sign in with your passkey and choose the role`);
+    announce(outputTemplateOf({ key: OutputTextKey.LoginOpening, locale, values: { address, method: CODE_CHALLENGE_METHOD } }).text);
     const [, code] = await Promise.all([openBrowser({ address }), callback.code]);
     const tokens = await exchangeAuthorizationCode({
       origin,
@@ -61,7 +65,7 @@ export async function runLogin({
     await lock.run(() =>
       keychain.write({ host: new URL(origin).host, credentials: { url: origin, clientId, refreshToken: tokens.refreshToken } }),
     );
-    announce(`Signed in to ${origin}; the refresh token is in the macOS Keychain`);
+    announce(outputTemplateOf({ key: OutputTextKey.LoginDone, locale, values: { origin } }).text);
   } finally {
     callback.close();
   }
@@ -71,11 +75,13 @@ export async function runLogout({
   url,
   keychain,
   announce,
+  locale,
 }: {
   url: string;
   keychain: Keychain;
   announce: (line: string) => void;
+  locale: string;
 }): Promise<void> {
   await keychain.remove({ host: new URL(originOfAddress({ address: url })).host });
-  announce(`Signed out of ${url}: the Keychain item was deleted`);
+  announce(outputTemplateOf({ key: OutputTextKey.LogoutDone, locale, values: { url } }).text);
 }

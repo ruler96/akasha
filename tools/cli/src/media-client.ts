@@ -14,7 +14,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { chmod, mkdir, open, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { finished, pipeline } from 'node:stream/promises';
-import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_MULTIPART_MAX_BYTES, MEDIA_PART_MAX_BYTES } from '@akasha/core';
+import { ExportRecordKind, MEDIA_MAX_BYTES, MEDIA_MULTIPART_MAX_BYTES, MEDIA_PART_MAX_BYTES, OutputTextKey } from '@akasha/core';
 import { z } from 'zod';
 import {
   HTTP_NOT_FOUND,
@@ -29,7 +29,9 @@ import { MEDIA_REQUEST_TIMEOUT_MILLISECONDS, MEDIA_TRANSFER_FLOOR_BYTES_PER_SECO
 import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 import { runWorkerPool } from './worker-pool';
+import { BEARER_SCHEME } from './auth-constants';
 import { MEDIA_DOWNLOAD_PHASE } from './constants';
+import { CommandFailure } from './command-failure';
 
 export enum MediaLocationKind {
   File = 'file',
@@ -69,7 +71,7 @@ function mediaAddress({ session, sha256 }: { session: Session; sha256: string })
 }
 
 function authorization({ session }: { session: Session }): Record<string, string> {
-  return { authorization: `Bearer ${session.token}` };
+  return { authorization: `${BEARER_SCHEME} ${session.token}` };
 }
 
 export async function hashFile({ path }: { path: string }): Promise<string> {
@@ -80,13 +82,15 @@ export async function hashFile({ path }: { path: string }): Promise<string> {
 
 export async function describeMediaFile({ path, mime }: { path: string; mime: string }): Promise<MediaFile> {
   const { size } = await stat(path);
-  if (size > MEDIA_MULTIPART_MAX_BYTES) throw new Error(`${path} is larger than ${MEDIA_MULTIPART_MAX_BYTES} bytes`);
+  if (size > MEDIA_MULTIPART_MAX_BYTES)
+    throw new CommandFailure({ key: OutputTextKey.FileTooLarge, values: { path, bytes: MEDIA_MULTIPART_MAX_BYTES } });
   return { sha256: await hashFile({ path }), mime, size, location: { kind: MediaLocationKind.File, path } };
 }
 
 export function filePathOf({ file }: { file: MediaFile }): string {
   const { location } = file;
-  if (location.kind === MediaLocationKind.Memory) throw new Error(`media ${file.sha256} is not on disk`);
+  if (location.kind === MediaLocationKind.Memory)
+    throw new CommandFailure({ key: OutputTextKey.MediaNotOnDisk, values: { sha256: file.sha256 } });
   return location.path;
 }
 
@@ -244,7 +248,7 @@ function hashingOf({ hash }: { hash: Hash }): (source: AsyncIterable<Uint8Array>
 }
 
 async function writeVerifiedDownload({ response, sha256, file }: { response: Response; sha256: string; file: string }): Promise<void> {
-  if (response.body === null) throw new Error(`Media ${sha256} arrived empty`);
+  if (response.body === null) throw new CommandFailure({ key: OutputTextKey.MediaArrivedEmpty, values: { sha256 } });
   const partial = `${file}${PARTIAL_SUFFIX}`;
   const hash = createHash(HASH_ALGORITHM);
   await rm(partial, { force: true });
@@ -258,7 +262,7 @@ async function writeVerifiedDownload({ response, sha256, file }: { response: Res
   }
   if (hash.digest(DIGEST_ENCODING) !== sha256) {
     await rm(partial, { force: true });
-    throw new Error(`Media ${sha256} arrived altered`);
+    throw new CommandFailure({ key: OutputTextKey.MediaArrivedAltered, values: { sha256 } });
   }
   await rename(partial, file);
   await chmod(file, FILE_MODE);

@@ -13,11 +13,13 @@ export async function importWatchedFilesOf({
   files,
   planPath,
   estimateCostUsd,
+  locale,
 }: {
   box: string;
   files: IdentifiedFile[];
   planPath: string;
   estimateCostUsd: VerifyCostEstimator;
+  locale: string;
 }) {
   const lines = watchPlanLinesOf({ box, files });
   await writeFile(planPath, `${lines.map((line) => JSON.stringify(line)).join(PLAN_LINE_SEPARATOR)}${PLAN_LINE_SEPARATOR}`);
@@ -32,5 +34,6 @@ export async function importWatchedFilesOf({
     floorPolicy: FloorPolicy.Suggested,
     prepareLocally: false,
     progress: SILENT_PROGRESS,
+    locale,
   });
 }

@@ -119,7 +119,7 @@ function verdict({ condition, detail, outcome }: { condition: boolean; detail: s
   const evidence = isPassing ? '' : ` | stdout: ${tailOf({ text: outcome.stdout })} | stderr: ${tailOf({ text: outcome.stderr })}`;
   return {
     pass: isPassing,
-    detail: `${detail}; ${spawnEndTextOf({ end: outcome.end })}${hasStack ? '; stack trace in stderr' : ''}${evidence}`,
+    detail: `${detail}; ${spawnEndTextOf({ end: outcome.end, locale: DEFAULT_LOCALE })}${hasStack ? '; stack trace in stderr' : ''}${evidence}`,
   };
 }
 
