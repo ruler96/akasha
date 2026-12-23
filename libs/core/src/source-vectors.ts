@@ -17,7 +17,7 @@ import {
   VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE,
   VECTOR_SCAN_PAGE_ROWS,
 } from './constants';
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 import { withProviderBudget } from './deadline';
 import { EmbedOutcomeKind, type Embedder } from './embedder';
 import type { Pause } from './pause';
@@ -202,7 +202,7 @@ async function chunkCacheOf({
 
 async function scoreCachedChunks({
   vectorIndex,
-  scope,
+  boxScope,
   model,
   query,
   chunks,
@@ -210,7 +210,7 @@ async function scoreCachedChunks({
   deadline,
 }: {
   vectorIndex: VectorIndex;
-  scope: GrantScope;
+  boxScope: BoxScope;
   model: string;
   query: Int8Array;
   chunks: ChunkVectorCache;
@@ -218,7 +218,7 @@ async function scoreCachedChunks({
   deadline: Deadline;
 }): Promise<boolean> {
   assertWithinDeadline({ deadline });
-  const visibleChunks = await vectorIndex.visibleChunks({ scope, model });
+  const visibleChunks = await vectorIndex.visibleChunks({ boxScope, model });
   const isConsistent = visibleChunks.every(({ chunkId, sourceId }) => {
     const slot = chunks.slotByChunkId.get(chunkId);
     return slot !== undefined && chunks.sourceIds[slot] === sourceId;
@@ -422,7 +422,7 @@ export async function backfillSourceVectors({
 
 async function scanFrom({
   vectorIndex,
-  scope,
+  boxScope,
   model,
   query,
   afterChunkId,
@@ -430,7 +430,7 @@ async function scanFrom({
   deadline,
 }: {
   vectorIndex: VectorIndex;
-  scope: GrantScope;
+  boxScope: BoxScope;
   model: string;
   query: Int8Array;
   afterChunkId: string;
@@ -438,7 +438,7 @@ async function scanFrom({
   deadline: Deadline;
 }): Promise<void> {
   assertWithinDeadline({ deadline });
-  const page: IndexedChunk[] = await vectorIndex.scanPage({ scope, model, afterChunkId });
+  const page: IndexedChunk[] = await vectorIndex.scanPage({ boxScope, model, afterChunkId });
   page.forEach(({ sourceId, vector }) => {
     const stored = decodeQuantizedVector({ encoded: vector });
     if (stored.length !== query.length) throw new Error('Query vector size differs from the stored vectors');
@@ -449,12 +449,12 @@ async function scanFrom({
   const lastRow = page.at(-1);
   const hasMorePages = lastRow !== undefined && page.length === VECTOR_SCAN_PAGE_ROWS;
   if (!hasMorePages) return;
-  return scanFrom({ vectorIndex, scope, model, query, afterChunkId: lastRow.chunkId, bestBySource, deadline });
+  return scanFrom({ vectorIndex, boxScope, model, query, afterChunkId: lastRow.chunkId, bestBySource, deadline });
 }
 
 export async function vectorSourceIds({
   vectorIndex,
-  scope,
+  boxScope,
   embedder,
   query,
   limit,
@@ -464,7 +464,7 @@ export async function vectorSourceIds({
   cacheByteBudget = VECTOR_CACHE_BYTE_BUDGET,
 }: {
   vectorIndex: VectorIndex;
-  scope: GrantScope;
+  boxScope: BoxScope;
   embedder: Embedder;
   query: string;
   limit: number;
@@ -487,13 +487,13 @@ export async function vectorSourceIds({
   });
   const isCacheConsistent =
     chunks !== null &&
-    (await scoreCachedChunks({ vectorIndex, scope, model: embedder.model, query: quantizedQuery, chunks, bestBySource, deadline }));
+    (await scoreCachedChunks({ vectorIndex, boxScope, model: embedder.model, query: quantizedQuery, chunks, bestBySource, deadline }));
   if (!isCacheConsistent) {
     cache.chunks = null;
     bestBySource.clear();
     await scanFrom({
       vectorIndex,
-      scope,
+      boxScope,
       model: embedder.model,
       query: quantizedQuery,
       afterChunkId: VECTOR_CHUNK_CURSOR_START,
