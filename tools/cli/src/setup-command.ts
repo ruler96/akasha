@@ -6,7 +6,7 @@ import type { CommandRunner } from '@akasha/media-preparer';
 import { Command, SETUP_USAGE } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';
-import { hasEnvironmentToken, openSession } from './session';
+import { hasEnvironmentToken, openSession, type SessionEnvironment } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 
@@ -91,7 +91,7 @@ export async function runSetup({
   lock: SessionLock;
   clock: () => number;
   fetcher: Fetcher;
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;

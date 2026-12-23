@@ -1,3 +1,5 @@
+import type { Keychain } from './keychain';
+import type { SessionEnvironment } from './session';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -112,12 +114,14 @@ function importFilesOf({
   clock,
   environment,
   platform,
+  keychain,
 }: {
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   platform: string;
+  keychain: Keychain;
 }): ImportFiles {
   return async ({ box, files }) => {
     const identifiedFiles = files.filter(isIdentifiedFile);
@@ -131,14 +135,23 @@ function importFilesOf({
       clock,
       environment,
       platform,
+      keychain,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
 
-function recordItemsOf({ clock }: { clock: () => number }): RecordItems {
-  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock })), items });
+function recordItemsOf({
+  clock,
+  environment,
+  keychain,
+}: {
+  clock: () => number;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+}): RecordItems {
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock, environment, keychain })), items });
 }
 
 async function watchCycleCommandOf({
@@ -148,19 +161,21 @@ async function watchCycleCommandOf({
   clock,
   environment,
   platform,
+  keychain,
 }: {
   storePath: string;
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   platform: string;
+  keychain: Keychain;
 }): Promise<WatchCycleOutcome> {
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform }),
-    recordItems: recordItemsOf({ clock }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform, keychain }),
+    recordItems: recordItemsOf({ clock, environment, keychain }),
   });
   process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
   return outcome;
@@ -177,12 +192,14 @@ export async function watchCommand({
   clock,
   environment,
   platform,
+  keychain,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   platform: string;
+  keychain: Keychain;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
@@ -214,13 +231,13 @@ export async function watchCommand({
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform });
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain });
     if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
     return;
   }
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform }),
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
