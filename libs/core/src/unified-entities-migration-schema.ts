@@ -1,6 +1,16 @@
 import { Domain, RelationKind, Sensitivity } from './contract';
 import { sqlList } from './boxes-schema';
-import { CandidateReason, CandidateStatus, CommitmentStatus, EntityKind, EvidenceKind, FactStatus, MergeOrigin, ReviewOrigin, ReviewState } from './graph-enums';
+import {
+  CandidateReason,
+  CandidateStatus,
+  CommitmentStatus,
+  EntityKind,
+  EvidenceKind,
+  FactStatus,
+  MergeOrigin,
+  ReviewOrigin,
+  ReviewState,
+} from './graph-enums';
 import { foldedNameSql } from './name-fold-sql';
 
 const MIGRATION_RUN = 1;
