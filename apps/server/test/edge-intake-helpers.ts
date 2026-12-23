@@ -5,13 +5,13 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   Tool,
   VerificationLanguage,
   type SqlDatabase,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
@@ -101,7 +101,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
-    random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
+    random: { uuid: () => crypto.randomUUID(), fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),

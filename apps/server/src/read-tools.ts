@@ -89,7 +89,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
         terms: words,
         vectorQuery: vectorQueryOf({ question, terms }),
         kind,
-        scope,
+        boxScope: boxScopeOf({ scope }),
         limit,
         embedder: context.embedder,
         cache: context.vectorCache,
