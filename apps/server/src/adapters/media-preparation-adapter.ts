@@ -6,16 +6,16 @@ import {
   MEDIA_PREPARATION_START_PATH,
   MEDIA_PREPARATION_STATUS_PATH,
   MEDIA_PREPARATION_TILES_PATH,
-} from './constants';
+} from '../constants';
 import { z } from 'zod';
-import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from './enums';
+import { ContentType, HttpHeader, HttpMethod, HttpStatus, PreparationInstanceStatus } from '../enums';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
   type PreparationInstance,
   type PreparationStatus,
   type PreparedRenditionInfo,
-} from './media-preparation-port';
+} from '../media-preparation-port';
 
 const SERVER_ERROR_FLOOR = 500;
 

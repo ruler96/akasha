@@ -33,7 +33,6 @@ import {
   MEDIA_HTML_MIMES,
   MEDIA_IMAGE_TOO_SMALL_MESSAGE,
   MEDIA_VISION_MIN_DIMENSION_PIXELS,
-  MEDIA_TRANSCRIPTION_MODEL,
   MEDIA_TRANSIENT_ERROR_PATTERN,
   MEDIA_UNRECOGNIZED_CONTENT_PREFIX,
   MEDIA_UNSUPPORTED_KIND_MESSAGE,
@@ -41,11 +40,12 @@ import {
   MEDIA_VISION_MODEL,
   MEDIA_VISION_THINKING_ENABLED,
   MEDIA_VISION_TRUNCATED_MESSAGE,
-} from './constants';
+} from '../constants';
+import { MEDIA_TRANSCRIPTION_MODEL } from '../configuration';
 import { z } from 'zod';
-import { VisionFinishReason } from './enums';
-import { htmlTextOf } from './html-text';
-import { MEDIA_VISION_PROMPT } from './media-vision.prompt';
+import { VisionFinishReason } from '../enums';
+import { htmlTextOf } from '../html-text';
+import { MEDIA_VISION_PROMPT } from '../media-vision.prompt';
 
 const TRANSCRIPT_SCHEMA = z.object({ text: z.string().optional() });
 

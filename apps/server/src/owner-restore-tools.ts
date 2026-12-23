@@ -60,7 +60,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
     Tool.RestoreRecords,
     {
       description:
-        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no Jev. Send the export pages in order, at most 200 records per call; exported ids are remapped so references stay consistent across calls. Set isLastBatch on the final call to close the restore. Refused when the brain already has sources and no restore is open. Owner only.',
+        'Writes exported records back verbatim into an empty brain, as a restore and not as an intake: no classification, no keyword floor, no verifier. Send the export pages in order, at most 200 records per call; exported ids are remapped so references stay consistent across calls. Set isLastBatch on the final call to close the restore. Refused when the brain already has sources and no restore is open. Owner only.',
       inputSchema: z.object({
         records: z
           .array(z.unknown())

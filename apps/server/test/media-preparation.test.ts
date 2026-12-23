@@ -55,7 +55,7 @@ import {
 } from '../src/constants';
 import { PreparationInstanceStatus } from '../src/enums';
 import { htmlTextOf } from '../src/html-text';
-import { containerPreparationPort } from '../src/media-preparation-adapter';
+import { containerPreparationPort } from '../src/adapters/media-preparation-adapter';
 import {
   TransientPreparationError,
   type MediaPreparationPort,
@@ -67,7 +67,7 @@ import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/index';
 import { instantOf } from '../src/time';
 import { runPreparation } from '../src/media-preparation-runner';
-import { systemPause } from '../src/pause-adapter';
+import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';
 import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 

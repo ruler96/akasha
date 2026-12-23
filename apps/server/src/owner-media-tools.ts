@@ -232,6 +232,7 @@ type OwnerMediaToolsContext = Pick<
   | 'clock'
   | 'database'
   | 'edgeJobs'
+  | 'edgeJobIdentity'
   | 'edgeSources'
   | 'intakeRepository'
   | 'isEdgeExtractorConfigured'
@@ -460,6 +461,7 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       const backlog = await enqueueEdgeBacklogOf({
         edgeSources: context.edgeSources,
         edgeJobs: context.edgeJobs,
+        edgeJobIdentity: context.edgeJobIdentity,
         at: instantOf({ clock: context.clock }),
         limit,
         ceiling: await context.ownerEdgeCeiling.current(),

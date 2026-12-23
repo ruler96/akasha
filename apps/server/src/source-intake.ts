@@ -19,7 +19,6 @@ import {
   type Tool,
   type WriteOperation,
 } from '@akasha/core';
-import { EDGE_EXTRACTION_PROMPT_VERSION, OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import type { RoleContext } from './context';
 import { classificationOperations, type ClassificationOutcome, type ReviewedClassification } from './intake';
@@ -93,13 +92,14 @@ type IngestSourceContext = Pick<
   | 'clock'
   | 'database'
   | 'edgeJobs'
+  | 'edgeJobIdentity'
   | 'entityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
   | 'intakeRepository'
   | 'ownerEdgeCeiling'
   | 'ownerLanguage'
-  | 'jevVerifier'
+  | 'sourceVerifier'
   | 'mediaJobRepository'
   | 'random'
   | 'scheduleMediaExtraction'
@@ -138,8 +138,18 @@ export async function ingestSource({
   provenance: Provenance | null;
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
-  const { database, scope, boxRepository, auditLog, intakeRepository, edgeJobs, verificationRepository, mediaJobRepository, unitOfWork } =
-    context;
+  const {
+    database,
+    scope,
+    boxRepository,
+    auditLog,
+    intakeRepository,
+    edgeJobs,
+    edgeJobIdentity,
+    verificationRepository,
+    mediaJobRepository,
+    unitOfWork,
+  } = context;
   const domain: Domain = box.domain;
   const edgeCeiling = await context.ownerEdgeCeiling.current();
   const assessment = assessIntake({ text, title, domain, proposedSensitivity });
@@ -162,7 +172,7 @@ export async function ingestSource({
   const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
   if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
   const decision = shouldVerify
-    ? decisionOf({ verdict: await context.jevVerifier.verify({ text, language: context.ownerLanguage.verification }) })
+    ? decisionOf({ verdict: await context.sourceVerifier.verify({ text, language: context.ownerLanguage.verification }) })
     : null;
   const injectionByVerifier = decision !== null && decision.injection;
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
@@ -219,8 +229,8 @@ export async function ingestSource({
             edgeJobs.enqueueOperation({
               sourceId,
               contentSha256: contentHashOf({ text: queuedTextOf({ excerpts }) }),
-              promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
-              model: OPENROUTER_EDGE_MODEL,
+              promptVersion: edgeJobIdentity.promptVersion,
+              model: edgeJobIdentity.model,
               at,
             }),
           ]

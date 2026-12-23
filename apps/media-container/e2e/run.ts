@@ -1,7 +1,7 @@
 import { systemClock } from '@akasha/core';
 import { PDF_FIRST_PAGE } from '@akasha/media-preparer';
 import { PreparationStatus } from '../src/constants';
-import { httpFetchOf, pauseFor, processEnvironment } from './node-adapters';
+import { httpFetchOf, pauseFor, processEnvironment } from './adapters/node-adapters';
 import { execFile } from 'node:child_process';
 import { open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';

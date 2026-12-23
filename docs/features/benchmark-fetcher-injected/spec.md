@@ -17,7 +17,7 @@
 
 ## Design
 
-- `tools/benchmark/src/node-adapters.ts` exports `systemFetcher()`; it is an adapter file, so the forbidden-API gate does not apply to it.
+- `tools/benchmark/src/adapters/node-adapters.ts` exports `systemFetcher()`; it is an adapter file, so the forbidden-API gate does not apply to it.
 - `estimate-cost.ts` and `run-openrouter-benchmark.ts` pass `systemFetcher()`.
 - The three `fetch` allow-list entries for those files and `openrouter*.ts` are removed; the maximum drops to 126.
 

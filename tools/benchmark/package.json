@@ -8,7 +8,7 @@
     "estimate-cost": "tsx src/estimate-cost.ts",
     "benchmark:openrouter": "tsx src/run-openrouter-benchmark.ts",
     "benchmark:chunk-kinds": "tsx src/run-chunk-kind-benchmark.ts",
-    "benchmark:jev": "tsx src/run-jev-benchmark-adapter.ts",
+    "benchmark:jev": "tsx src/adapters/run-jev-benchmark-adapter.ts",
     "baseline:rules": "tsx src/run-rules-baseline.ts"
   },
   "dependencies": {

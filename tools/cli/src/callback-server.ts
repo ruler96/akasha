@@ -2,7 +2,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { HTTP_BAD_REQUEST, LOOPBACK_HOST, OAuthParameter } from '@akasha/client';
 import { CALLBACK_PATH, HTML_CONTENT_TYPE, HTTP_NOT_FOUND } from './auth-constants';
-import { startTimer } from './node-adapters';
+import { startTimer } from './adapters/node-adapters';
 import { CommandFailure } from './command-failure';
 import { outputTextOf, OutputTextKey } from '@akasha/core';
 

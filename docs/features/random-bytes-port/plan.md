@@ -1,12 +1,12 @@
 # Plan
 
 - [x] Add `bytes` to the core Random port and remove `systemRandom` from core.
-- [x] Add `apps/server/src/random-adapter.ts` and its contract test.
+- [x] Add `apps/server/src/adapters/random-adapter.ts` and its contract test.
 - [x] Put `random` in `brainDependenciesOf`; `BrainStore` already reads it from the bundle.
 - [x] Thread `random` through `serveRequest`, `openBrain`, `ConnectionCapability`, `createApproval`, `generateApprovalId`, `generateInviteToken` and `pageResponse`.
 - [x] Move test and script usages to `test/system-random.ts`.
 - [x] Remove the ratchet entries that no longer match a violation and lower the constant to match.
-- [x] Operator route compares digests through the `TimingSafeComparer` port; `systemTimingSafeComparer` (`apps/server/src/timing-safe-comparer-adapter.ts`) wraps `crypto.subtle.timingSafeEqual`, threaded through `serveRequest` like random.
+- [x] Operator route compares digests through the `TimingSafeComparer` port; `systemTimingSafeComparer` (`apps/server/src/adapters/timing-safe-comparer-adapter.ts`) wraps `crypto.subtle.timingSafeEqual`, threaded through `serveRequest` like random.
 
 | Step | What breaks | Signal | Back out |
 | --- | --- | --- | --- |

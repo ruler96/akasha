@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { systemPause } from '../src/pause-adapter';
+import { systemPause } from '../../src/adapters/pause-adapter';
 
 const SHORT_PAUSE_MILLISECONDS = 1;
 const LONG_PAUSE_MILLISECONDS = 60 * 1000;

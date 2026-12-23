@@ -18,7 +18,7 @@ import {
 } from '../src/constants';
 import { VisionFinishReason } from '../src/enums';
 import { workersAiExtractor } from '../src/index';
-import { systemPause } from '../src/pause-adapter';
+import { systemPause } from '../src/adapters/pause-adapter';
 
 type VisionRequest = { chat_template_kwargs?: { enable_thinking?: boolean }; max_completion_tokens?: number };
 
