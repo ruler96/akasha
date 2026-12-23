@@ -67,7 +67,7 @@ import { callToolWithGrant } from './grant-client';
 import { exportEverything } from './export-everything';
 import { HASHING_EMBEDDER } from './hashing-embedder';
 import { embedEverySource } from './seed';
-import { classifyAiError, workersAiExtractor } from '../src/media-extractors';
+import { classifyAiError, workersAiExtractor } from '../src/index';
 import {
   MEDIA_IMAGE_TOO_SMALL_MESSAGE,
   MEDIA_QUEUED_REASON,
