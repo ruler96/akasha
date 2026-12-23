@@ -1,5 +1,10 @@
 import { DatabaseSync } from 'node:sqlite';
-import { SCHEMA_MIGRATIONS, type SqlDatabase, type SqlStatement } from '../src';
+import { DATABASE_MAX_BOUND_PARAMETERS, SCHEMA_MIGRATIONS, type SqlDatabase, type SqlStatement } from '../src';
+
+function assertBoundParameterLimit(statement: SqlStatement): void {
+  if (statement.params.length <= DATABASE_MAX_BOUND_PARAMETERS) return;
+  throw new Error(`statement binds ${statement.params.length} parameters, the limit is ${DATABASE_MAX_BOUND_PARAMETERS}`);
+}
 
 export class NodeSqliteDatabase implements SqlDatabase {
   private readonly database = new DatabaseSync(':memory:');
@@ -10,6 +15,7 @@ export class NodeSqliteDatabase implements SqlDatabase {
   }
 
   async all<Row>(statement: SqlStatement): Promise<Row[]> {
+    assertBoundParameterLimit(statement);
     return this.database.prepare(statement.sql).all(...statement.params) as Row[];
   }
 
@@ -19,13 +25,17 @@ export class NodeSqliteDatabase implements SqlDatabase {
   }
 
   async run(statement: SqlStatement): Promise<void> {
+    assertBoundParameterLimit(statement);
     this.database.prepare(statement.sql).run(...statement.params);
   }
 
   async transaction(statements: SqlStatement[]): Promise<void> {
     this.database.exec('BEGIN');
     try {
-      statements.forEach((statement) => this.database.prepare(statement.sql).run(...statement.params));
+      statements.forEach((statement) => {
+        assertBoundParameterLimit(statement);
+        this.database.prepare(statement.sql).run(...statement.params);
+      });
       this.database.exec('COMMIT');
     } catch (error) {
       this.database.exec('ROLLBACK');

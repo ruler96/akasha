@@ -231,8 +231,8 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       sensitivity: Sensitivity.Personal,
     });
 
-    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ edgeIds: [firstEdgeId, secondEdgeId] })] });
-    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ edgeIds: [firstEdgeId, secondEdgeId] })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2 })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 2 })] });
 
     expect(await inspect.edges()).toMatchObject([
       { id: firstEdgeId, status: FactStatus.Accepted, reviewOrigin: ReviewOrigin.Automatic },
@@ -268,7 +268,7 @@ export function runGraphRepositoryContract({ createFixture }: { createFixture: (
       domain: Domain.Work,
       sensitivity: Sensitivity.Personal,
     });
-    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ edgeIds: [edgeId] })] });
+    await unitOfWork.commit({ operations: [repository.acceptAutomaticallyOperation({ limit: 1 })] });
 
     await unitOfWork.commit({ operations: [repository.reviewEdgeOperation({ edgeId, status: FactStatus.Accepted })] });
 
