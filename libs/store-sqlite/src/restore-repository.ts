@@ -2,6 +2,7 @@ import {
   EvidenceKind,
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
+  jsonInSql,
   PREDICATE_SEPARATOR_CHARACTER,
   registerMediaStatement,
   restoreOrdered,
@@ -402,9 +403,10 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
 }
 
 function mappedReferencesStatement({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): SqlStatement {
+  const oldIdCondition = jsonInSql({ column: 'old_id', values: oldIds });
   return {
-    sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND old_id IN (${oldIds.map(() => '?').join(', ')})`,
-    params: [kind, ...oldIds],
+    sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND ${oldIdCondition.sql}`,
+    params: [kind, ...oldIdCondition.params],
   };
 }
 
