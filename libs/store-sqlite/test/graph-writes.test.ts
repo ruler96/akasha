@@ -15,16 +15,16 @@ import {
   insertEdgeStatement,
   intakeStatements,
   MediaType,
-  mergeEntitiesStatements,
   proposedFactsStatements,
   RelationKind,
-  reviewFactStatement,
   segmentsOf,
   Sensitivity,
   Tool,
   AuditedTable,
   factIndexText,
-} from '../src';
+} from '@akasha/core';
+import { mergeEntitiesStatements, reviewFactStatement } from '../src/graph-statements';
+
 import {
   HEALTH_SOURCE,
   LEGAL_SOURCE,
@@ -36,8 +36,8 @@ import {
   seedSources,
   sourceStatements,
   WORK_SOURCE,
-} from './graph-fixture';
-import { NodeSqliteDatabase } from './node-sqlite-database';
+} from '../../core/test/graph-fixture';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;
 

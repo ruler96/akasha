@@ -2,12 +2,12 @@ import {
   createEntityStatements,
   entitiesInScopeStatement,
   entityByAliasStatement,
-  mergeEntitiesStatements,
   type EntityCandidate,
   type EntityRepository,
   type EntityScopeRecord,
   type SqlDatabase,
 } from '@akasha/core';
+import { mergeEntitiesStatements } from './graph-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlEntityRepository({ database }: { database: SqlDatabase }): EntityRepository {
