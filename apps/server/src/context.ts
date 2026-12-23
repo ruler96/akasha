@@ -10,6 +10,9 @@ import type {
   GraphReadModel,
   HarnessReadModel,
   IntakeDuplicates,
+  ImportRepository,
+  NotImportedRepository,
+  VerificationRepository,
   VerificationLanguage,
   Verifier,
   Pause,
@@ -41,6 +44,9 @@ export type RoleContext = {
   embedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
   handoffRepository: HandoffRepository;
   harnessReadModel: HarnessReadModel;
   graphReadModel: GraphReadModel;

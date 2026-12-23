@@ -378,13 +378,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/client/src/retry-fetcher.ts",
-    "rule": "port-shadow",
-    "detail": "Pause",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
@@ -491,13 +484,6 @@
   },
   {
     "file": "libs/core/test/graph-fixture.ts",
-    "rule": "import",
-    "detail": "node:crypto",
-    "area": "core",
-    "adr": "0030"
-  },
-  {
-    "file": "libs/core/test/import.test.ts",
     "rule": "import",
     "detail": "node:crypto",
     "area": "core",

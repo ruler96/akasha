@@ -5,6 +5,7 @@ import type {
   Clock,
   EdgeExtractor,
   EmbeddingBackfill,
+  ImportRepository,
   GraphReadModel,
   LexicalIndex,
   Stopwatch,
@@ -14,6 +15,7 @@ import type {
   HarnessReadModel,
   IntakeDuplicates,
   MediaTextExtractor,
+  NotImportedRepository,
   Pause,
   Random,
   RoleReadModel,
@@ -22,6 +24,7 @@ import type {
   UnitOfWork,
   Verifier,
   VerificationLanguage,
+  VerificationRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
 
@@ -35,6 +38,9 @@ export type BrainDependencies = {
   jevLanguage: VerificationLanguage;
   boxRepository: BoxRepository;
   brainInventory: BrainInventory;
+  notImportedRepository: NotImportedRepository;
+  importRepository: ImportRepository;
+  verificationRepository: VerificationRepository;
   sourceEmbedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
