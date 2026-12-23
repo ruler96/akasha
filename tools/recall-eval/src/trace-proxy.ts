@@ -44,15 +44,7 @@ function parseRequest({ text }: { text: string }): z.infer<typeof proxyRequestSc
   }
 }
 
-export function createTraceProxy({
-  gateway,
-  logPath,
-  clock = Date.now,
-}: {
-  gateway: Gateway;
-  logPath: string;
-  clock?: () => number;
-}): Server {
+export function createTraceProxy({ gateway, logPath, clock }: { gateway: Gateway; logPath: string; clock: () => number }): Server {
   const log = createTraceLog({ path: logPath });
 
   async function handleTools({ response }: { response: ServerResponse }): Promise<void> {
