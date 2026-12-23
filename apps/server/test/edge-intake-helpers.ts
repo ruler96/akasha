@@ -33,12 +33,12 @@ import {
   sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
-  sqlGraphReadModel,
   sqlHandoffRepository,
   sqlHarnessReadModel,
+  sqlUnitOfWork,
+  sqlGraphReadModel,
   sqlLexicalIndex,
   sqlRoleReadModel,
-  sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
