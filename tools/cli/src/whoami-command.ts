@@ -1,9 +1,18 @@
 import { callToolText, untrustedContentOf, type Fetcher } from '@akasha/client';
-import { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, OutputTextKey, Tool, outputTextOf, type UserLocale } from '@akasha/core';
+import {
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  LocaleSource,
+  outputTemplateOf,
+  OutputTextKey,
+  outputTextOf,
+  Tool,
+  type UserLocale,
+} from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { WHOAMI_USAGE } from './constants';
-import type { Session } from './session';
+import type { OpenedSession, Session } from './session';
 
 const userLocaleSchema = z.object({
   locale: z.string(),
@@ -51,13 +60,18 @@ export function whoamiOf({ status }: { status: z.infer<typeof statusSchema> }): 
   return { ...status, userLocale: status.userLocale };
 }
 
+export async function userLocaleOfSession({ session, fetcher }: OpenedSession): Promise<UserLocale> {
+  return (await fetchWhoami({ session, fetcher })).userLocale;
+}
+
 export function whoamiLines({ whoami }: { whoami: Whoami }): string[] {
   const { locale, timeZone } = whoami.userLocale;
   const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
   return [
     `${whoami.server.name} ${whoami.server.version}`,
-    `role: ${whoami.role} (${whoami.scope})`,
-    `${whoami.boxes.length} boxes visible, ${whoami.pendingEnrichment} waiting for enrichment`,
+    outputTemplateOf({ key: OutputTextKey.WhoamiRole, locale, values: { role: whoami.role, scope: whoami.scope } }).text,
+    outputTemplateOf({ key: OutputTextKey.WhoamiBoxes, locale, values: { boxes: whoami.boxes.length, pending: whoami.pendingEnrichment } })
+      .text,
     `${textOf(OutputTextKey.LanguageLabel)}: ${locale}, ${textOf(OutputTextKey.TimeZoneLabel)}: ${timeZone}`,
   ];
 }
