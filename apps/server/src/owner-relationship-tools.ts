@@ -1,5 +1,5 @@
 import { AuditedTable, boxScopeOf, FactStatus, Tool, type Domain, type Sensitivity } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import type { RoleContext } from './context';
@@ -13,7 +13,7 @@ const SAME_BOX_MESSAGE = 'Entities in the same box cannot be linked; merge them 
 const RELATIONSHIP_NOT_FOUND_MESSAGE = 'Relationship not found in this scope';
 const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 
-export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 

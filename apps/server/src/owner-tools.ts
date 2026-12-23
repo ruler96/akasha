@@ -1,5 +1,5 @@
 import { AuditedTable, canonicalLocaleOf, canonicalTimeZoneOf, Tool, type Domain, type Sensitivity } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { PasskeyRevocation, type AccountCapability } from './account-capability';
 import { DESTRUCTIVE_ANNOTATIONS, READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
@@ -27,7 +27,7 @@ export function registerOwnerTools({
   context,
   account,
 }: {
-  server: McpServer;
+  server: ToolServer;
   context: RoleContext;
   account: AccountCapability;
 }): void {

@@ -51,6 +51,7 @@ import {
 import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { openRouterBaseUrlOf } from './config';
 import { systemStopwatch } from './stopwatch-adapter';
+import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
@@ -146,6 +147,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
+    toolServerOf: mcpToolServerOf,
     mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeExtractor:

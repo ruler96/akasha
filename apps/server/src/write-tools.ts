@@ -9,7 +9,7 @@ import {
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -25,7 +25,7 @@ import { instantOf } from './time';
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
-export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerWriteTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
