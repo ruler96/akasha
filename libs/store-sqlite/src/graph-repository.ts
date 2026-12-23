@@ -2,6 +2,8 @@ import {
   completeQueueStatement,
   correctFactStatements,
   forgetSourceStatements,
+  informedCommitmentStatement,
+  informedDateStatement,
   insertEdgeStatement,
   linkIdentityStatement,
   proposedFactsStatements,
@@ -26,5 +28,10 @@ export function sqlGraphRepository(): GraphRepository {
           completeQueueStatement({ sourceId }),
         ],
       }),
+    proposedFactsOperation: (request) => sqlWriteOperation({ statements: proposedFactsStatements(request) }),
+    insertEdgeOperation: (request) => sqlWriteOperation({ statements: [insertEdgeStatement(request)] }),
+    informedDateOperation: (request) => sqlWriteOperation({ statements: [informedDateStatement(request)] }),
+    informedCommitmentOperation: (request) => sqlWriteOperation({ statements: [informedCommitmentStatement(request)] }),
+    completeQueueOperation: (request) => sqlWriteOperation({ statements: [completeQueueStatement(request)] }),
   };
 }

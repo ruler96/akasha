@@ -4,34 +4,32 @@ import {
   EdgeJobState,
   dayOf,
   type Clock,
+  type EdgeJobFailure,
+  type EdgeJobRepository,
   type SpendLedger,
-  type SqlDatabase,
 } from '@akasha/core';
-import { edgeJobCountsStatement, failedEdgeJobsStatement } from './edge-job-statements';
 import { EdgeExtractorState } from './enums';
-
-type EdgeFailure = { sourceId: string; lastError: string };
 
 export type EdgeExtractionStatus = {
   edgeExtractor: EdgeExtractorState;
   countByState: Record<EdgeJobState, number>;
   spendTodayUsd: number;
-  failures: EdgeFailure[];
+  failures: EdgeJobFailure[];
 };
 
 export async function edgeExtractionStatusOf({
-  database,
+  edgeJobs,
   isConfigured,
   clock,
   spendLedger,
 }: {
-  database: SqlDatabase;
+  edgeJobs: EdgeJobRepository;
   isConfigured: boolean;
   clock: Clock;
   spendLedger: SpendLedger;
 }): Promise<EdgeExtractionStatus> {
-  const counts = await database.all<{ state: EdgeJobState; count: number }>(edgeJobCountsStatement());
-  const failures = await database.all<EdgeFailure>(failedEdgeJobsStatement({ limit: EDGE_STATUS_FAILURE_LIMIT }));
+  const counts = await edgeJobs.countByState();
+  const failures = await edgeJobs.failures({ limit: EDGE_STATUS_FAILURE_LIMIT });
   const spendTodayUsd = await spendLedger.spentOn({
     provider: EDGE_SPEND_PROVIDER,
     day: dayOf({ milliseconds: clock.now() }),
