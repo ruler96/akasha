@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MEMORY_PROTOCOL } from './memory-protocol';
-import { OutputFallbackReason, OutputTextKey, outputTextOf } from './output-text';
+import { OutputFallbackReason, OutputTextKey, outputTemplateOf, outputTextOf } from './output-text';
 
 const ENGLISH_LOCALE = 'en-US';
 const UNCATALOGUED_LOCALE = 'fr-FR';
@@ -36,5 +36,36 @@ describe('the output text catalogue', () => {
       outputTextOf({ key, locale: UNCATALOGUED_LOCALE }).text,
     ]);
     expect(everyText).not.toContain(MEMORY_PROTOCOL);
+  });
+
+  it('fills the named values of a template in English and in Portuguese', () => {
+    expect(
+      outputTemplateOf({ key: OutputTextKey.VerifyDone, locale: ENGLISH_LOCALE, values: { verified: 2, sources: 3, unavailable: 1 } }),
+    ).toEqual({
+      text: 'verified 2 of 3 sources, 1 unavailable and left for the next run',
+      usedLocale: ENGLISH_LOCALE,
+      reason: null,
+    });
+    expect(
+      outputTemplateOf({ key: OutputTextKey.VerifyDone, locale: 'pt-BR', values: { verified: 2, sources: 3, unavailable: 1 } }),
+    ).toEqual({
+      text: 'verificadas 2 de 3 fontes, 1 indisponíveis e deixadas para a próxima execução',
+      usedLocale: 'pt-BR',
+      reason: null,
+    });
+  });
+
+  it('records no-text-for-locale on a template for a locale with no catalogue, filled in English', () => {
+    expect(outputTemplateOf({ key: OutputTextKey.MoveSummary, locale: 'fr-FR', values: { moved: 1, unchanged: 0, failed: 0 } })).toEqual({
+      text: 'moved 1, 0 already in the box, 0 failed',
+      usedLocale: ENGLISH_LOCALE,
+      reason: OutputFallbackReason.NoTextForLocale,
+    });
+  });
+
+  it('throws when a template value is missing, instead of printing undefined', () => {
+    expect(() => outputTemplateOf({ key: OutputTextKey.MoveSummary, locale: ENGLISH_LOCALE, values: { moved: 1 } })).toThrow(
+      'The output text has no value for {unchanged}',
+    );
   });
 });
