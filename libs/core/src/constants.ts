@@ -155,6 +155,7 @@ export const EMBEDDING_FAILED_MESSAGE = 'The embedder did not answer with well-f
 export const EMBEDDING_FAILURE_BACKOFF_BASE_MILLISECONDS = 60_000;
 export const EMBEDDING_FAILURE_BACKOFF_MAX_MILLISECONDS = 60 * 60 * 1000;
 export const DEADLINE_EXCEEDED_MESSAGE = 'The work exceeded its time budget';
+export const VECTOR_SCAN_BUDGET_EXCEEDED_MESSAGE = 'The vector scan exceeded its time budget';
 export const SOURCE_BACKFILL_SOURCES_PER_ALARM = 10;
 export const QUERY_VECTOR_CACHE_CAPACITY = 256;
 export const VECTOR_SCAN_PAGE_ROWS = 2_048;

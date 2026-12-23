@@ -1,7 +1,6 @@
 import {
   AgentRole,
   AuditedTable,
-  createBoxStatement,
   DATABASE_FALSE,
   Domain,
   Sensitivity,
@@ -11,6 +10,7 @@ import {
   type NewHandoff,
 } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
+import { createBoxStatement } from '../src/boxes';
 import { sqlAuditLog, sqlHandoffRepository, sqlUnitOfWork } from '../src';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
