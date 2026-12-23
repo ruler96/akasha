@@ -2,18 +2,16 @@ import { createHash } from 'node:crypto';
 import {
   AgentRole,
   CommitmentStatus,
-  createEntityStatements,
   Domain,
   FactStatus,
-  insertFactStatements,
-  intakeStatements,
   MediaType,
   segmentsOf,
   Sensitivity,
   type GrantScope,
   type SqlDatabase,
   type SqlStatement,
-} from '../src';
+} from '@akasha/core';
+import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 
 export function scopeOf({ role, allowedBoxes = null }: { role: AgentRole; allowedBoxes?: string[] | null }): GrantScope {
   return { role, allowedBoxes };

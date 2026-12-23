@@ -6,7 +6,6 @@ import {
   Sensitivity,
   entityNameStatement,
   FactStatus,
-  insertEdgeStatement,
   RelationKind,
   type GrantScope,
   scopeClause,
@@ -23,6 +22,7 @@ import {
   roleSourceStatement,
   roleTimelineStatement,
 } from '../src/role-statements';
+import { insertEdgeStatement } from '../src/graph-statements';
 import {
   commitmentByIdStatement,
   factByIdStatement,
@@ -46,7 +46,7 @@ import {
   seedFact,
   seedSources,
   WORK_SOURCE,
-} from '../../core/test/graph-fixture';
+} from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 type Row = Record<string, unknown>;

@@ -6,7 +6,6 @@ import {
   Domain,
   EntityKind,
   FactStatus,
-  intakeStatements,
   MediaType,
   normalizeText,
   SearchKind,
@@ -18,6 +17,7 @@ import {
   type SqlDatabase,
   type SqlStatement,
 } from '@akasha/core';
+import { intakeStatements } from '@akasha/store-sqlite';
 import { sqlEmbeddingBackfill } from '@akasha/store-sqlite';
 import { systemPause } from '../src/pause-adapter';
 import { todayIsoDate } from '../src/time';

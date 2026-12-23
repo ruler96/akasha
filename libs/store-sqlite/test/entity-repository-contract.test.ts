@@ -2,7 +2,7 @@ import { Domain, Sensitivity } from '@akasha/core';
 import { describe } from 'vitest';
 import { runEntityRepositoryContract } from '../../core/test/contract/entity-repository-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
-import { seedSources } from '../../core/test/graph-fixture';
+import { seedSources } from './graph-fixture';
 import { sqlEntityRepository, sqlUnitOfWork, sqlWriteOperation } from '../src';
 import { seedContractBoxes } from './contract-boxes';
 

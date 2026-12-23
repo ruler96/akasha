@@ -1,13 +1,11 @@
 import {
-  excerptStatements,
-  intakeStatements,
   registerMediaStatement,
-  staleChunksStatement,
   supersedeSourceStatements,
   type IntakeRepository,
   type SourceTextRow,
   type SqlDatabase,
 } from '@akasha/core';
+import { excerptStatements, intakeStatements, staleChunksStatement } from './graph-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlIntakeRepository({ database }: { database: SqlDatabase }): IntakeRepository {

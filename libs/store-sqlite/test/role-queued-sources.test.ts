@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AgentRole, boxScopeOf, DATABASE_TRUE, Domain, Sensitivity, type SqlDatabase } from '@akasha/core';
-import { boxIdBySlug, seedBoxEntity, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
+import { boxIdBySlug, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { roleQueuedSourcesStatement, roleRecentSourcesStatement, rolePendingStatement } from '../src/role-statements';
 

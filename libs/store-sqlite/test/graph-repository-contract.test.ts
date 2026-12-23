@@ -1,8 +1,9 @@
-import { createEntityStatements, insertEdgeStatement, insertFactStatements, normalizeText } from '@akasha/core';
+import { normalizeText } from '@akasha/core';
+import { createEntityStatements, insertEdgeStatement, insertFactStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from '../../core/test/contract/graph-repository-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
-import { NOW } from '../../core/test/graph-fixture';
+import { NOW } from './graph-fixture';
 import { sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
 

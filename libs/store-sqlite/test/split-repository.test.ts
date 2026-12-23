@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SplitPhase, type SplitProgress, type WriteOperation } from '@akasha/core';
 import { sqlSplitRepository } from '../src/split-repository';
 import { sqlUnitOfWork } from '../src/unit-of-work';
-import { CLIENT_BOX, boxIdBySlug, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
-import { sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from '../../core/test/graph-fixture';
+import { CLIENT_BOX, boxIdBySlug, seedBoxEntity, seedBoxes } from './box-fixture';
+import { sourceStatements, WORK_SOURCE, HEALTH_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
 const SHA256 = 'media-sha-1';
