@@ -8,7 +8,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
-import { rowScopeClauseSql, rowScopeConditionSql } from './box-scope-sql';
+import { rowScopeClauseSql, boxScopeConditionSql } from './box-scope-sql';
 
 const ROLE_FACT_COLUMNS = `f.id AS id, f.predicate AS predicate, f.object_text AS object, f.valid_from AS validFrom,
   f.valid_to AS validTo, f.status AS status, f.source_id AS sourceId, f.domain AS domain, f.sensitivity AS sensitivity`;
@@ -63,7 +63,7 @@ export function roleOpenCommitmentsStatement({
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'c.' });
-  const ownerScope = rowScopeConditionSql({ boxScope, prefix: 'o.' });
+  const ownerScope = boxScopeConditionSql({ boxScope, prefix: 'o.' });
   const ownerFilter: { sql: string; params: SqlParameter[] } =
     entityId === undefined ? { sql: '', params: [] } : { sql: ' AND c.owner_entity_id = ?', params: [entityId] };
   return {
@@ -87,7 +87,7 @@ export function roleSourceStatement({ boxScope, sourceId }: { boxScope: BoxScope
 
 export function readableSourceStatement({ boxScope, sourceId }: { boxScope: BoxScope; sourceId: string }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 's.' });
-  const successorScope = rowScopeConditionSql({ boxScope, prefix: 'successor.' });
+  const successorScope = boxScopeConditionSql({ boxScope, prefix: 'successor.' });
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.media_type AS mediaType, s.original_date AS originalDate,
         s.occurred_at AS occurredAt, s.ingested_at AS ingestedAt, s.url AS url, s.injection_suspected AS injectionSuspected,
@@ -179,7 +179,7 @@ export function entityByAliasStatement({ boxScope, normalizedAlias }: { boxScope
 }
 
 export function entitiesInScopeStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
-  const filter = rowScopeConditionSql({ boxScope, prefix: 'e.' });
+  const filter = boxScopeConditionSql({ boxScope, prefix: 'e.' });
   return {
     sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
       FROM entities e WHERE ${filter.sql}`,
