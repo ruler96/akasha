@@ -86,7 +86,7 @@ export function createMacosKeychain({ runner, service = KEYCHAIN_SERVICE }: { ru
 
 function unsupportedKeychain(): Keychain {
   const refuse = (): Promise<never> => Promise.reject(new Error(UNSUPPORTED_PLATFORM_MESSAGE));
-  return { isAvailable: false, read: async () => null, write: refuse, remove: refuse };
+  return { isAvailable: false, read: refuse, write: refuse, remove: refuse };
 }
 
 export function createKeychain({ platform, runner, service }: { platform: string; runner: CommandRunner; service?: string }): Keychain {

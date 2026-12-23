@@ -1,3 +1,6 @@
+import { MILLISECONDS_PER_SECOND, UTC_DAY_STEP, UTC_MIDNIGHT_SUFFIX } from './constants';
+import { addDays } from './text';
+
 export const DEFAULT_LOCALE = 'en-US';
 export const PORTUGUESE_LOCALE = 'pt-BR';
 export const DEFAULT_TIME_ZONE = 'UTC';
@@ -35,9 +38,48 @@ export function canonicalTimeZoneOf({ candidate }: { candidate: unknown }): stri
 }
 
 const ISO_DATE_LOCALE = 'en-CA';
-
 export function localDayOf({ milliseconds, timeZone }: { milliseconds: number; timeZone: string }): string {
   return new Intl.DateTimeFormat(ISO_DATE_LOCALE, { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(milliseconds);
+}
+
+function partOf({ parts, type }: { parts: Intl.DateTimeFormatPart[]; type: Intl.DateTimeFormatPartTypes }): number {
+  const part = parts.find((candidate) => candidate.type === type);
+  if (part === undefined) throw new Error(`Missing ${type} in the wall clock`);
+  return Number(part.value);
+}
+
+function offsetMillisecondsOf({ milliseconds, timeZone }: { milliseconds: number; timeZone: string }): number {
+  const parts = new Intl.DateTimeFormat(ISO_DATE_LOCALE, {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(milliseconds);
+  const wallClockMilliseconds = Date.UTC(
+    partOf({ parts, type: 'year' }),
+    partOf({ parts, type: 'month' }) - UTC_DAY_STEP,
+    partOf({ parts, type: 'day' }),
+    partOf({ parts, type: 'hour' }),
+    partOf({ parts, type: 'minute' }),
+    partOf({ parts, type: 'second' }),
+  );
+  const wholeSecondMilliseconds = milliseconds - (milliseconds % MILLISECONDS_PER_SECOND);
+  return wallClockMilliseconds - wholeSecondMilliseconds;
+}
+
+function localMidnightMillisecondsOf({ isoDay, timeZone }: { isoDay: string; timeZone: string }): number {
+  const midnightAsUtc = Date.parse(`${isoDay}${UTC_MIDNIGHT_SUFFIX}`);
+  const firstGuess = midnightAsUtc - offsetMillisecondsOf({ milliseconds: midnightAsUtc, timeZone });
+  return midnightAsUtc - offsetMillisecondsOf({ milliseconds: firstGuess, timeZone });
+}
+
+export function nextLocalMidnightMilliseconds({ milliseconds, timeZone }: { milliseconds: number; timeZone: string }): number {
+  const nextDay = addDays({ iso: localDayOf({ milliseconds, timeZone }), days: UTC_DAY_STEP });
+  return localMidnightMillisecondsOf({ isoDay: nextDay, timeZone });
 }
 
 export function parseBrowserLocale({ candidate }: { candidate: unknown }): { locale: string; source: LocaleSource } {

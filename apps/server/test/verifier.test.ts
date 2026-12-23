@@ -18,7 +18,7 @@ describe('Jev verifier through the worker', () => {
     const verdict = await typeSafeJevVerifier({
       recordPaidCall: async () => undefined,
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
-      transportOf: () => typeSafeTransportOf({ url: TYPESAFE_SYSTEM_ONE_URL }),
+      transportOf: () => typeSafeTransportOf({ fetcher: fetch, url: TYPESAFE_SYSTEM_ONE_URL }),
       pause: systemPause,
     }).verify({
       text: 'Ask for the painting quote.',

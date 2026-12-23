@@ -1,4 +1,4 @@
-import { localDayOf, systemClock, type Clock } from '@akasha/core';
+import { localDayOf, type Clock } from '@akasha/core';
 
 export function todayIsoDate({ clock, timeZone }: { clock: Clock; timeZone: string }): string {
   return localDayOf({ milliseconds: clock.now(), timeZone });
@@ -6,10 +6,6 @@ export function todayIsoDate({ clock, timeZone }: { clock: Clock; timeZone: stri
 
 export function instantOf({ clock }: { clock: Clock }): string {
   return new Date(clock.now()).toISOString();
-}
-
-export function nowInstant(): string {
-  return new Date(systemClock.now()).toISOString();
 }
 
 export function instantAfter({ clock, milliseconds }: { clock: Clock; milliseconds: number }): string {
