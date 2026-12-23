@@ -83,7 +83,6 @@ import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';
-import { SQL_ERROR_CAUSE_ENABLED_VALUE } from '../src/constants';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const VAULT = { slug: 'vault', name: 'Vault', domain: Domain.Work, sensitivity: Sensitivity.Secret, restricted: true };
@@ -626,7 +625,7 @@ describe('media text extraction', () => {
         const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
         const database = createDurableDatabase({
           storage: state.storage,
-          exposeCause: env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE,
+          exposeCause: () => true,
         });
         const intakeRepository = sqlIntakeRepository({ database });
         const mediaJobRepository = sqlMediaJobRepository({ database });

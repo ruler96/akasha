@@ -1,12 +1,18 @@
 import type { SqlDatabase, SqlStatement } from '@akasha/core';
 import { STORAGE_ERROR_MESSAGE } from '../constants';
 
-export function createDurableDatabase({ storage, exposeCause }: { storage: DurableObjectStorage; exposeCause: boolean }): SqlDatabase {
+export function createDurableDatabase({
+  storage,
+  exposeCause,
+}: {
+  storage: DurableObjectStorage;
+  exposeCause: () => boolean;
+}): SqlDatabase {
   function rowsOf<Row>(statement: SqlStatement): Row[] {
     try {
       return storage.sql.exec<Record<string, SqlStorageValue>>(statement.sql, ...statement.params).toArray() as Row[];
     } catch (error) {
-      if (!exposeCause) throw new Error(STORAGE_ERROR_MESSAGE);
+      if (!exposeCause()) throw new Error(STORAGE_ERROR_MESSAGE);
       throw new Error(`${STORAGE_ERROR_MESSAGE}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
   }

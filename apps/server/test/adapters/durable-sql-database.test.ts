@@ -52,7 +52,7 @@ describe('Durable Object adapter of the SQL database port', () => {
     const messages = await withBrain({
       owner,
       work: async (_database, storage) => {
-        const database = createDurableDatabase({ storage, exposeCause: false });
+        const database = createDurableDatabase({ storage, exposeCause: () => false });
         await database.run({ sql: INSERT_ENTITY, params: [1, 'Existing', 'person', 'work', 'personal', 'work', 'personal', 'origin'] });
         const failures = [
           database.run({ sql: INSERT_ENTITY, params: [1, 'Duplicate', 'person', 'work', 'personal', 'work', 'personal', 'origin'] }),
@@ -81,7 +81,7 @@ describe('Durable Object adapter of the SQL database port', () => {
     const message = await withBrain({
       owner,
       work: async (_database, storage) => {
-        const database = createDurableDatabase({ storage, exposeCause: true });
+        const database = createDurableDatabase({ storage, exposeCause: () => true });
         return database.all({ sql: 'SELECT * FROM table_that_does_not_exist', params: [] }).then(
           () => 'no failure',
           (error: Error) => error.message,

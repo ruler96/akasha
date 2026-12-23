@@ -1,10 +1,12 @@
 import { AgentRole, Domain, Sensitivity, Tool } from '@akasha/core';
-import { describe, expect, it } from 'vitest';
+import { STORAGE_ERROR_MESSAGE } from '../src/constants';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BASIC_INTAKE, callTool, obtainToken, sourcesOf, toolContent, toolError, toolText } from './client';
 import { queryBrain, withBrain } from './brain';
 import { defaultBoxIdOf } from './default-boxes';
 import { primaryOwner } from './owners';
 import { RENDEZVOUS_MARKER } from './typesafe-fake';
+import { armSqlErrorCause } from './worker-entry';
 
 type Row = Record<string, unknown>;
 type Registration = { sourceId: string; alreadyRegistered: boolean };
@@ -246,6 +248,10 @@ describe('merge_entities', () => {
 describe('intake is one transaction with its entities', () => {
   const TWIN_TEXT = `Two clients file this exact note at once ${RENDEZVOUS_MARKER}`;
 
+  afterEach(() => {
+    armSqlErrorCause({ exposed: true });
+  });
+
   function twin({ token, person }: { token: string; person: string }): ReturnType<typeof callTool> {
     return callTool({
       token,
@@ -277,11 +283,19 @@ describe('intake is one transaction with its entities', () => {
     expect(aliases).toEqual([{ total: 1 }]);
   });
 
-  it('no raw storage message reaches a tool result', async () => {
+  it('a storage failure through the real tool path shows only the generic message when the cause is hidden', async () => {
+    armSqlErrorCause({ exposed: false });
     const token = await ownerToken();
     const responses = await Promise.all([twin({ token, person: 'Zeno Alpha' }), twin({ token, person: 'Zeno Alpha' })]);
     const failures = responses.map((response) => toolError(response)).filter((message) => message !== null);
-    failures.forEach((message) => expect(message).toMatch(/^Storage error/));
+    expect(failures).toEqual([STORAGE_ERROR_MESSAGE]);
+  });
+
+  it('the same storage failure names its SQL cause in the test environment', async () => {
+    const token = await ownerToken();
+    const responses = await Promise.all([twin({ token, person: 'Zeno Alpha' }), twin({ token, person: 'Zeno Alpha' })]);
+    const failures = responses.map((response) => toolError(response)).filter((message) => message !== null);
+    failures.forEach((message) => expect(message).toMatch(/^Storage error: .*UNIQUE constraint failed/));
   });
 });
 
