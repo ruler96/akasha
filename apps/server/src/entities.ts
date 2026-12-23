@@ -1,41 +1,37 @@
 import {
-  auditStatement,
   AuditedTable,
-  createEntityStatements,
-  entitiesInScopeStatement,
-  entityByAliasStatement,
   normalizeText,
   pickEntity,
   targetOfEntity,
   Tool,
+  type AuditLog,
   type Domain,
   type GrantScope,
-  type EntityCandidate,
+  type EntityRepository,
   type EntityRequest,
   type EntityScope,
   type EntityTarget,
   type ResolvedEntity,
   type Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
+  type WriteOperation,
 } from '@akasha/core';
 
 export async function resolveEntity({
-  database,
+  entities,
   grant,
   name,
   scope,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   name: string;
   scope: EntityScope | null;
 }): Promise<ResolvedEntity | null> {
   const normalizedName = normalizeText({ text: name });
-  const aliased = await database.all<EntityCandidate>(entityByAliasStatement({ scope: grant, normalizedAlias: normalizedName }));
+  const aliased = await entities.aliasCandidates({ grant, normalizedAlias: normalizedName });
   const aliasMatch = pickEntity({ candidates: aliased, scope });
   if (aliasMatch !== null) return aliasMatch;
-  const visible = await database.all<EntityCandidate>(entitiesInScopeStatement({ scope: grant }));
+  const visible = await entities.visibleEntities({ grant });
   return pickEntity({ candidates: visible.filter((candidate) => normalizeText({ text: candidate.name }) === normalizedName), scope });
 }
 
@@ -58,25 +54,26 @@ function uniqueRequests({ requests }: { requests: EntityRequest[] }): EntityRequ
 }
 
 async function resolveRequest({
-  database,
+  entities,
   grant,
   request,
   scope,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
   grant: GrantScope;
   request: EntityRequest;
   scope: EntityScope;
 }): Promise<ResolvedEntity | null> {
-  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ database, grant, name, scope })));
+  const found = await Promise.all(namesOf({ request }).map((name) => resolveEntity({ entities, grant, name, scope })));
   const entity = found.find((candidate) => candidate !== null);
   return entity === undefined ? null : entity;
 }
 
-export type EnsuredEntities = { statements: SqlStatement[]; targets: Map<string, EntityTarget> };
+export type EnsuredEntities = { operations: WriteOperation[]; targets: Map<string, EntityTarget> };
 
 export async function ensureEntities({
-  database,
+  entities,
+  auditLog,
   grant,
   requests,
   domain,
@@ -86,7 +83,8 @@ export async function ensureEntities({
   sourceId,
   at,
 }: {
-  database: SqlDatabase;
+  entities: EntityRepository;
+  auditLog: AuditLog;
   grant: GrantScope;
   requests: EntityRequest[];
   domain: Domain;
@@ -97,21 +95,23 @@ export async function ensureEntities({
   at: string;
 }): Promise<EnsuredEntities> {
   const unique = uniqueRequests({ requests });
-  const found = await Promise.all(unique.map((request) => resolveRequest({ database, grant, request, scope: { boxId } })));
-  const statements = unique.flatMap((request, index): SqlStatement[] => {
+  const found = await Promise.all(unique.map((request) => resolveRequest({ entities, grant, request, scope: { boxId } })));
+  const operations = unique.flatMap((request, index): WriteOperation[] => {
     if (found[index] !== null) return [];
     return [
-      ...createEntityStatements({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
-      auditStatement({
-        role: grant.role,
-        action: Tool.Remember,
-        table: AuditedTable.Entities,
-        target: sourceId,
-        detail: `entity created by ${model}`,
-        domain,
-        sensitivity,
-        boxId,
-        at,
+      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
+      auditLog.auditOperation({
+        entry: {
+          role: grant.role,
+          action: Tool.Remember,
+          table: AuditedTable.Entities,
+          target: sourceId,
+          detail: `entity created by ${model}`,
+          domain,
+          sensitivity,
+          boxId,
+          at,
+        },
       }),
     ];
   });
@@ -125,7 +125,7 @@ export async function ensureEntities({
       return keysOf({ request }).map((key): [string, EntityTarget] => [key, target]);
     }),
   );
-  return { statements, targets };
+  return { operations, targets };
 }
 
 export function targetOfName({ targets, name }: { targets: Map<string, EntityTarget>; name: string }): EntityTarget {

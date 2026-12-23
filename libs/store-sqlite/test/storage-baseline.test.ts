@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  boxScopeOf,
   Domain,
-  dueMediaJobStatement,
   ExportRecordKind,
-  exportRowsStatement,
   Sensitivity,
   type GrantScope,
   type SqlDatabase,
@@ -13,6 +10,8 @@ import {
 } from '@akasha/core';
 import { roleTimelineStatement } from '../src/role-statements';
 import { sqlSpendLedger } from '../src';
+import { exportRowsStatement } from '../src/export-repository';
+import { dueMediaJobStatement } from '../src/media-job-repository';
 import { createBoxStatement, visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
@@ -73,9 +72,7 @@ async function runScenarios(): Promise<{ recorder: RecordingDatabase; inner: Nod
   );
   await recorder.all(visibleBoxesStatement({ scope: OWNER_SCOPE }));
   await recorder.first(visibleBoxBySlugStatement({ scope: OWNER_SCOPE, slug: 'career' }));
-  await recorder.all(
-    roleTimelineStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }), entityId: SCENARIO_ENTITY_ID, limit: SCENARIO_LIMIT }),
-  );
+  await recorder.all(roleTimelineStatement({ boxScope: boxScopeOf({ scope: OWNER_SCOPE }), entityId: SCENARIO_ENTITY_ID, limit: SCENARIO_LIMIT }));
   await recorder.all(
     exportRowsStatement({
       scope: OWNER_SCOPE,

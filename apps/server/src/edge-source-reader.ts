@@ -1,10 +1,10 @@
-import { DATABASE_TRUE, sourceTextStatement, type SourceTextRow, type SqlDatabase } from '@akasha/core';
+import { DATABASE_TRUE, type IntakeRepository } from '@akasha/core';
 import type { EdgeSourceReader } from './edge-extraction-runner';
 
-export function edgeSourceReaderOf({ database }: { database: SqlDatabase }): EdgeSourceReader {
+export function edgeSourceReaderOf({ intakeRepository }: { intakeRepository: IntakeRepository }): EdgeSourceReader {
   return {
     readSource: async ({ sourceId }) => {
-      const row = await database.first<SourceTextRow>(sourceTextStatement({ sourceId }));
+      const row = await intakeRepository.sourceTextOf({ sourceId });
       if (row === null) return null;
       return { text: row.text, sensitivity: row.sensitivity, injectionSuspected: row.injectionSuspected === DATABASE_TRUE };
     },

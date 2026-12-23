@@ -43,10 +43,6 @@ export type ReadableSourceRow = {
 
 export type SourceMediaRow = { sha256: string; mime: string; size: number };
 
-export function sourceByHashStatement({ contentHash, boxId }: { contentHash: string; boxId: number }): SqlStatement {
-  return { sql: 'SELECT id FROM sources WHERE content_hash = ? AND box_id = ?', params: [contentHash, boxId] };
-}
-
 export function searchRateLimitMessage({ retryAfterSeconds }: { retryAfterSeconds: number }): string {
   return `Search rate limit reached; try again in ${retryAfterSeconds} seconds`;
 }
