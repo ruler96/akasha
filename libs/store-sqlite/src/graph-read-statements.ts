@@ -155,7 +155,7 @@ export function neighborEdgesStatement({
   ignoredChunkKinds,
 }: {
   entityId: number;
-  boxId: number;
+  boxId: number | null;
   asOf: string;
   relation?: RelationKind;
   limit: number;
@@ -166,12 +166,27 @@ export function neighborEdgesStatement({
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
+  const boxFilter = boxFilterOf({ boxId });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
-      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?) AND e.box_id = ? AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
+      WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, entityId, boxId, asOf, asOf, ...relationFilter.params, ...scopeFilter.params, ...visibilityFilter.params, limit],
+    params: [
+      entityId,
+      entityId,
+      ...boxFilter.params,
+      asOf,
+      asOf,
+      ...relationFilter.params,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      limit,
+    ],
   };
+}
+
+function boxFilterOf({ boxId }: { boxId: number | null }): { sql: string; params: SqlParameter[] } {
+  return boxId === null ? { sql: '', params: [] } : { sql: ' AND e.box_id = ?', params: [boxId] };
 }
 
 export function edgesBetweenStatement({
@@ -184,19 +199,29 @@ export function edgesBetweenStatement({
 }: {
   entityId: number;
   otherEntityId: number;
-  boxId: number;
+  boxId: number | null;
   limit: number;
   boxScope: BoxScope;
   ignoredChunkKinds: ChunkKind[];
 }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
+  const boxFilter = boxFilterOf({ boxId });
   return {
     sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
-      WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))
-        AND e.box_id = ? AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
+      WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))${boxFilter.sql}
+        AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
-    params: [entityId, otherEntityId, otherEntityId, entityId, boxId, ...scopeFilter.params, ...visibilityFilter.params, limit],
+    params: [
+      entityId,
+      otherEntityId,
+      otherEntityId,
+      entityId,
+      ...boxFilter.params,
+      ...scopeFilter.params,
+      ...visibilityFilter.params,
+      limit,
+    ],
   };
 }
 
