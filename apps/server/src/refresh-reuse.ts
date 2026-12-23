@@ -1,7 +1,7 @@
 import type { Clock } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from './constants';
-import { claimRefreshToken, releaseRefreshToken } from './directory';
+
 import { HttpMethod, HttpStatus } from './enums';
 import { revokeGrantWithBoxes } from './grants';
 import { GrantStoreError, type GrantStore } from './grant-store';
@@ -10,6 +10,7 @@ import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { instantBefore, instantOf } from './time';
 import { directoryOf } from './config';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
@@ -87,8 +88,7 @@ export async function serveWithRefreshGuard({
 }): Promise<Response> {
   const presented = await presentedTokenOf({ request });
   if (presented === null) return serve(request);
-  const isFirstUse = await claimRefreshToken({
-    directory: directoryOf({ env }),
+  const isFirstUse = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).claimRefreshToken({
     tokenHash: presented.tokenHash,
     grantId: presented.grantId,
     ownerId: presented.ownerId,
@@ -96,7 +96,8 @@ export async function serveWithRefreshGuard({
     spentBefore: instantBefore({ clock, milliseconds: REFRESH_TOKEN_IDLE_SECONDS * MILLISECONDS_PER_SECOND }),
   });
   if (!isFirstUse) return replyToReuse({ env, helpers, grants, presented });
-  const releaseClaim = (): Promise<void> => releaseRefreshToken({ directory: directoryOf({ env }), tokenHash: presented.tokenHash });
+  const releaseClaim = (): Promise<void> =>
+    d1DirectoryStoreOf({ directory: directoryOf({ env }) }).releaseRefreshToken({ tokenHash: presented.tokenHash });
   const response = await serve(request).catch(async (error: unknown) => {
     await releaseClaim();
     throw error;
