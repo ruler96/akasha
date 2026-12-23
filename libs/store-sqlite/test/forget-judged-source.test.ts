@@ -4,7 +4,7 @@ import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { BOX_SLUG, databaseWithBox, seedSource } from './edge-job-fixture';
 
 const MOVE_TARGET_SLUG = 'work-moved';
-import { createEntityStatements, mergeEntitiesStatements } from '../src/graph-statements';
+import { createEntityStatements, insertFactStatements, mergeEntitiesStatements } from '../src/graph-statements';
 import { createBoxStatement } from '../src/boxes';
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlGraphRepository, sqlSourceMoveRepository, sqlUnitOfWork } from '../src';
 
@@ -195,11 +195,7 @@ describe('other paths that delete edges with origins', () => {
 });
 
 describe('moving a source out of its box', () => {
-  it('moves an edge with its endpoints and keeps its origin, with no error', async () => {
-    const lia = await seedEntityOf({ name: 'Lia', originSourceId: KEPT_SOURCE_ID });
-    const caio = await seedEntityOf({ name: 'Caio', originSourceId: FORGOTTEN_SOURCE_ID });
-    await insertEdgeBetween({ from: lia, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
-    await citeEdge({ from: lia, to: caio, sourceId: KEPT_SOURCE_ID });
+  it('deletes an edge whose endpoint stays in the old box, with its origin, with no error', async () => {
     await database.transaction([
       createBoxStatement({
         slug: MOVE_TARGET_SLUG,
@@ -213,6 +209,41 @@ describe('moving a source out of its box', () => {
     ]);
     const target = await database.first<{ id: number }>({ sql: 'SELECT id FROM boxes WHERE slug = ?', params: [MOVE_TARGET_SLUG] });
     if (target === null) throw new Error('Target box not seeded');
+    const lia = await seedEntityOf({ name: 'Lia', originSourceId: KEPT_SOURCE_ID });
+    const caio = await seedEntityOf({ name: 'Caio', originSourceId: FORGOTTEN_SOURCE_ID });
+    await database.transaction(
+      insertFactStatements({
+        entity: { entityId: lia },
+        predicate: 'conhece',
+        object: 'Caio',
+        validFrom: VALID_FROM,
+        confidence: 1,
+        originModel: 'test',
+        status: FactStatus.Accepted,
+        sourceId: KEPT_SOURCE_ID,
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        boxId,
+        indexText: 'conhece Caio',
+      }),
+    );
+    await database.transaction(
+      createEntityStatements({
+        request: { name: 'Lia', aliases: [] },
+        domain: Domain.Work,
+        sensitivity: Sensitivity.Personal,
+        boxId: target.id,
+        originSourceId: KEPT_SOURCE_ID,
+      }),
+    );
+    const liaInTarget = await database.first<{ id: number }>({
+      sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+      params: ['Lia', target.id],
+    });
+    if (liaInTarget === null) throw new Error('Lia not seeded in the target box');
+    await insertEdgeBetween({ from: liaInTarget.id, to: caio, sourceId: KEPT_SOURCE_ID });
+    await insertEdgeBetween({ from: lia, to: caio, sourceId: FORGOTTEN_SOURCE_ID });
+    await citeEdge({ from: lia, to: caio, sourceId: KEPT_SOURCE_ID });
 
     await sqlSourceMoveRepository({ database }).moveSources({
       sources: [{ sourceId: FORGOTTEN_SOURCE_ID, fromBoxId: boxId }],
@@ -220,7 +251,8 @@ describe('moving a source out of its box', () => {
       audits: [],
     });
 
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(1);
-    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [FORGOTTEN_SOURCE_ID] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edge_origins', params: [] })).toBe(0);
+    expect(await countOf({ sql: 'SELECT COUNT(*) AS total FROM edges WHERE source_id = ?', params: [KEPT_SOURCE_ID] })).toBe(1);
   });
 });
