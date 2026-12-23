@@ -26,26 +26,6 @@ export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: n
 
 export const SPEND_LEDGER_ROW_MISSING = 0;
 
-export function memorySpendLedger(): SpendLedger {
-  const totals = new Map<string, number>();
-  return {
-    spentOn: async ({ provider, day }) => {
-      const total = totals.get(`${provider}:${day}`);
-      if (total === undefined) return SPEND_LEDGER_ROW_MISSING;
-      return total;
-    },
-    record: async ({ provider, day, costUsd }) => {
-      const key = `${provider}:${day}`;
-      const total = totals.get(key);
-      if (total === undefined) {
-        totals.set(key, costUsd);
-        return;
-      }
-      totals.set(key, total + costUsd);
-    },
-  };
-}
-
 const BUDGET_EXHAUSTED_VERDICT: VerificationVerdict = {
   status: VerificationVerdictStatus.Failed,
   failureKind: ProviderFailureKind.BudgetExhausted,

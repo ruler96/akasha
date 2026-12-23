@@ -5,13 +5,13 @@ import {
   EMBEDDING_SPEND_PROVIDER,
   EmbedOutcomeKind,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   Tool,
   VerificationLanguage,
   type SqlDatabase,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
@@ -101,7 +101,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
-    random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
+    random: { uuid: () => crypto.randomUUID(), fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
@@ -110,7 +110,7 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
 
 export async function rememberIn({ database, slug, text }: { database: SqlDatabase; slug: string; text: string }) {
   const context = roleContextOf({ database });
-  const choice = await chooseBox({ context, slug });
+  const choice = await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug });
   if (choice.box === null) throw new Error(choice.message);
   return ingestSource({
     context,

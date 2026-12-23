@@ -231,7 +231,12 @@ export function registerOwnerMediaTools({ server, context }: { server: ToolServe
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ items }) => {
-      const choices = await Promise.all(items.map(async (item) => ({ item, choice: await chooseBox({ context, slug: item.box }) })));
+      const choices = await Promise.all(
+        items.map(async (item) => ({
+          item,
+          choice: await chooseBox({ boxRepository: context.boxRepository, scope: context.scope, slug: item.box }),
+        })),
+      );
       const refusals = choices.flatMap(({ choice }) => (choice.box === null ? [choice.message] : []));
       if (refusals.length > 0) return errorResult({ message: refusals.join(' ') });
       const at = instantOf({ clock: context.clock });

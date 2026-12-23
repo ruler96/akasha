@@ -1,7 +1,6 @@
 import {
   DATABASE_TRUE,
   FTS_PREFIX_MARK,
-  scopeClause,
   SEARCH_LINES_PER_SOURCE,
   SEARCH_SNIPPET_CLOSING,
   SEARCH_SNIPPET_ELLIPSIS,
@@ -9,7 +8,7 @@ import {
   SEARCH_SNIPPET_TOKENS,
   SearchKind,
   TermMatch,
-  type GrantScope,
+  type BoxScope,
   type LexicalIndex,
   type LexicalQuery,
   type PassagePositionRow,
@@ -19,6 +18,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { rowScopeClauseSql } from './box-scope-sql';
 
 type StoredSearchRow = Omit<SearchRow, 'injectionSuspected'> & { injectionSuspected: number };
 
@@ -38,14 +38,14 @@ function placeholdersOf({ values }: { values: SqlParameter[] }): string {
   return values.map(() => '?').join(', ');
 }
 
-function searchStatement({ terms, match, prefixMinLength, kind, sourceIds, scope, limit }: LexicalQuery): SqlStatement {
+function searchStatement({ terms, match, prefixMinLength, kind, sourceIds, boxScope, limit }: LexicalQuery): SqlStatement {
   if (terms.length === 0) throw new Error('Search without terms');
   const kindFilter = kind === undefined ? { sql: '', params: [] } : { sql: ' AND si.kind = ?', params: [kind] };
   const sourceFilter: { sql: string; params: SqlParameter[] } =
     sourceIds === undefined
       ? { sql: '', params: [] }
       : { sql: ` AND si.source_id IN (${placeholdersOf({ values: sourceIds })})`, params: sourceIds };
-  const scopeFilter = scopeClause({ scope, prefix: 'si.' });
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'si.' });
   return {
     sql: `WITH matched AS (
         SELECT si.kind AS kind, si.reference AS reference, si.source_id AS sourceId,
@@ -78,8 +78,8 @@ function searchStatement({ terms, match, prefixMinLength, kind, sourceIds, scope
   };
 }
 
-function passagePositionsStatement({ term, scope, limit }: { term: string; scope: GrantScope; limit: number }): SqlStatement {
-  const scopeFilter = scopeClause({ scope, prefix: 'si.' });
+function passagePositionsStatement({ term, boxScope, limit }: { term: string; boxScope: BoxScope; limit: number }): SqlStatement {
+  const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'si.' });
   return {
     sql: `SELECT si.source_id AS sourceId, ev.span_start AS position
       FROM search_index si JOIN evidence ev ON ev.id = CAST(si.reference AS INTEGER)
@@ -88,8 +88,8 @@ function passagePositionsStatement({ term, scope, limit }: { term: string; scope
   };
 }
 
-function sourceSummariesStatement({ sourceIds, scope }: { sourceIds: string[]; scope: GrantScope }): SqlStatement {
-  const visibility = scopeClause({ scope, prefix: 's.' });
+function sourceSummariesStatement({ sourceIds, boxScope }: { sourceIds: string[]; boxScope: BoxScope }): SqlStatement {
+  const visibility = rowScopeClauseSql({ boxScope, prefix: 's.' });
   return {
     sql: `SELECT s.id AS sourceId, s.title AS title, b.slug AS box, s.original_date AS originalDate, s.ingested_at AS ingestedAt
       FROM sources s JOIN boxes b ON b.id = s.box_id WHERE s.id IN (SELECT value FROM json_each(?))${visibility.sql}`,
@@ -103,7 +103,7 @@ export function sqlLexicalIndex({ database }: { database: SqlDatabase }): Lexica
       const rows = await database.all<StoredSearchRow>(searchStatement(query));
       return rows.map((row) => ({ ...row, injectionSuspected: row.injectionSuspected === DATABASE_TRUE }));
     },
-    passagePositions: ({ term, scope, limit }) => database.all<PassagePositionRow>(passagePositionsStatement({ term, scope, limit })),
-    sourceSummaries: ({ sourceIds, scope }) => database.all<SourceSummary>(sourceSummariesStatement({ sourceIds, scope })),
+    passagePositions: ({ term, boxScope, limit }) => database.all<PassagePositionRow>(passagePositionsStatement({ term, boxScope, limit })),
+    sourceSummaries: ({ sourceIds, boxScope }) => database.all<SourceSummary>(sourceSummariesStatement({ sourceIds, boxScope })),
   };
 }

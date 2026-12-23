@@ -6,6 +6,7 @@ import { OPERATOR_ROUTE } from '../src/constants';
 import { HttpMethod, HttpStatus, OwnerDeletionMode, OwnerDeletionRefusal } from '../src/enums';
 import { handleOwnerDeletionOperator } from '../src/operator-route';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
+import { testTimingSafeComparer } from './timing-safe-comparer';
 
 const OPERATOR_TOKEN = 'test-operator-token';
 const WRONG_TOKEN = 'wrong-operator-token';
@@ -37,6 +38,7 @@ describe('operator route', () => {
   it('answers 404 to every request when no operator token is configured', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
+      timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: operatorRequest({ body: { ownerId: owner.ownerId, mode: OwnerDeletionMode.Plan, confirmation: DISPLAY_NAME } }),
       env: { ...env, OPERATOR_TOKEN: undefined },
@@ -48,6 +50,7 @@ describe('operator route', () => {
   it('answers 404 when the configured operator token is empty, even to an empty bearer', async () => {
     const owner = await suspendedOwner();
     const response = await handleOwnerDeletionOperator({
+      timingSafeComparer: testTimingSafeComparer,
       clock: systemClock,
       request: new Request(ROUTE_URL, {
         method: HttpMethod.Post,

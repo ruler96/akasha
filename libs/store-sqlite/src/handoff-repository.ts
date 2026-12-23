@@ -4,6 +4,7 @@ import {
   type HandoffRecord,
   type HandoffRepository,
   type HandoffListRecord,
+  boxScopeOf,
   type HandoffPickupRecord,
   type SqlDatabase,
 } from '@akasha/core';
@@ -28,16 +29,18 @@ export function sqlHandoffRepository({ database }: { database: SqlDatabase }): H
       return inserted.id;
     },
     visibleHandoffs: ({ scope, beforeId, limit, since }) =>
-      database.all<HandoffListRecord>(visibleHandoffsStatement({ scope, beforeId, limit, since })),
-    visibleHandoff: ({ scope, handoffId, since }) => database.first<HandoffRecord>(visibleHandoffStatement({ scope, handoffId, since })),
+      database.all<HandoffListRecord>(visibleHandoffsStatement({ boxScope: boxScopeOf({ scope }), beforeId, limit, since })),
+    visibleHandoff: ({ scope, handoffId, since }) =>
+      database.first<HandoffRecord>(visibleHandoffStatement({ boxScope: boxScopeOf({ scope }), handoffId, since })),
     openHandoffCount: async ({ scope, since }) => {
-      const row = await database.first<{ open: number }>(handoffSummaryStatement({ scope, since }));
+      const row = await database.first<{ open: number }>(handoffSummaryStatement({ boxScope: boxScopeOf({ scope }), since }));
       if (row === null) throw new Error(HANDOFF_COUNT_MISSING_MESSAGE);
       return row.open;
     },
     recordPickupOperation: ({ handoffId, model, at, keep }) =>
       sqlWriteOperation({ statements: recordPickupStatements({ handoffId, model, at, keep }) }),
     pickups: ({ handoffId }) => database.all<HandoffPickupRecord>(handoffPickupsStatement({ handoffId })),
-    closeOperation: ({ scope, handoffId, at }) => sqlWriteOperation({ statements: [closeHandoffStatement({ scope, handoffId, at })] }),
+    closeOperation: ({ scope, handoffId, at }) =>
+      sqlWriteOperation({ statements: [closeHandoffStatement({ boxScope: boxScopeOf({ scope }), handoffId, at })] }),
   };
 }

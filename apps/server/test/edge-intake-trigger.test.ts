@@ -6,7 +6,6 @@ import {
   EdgeJobState,
   EmbedOutcomeKind,
   MediaType,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   Tool,
@@ -20,6 +19,7 @@ import { IntakeStatus } from '../src/source-intake';
 import { rememberIn } from './edge-intake-helpers';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const INTAKE_MODEL = 'test-model';
 const ELIGIBLE_TEXT = 'Helena é sócia da Brisa Tecnologia desde 2024';
