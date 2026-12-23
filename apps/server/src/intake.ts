@@ -92,6 +92,27 @@ async function endpointOf({
   };
 }
 
+async function unmatchedEndpointRequestsOf({
+  unifiedEntities,
+  grant,
+  names,
+  boxId,
+}: {
+  unifiedEntities: UnifiedEntityNames;
+  grant: GrantScope;
+  names: string[];
+  boxId: number;
+}): Promise<EntityRequest[]> {
+  const decisions = await Promise.all(
+    names.map(async (name) => {
+      const request: EntityRequest = { name, aliases: [], kind: EntityKind.Person };
+      const visible = await visibleNamesOf({ unifiedEntities, grant, request });
+      return { request, decision: nameDecisionOf({ request, boxId, names: visible }) };
+    }),
+  );
+  return decisions.filter(({ decision }) => decision.entity === null && decision.mergeCandidates.length > 0).map(({ request }) => request);
+}
+
 export async function classificationOperations({
   entities,
   unifiedEntities,
@@ -122,6 +143,8 @@ export async function classificationOperations({
   at: string;
 }): Promise<ClassificationOutcome> {
   const relationships: Relationship[] = classification.relationships === undefined ? [] : classification.relationships;
+  const endpointNames = relationships.flatMap((relationship) => [relationship.from, relationship.to]);
+  const unmatchedEndpoints = await unmatchedEndpointRequestsOf({ unifiedEntities, grant, names: endpointNames, boxId });
   const { operations, targets } = await ensureEntities({
     entities,
     unifiedEntities,
@@ -131,6 +154,7 @@ export async function classificationOperations({
       ...classification.people.map((person) => ({ name: person.canonical, aliases: [person.mention], kind: EntityKind.Person })),
       ...classification.facts.map((fact) => ({ name: fact.subject, aliases: [], kind: EntityKind.Person })),
       ...classification.commitments.map((commitment) => ({ name: commitment.who, aliases: [], kind: EntityKind.Person })),
+      ...unmatchedEndpoints,
     ],
     domain,
     sensitivity,
