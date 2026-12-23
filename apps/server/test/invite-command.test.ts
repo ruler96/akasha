@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INVITE_TTL_SECONDS, MILLISECONDS_PER_SECOND, OWNER_INVITE_TTL_SECONDS } from '../src/constants';
 import { INVITE_TOKEN_PATTERN, generateInviteToken, hashInviteToken } from '../src/invite-token';
 import { inviteLink, inviteStatement, parseInviteArguments, publicOriginOf, wranglerExecuteArguments } from '../scripts/invite-command';
+import { testRandom } from './system-random';
 
 const OWNER_ID = '0b9c4a8e-7f3d-4c52-9a1e-6d2f8b3c5e71';
 const CREATED_AT = new Date('2026-12-16T12:00:00.000Z');
@@ -20,9 +21,9 @@ PUBLIC_ORIGIN = "https://akasha.example.com"
 
 describe('invite token', () => {
   it('is 32 random bytes in base64url and different every time', () => {
-    const first = generateInviteToken();
+    const first = generateInviteToken({ random: testRandom });
     expect(first).toMatch(INVITE_TOKEN_PATTERN);
-    expect(generateInviteToken()).not.toBe(first);
+    expect(generateInviteToken({ random: testRandom })).not.toBe(first);
   });
 
   it('is stored as the SHA-256 hex digest of the token', async () => {
@@ -80,7 +81,7 @@ describe('invite statement', () => {
   });
 
   it('never contains the token, only what the caller passes as the hash', async () => {
-    const token = generateInviteToken();
+    const token = generateInviteToken({ random: testRandom });
     const statement = inviteStatement({ tokenHash: await hashInviteToken({ token }), label: 'Mom', ownerId: null, createdAt: CREATED_AT });
     expect(statement).not.toContain(token);
   });

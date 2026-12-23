@@ -1,5 +1,5 @@
 import {
-  type MediaBlobStore,
+  type MediaBlobReader,
   backoffMillisecondsOf,
   isEmailOf,
   isGenericMimeOf,
@@ -67,7 +67,7 @@ export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange 
 
 export type MediaVerifier = ({ text }: { text: string }) => Promise<VerificationDecision | null>;
 
-export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
+export function readMediaOf({ blobs }: { blobs: MediaBlobReader }): ReadMedia {
   return async ({ sha256, range }) => {
     try {
       return range === null ? await blobs.read({ sha256 }) : await blobs.readRange({ sha256, offset: range.offset, length: range.length });

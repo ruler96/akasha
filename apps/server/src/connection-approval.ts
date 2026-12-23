@@ -1,4 +1,12 @@
-import { AgentRole, ConnectionBoxMode, outputTextOf, OutputTextKey, type Clock, type ConnectionBoxSelection } from '@akasha/core';
+import {
+  AgentRole,
+  ConnectionBoxMode,
+  outputTextOf,
+  OutputTextKey,
+  type Clock,
+  type ConnectionBoxSelection,
+  type Random,
+} from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
@@ -38,16 +46,24 @@ const METHOD_NOT_ALLOWED_TEXT = 'Method not allowed';
 const TOO_MANY_REQUESTS_TEXT = 'Too many requests';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 
-type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord; clock: Clock };
+type ApprovalContext = {
+  request: Request;
+  env: Cloudflare.Env;
+  helpers: OAuthHelpers;
+  approval: ApprovalRecord;
+  clock: Clock;
+  random: Random;
+};
 
 function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });
 }
 
-function invalidApprovalPage({ locale }: { locale: string }): Response {
+function invalidApprovalPage({ locale, random }: { locale: string; random: Random }): Response {
   const title = outputTextOf({ key: OutputTextKey.InvalidApprovalTitle, locale });
   const message = outputTextOf({ key: OutputTextKey.InvalidApprovalBody, locale });
   return pageResponse({
+    random,
     title,
     body: `<h1>${title.text}</h1><p>${message.text}</p>`,
     script: NO_SCRIPT,
@@ -75,12 +91,23 @@ function refusedTextScriptOf({ text }: { text: string }): string {
   return `<script id="refused-text" type="application/json">${JSON.stringify(text).replace(/</g, '\\u003c')}</script>`;
 }
 
-function approvalPage({ approval, identity, locale }: { approval: ApprovalRecord; identity: GrantIdentity; locale: string }): Response {
+function approvalPage({
+  approval,
+  identity,
+  locale,
+  random,
+}: {
+  approval: ApprovalRecord;
+  identity: GrantIdentity;
+  locale: string;
+  random: Random;
+}): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
   const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
   const clientName = clientNameTextOf({ identity, locale });
   const title = outputTextOf({ key: OutputTextKey.ApproveTitle, locale });
   return pageResponse({
+    random,
     title,
     body: `<section id="approval">
 <h1>${title.text}</h1>
@@ -105,12 +132,12 @@ ${refusedTextScriptOf({ text: textOf(OutputTextKey.ApprovalRefused) })}
   });
 }
 
-async function respondWithPage({ request, env, helpers, approval }: ApprovalContext): Promise<Response> {
+async function respondWithPage({ request, env, helpers, approval, random }: ApprovalContext): Promise<Response> {
   const owner = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOwner({ ownerId: approval.ownerId });
   const locale = owner === null ? requestLocaleOf({ request }) : owner.userLocale.locale;
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
-  if (identity === null) return invalidApprovalPage({ locale });
-  return approvalPage({ approval, identity, locale });
+  if (identity === null) return invalidApprovalPage({ locale, random });
+  return approvalPage({ approval, identity, locale, random });
 }
 
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
@@ -213,11 +240,13 @@ export async function handleConnectionApproval({
   env,
   helpers,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   const match = APPROVAL_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
@@ -233,7 +262,7 @@ export async function handleConnectionApproval({
     at: instantOf({ clock }),
   });
   const isPage = request.method === HttpMethod.Get;
-  if (approval === null && isPage) return invalidApprovalPage({ locale: requestLocaleOf({ request }) });
+  if (approval === null && isPage) return invalidApprovalPage({ locale: requestLocaleOf({ request }), random });
   if (approval === null) return invalidApprovalJson();
-  return respondToStep({ context: { request, env, helpers, approval, clock }, step: step as ApprovalStep | undefined });
+  return respondToStep({ context: { request, env, helpers, approval, clock, random }, step: step as ApprovalStep | undefined });
 }

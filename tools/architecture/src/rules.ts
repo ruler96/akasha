@@ -483,6 +483,21 @@ function dynamicImportOf({ call }: { call: ts.CallExpression }): string[] {
 }
 
 const PROCESSOR_ADAPTER_SPECIFIER_PATTERN = /-adapter$/;
+const ADAPTER_UNIT_TEST_PATTERN = /-adapter(\.[\w-]+)?\.test\.ts$/;
+const TEST_KIND_SUFFIX_PATTERN = /(\.[\w-]+)?\.test\.ts$/;
+const CONTRACT_TEST_PATTERN = /\.contract\.test\.ts$/;
+
+function isAdapterUnitTestImport({ file, specifier }: { file: string; specifier: string }): boolean {
+  return ADAPTER_UNIT_TEST_PATTERN.test(file) && basename(specifier) === basename(file).replace(TEST_KIND_SUFFIX_PATTERN, '');
+}
+
+function isContractTestFile({ file }: { file: string }): boolean {
+  return CONTRACT_TEST_PATTERN.test(file);
+}
+
+function isAllowedAdapterImport({ file, specifier }: { file: string; specifier: string }): boolean {
+  return isContractTestFile({ file }) || isAdapterUnitTestImport({ file, specifier });
+}
 
 function isExportedValueStatement({ statement }: { statement: ts.Statement }): boolean {
   if (ts.isExportDeclaration(statement)) return true;
@@ -530,7 +545,7 @@ export function processorImportViolationsOf({
     .filter((specifier) => {
       if (isRoot) return false;
       if (specifier === PROCESSOR_MODULE) return !isAdapterFile({ file, adapterDirectories });
-      return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier);
+      return PROCESSOR_ADAPTER_SPECIFIER_PATTERN.test(specifier) && !isAllowedAdapterImport({ file, specifier });
     })
     .map((detail) => ({ file, rule: Rule.Processor, detail }));
 }

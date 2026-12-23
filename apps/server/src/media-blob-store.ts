@@ -4,6 +4,7 @@ import {
   type MediaBlobObject,
   type MediaBlobStore,
   type MediaBlobWriteOutcome,
+  type MediaBlobWriter,
   type MediaUploadedPart,
 } from '@akasha/core';
 import { mediaKeyOf, stagingKeyOf } from './media-key';
@@ -97,7 +98,7 @@ export async function storeMediaBlob({
   body,
   register,
 }: {
-  blobs: Pick<MediaBlobStore, 'write'>;
+  blobs: MediaBlobWriter;
   sha256: string;
   mime: string;
   body: MediaBlobBody;
