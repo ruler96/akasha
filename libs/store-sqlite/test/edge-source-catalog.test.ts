@@ -18,9 +18,21 @@ describe('sqlEdgeSourceCatalog', () => {
   it('lists the backlog sources with their injection flag as a boolean', async () => {
     const database = await databaseWithBox();
     await seedSource({ database, sourceId: 'source-backlog' });
-    const sources = await sqlEdgeSourceCatalog({ database }).backlogSources();
+    const sources = await sqlEdgeSourceCatalog({ database }).backlogPage({ after: null, limit: 10 });
     expect(sources).toEqual([
       expect.objectContaining({ sourceId: 'source-backlog', sensitivity: Sensitivity.Personal, injectionSuspected: false }),
     ]);
+  });
+
+  it('pages the backlog in ingestion order from a cursor', async () => {
+    const database = await databaseWithBox();
+    for (const sourceId of ['source-a', 'source-b', 'source-c']) await seedSource({ database, sourceId });
+    const catalog = sqlEdgeSourceCatalog({ database });
+    const first = await catalog.backlogPage({ after: null, limit: 2 });
+    const last = first.at(-1);
+    if (last === undefined) throw new Error('first page is empty');
+    const second = await catalog.backlogPage({ after: { ingestedAt: last.ingestedAt, sourceId: last.sourceId }, limit: 2 });
+    expect(first.map((source) => source.sourceId)).toEqual(['source-a', 'source-b']);
+    expect(second.map((source) => source.sourceId)).toEqual(['source-c']);
   });
 });
