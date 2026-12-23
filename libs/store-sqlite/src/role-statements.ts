@@ -166,3 +166,23 @@ export function roleFactStatement({ boxScope, factId }: { boxScope: BoxScope; fa
     params: [factId, ...filter.params],
   };
 }
+
+export function entityByAliasStatement({ boxScope, normalizedAlias }: { boxScope: BoxScope; normalizedAlias: string }): SqlStatement {
+  const aliasScope = rowScopeClauseSql({ boxScope, prefix: 'a.' });
+  const entityScope = rowScopeClauseSql({ boxScope, prefix: 'e.' });
+  return {
+    sql: `SELECT DISTINCT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
+      FROM entity_aliases a JOIN entities e ON e.id = a.entity_id
+      WHERE a.normalized_alias = ?${aliasScope.sql}${entityScope.sql}`,
+    params: [normalizedAlias, ...aliasScope.params, ...entityScope.params],
+  };
+}
+
+export function entitiesInScopeStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
+  const filter = boxScopeConditionSql({ boxScope, prefix: 'e.' });
+  return {
+    sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
+      FROM entities e WHERE ${filter.sql}`,
+    params: filter.params,
+  };
+}

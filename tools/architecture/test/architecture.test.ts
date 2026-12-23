@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { coreSqlViolationsOf, storagePrLabelOf } from '../src/sql-inventory';
 import {
   adapterDirectoriesOf,
   adapterFileViolationsOf,
@@ -23,6 +24,7 @@ import {
   processorImportViolationsOf,
   localeViolationsOf,
   userTextViolationsOf,
+  noSqlInCoreViolationsOf,
   contractSuiteViolationsOf,
   rootContentViolationsOf,
   promptFileViolationsOf,
@@ -655,6 +657,66 @@ describe('user-facing text in the command line', () => {
     expect(userTextViolationsOf({ file: 'apps/server/src/setup-command.ts', text: "throw new Error('Plugin install failed');" })).toEqual(
       [],
     );
+  });
+});
+
+describe('no SQL in the core rule', () => {
+  const CORE_FILE = 'libs/core/src/planted.ts';
+
+  it('flags an uppercase SQL keyword in a string or template literal', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'SELECT id FROM sources';" })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'SELECT' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'const sql = `INSERT INTO boxes ${columns}`;' }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'CREATE TABLE IF NOT EXISTS boxes (id TEXT)';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'DELETE FROM facts';" }).length).toBe(1);
+  });
+
+  it('flags lowercase SQL whose shape is a statement', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'select id from sources where id = ?';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'update facts set status = ?';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'with recent as (select 1)';" }).length).toBe(1);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const sql = 'pragma table_info(boxes)';" }).length).toBe(1);
+  });
+
+  it('does not flag prose that happens to start with a verb', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'select a box';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'delete the source';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "const label = 'update the fact';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: '// TODO: SELECT the boxes\nconst a = 1;' })).toEqual([]);
+  });
+
+  it('flags a value import of the SQL driver types and an import of the store package', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "import { SqlStatement } from './sql-database';" })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'SqlStatement' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: "import { sqlSpendLedger } from '@akasha/store-sqlite';" }).length).toBe(1);
+  });
+
+  it('flags a call to prepare on a database, and not a RegExp exec', () => {
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'database.prepare(statement).run();' })).toEqual([
+      { file: CORE_FILE, rule: 'no-sql-in-core', detail: 'prepare' },
+    ]);
+    expect(noSqlInCoreViolationsOf({ file: CORE_FILE, text: 'const match = pattern.exec(value);' })).toEqual([]);
+  });
+
+  it('is limited to non-test core source', () => {
+    expect(noSqlInCoreViolationsOf({ file: 'libs/core/src/planted.test.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+    expect(noSqlInCoreViolationsOf({ file: 'libs/store-sqlite/src/planted.ts', text: "const sql = 'SELECT 1';" })).toEqual([]);
+  });
+});
+
+describe('SQL inventory by storage PR', () => {
+  it('names the storage PR that removes a core SQL module, and the schema PR for a schema', () => {
+    expect(storagePrLabelOf({ file: 'libs/core/src/graph-writes.ts' })).toBe('PR 4');
+    expect(storagePrLabelOf({ file: 'libs/core/src/boxes-schema.ts' })).toBe('PR 9');
+    expect(storagePrLabelOf({ file: 'libs/core/src/schema-migrations.ts' })).toBe('PR 9');
+    expect(storagePrLabelOf({ file: 'libs/core/src/brand-new-statements.ts' })).toBe('unassigned');
+  });
+
+  it('gives every SQL-bearing core module a storage PR', () => {
+    const unassigned = coreSqlViolationsOf({ root: REPOSITORY_ROOT }).filter(({ file }) => storagePrLabelOf({ file }) === 'unassigned');
+    expect(unassigned).toEqual([]);
   });
 });
 
