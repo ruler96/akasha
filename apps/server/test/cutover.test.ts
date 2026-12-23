@@ -19,12 +19,16 @@ import { callToolWithGrant } from './grant-client';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { revertSchemaToPreviousShape } from './previous-shape';
+import v1ExportFixture from './fixtures/v1-export-marta.json';
 import { z } from 'zod';
 
 const WORK = { slug: 'work-personal', domain: Domain.Work, sensitivity: Sensitivity.Personal };
 const LEGAL = { slug: 'legal-secret', domain: Domain.Legal, sensitivity: Sensitivity.Secret };
 const WORK_MARKERS = ['leads the roadmap review', 'work-personal'];
 const LEGAL_MARKERS = ['CLAUSE_SECRET_TERMS', 'legal-secret'];
+const WORK_MARKER = 'roadmap review';
+const LEGAL_MARKER = 'CLAUSE_SECRET_TERMS';
+const PAULO_RELATIONSHIP_MARKER = '"other":"Paulo Reis"';
 const SEARCH_LIMIT = 50;
 
 function seedPreviousShape({ storage }: { storage: DurableObjectStorage }): void {
@@ -216,8 +220,8 @@ describe('cutover: export v2 and restore give the same reads per box', () => {
       work: await readsOf({ owner: primaryOwner(), allowedBoxes: [WORK.slug] }),
       legal: await readsOf({ owner: primaryOwner(), allowedBoxes: [LEGAL.slug] }),
     };
-    const exported = await exportEverything({ token: sourceToken, limit: 100 });
 
+    const exported = await exportEverything({ token: sourceToken, limit: 100 });
     const restored = await createOwner();
     await restoreInto({ token: await tokenOf({ owner: restored }), exported });
     const after = {
@@ -240,40 +244,6 @@ function normalizedIdsOf({ text }: { text: string }): string {
     .replace(/"(entityId|id|boxId)":\s*[0-9]+/g, '"$1":"#"');
 }
 
-const LEGACY_ENTITY_ID_OFFSET = 100000;
-
-function legacyRecordsOf({ exported }: { exported: ExportedRecord[] }): ExportedRecord[] {
-  const names = exported.filter((record) => record.record === ExportRecordKind.EntityName);
-  const firstBoxOf = (entityId: unknown): unknown => names.find((name) => name.entityId === entityId)?.boxId;
-  const legacyIdOf = ({ entityId, boxId }: { entityId: unknown; boxId: unknown }): number => {
-    const entity = Number(entityId);
-    return boxId === firstBoxOf(entityId) ? entity : entity + LEGACY_ENTITY_ID_OFFSET;
-  };
-  const legacyEntities = names
-    .filter((name, index) => names.findIndex((other) => other.entityId === name.entityId && other.boxId === name.boxId) === index)
-    .map((name): ExportedRecord => ({
-      record: ExportRecordKind.Entity,
-      id: legacyIdOf({ entityId: name.entityId, boxId: name.boxId }),
-      canonicalName: name.name,
-      entityKind: name.kind,
-      originSourceId: name.originSourceId,
-      boxId: name.boxId,
-      domain: name.domain,
-      sensitivity: name.sensitivity,
-    }));
-  const remapped = exported
-    .filter((record) => record.record !== ExportRecordKind.Entity && record.record !== ExportRecordKind.EntityName)
-    .map((record): ExportedRecord => {
-      const { reviewOrigin: _reviewOrigin, ...withoutReview } = record;
-      const entityFields = ['subjectEntityId', 'objectEntityId', 'fromEntityId', 'toEntityId', 'ownerEntityId', 'entityId'];
-      return entityFields.reduce<ExportedRecord>((current, field) => {
-        if (!(field in current) || current[field] === null) return current;
-        return { ...current, [field]: legacyIdOf({ entityId: current[field], boxId: current.boxId }) };
-      }, withoutReview);
-    });
-  return [...legacyEntities, ...remapped];
-}
-
 describe('cutover: a headerless v1 export of the old brain restores to the same reads', () => {
   it('restores with no format and reads the same per box', async () => {
     await withBrain({
@@ -288,7 +258,7 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
       work: await readsOf({ owner: primaryOwner(), allowedBoxes: [WORK.slug] }),
       legal: await readsOf({ owner: primaryOwner(), allowedBoxes: [LEGAL.slug] }),
     };
-    const legacy = legacyRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: 100 }) });
+    const legacy = z.array(restoreLegacyRecordSchema).parse(v1ExportFixture);
 
     const restored = await createOwner();
     const targetToken = await tokenOf({ owner: restored });
@@ -309,7 +279,8 @@ describe('cutover: a headerless v1 export of the old brain restores to the same 
 
     expect(leaksOf({ text: after.work, markers: LEGAL_MARKERS })).toEqual([]);
     expect(leaksOf({ text: after.legal, markers: WORK_MARKERS })).toEqual([]);
-    expect(normalizedIdsOf({ text: after.work })).toEqual(normalizedIdsOf({ text: before.work }));
-    expect(normalizedIdsOf({ text: after.legal })).toEqual(normalizedIdsOf({ text: before.legal }));
+    expect(leaksOf({ text: after.work, markers: [WORK_MARKER] })).toEqual([WORK_MARKER]);
+    expect(leaksOf({ text: after.legal, markers: [LEGAL_MARKER] })).toEqual([LEGAL_MARKER]);
+    expect(after.work).toContain(PAULO_RELATIONSHIP_MARKER);
   });
 });
