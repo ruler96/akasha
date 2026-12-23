@@ -14,6 +14,7 @@ import {
   hostRegistryViolationsOf,
   hostViolationsOf,
   importViolationsOf,
+  statementImportViolationsOf,
   manifestViolationsOf,
   networkViolationsOf,
   patchViolationsOf,
@@ -828,6 +829,26 @@ describe('cli composition root', () => {
   });
 });
 
+describe('statement import rule', () => {
+  it('flags an app importing a statement builder from the store, type-only or not', () => {
+    const text = "import { intakeStatements, type insertFactStatements } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text }).map(({ detail }) => detail)).toEqual([
+      '@akasha/store-sqlite intakeStatements',
+      '@akasha/store-sqlite insertFactStatements',
+    ]);
+  });
+
+  it('allows an app to import a repository factory or an operation from the store', () => {
+    const text = "import { sqlIntakeRepository, sqlUnitOfWork } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'apps/server/test/planted.ts', text })).toEqual([]);
+  });
+
+  it('does not check libs, which own the statements', () => {
+    const text = "import { intakeStatements } from '@akasha/store-sqlite';";
+    expect(statementImportViolationsOf({ file: 'libs/store-sqlite/test/planted.ts', text })).toEqual([]);
+  });
+});
+
 describe('the repository', () => {
   const violations = checkRepository({ root: REPOSITORY_ROOT });
 
@@ -841,6 +862,10 @@ describe('the repository', () => {
 
   it('has no prompt outside a prompt file', () => {
     expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.PromptFile) })).toEqual([]);
+  });
+
+  it('has no statement builder imported into an app', () => {
+    expect(keysOf({ violations: violations.unallowed.filter(({ rule }) => rule === Rule.StatementImport) })).toEqual([]);
   });
 
   it('has no SQL clock read outside the allow-list', () => {

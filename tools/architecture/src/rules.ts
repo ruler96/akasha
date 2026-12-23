@@ -29,6 +29,7 @@ export enum Rule {
   PromptFile = 'prompt-file',
   RootContent = 'root-content',
   Locale = 'locale',
+  StatementImport = 'statement-import',
 }
 
 enum PackageRole {
@@ -124,6 +125,10 @@ const CORE_ADAPTER_ROLE_DETAIL = 'declares the adapter role in libs/core';
 const ADAPTER_PLACEMENT_DETAIL = 'placed outside apps, tools and the adapter package';
 const ADAPTER_EXPORT_DETAIL = 'exports more than factory functions';
 const ADAPTER_CORE_NAME_DETAIL = 'named like an adapter inside libs/core';
+const STORE_PACKAGE = '@akasha/store-sqlite';
+const STORE_IMPORT_PATTERN = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*'@akasha\/store-sqlite';/g;
+const STATEMENT_NAME_PATTERN = /Statements?$/;
+const TYPE_KEYWORD_PATTERN = /^type\s+/;
 
 function packageDirOf({ file }: { file: string }): string {
   const [root, name] = file.split('/');
@@ -217,6 +222,17 @@ export function importViolationsOf({
     if (!importBreaksRule({ source, target, specifier })) return [];
     return [{ file, rule: Rule.Import, detail: specifier }];
   });
+}
+
+export function statementImportViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!file.startsWith(APP_PREFIX)) return [];
+  return [...text.matchAll(STORE_IMPORT_PATTERN)].flatMap(([, body]) =>
+    body
+      .split(',')
+      .map((part) => part.trim().replace(TYPE_KEYWORD_PATTERN, ''))
+      .filter((name) => STATEMENT_NAME_PATTERN.test(name))
+      .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` })),
+  );
 }
 
 export function forbiddenApiViolationsOf({
@@ -1141,5 +1157,6 @@ function typeScriptViolationsOf({
     ...rootContentViolationsOf({ file, text }),
     ...promptFileViolationsOf({ file, text }),
     ...localeViolationsOf({ file, text }),
+    ...statementImportViolationsOf({ file, text }),
   ];
 }
