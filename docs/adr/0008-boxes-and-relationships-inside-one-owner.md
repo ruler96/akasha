@@ -1,6 +1,6 @@
 # 0008. Boxes and relationships inside one owner, and append-only schema migrations
 
-- Status: Accepted
+- Status: Accepted; the one-entity-per-box and identity bullets are amended by [ADR 0041](0041-one-person-across-boxes.md)
 - Date: 2026-12-17
 - Deciders: Dhyego Calota (owner); Claude (advisor)
 - Inspired by: [the scopes and relationships design](../features/scopes-and-relationships/spec.md), [ADR 0003](0003-jev-flags-never-changes-data-the-floor-only-rises.md), [ADR 0004](0004-one-durable-object-sqlite-database-per-owner.md), [ADR 0007](0007-multi-tenancy-as-built-state-placement-and-owner-tools.md); a test run of the table rebuild under the Workers Vitest pool (Durable Object SQLite with foreign keys and FTS5)
