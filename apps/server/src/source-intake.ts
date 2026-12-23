@@ -6,6 +6,7 @@ import {
   DATABASE_FALSE,
   isEligibleForChunkJudgment,
   restrictedBoxFloorDivergence,
+  queuedTextOf,
   segmentsOf,
   SENSITIVITY_ORDER,
   verifierDivergences,
@@ -157,6 +158,7 @@ export async function ingestSource({
   const { sensitivity } = box;
   const boxId = box.id;
   const contentHash = contentHashOf({ text });
+  const excerpts = segmentsOf({ text });
   const duplicateSourceId = await intakeRepository.sourceIdByHash({ contentHash, boxId });
   if (duplicateSourceId !== null) return { status: IntakeStatus.Duplicate, sourceId: duplicateSourceId };
   const decision = shouldVerify
@@ -202,7 +204,7 @@ export async function ingestSource({
         sensitivity,
         boxId,
         at,
-        excerpts: segmentsOf({ text }),
+        excerpts,
         title,
         occurredAt,
         url,
@@ -216,7 +218,7 @@ export async function ingestSource({
         ? [
             edgeJobs.enqueueOperation({
               sourceId,
-              contentSha256: contentHash,
+              contentSha256: contentHashOf({ text: queuedTextOf({ excerpts }) }),
               promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
               model: OPENROUTER_EDGE_MODEL,
               at,
