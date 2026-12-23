@@ -354,4 +354,27 @@ describe('enqueueEdgeBacklogOf', () => {
     expect(backlog.enqueued).toBe(1);
     expect(enqueued).toEqual([sourceIdOf({ index: 0 })]);
   });
+
+  it('queues jobs with exactly the job keys', async () => {
+    const jobKeys: string[][] = [];
+    const edgeJobs = {
+      queuedKeys: () => Promise.resolve([]),
+      enqueueAll: ({ jobs }: { jobs: NewEdgeJob[] }) => {
+        jobKeys.push(...jobs.map((job) => Object.keys(job)));
+        return Promise.resolve();
+      },
+    } as unknown as EdgeJobRepository;
+
+    await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
+      edgeJobs,
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
+    });
+
+    expect(jobKeys).toEqual([['sourceId', 'contentSha256', 'promptVersion', 'model', 'at']]);
+  });
 });
