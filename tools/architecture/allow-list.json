@@ -658,13 +658,6 @@
     "adr": "0030"
   },
   {
-    "file": "tools/cli/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "cli",
-    "adr": "0030"
-  },
-  {
     "file": "tools/cli/src/watch-scan.ts",
     "rule": "locale",
     "detail": "localeCompare",
@@ -747,13 +740,6 @@
     "detail": "localeCompare",
     "area": "recall-eval",
     "adr": "0038"
-  },
-  {
-    "file": "tools/recall-eval/src/node-adapters.ts",
-    "rule": "adapter-file",
-    "detail": "exports more than factory functions",
-    "area": "tools",
-    "adr": "0030"
   },
   {
     "file": "tools/recall-eval/src/token-source.ts",
