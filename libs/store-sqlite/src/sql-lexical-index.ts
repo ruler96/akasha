@@ -46,7 +46,7 @@ function searchStatement({ terms, match, prefixMinLength, kind, sourceIds, boxSc
     sql: `WITH matched AS (
         SELECT si.kind AS kind, si.reference AS reference, si.source_id AS sourceId,
           snippet(search_index, 0, ?, ?, ?, ?) AS snippet, ev.span_start AS position, si.rank AS score
-        FROM search_index si LEFT JOIN evidence ev ON si.kind = '${SearchKind.Excerpt}' AND ev.id = CAST(si.reference AS INTEGER)
+        FROM search_index si LEFT JOIN evidence_unified ev ON si.kind = '${SearchKind.Excerpt}' AND ev.id = CAST(si.reference AS INTEGER)
         WHERE search_index MATCH ?${kindFilter.sql}${sourceFilter.sql}${scopeFilter.sql}
       ), ranked AS (
         SELECT *, ROW_NUMBER() OVER (PARTITION BY sourceId ORDER BY score) AS lineRank,
@@ -78,7 +78,7 @@ function passagePositionsStatement({ term, boxScope, limit }: { term: string; bo
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'si.' });
   return {
     sql: `SELECT si.source_id AS sourceId, ev.span_start AS position
-      FROM search_index si JOIN evidence ev ON ev.id = CAST(si.reference AS INTEGER)
+      FROM search_index si JOIN evidence_unified ev ON ev.id = CAST(si.reference AS INTEGER)
       WHERE search_index MATCH ? AND si.kind = '${SearchKind.Excerpt}'${scopeFilter.sql} LIMIT ?`,
     params: [quoteFtsTerms({ terms: [term], match: TermMatch.All }), ...scopeFilter.params, limit],
   };
