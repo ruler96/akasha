@@ -28,13 +28,15 @@ function attachEntityNameStatement({
   };
 }
 
-export function sqlUnifiedEntityRepository({
-  database,
-}: {
-  database: SqlDatabase;
-}): UnifiedEntityNames {
+export function sqlUnifiedEntityRepository({ database }: { database: SqlDatabase }): UnifiedEntityNames {
   return {
-    visibleNamesByNormalizedName: ({ grant, normalizedName }: { grant: GrantScope; normalizedName: string }): Promise<UnifiedEntityName[]> => {
+    visibleNamesByNormalizedName: ({
+      grant,
+      normalizedName,
+    }: {
+      grant: GrantScope;
+      normalizedName: string;
+    }): Promise<UnifiedEntityName[]> => {
       const filter = boxScopeConditionSql({ boxScope: boxScopeOf({ scope: grant }), prefix: 'n.' });
       return database.all<UnifiedEntityName>({
         sql: `SELECT n.entity_id AS entityId, n.box_id AS boxId, b.slug AS boxSlug, n.name AS name, n.normalized_name AS normalizedName,
