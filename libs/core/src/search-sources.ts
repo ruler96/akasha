@@ -1,5 +1,5 @@
 import { SEARCH_FALLBACK_MIN_SOURCES, SEARCH_PREFIX_MIN_LENGTH } from './constants';
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 import { SearchStrategy, TermMatch, type SearchKind } from './graph-enums';
 import { passageSourceIds } from './search-passages';
 import type { LexicalIndex, SearchHit, SearchRow, SearchSource } from './lexical-index-port';
@@ -20,21 +20,21 @@ export async function searchSources({
   lexicalIndex,
   terms,
   kind,
-  scope,
+  boxScope,
   limit,
 }: {
   lexicalIndex: LexicalIndex;
   terms: string[];
   kind?: SearchKind;
-  scope: GrantScope;
+  boxScope: BoxScope;
   limit: number;
 }): Promise<SearchOutcome> {
-  const strict = groupBySource({ rows: await lexicalIndex.searchRows({ terms, match: TermMatch.All, kind, scope, limit }) });
+  const strict = groupBySource({ rows: await lexicalIndex.searchRows({ terms, match: TermMatch.All, kind, boxScope, limit }) });
   const minSources = Math.min(SEARCH_FALLBACK_MIN_SOURCES, limit);
   if (strict.length >= minSources) return { strategy: SearchStrategy.AllTerms, sources: strict };
-  const sourceIds = await passageSourceIds({ lexicalIndex, terms, kind, scope });
+  const sourceIds = await passageSourceIds({ lexicalIndex, terms, kind, boxScope });
   const passageRows =
-    sourceIds.length === 0 ? [] : await lexicalIndex.searchRows({ terms, match: TermMatch.Any, kind, sourceIds, scope, limit });
+    sourceIds.length === 0 ? [] : await lexicalIndex.searchRows({ terms, match: TermMatch.Any, kind, sourceIds, boxScope, limit });
   const strictIds = new Set(strict.map((source) => source.sourceId));
   const passageOnly = groupBySource({ rows: passageRows }).filter((source) => !strictIds.has(source.sourceId));
   const prioritized = [...strict, ...passageOnly].slice(0, limit);
@@ -44,7 +44,7 @@ export async function searchSources({
     match: TermMatch.Any,
     prefixMinLength: SEARCH_PREFIX_MIN_LENGTH,
     kind,
-    scope,
+    boxScope,
     limit,
   });
   const relaxed = groupBySource({ rows: relaxedRows });
