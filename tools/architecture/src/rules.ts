@@ -68,7 +68,15 @@ const TEST_PATTERN = /\.test\.ts$|\/test\//;
 const COMMENT_PATTERN = /^\s*(\/\/|\*|\/\*)/;
 const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
-const COMPOSITION_ROOTS = ['apps/server/src/index.ts', 'apps/server/src/config.ts', 'apps/server/e2e/worker.ts'];
+const COMPOSITION_ROOTS = [
+  'apps/server/src/index.ts',
+  'apps/server/src/config.ts',
+  'apps/server/e2e/worker.ts',
+  'apps/server/e2e/run.ts',
+  'apps/media-container/e2e/run.ts',
+  'apps/media-container/e2e/tool-limits.ts',
+  'apps/media-container/e2e/tool-limits-probe.ts',
+];
 const ADAPTER_IMPORT_ROOTS = [...COMPOSITION_ROOTS, 'tools/cli/src/main.ts'];
 const FORBIDDEN_API_SCOPE = ['libs/', 'apps/', 'tools/cli/', 'tools/benchmark/src/', 'tools/recall-eval/src/', 'tools/docs-check/src/'];
 const SYSTEM_EXPORT_PATTERN = /^export (?:const|function) (system[A-Z]\w*)\b/gm;
