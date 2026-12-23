@@ -321,6 +321,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             edgeJobIdentity: this.dependencies.edgeJobIdentity,
             edgeSources: this.dependencies.edgeSourceCatalog,
             entityRepository: this.dependencies.entityRepository,
+            unifiedEntityRepository: this.dependencies.unifiedEntityRepository,
             graphRepository: this.dependencies.graphRepository,
             edgeOriginRepository: this.dependencies.edgeOriginRepository,
             sourceVerifier: this.dependencies.sourceVerifier,
