@@ -18,7 +18,12 @@ import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type OwnerDataToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'clock' | 'database' | 'edgeJobs' | 'graphRepository' | 'roleReadModel' | 'scope' | 'unitOfWork' | 'vectorCache'
+>;
+
+export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: OwnerDataToolsContext }): void {
   const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
