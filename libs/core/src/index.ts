@@ -4,7 +4,9 @@ export {
   canonicalTimeZoneOf,
   DEFAULT_LOCALE,
   DEFAULT_TIME_ZONE,
+  localDayOf,
   LocaleSource,
+  nextLocalMidnightMilliseconds,
   parseBrowserLocale,
   parseBrowserTimeZone,
   userLocaleOf,
@@ -25,6 +27,8 @@ export * from './graph-read-model';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
+export * from './entity-repository';
+export * from './graph-repository';
 export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
@@ -42,6 +46,7 @@ export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, typ
 export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
+export * from './owner-time-zone';
 export * from './spend-ledger';
 export * from './unit-of-work';
 export * from './provider-failure';
@@ -50,6 +55,10 @@ export * from './media-extraction';
 export * from './whatsapp-chat';
 export * from './email';
 export * from './media-preparation-port';
+export * from './intake-repository';
+export * from './media-job-repository';
+export * from './media-preparation-repository';
+export * from './split-repository';
 export * from './media-job-statements';
 export { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 export { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
@@ -66,7 +75,8 @@ export { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 export * from './relations';
 export * from './restore-records';
 export { RESTORE_SCHEMA_SQL } from './restore-schema';
-export * from './restore-statements';
+export * from './restore-references';
+export * from './restore-repository';
 export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS } from './rule-keywords';
 export * from './role-queries';
 export * from './hybrid-search';
@@ -93,6 +103,8 @@ export * from './sensitivity-rules';
 export { SCHEMA_MIGRATIONS } from './schema-migrations';
 export { EDGE_JOBS_SCHEMA_SQL } from './edge-jobs-schema';
 export * from './edge-job';
+export * from './edge-job-repository';
+export * from './edge-source-catalog';
 export * from './edge-extraction';
 export * from './edge-extraction-run';
 export * from './edge-extractor-port';
@@ -101,7 +113,7 @@ export * from './edge-retry';
 export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
-export * from './move-statements';
+export * from './source-move-repository';
 export * from './verification-repository';
 export * from './verification-statements';
 export type { SqlDatabase, SqlParameter, SqlStatement } from './sql-database';

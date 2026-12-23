@@ -75,13 +75,13 @@ describe('macOS keychain adapter', () => {
     expect(invocations[0]?.args).toEqual(['find-generic-password', '-s', 'akasha-test', '-a', HOST, '-w']);
   });
 
-  it('reports nothing stored outside macOS, refuses to store, and points at AKASHA_TOKEN', async () => {
+  it('refuses to read or store outside macOS and points at AKASHA_TOKEN', async () => {
     const { runner, invocations } = recordingRunner({
       result: { kind: CommandOutcomeKind.Completed, status: 0, output: '', errorOutput: '' },
     });
     const keychain = createKeychain({ platform: 'linux', runner });
     expect(keychain.isAvailable).toBe(false);
-    await expect(keychain.read({ host: HOST })).resolves.toBeNull();
+    await expect(keychain.read({ host: HOST })).rejects.toThrow('AKASHA_TOKEN');
     await expect(keychain.write({ host: HOST, credentials: CREDENTIALS })).rejects.toThrow('AKASHA_TOKEN');
     expect(invocations).toEqual([]);
   });

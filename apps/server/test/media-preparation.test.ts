@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   Domain,
   ExtractionOutcome,
@@ -16,17 +17,24 @@ import {
   systemClock,
   Tool,
   type ExtractedText,
-  registeredMediaRowsStatement,
   textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
+  type WriteOperation,
   systemRandom,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { sqlNotImportedRepository } from '@akasha/store-sqlite';
+import {
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlMediaJobRepository,
+  sqlMediaPreparationRepository,
+  sqlNotImportedRepository,
+  sqlUnitOfWork,
+} from '@akasha/store-sqlite';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -58,6 +66,7 @@ import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { instantOf } from '../src/time';
+import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -329,8 +338,8 @@ async function importLinked({
   const at = instantOf({ clock: systemClock });
   await withBrain({
     owner,
-    work: async (database, storage) => {
-      const registered = await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: media }));
+    work: async (database, storage, { mediaJobRepository }) => {
+      const registered = await mediaJobRepository.registeredMedia({ sha256s: media });
       await database.transaction(linkMediaStatements({ sourceId, media: registered, at }));
       await storage.put(MEDIA_OWNER_ID_KEY, owner.ownerId);
     },
@@ -945,6 +954,45 @@ describe('server media preparation', () => {
   });
 });
 
+describe('media preparation batches', () => {
+  it('renders the sources of a finished preparation in one unit of work commit', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new TextEncoder().encode('one document');
+    const sha256 = await storeMedia({ owner, mime: 'application/pdf', bytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'batch-once', media: [sha256] });
+    const batches: WriteOperation[][] = [];
+    await withBrain({
+      owner,
+      work: async (database, _storage, repositories) => {
+        const unitOfWork = sqlUnitOfWork({ database });
+        await unitOfWork.commit({
+          operations: [
+            repositories.mediaPreparationRepository.queueOperation({ sha256, at: instantOf({ clock: systemClock }) }),
+            repositories.mediaPreparationRepository.doneOperation({ sha256, at: instantOf({ clock: systemClock }) }),
+          ],
+        });
+        const recordingUnitOfWork = {
+          commit: ({ operations }: { operations: WriteOperation[] }) => {
+            batches.push(operations);
+            return unitOfWork.commit({ operations });
+          },
+        };
+        await runPreparation({
+          repositories: { ...repositories, unitOfWork: recordingUnitOfWork },
+          environment: null,
+          original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
+          deadline: Number.MAX_SAFE_INTEGER,
+          clock: systemClock,
+          random: systemRandom,
+        });
+      },
+    });
+    expect(batches.map((operations) => operations.length)).toEqual([3]);
+    expect(await jobOf({ owner, sourceId, sha256 })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await preparationOf({ owner, sha256 })).toMatchObject({ status: MediaPreparationStatus.Done });
+  });
+});
+
 describe('attach_media with renditionOf', () => {
   it('links the original and its renditions, renders the original once and is idempotent', async () => {
     const { owner, token } = await setupOwner();
@@ -1082,9 +1130,14 @@ describe('extraction_status preparesMedia', () => {
       context: {
         database,
         notImportedRepository: sqlNotImportedRepository({ database }),
+        mediaJobRepository: sqlMediaJobRepository({ database }),
+        mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+        edgeJobs: sqlEdgeJobRepository({ database }),
+        edgeSources: sqlEdgeSourceCatalog({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),
+        ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         scope: { role: AgentRole.Owner, allowedBoxes: null },
       } as unknown as RoleContext,
     });

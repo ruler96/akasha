@@ -1,24 +1,16 @@
-import type { GrantScope } from './boxes';
-import type { Domain, Sensitivity } from './contract';
-import { scopeClause } from './graph-queries';
-import type { SqlParameter, SqlStatement } from './sql-database';
-
-export enum MoveOutcome {
-  Moved = 'moved',
-  Unchanged = 'unchanged',
-  Error = 'error',
-}
-
-export type ChainSource = {
-  sourceId: string;
-  boxId: number;
-  contentHash: string;
-  externalReference: string | null;
-  supersededBy: string | null;
-};
-
-type MoveTarget = { boxId: number; domain: Domain; sensitivity: Sensitivity };
-type MoveSource = { sourceId: string; fromBoxId: number };
+import {
+  auditStatement,
+  scopeClause,
+  type ChainSource,
+  type GrantScope,
+  type MovableSource,
+  type MoveSource,
+  type MoveTarget,
+  type SourceMoveRepository,
+  type SqlDatabase,
+  type SqlParameter,
+  type SqlStatement,
+} from '@akasha/core';
 
 const MOVED_ROW_TABLES = ['facts', 'edges', 'commitments', 'evidence', 'enrichment_queue', 'source_chunks'];
 const ENTITY_REFERENCE_COLUMNS: [string, string][] = [
@@ -54,7 +46,7 @@ function unreferencedByBoxSql({ idColumn }: { idColumn: string }): string {
   return conditions.join(' AND ');
 }
 
-export function sourceChainStatement({ sourceIds }: { sourceIds: string[] }): SqlStatement {
+function sourceChainStatement({ sourceIds }: { sourceIds: string[] }): SqlStatement {
   const marks = sourceIds.map(() => '?').join(', ');
   return {
     sql: `WITH RECURSIVE chain (id) AS (
@@ -68,7 +60,7 @@ export function sourceChainStatement({ sourceIds }: { sourceIds: string[] }): Sq
   };
 }
 
-export function movableSourceStatement({
+function movableSourceStatement({
   scope,
   sourceId,
   externalReference,
@@ -85,7 +77,7 @@ export function movableSourceStatement({
   };
 }
 
-export function moveCollisionStatement({
+function moveCollisionStatement({
   boxId,
   contentHash,
   externalReference,
@@ -182,7 +174,7 @@ function orphanEntitiesStatements({ fromBoxId, toBoxId }: { fromBoxId: number; t
   ];
 }
 
-export function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; target: MoveTarget }): SqlStatement[] {
+function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; target: MoveTarget }): SqlStatement[] {
   const fromBoxIds = [...new Set(sources.map((source) => source.fromBoxId))];
   return [
     ...sources.flatMap((source) => sourceRowsStatements({ source, target })),
@@ -190,4 +182,15 @@ export function moveSourcesStatements({ sources, target }: { sources: MoveSource
     ...sources.flatMap((source) => sharedEntitiesStatements({ source, target })),
     ...fromBoxIds.flatMap((fromBoxId) => orphanEntitiesStatements({ fromBoxId, toBoxId: target.boxId })),
   ];
+}
+
+export function sqlSourceMoveRepository({ database }: { database: SqlDatabase }): SourceMoveRepository {
+  return {
+    movableSources: async (request) => database.all<MovableSource>(movableSourceStatement(request)),
+    sourceChain: async ({ sourceIds }) => database.all<ChainSource>(sourceChainStatement({ sourceIds })),
+    collidingSource: ({ boxId, contentHash, externalReference }) =>
+      database.first<{ id: string }>(moveCollisionStatement({ boxId, contentHash, externalReference })),
+    moveSources: ({ sources, target, audits }) =>
+      database.transaction([...moveSourcesStatements({ sources, target }), ...audits.map((audit) => auditStatement(audit))]),
+  };
 }
