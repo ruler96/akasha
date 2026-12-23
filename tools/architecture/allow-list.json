@@ -126,13 +126,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/directory.ts",
-    "rule": "sql-now",
-    "detail": "'now'",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/invite-token.ts",
     "rule": "forbidden-api",
     "detail": "getRandomValues",
@@ -438,7 +431,8 @@
     "rule": "locale",
     "detail": "pt-BR",
     "area": "core",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/core/test/client-harness.test.ts",
@@ -529,21 +523,24 @@
     "rule": "locale",
     "detail": "en",
     "area": "media-preparer",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "libs/processors/src/external-processors.ts",
     "rule": "locale",
     "detail": "en-US",
     "area": "processors",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L6"
   },
   {
     "file": "tools/architecture/src/rules.ts",
     "rule": "locale",
     "detail": "UTC",
     "area": "architecture",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "none: the rule constant"
   },
   {
     "file": "tools/benchmark/src/jev-benchmark.test.ts",
@@ -620,7 +617,8 @@
     "rule": "locale",
     "detail": "en-US",
     "area": "docs-check",
-    "adr": "0038"
+    "adr": "0038",
+    "removedBy": "L7"
   },
   {
     "file": "tools/docs-check/src/harness-consistency.test.ts",

@@ -7,7 +7,7 @@ import type { ApprovalRecord } from './connection-selection';
 import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { grantIdentityOf, type GrantIdentity } from './grants';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
@@ -20,6 +20,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum ApprovalStep {
   Options = 'options',
@@ -165,7 +166,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     clock,
   });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
+  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
   const counter = await verifyAuthentication({
     publicOrigin: publicOriginOf({ env }),
@@ -174,11 +175,11 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     passkey,
   });
   if (counter === null) return invalidApprovalJson();
-  const signedInAt = await recordPasskeyUse({
-    directory: directoryOf({ env }),
+  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
+    at: instantOf({ clock }),
   });
   if (signedInAt === null) return invalidApprovalJson();
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
