@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind, JUDGED_CHUNK_KINDS, RelationKind } from '@akasha/core';
-import { chunkEdgePromptOf, chunkKindPromptOf, edgePromptOf } from './edge-extraction.prompt';
+import {
+  CHUNK_EDGE_PROMPT_VERSION,
+  CHUNK_KIND_JUDGE_PROMPT_VERSION,
+  chunkEdgePromptOf,
+  chunkKindPromptOf,
+  edgePromptOf,
+} from './edge-extraction.prompt';
 
 describe('edge prompt', () => {
   it('lists every relation the schema accepts and keeps the pt-BR rules and examples', () => {
@@ -32,5 +38,12 @@ describe('chunk kind judge prompt', () => {
     JUDGED_CHUNK_KINDS.forEach((kind) => expect(prompt).toContain(kind));
     expect(prompt).toContain('JSON: {kind}');
     expect(prompt).not.toContain('edges');
+  });
+});
+
+describe('prompt versions', () => {
+  it('versions the kind judge apart from the chunk extractor, so their judgments are keyed separately', () => {
+    expect(CHUNK_KIND_JUDGE_PROMPT_VERSION).toEqual(expect.any(String));
+    expect(CHUNK_KIND_JUDGE_PROMPT_VERSION).not.toBe(CHUNK_EDGE_PROMPT_VERSION);
   });
 });
