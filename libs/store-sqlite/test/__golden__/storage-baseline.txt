@@ -86,7 +86,7 @@ all #1
     50
   ]
 }
-plan: SEARCH f USING INDEX facts_unified_by_subject (subject_entity_id=?) | LIST SUBQUERY 1 | SCAN visible_box USING COVERING INDEX sqlite_autoindex_boxes_2 | CREATE BLOOM FILTER | USE TEMP B-TREE FOR ORDER BY
+plan: SEARCH f USING INDEX facts_unified_by_subject_time (subject_entity_id=?) | LIST SUBQUERY 1 | SCAN visible_box USING COVERING INDEX sqlite_autoindex_boxes_2 | CREATE BLOOM FILTER
 ---
 all #1
 {
