@@ -95,6 +95,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
       transportOf: () =>
         typeSafeTransportOf({
+          clock: systemClock,
           fetcher: systemFetchOf(),
           url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }),
         }),

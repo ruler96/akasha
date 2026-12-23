@@ -51,6 +51,7 @@ export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, typ
 export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
+export * from './retry-after';
 export * from './owner-time-zone';
 export * from './spend-ledger';
 export * from './unit-of-work';

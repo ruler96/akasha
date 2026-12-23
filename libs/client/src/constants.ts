@@ -30,8 +30,6 @@ export enum HttpMethod {
   Put = 'PUT',
 }
 
-export const RETRY_AFTER_HEADER = 'retry-after';
-
 export const RATE_LIMIT_BASE_DELAY_MILLISECONDS = 2 * 1000;
 
 export const RATE_LIMIT_MAX_DELAY_MILLISECONDS = 60 * 1000;
