@@ -23,6 +23,7 @@ import {
   sessionFromEnvironment,
 } from './session';
 import type { SessionLock } from './session-lock';
+import { fakeRandom } from './fake-random';
 
 const HOST = 'akasha.example';
 const NO_PAUSE = async (): Promise<void> => undefined;
@@ -38,7 +39,7 @@ function signedInKeychain() {
 let lock: SessionLock;
 
 beforeEach(async () => {
-  lock = await createTemporaryLock({ clock: systemClock.now });
+  lock = await createTemporaryLock({ clock: systemClock.now, random: fakeRandom });
 });
 
 describe('session', () => {

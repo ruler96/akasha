@@ -1,4 +1,4 @@
-import { AgentRole, ConnectionBoxMode, type Clock, type ConnectionBoxSelection } from '@akasha/core';
+import { AgentRole, ConnectionBoxMode, type Clock, type ConnectionBoxSelection, type Random } from '@akasha/core';
 import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
@@ -7,7 +7,7 @@ import type { ApprovalRecord } from './connection-selection';
 import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 import { APPROVAL_ROUTE_PREFIX, DECLARED_APP_NAME_SUFFIX } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { grantIdentityOf, type GrantIdentity } from './grants';
 import { APPROVAL_PAGE_SCRIPT, NO_SCRIPT } from './page-script';
@@ -17,9 +17,10 @@ import { readJsonBody } from './request-body';
 import { bindingLimiterOf } from './rate-limiter';
 import { isRateLimited, isSameOrigin } from './request-guards';
 import { escapeHtml, jsonResponse, pageResponse, textResponse } from './responses';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum ApprovalStep {
   Options = 'options',
@@ -42,14 +43,22 @@ const OWNER_ALL_BOXES_TEXT =
   'Every box, including restricted boxes, and the account-wide owner tools (export, import, connections, passkeys)';
 const VERIFY_BODY_SCHEMA = z.object({ response: authenticationResponseSchema });
 
-type ApprovalContext = { request: Request; env: Cloudflare.Env; helpers: OAuthHelpers; approval: ApprovalRecord; clock: Clock };
+type ApprovalContext = {
+  request: Request;
+  env: Cloudflare.Env;
+  helpers: OAuthHelpers;
+  approval: ApprovalRecord;
+  clock: Clock;
+  random: Random;
+};
 
 function invalidApprovalJson(): Response {
   return jsonResponse({ body: INVALID_APPROVAL_BODY, status: HttpStatus.NotFound });
 }
 
-function invalidApprovalPage(): Response {
+function invalidApprovalPage({ random }: { random: Random }): Response {
   return pageResponse({
+    random,
     title: INVALID_APPROVAL_TITLE,
     body: `<h1>${INVALID_APPROVAL_TITLE}</h1><p>${INVALID_APPROVAL_TEXT}</p>`,
     script: NO_SCRIPT,
@@ -73,10 +82,11 @@ function clientNameTextOf({ identity }: { identity: GrantIdentity }): string {
   return identity.clientName;
 }
 
-function approvalPage({ approval, identity }: { approval: ApprovalRecord; identity: GrantIdentity }): Response {
+function approvalPage({ approval, identity, random }: { approval: ApprovalRecord; identity: GrantIdentity; random: Random }): Response {
   const base = `${APPROVAL_ROUTE_PREFIX}${approval.id}`;
   const clientName = clientNameTextOf({ identity });
   return pageResponse({
+    random,
     title: 'Approve box access',
     body: `<section id="approval">
 <h1>Approve box access</h1>
@@ -100,10 +110,10 @@ function approvalPage({ approval, identity }: { approval: ApprovalRecord; identi
   });
 }
 
-async function respondWithPage({ helpers, approval }: ApprovalContext): Promise<Response> {
+async function respondWithPage({ helpers, approval, random }: ApprovalContext): Promise<Response> {
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
-  if (identity === null) return invalidApprovalPage();
-  return approvalPage({ approval, identity });
+  if (identity === null) return invalidApprovalPage({ random });
+  return approvalPage({ approval, identity, random });
 }
 
 async function respondWithOptions({ env, approval, clock }: ApprovalContext): Promise<Response> {
@@ -139,12 +149,14 @@ function completeApproval({
   env,
   approval,
   selection,
+  clock,
 }: {
   env: Cloudflare.Env;
   approval: ApprovalRecord;
   selection: ConnectionBoxSelection | null;
+  clock: Clock;
 }): Promise<boolean> {
-  const at = nowInstant();
+  const at = instantOf({ clock });
   if (selection === null) return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).consumeApproval({ approval, at });
   return d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).approveSelection({ approval, selection, at });
 }
@@ -163,7 +175,7 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     clock,
   });
   if (record === null || record.ownerId !== approval.ownerId) return invalidApprovalJson();
-  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
+  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
   if (passkey === null || passkey.ownerSuspendedAt !== null || passkey.ownerId !== approval.ownerId) return invalidApprovalJson();
   const counter = await verifyAuthentication({
     publicOrigin: publicOriginOf({ env }),
@@ -172,17 +184,17 @@ async function respondWithVerification({ request, env, helpers, approval, clock 
     passkey,
   });
   if (counter === null) return invalidApprovalJson();
-  const signedInAt = await recordPasskeyUse({
-    directory: directoryOf({ env }),
+  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
+    at: instantOf({ clock }),
   });
   if (signedInAt === null) return invalidApprovalJson();
   const identity = await grantIdentityOf({ helpers, ownerId: approval.ownerId, grantId: approval.grantId });
   if (identity === null) return invalidApprovalJson();
   const selection = await validatedSelectionOf({ env, approval, role: identity.role });
-  const isApproved = await completeApproval({ env, approval, selection });
+  const isApproved = await completeApproval({ env, approval, selection, clock });
   if (!isApproved) return invalidApprovalJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }
@@ -204,11 +216,13 @@ export async function handleConnectionApproval({
   env,
   helpers,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   helpers: OAuthHelpers;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   const match = APPROVAL_PATH_PATTERN.exec(new URL(request.url).pathname);
   if (match === null) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
@@ -219,9 +233,12 @@ export async function handleConnectionApproval({
   ) {
     return textResponse({ text: TOO_MANY_REQUESTS_TEXT, status: HttpStatus.TooManyRequests });
   }
-  const approval = await d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findOpenApproval({ id, at: nowInstant() });
+  const approval = await d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }).findOpenApproval({
+    id,
+    at: instantOf({ clock }),
+  });
   const isPage = request.method === HttpMethod.Get;
-  if (approval === null && isPage) return invalidApprovalPage();
+  if (approval === null && isPage) return invalidApprovalPage({ random });
   if (approval === null) return invalidApprovalJson();
-  return respondToStep({ context: { request, env, helpers, approval, clock }, step: step as ApprovalStep | undefined });
+  return respondToStep({ context: { request, env, helpers, approval, clock, random }, step: step as ApprovalStep | undefined });
 }

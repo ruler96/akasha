@@ -1,4 +1,5 @@
-import { AgentRole, roleDescription, type Clock } from '@akasha/core';
+import { AgentRole, roleDescription, userLocaleOf, type Clock, type Random } from '@akasha/core';
+import { instantOf } from './time';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -11,10 +12,10 @@ import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { AUTHORIZE_OPTIONS_ROUTE, AUTHORIZE_ROUTE, DECLARED_APP_NAME_SUFFIX, HOST_MAX_LENGTH } from './constants';
-import { findPasskey, recordPasskeyUse } from './directory';
+
 import { ChallengeKind, CodeChallengeMethod, HttpMethod, HttpStatus } from './enums';
 import { SIGN_IN_PAGE_SCRIPT } from './page-script';
-import { authenticationResponseSchema } from './passkey-schemas';
+import { authenticationResponseSchema, browserLocaleSchema } from './passkey-schemas';
 import { createAuthenticationOptions, verifyAuthentication } from './passkeys';
 import { isRedirectConfirmed, isTrustedRedirectUri } from './redirect-confirmation';
 import { readJsonBody } from './request-body';
@@ -25,11 +26,13 @@ import { sha256Hex } from './sha256-hex';
 import type { TokenProps } from './token-props';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 const confirmedHostSchema = z.string().max(HOST_MAX_LENGTH).optional();
 const SIGN_IN_BODY_SCHEMA = z.object({
   role: z.enum(AgentRole),
   confirmedHost: confirmedHostSchema,
+  browser: browserLocaleSchema,
   response: authenticationResponseSchema,
 });
 const OPTIONS_BODY_SCHEMA = z.object({ role: z.enum(AgentRole), confirmedHost: confirmedHostSchema });
@@ -52,6 +55,7 @@ type AuthorizationContext = {
   helpers: OAuthHelpers;
   authRequest: AuthRequest;
   clock: Clock;
+  random: Random;
 };
 
 function isValidRequest({ request, resource }: { request: AuthRequest; resource: string }): boolean {
@@ -108,7 +112,8 @@ async function signInPage({
   helpers,
   authRequest,
   resource,
-}: Pick<AuthorizationContext, 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
+  random,
+}: Pick<AuthorizationContext, 'env' | 'helpers' | 'authRequest' | 'random'> & { resource: string }): Promise<Response> {
   const client = await helpers.lookupClient(authRequest.clientId);
   if (client === null) return textResponse({ text: INVALID_REQUEST_TEXT, status: HttpStatus.BadRequest });
   const consent = await helpers.describeConsent(authRequest);
@@ -117,6 +122,7 @@ async function signInPage({
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
   return pageResponse({
+    random,
     title: 'Sign in to akasha',
     body: `<h1>Sign in with your passkey</h1>
 <p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
@@ -186,7 +192,7 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     clock,
   });
   if (record === null) return refusal();
-  const passkey = await findPasskey({ directory: directoryOf({ env }), credentialId: body.response.id });
+  const passkey = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findPasskey({ credentialId: body.response.id });
   if (passkey === null) return refusal();
   if (passkey.ownerSuspendedAt !== null) return refusal();
   const { userHandle } = body.response.response;
@@ -199,13 +205,17 @@ async function respondWithSignIn({ request, env, helpers, authRequest, clock }: 
     passkey,
   });
   if (counter === null) return refusal();
-  const signedInAt = await recordPasskeyUse({
-    directory: directoryOf({ env }),
+  const signedInAt = await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).recordPasskeyUse({
     credentialId: passkey.credentialId,
     previousCounter: passkey.counter,
     counter,
+    at: instantOf({ clock }),
   });
   if (signedInAt === null) return refusal();
+  await d1DirectoryStoreOf({ directory: directoryOf({ env }) }).refreshUserLocale({
+    ownerId: passkey.ownerId,
+    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+  });
   const props: TokenProps = { ownerId: passkey.ownerId, role: body.role, clientId: authRequest.clientId, signedInAt };
   const { redirectTo } = await helpers.completeAuthorization({
     request: authRequest,
@@ -246,19 +256,21 @@ export async function handleAuthorization({
   options,
   resource,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   options: OAuthProviderOptions<Cloudflare.Env>;
   resource: string;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   const rejection = await admitRequest({ request, env });
   if (rejection !== null) return rejection;
   const helpers = getOAuthApi(options, env);
   try {
     const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));
-    return await respondToRequest({ request, env, helpers, authRequest, resource, clock });
+    return await respondToRequest({ request, env, helpers, authRequest, resource, clock, random });
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
     if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, HttpStatus.Redirect);
