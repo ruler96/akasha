@@ -7,7 +7,7 @@ import {
   type MediaBlobWriter,
   type MediaUploadedPart,
 } from '@akasha/core';
-import { mediaKeyOf, stagingKeyOf } from './media-key';
+import { mediaKeyOf, stagingKeyOf } from '../media-key';
 import { deleteStoredObjects, storedKeysOf } from './owner-deletion-stores';
 
 const R2_CHECKSUM_MISMATCH_TEXT = 'SHA-256 checksum you specified did not match';

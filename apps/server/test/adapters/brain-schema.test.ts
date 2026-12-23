@@ -1,11 +1,11 @@
 import { env } from 'cloudflare:test';
 import { AgentRole, Domain, GRAPH_SCHEMA_SQL, SERVER_SCHEMA_SQL, Sensitivity, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from '../src/brain-schema';
-import { withBrain } from './brain';
-import { callTool, obtainToken, sourcesOf, toolContent } from './client';
-import { defaultBoxIdOf } from './default-boxes';
-import { createOwner, primaryOwner } from './owners';
+import { BRAIN_MIGRATIONS, BrainSchemaError, applyBrainSchema } from '../../src/adapters/brain-schema';
+import { withBrain } from '../brain';
+import { callTool, obtainToken, sourcesOf, toolContent } from '../client';
+import { defaultBoxIdOf } from '../default-boxes';
+import { createOwner, primaryOwner } from '../owners';
 
 const INITIAL_VERSION = BRAIN_MIGRATIONS.length;
 const EXTRA_TABLE_MIGRATION = 'CREATE TABLE IF NOT EXISTS later_feature (id INTEGER PRIMARY KEY)';

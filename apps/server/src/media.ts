@@ -2,7 +2,7 @@ import { AgentRole, MEDIA_MAX_BYTES, MEDIA_SHA256_PATTERN, MediaBlobOutcomeKind 
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_ROUTE, OWNER_SELECTION_LIMITED_MESSAGE } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
 import type { OpenBrain } from './brain-routing';
-import { r2MediaBlobStoreOf, storeMediaBlob } from './media-blob-store';
+import { r2MediaBlobStoreOf, storeMediaBlob } from './adapters/media-blob-store';
 import { isUploadPath, serveUpload } from './media-multipart';
 import { jsonResponse, textResponse } from './responses';
 

@@ -19,6 +19,8 @@ export enum Rule {
   Host = 'host',
   Processor = 'processor',
   AdapterFile = 'adapter-file',
+  InfraRole = 'infra-role',
+  AdapterPackageImport = 'adapter-package-import',
   Dependency = 'dependency',
   VendorName = 'vendor-name',
   Cast = 'cast',
@@ -72,6 +74,24 @@ const ADAPTER_FILE_SUFFIXES = ['-adapter', '-adapters'];
 const ADAPTER_FILE_PATTERN = new RegExp(`(?:${ADAPTER_FILE_SUFFIXES.join('|')})\\.ts$`);
 const ADAPTER_NAMED_FILE_PATTERN = /-adapters?(\.[\w-]+)?(\.test)?\.ts$|^node-adapters(\.test)?\.ts$/;
 const ADAPTERS_FOLDER_PATTERN = /\/adapters\/[^/]+$/;
+const APP_SOURCE_PATTERN = /^apps\/[^/]+\/src\//;
+const INFRA_API_NAMES: string[] = [
+  'D1Database',
+  'DurableObjectState',
+  'DurableObjectStorage',
+  'DurableObjectNamespace',
+  'SqlStorage',
+  'R2Bucket',
+  'R2ObjectBody',
+  'KVNamespace',
+  'Ai',
+  'Fetcher',
+  'Queue',
+];
+const INFRA_MODULE_PREFIXES: string[] = ['node:', 'cloudflare:'];
+const INFRA_ENTRY_FILES: string[] = ['apps/server/src/brain-store.ts', 'apps/server/src/env.d.ts', 'apps/media-container/src/main.ts'];
+const INFRA_ROLE_DETAIL = 'infrastructure outside an adapters folder';
+const ADAPTER_PACKAGE_DETAIL = 'business code imports an adapter package';
 const SRC_ADAPTERS_FOLDER_PATTERN = /\/src\/adapters\/[^/]+$/;
 const COMPOSITION_ROOTS = [
   'apps/server/src/index.ts',
@@ -254,6 +274,50 @@ export function statementImportViolationsOf({ file, text }: { file: string; text
       .filter((name) => STATEMENT_NAME_PATTERN.test(name))
       .map((name) => ({ file, rule: Rule.StatementImport, detail: `${STORE_PACKAGE} ${name}` }));
   });
+}
+
+function isInfraRoleScope({ file }: { file: string }): boolean {
+  return (
+    APP_SOURCE_PATTERN.test(file) &&
+    isProductionSource({ file }) &&
+    !SRC_ADAPTERS_FOLDER_PATTERN.test(file) &&
+    !ADAPTER_IMPORT_ROOTS.includes(file) &&
+    !INFRA_ENTRY_FILES.includes(file)
+  );
+}
+
+function infraUsesOf({ node }: { node: ts.Node }): string[] {
+  if (ts.isIdentifier(node)) return INFRA_API_NAMES.includes(node.text) ? [node.text] : [];
+  if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)) return [];
+  const specifier = node.moduleSpecifier.text;
+  return INFRA_MODULE_PREFIXES.some((prefix) => specifier.startsWith(prefix)) ? [specifier] : [];
+}
+
+export function infraRoleViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
+  if (!isInfraRoleScope({ file })) return [];
+  const details = descendantsOf({ node: sourceOf({ file, text }) }).flatMap((node) => infraUsesOf({ node }));
+  return [...new Set(details)].map((detail) => ({ file, rule: Rule.InfraRole, detail: `${detail}: ${INFRA_ROLE_DETAIL}` }));
+}
+
+export function adapterPackageImportViolationsOf({
+  file,
+  text,
+  packageDirs = DEFAULT_PACKAGE_DIRS,
+  adapterDirectories = [],
+}: {
+  file: string;
+  text: string;
+  packageDirs?: Record<string, string>;
+  adapterDirectories?: string[];
+}): Violation[] {
+  if (!isInfraRoleScope({ file })) return [];
+  return moduleSpecifiersOf({ file, text })
+    .filter((specifier) => {
+      if (specifier.startsWith('.')) return false;
+      const target = targetOf({ file, specifier, packageDirs });
+      return target !== null && adapterDirectories.includes(target);
+    })
+    .map((specifier) => ({ file, rule: Rule.AdapterPackageImport, detail: `${specifier}: ${ADAPTER_PACKAGE_DETAIL}` }));
 }
 
 export function forbiddenApiViolationsOf({
@@ -1394,6 +1458,8 @@ function typeScriptViolationsOf({
     ...sqlNowViolationsOf({ file, text }),
     ...networkViolationsOf({ file, text }),
     ...processorImportViolationsOf({ file, text, adapterDirectories }),
+    ...infraRoleViolationsOf({ file, text }),
+    ...adapterPackageImportViolationsOf({ file, text, packageDirs, adapterDirectories }),
     ...adapterFileViolationsOf({ file, text, adapterDirectories }),
     ...adapterPlacementViolationsOf({ file }),
     ...vendorNameViolationsOf({ file, text }),

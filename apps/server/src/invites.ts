@@ -2,7 +2,7 @@ import { outputTextOf, OutputTextKey, userLocaleOf, type Clock, type Random } fr
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
-import { d1ChallengeStoreOf } from './d1-challenge-store';
+import { d1ChallengeStoreOf } from './adapters/d1-challenge-store';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
 import { type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
@@ -17,7 +17,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './d1-directory-store';
+import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 enum InviteStep {
   Options = 'options',

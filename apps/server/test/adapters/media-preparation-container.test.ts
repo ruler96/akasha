@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { startPreparationContainer } from '../src/media-preparation-container';
-import { MEDIA_PREPARATION_CONTAINER_IMAGE_NAME, MEDIA_PREPARATION_INSTANCE_SIZE } from '../src/constants';
+import { startPreparationContainer } from '../../src/adapters/media-preparation-container';
+import { MEDIA_PREPARATION_CONTAINER_IMAGE_NAME, MEDIA_PREPARATION_INSTANCE_SIZE } from '../../src/constants';
 
 const IMAGE = 'registry.example/media-preparation:test';
 

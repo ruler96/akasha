@@ -26,11 +26,11 @@ import {
 } from '@akasha/core';
 import { createMcpHandler } from 'agents/mcp/server';
 import { DurableObject } from 'cloudflare:workers';
-import type { AccountCapability } from './account-capability';
-import type { ConnectionCapability } from './connection-capability';
+import type { AccountCapability } from './adapters/account-capability';
+import type { ConnectionCapability } from './adapters/connection-capability';
 import type { VerificationFlight } from './context';
 import type { BrainDependencies, MediaAlarmDependencies } from './brain-dependencies';
-import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
+import { BRAIN_MIGRATIONS, applyBrainSchema } from './adapters/brain-schema';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runChunkEdgeSlice } from './chunk-edge-runner';
 import { sha256Hex } from './sha256-hex';
@@ -48,8 +48,8 @@ import {
 } from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
-import { createDurableDatabase } from './durable-sql-database';
-import { r2MediaBlobStoreOf } from './media-blob-store';
+import { createDurableDatabase } from './adapters/durable-sql-database';
+import { r2MediaBlobStoreOf } from './adapters/media-blob-store';
 import { mediaVerifierOf } from './media-verifier';
 import { readMediaOf, runExtractionSlice, type MediaVerifier } from './media-extraction-runner';
 import { readMediaRangeOf, writeMediaOf } from './media-preparation-runner';

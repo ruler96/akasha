@@ -27,7 +27,7 @@ import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
-import { contentHashOf } from '../src/source-intake';
+import { contentHashOf } from '../src/adapters/content-hash';
 
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 

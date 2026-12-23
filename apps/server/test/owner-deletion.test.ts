@@ -3,10 +3,16 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../src/constants';
 import { OwnerDeletionRefusal } from '../src/enums';
-import { r2MediaBlobStoreOf } from '../src/media-blob-store';
+import { r2MediaBlobStoreOf } from '../src/adapters/media-blob-store';
 import { mediaKeyOf, ownerObjectsPrefixOf } from '../src/media-key';
-import { d1OwnerDeletionStoreOf } from '../src/d1-owner-deletion-store';
-import { deleteOauthState, deleteStoredObjects, destroyPreparationsOf, eraseBrain } from '../src/owner-deletion-stores';
+import { d1OwnerDeletionStoreOf } from '../src/adapters/d1-owner-deletion-store';
+import {
+  deleteOauthState,
+  deleteStoredObjects,
+  destroyPreparationsOf,
+  eraseBrain,
+  kvOauthStateStoreOf,
+} from '../src/adapters/owner-deletion-stores';
 import { countOwnerData, deleteOwner, planOwnerDeletion, type OwnerDeletionStores } from '../src/owner-deletion';
 import { queryBrain, withBrain } from './brain';
 import { createOwner, suspendOwner, type TestOwner } from './owners';
@@ -14,7 +20,7 @@ import { seedBrain } from './seed';
 
 const storesOf = ({ env }: { env: Cloudflare.Env }): OwnerDeletionStores => ({
   mediaBlobStoreOf: ({ ownerId }) => r2MediaBlobStoreOf({ env, ownerId }),
-  oauthNamespace: env.OAUTH_KV,
+  oauthState: kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }),
 });
 const stores = storesOf({ env });
 
@@ -439,7 +445,7 @@ describe('owner deletion stores', () => {
           },
         };
       },
-      oauthNamespace: env.OAUTH_KV,
+      oauthState: kvOauthStateStoreOf({ oauthNamespace: env.OAUTH_KV }),
     };
     await deleteOwner({ env, stores: injected, ownerId: owner.ownerId, confirmation: OWNER_DISPLAY_NAME, clock: systemClock });
     expect(erasedOwnerIds).toEqual([owner.ownerId]);

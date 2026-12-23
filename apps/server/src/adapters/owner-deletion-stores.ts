@@ -1,7 +1,8 @@
-import type { BrainStore } from './brain-store';
-import { brainStubOf, preparationStubOf } from './brain-routing';
-import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from './constants';
-import { ownerObjectsPrefixOf } from './media-key';
+import type { BrainStore } from '../brain-store';
+import type { OauthStateStore } from '../owner-deletion';
+import { brainStubOf, preparationStubOf } from '../brain-routing';
+import { OAUTH_GRANT_KEY_PREFIX, OAUTH_KEY_SEPARATOR, OAUTH_TOKEN_KEY_PREFIX, OBJECT_DELETE_MAX_KEYS } from '../constants';
+import { ownerObjectsPrefixOf } from '../media-key';
 
 export type OwnerDirectoryCounts = {
   passkeys: number;
@@ -102,11 +103,18 @@ async function listOauthKeys({
   return listOauthKeys({ oauthNamespace, prefix, cursor: page.cursor, collected: names });
 }
 
-export async function oauthKeysOf({ oauthNamespace, ownerId }: { oauthNamespace: KVNamespace; ownerId: string }): Promise<string[]> {
+async function oauthKeysOf({ oauthNamespace, ownerId }: { oauthNamespace: KVNamespace; ownerId: string }): Promise<string[]> {
   const namesPerPrefix = await Promise.all(
     oauthPrefixesOf({ ownerId }).map((prefix) => listOauthKeys({ oauthNamespace, prefix, collected: [] })),
   );
   return namesPerPrefix.flat();
+}
+
+export function kvOauthStateStoreOf({ oauthNamespace }: { oauthNamespace: KVNamespace }): OauthStateStore {
+  return {
+    keysOf: ({ ownerId }) => oauthKeysOf({ oauthNamespace, ownerId }),
+    deleteAll: ({ ownerId }) => deleteOauthState({ oauthNamespace, ownerId }),
+  };
 }
 
 export async function deleteOauthState({ oauthNamespace, ownerId }: { oauthNamespace: KVNamespace; ownerId: string }): Promise<number> {

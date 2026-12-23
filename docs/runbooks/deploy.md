@@ -100,7 +100,7 @@ The media container runs on its own Container application. [ADR 0024](../adr/002
 3. Later, in a separate change, delete the old application: find the application of class `MediaPreparationContainer` with `wrangler containers list --env production`, then run `wrangler containers delete <id>`.
    Expected: the command deletes the application and its instances. Instances also stop by themselves after 15 minutes without requests.
    If it fails: rerun the command. The application is no longer in the configuration, so no deploy recreates it.
-4. In the same separate change, delete the old class: remove the `MediaPreparationContainer` export from `apps/server/src/media-preparation-container.ts` and its export in `index.ts`, and add a migration `tag = "v4"` with `deleted_classes = ["MediaPreparationContainer"]` to every copy of the migrations in `wrangler.toml` (top level and `env.production`), `wrangler.test.toml` and `e2e/wrangler.toml`.
+4. In the same separate change, delete the old class: remove the `MediaPreparationContainer` export from `apps/server/src/adapters/media-preparation-container.ts` and its export in `index.ts`, and add a migration `tag = "v4"` with `deleted_classes = ["MediaPreparationContainer"]` to every copy of the migrations in `wrangler.toml` (top level and `env.production`), `wrangler.test.toml` and `e2e/wrangler.toml`.
    Expected: the drift guard test passes and the deploy shows no warning.
    If it fails: a deploy that says the class is still in use means step 3 is not done; delete the application first.
 

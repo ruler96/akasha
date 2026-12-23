@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
-import { d1SqlDatabaseOf } from '../src/d1-sql-database';
+import { d1SqlDatabaseOf } from '../../src/adapters/d1-sql-database';
 
 const ONE_ROW_SQL = "SELECT 'x' AS value WHERE 1 = ?";
 

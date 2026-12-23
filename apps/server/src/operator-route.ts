@@ -8,7 +8,8 @@ import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { deleteOwner, planOwnerDeletion, type OwnerDeletionStores } from './owner-deletion';
-import { r2MediaBlobStoreOf } from './media-blob-store';
+import { r2MediaBlobStoreOf } from './adapters/media-blob-store';
+import { kvOauthStateStoreOf } from './adapters/owner-deletion-stores';
 
 const NOT_FOUND_TEXT = 'Not found';
 const UNAUTHORIZED_TEXT = 'Unauthorized';
@@ -43,7 +44,7 @@ async function isAuthorized({
 function ownerDeletionStoresOf({ env }: { env: Cloudflare.Env }): OwnerDeletionStores {
   return {
     mediaBlobStoreOf: ({ ownerId }) => r2MediaBlobStoreOf({ env, ownerId }),
-    oauthNamespace: requiredBindingOf({ env, name: BindingName.OauthKv }),
+    oauthState: kvOauthStateStoreOf({ oauthNamespace: requiredBindingOf({ env, name: BindingName.OauthKv }) }),
   };
 }
 

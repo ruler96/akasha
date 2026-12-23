@@ -12,8 +12,8 @@ import { z } from 'zod';
 import { reachableSlugsOf } from './brain-routing';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
 import type { ApprovalRecord } from './connection-selection';
-import { d1ChallengeStoreOf } from './d1-challenge-store';
-import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
+import { d1ChallengeStoreOf } from './adapters/d1-challenge-store';
+import { d1ConnectionSelectionStoreOf } from './adapters/d1-connection-selection-store';
 import { APPROVAL_ROUTE_PREFIX } from './constants';
 
 import { requestLocaleOf } from './request-locale';
@@ -29,7 +29,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
-import { d1DirectoryStoreOf } from './d1-directory-store';
+import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 enum ApprovalStep {
   Options = 'options',

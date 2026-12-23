@@ -8,7 +8,7 @@ Steps are checked off by the developer who builds them.
 - [x] Scoped queued-sources and recent-sources statements (`libs/core/src/role-queries.ts`)
 - [x] Hint helper and wiring in search, read_source and read_sources (`apps/server/src/enrichment-hints.ts`, `apps/server/src/read-tools.ts`)
 - [x] Brief fallback (`apps/server/src/harness-tools.ts`)
-- [x] Owner `all` needs the passkey; role-aware option text (`apps/server/src/connection-capability.ts`, `libs/core/src/connection-boxes.ts`)
+- [x] Owner `all` needs the passkey; role-aware option text (`apps/server/src/adapters/connection-capability.ts`, `libs/core/src/connection-boxes.ts`)
 - [x] Protocol text and docs sync (`libs/core/src/memory-protocol.ts`, `docs/connect-your-ai.md`, `plugins/claude-code/skills/akasha-recall/SKILL.md`)
 - [ ] Reviewer and security reviewer findings fixed
 - [ ] `bash scripts/verify.sh` and `pnpm docs:check` green

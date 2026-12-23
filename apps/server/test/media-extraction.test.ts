@@ -78,7 +78,7 @@ import type { MediaVerifier } from '../src/media-extraction-runner';
 import { TransientPreparationError, type MediaPreparationPort } from '../src/media-preparation-port';
 import { createOwner, primaryOwner, type TestOwner, TEST_OWNER_LANGUAGE } from './owners';
 import { z } from 'zod';
-import { createDurableDatabase } from '../src/durable-sql-database';
+import { createDurableDatabase } from '../src/adapters/durable-sql-database';
 import { instantOf } from '../src/time';
 import { systemPause } from '../src/adapters/pause-adapter';
 import { testRandom } from './system-random';
