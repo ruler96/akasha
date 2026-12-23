@@ -31,7 +31,13 @@ import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
-import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import {
+  EXTENSION_ORIGIN_REFUSED_TEXT,
+  MEDIA_OWNER_ID_KEY,
+  OWNER_TIME_ZONE_KEY,
+  RESOURCE_ROUTE,
+  SOURCE_BACKFILL_RETRY_MILLISECONDS,
+} from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
@@ -128,6 +134,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runExtractionSlice({
       clock,
       random,
+      ownerTimeZone: this.dependencies.ownerTimeZone,
       repositories: {
         auditLog: this.dependencies.auditLog,
         intakeRepository: this.dependencies.intakeRepository,
@@ -154,10 +161,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async runEdgeExtractionSlice(): Promise<string | null> {
-    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause } = this.dependencies;
+    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause, ownerTimeZone } = this.dependencies;
     if (edgeExtractor === null) return null;
     return runEdgeSlice({
       edgeJobs: this.dependencies.edgeJobRepository,
+      ownerTimeZone,
       extractor: edgeExtractor,
       sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
       writer: edgeWriterOf({
@@ -187,6 +195,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       embedder: this.dependencies.sourceEmbedder,
       clock: this.dependencies.clock,
       pause: this.dependencies.pause,
+      ownerTimeZone: this.dependencies.ownerTimeZone,
     }).then(
       (outcome) => outcome,
       () => null,
@@ -243,11 +252,13 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
+    await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
           context: {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
+            ownerTimeZone: this.dependencies.ownerTimeZone,
             clientId: grant.clientId,
             database: this.database,
             boxRepository: this.dependencies.boxRepository,
