@@ -3,6 +3,7 @@ import type {
   Clock,
   OwnerEdgeCeiling,
   OwnerIgnoredChunkKinds,
+  ChunkJudgmentRepository,
   ChunkKind,
   Sensitivity,
   OwnerTimeZone,
@@ -99,5 +100,6 @@ export type RoleContext = {
   ownerEdgeCeiling: OwnerEdgeCeiling;
   storeOwnerEdgeCeiling: ({ ceiling }: { ceiling: Sensitivity }) => Promise<void>;
   ownerIgnoredChunkKinds: OwnerIgnoredChunkKinds;
+  chunkJudgments: ChunkJudgmentRepository;
   storeOwnerIgnoredChunkKinds: ({ ignoredKinds }: { ignoredKinds: ChunkKind[] }) => Promise<void>;
 };

@@ -1,6 +1,10 @@
 import {
+  ChunkKind,
   EdgeEligibility,
   edgeEligibilityOf,
+  judgedKindCountsOf,
+  type ChunkJudgmentRepository,
+  type KindVisibilityCounts,
   type EdgeBacklogCursor,
   type EdgeBacklogSource,
   type EdgeIneligibility,
@@ -17,6 +21,7 @@ export type EdgeBacklog = {
   ineligible: number;
   ineligibleByReason: Record<EdgeIneligibility, number>;
   remaining: number;
+  byJudgedKind: Record<ChunkKind, KindVisibilityCounts>;
 };
 
 type BacklogTally = {
@@ -106,12 +111,16 @@ export async function enqueueEdgeBacklogOf({
   at,
   limit,
   ceiling,
+  chunkJudgments,
+  ignoredChunkKinds,
 }: {
   edgeSources: EdgeSourceCatalog;
   edgeJobs: EdgeJobRepository;
   at: string;
   limit: number;
   ceiling: Sensitivity;
+  chunkJudgments: ChunkJudgmentRepository;
+  ignoredChunkKinds: ChunkKind[];
 }): Promise<EdgeBacklog> {
   const queuedSourceIds = new Set(
     await edgeJobs.queuedSourceIds({ promptVersion: EDGE_EXTRACTION_PROMPT_VERSION, model: OPENROUTER_EDGE_MODEL }),
@@ -126,11 +135,13 @@ export async function enqueueEdgeBacklogOf({
       at,
     })),
   });
+  const tallies = await chunkJudgments.countWinningByKind();
   return {
     enqueued: tally.pending.length,
     alreadyQueued: tally.alreadyQueued,
     ineligible: ineligibleTotalOf({ ineligibleByReason: tally.ineligibleByReason }),
     ineligibleByReason: tally.ineligibleByReason,
     remaining: tally.pendingCount - tally.pending.length,
+    byJudgedKind: judgedKindCountsOf({ tallies, ignoredKinds: ignoredChunkKinds }),
   };
 }

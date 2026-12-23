@@ -1,6 +1,12 @@
 import {
+  ChunkKind,
+  DEFAULT_IGNORED_CHUNK_KINDS,
   EdgeEligibility,
+  JUDGED_CHUNK_KINDS,
+  judgedKindCountsOf,
   Sensitivity,
+  type ChunkJudgmentRepository,
+  type ChunkJudgmentTally,
   type EdgeBacklogSource,
   type EdgeIneligibility,
   type EdgeJobRepository,
@@ -19,6 +25,7 @@ const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.AboveCeiling]: 0,
 };
 const SOURCE_COUNT = EDGE_BACKLOG_PAGE_SIZE * 5 + 7;
+const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 function sourceIdOf({ index }: { index: number }): string {
   return `source-${String(index).padStart(6, '0')}`;
@@ -65,6 +72,13 @@ function jobRepositoryOf({ queuedIds, enqueued }: { queuedIds: string[]; enqueue
   } as unknown as EdgeJobRepository;
 }
 
+function judgmentsOf({ tallies }: { tallies: ChunkJudgmentTally[] }): ChunkJudgmentRepository {
+  return {
+    find: () => Promise.resolve(null),
+    countWinningByKind: () => Promise.resolve(tallies),
+  } as unknown as ChunkJudgmentRepository;
+}
+
 describe('enqueueEdgeBacklogOf', () => {
   it('queues the first limit sources and counts the rest without holding more than a page at a time', async () => {
     const sources = Array.from({ length: SOURCE_COUNT }, (_, index) => sourceOf({ index, text: ELIGIBLE_TEXT }));
@@ -78,6 +92,8 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
     expect(backlog).toEqual({
@@ -86,6 +102,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: SOURCE_COUNT - LIMIT,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual(sources.slice(0, LIMIT).map((source) => source.sourceId));
     expect(requestedLimits.every((limit) => limit === EDGE_BACKLOG_PAGE_SIZE)).toBe(true);
@@ -107,6 +124,8 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
     expect(backlog).toEqual({
@@ -115,6 +134,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 1,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.EmptyText]: 1 },
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 })]);
   });
@@ -132,9 +152,18 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Secret,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
-    expect(backlog).toEqual({ enqueued: 2, alreadyQueued: 0, ineligible: 0, ineligibleByReason: NO_INELIGIBLE, remaining: 0 });
+    expect(backlog).toEqual({
+      enqueued: 2,
+      alreadyQueued: 0,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
     expect(enqueued).toEqual([sourceIdOf({ index: 0 }), sourceIdOf({ index: 1 })]);
   });
 
@@ -151,6 +180,8 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
     expect(backlog).toEqual({
@@ -159,6 +190,7 @@ describe('enqueueEdgeBacklogOf', () => {
       ineligible: 2,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 2 },
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([]);
   });
@@ -179,6 +211,8 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
     expect(backlog).toEqual({
@@ -191,7 +225,30 @@ describe('enqueueEdgeBacklogOf', () => {
         [EdgeEligibility.AboveCeiling]: 1,
       },
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(enqueued).toEqual([sourceIdOf({ index: 1 }), sourceIdOf({ index: 2 }), sourceIdOf({ index: 4 })]);
+  });
+
+  it('counts the judged kinds of the winning judgments as visible or ignored under the owner ignored kinds', async () => {
+    const backlog = await enqueueEdgeBacklogOf({
+      edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
+      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued: [] }),
+      at: AT,
+      ceiling: Sensitivity.Personal,
+      limit: LIMIT,
+      chunkJudgments: judgmentsOf({
+        tallies: [
+          { kind: ChunkKind.Conversation, injectionSignal: false, count: 4 },
+          { kind: ChunkKind.Code, injectionSignal: false, count: 2 },
+          { kind: ChunkKind.Conversation, injectionSignal: true, count: 1 },
+        ],
+      }),
+      ignoredChunkKinds: [ChunkKind.Code, ChunkKind.ManipulationAttempt],
+    });
+
+    expect(backlog.byJudgedKind[ChunkKind.Conversation]).toEqual({ visible: 4, ignored: 1 });
+    expect(backlog.byJudgedKind[ChunkKind.Code]).toEqual({ visible: 0, ignored: 2 });
+    expect(Object.keys(backlog.byJudgedKind)).toEqual(JUDGED_CHUNK_KINDS);
   });
 });

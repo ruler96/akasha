@@ -1,4 +1,5 @@
 import {
+  ChunkJudgmentStage,
   DATABASE_FALSE,
   DATABASE_TRUE,
   type ChunkJudgment,
@@ -53,4 +54,19 @@ export function insertEdgeOriginStatements({ edgeKey, sourceId, windowIndex, win
       params: [sourceId, windowIndex, windowSha256, ...edgeParams, sourceId, windowIndex],
     },
   ];
+}
+
+export function winningChunkJudgmentTalliesStatement(): SqlStatement {
+  return {
+    sql: `SELECT j.kind AS kind, j.injection_signal AS injectionSignal, COUNT(*) AS count
+      FROM edge_chunk_judgments j
+      WHERE j.id = (
+        SELECT w.id FROM edge_chunk_judgments w
+        WHERE w.source_id = j.source_id AND w.window_index = j.window_index AND w.window_sha256 = j.window_sha256
+        ORDER BY w.stage = '${ChunkJudgmentStage.Full}' DESC
+        LIMIT 1
+      )
+      GROUP BY j.kind, j.injection_signal`,
+    params: [],
+  };
 }

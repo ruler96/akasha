@@ -1,4 +1,5 @@
 import {
+  judgedKindCountsOf,
   AgentRole,
   defaultBoxSlug,
   Domain,
@@ -14,6 +15,8 @@ import { callProtocol, callTool, obtainToken, toolContent, toolError } from './c
 import { withBrain } from './brain';
 import { createOwner, type TestOwner } from './owners';
 import { EDGE_BACKLOG_MAX_LIMIT } from '../src/constants';
+
+const NO_JUDGED_KINDS = judgedKindCountsOf({ tallies: [], ignoredKinds: [] });
 
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
@@ -82,6 +85,7 @@ describe('edge extraction backlog tool', () => {
       ineligible: 1,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 1 },
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: BACKLOG_LIMIT } }))).toEqual({
       enqueued: 0,
@@ -89,6 +93,7 @@ describe('edge extraction backlog tool', () => {
       ineligible: 1,
       ineligibleByReason: { ...NO_INELIGIBLE, [EdgeEligibility.AboveCeiling]: 1 },
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
   });
 
@@ -105,6 +110,7 @@ describe('edge extraction backlog tool', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 1,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } }))).toEqual({
       enqueued: 1,
@@ -112,6 +118,7 @@ describe('edge extraction backlog tool', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
     expect(toolContent(await callTool({ token, name: Tool.EdgeExtractionBacklog, args: { limit: 1 } }))).toEqual({
       enqueued: 0,
@@ -119,6 +126,7 @@ describe('edge extraction backlog tool', () => {
       ineligible: 0,
       ineligibleByReason: NO_INELIGIBLE,
       remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
     });
   });
 

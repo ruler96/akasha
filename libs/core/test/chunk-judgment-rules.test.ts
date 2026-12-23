@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind, isEdgeHidden, DEFAULT_IGNORED_CHUNK_KINDS } from '../src/chunk-kind';
-import { ChunkJudgmentStage, effectiveKindsOf, winningJudgmentOf, type ChunkJudgment } from '../src/chunk-judgment';
+import {
+  ChunkJudgmentStage,
+  effectiveKindsOf,
+  judgedKindCountsOf,
+  KindVisibility,
+  winningJudgmentOf,
+  type ChunkJudgment,
+} from '../src/chunk-judgment';
 
 const JUDGMENT: Omit<ChunkJudgment, 'kind' | 'injectionSignal' | 'stage'> = {
   sourceId: 'source-a',
@@ -48,5 +55,29 @@ describe('an edge with several origins', () => {
     const injectedConversation = [ChunkKind.Conversation, ChunkKind.ManipulationAttempt];
     expect(isEdgeHidden({ originsEffectiveKinds: [injectedConversation], ignoredKinds: [ChunkKind.ManipulationAttempt] })).toBe(true);
     expect(isEdgeHidden({ originsEffectiveKinds: [injectedConversation], ignoredKinds: [ChunkKind.Legal] })).toBe(false);
+  });
+});
+
+describe('judged kind counts', () => {
+  it('counts each judged kind as visible or ignored under the owner ignored kinds, zero when absent', () => {
+    const counts = judgedKindCountsOf({
+      tallies: [
+        { kind: ChunkKind.Code, injectionSignal: false, count: 2 },
+        { kind: ChunkKind.Legal, injectionSignal: false, count: 3 },
+      ],
+      ignoredKinds: [ChunkKind.Code],
+    });
+    expect(counts[ChunkKind.Code]).toEqual({ [KindVisibility.Visible]: 0, [KindVisibility.Ignored]: 2 });
+    expect(counts[ChunkKind.Legal]).toEqual({ [KindVisibility.Visible]: 3, [KindVisibility.Ignored]: 0 });
+    expect(counts[ChunkKind.Other]).toEqual({ [KindVisibility.Visible]: 0, [KindVisibility.Ignored]: 0 });
+    expect(counts).not.toHaveProperty(ChunkKind.Unjudged);
+  });
+
+  it('counts an injected chunk as ignored when manipulation attempts are ignored, whatever its model kind', () => {
+    const counts = judgedKindCountsOf({
+      tallies: [{ kind: ChunkKind.Conversation, injectionSignal: true, count: 1 }],
+      ignoredKinds: [ChunkKind.ManipulationAttempt],
+    });
+    expect(counts[ChunkKind.Conversation]).toEqual({ [KindVisibility.Visible]: 0, [KindVisibility.Ignored]: 1 });
   });
 });
