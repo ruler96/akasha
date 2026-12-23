@@ -1,28 +1,25 @@
-import { AgentRole, type Domain, type Sensitivity } from './contract';
+import type { Domain, Sensitivity } from './contract';
 import { DATABASE_FALSE } from './constants';
-import type { GrantScope, BoxRecord } from './boxes';
-import { domainsAllowedFor, sensitivitiesAllowedFor } from './policy';
+import { boxScopeOf, type BoxRecord, type BoxScope, type GrantScope } from './boxes';
 
 export type ScopedRow = { domain: Domain; sensitivity: Sensitivity; boxId: number };
 
-function isBoxVisible({ scope, box }: { scope: GrantScope; box: BoxRecord }): boolean {
-  const isOwner = scope.role === AgentRole.Owner;
-  const hidesRestricted = !isOwner && scope.allowedBoxes === null;
+function isBoxInBoxScope({ boxScope, box }: { boxScope: BoxScope; box: BoxRecord }): boolean {
   return (
-    domainsAllowedFor({ role: scope.role }).includes(box.domain) &&
-    sensitivitiesAllowedFor({ role: scope.role }).includes(box.sensitivity) &&
-    (scope.allowedBoxes === null || scope.allowedBoxes.includes(box.slug)) &&
-    !(hidesRestricted && box.restricted !== DATABASE_FALSE) &&
-    (isOwner || box.archivedAt === null)
+    boxScope.domains.includes(box.domain) &&
+    boxScope.sensitivities.includes(box.sensitivity) &&
+    (boxScope.allowedSlugs === null || boxScope.allowedSlugs.includes(box.slug)) &&
+    !(boxScope.hidesRestricted && box.restricted !== DATABASE_FALSE) &&
+    !(boxScope.hidesArchived && box.archivedAt !== null)
   );
 }
 
-export function isRowInScope({ scope, row, boxes }: { scope: GrantScope; row: ScopedRow; boxes: BoxRecord[] }): boolean {
+export function isRowInBoxScope({ boxScope, row, boxes }: { boxScope: BoxScope; row: ScopedRow; boxes: BoxRecord[] }): boolean {
   const box = boxes.find((candidate) => candidate.id === row.boxId);
   if (box === undefined) return false;
-  return (
-    domainsAllowedFor({ role: scope.role }).includes(row.domain) &&
-    sensitivitiesAllowedFor({ role: scope.role }).includes(row.sensitivity) &&
-    isBoxVisible({ scope, box })
-  );
+  return boxScope.domains.includes(row.domain) && boxScope.sensitivities.includes(row.sensitivity) && isBoxInBoxScope({ boxScope, box });
+}
+
+export function isRowInScope({ scope, row, boxes }: { scope: GrantScope; row: ScopedRow; boxes: BoxRecord[] }): boolean {
+  return isRowInBoxScope({ boxScope: boxScopeOf({ scope }), row, boxes });
 }
