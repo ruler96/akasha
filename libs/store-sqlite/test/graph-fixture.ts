@@ -10,6 +10,7 @@ import {
   type GrantScope,
   type SqlDatabase,
   type SqlStatement,
+  EntityRole,
 } from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 
@@ -86,6 +87,7 @@ export async function seedEntity({
       sensitivity: source.sensitivity,
       boxId: boxIdOf({ source }),
       originSourceId: source.id,
+      role: EntityRole.None,
     }),
   );
   const row = await database.first<{ id: number }>({

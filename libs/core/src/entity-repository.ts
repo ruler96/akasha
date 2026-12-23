@@ -1,5 +1,6 @@
 import type { GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
+import type { EntityRole } from './graph-enums';
 import type { EntityCandidate } from './entity-pick';
 import type { EntityRequest } from './graph-writes';
 import type { WriteOperation } from './unit-of-work';
@@ -12,6 +13,7 @@ export type CreateEntityRequest = {
   sensitivity: Sensitivity;
   boxId: number;
   originSourceId: string;
+  role: EntityRole;
 };
 
 export type MergeEntitiesRequest = { fromEntityId: number; intoEntityId: number };
@@ -20,6 +22,7 @@ export type EntityRepository = {
   entityScope({ entityId }: { entityId: number }): Promise<EntityScopeRecord | null>;
   aliasCandidates({ grant, normalizedAlias }: { grant: GrantScope; normalizedAlias: string }): Promise<EntityCandidate[]>;
   visibleEntities({ grant }: { grant: GrantScope }): Promise<EntityCandidate[]>;
+  ownerEntity(): Promise<EntityCandidate | null>;
   createEntityOperation(request: CreateEntityRequest): WriteOperation;
   mergeEntitiesOperation(request: MergeEntitiesRequest): WriteOperation;
 };

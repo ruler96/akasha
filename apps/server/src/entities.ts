@@ -1,5 +1,6 @@
 import {
   AuditedTable,
+  EntityRole,
   normalizeText,
   pickEntity,
   targetOfEntity,
@@ -99,7 +100,7 @@ export async function ensureEntities({
   const operations = unique.flatMap((request, index): WriteOperation[] => {
     if (found[index] !== null) return [];
     return [
-      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId }),
+      entities.createEntityOperation({ request, domain, sensitivity, boxId, originSourceId: sourceId, role: EntityRole.None }),
       auditLog.auditOperation({
         entry: {
           role: grant.role,

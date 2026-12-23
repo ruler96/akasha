@@ -2,12 +2,12 @@ import type { BoxRecord, GrantScope } from './boxes';
 import type { Domain, Sensitivity } from './contract';
 import type { EntityCandidate } from './entity-pick';
 import type { EntityRepository, EntityScopeRecord, CreateEntityRequest, MergeEntitiesRequest } from './entity-repository';
-import { EntityKind } from './graph-enums';
+import { EntityKind, EntityRole } from './graph-enums';
 import { isRowInScope } from './memory-box-visibility';
 import { normalizeText } from './text';
 import { memoryWriteOperationOf, type WriteOperation } from './unit-of-work';
 
-export type MemoryEntity = EntityCandidate & { canonicalName: string; originSourceId: string };
+export type MemoryEntity = EntityCandidate & { canonicalName: string; originSourceId: string; role: EntityRole };
 
 export type MemoryAlias = {
   normalizedAlias: string;
@@ -69,12 +69,16 @@ export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): Memor
     },
     visibleEntities: async ({ grant }) =>
       state.entities.filter((entity) => isRowInScope({ scope: grant, row: entity, boxes })).map(candidateOf),
+    ownerEntity: async () => {
+      const owner = state.entities.find((entity) => entity.role === EntityRole.Owner);
+      return owner === undefined ? null : candidateOf(owner);
+    },
     createEntityOperation: (request: CreateEntityRequest) =>
       operationOf({
         apply: () => {
           state.lastEntityId += 1;
           const entityId = state.lastEntityId;
-          const { domain, sensitivity, boxId, originSourceId } = request;
+          const { domain, sensitivity, boxId, originSourceId, role } = request;
           state.entities.push({
             entityId,
             name: request.request.name,
@@ -84,6 +88,7 @@ export function memoryEntityRepository({ boxes }: { boxes: BoxRecord[] }): Memor
             sensitivity,
             boxId,
             originSourceId,
+            role,
           });
           [request.request.name, ...request.request.aliases].forEach((alias) => {
             const normalizedAlias = normalizeText({ text: alias });

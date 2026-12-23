@@ -317,6 +317,9 @@ describe('migrating a brain of the previous version to boxes', () => {
           storage.sql.exec(`ALTER TABLE sources DROP COLUMN ${column}`),
         );
         storage.sql.exec('ALTER TABLE edges DROP COLUMN review_origin');
+        storage.sql.exec('ALTER TABLE edges DROP COLUMN valid_from_origin');
+        storage.sql.exec('DROP INDEX entities_one_owner');
+        storage.sql.exec('ALTER TABLE entities DROP COLUMN role');
         storage.sql.exec('UPDATE schema_version SET version = ?', VERSION_WITH_BOXES);
         const before = await database.all({ sql: 'SELECT id, title FROM sources ORDER BY id', params: [] });
         applyBrainSchema({ storage, migrations: BRAIN_MIGRATIONS });
