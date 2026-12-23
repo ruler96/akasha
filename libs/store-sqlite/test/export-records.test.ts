@@ -4,15 +4,13 @@ import {
   decodeExportCursor,
   exportPage,
   ExportRecordKind,
-  mediaRenditionStatement,
   registerMediaStatement,
   RelationKind,
   sourceMediaStatements,
   type ExportRecord,
 } from '@akasha/core';
-import { insertEdgeStatement } from '../src/graph-statements';
 import { linkIdentityStatement } from '../src/graph-statements';
-
+import { insertEdgeStatement } from '../src/graph-statements';
 import { sqlExportRepository } from '../src/export-repository';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
@@ -89,7 +87,7 @@ beforeEach(async () => {
     },
     registerMediaStatement({ sha256: RENDITION_SHA, mime: 'image/jpeg', size: 6, at: NOW }),
     ...sourceMediaStatements({ sourceId: 'source-career-Marta Dias', sha256s: [RENDITION_SHA] }),
-    mediaRenditionStatement({ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }),
+    { sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)', params: [MEDIA_SHA, RENDITION_SHA] },
     {
       sql: "INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at) VALUES (?, 'done', 0, 12, ?, NULL, 'server', ?)",
       params: [MEDIA_SHA, NOW, NOW],

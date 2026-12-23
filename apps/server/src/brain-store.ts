@@ -123,11 +123,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runExtractionSlice({
       clock,
       random,
-      database: this.database,
       repositories: {
         auditLog: this.dependencies.auditLog,
         intakeRepository: this.dependencies.intakeRepository,
         mediaJobRepository: this.dependencies.mediaJobRepository,
+        mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
+        splitRepository: this.dependencies.splitRepository,
         unitOfWork: this.dependencies.unitOfWork,
         verificationRepository: this.dependencies.verificationRepository,
       },
@@ -272,6 +273,8 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             verificationRepository: this.dependencies.verificationRepository,
             sourceMoveRepository: this.dependencies.sourceMoveRepository,
             mediaJobRepository: this.dependencies.mediaJobRepository,
+            mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
+            splitRepository: this.dependencies.splitRepository,
             exportRepository: this.dependencies.exportRepository,
             restoreRepository: this.dependencies.restoreRepository,
             vectorCache: this.sourceVectorCache,

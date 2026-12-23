@@ -18,6 +18,8 @@ import type {
   ImportRepository,
   NotImportedRepository,
   MediaJobRepository,
+  MediaPreparationRepository,
+  SplitRepository,
   SourceMoveRepository,
   IntakeRepository,
   VerificationRepository,
@@ -59,6 +61,8 @@ export type RoleContext = {
   intakeRepository: IntakeRepository;
   sourceMoveRepository: SourceMoveRepository;
   mediaJobRepository: MediaJobRepository;
+  mediaPreparationRepository: MediaPreparationRepository;
+  splitRepository: SplitRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;

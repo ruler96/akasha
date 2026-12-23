@@ -10,6 +10,8 @@ import {
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
   sqlGraphRepository,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlSourceMoveRepository,
@@ -37,6 +39,8 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     edgeSources: sqlEdgeSourceCatalog({ database }),
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
   };

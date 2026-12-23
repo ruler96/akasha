@@ -25,4 +25,6 @@ export type IntakeRepository = {
   clearChunksOperation({ sourceId }: { sourceId: string }): WriteOperation;
   appendTextOperation({ sourceId, text }: { sourceId: string; text: string }): WriteOperation;
   sourceTextOf({ sourceId }: { sourceId: string }): Promise<SourceTextRow | null>;
+  sourceIdByHash({ contentHash, boxId }: { contentHash: string; boxId: number }): Promise<string | null>;
+  sourceIdByParentHash({ parentId, contentHash }: { parentId: string; contentHash: string }): Promise<string | null>;
 };
