@@ -1,6 +1,6 @@
 import { DATABASE_FALSE, placeholders, type BoxScope, type SqlStatement } from '@akasha/core';
 
-function boxVisibilitySql({ boxScope, alias }: { boxScope: BoxScope; alias: string }): SqlStatement {
+export function boxVisibilitySql({ boxScope, alias }: { boxScope: BoxScope; alias: string }): SqlStatement {
   const conditions: SqlStatement[] = [
     { sql: `${alias}domain IN (${placeholders({ values: boxScope.domains })})`, params: boxScope.domains },
     { sql: `${alias}sensitivity IN (${placeholders({ values: boxScope.sensitivities })})`, params: boxScope.sensitivities },
