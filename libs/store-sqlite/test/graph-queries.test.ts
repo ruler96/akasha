@@ -11,8 +11,18 @@ import {
   type GrantScope,
   scopeClause,
   boxScopeOf,
+  entitiesInScopeStatement,
+  entityByAliasStatement,
 } from '@akasha/core';
-import { entitiesInScopeStatement, entityByAliasStatement, roleCurrentFactsStatement, roleFactStatement, roleOpenCommitmentsStatement, rolePendingStatement, roleQueueItemStatement, roleSourceStatement, roleTimelineStatement } from '../src/role-statements';
+import {
+  roleCurrentFactsStatement,
+  roleFactStatement,
+  roleOpenCommitmentsStatement,
+  rolePendingStatement,
+  roleQueueItemStatement,
+  roleSourceStatement,
+  roleTimelineStatement,
+} from '../src/role-statements';
 import {
   commitmentByIdStatement,
   factByIdStatement,
@@ -115,15 +125,23 @@ describe('facts over time', () => {
 
   it('role current facts keep only accepted open-ended facts', async () => {
     const rows = await database.all<Row>(
-      roleCurrentFactsStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), entityId: henriqueId, limit: LIMIT }),
+      roleCurrentFactsStatement({
+        boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }),
+        entityId: henriqueId,
+        limit: LIMIT,
+      }),
     );
     expect(rows.map((row) => row.object)).toEqual(['15 mg']);
   });
 
   it('role fact lookup is scoped and exposes the entity and the replacement', async () => {
     const [first] = await database.all<Row>(timelineStatement({ entityId: carlaId, limit: LIMIT }));
-    const visible = await database.first<Row>(roleFactStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), factId: Number(first?.id) }));
-    const hidden = await database.first<Row>(roleFactStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), factId: Number(first?.id) }));
+    const visible = await database.first<Row>(
+      roleFactStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), factId: Number(first?.id) }),
+    );
+    const hidden = await database.first<Row>(
+      roleFactStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), factId: Number(first?.id) }),
+    );
     expect(visible).toMatchObject({ entityId: carlaId, supersededBy: null });
     expect(hidden).toBeNull();
   });
@@ -174,10 +192,10 @@ describe('commitments', () => {
 describe('entities, evidence and sources', () => {
   it('resolves an alias only inside the role scope', async () => {
     const asLegal = await database.all<Row>(
-      entityByAliasStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), normalizedAlias: 'dra. carla' }),
+      entityByAliasStatement({ scope: scopeOf({ role: AgentRole.Legal }), normalizedAlias: 'dra. carla' }),
     );
     const asMentor = await database.all<Row>(
-      entityByAliasStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), normalizedAlias: 'dra. carla' }),
+      entityByAliasStatement({ scope: scopeOf({ role: AgentRole.Mentor }), normalizedAlias: 'dra. carla' }),
     );
     expect(asLegal).toEqual([
       {
@@ -193,8 +211,8 @@ describe('entities, evidence and sources', () => {
   });
 
   it('lists the entities inside the role scope only', async () => {
-    const asLegal = await database.all<Row>(entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) })}));
-    const asMentor = await database.all<Row>(entitiesInScopeStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) })}));
+    const asLegal = await database.all<Row>(entitiesInScopeStatement({ scope: scopeOf({ role: AgentRole.Legal }) }));
+    const asMentor = await database.all<Row>(entitiesInScopeStatement({ scope: scopeOf({ role: AgentRole.Mentor }) }));
     expect(asLegal.map((entity) => entity.entityId)).toContain(carlaId);
     expect(asMentor.map((entity) => entity.entityId)).not.toContain(carlaId);
   });
@@ -220,10 +238,18 @@ describe('entities, evidence and sources', () => {
   });
 
   it('scopes source and queue lookups by role', async () => {
-    const visible = await database.first(roleSourceStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), sourceId: LEGAL_SOURCE.id }));
-    const hidden = await database.first(roleSourceStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: LEGAL_SOURCE.id }));
-    const queued = await database.first(roleQueueItemStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: WORK_SOURCE.id }));
-    const pending = await database.all<Row>(rolePendingStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), limit: LIMIT }));
+    const visible = await database.first(
+      roleSourceStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Legal }) }), sourceId: LEGAL_SOURCE.id }),
+    );
+    const hidden = await database.first(
+      roleSourceStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: LEGAL_SOURCE.id }),
+    );
+    const queued = await database.first(
+      roleQueueItemStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), sourceId: WORK_SOURCE.id }),
+    );
+    const pending = await database.all<Row>(
+      rolePendingStatement({ boxScope: boxScopeOf({ scope: scopeOf({ role: AgentRole.Mentor }) }), limit: LIMIT }),
+    );
     expect(visible).toMatchObject({ id: LEGAL_SOURCE.id, mediaType: 'note' });
     expect(hidden).toBeNull();
     expect(queued).toMatchObject({ itemId: WORK_SOURCE.id, status: 'pending' });
