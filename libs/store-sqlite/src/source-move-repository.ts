@@ -151,6 +151,10 @@ function sharedEntitiesStatements({ source, target }: { source: MoveSource; targ
     },
     ...repoint,
     {
+      sql: `DELETE FROM edge_origins WHERE edge_id IN (SELECT id FROM edges WHERE source_id = ? AND (from_entity_id IN (${stillInOriginalBox}) OR to_entity_id IN (${stillInOriginalBox})))`,
+      params: [source.sourceId, source.fromBoxId, source.fromBoxId],
+    },
+    {
       sql: `DELETE FROM edges WHERE source_id = ? AND (from_entity_id IN (${stillInOriginalBox}) OR to_entity_id IN (${stillInOriginalBox}))`,
       params: [source.sourceId, source.fromBoxId, source.fromBoxId],
     },

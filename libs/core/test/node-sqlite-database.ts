@@ -5,6 +5,7 @@ export class NodeSqliteDatabase implements SqlDatabase {
   private readonly database = new DatabaseSync(':memory:');
 
   constructor() {
+    this.database.exec('PRAGMA foreign_keys = ON');
     SCHEMA_MIGRATIONS.forEach((migration) => this.database.exec(migration));
   }
 

@@ -41,6 +41,10 @@ export function mergeEntitiesStatements({ fromEntityId, intoEntityId }: { fromEn
     { sql: 'UPDATE evidence SET entity_id = ? WHERE entity_id = ?', params: move },
     { sql: 'UPDATE OR IGNORE edges SET from_entity_id = ? WHERE from_entity_id = ?', params: move },
     { sql: 'UPDATE OR IGNORE edges SET to_entity_id = ? WHERE to_entity_id = ?', params: move },
+    {
+      sql: 'DELETE FROM edge_origins WHERE edge_id IN (SELECT id FROM edges WHERE from_entity_id = ? OR to_entity_id = ? OR (from_entity_id = ? AND to_entity_id = ?))',
+      params: [fromEntityId, fromEntityId, intoEntityId, intoEntityId],
+    },
     { sql: 'DELETE FROM edges WHERE from_entity_id = ? OR to_entity_id = ?', params: [fromEntityId, fromEntityId] },
     { sql: 'DELETE FROM edges WHERE from_entity_id = ? AND to_entity_id = ?', params: [intoEntityId, intoEntityId] },
     {
@@ -302,10 +306,16 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
     staleChunksStatement({ sourceId }),
+    { sql: 'DELETE FROM edge_chunk_judgments WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM media_split_progress WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM media_jobs WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_media WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM source_verification WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM facts WHERE source_id = ?', params: [sourceId] },
+    {
+      sql: 'DELETE FROM edge_origins WHERE source_id = ? OR edge_id IN (SELECT id FROM edges WHERE source_id = ?)',
+      params: [sourceId, sourceId],
+    },
     { sql: 'DELETE FROM edges WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM commitments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM evidence WHERE source_id = ?', params: [sourceId] },
