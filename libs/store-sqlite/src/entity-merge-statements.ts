@@ -20,6 +20,8 @@ const EDGE_COLUMNS =
   'id, from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id, review_origin';
 
 const EDGE_JSON_COLUMNS = EDGE_COLUMNS.split(', ');
+const REDIRECT_COLUMNS = ['from_entity_id', 'to_entity_id', 'merge_origin', 'review_state', 'migration_run', 'created_at'];
+const EDGE_ORIGIN_COLUMNS = ['id', 'edge_id', 'source_id', 'window_index', 'window_sha256'];
 const COLUMN_TABLE_PAIRS: { movedTable: MovedTable; table: string; column: string }[] = [
   { movedTable: MovedTable.EntityNames, table: 'entity_names', column: 'entity_id' },
   { movedTable: MovedTable.EntityAliases, table: 'entity_aliases_unified', column: 'entity_id' },
@@ -131,6 +133,18 @@ function removedEdgeCondition({ survivorEntityId, mergedEntityId }: { survivorEn
   };
 }
 
+function redirectChainStatements({ survivorEntityId, mergedEntityId }: { survivorEntityId: number; mergedEntityId: number }): SqlStatement[] {
+  return [
+    ledgerStatement({
+      select: `SELECT ?, '${MovedTable.EntityRedirects}', r.from_entity_id, 'to_entity_id', '${MoveAction.Repointed}',
+        ${jsonOf({ alias: 'r', columns: REDIRECT_COLUMNS })}, (SELECT MIN(n.box_id) FROM entity_names n WHERE n.entity_id = ?)
+        FROM entity_redirects r WHERE r.to_entity_id = ?`,
+      params: [mergedEntityId, mergedEntityId, mergedEntityId],
+    }),
+    { sql: 'UPDATE entity_redirects SET to_entity_id = ? WHERE to_entity_id = ?', params: [survivorEntityId, mergedEntityId] },
+  ];
+}
+
 function edgeStatements({ survivorEntityId, mergedEntityId }: { survivorEntityId: number; mergedEntityId: number }): SqlStatement[] {
   const removed = removedEdgeCondition({ survivorEntityId, mergedEntityId });
   const ledgerOfRemoved = ledgerStatement({
@@ -154,9 +168,15 @@ function edgeStatements({ survivorEntityId, mergedEntityId }: { survivorEntityId
       params: [mergedEntityId, mergedEntityId, ...removedParams],
     }),
   );
+  const originsOfRemoved = ledgerStatement({
+    select: `SELECT ?, '${MovedTable.EdgeOrigins}', o.id, 'edge_id', '${MoveAction.Removed}', ${jsonOf({ alias: 'o', columns: EDGE_ORIGIN_COLUMNS })}, e.box_id
+      FROM edge_origins_unified o JOIN edges_unified e ON e.id = o.edge_id WHERE o.edge_id IN (${removedIds})`,
+    params: [mergedEntityId, ...removedParams],
+  });
   return [
     ledgerOfRemoved,
     archive,
+    originsOfRemoved,
     { sql: `DELETE FROM edge_origins_unified WHERE edge_id IN (${removedIds})`, params: removedParams },
     { sql: `DELETE FROM edges_unified WHERE id IN (${removedIds})`, params: removedParams },
     ...ledgerOfRepointed,
@@ -169,6 +189,7 @@ export function mergeEntityStatements(request: Merge): SqlStatement[] {
   const { survivorEntityId, mergedEntityId } = request;
   return [
     redirectStatement(request),
+    ...redirectChainStatements({ survivorEntityId, mergedEntityId }),
     entityLedgerStatement({ mergedEntityId }),
     ...namesStatements({ survivorEntityId, mergedEntityId }),
     ...aliasesStatements({ survivorEntityId, mergedEntityId }),
@@ -193,6 +214,7 @@ export function linkIdentityStatements({ entityAId, entityBId, at }: { entityAId
 }
 
 export function unmergeEntityStatements({ mergedEntityId }: { mergedEntityId: number }): SqlStatement[] {
+  const undoGuard: SqlStatement = { sql: `UPDATE entity_merge_moves SET id = id WHERE from_entity_id = ? AND action = ?`, params: [mergedEntityId, MoveAction.Repointed] };
   const removedOf = (movedTable: MovedTable): string =>
     `SELECT before_json FROM entity_merge_moves WHERE from_entity_id = ${mergedEntityId} AND moved_table = '${movedTable}' AND action = '${MoveAction.Removed}'`;
   const repointed = COLUMN_TABLE_PAIRS.map(({ movedTable, table, column }) => ({
@@ -200,10 +222,13 @@ export function unmergeEntityStatements({ mergedEntityId }: { mergedEntityId: nu
     params: [mergedEntityId, mergedEntityId, movedTable, column, MoveAction.Repointed],
   }));
   return [
+    undoGuard,
     { sql: 'INSERT INTO entities_unified (id, created_at) SELECT json_extract(before_json, \'$.id\'), json_extract(before_json, \'$.created_at\') FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?', params: [mergedEntityId, MovedTable.Entities, MoveAction.Removed] },
     { sql: `INSERT INTO entity_names (${NAME_COLUMNS}) SELECT ${NAME_COLUMNS.split(', ').map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM (${removedOf(MovedTable.EntityNames)})`, params: [] },
     { sql: `INSERT INTO entity_aliases_unified (${ALIAS_COLUMNS}) SELECT ${ALIAS_COLUMNS.split(', ').map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM (${removedOf(MovedTable.EntityAliases)})`, params: [] },
     { sql: `INSERT INTO edges_unified (${EDGE_COLUMNS}) SELECT ${EDGE_COLUMNS.split(', ').join(', ')} FROM merged_edge_archive WHERE merge_id = ?`, params: [mergedEntityId] },
+    { sql: `INSERT INTO edge_origins_unified (${EDGE_ORIGIN_COLUMNS.join(', ')}) SELECT ${EDGE_ORIGIN_COLUMNS.map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?`, params: [mergedEntityId, MovedTable.EdgeOrigins, MoveAction.Removed] },
+    { sql: 'UPDATE entity_redirects SET to_entity_id = ? WHERE from_entity_id IN (SELECT moved_row_id FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?)', params: [mergedEntityId, mergedEntityId, MovedTable.EntityRedirects, MoveAction.Repointed] },
     ...repointed,
     { sql: 'DELETE FROM merged_edge_archive WHERE merge_id = ?', params: [mergedEntityId] },
     { sql: 'DELETE FROM entity_merge_moves WHERE from_entity_id = ?', params: [mergedEntityId] },

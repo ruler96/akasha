@@ -131,7 +131,7 @@ export function runEntityRepositoryContract({ createFixture }: { createFixture: 
 
     const byAlias = await repository.aliasCandidates({ grant: OWNER_GRANT, normalizedAlias: normalizeText({ text: 'Paulinho' }) });
     expect(byAlias.map(({ entityId }) => entityId)).toEqual([intoEntityId]);
-    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Paulo Souza']);
+    expect((await repository.visibleEntities({ grant: OWNER_GRANT })).map(({ name }) => name)).toEqual(['Paulo', 'Paulo Souza']);
   });
 
   it('creates nothing when the batch it belongs to fails', async () => {

@@ -107,6 +107,8 @@ export enum MovedTable {
   Facts = 'facts',
   Commitments = 'commitments',
   Edges = 'edges',
+  EdgeOrigins = 'edge_origins',
+  EntityRedirects = 'entity_redirects',
 }
 
 export enum MoveAction {
