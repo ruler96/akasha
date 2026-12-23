@@ -178,7 +178,15 @@ export function mergeEntityStatements(request: Merge): SqlStatement[] {
   ];
 }
 
-export function ownerMergeStatements({ fromEntityId, intoEntityId, at }: { fromEntityId: number; intoEntityId: number; at: string }): SqlStatement[] {
+export function ownerMergeStatements({
+  fromEntityId,
+  intoEntityId,
+  at,
+}: {
+  fromEntityId: number;
+  intoEntityId: number;
+  at: string;
+}): SqlStatement[] {
   return mergeEntityStatements({
     survivorEntityId: intoEntityId,
     mergedEntityId: fromEntityId,
@@ -200,10 +208,26 @@ export function unmergeEntityStatements({ mergedEntityId }: { mergedEntityId: nu
     params: [mergedEntityId, mergedEntityId, movedTable, column, MoveAction.Repointed],
   }));
   return [
-    { sql: 'INSERT INTO entities_unified (id, created_at) SELECT json_extract(before_json, \'$.id\'), json_extract(before_json, \'$.created_at\') FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?', params: [mergedEntityId, MovedTable.Entities, MoveAction.Removed] },
-    { sql: `INSERT INTO entity_names (${NAME_COLUMNS}) SELECT ${NAME_COLUMNS.split(', ').map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM (${removedOf(MovedTable.EntityNames)})`, params: [] },
-    { sql: `INSERT INTO entity_aliases_unified (${ALIAS_COLUMNS}) SELECT ${ALIAS_COLUMNS.split(', ').map((column) => `json_extract(before_json, '$.${column}')`).join(', ')} FROM (${removedOf(MovedTable.EntityAliases)})`, params: [] },
-    { sql: `INSERT INTO edges_unified (${EDGE_COLUMNS}) SELECT ${EDGE_COLUMNS.split(', ').join(', ')} FROM merged_edge_archive WHERE merge_id = ?`, params: [mergedEntityId] },
+    {
+      sql: "INSERT INTO entities_unified (id, created_at) SELECT json_extract(before_json, '$.id'), json_extract(before_json, '$.created_at') FROM entity_merge_moves WHERE from_entity_id = ? AND moved_table = ? AND action = ?",
+      params: [mergedEntityId, MovedTable.Entities, MoveAction.Removed],
+    },
+    {
+      sql: `INSERT INTO entity_names (${NAME_COLUMNS}) SELECT ${NAME_COLUMNS.split(', ')
+        .map((column) => `json_extract(before_json, '$.${column}')`)
+        .join(', ')} FROM (${removedOf(MovedTable.EntityNames)})`,
+      params: [],
+    },
+    {
+      sql: `INSERT INTO entity_aliases_unified (${ALIAS_COLUMNS}) SELECT ${ALIAS_COLUMNS.split(', ')
+        .map((column) => `json_extract(before_json, '$.${column}')`)
+        .join(', ')} FROM (${removedOf(MovedTable.EntityAliases)})`,
+      params: [],
+    },
+    {
+      sql: `INSERT INTO edges_unified (${EDGE_COLUMNS}) SELECT ${EDGE_COLUMNS.split(', ').join(', ')} FROM merged_edge_archive WHERE merge_id = ?`,
+      params: [mergedEntityId],
+    },
     ...repointed,
     { sql: 'DELETE FROM merged_edge_archive WHERE merge_id = ?', params: [mergedEntityId] },
     { sql: 'DELETE FROM entity_merge_moves WHERE from_entity_id = ?', params: [mergedEntityId] },

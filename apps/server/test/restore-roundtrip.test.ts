@@ -708,10 +708,14 @@ describe('restore_records', () => {
     const boxes = records.filter((record) => record.record === ExportRecordKind.Box);
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, format: CURRENT_EXPORT_FORMAT, isLastBatch: false } });
+    await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: boxes, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
     const legacyBatch = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, isLastBatch: false } });
     expect(toolError(legacyBatch)).toContain('another export format');
-});
+  });
 
   it('refuses to close a restore whose superseding fact never arrived', async () => {
     const source = await createOwner();

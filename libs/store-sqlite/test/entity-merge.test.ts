@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  EvidenceKind,
-  FactStatus,
-  MergeOrigin,
-  RelationKind,
-  ReviewOrigin,
-  ReviewState,
-  type SqlDatabase,
-} from '@akasha/core';
+import { EvidenceKind, FactStatus, MergeOrigin, RelationKind, ReviewOrigin, ReviewState, type SqlDatabase } from '@akasha/core';
 import { sqlUnifiedEntityRepository, sqlUnitOfWork } from '../src';
 import { boxIdOf, seedCommitment, seedEntity, seedFact, seedSources, WORK_SOURCE } from './graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
@@ -88,22 +80,32 @@ describe('merging entities through the ledger', () => {
   it('moves what the merged entity had to the survivor and records a redirect', async () => {
     const { survivorId, mergedId, otherId } = await seedGraph();
     const repository = sqlUnifiedEntityRepository({ database });
-    await sqlUnitOfWork({ database }).commit({ operations: [repository.mergeOperation({
-        survivorEntityId: survivorId,
-        mergedEntityId: mergedId,
-        mergeOrigin: MergeOrigin.OwnerApproved,
-        reviewState: ReviewState.ReviewedByOwner,
-        at: AT,
-      })] });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
 
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entities_unified WHERE id = ${mergedId}` })).toBe(0);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM facts_unified WHERE subject_entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM commitments_unified WHERE owner_entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM evidence_unified WHERE entity_id = ${survivorId}` })).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM entity_names WHERE entity_id = ${survivorId}` })).toBe(2);
-    expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ${survivorId} AND to_entity_id = ${otherId}` })).toBe(1);
+    expect(
+      await rowCount({
+        sql: `SELECT COUNT(*) AS total FROM edges_unified WHERE from_entity_id = ${survivorId} AND to_entity_id = ${otherId}`,
+      }),
+    ).toBe(1);
     expect(await rowCount({ sql: `SELECT COUNT(*) AS total FROM merged_edge_archive WHERE merge_id = ${mergedId}` })).toBe(1);
-    expect(await database.first({ sql: 'SELECT to_entity_id AS toId, merge_origin AS mergeOrigin FROM entity_redirects', params: [] })).toEqual({
+    expect(
+      await database.first({ sql: 'SELECT to_entity_id AS toId, merge_origin AS mergeOrigin FROM entity_redirects', params: [] }),
+    ).toEqual({
       toId: survivorId,
       mergeOrigin: MergeOrigin.OwnerApproved,
     });
@@ -113,13 +115,17 @@ describe('merging entities through the ledger', () => {
     const { survivorId, mergedId } = await seedGraph();
     const before = await snapshotOf();
     const repository = sqlUnifiedEntityRepository({ database });
-    await sqlUnitOfWork({ database }).commit({ operations: [repository.mergeOperation({
-        survivorEntityId: survivorId,
-        mergedEntityId: mergedId,
-        mergeOrigin: MergeOrigin.OwnerApproved,
-        reviewState: ReviewState.ReviewedByOwner,
-        at: AT,
-      })] });
+    await sqlUnitOfWork({ database }).commit({
+      operations: [
+        repository.mergeOperation({
+          survivorEntityId: survivorId,
+          mergedEntityId: mergedId,
+          mergeOrigin: MergeOrigin.OwnerApproved,
+          reviewState: ReviewState.ReviewedByOwner,
+          at: AT,
+        }),
+      ],
+    });
     await sqlUnitOfWork({ database }).commit({ operations: [repository.unmergeOperation({ mergedEntityId: mergedId })] });
 
     expect(await snapshotOf()).toEqual(before);

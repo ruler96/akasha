@@ -32,7 +32,10 @@ const ALIAS_ID_SELECT_SQL = `${LIVE_LEGACY_TABLE_NAMES.entityAliasId} AS ${LEGAC
 
 function stagingCopyStatement({ key }: { key: keyof LegacyTableNames }): SqlStatement {
   const idSelectSql = key === 'entityAliases' ? ALIAS_ID_SELECT_SQL : '';
-  return { sql: `CREATE TABLE ${LEGACY_STAGING_TABLE_NAMES[key]} AS SELECT ${idSelectSql}* FROM ${LIVE_LEGACY_TABLE_NAMES[key]} WHERE 0`, params: [] };
+  return {
+    sql: `CREATE TABLE ${LEGACY_STAGING_TABLE_NAMES[key]} AS SELECT ${idSelectSql}* FROM ${LIVE_LEGACY_TABLE_NAMES[key]} WHERE 0`,
+    params: [],
+  };
 }
 
 function stagingCopyStatements(): SqlStatement[] {
@@ -47,7 +50,15 @@ function plainInsertStatement({ table, columns }: { table: string; columns: Reco
   };
 }
 
-function scopedInsertStatement({ table, columns, scope }: { table: string; columns: Record<string, SqlParameter>; scope: Scope }): SqlStatement {
+function scopedInsertStatement({
+  table,
+  columns,
+  scope,
+}: {
+  table: string;
+  columns: Record<string, SqlParameter>;
+  scope: Scope;
+}): SqlStatement {
   const names = Object.keys(columns);
   return {
     sql: `INSERT INTO ${table} (${[...names, 'domain', 'sensitivity', 'box_id'].join(', ')})
@@ -192,13 +203,7 @@ function searchIndexStatements(): SqlStatement[] {
           ORDER BY n.created_at, n.normalized_name LIMIT 1) || ? || replace(f.predicate, ?, ?) || ? || f.object_text,
           ?, f.id, f.source_id, f.domain, f.sensitivity, f.box_id
         FROM facts_unified f`,
-      params: [
-        FACT_INDEX_SEPARATOR,
-        PREDICATE_SEPARATOR_CHARACTER,
-        FACT_INDEX_SEPARATOR,
-        FACT_INDEX_SEPARATOR,
-        SearchKind.Fact,
-      ],
+      params: [FACT_INDEX_SEPARATOR, PREDICATE_SEPARATOR_CHARACTER, FACT_INDEX_SEPARATOR, FACT_INDEX_SEPARATOR, SearchKind.Fact],
     },
   ];
 }
@@ -207,7 +212,13 @@ function stagingDropStatements(): SqlStatement[] {
   return STAGED_KEYS.map((key) => ({ sql: `DROP TABLE ${LEGACY_STAGING_TABLE_NAMES[key]}`, params: [] }));
 }
 
-function aliasStatement({ record, aliasId }: { record: Extract<LegacyRestoreRecord, { record: ExportRecordKind.Alias }>; aliasId: number }): SqlStatement {
+function aliasStatement({
+  record,
+  aliasId,
+}: {
+  record: Extract<LegacyRestoreRecord, { record: ExportRecordKind.Alias }>;
+  aliasId: number;
+}): SqlStatement {
   return scopedInsertStatement({
     table: LEGACY_STAGING_TABLE_NAMES.entityAliases,
     columns: {
