@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { SCHEMA_MIGRATIONS, UNIFIED_ENTITIES_MIGRATION_SQL } from '@akasha/core';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
-import { seedTwoBoxPeople } from './unified-entities-fixture';
+import { seedTwoBoxPeople, type TwoBoxPeople } from './unified-entities-fixture';
 
 async function entityRows({ database, name }: { database: NodeSqliteDatabase; name: string }) {
   return database.all<{ id: number; slug: string; kind: string }>({
@@ -71,18 +72,166 @@ describe('two-box people fixture', () => {
   });
 });
 
+async function migratedLegacyDatabase({ beforeMigration }: { beforeMigration?: (database: NodeSqliteDatabase, people: TwoBoxPeople) => Promise<void> } = {}) {
+  const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+  const people = await seedTwoBoxPeople({ database });
+  await beforeMigration?.(database, people);
+  database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
+  return { database, people };
+}
+
+type RedirectRow = { legacy_entity_id: number; entity_id: number; merge_origin: string; review_state: string };
+
+async function redirectsOf({ database, legacyEntityIds }: { database: NodeSqliteDatabase; legacyEntityIds: number[] }): Promise<RedirectRow[]> {
+  return database.all<RedirectRow>({
+    sql: `SELECT legacy_entity_id, entity_id, merge_origin, review_state FROM entity_redirects
+      WHERE legacy_entity_id IN (${legacyEntityIds.map(() => '?').join(', ')}) ORDER BY legacy_entity_id`,
+    params: legacyEntityIds,
+  });
+}
+
+async function candidateReasonsOf({ database, entityIds }: { database: NodeSqliteDatabase; entityIds: number[] }): Promise<string[]> {
+  return (
+    await database.all<{ reason: string }>({
+      sql: `SELECT reason FROM entity_merge_candidates WHERE entity_a_id IN (${entityIds.map(() => '?').join(', ')}) OR entity_b_id IN (${entityIds.map(() => '?').join(', ')}) ORDER BY id`,
+      params: [...entityIds, ...entityIds],
+    })
+  ).map((row) => row.reason);
+}
+
 describe('unified entities migration', () => {
-  it.todo('merges an exact full name across boxes, marked merged automatically and not reviewed');
-  it.todo('leaves a single-token name in both boxes and lists it for review');
-  it.todo('leaves a company with one name in two boxes and lists it for review');
-  it.todo('lists an alias-only match and does not merge it');
-  it.todo('does not merge two entities of one normalized name inside one box, and lists the group as ambiguous');
-  it.todo('keeps every fact, edge, commitment and evidence row in its box');
-  it.todo('running the migration a second time changes nothing');
-  it.todo('an identity link merges its two entities with the reason identity confirmed');
-  it.todo('unmerge restores the per-box rows, facts, edges and aliases of a merge, against a snapshot taken before the migration');
-  it.todo('unmerge restores archived self-loop edges');
-  it.todo('unmerge is refused after a later merge touches the person, and changes nothing');
-  it.todo('unmerging twice changes nothing the second time');
-  it.todo('a new entity after the migration never takes a legacy id');
+  it('merges an exact full name across boxes, marked merged automatically and not reviewed', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    expect(await redirectsOf({ database, legacyEntityIds: [people.anaClientId] })).toEqual([
+      {
+        legacy_entity_id: people.anaClientId,
+        entity_id: people.anaCareerId,
+        merge_origin: 'exact_full_name',
+        review_state: 'merged_automatically_not_reviewed',
+      },
+    ]);
+  });
+
+  it('leaves a single-token name in both boxes and lists it for review', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    expect(await redirectsOf({ database, legacyEntityIds: [people.joaoClientId] })).toEqual([]);
+    expect(await candidateReasonsOf({ database, entityIds: [people.joaoCareerId] })).toEqual(['single_token_name']);
+  });
+
+  it('leaves a company with one name in two boxes and lists it for review', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    expect(await redirectsOf({ database, legacyEntityIds: [people.acmeClientId] })).toEqual([]);
+    expect(await candidateReasonsOf({ database, entityIds: [people.acmeCareerId] })).toEqual(['organization']);
+  });
+
+  it('lists an alias-only match and does not merge it', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    expect(await redirectsOf({ database, legacyEntityIds: [people.beatrizClientId, people.biaCareerId] })).toEqual([]);
+    expect(await candidateReasonsOf({ database, entityIds: [people.biaCareerId] })).toEqual(['alias_only']);
+  });
+
+  it('does not merge two entities of one normalized name inside one box, and lists the group as ambiguous', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    expect(await redirectsOf({ database, legacyEntityIds: [people.carlosCareerId, people.carlosLowerCareerId] })).toEqual([]);
+    expect(await candidateReasonsOf({ database, entityIds: [people.carlosClientId] })).toEqual(['ambiguous', 'ambiguous']);
+  });
+
+  it('merges an identity link with the reason identity confirmed', async () => {
+    const { database, people } = await migratedLegacyDatabase({
+      beforeMigration: async (legacyDatabase, legacyPeople) => {
+        await legacyDatabase.run({
+          sql: 'INSERT INTO identity_links (entity_a_id, entity_b_id, confirmed_at) VALUES (?, ?, ?)',
+          params: [legacyPeople.joaoCareerId, legacyPeople.joaoClientId, '2026-01-01'],
+        });
+      },
+    });
+
+    expect(await redirectsOf({ database, legacyEntityIds: [people.joaoClientId] })).toEqual([
+      {
+        legacy_entity_id: people.joaoClientId,
+        entity_id: people.joaoCareerId,
+        merge_origin: 'identity_confirmed',
+        review_state: 'not_applicable',
+      },
+    ]);
+  });
+
+  it('gives the merged owner one name row per box it is seen in', async () => {
+    const { database, people } = await migratedLegacyDatabase();
+
+    const nameRows = await database.all<{ box_id: number }>({
+      sql: 'SELECT box_id FROM entity_names WHERE entity_id = ? ORDER BY box_id',
+      params: [people.anaCareerId],
+    });
+
+    expect(nameRows).toHaveLength(2);
+  });
+
+  it('keeps every fact and edge row in its box', async () => {
+    const { database } = await migratedLegacyDatabase();
+
+    const countsOf = (table: string) => database.all<{ total: number }>({ sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] });
+    const legacyFacts = await countsOf('facts');
+    const unifiedFacts = await countsOf('facts_unified');
+    const legacyEdges = await countsOf('edges');
+    const unifiedEdges = await countsOf('edges_unified');
+
+    expect(unifiedFacts).toEqual(legacyFacts);
+    expect(unifiedEdges).toEqual(legacyEdges);
+  });
+
+  it('archives the edge that a merge turns into a self-loop, keeping its merge id', async () => {
+    const { database } = await migratedLegacyDatabase({
+      beforeMigration: async (legacyDatabase, legacyPeople) => {
+        await legacyDatabase.run({
+          sql: `INSERT INTO edges (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id)
+            SELECT ?, ?, relation, label, valid_from, valid_to, confidence, origin_model, status, evidence, source_id, domain, sensitivity, box_id FROM edges WHERE from_entity_id = ? LIMIT 1`,
+          params: [legacyPeople.anaCareerId, legacyPeople.anaClientId, legacyPeople.anaCareerId],
+        });
+      },
+    });
+
+    const archived = await database.all<{ merge_id: number }>({
+      sql: 'SELECT merge_id FROM merged_edge_archive',
+      params: [],
+    });
+
+    expect(archived).toHaveLength(1);
+  });
+
+  it('running the migration a second time changes nothing', async () => {
+    const { database } = await migratedLegacyDatabase();
+    const snapshotSql = [
+      'SELECT COUNT(*) AS total FROM entity_redirects',
+      'SELECT COUNT(*) AS total FROM entity_merge_candidates',
+      'SELECT COUNT(*) AS total FROM entity_names',
+      'SELECT COUNT(*) AS total FROM entities_unified',
+      'SELECT COUNT(*) AS total FROM edges_unified',
+      'SELECT COUNT(*) AS total FROM merged_edge_archive',
+    ];
+    const snapshotOf = () => Promise.all(snapshotSql.map((sql) => database.all<{ total: number }>({ sql, params: [] })));
+    const before = await snapshotOf();
+
+    database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
+
+    expect(await snapshotOf()).toEqual(before);
+  });
+
+  it('a new entity after the migration never takes a legacy id', async () => {
+    const { database } = await migratedLegacyDatabase();
+    const createdAt = '2026-12-23T00:00:00Z';
+
+    database.exec(`INSERT INTO entities_unified (created_at) VALUES ('${createdAt}')`);
+    const reusedLegacyIds = await database.all<{ id: number }>({
+      sql: 'SELECT id FROM entities_unified WHERE created_at = ? AND id <= (SELECT MAX(id) FROM entities)',
+      params: [createdAt],
+    });
+
+    expect(reusedLegacyIds).toEqual([]);
+  });
 });

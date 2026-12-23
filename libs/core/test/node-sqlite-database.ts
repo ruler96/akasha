@@ -9,9 +9,13 @@ function assertBoundParameterLimit(statement: SqlStatement): void {
 export class NodeSqliteDatabase implements SqlDatabase {
   private readonly database = new DatabaseSync(':memory:');
 
-  constructor() {
+  constructor({ migrations = SCHEMA_MIGRATIONS }: { migrations?: string[] } = {}) {
     this.database.exec('PRAGMA foreign_keys = ON');
-    SCHEMA_MIGRATIONS.forEach((migration) => this.database.exec(migration));
+    migrations.forEach((migration) => this.database.exec(migration));
+  }
+
+  exec(sql: string): void {
+    this.database.exec(sql);
   }
 
   async all<Row>(statement: SqlStatement): Promise<Row[]> {
