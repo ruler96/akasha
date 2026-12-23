@@ -15,19 +15,22 @@ import { ConnectionCapability } from '../src/connection-capability';
 import type { RoleContext } from '../src/context';
 import { chooseBox, ingestSource } from '../src/source-intake';
 import {
+  sqlExportRepository,
+  sqlImportRepository,
+  sqlIntakeDuplicates,
+  sqlNotImportedRepository,
+  sqlRestoreRepository,
+  sqlSourceMoveRepository,
+  sqlVerificationRepository,
   sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlGraphReadModel,
   sqlHandoffRepository,
   sqlHarnessReadModel,
-  sqlImportRepository,
-  sqlIntakeDuplicates,
-  sqlNotImportedRepository,
+  sqlLexicalIndex,
   sqlRoleReadModel,
   sqlUnitOfWork,
-  sqlVerificationRepository,
-  sqlLexicalIndex,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
@@ -55,6 +58,9 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
     graphReadModel: sqlGraphReadModel({ database }),

@@ -3,6 +3,7 @@ import type {
   Clock,
   SourceVectorCache,
   Embedder,
+  ExportRepository,
   GrantScope,
   AuditLog,
   RoleReadModel,
@@ -12,11 +13,13 @@ import type {
   IntakeDuplicates,
   ImportRepository,
   NotImportedRepository,
+  SourceMoveRepository,
   VerificationRepository,
   VerificationLanguage,
   Verifier,
   Pause,
   Random,
+  RestoreRepository,
   SpendCap,
   SpendLedger,
   SqlDatabase,
@@ -47,6 +50,9 @@ export type RoleContext = {
   notImportedRepository: NotImportedRepository;
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
+  sourceMoveRepository: SourceMoveRepository;
+  exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;
   harnessReadModel: HarnessReadModel;
   graphReadModel: GraphReadModel;

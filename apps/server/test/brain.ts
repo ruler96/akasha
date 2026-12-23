@@ -1,6 +1,14 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
-import { sqlBoxRepository, sqlImportRepository, sqlNotImportedRepository, sqlVerificationRepository } from '@akasha/store-sqlite';
+import {
+  sqlBoxRepository,
+  sqlExportRepository,
+  sqlImportRepository,
+  sqlNotImportedRepository,
+  sqlRestoreRepository,
+  sqlSourceMoveRepository,
+  sqlVerificationRepository,
+} from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../src/durable-sql-database';
 import type { TestOwner } from './owners';
 
@@ -16,6 +24,9 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
   };
 }
 

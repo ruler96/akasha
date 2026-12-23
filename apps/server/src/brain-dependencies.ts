@@ -25,6 +25,9 @@ import type {
   Verifier,
   VerificationLanguage,
   VerificationRepository,
+  ExportRepository,
+  RestoreRepository,
+  SourceMoveRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
 
@@ -41,6 +44,9 @@ export type BrainDependencies = {
   notImportedRepository: NotImportedRepository;
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
+  sourceMoveRepository: SourceMoveRepository;
+  exportRepository: ExportRepository;
+  restoreRepository: RestoreRepository;
   sourceEmbedder: Embedder;
   embeddingSpend: SpendCap;
   intakeDuplicates: IntakeDuplicates;
