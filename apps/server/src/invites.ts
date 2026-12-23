@@ -2,8 +2,9 @@ import { outputTextOf, OutputTextKey, userLocaleOf, type Clock, type Random } fr
 import { requestLocaleOf } from './request-locale';
 import { z } from 'zod';
 import { challengeOfClientData, consumeChallenge, saveChallenge } from './challenges';
+import { d1ChallengeStoreOf } from './d1-challenge-store';
 import { DISPLAY_NAME_MAX_LENGTH, INVITE_ROUTE_PREFIX, RE_ENROLL_USER_NAME, RESOURCE_ROUTE } from './constants';
-import { findOpenInvite, redeemInvite, type InviteRecord } from './directory';
+import { type InviteRecord } from './directory';
 import { ChallengeKind, HttpMethod, HttpStatus } from './enums';
 import { INVITE_TOKEN_PATTERN, hashInviteToken } from './invite-token';
 import { NO_SCRIPT, REGISTRATION_PAGE_SCRIPT } from './page-script';
@@ -16,6 +17,7 @@ import { escapeHtml, jsonResponse, pageResponse, textResponse } from './response
 import { instantOf } from './time';
 import { directoryOf, publicOriginOf, trustedRedirectUrisOf } from './config';
 import { BindingName, optionalBindingOf } from './configuration';
+import { d1DirectoryStoreOf } from './d1-directory-store';
 
 enum InviteStep {
   Options = 'options',
@@ -40,7 +42,10 @@ function invalidInviteJson(): Response {
 
 async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token: string; clock: Clock }): Promise<InviteRecord | null> {
   if (!INVITE_TOKEN_PATTERN.test(token)) return null;
-  return findOpenInvite({ directory: directoryOf({ env }), tokenHash: await hashInviteToken({ token }), at: instantOf({ clock }) });
+  return d1DirectoryStoreOf({ directory: directoryOf({ env }) }).findOpenInvite({
+    tokenHash: await hashInviteToken({ token }),
+    at: instantOf({ clock }),
+  });
 }
 
 function invalidInvitePage({ locale }: { locale: string }): Response {
@@ -102,7 +107,7 @@ async function respondWithOptions({ request, env, invite, clock, random }: Invit
   const ownerId = ownerIdOf({ invite, random });
   const options = await createRegistrationOptions({ publicOrigin: publicOriginOf({ env }), ownerId, displayName });
   await saveChallenge({
-    env,
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
     challenge: options.challenge,
     details: { kind: ChallengeKind.Registration, binding: invite.tokenHash, ownerId, displayName },
     clock,
@@ -115,7 +120,13 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
   const challenge = challengeOfClientData({ clientDataJson: body.response.response.clientDataJSON });
   if (challenge === null) return invalidInviteJson();
-  const record = await consumeChallenge({ env, challenge, kind: ChallengeKind.Registration, binding: invite.tokenHash, clock });
+  const record = await consumeChallenge({
+    store: d1ChallengeStoreOf({ directory: directoryOf({ env }) }),
+    challenge,
+    kind: ChallengeKind.Registration,
+    binding: invite.tokenHash,
+    clock,
+  });
   if (record === null || record.ownerId === null || record.displayName === null) return invalidInviteJson();
   const isOwnerMismatch = invite.ownerId !== null && invite.ownerId !== record.ownerId;
   if (isOwnerMismatch) return invalidInviteJson();
@@ -125,15 +136,16 @@ async function respondWithVerification({ request, env, invite, clock, random }: 
     expectedChallenge: challenge,
   });
   if (passkey === null) return invalidInviteJson();
-  const isRedeemed = await redeemInvite({
-    directory: directoryOf({ env }),
-    invite,
-    ownerId: record.ownerId,
-    displayName: record.displayName,
-    passkey,
-    userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
-    at: instantOf({ clock }),
-  }).catch(() => false);
+  const isRedeemed = await d1DirectoryStoreOf({ directory: directoryOf({ env }) })
+    .redeemInvite({
+      invite,
+      ownerId: record.ownerId,
+      displayName: record.displayName,
+      passkey,
+      userLocale: userLocaleOf({ browserLanguage: body.browser.language, browserTimeZone: body.browser.timeZone }),
+      at: instantOf({ clock }),
+    })
+    .catch(() => false);
   if (!isRedeemed) return invalidInviteJson();
   return jsonResponse({ body: { ok: true }, status: HttpStatus.Ok });
 }

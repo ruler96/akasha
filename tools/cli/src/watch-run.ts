@@ -1,3 +1,6 @@
+import type { Random } from '@akasha/core';
+import type { Keychain } from './keychain';
+import type { SessionEnvironment } from './session';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -121,10 +124,20 @@ function importFilesOf({
   planDirectory,
   estimateCostUsd,
   locale,
+  clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   locale: string;
+  clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
     const identifiedFiles = files.filter(isIdentifiedFile);
@@ -136,31 +149,59 @@ function importFilesOf({
       planPath: join(planDirectory, `${box}.jsonl`),
       estimateCostUsd,
       locale,
+      clock,
+      environment,
+      platform,
+      keychain,
+      random,
     });
     writeReportOf({ lines: importReportLines({ report, locale }), locale });
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
 
-function recordItemsOf({ locale }: { locale: string }): RecordItems {
-  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ locale })), items });
+function recordItemsOf({
+  locale,
+  clock,
+  environment,
+  keychain,
+  random,
+}: {
+  locale: string;
+  clock: () => number;
+  environment: SessionEnvironment;
+  keychain: Keychain;
+  random: Random;
+}): RecordItems {
+  return async ({ items }) =>
+    recordNotImportedOf({ ...(await openProcessSession({ clock, random, environment, keychain, locale })), items });
 }
 
 async function watchCycleCommandOf({
   storePath,
   planDirectory,
   estimateCostUsd,
+  clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   storePath: string;
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
+  clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }): Promise<WatchCycleOutcome> {
-  const { locale } = await processLocaleOrFallback();
+  const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, locale }),
-    recordItems: recordItemsOf({ locale }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, locale, clock, environment, platform, keychain, random }),
+    recordItems: recordItemsOf({ locale, clock, environment, keychain, random }),
     locale,
   });
   process.stdout.write(
@@ -174,7 +215,23 @@ function watchPathsOf(): { storePath: string; planDirectory: string } {
   return { storePath: join(directory, WATCH_STORE_FILE), planDirectory: join(directory, WATCH_PLAN_DIRECTORY) };
 }
 
-export async function watchCommand({ argv, estimateCostUsd }: { argv: string[]; estimateCostUsd: VerifyCostEstimator }): Promise<void> {
+export async function watchCommand({
+  argv,
+  estimateCostUsd,
+  clock,
+  environment,
+  platform,
+  keychain,
+  random,
+}: {
+  argv: string[];
+  estimateCostUsd: VerifyCostEstimator;
+  clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
+}): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
   await mkdir(planDirectory, { recursive: true });
@@ -189,36 +246,45 @@ export async function watchCommand({ argv, estimateCostUsd }: { argv: string[]; 
       userId,
       programArguments: [process.execPath, scriptPath, Command.Watch, WatchAction.Run],
       runLaunchctl,
-      locale: (await processLocaleOrFallback()).locale,
+      locale: (await processLocaleOrFallback({ clock, random, environment, keychain })).locale,
     });
     process.stdout.write(`${outcome.steps.join('\n')}\n`);
     return;
   }
   if (parsed.action === WatchAction.Status) {
     const store = await loadWatchStore({ path: storePath });
-    const { locale } = await processLocaleOrFallback();
+    const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
     writeReportOf({ lines: watchStatusLinesOf({ store, locale }), locale });
     return;
   }
   if (parsed.action === WatchAction.Add) {
     const store = addWatchFolderOf({ store: await loadWatchStore({ path: storePath }), folder: parsed.folder, box: parsed.box });
     await saveWatchStore({ path: storePath, store });
-    const { locale } = await processLocaleOrFallback();
+    const { locale } = await processLocaleOrFallback({ clock, random, environment, keychain });
     process.stdout.write(
       `${outputTemplateOf({ key: OutputTextKey.WatchAdded, locale, values: { folder: parsed.folder, box: parsed.box } }).text}\n`,
     );
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd });
+    const outcome = await watchCycleCommandOf({
+      storePath,
+      planDirectory,
+      estimateCostUsd,
+      clock,
+      environment,
+      platform,
+      keychain,
+      random,
+    });
     if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
     return;
   }
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd }),
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, keychain, random }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
-      locale: (await processLocaleOrFallback()).locale,
+      locale: (await processLocaleOrFallback({ clock, random, environment, keychain })).locale,
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
   }

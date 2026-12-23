@@ -8,7 +8,7 @@ import {
 } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import { CLI_CLIENT_NAME, DEFAULT_URL, LOGIN_TIMEOUT_MILLISECONDS } from './auth-constants';
-import { startCallbackServer } from './callback-server';
+import type { startCallbackServer } from './callback-server';
 import { createCodeChallenge, createState } from './code-challenge';
 import { Command } from './constants';
 import type { Keychain } from './keychain';
@@ -33,6 +33,7 @@ export async function runLogin({
   openBrowser,
   announce,
   locale,
+  startCallback,
   timeoutMilliseconds = LOGIN_TIMEOUT_MILLISECONDS,
 }: {
   url: string;
@@ -42,13 +43,14 @@ export async function runLogin({
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
   locale: string;
+  startCallback: typeof startCallbackServer;
   timeoutMilliseconds?: number;
 }): Promise<void> {
   const origin = originOfAddress({ address: url });
   if (!keychain.isAvailable) throw new CommandFailure({ key: OutputTextKey.KeychainUnavailable, values: {} });
   const state = createState();
   const { verifier, challenge } = createCodeChallenge();
-  const callback = await startCallbackServer({ state, timeoutMilliseconds, locale });
+  const callback = await startCallback({ state, timeoutMilliseconds, locale });
   try {
     const clientId = await registerClient({ origin, redirectUri: callback.redirectUri, clientName: CLI_CLIENT_NAME, fetcher });
     const address = authorizationAddress({ origin, clientId, redirectUri: callback.redirectUri, state, challenge });

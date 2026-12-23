@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,15 +39,23 @@ const ATTEMPT = {
 describe('session log', () => {
   it('appends one JSON line per attempt with its fields and an owner-only mode', async () => {
     const path = await logPathInTemporaryDirectory();
-    await createSessionLog({ path, pid: 42, command: 'verify' }).append(ATTEMPT);
+    await createSessionLog({ path, pid: 42, command: 'verify', clock: systemClock.now }).append(ATTEMPT);
     const [line] = (await readFile(path, 'utf8')).trim().split('\n');
     expect(JSON.parse(line ?? '')).toMatchObject({ ...ATTEMPT, pid: 42, command: 'verify', lockState: 'held', keychainWrite: 'ok' });
     expect((await stat(path)).mode & PERMISSION_BITS).toBe(OWNER_ONLY_MODE);
   });
 
+  it('stamps each line with the time the injected clock reports', async () => {
+    const path = await logPathInTemporaryDirectory();
+    const at = Date.UTC(2026, 11, 22, 10);
+    await createSessionLog({ path, pid: 1, command: 'verify', clock: () => at }).append(ATTEMPT);
+    const [line] = (await readFile(path, 'utf8')).trim().split('\n');
+    expect(JSON.parse(String(line))).toMatchObject({ at: new Date(at).toISOString() });
+  });
+
   it('tails the last lines and answers nothing before the first attempt', async () => {
     const path = await logPathInTemporaryDirectory();
-    const log = createSessionLog({ path, pid: 1, command: 'whoami' });
+    const log = createSessionLog({ path, pid: 1, command: 'whoami', clock: systemClock.now });
     expect(await log.tail({ lines: TAIL_LINES })).toEqual([]);
     await log.append({ ...ATTEMPT, answer: 400 });
     await log.append({ ...ATTEMPT, answer: 200 });
@@ -75,7 +83,7 @@ describe('session log', () => {
   it('rotates the log once it passes its byte cap, so the current file stays bounded', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'akasha-log-'));
     const path = join(directory, 'session.log');
-    const log = createSessionLog({ path, pid: 1, command: 'whoami', maxBytes: SMALL_LOG_MAX_BYTES });
+    const log = createSessionLog({ path, pid: 1, command: 'whoami', maxBytes: SMALL_LOG_MAX_BYTES, clock: systemClock.now });
     for (const attempt of Array.from({ length: APPENDS_PAST_CAP }, () => ATTEMPT)) await log.append(attempt);
     expect((await stat(`${path}.1`)).size).toBeGreaterThan(0);
     expect(await log.tail({ lines: APPENDS_PAST_CAP })).not.toHaveLength(APPENDS_PAST_CAP);
@@ -85,7 +93,7 @@ describe('session log', () => {
     vi.mocked(homedir).mockImplementationOnce(() => {
       throw new Error('uv_os_homedir ENOENT');
     });
-    const log = createProcessSessionLog({ locale: DEFAULT_LOCALE });
+    const log = createProcessSessionLog({ clock: systemClock.now, locale: DEFAULT_LOCALE });
     expect(log).toBeDefined();
     expect(vi.mocked(homedir)).not.toHaveBeenCalled();
   });

@@ -1,4 +1,5 @@
-import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock, systemRandom } from '@akasha/core';
+import { startCallbackServer } from './callback-server';
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
@@ -51,6 +52,7 @@ describe('setup', () => {
       isInteractive: true,
       announce: () => undefined,
       locale: DEFAULT_LOCALE,
+      startCallback: startCallbackServer,
     };
     await installPlugin(options);
     await installPlugin(options);
@@ -99,13 +101,15 @@ describe('setup', () => {
       arguments: { marketplace: MARKETPLACE, url: ORIGIN },
       runner: claude.runner,
       keychain,
-      lock: await createTemporaryLock(),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+      clock: systemClock.now,
       fetcher: server.fetcher,
       environment: {},
       isInteractive: true,
       openBrowser,
       announce: (line: string) => lines.push(line),
       locale: DEFAULT_LOCALE,
+      startCallback: startCallbackServer,
     };
     await runSetup(options);
     await runSetup(options);

@@ -1,3 +1,4 @@
+import type { startCallbackServer } from './callback-server';
 import { originOfAddress, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import {
@@ -14,7 +15,7 @@ import type { CommandRunner } from '@akasha/media-preparer';
 import { Command } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';
-import { hasSession, openSession } from './session';
+import { hasSession, openSession, type SessionEnvironment } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
 import { CommandFailure } from './command-failure';
@@ -98,28 +99,32 @@ export async function runSetup({
   runner,
   keychain,
   lock,
+  clock,
   fetcher,
   environment,
   isInteractive,
   openBrowser,
   announce,
   locale,
+  startCallback,
 }: {
   arguments: SetupArguments;
   runner: CommandRunner;
   keychain: Keychain;
   lock: SessionLock;
+  clock: () => number;
   fetcher: Fetcher;
-  environment: NodeJS.ProcessEnv;
+  environment: SessionEnvironment;
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
   locale: string;
+  startCallback: typeof startCallbackServer;
 }): Promise<void> {
   await installPlugin({ runner, marketplace, isInteractive, announce, locale });
   const origin = originOfAddress({ address: url });
   if (!(await hasSession({ environment, origin, keychain })))
-    await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale });
-  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher });
+    await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback });
+  const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }

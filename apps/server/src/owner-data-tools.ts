@@ -1,37 +1,25 @@
 import {
-  auditStatement,
   AuditedTable,
-  correctFactStatements,
   entityNameStatement,
   factIndexText,
   FactStatus,
   descendantSourcesStatement,
-  forgetSourceStatements,
   invalidateChunkCache,
-  reviewFactStatement,
-  roleFactStatement,
-  roleSourceStatement,
   Tool,
-  type Domain,
-  type MediaType,
-  type Sensitivity,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
-import type { FactRow } from './fact-row';
 import { identifierSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
-
-export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, vectorCache } = context;
+export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -42,25 +30,29 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ sourceId }) => {
-      const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
+      const source = await roleReadModel.source({ scope, sourceId });
       if (source === null) throw new Error('Source not found in this scope');
       const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
-      await database.transaction([
-        ...[...descendants.map(({ id }) => id).reverse(), sourceId].flatMap((forgottenId) =>
-          forgetSourceStatements({ sourceId: forgottenId }),
-        ),
-        auditStatement({
-          role,
-          action: Tool.Forget,
-          table: AuditedTable.Sources,
-          target: sourceId,
-          detail: source.mediaType,
-          domain: source.domain,
-          sensitivity: source.sensitivity,
-          boxId: source.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      const forgottenIds = [...descendants.map(({ id }) => id).reverse(), sourceId];
+      await unitOfWork.commit({
+        operations: [
+          ...forgottenIds.map((forgottenId) => edgeJobs.deleteForSourceOperation({ sourceId: forgottenId })),
+          ...forgottenIds.map((forgottenId) => graphRepository.forgetSourceOperation({ sourceId: forgottenId })),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.Forget,
+              table: AuditedTable.Sources,
+              target: sourceId,
+              detail: source.mediaType,
+              domain: source.domain,
+              sensitivity: source.sensitivity,
+              boxId: source.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
+      });
       invalidateChunkCache({ cache: vectorCache });
       return simpleResult({ content: { sourceId, forgotten: true } });
     },
@@ -78,7 +70,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, newObject, validFrom }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
+      const fact = await roleReadModel.fact({ scope, factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Accepted || fact.validTo !== null || fact.supersededBy !== null) {
         throw new Error('Only accepted, current facts can be corrected');
@@ -86,33 +78,37 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       if (validFrom <= fact.validFrom) throw new Error('The correction must start after the old fact');
       const subject = await database.first<{ canonicalName: string }>(entityNameStatement({ entityId: fact.entityId }));
       if (subject === null) throw new Error(`Entity does not exist: ${fact.entityId}`);
-      await database.transaction([
-        ...correctFactStatements({
-          oldFactId: factId,
-          entityId: fact.entityId,
-          predicate: fact.predicate,
-          newObject,
-          validFrom,
-          sourceId: fact.sourceId,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          boxId: fact.boxId,
-          indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
-          originModel: OWNER_CORRECTION_ORIGIN,
-          status: FactStatus.Accepted,
-        }),
-        auditStatement({
-          role,
-          action: Tool.CorrectFact,
-          table: AuditedTable.Facts,
-          target: String(factId),
-          detail: FACT_CORRECTED_DETAIL,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          boxId: fact.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.correctFactOperation({
+            oldFactId: factId,
+            entityId: fact.entityId,
+            predicate: fact.predicate,
+            newObject,
+            validFrom,
+            sourceId: fact.sourceId,
+            domain: fact.domain,
+            sensitivity: fact.sensitivity,
+            boxId: fact.boxId,
+            indexText: factIndexText({ subjectName: subject.canonicalName, predicate: fact.predicate, object: newObject }),
+            originModel: OWNER_CORRECTION_ORIGIN,
+            status: FactStatus.Accepted,
+          }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.CorrectFact,
+              table: AuditedTable.Facts,
+              target: String(factId),
+              detail: FACT_CORRECTED_DETAIL,
+              domain: fact.domain,
+              sensitivity: fact.sensitivity,
+              boxId: fact.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { oldFactId: factId, effectiveFrom: validFrom } });
     },
   );
@@ -128,23 +124,27 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, verdict }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
+      const fact = await roleReadModel.fact({ scope, factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
-      await database.transaction([
-        reviewFactStatement({ factId, status: verdict }),
-        auditStatement({
-          role,
-          action: Tool.ReviewFact,
-          table: AuditedTable.Facts,
-          target: String(factId),
-          detail: verdict,
-          domain: fact.domain,
-          sensitivity: fact.sensitivity,
-          boxId: fact.boxId,
-          at: nowInstant(),
-        }),
-      ]);
+      await unitOfWork.commit({
+        operations: [
+          graphRepository.reviewFactOperation({ factId, status: verdict }),
+          auditLog.auditOperation({
+            entry: {
+              role,
+              action: Tool.ReviewFact,
+              table: AuditedTable.Facts,
+              target: String(factId),
+              detail: verdict,
+              domain: fact.domain,
+              sensitivity: fact.sensitivity,
+              boxId: fact.boxId,
+              at: instantOf({ clock: context.clock }),
+            },
+          }),
+        ],
+      });
       return simpleResult({ content: { factId, status: verdict } });
     },
   );

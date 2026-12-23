@@ -1,5 +1,5 @@
 import { estimateVerifyUsd } from './import-cost-adapter';
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeRetryAdapters } from './node-adapters';
 import { AuthenticationExpiredError, withRateLimitRetry, type ExportedRecord } from '@akasha/client';
 import { PASS_THROUGH_LOCK } from './fake-session-lock';
 import { createHash } from 'node:crypto';
@@ -270,7 +270,7 @@ describe('akasha import --plan', () => {
     const server = createFakeImportServer({ rateLimitedCalls: 3, retryAfter: '1' });
     const pauses: number[] = [];
     const fetcher = withRateLimitRetry({
-      ...NODE_RETRY_ADAPTERS,
+      ...nodeRetryAdapters(),
       fetcher: server.fetcher,
       pause: async ({ milliseconds }) => {
         pauses.push(milliseconds);

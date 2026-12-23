@@ -1,6 +1,7 @@
+import type { Random } from '@akasha/core';
+import type { Keychain } from './keychain';
 import { runCommand } from '@akasha/media-preparer';
 import { openProcessSession } from './account-commands';
-import { processEnvironment } from './node-adapters';
 import { type BoxDefinition } from './import-boxes';
 import { FloorPolicy } from './import-floor';
 import { preparerOf, type ImportPlan, runImport } from './import-command';
@@ -8,7 +9,7 @@ import type { ImportReport } from './import-command';
 import type { Preparation } from './import-plan';
 import { localPreparerOf } from './local-preparer';
 import { type ProgressReporter } from './progress';
-import { processLockOf } from './session';
+import { processLockOf, type SessionEnvironment } from './session';
 
 export async function runPlannedImport({
   preparation,
@@ -19,6 +20,11 @@ export async function runPlannedImport({
   prepareLocally,
   progress,
   locale,
+  clock,
+  environment,
+  platform,
+  keychain,
+  random,
 }: {
   preparation: Preparation;
   plan: ImportPlan;
@@ -28,9 +34,14 @@ export async function runPlannedImport({
   prepareLocally: boolean;
   progress: ProgressReporter;
   locale: string;
+  clock: () => number;
+  environment: SessionEnvironment;
+  platform: string;
+  keychain: Keychain;
+  random: Random;
 }): Promise<ImportReport> {
-  const { session, fetcher } = await openProcessSession({ locale });
-  const localPreparer = await localPreparerOf({ run: runCommand, platform: process.platform });
+  const { session, fetcher } = await openProcessSession({ clock, random, environment, keychain, locale });
+  const localPreparer = await localPreparerOf({ run: runCommand, platform });
   const preparer = await preparerOf({ session, fetcher, prepareLocally, localPreparer });
   return runImport({
     session,
@@ -42,6 +53,6 @@ export async function runPlannedImport({
     floorPolicy,
     preparer,
     progress,
-    lock: processLockOf({ environment: processEnvironment() }),
+    lock: processLockOf({ environment, clock, random }),
   });
 }

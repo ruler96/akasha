@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOCALE, OutputTextKey } from '@akasha/core';
 import { PROGRESS_INTERVAL_MILLISECONDS } from './constants';
 import { progressLineOf, ProgressUnit, withProgress } from './progress';
+import { repeatEvery } from './node-adapters';
 
 const LABEL = 'export';
 
@@ -104,6 +105,29 @@ describe('progress line in Portuguese', () => {
 });
 
 describe('withProgress', () => {
+  it('schedules its interval through the injected repeat timer and cancels it when the command ends', async () => {
+    const writes: string[] = [];
+    const scheduled: number[] = [];
+    let cancelled = 0;
+    const result = await withProgress({
+      label: LABEL,
+      locale: DEFAULT_LOCALE,
+      write: (text) => writes.push(text),
+      now: () => 0,
+      intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
+      repeat: ({ milliseconds, run }) => {
+        scheduled.push(milliseconds);
+        run();
+        return { cancel: () => (cancelled += 1) };
+      },
+      run: async () => 'done',
+    });
+    expect(result).toBe('done');
+    expect(scheduled).toEqual([PROGRESS_INTERVAL_MILLISECONDS]);
+    expect(writes).toHaveLength(1);
+    expect(cancelled).toBe(1);
+  });
+
   it('writes a line on every interval, with the latest state, while the command runs', async () => {
     const writes: string[] = [];
     const finished = withProgress({
@@ -112,6 +136,7 @@ describe('withProgress', () => {
       write: (text) => writes.push(text),
       now: () => Date.now(),
       intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
+      repeat: repeatEvery,
       run: async (progress) => {
         progress.update({
           phase: OutputTextKey.ProgressPhaseFetchingPages,
@@ -143,6 +168,7 @@ describe('withProgress', () => {
         write: (text) => writes.push(text),
         now: () => Date.now(),
         intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
+        repeat: repeatEvery,
         run: async () => {
           throw new Error('boom');
         },
@@ -160,6 +186,7 @@ describe('withProgress', () => {
       write: (text) => writes.push(text),
       now: () => Date.now(),
       intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
+      repeat: repeatEvery,
       run: () => new Promise<void>((resolve) => setTimeout(resolve, PROGRESS_INTERVAL_MILLISECONDS * 3 + 1)),
     });
     await vi.advanceTimersByTimeAsync(PROGRESS_INTERVAL_MILLISECONDS * 3 + 1);

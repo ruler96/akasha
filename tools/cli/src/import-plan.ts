@@ -13,7 +13,7 @@ import {
 import { z } from 'zod';
 import { MediaMime } from '@akasha/media-preparer';
 import { IMPORT_FILE_MAX_BYTES, INLINE_TEXT_MAX_BYTES, JSON_LINES_SEPARATOR } from './constants';
-import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-client';
+import { describeMediaFile, describeMemoryFile, type MediaFile } from './media-file';
 import { CommandFailure, errorTextOf } from './command-failure';
 
 export type PreparedItem = {

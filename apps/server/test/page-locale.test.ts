@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { setOwnerLocale } from '../src/directory';
+import { d1DirectoryStoreOf } from '../src/d1-directory-store';
 import { approvalRoute } from './approval-client';
 import { callTool, fetchFromNewAddress, obtainToken, toolContent, ORIGIN_ADDRESS } from './client';
 import { inviteUrl, seedOpenInvite } from './invite-client';
@@ -58,7 +58,11 @@ describe('the invalid approval page language', () => {
 
 describe('the approval page language', () => {
   it('uses the owner stored locale: a Portuguese owner gets the Portuguese text', async () => {
-    await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'pt-BR', timeZone: 'America/Sao_Paulo' });
+    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+      ownerId: primaryOwner().ownerId,
+      locale: 'pt-BR',
+      timeZone: 'America/Sao_Paulo',
+    });
     const id = await pendingApprovalId();
     const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
     expect(page).toContain('<html lang="pt-BR">');
@@ -69,14 +73,22 @@ describe('the approval page language', () => {
   });
 
   it('uses the owner stored locale: a French owner gets the no-text fallback', async () => {
-    await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'fr-FR', timeZone: 'Europe/Paris' });
+    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+      ownerId: primaryOwner().ownerId,
+      locale: 'fr-FR',
+      timeZone: 'Europe/Paris',
+    });
     const id = await pendingApprovalId();
     const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
     expect(page).toContain(`${ENGLISH_LANG} ${FALLBACK_ATTRIBUTE}>`);
   });
 
   it('uses the owner stored locale: an en-US owner gets no fallback', async () => {
-    await setOwnerLocale({ directory: env.DIRECTORY, ownerId: primaryOwner().ownerId, locale: 'en-US', timeZone: 'UTC' });
+    await d1DirectoryStoreOf({ directory: env.DIRECTORY }).setOwnerLocale({
+      ownerId: primaryOwner().ownerId,
+      locale: 'en-US',
+      timeZone: 'UTC',
+    });
     const id = await pendingApprovalId();
     const page = await (await fetchFromNewAddress({ url: approvalRoute({ id, step: '' }) })).text();
     expect(page).toContain(`${ENGLISH_LANG}>`);

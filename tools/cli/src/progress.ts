@@ -1,7 +1,6 @@
-import { outputTemplateOf, OutputTextKey, systemClock } from '@akasha/core';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
 import { MILLISECONDS_PER_SECOND } from '@akasha/client';
 import { CLOCK_DIGITS, MINUTES_PER_HOUR, PROGRESS_INTERVAL_MILLISECONDS, PROGRESS_START_PHASE, SECONDS_PER_MINUTE } from './constants';
-import { repeatEvery } from './node-adapters';
 
 export enum ProgressUnit {
   Records = 'records',
@@ -80,6 +79,7 @@ export async function withProgress<Result>({
   write,
   now,
   intervalMilliseconds,
+  repeat,
   run,
 }: {
   label: string;
@@ -87,11 +87,12 @@ export async function withProgress<Result>({
   write: (text: string) => void;
   now: () => number;
   intervalMilliseconds: number;
+  repeat: Repeat;
   run: (progress: ProgressReporter) => Promise<Result>;
 }): Promise<Result> {
   const startedAt = now();
   const holder = { state: START_STATE };
-  const timer = repeatEvery({
+  const timer = repeat({
     milliseconds: intervalMilliseconds,
     run: () => {
       write(`${progressLineOf({ label, state: holder.state, elapsedMilliseconds: now() - startedAt, locale })}\n`);
@@ -108,21 +109,28 @@ export async function withProgress<Result>({
   }
 }
 
+export type Repeat = (wait: { milliseconds: number; run: () => void }) => { cancel: () => void };
+
 export function runWithProgress<Result>({
   label,
   locale,
   run,
+  clock,
+  repeat,
 }: {
   label: string;
   locale: string;
   run: (progress: ProgressReporter) => Promise<Result>;
+  clock: () => number;
+  repeat: Repeat;
 }): Promise<Result> {
   return withProgress({
     label,
     locale,
     write: (text) => process.stderr.write(text),
-    now: systemClock.now,
+    now: clock,
     intervalMilliseconds: PROGRESS_INTERVAL_MILLISECONDS,
+    repeat,
     run,
   });
 }

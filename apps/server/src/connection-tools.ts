@@ -4,12 +4,10 @@ import {
   allBoxesOptionOf,
   connectionBoxStateOf,
   Tool,
-  visibleBoxBySlugStatement,
-  visibleBoxesStatement,
   type BoxRecord,
   type ConnectionBoxSelection,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -36,8 +34,8 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
   return box !== null;
 }
 
-export function registerConnectionTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection } = context;
+export function registerConnectionTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, connection, boxRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -50,7 +48,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     },
     async () => {
       const selection = await connection.selection();
-      const reachableBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: null } }));
+      const reachableBoxes = await boxRepository.visibleBoxes({ scope: { role, allowedBoxes: null } });
       const choices = isSelectedOwner({ role, selection })
         ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
         : reachableBoxes;
@@ -86,7 +84,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
       const isSelectedWithoutBoxes = mode === ConnectionBoxMode.Selected && slugs.length === 0;
       if (isSelectedWithoutBoxes) return errorResult({ message: BOXES_REQUIRED_MESSAGE });
       const reachable = await Promise.all(
-        slugs.map((slug) => database.first<BoxRecord>(visibleBoxBySlugStatement({ scope: { role, allowedBoxes: [slug] }, slug }))),
+        slugs.map((slug) => boxRepository.visibleBoxBySlug({ scope: { role, allowedBoxes: [slug] }, slug })),
       );
       const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };

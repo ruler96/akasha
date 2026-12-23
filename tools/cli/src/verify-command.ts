@@ -1,10 +1,9 @@
-import { MILLISECONDS_PER_SECOND, callTool, type Fetcher, type Pause } from '@akasha/client';
-import { outputTemplateOf, OutputTextKey, Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN } from '@akasha/core';
+import { MILLISECONDS_PER_SECOND, callTool, type Fetcher } from '@akasha/client';
+import { outputTemplateOf, OutputTextKey, Tool, VERIFY_SOURCES_MAX_COUNT, VERIFY_SOURCES_RETRY_PATTERN, type Pause } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { Command, RATE_LIMIT_PHASE, VERIFY_PHASE, VERIFY_RATE_LIMIT_MAX_WAITS } from './constants';
 import { ProgressUnit, type ProgressReporter } from './progress';
-import { pauseFor } from './node-adapters';
 import type { Session } from './session';
 import { dryRunPrefixOf } from './report-output';
 import { CommandFailure } from './command-failure';
@@ -74,7 +73,7 @@ async function pageOf({
       done: pagesSoFar,
       total: null,
     });
-    await pause({ milliseconds: retryAfterMilliseconds });
+    await pause({ milliseconds: retryAfterMilliseconds, signal: new AbortController().signal });
     return pageOf({ session, fetcher, toolArguments, progress, pause, waits: waits + 1, pagesSoFar });
   }
 }
@@ -86,7 +85,7 @@ export async function runVerify({
   dryRun,
   includeUnrecorded,
   progress,
-  pause = pauseFor,
+  pause,
 }: {
   session: Session;
   fetcher: Fetcher;
@@ -94,7 +93,7 @@ export async function runVerify({
   dryRun: boolean;
   includeUnrecorded: boolean;
   progress: ProgressReporter;
-  pause?: Pause;
+  pause: Pause;
 }): Promise<VerifyReport> {
   const step = async ({ cursor, report }: { cursor: string | null; report: VerifyReport }): Promise<VerifyReport> => {
     const toolArguments = {
