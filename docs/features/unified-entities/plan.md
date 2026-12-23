@@ -8,13 +8,14 @@ This PR is docs only. No code moves until the owner approves the plan. Merge, mo
 
 This PR is docs only. No code moves until the owner approves the plan. Merge, move and forget code (`merge_entities`, `move_sources`, `forget`) is not touched before PR 5, because other tracks are working in those areas.
 
-**Dependency.** PR 2 changes the `edges` key and the edge reads, so it comes after track-x's relationships auto-accept PR (branch `feat/relationship-auto-accept`), which also touches edges. PR 2 merges main after that PR lands, not in parallel with it.
+**Dependency.** PR 3 changes the `edges` key and the edge reads, so it comes after track-x's relationships auto-accept PR (branch `feat/relationship-auto-accept`), which also touches edges. PR 3 merges main after that PR lands, not in parallel with it. #319 has landed, so PR 2 needs no wait.
 
 Each PR keeps the app working on its own. The schema change lands with its migration, and every read keeps its current filter until its PR switches it.
 
 1. **Docs (this PR).** ADR 0041, feature docs, index rows, and a status line on ADR 0008.
-2. **Schema and migration.** New tables `entity_names`, `entity_redirects`, `entity_merge_candidates`, `merged_edge_archive`; `entity_aliases` key; `edges` key; `AUTOINCREMENT` on `entities`. The migration (spec, Migration steps 1 to 8) runs in the storage migration list, including identity merges, exact full name merges and the review list. Store tests on a seeded two-box database, run twice, and an unmerge round trip. Nothing reads the new tables yet, so behaviour is unchanged.
-3. **Reads.** Candidate lookup, visible entities, display name, edge and commitment names, `path`, `identity_of`, redirect resolution switch to name rows. Each read keeps the box predicate. Store tests and an end-to-end test with two connections.
+2. **Safe slice: SQL fold and empty tables.** `foldedNameSql` generates the accent and case fold in SQL from the same Latin-1 table as `normalizeText`, tested for equality on a corpus. The four new tables (`entity_names`, `entity_redirects`, `entity_merge_candidates`, `merged_edge_archive`) are created empty, with enum CHECKs and their box keys. Nothing reads or writes them, and no existing row changes, so behaviour is unchanged. The migration pin is updated for the appended entry, and the brain-schema rewind lists drop the new tables.
+   **Why the data step is not here.** The data migration rewrites `entities`, `facts`, `edges` and `identity_links`. Today's reads still filter by box on those rows and show `entities.canonical_name`, so a migration that runs before the read switch would show box A's name to a reader of box B. The data step moves to PR 3.
+3. **Data migration and read switch, together.** One PR, one deploy, never one without the other. The migration (spec, Migration steps 1 to 8: copy, identity merges, exact full name merges, review list, name rows, repoint, self-loop archive, drop the old tables) runs in the same change as the reads that use its tables: candidate lookup, visible entities, display name, edge and commitment names, `path`, `identity_of`, redirect resolution. Store tests on a seeded two-box database, run twice, plus an unmerge round trip. The end-to-end test with two connections and different boxes runs against the migrated data, not only fresh data.
 4. **Writes.** Attach-through-visible-names rule for `remember` and the entity scope check. Store and server tests for a write whose only match is in a hidden box.
 4b. **Kind from the relation.** `EntityRequest` gets a required `kind`; the target of `works_at`, `client_of`, `founded` and `member_of` is an organization, and a disagreement becomes a divergence (spec, Kind). Red store test first: a `works_at` write to a new organization stores `company`. Own PR, after PR 2, because it touches the write path that PR 2 changes.
 5. **Merge, move and forget.** `merge_entities` across boxes (owner only), `move_sources` moving name rows, `forget` removing name rows and orphan persons. Replaces `identity_links` in `link_identity`. Store and server tests for each.
@@ -33,7 +34,7 @@ Each PR keeps the app working on its own. The schema change lands with its migra
 
 File names are from the current tree and are checked again in each PR.
 
-## Order inside PR 2
+## Order inside PR 3
 
 1. Create the new tables and copy aside the old ones (ADR 0008 pattern).
 2. Automatic merges from `identity_links`, with redirects.
@@ -44,11 +45,11 @@ File names are from the current tree and are checked again in each PR.
 
 ## Uniqueness check
 
-PR 2's migration groups and checks by normalized name, not by the stored `canonical_name`. Its red test is listed in the test plan: a case variant in one box is one group on the review list.
+PR 3's migration groups and checks by normalized name, not by the stored `canonical_name`. Its red test is listed in the test plan: a case variant in one box is one group on the review list.
 
 ## Rollback
 
-PR 2 runs in one transaction. If any step fails the database is unchanged. After PR 2 each automatic merge is reversible with `unmerge` (PR 6), and every removed id maps to its survivor, so a merge can be undone even before PR 6 by rebuilding from the backup tables until they are dropped in PR 6.
+PR 3 runs in one transaction. If any step fails the database is unchanged. After PR 3 each automatic merge is reversible with `unmerge` (PR 6), and every removed id maps to its survivor, so a merge can be undone even before PR 6 by rebuilding from the backup tables until they are dropped in PR 6.
 
 ## Open questions for the owner
 
