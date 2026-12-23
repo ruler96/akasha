@@ -21,6 +21,7 @@ export enum ExportFileName {
 
 export const MARKDOWN_EXTENSION = '.md';
 export const EXPORT_PAGE_LIMIT = 1000;
+export const EXPORT_MIN_PAGE_LIMIT = 1;
 export const SHORT_IDENTIFIER_LENGTH = 8;
 export const SLUG_MAX_LENGTH = 60;
 export const ISO_DATE_LENGTH = 10;
