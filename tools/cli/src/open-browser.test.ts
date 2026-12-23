@@ -1,6 +1,5 @@
 import { CommandOutcomeKind, type CommandRunner } from '@akasha/media-preparer';
 import { describe, expect, it } from 'vitest';
-import { OPEN_BROWSER_FAILED_MESSAGE } from './auth-constants';
 import { openBrowser } from './open-browser';
 
 const ADDRESS = 'https://akasha.example/authorize?state=abc';
@@ -25,12 +24,12 @@ describe('openBrowser', () => {
     const runner: CommandRunner = async () => {
       throw new Error('spawn open ENOENT');
     };
-    await expect(openBrowser({ program: OPEN_PROGRAM, address: ADDRESS, runner })).rejects.toThrow(OPEN_BROWSER_FAILED_MESSAGE);
+    await expect(openBrowser({ program: OPEN_PROGRAM, address: ADDRESS, runner })).rejects.toThrow('Could not open the browser');
   });
 
   it('tells the person to open the printed address by hand when the program exits non-zero', async () => {
     await expect(openBrowser({ program: OPEN_PROGRAM, address: ADDRESS, runner: runnerReturning({ status: 1 }) })).rejects.toThrow(
-      OPEN_BROWSER_FAILED_MESSAGE,
+      'Could not open the browser',
     );
   });
 });

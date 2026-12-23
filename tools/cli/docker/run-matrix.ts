@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { pauseFor, postJson } from '../src/node-adapters';
 import { spawnEndOf, spawnEndTextOf } from '../src/spawn-outcome';
 import { LARGE_MEDIA_BYTES, ScenarioGroup, ToolState, type CheckResult } from './groups';
+import { DEFAULT_LOCALE } from '@akasha/core';
 
 type Faults = {
   rateLimitedCalls: number;
@@ -440,7 +441,9 @@ function runClient({
   );
   const checks = parseChecks({ output: client.stdout });
   const problem =
-    checks.length === 0 ? `no results; ${spawnEndTextOf({ end: spawnEndOf({ result: client }) })}; ${client.stderr.slice(-500)}` : null;
+    checks.length === 0
+      ? `no results; ${spawnEndTextOf({ end: spawnEndOf({ result: client }), locale: DEFAULT_LOCALE })}; ${client.stderr.slice(-500)}`
+      : null;
   return { image: reportLabelOf({ image }), group, checks, problem };
 }
 

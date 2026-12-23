@@ -16,6 +16,7 @@ export async function importWatchedFilesOf({
   files,
   planPath,
   estimateCostUsd,
+  locale,
   clock,
   environment,
   platform,
@@ -26,6 +27,7 @@ export async function importWatchedFilesOf({
   files: IdentifiedFile[];
   planPath: string;
   estimateCostUsd: VerifyCostEstimator;
+  locale: string;
   clock: () => number;
   environment: SessionEnvironment;
   platform: string;
@@ -45,6 +47,7 @@ export async function importWatchedFilesOf({
     floorPolicy: FloorPolicy.Suggested,
     prepareLocally: false,
     progress: SILENT_PROGRESS,
+    locale,
     clock,
     environment,
     platform,

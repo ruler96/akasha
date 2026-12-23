@@ -2,8 +2,10 @@ import { FILE_MODE, exportPageSchema, type ExportedPage } from '@akasha/client';
 import { constants } from 'node:fs';
 import { appendFile, chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { PARTIAL_EXPORT_SUFFIX, PARTIAL_EXPORT_UNREADABLE_MESSAGE, PARTIAL_REPAIR_SUFFIX } from './constants';
+import { PARTIAL_EXPORT_SUFFIX, PARTIAL_REPAIR_SUFFIX } from './constants';
 import { isMissingFile } from './file-errors';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey } from '@akasha/core';
 
 const LINE_END = '\n';
 const READ_NO_FOLLOW_FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW;
@@ -46,7 +48,7 @@ function pageOfLine({ line }: { line: string }): ExportedPage {
   try {
     return exportPageSchema.parse(JSON.parse(line));
   } catch {
-    throw new Error(PARTIAL_EXPORT_UNREADABLE_MESSAGE);
+    throw new CommandFailure({ key: OutputTextKey.PartialExportUnreadable, values: {} });
   }
 }
 

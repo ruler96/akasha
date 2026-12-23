@@ -1,20 +1,4 @@
-import { directionOf, type RelationDirection, type RelationKind } from '@akasha/core';
-
-export type EdgeRow = {
-  id: number;
-  fromEntityId: number;
-  toEntityId: number;
-  fromName: string;
-  toName: string;
-  relation: RelationKind;
-  label: string | null;
-  validFrom: string;
-  validTo: string | null;
-  status: string;
-  confidence: number;
-  evidence: string;
-  sourceId: string;
-};
+import { directionOf, type EdgeRow, type RelationDirection, type RelationKind } from '@akasha/core';
 
 export type RelationshipView = {
   id: number;

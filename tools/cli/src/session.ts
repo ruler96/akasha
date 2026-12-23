@@ -13,18 +13,12 @@ import {
   TokenRequestRefusedError,
   type Fetcher,
 } from '@akasha/client';
-import {
-  DEFAULT_URL,
-  HTTP_OK,
-  KEYCHAIN_SERVICE,
-  LOST_RESPONSE_MESSAGE,
-  NOT_SIGNED_IN_MESSAGE,
-  OPEN_PROGRAM,
-  SESSION_ENDED_MESSAGE,
-} from './auth-constants';
+import { BEARER_SCHEME, DEFAULT_URL, HTTP_OK, KEYCHAIN_SERVICE, OPEN_PROGRAM } from './auth-constants';
 import type { Keychain, StoredCredentials } from './keychain';
 import { DISCARDING_SESSION_LOG, type AttemptFacts, KeychainWriteOutcome, LockState, RefreshTimeout, type SessionLog } from './session-log';
 import { createProcessLock, type LockAcquisition, type SessionLock } from './session-lock';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey } from '@akasha/core';
 
 export type Session = { serverUrl: string; token: string };
 
@@ -34,7 +28,8 @@ export type SessionEnvironment = Partial<Record<EnvironmentVariable, string>>;
 
 function requiredVariable({ environment, variable }: { environment: SessionEnvironment; variable: EnvironmentVariable }): string {
   const value = environment[variable];
-  if (value === undefined || value.length === 0) throw new Error(`${variable} is not set`);
+  if (value === undefined || value.length === 0)
+    throw new CommandFailure({ key: OutputTextKey.EnvironmentVariableNotSet, values: { variable } });
   return value;
 }
 
@@ -60,6 +55,20 @@ export function processLockOf({
 }): SessionLock {
   if (hasEnvironmentToken({ environment })) return UNLOCKED;
   return createProcessLock({ clock, random });
+}
+
+export async function hasSession({
+  environment,
+  origin,
+  keychain,
+}: {
+  environment: SessionEnvironment;
+  origin: string;
+  keychain: Keychain;
+}): Promise<boolean> {
+  if (hasEnvironmentToken({ environment })) return true;
+  if (!keychain.isAvailable) return false;
+  return (await keychain.read({ host: new URL(origin).host })) !== null;
 }
 
 export function sessionFromEnvironment({ environment }: { environment: SessionEnvironment }): Session {
@@ -96,8 +105,8 @@ function answerOf({ error }: { error: unknown }): number | RefreshTimeout | null
 
 function sessionErrorOf({ error }: { error: unknown }): unknown {
   if (!(error instanceof TokenRequestRefusedError)) return error;
-  const message = error.isAfterLostResponse ? LOST_RESPONSE_MESSAGE : SESSION_ENDED_MESSAGE;
-  return new Error(message, { cause: error });
+  const key = error.isAfterLostResponse ? OutputTextKey.SessionLostResponse : OutputTextKey.SessionEnded;
+  return new CommandFailure({ key, values: {}, cause: error });
 }
 
 function markAfterLostResponse(error: unknown): never {
@@ -146,13 +155,13 @@ export async function authorizedSession({
     };
     try {
       const stored = await keychain.read({ host });
-      if (stored === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
+      if (stored === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
       const tokens = await refreshAfterLostResponse({ stored, fetcher });
       facts.answer = HTTP_OK;
       const rotated = { ...stored, refreshToken: tokens.refreshToken };
       facts.keychainWrite = KeychainWriteOutcome.Failed;
       await keychain.write({ host, credentials: rotated }).catch((error: unknown) => {
-        throw new Error(SESSION_ENDED_MESSAGE, { cause: error });
+        throw new CommandFailure({ key: OutputTextKey.SessionEnded, values: {}, cause: error });
       });
       facts.keychainWrite = KeychainWriteOutcome.Ok;
       current = rotated;
@@ -195,7 +204,7 @@ export async function authorizedSession({
     token: string;
   }): Promise<Response> {
     const headers = new Headers(init?.headers);
-    headers.set('authorization', `Bearer ${token}`);
+    headers.set('authorization', `${BEARER_SCHEME} ${token}`);
     return fetcher(input, { ...init, headers });
   }
 
@@ -230,6 +239,6 @@ export async function openSession({
     return { session: sessionFromEnvironment({ environment }), fetcher };
   }
   const credentials = await keychain.read({ host: new URL(origin).host });
-  if (credentials === null) throw new Error(NOT_SIGNED_IN_MESSAGE);
+  if (credentials === null) throw new CommandFailure({ key: OutputTextKey.NotSignedIn, values: {} });
   return authorizedSession({ credentials, keychain, lock, fetcher, clock, attempts });
 }

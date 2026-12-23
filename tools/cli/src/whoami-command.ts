@@ -11,8 +11,8 @@ import {
 } from '@akasha/core';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { WHOAMI_USAGE } from './constants';
 import type { OpenedSession, Session } from './session';
+import { CommandFailure } from './command-failure';
 
 const userLocaleSchema = z.object({
   locale: z.string(),
@@ -30,7 +30,7 @@ const statusSchema = z.object({
   userLocale: userLocaleSchema.optional(),
 });
 
-const FALLBACK_USER_LOCALE: UserLocale = {
+export const FALLBACK_USER_LOCALE: UserLocale = {
   locale: DEFAULT_LOCALE,
   timeZone: DEFAULT_TIME_ZONE,
   localeSource: LocaleSource.Fallback,
@@ -46,7 +46,7 @@ export function parseWhoamiCommandLine({ argv }: { argv: string[] }): WhoamiArgu
     const { values } = parseArgs({ args: argv.slice(1), options: { verbose: { type: 'boolean' } }, strict: true });
     return { isVerbose: values.verbose === true };
   } catch (error: unknown) {
-    throw new Error(WHOAMI_USAGE, { cause: error });
+    throw new CommandFailure({ key: OutputTextKey.UsageWhoami, values: {}, cause: error });
   }
 }
 

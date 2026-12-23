@@ -1,4 +1,4 @@
-import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON, NotImportedReason } from '@akasha/core';
+import { MEDIA_NOTHING_SUPPORTED_REASON, MEDIA_NOT_SUPPORTED_YET_REASON, NotImportedReason, DEFAULT_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { notImportedItemsOf, unknownBinaryItemsOf } from './watch-not-imported';
 import type { WatchedFile } from './watch-changes';
@@ -100,7 +100,7 @@ describe('unknownBinaryItemsOf', () => {
       modifiedAt: 0,
     };
 
-    expect(unknownBinaryItemsOf({ box: 'home', files: [unknown, PDF] })).toEqual([
+    expect(unknownBinaryItemsOf({ locale: DEFAULT_LOCALE, box: 'home', files: [unknown, PDF] })).toEqual([
       {
         box: 'home',
         name: 'mystery.unknownext',
@@ -111,5 +111,18 @@ describe('unknownBinaryItemsOf', () => {
         detail: 'unknown binary content',
       },
     ]);
+  });
+
+  it('writes the detail in Portuguese for a person who reads Portuguese', () => {
+    const unknown: WatchedFile = {
+      path: '/Receipts/mystery.unknownext',
+      sha256: 'ccc',
+      size: 3,
+      mime: null,
+      modifiedDate: '2026-12-01',
+      modifiedAt: 0,
+    };
+    const [item] = unknownBinaryItemsOf({ locale: 'pt-BR', box: 'home', files: [unknown] });
+    expect(item?.detail).toBe('conteúdo binário desconhecido');
   });
 });

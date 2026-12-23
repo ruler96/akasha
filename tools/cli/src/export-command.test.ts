@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ExportRecordKind, MediaPreparationStatus, MediaRenderer } from '@akasha/core';
+import { ExportRecordKind, MediaPreparationStatus, MediaRenderer, OutputTextKey } from '@akasha/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Command, ExportFileName, PARTIAL_EXPORT_SUFFIX, PARTIAL_EXPORT_UNREADABLE_MESSAGE } from './constants';
+import { Command, ExportFileName, PARTIAL_EXPORT_SUFFIX } from './constants';
 import { parseCommandLine, runExport } from './export-command';
 import type { Manifest } from './export-directory';
 import { countsOf, createFakeServer, FAKE_RECORDS, SERVER_URL, TOKEN } from './fake-server';
@@ -316,7 +316,7 @@ describe('akasha export', () => {
       progress: SILENT_PROGRESS,
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
-    expect(String(error)).toContain(PARTIAL_EXPORT_UNREADABLE_MESSAGE);
+    expect(error).toMatchObject({ key: OutputTextKey.PartialExportUnreadable });
     expect(String(error)).not.toContain('secret-note-text');
   });
 

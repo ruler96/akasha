@@ -1166,21 +1166,15 @@ function localeDetailsOf({ node, sourceFile }: { node: ts.Node; sourceFile: ts.S
   return [];
 }
 
-const CLI_REPORT_SOURCES = [
-  'tools/cli/src/import-command.ts',
-  'tools/cli/src/extraction-command.ts',
-  'tools/cli/src/verify-command.ts',
-  'tools/cli/src/move-command.ts',
-  'tools/cli/src/watch-run.ts',
-  'tools/cli/src/whoami-command.ts',
-  'tools/cli/src/main.ts',
-  'tools/cli/src/report-output.ts',
-];
-const REPORT_LINES_FUNCTION_PATTERN = /^(?!parse).*Lines?(Of)?$/;
-const LETTER_PATTERN = /[A-Za-z]/;
+const CLI_SOURCE_PREFIX = 'tools/cli/src/';
+const CLI_TEXT_EXEMPT_FILES = ['tools/cli/src/markdown.ts', 'tools/cli/src/watch-launchd.ts'];
+const FAKE_MODULE_PREFIX = 'fake-';
+const PROSE_PATTERN = /[A-Za-z]+ [A-Za-z]+/;
 
-function isReportLinesFunction({ node }: { node: ts.Node }): boolean {
-  return ts.isFunctionDeclaration(node) && node.name !== undefined && REPORT_LINES_FUNCTION_PATTERN.test(node.name.text);
+function isUserTextScope({ file }: { file: string }): boolean {
+  if (!file.startsWith(CLI_SOURCE_PREFIX) || TEST_PATTERN.test(file)) return false;
+  if (CLI_TEXT_EXEMPT_FILES.includes(file)) return false;
+  return !file.slice(CLI_SOURCE_PREFIX.length).startsWith(FAKE_MODULE_PREFIX);
 }
 
 function literalTextOf({ node }: { node: ts.Node }): string | null {
@@ -1190,17 +1184,15 @@ function literalTextOf({ node }: { node: ts.Node }): string | null {
 }
 
 export function userTextViolationsOf({ file, text }: { file: string; text: string }): Violation[] {
-  if (!CLI_REPORT_SOURCES.includes(file)) return [];
-  const sourceFile = sourceOf({ file, text });
+  if (!isUserTextScope({ file })) return [];
   const details: string[] = [];
-  const visit = (node: ts.Node, insideReportLines: boolean): void => {
+  const visit = (node: ts.Node): void => {
     if (ts.isTypeNode(node)) return;
-    const isInside = insideReportLines || isReportLinesFunction({ node });
     const literal = literalTextOf({ node });
-    if (isInside && literal !== null && LETTER_PATTERN.test(literal)) details.push(literal);
-    ts.forEachChild(node, (child) => visit(child, isInside));
+    if (literal !== null && PROSE_PATTERN.test(literal)) details.push(literal);
+    ts.forEachChild(node, visit);
   };
-  visit(sourceFile, false);
+  visit(sourceOf({ file, text }));
   return details.map((detail) => ({ file, rule: Rule.UserText, detail }));
 }
 

@@ -1,5 +1,5 @@
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE, systemClock } from '@akasha/core';
 import { startCallbackServer } from './callback-server';
-import { systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CommandOutcomeKind } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
@@ -52,6 +52,7 @@ describe('setup', () => {
       marketplace: MARKETPLACE,
       isInteractive: true,
       announce: () => undefined,
+      locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
     };
     await installPlugin(options);
@@ -62,7 +63,13 @@ describe('setup', () => {
   it('prints the exact commands and changes nothing when not interactive', async () => {
     const claude = fakeClaude();
     const lines: string[] = [];
-    await installPlugin({ runner: claude.runner, marketplace: MARKETPLACE, isInteractive: false, announce: (line) => lines.push(line) });
+    await installPlugin({
+      locale: DEFAULT_LOCALE,
+      runner: claude.runner,
+      marketplace: MARKETPLACE,
+      isInteractive: false,
+      announce: (line) => lines.push(line),
+    });
     expect(lines).toContain(`  claude plugin marketplace add ${MARKETPLACE}`);
     expect(lines).toContain('  claude plugin install akasha@akasha');
     expect(changingCalls(claude)).toEqual([]);
@@ -71,7 +78,13 @@ describe('setup', () => {
   it('prints the commands when Claude Code is not on the PATH', async () => {
     const claude = fakeClaude({ isInstalled: false });
     const lines: string[] = [];
-    await installPlugin({ runner: claude.runner, marketplace: './plugin', isInteractive: true, announce: (line) => lines.push(line) });
+    await installPlugin({
+      locale: DEFAULT_LOCALE,
+      runner: claude.runner,
+      marketplace: './plugin',
+      isInteractive: true,
+      announce: (line) => lines.push(line),
+    });
     expect(lines[0]).toContain('not found');
     expect(lines).toContain('  claude plugin marketplace add ./plugin');
   });
@@ -96,6 +109,7 @@ describe('setup', () => {
       isInteractive: true,
       openBrowser,
       announce: (line: string) => lines.push(line),
+      locale: DEFAULT_LOCALE,
       startCallback: startCallbackServer,
     };
     await runSetup(options);
@@ -108,5 +122,27 @@ describe('setup', () => {
   it('parses the marketplace and the address', () => {
     expect(parseSetupCommandLine({ argv: ['setup'] })).toEqual({ marketplace: MARKETPLACE, url: 'https://akasha.dhyegocalota.com.br' });
     expect(parseSetupCommandLine({ argv: ['setup', '--marketplace', '.', '--url', ORIGIN] })).toEqual({ marketplace: '.', url: ORIGIN });
+  });
+
+  it('prints the commands in Portuguese when the person reads Portuguese', async () => {
+    const claude = fakeClaude();
+    const lines: string[] = [];
+    await installPlugin({
+      locale: PORTUGUESE_LOCALE,
+      runner: claude.runner,
+      marketplace: MARKETPLACE,
+      isInteractive: false,
+      announce: (line) => lines.push(line),
+    });
+    expect(lines[0]).toBe('Rode estes comandos para instalar o plugin:');
+    const installed: string[] = [];
+    await installPlugin({
+      locale: PORTUGUESE_LOCALE,
+      runner: claude.runner,
+      marketplace: MARKETPLACE,
+      isInteractive: true,
+      announce: (line) => installed.push(line),
+    });
+    expect(installed).toEqual(['O plugin akasha@akasha está instalado']);
   });
 });

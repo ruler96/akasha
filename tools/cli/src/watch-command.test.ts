@@ -1,6 +1,5 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { WATCH_USAGE } from './constants';
 import { WatchAction, parseWatchCommandLine } from './watch-command';
 
 describe('parseWatchCommandLine', () => {
@@ -13,7 +12,7 @@ describe('parseWatchCommandLine', () => {
   });
 
   it('refuses add without a box, because the box is never guessed', () => {
-    expect(() => parseWatchCommandLine({ argv: ['watch', 'add', 'Receipts'] })).toThrow(WATCH_USAGE);
+    expect(() => parseWatchCommandLine({ argv: ['watch', 'add', 'Receipts'] })).toThrow('usage: akasha watch');
   });
 
   it('reads run as a loop, and run --once as a single cycle', () => {

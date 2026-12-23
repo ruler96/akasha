@@ -3,7 +3,6 @@ import { access, mkdir, readdir, readFile, rm, utimes, writeFile } from 'node:fs
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { NO_HOME_DIRECTORY_MESSAGE, SESSION_LOCK_HEARTBEAT_MESSAGE, SESSION_LOCK_TIMEOUT_MESSAGE } from './auth-constants';
 import { lockPathInTemporaryDirectory } from './fake-session-lock';
 import { createFileLock, createProcessLock } from './session-lock';
 import { fakeRandom } from './fake-random';
@@ -274,7 +273,7 @@ describe('session lock', () => {
       throw new Error('uv_os_homedir ENOENT');
     });
     const lock = createProcessLock({ clock: systemClock.now, random: fakeRandom });
-    await expect(lock.run(async () => 'held')).rejects.toThrow(NO_HOME_DIRECTORY_MESSAGE);
+    await expect(lock.run(async () => 'held')).rejects.toThrow('No home directory');
   });
 
   it('does not take over a lock that its holder renewed while the takeover was being prepared', async () => {
@@ -291,7 +290,7 @@ describe('session lock', () => {
       timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS,
       beforeTakeOver: () => utimes(path, new Date(), new Date()),
     });
-    await expect(lock.run(async () => undefined)).rejects.toThrow(SESSION_LOCK_TIMEOUT_MESSAGE);
+    await expect(lock.run(async () => undefined)).rejects.toThrow('Another akasha process is refreshing the session');
     expect(await readFile(path, 'utf8')).toBe('stale-token');
   });
 
@@ -307,7 +306,7 @@ describe('session lock', () => {
       },
     });
     await expect(lock.run(() => new Promise((resolve) => setTimeout(() => resolve('done'), HEARTBEAT_WORK_MILLISECONDS)))).rejects.toThrow(
-      SESSION_LOCK_HEARTBEAT_MESSAGE,
+      'The session lock could not be renewed',
     );
   });
 

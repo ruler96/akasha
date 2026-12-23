@@ -1,15 +1,25 @@
 import type { startCallbackServer } from './callback-server';
 import { originOfAddress, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
-import { CLAUDE_PROGRAM, ClaudeCommand, DEFAULT_URL, MARKETPLACE_NAME, MARKETPLACE_SOURCE, PLUGIN_NAME } from './auth-constants';
+import {
+  CLAUDE_PRODUCT_NAME,
+  CLAUDE_PROGRAM,
+  ClaudeCommand,
+  DEFAULT_URL,
+  MARKETPLACE_NAME,
+  MARKETPLACE_SOURCE,
+  PLUGIN_NAME,
+} from './auth-constants';
 import { CommandOutcomeKind, completedOf } from '@akasha/media-preparer';
 import type { CommandRunner } from '@akasha/media-preparer';
-import { Command, SETUP_USAGE } from './constants';
+import { Command } from './constants';
 import type { Keychain } from './keychain';
 import { runLogin } from './login-command';
-import { hasEnvironmentToken, openSession, type SessionEnvironment } from './session';
+import { hasSession, openSession, type SessionEnvironment } from './session';
 import type { SessionLock } from './session-lock';
 import { fetchWhoami, whoamiLines } from './whoami-command';
+import { CommandFailure } from './command-failure';
+import { OutputTextKey, outputTemplateOf, outputTextOf } from '@akasha/core';
 
 const SUCCESS_STATUS = 0;
 const MARKETPLACE_LINE = new RegExp(`^\\W*${MARKETPLACE_NAME}\\s*$`, 'm');
@@ -18,7 +28,7 @@ export type SetupArguments = { marketplace: string; url: string };
 
 export function parseSetupCommandLine({ argv }: { argv: string[] }): SetupArguments {
   const [command, ...rest] = argv;
-  if (command !== Command.Setup) throw new Error(SETUP_USAGE);
+  if (command !== Command.Setup) throw new CommandFailure({ key: OutputTextKey.UsageSetup, values: {} });
   const { values } = parseArgs({ args: rest, options: { marketplace: { type: 'string' }, url: { type: 'string' } }, strict: true });
   return {
     marketplace: values.marketplace === undefined ? MARKETPLACE_SOURCE : values.marketplace,
@@ -39,7 +49,11 @@ async function runClaude({ runner, args }: { runner: CommandRunner; args: string
     program: CLAUDE_PROGRAM,
     outcome: await runner({ program: CLAUDE_PROGRAM, args, input: null }),
   });
-  if (status !== SUCCESS_STATUS) throw new Error(`${CLAUDE_PROGRAM} ${args.join(' ')} failed with status ${status}`);
+  if (status !== SUCCESS_STATUS)
+    throw new CommandFailure({
+      key: OutputTextKey.SetupCommandFailed,
+      values: { command: `${CLAUDE_PROGRAM} ${args.join(' ')}`, status },
+    });
   return output;
 }
 
@@ -53,15 +67,21 @@ export async function installPlugin({
   marketplace,
   isInteractive,
   announce,
+  locale,
 }: {
   runner: CommandRunner;
   marketplace: string;
   isInteractive: boolean;
   announce: (line: string) => void;
+  locale: string;
 }): Promise<void> {
   const isInstalled = await isClaudeInstalled({ runner });
   if (!isInstalled || !isInteractive) {
-    announce(isInstalled ? 'Run these commands to install the plugin:' : 'Claude Code was not found on the PATH; install it, then run:');
+    announce(
+      isInstalled
+        ? outputTextOf({ key: OutputTextKey.SetupRunCommands, locale }).text
+        : outputTemplateOf({ key: OutputTextKey.SetupToolMissing, locale, values: { tool: CLAUDE_PRODUCT_NAME } }).text,
+    );
     [marketplaceAddArguments({ marketplace }), pluginInstallArguments()].forEach((args) =>
       announce(`  ${CLAUDE_PROGRAM} ${args.join(' ')}`),
     );
@@ -71,7 +91,7 @@ export async function installPlugin({
   if (!MARKETPLACE_LINE.test(marketplaces)) await runClaude({ runner, args: marketplaceAddArguments({ marketplace }) });
   const plugins = await runClaude({ runner, args: [ClaudeCommand.Plugin, ClaudeCommand.List] });
   if (!plugins.includes(PLUGIN_NAME)) await runClaude({ runner, args: pluginInstallArguments() });
-  announce(`Plugin ${PLUGIN_NAME} is installed`);
+  announce(outputTemplateOf({ key: OutputTextKey.SetupPluginInstalled, locale, values: { plugin: PLUGIN_NAME } }).text);
 }
 
 export async function runSetup({
@@ -85,6 +105,7 @@ export async function runSetup({
   isInteractive,
   openBrowser,
   announce,
+  locale,
   startCallback,
 }: {
   arguments: SetupArguments;
@@ -97,12 +118,13 @@ export async function runSetup({
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
+  locale: string;
   startCallback: typeof startCallbackServer;
 }): Promise<void> {
-  await installPlugin({ runner, marketplace, isInteractive, announce });
+  await installPlugin({ runner, marketplace, isInteractive, announce, locale });
   const origin = originOfAddress({ address: url });
-  const isSignedIn = hasEnvironmentToken({ environment }) || (await keychain.read({ host: new URL(origin).host })) !== null;
-  if (!isSignedIn) await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, startCallback });
+  if (!(await hasSession({ environment, origin, keychain })))
+    await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, locale, startCallback });
   const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }
