@@ -1,6 +1,8 @@
 import {
   AgentRole,
   constantOwnerEdgeCeilingOf,
+  constantOwnerIgnoredChunkKindsOf,
+  DEFAULT_IGNORED_CHUNK_KINDS,
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
   createSourceVectorCache,
@@ -97,5 +99,7 @@ export function intakeRoleContextOf({
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     storeOwnerEdgeCeiling: async () => undefined,
+    ownerIgnoredChunkKinds: constantOwnerIgnoredChunkKindsOf({ ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
+    storeOwnerIgnoredChunkKinds: async () => undefined,
   };
 }

@@ -55,6 +55,7 @@ import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './owner-language-adapter';
 import { storedOwnerEdgeCeilingOf, storeOwnerEdgeCeiling } from './owner-edge-ceiling-adapter';
+import { storedOwnerIgnoredChunkKindsOf, storeOwnerIgnoredChunkKinds } from './owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
@@ -92,6 +93,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   const ledger = sqlSpendLedger({ database });
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
+  const ownerIgnoredChunkKinds = storedOwnerIgnoredChunkKindsOf({ storage });
   const jevVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
@@ -167,6 +169,8 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     ownerTimeZone,
     ownerEdgeCeiling,
     storeOwnerEdgeCeiling: ({ ceiling }) => storeOwnerEdgeCeiling({ storage, ceiling }),
+    ownerIgnoredChunkKinds,
+    storeOwnerIgnoredChunkKinds: ({ ignoredKinds }) => storeOwnerIgnoredChunkKinds({ storage, ignoredKinds }),
   };
 }
 

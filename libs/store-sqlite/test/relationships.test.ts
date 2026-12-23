@@ -90,7 +90,15 @@ const careerBoxId = () => boxIdBySlug({ database, slug: CAREER_BOX.slug });
 
 const neighbors = async ({ entityId, scope = OWNER, relation }: { entityId: number; scope?: GrantScope; relation?: RelationKind }) =>
   database.all<Row>(
-    neighborEdgesStatement({ entityId, boxId: await careerBoxId(), asOf: AS_OF, relation, limit: LIMIT, boxScope: boxScopeOf({ scope }) }),
+    neighborEdgesStatement({
+      entityId,
+      boxId: await careerBoxId(),
+      asOf: AS_OF,
+      relation,
+      limit: LIMIT,
+      boxScope: boxScopeOf({ scope }),
+      ignoredChunkKinds: [],
+    }),
   );
 
 describe('relation kinds', () => {
@@ -171,6 +179,7 @@ describe('reading relationships', () => {
         asOf: '2025-06-01',
         limit: LIMIT,
         boxScope: boxScopeOf({ scope: OWNER }),
+        ignoredChunkKinds: [],
       }),
     );
     expect(earlier.map((row) => row.relation)).toEqual([RelationKind.WorksWith]);
@@ -194,6 +203,7 @@ describe('reading relationships', () => {
         boxId: await careerBoxId(),
         limit: LIMIT,
         boxScope: boxScopeOf({ scope: OWNER }),
+        ignoredChunkKinds: [],
       }),
     );
     expect(between.map((row) => row.relation)).toEqual([RelationKind.Friend, RelationKind.WorksWith]);
@@ -207,7 +217,14 @@ describe('reading relationships', () => {
     const named = scopeOf({ role: AgentRole.Legal, allowedBoxes: [CLIENT_BOX.slug] });
     const near = (scope: GrantScope) =>
       database.all<Row>(
-        neighborEdgesStatement({ entityId: lais, boxId: clientBoxId, asOf: AS_OF, limit: LIMIT, boxScope: boxScopeOf({ scope }) }),
+        neighborEdgesStatement({
+          entityId: lais,
+          boxId: clientBoxId,
+          asOf: AS_OF,
+          limit: LIMIT,
+          boxScope: boxScopeOf({ scope }),
+          ignoredChunkKinds: [],
+        }),
       );
     const between = (scope: GrantScope) =>
       database.all<Row>(
@@ -217,11 +234,20 @@ describe('reading relationships', () => {
           boxId: clientBoxId,
           limit: LIMIT,
           boxScope: boxScopeOf({ scope }),
+          ignoredChunkKinds: [],
         }),
       );
     const walk = (scope: GrantScope) =>
       database.all<Row>(
-        pathsStatement({ entityId: lais, depth: 2, limit: LIMIT, boxId: clientBoxId, asOf: AS_OF, boxScope: boxScopeOf({ scope }) }),
+        pathsStatement({
+          entityId: lais,
+          depth: 2,
+          limit: LIMIT,
+          boxId: clientBoxId,
+          asOf: AS_OF,
+          boxScope: boxScopeOf({ scope }),
+          ignoredChunkKinds: [],
+        }),
       );
     expect(await near(legal)).toEqual([]);
     expect(await between(legal)).toEqual([]);

@@ -1,6 +1,8 @@
 import {
   ownerLanguageOf,
   constantOwnerEdgeCeilingOf,
+  constantOwnerIgnoredChunkKindsOf,
+  DEFAULT_IGNORED_CHUNK_KINDS,
   constantOwnerTimeZoneOf,
   DEFAULT_OWNER_EDGE_CEILING,
   AgentRole,
@@ -110,6 +112,8 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     storeOwnerEdgeCeiling: async () => undefined,
+    ownerIgnoredChunkKinds: constantOwnerIgnoredChunkKindsOf({ ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS }),
+    storeOwnerIgnoredChunkKinds: async () => undefined,
   };
 }
 
