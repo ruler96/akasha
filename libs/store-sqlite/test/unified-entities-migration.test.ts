@@ -81,7 +81,9 @@ describe('two-box people fixture', () => {
 async function migratedLegacyDatabase({
   beforeMigration,
 }: { beforeMigration?: (database: NodeSqliteDatabase, people: TwoBoxPeople) => Promise<void> } = {}) {
-  const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+  const database = new NodeSqliteDatabase({
+    migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+  });
   const people = await seedTwoBoxPeople({ database });
   await beforeMigration?.(database, people);
   database.exec(UNIFIED_ENTITIES_MIGRATION_SQL);
@@ -269,7 +271,9 @@ const COPY_NAMES: LegacyTableNames = {
 async function migratedCopyDatabase({
   beforeMigration,
 }: { beforeMigration?: (database: NodeSqliteDatabase, people: TwoBoxPeople) => Promise<void> } = {}) {
-  const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+  const database = new NodeSqliteDatabase({
+    migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+  });
   const people = await seedTwoBoxPeople({ database });
   await beforeMigration?.(database, people);
   const copies = Object.entries(LIVE_LEGACY_TABLE_NAMES)
@@ -401,7 +405,9 @@ describe('unified entities merge ledger per column and copies', () => {
 
 describe('unified entities migration atomicity', () => {
   it('leaves no row in the new tables when it fails halfway, and keeps the legacy rows', async () => {
-    const database = new NodeSqliteDatabase({ migrations: SCHEMA_MIGRATIONS.slice(0, -1) });
+    const database = new NodeSqliteDatabase({
+      migrations: SCHEMA_MIGRATIONS.slice(0, SCHEMA_MIGRATIONS.indexOf(UNIFIED_ENTITIES_MIGRATION_SQL)),
+    });
     await seedTwoBoxPeople({ database });
     const legacyEntitiesBefore = await database.first<{ total: number }>({ sql: 'SELECT COUNT(*) AS total FROM entities', params: [] });
     const brokenLegacy: LegacyTableNames = { ...LIVE_LEGACY_TABLE_NAMES, commitments: 'missing_commitments' };

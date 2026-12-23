@@ -2,13 +2,17 @@ import { z } from 'zod';
 import { AgentRole } from './contract';
 import type { GrantScope } from './boxes';
 
+export enum ExportFormatKind {
+  Format = 'format',
+}
+
 export enum ExportRecordKind {
   Box = 'box',
   Source = 'source',
   Evidence = 'evidence',
   Entity = 'entity',
+  EntityName = 'entity_name',
   Alias = 'alias',
-  IdentityLink = 'identity_link',
   Fact = 'fact',
   Edge = 'edge',
   Commitment = 'commitment',

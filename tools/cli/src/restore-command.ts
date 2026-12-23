@@ -1,7 +1,15 @@
 import { callTool, type Fetcher } from '@akasha/client';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ExportRecordKind, restoreBatchesOf, restoreRecordSchema, Tool, type RestoreRecord } from '@akasha/core';
+import {
+  exportFormatSchema,
+  ExportRecordKind,
+  restoreBatchesOf,
+  restoreRecordSchema,
+  Tool,
+  type ExportFormat,
+  type RestoreRecord,
+} from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
 import { isMissingFile } from './file-errors';
@@ -13,7 +21,13 @@ import { ProgressUnit, type ProgressReporter } from './progress';
 import type { Session } from './session';
 import type { SessionLock } from './session-lock';
 
-export type RestorePreparation = { records: number; batches: RestoreRecord[][]; files: MediaFile[]; missingMedia: string[] };
+export type RestorePreparation = {
+  format: ExportFormat;
+  records: number;
+  batches: RestoreRecord[][];
+  files: MediaFile[];
+  missingMedia: string[];
+};
 
 export type RestoreReport = {
   dryRun: boolean;
@@ -42,8 +56,11 @@ function batchKeyOf({ index }: { index: number }): string {
 }
 
 export async function readRestorePreparation({ directory }: { directory: string }): Promise<RestorePreparation> {
-  const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
-  const records = z.array(restoreRecordSchema).parse(lines.map((line) => JSON.parse(line)));
+  const [formatLine, ...recordLines] = (await readFile(join(directory, ExportFileName.Records), 'utf8'))
+    .split(JSON_LINES_SEPARATOR)
+    .filter((line) => line !== '');
+  const format = exportFormatSchema.parse(JSON.parse(z.string().parse(formatLine)));
+  const records = z.array(restoreRecordSchema).parse(recordLines.map((line) => JSON.parse(line)));
   const media = new Map(
     records.flatMap((record) => (record.record === ExportRecordKind.SourceMedia ? [[record.sha256, record] as const] : [])),
   );
@@ -57,6 +74,7 @@ export async function readRestorePreparation({ directory }: { directory: string 
     candidates.map(async (file) => ({ file, isPresent: await isPresent({ path: filePathOf({ file }) }) })),
   );
   return {
+    format,
     records: records.length,
     batches: restoreBatchesOf({ records }),
     files: presence.filter((entry) => entry.isPresent).map((entry) => entry.file),
@@ -120,7 +138,11 @@ export async function runRestore({
         session,
         fetcher,
         name: Tool.RestoreRecords,
-        toolArguments: { records: batch, isLastBatch: index === preparation.batches.length - 1 },
+        toolArguments: {
+          records: batch,
+          format: preparation.format,
+          isLastBatch: index === preparation.batches.length - 1,
+        },
         answer: restoreAnswerSchema,
       });
       const next = { ...current.state, completed: [...current.state.completed, key] };

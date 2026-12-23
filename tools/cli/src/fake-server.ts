@@ -7,6 +7,7 @@ import {
   type ExportedRecord,
 } from '@akasha/client';
 import {
+  CURRENT_EXPORT_FORMAT,
   CommitmentStatus,
   Domain,
   EntityKind,
@@ -97,28 +98,42 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     quote: 'Marta Dias leads the roadmap review.',
     isoDate: null,
   },
+  { record: ExportRecordKind.Entity, id: 10, createdAt: '2026-12-18T09:00:00.000Z' },
   {
-    record: ExportRecordKind.Entity,
-    id: 10,
-    canonicalName: 'Marta Dias',
-    entityKind: EntityKind.Person,
+    record: ExportRecordKind.EntityName,
+    entityId: 10,
+    name: 'Marta Dias',
+    normalizedName: 'marta dias',
+    kind: EntityKind.Person,
     originSourceId: 'source-roadmap-0001',
+    createdAt: '2026-12-18T09:00:00.000Z',
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    boxId: 1,
+  },
+  { record: ExportRecordKind.Entity, id: 11, createdAt: '2026-12-18T09:00:00.000Z' },
+  {
+    record: ExportRecordKind.EntityName,
+    entityId: 11,
+    name: 'Paulo Reis',
+    normalizedName: 'paulo reis',
+    kind: EntityKind.Person,
+    originSourceId: 'source-roadmap-0001',
+    createdAt: '2026-12-18T09:00:00.000Z',
     domain: Domain.Work,
     sensitivity: Sensitivity.Personal,
     boxId: 1,
   },
   {
-    record: ExportRecordKind.Entity,
-    id: 11,
-    canonicalName: 'Paulo Reis',
-    entityKind: EntityKind.Person,
+    record: ExportRecordKind.Alias,
+    normalizedAlias: 'marta',
+    alias: 'Marta',
+    entityId: 10,
     originSourceId: 'source-roadmap-0001',
     domain: Domain.Work,
     sensitivity: Sensitivity.Personal,
     boxId: 1,
   },
-  { record: ExportRecordKind.Alias, alias: 'Marta', entityId: 10 },
-  { record: ExportRecordKind.IdentityLink, entityAId: 10, entityBId: 11 },
   {
     record: ExportRecordKind.Fact,
     id: 100,
@@ -130,6 +145,9 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     confidence: 0.9,
     status: FactStatus.Accepted,
     sourceId: 'source-roadmap-0001',
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    boxId: 1,
   },
   {
     record: ExportRecordKind.Fact,
@@ -142,6 +160,9 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     confidence: 0.5,
     status: FactStatus.Rejected,
     sourceId: 'source-roadmap-0001',
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    boxId: 1,
   },
   {
     record: ExportRecordKind.Edge,
@@ -156,6 +177,9 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     status: FactStatus.Proposed,
     evidence: 'Paulo works with Marta',
     sourceId: 'source-roadmap-0001',
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    boxId: 1,
   },
   {
     record: ExportRecordKind.Commitment,
@@ -165,6 +189,9 @@ export const FAKE_RECORDS: ExportedRecord[] = [
     dueDate: '2026-12-31',
     status: CommitmentStatus.Open,
     sourceId: 'source-roadmap-0001',
+    domain: Domain.Work,
+    sensitivity: Sensitivity.Personal,
+    boxId: 1,
   },
 ];
 
@@ -197,6 +224,7 @@ export function createFakeServer({
     const start = cursor === null ? 0 : Number(cursor);
     const end = start + FAKE_PAGE_SIZE;
     const page = {
+      format: cursor === null ? CURRENT_EXPORT_FORMAT : undefined,
       records: records.slice(start, end),
       nextCursor: end >= records.length ? null : String(end),
       counts: cursor === null ? countsOf({ records: announced }) : null,

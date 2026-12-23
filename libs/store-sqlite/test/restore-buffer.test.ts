@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import {
+  Domain,
+  EvidenceKind,
+  ExportRecordKind,
+  MILLISECONDS_PER_DAY,
+  RESTORE_SESSION_LIFETIME_DAYS,
+  Sensitivity,
+  restoreRecordSchema,
+  type RestoreRecord,
+} from '@akasha/core';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { sqlRestoreRepository } from '../src';
+import { forgetSourceStatements } from '../src/graph-statements';
+
+const AT = '2026-12-20T00:00:00.000Z';
+const LIFETIME_MS = RESTORE_SESSION_LIFETIME_DAYS * MILLISECONDS_PER_DAY;
+const SCOPE = { domain: Domain.Work, sensitivity: Sensitivity.Personal, boxId: 1 };
+
+function entityOf({ id }: { id: number }): RestoreRecord {
+  return restoreRecordSchema.parse({ record: ExportRecordKind.Entity, id, createdAt: AT });
+}
+
+function evidenceOf({ id, sourceId }: { id: number; sourceId: string }): RestoreRecord {
+  return restoreRecordSchema.parse({
+    record: ExportRecordKind.Evidence,
+    id,
+    sourceId,
+    evidenceKind: EvidenceKind.Excerpt,
+    quote: `quote ${id}`,
+    spanStart: null,
+    spanEnd: null,
+    entityId: null,
+    isoDate: null,
+    ...SCOPE,
+  });
+}
+
+async function countOf({ database, table }: { database: NodeSqliteDatabase; table: string }): Promise<number> {
+  const row = await database.first<{ total: number }>({ sql: `SELECT COUNT(*) AS total FROM ${table}`, params: [] });
+  if (row === null) throw new Error(`No count for ${table}`);
+  return row.total;
+}
+
+function freshDatabase(): NodeSqliteDatabase {
+  return new NodeSqliteDatabase();
+}
+
+describe('restore buffer', () => {
+  it('stages batches without writing to the real tables', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    await repository.stageBatch({
+      records: [entityOf({ id: 1 }), evidenceOf({ id: 2, sourceId: 'source-a' })],
+      at: AT,
+      isSessionOpen: false,
+    });
+    await repository.stageBatch({ records: [entityOf({ id: 3 })], at: AT, isSessionOpen: true });
+
+    expect(await countOf({ database, table: 'entities_unified' })).toBe(0);
+    expect(await countOf({ database, table: 'evidence_unified' })).toBe(0);
+    expect(await countOf({ database, table: 'restore_buffer' })).toBe(3);
+    expect(await repository.isSessionOpen()).toBe(true);
+    expect((await repository.stagedRecords()).map((record) => record.record)).toEqual([
+      ExportRecordKind.Entity,
+      ExportRecordKind.Evidence,
+      ExportRecordKind.Entity,
+    ]);
+  });
+
+  it('commits the whole staged restore in one step and leaves no buffer or session behind', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false });
+    await repository.stageBatch({ records: [entityOf({ id: 2 })], at: AT, isSessionOpen: true });
+    await repository.commit({ records: await repository.stagedRecords(), at: AT });
+
+    expect(await countOf({ database, table: 'entities_unified' })).toBe(2);
+    expect(await countOf({ database, table: 'restore_buffer' })).toBe(0);
+    expect(await repository.isSessionOpen()).toBe(false);
+  });
+
+  it('drops the buffer of a restore that outlived its lifetime and keeps a fresh one', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    await repository.stageBatch({ records: [entityOf({ id: 1 })], at: AT, isSessionOpen: false });
+
+    await repository.abandonExpiredSession({ at: new Date(Date.parse(AT) + LIFETIME_MS - 1).toISOString() });
+    expect(await countOf({ database, table: 'restore_buffer' })).toBe(1);
+    expect(await repository.isSessionOpen()).toBe(true);
+
+    await repository.abandonExpiredSession({ at: new Date(Date.parse(AT) + LIFETIME_MS).toISOString() });
+    expect(await countOf({ database, table: 'restore_buffer' })).toBe(0);
+    expect(await repository.isSessionOpen()).toBe(false);
+  });
+
+  it('removes the staged records of a forgotten source and keeps the others', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    await repository.stageBatch({
+      records: [evidenceOf({ id: 1, sourceId: 'source-a' }), evidenceOf({ id: 2, sourceId: 'source-b' })],
+      at: AT,
+      isSessionOpen: false,
+    });
+    await database.transaction(forgetSourceStatements({ sourceId: 'source-a' }));
+
+    expect(await repository.stagedRecords()).toEqual([evidenceOf({ id: 2, sourceId: 'source-b' })]);
+  });
+
+  it('reports a staged entity as known to a later reference check', async () => {
+    const database = freshDatabase();
+    const repository = sqlRestoreRepository({ database });
+    await repository.stageBatch({ records: [entityOf({ id: 7 })], at: AT, isSessionOpen: false });
+
+    expect(await repository.mappedOldIds({ kind: ExportRecordKind.Entity, oldIds: [7, 8] })).toEqual([7]);
+  });
+});

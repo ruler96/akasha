@@ -4,7 +4,7 @@ import { NO_END_DATE_LABEL } from './constants';
 
 type Box = ExportedRecordOf<ExportRecordKind.Box>;
 type Source = ExportedRecordOf<ExportRecordKind.Source>;
-type Entity = ExportedRecordOf<ExportRecordKind.Entity>;
+type Entity = ExportedRecordOf<ExportRecordKind.EntityName>;
 type Alias = ExportedRecordOf<ExportRecordKind.Alias>;
 type Fact = ExportedRecordOf<ExportRecordKind.Fact>;
 type Edge = ExportedRecordOf<ExportRecordKind.Edge>;
@@ -116,8 +116,8 @@ export function renderEntityDocument({
 }): string {
   const header = frontmatter({
     fields: {
-      entity_id: entity.id,
-      kind: entity.entityKind,
+      entity_id: entity.entityId,
+      kind: entity.kind,
       domain: entity.domain,
       sensitivity: entity.sensitivity,
       box: box.slug,
@@ -128,7 +128,7 @@ export function renderEntityDocument({
   return document({
     parts: [
       header,
-      `# ${entity.canonicalName}`,
+      `# ${entity.name}`,
       section({ heading: 'Facts', lines: facts.map((fact) => factLine({ fact, entityNames })) }),
       section({ heading: 'Relationships', lines: edges.map((edge) => edgeLine({ edge, entityNames })) }),
       section({ heading: 'Commitments', lines: commitments.map((commitment) => commitmentLine({ commitment })) }),

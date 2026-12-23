@@ -1,5 +1,5 @@
 import { LINE_SEPARATOR, recordsOfKind, type ExportedRecord } from '@akasha/client';
-import { ExportRecordKind, OutputTextKey } from '@akasha/core';
+import { ExportRecordKind, OutputTextKey, type ExportFormat } from '@akasha/core';
 import { ExportFileName, ISO_DATE_LENGTH, MARKDOWN_EXTENSION, SHORT_IDENTIFIER_LENGTH, SLUG_SEPARATOR } from './constants';
 import { renderEntityDocument, renderSourceDocument } from './markdown';
 import { slugify, uniquePath } from './slug';
@@ -13,14 +13,14 @@ function requiredBoxOf<Item>({ lookup, key }: { lookup: Map<number, Item>; key: 
   return item;
 }
 
-export function buildExportFiles({ records }: { records: ExportedRecord[] }): ExportFile[] {
+export function buildExportFiles({ format, records }: { format: ExportFormat; records: ExportedRecord[] }): ExportFile[] {
   const boxes = new Map(recordsOfKind({ records, kind: ExportRecordKind.Box }).map((box) => [box.id, box]));
-  const entities = recordsOfKind({ records, kind: ExportRecordKind.Entity });
+  const entityNameRecords = recordsOfKind({ records, kind: ExportRecordKind.EntityName });
   const aliases = recordsOfKind({ records, kind: ExportRecordKind.Alias });
   const facts = recordsOfKind({ records, kind: ExportRecordKind.Fact });
   const edges = recordsOfKind({ records, kind: ExportRecordKind.Edge });
   const commitments = recordsOfKind({ records, kind: ExportRecordKind.Commitment });
-  const entityNames = new Map(entities.map((entity) => [entity.id, entity.canonicalName]));
+  const entityNames = new Map(entityNameRecords.map((entityName) => [entityName.entityId, entityName.name]));
   const takenPaths = new Set<string>();
 
   const sourceFiles = recordsOfKind({ records, kind: ExportRecordKind.Source }).map((source): ExportFile => {
@@ -45,23 +45,28 @@ export function buildExportFiles({ records }: { records: ExportedRecord[] }): Ex
     };
   });
 
-  const entityFiles = entities.map((entity): ExportFile => {
-    const box = requiredBoxOf({ lookup: boxes, key: entity.boxId });
+  const entityFiles = entityNameRecords.map((entityName): ExportFile => {
+    const box = requiredBoxOf({ lookup: boxes, key: entityName.boxId });
     const name = uniquePath({
       directory: `${ExportFileName.EntitiesDirectory}/${box.slug}`,
-      base: slugify({ text: entity.canonicalName }),
-      suffix: String(entity.id),
+      base: slugify({ text: entityName.name }),
+      suffix: String(entityName.entityId),
       taken: takenPaths,
     });
     return {
       path: `${name}${MARKDOWN_EXTENSION}`,
       content: renderEntityDocument({
-        entity,
+        entity: entityName,
         box,
-        aliases: aliases.filter((alias) => alias.entityId === entity.id),
-        facts: facts.filter((fact) => fact.subjectEntityId === entity.id),
-        edges: edges.filter((edge) => edge.fromEntityId === entity.id || edge.toEntityId === entity.id),
-        commitments: commitments.filter((commitment) => commitment.ownerEntityId === entity.id),
+        aliases: aliases.filter((alias) => alias.entityId === entityName.entityId && alias.boxId === entityName.boxId),
+        facts: facts.filter((fact) => fact.subjectEntityId === entityName.entityId && fact.boxId === entityName.boxId),
+        edges: edges.filter(
+          (edge) =>
+            (edge.fromEntityId === entityName.entityId || edge.toEntityId === entityName.entityId) && edge.boxId === entityName.boxId,
+        ),
+        commitments: commitments.filter(
+          (commitment) => commitment.ownerEntityId === entityName.entityId && commitment.boxId === entityName.boxId,
+        ),
         entityNames,
       }),
     };
@@ -69,7 +74,7 @@ export function buildExportFiles({ records }: { records: ExportedRecord[] }): Ex
 
   const rawRecords: ExportFile = {
     path: ExportFileName.Records,
-    content: records.map((record) => JSON.stringify(record)).join(LINE_SEPARATOR) + LINE_SEPARATOR,
+    content: [format, ...records].map((record) => JSON.stringify(record)).join(LINE_SEPARATOR) + LINE_SEPARATOR,
   };
   return [...sourceFiles, ...entityFiles, rawRecords];
 }

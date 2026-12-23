@@ -12,8 +12,10 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { nameReferencedSql, sourceEntityIdsStatement } from './unified-name-sql';
 
 const MOVED_ROW_TABLES = ['facts', 'edges', 'commitments', 'evidence', 'enrichment_queue', 'source_chunks'];
+const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'edges_unified', 'commitments_unified', 'evidence_unified'];
 const ENTITY_REFERENCE_COLUMNS: [string, string][] = [
   ['facts', 'subject_entity_id'],
   ['facts', 'object_entity_id'],
@@ -179,6 +181,37 @@ function orphanEntitiesStatements({ fromBoxId, toBoxId }: { fromBoxId: number; t
   ];
 }
 
+function unifiedRowsStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
+  const columns = targetColumns({ target });
+  const entityIds = sourceEntityIdsStatement({ sourceId: source.sourceId });
+  return [
+    {
+      sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+        SELECT entity_id, name, normalized_name, kind, origin_source_id, created_at, ?, ?, ? FROM entity_names
+        WHERE box_id = ? AND entity_id IN ${entityIds.sql}`,
+      params: [...columns, source.fromBoxId, ...entityIds.params],
+    },
+    ...UNIFIED_MOVED_ROW_TABLES.map((table) => ({
+      sql: `UPDATE ${table} SET domain = ?, sensitivity = ?, box_id = ? WHERE source_id = ?`,
+      params: [...columns, source.sourceId],
+    })),
+    {
+      sql: 'UPDATE OR IGNORE entity_aliases_unified SET domain = ?, sensitivity = ?, box_id = ? WHERE origin_source_id = ? AND box_id = ?',
+      params: [...columns, source.sourceId, source.fromBoxId],
+    },
+    { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ? AND box_id = ?', params: [source.sourceId, source.fromBoxId] },
+  ];
+}
+
+function unreferencedNameStatements({ fromBoxId }: { fromBoxId: number }): SqlStatement[] {
+  return [
+    {
+      sql: `DELETE FROM entity_names WHERE box_id = ? AND NOT ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      params: [fromBoxId],
+    },
+  ];
+}
+
 function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; target: MoveTarget }): SqlStatement[] {
   const fromBoxIds = [...new Set(sources.map((source) => source.fromBoxId))];
   return [
@@ -186,6 +219,8 @@ function moveSourcesStatements({ sources, target }: { sources: MoveSource[]; tar
     ...sources.flatMap((source) => exclusiveEntitiesStatements({ source, target })),
     ...sources.flatMap((source) => sharedEntitiesStatements({ source, target })),
     ...fromBoxIds.flatMap((fromBoxId) => orphanEntitiesStatements({ fromBoxId, toBoxId: target.boxId })),
+    ...sources.flatMap((source) => unifiedRowsStatements({ source, target })),
+    ...fromBoxIds.flatMap((fromBoxId) => unreferencedNameStatements({ fromBoxId })),
   ];
 }
 

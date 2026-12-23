@@ -7,9 +7,9 @@ const RESTORE_ORDER = [
   ExportRecordKind.Box,
   ExportRecordKind.Source,
   ExportRecordKind.Entity,
+  ExportRecordKind.EntityName,
   ExportRecordKind.Evidence,
   ExportRecordKind.Alias,
-  ExportRecordKind.IdentityLink,
   ExportRecordKind.Fact,
   ExportRecordKind.Edge,
   ExportRecordKind.Commitment,
@@ -46,15 +46,16 @@ function evidenceReferences({ ids }: { ids: (number | null)[] }): RestoreReferen
 function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[] {
   if (
     record.record === ExportRecordKind.Box ||
+    record.record === ExportRecordKind.Entity ||
     record.record === ExportRecordKind.SourceMedia ||
     record.record === ExportRecordKind.MediaJob ||
     record.record === ExportRecordKind.MediaPreparation ||
     record.record === ExportRecordKind.MediaRendition
   )
     return [];
-  if (record.record === ExportRecordKind.IdentityLink) return entityReferences({ ids: [record.entityAId, record.entityBId] });
   if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
   const box = boxReferenceOf({ record });
+  if (record.record === ExportRecordKind.EntityName) return [box, ...entityReferences({ ids: [record.entityId] })];
   if (record.record === ExportRecordKind.Evidence) return [box, ...entityReferences({ ids: [record.entityId] })];
   if (record.record === ExportRecordKind.Alias) return [box, ...entityReferences({ ids: [record.entityId] })];
   if (record.record === ExportRecordKind.Fact) {

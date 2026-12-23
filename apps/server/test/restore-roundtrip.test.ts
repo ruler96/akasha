@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import {
   AgentRole,
+  CURRENT_EXPORT_FORMAT,
   Domain,
   ExportRecordKind,
   MediaType,
@@ -50,6 +51,7 @@ const RENDITION_MIME = 'image/jpeg';
 const RENDITION_AT = '2026-12-01T00:00:00.000Z';
 const RENDERED_SOURCE_REFERENCE = 'notion:roadmap';
 const BATCH_SIZE = 5;
+const UNSUPPORTED_EXPORT_VERSION = 3;
 const EXPORT_PAGE_LIMIT = 7;
 const FLOOR_TEXT = 'Cotas da sociedade e minuta do aditivo';
 const FLOOR_SOURCE_ID = 'legacy-floor-source';
@@ -376,7 +378,10 @@ async function restoreAll({
   return batches.reduce<Promise<Restored[]>>(async (previous, batch, index) => {
     const done = await previous;
     const isLastBatch = index === batches.length - 1;
-    return [...done, (await call({ token, name: Tool.RestoreRecords, args: { records: batch, isLastBatch } })) as Restored];
+    return [
+      ...done,
+      (await call({ token, name: Tool.RestoreRecords, args: { records: batch, format: CURRENT_EXPORT_FORMAT, isLastBatch } })) as Restored,
+    ];
   }, Promise.resolve([]));
 }
 
@@ -432,6 +437,20 @@ describe('restore_records', () => {
     expect(JSON.stringify(after.records)).toBe(JSON.stringify(before.records));
     expect(rebuilt.map((record) => record.id).join()).not.toBe(original.map((record) => record.id).join());
     expect((await exportPageOf({ token: targetToken })).counts).toEqual((await exportPageOf({ token: sourceToken })).counts);
+  });
+
+  it('restores what the app wrote itself, not only migrated data: import, export, restore into an empty brain gives the same export', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await call({ token: sourceToken, name: Tool.ImportSources, args: { items: ITEMS } });
+    const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
+    expect(original.some((record) => record.record === ExportRecordKind.Fact)).toBe(true);
+
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await restoreAll({ token: targetToken, records: restoreRecordsOf({ exported: original }) });
+    const rebuilt = await exportEverything({ token: targetToken, limit: EXPORT_PAGE_LIMIT });
+    expect(normalize({ records: rebuilt }).records).toEqual(normalize({ records: original }).records);
   });
 
   it('restores a split text with its parts tied to the original and in order', async () => {
@@ -563,17 +582,14 @@ describe('restore_records', () => {
     expect(exportedJobs).toEqual(original.filter((record) => record.record === ExportRecordKind.MediaJob));
   });
 
-  it('keeps what is lost by an import replay: kinds, identity links, superseded history, occurred_at and box state', async () => {
+  it('keeps what is lost by an import replay: kinds, superseded history, occurred_at and box state', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
     await seedBrain({ owner: source, token: sourceToken });
     const original = await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT });
     const target = await createOwner();
     await restoreAll({ token: await tokenOf({ owner: target }), records: restoreRecordsOf({ exported: original }) });
-    expect(await rowsOf({ owner: target, sql: "SELECT kind FROM entities WHERE canonical_name = 'Bruno Lima'" })).toEqual([
-      { kind: 'company' },
-    ]);
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM identity_links' })).toEqual([{ total: 1 }]);
+    expect(await rowsOf({ owner: target, sql: "SELECT kind FROM entity_names WHERE name = 'Bruno Lima'" })).toEqual([{ kind: 'company' }]);
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources WHERE superseded_by IS NOT NULL' })).toEqual([
       { total: 1 },
     ]);
@@ -625,7 +641,7 @@ describe('restore_records', () => {
     const refused = await callTool({
       token: sourceToken,
       name: Tool.RestoreRecords,
-      args: { records: records.slice(0, 3), isLastBatch: false },
+      args: { records: records.slice(0, 3), format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(refused)).toContain('empty brain');
     const target = await createOwner();
@@ -634,7 +650,7 @@ describe('restore_records', () => {
     const again = await callTool({
       token: targetToken,
       name: Tool.RestoreRecords,
-      args: { records: records.slice(0, 3), isLastBatch: false },
+      args: { records: records.slice(0, 3), format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
     });
     expect(toolError(again)).toContain('empty brain');
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual(
@@ -665,9 +681,38 @@ describe('restore_records', () => {
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
     const facts = records.filter((record) => record.record === ExportRecordKind.Fact);
-    const refused = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: facts, isLastBatch: false } });
+    const refused = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: facts, format: CURRENT_EXPORT_FORMAT, isLastBatch: false },
+    });
     expect(toolError(refused)).toContain('not restored yet');
-    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM facts' })).toEqual([{ total: 0 }]);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM facts_unified' })).toEqual([{ total: 0 }]);
+  });
+
+  it('refuses a restore whose format is missing, malformed or of another version, and writes nothing', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
+    const boxes = records.filter((record) => record.record === ExportRecordKind.Box);
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    const missing = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, isLastBatch: false } });
+    expect(toolError(missing)).not.toBeNull();
+    const malformed = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: boxes, format: { record: 'format' }, isLastBatch: false },
+    });
+    expect(toolError(malformed)).not.toBeNull();
+    const otherVersion = await callTool({
+      token: targetToken,
+      name: Tool.RestoreRecords,
+      args: { records: boxes, format: { record: 'format', version: UNSUPPORTED_EXPORT_VERSION }, isLastBatch: false },
+    });
+    expect(toolError(otherVersion)).toContain(`Export format ${UNSUPPORTED_EXPORT_VERSION} is not supported`);
+    expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
   });
 
   it('refuses to close a restore whose superseding fact never arrived', async () => {
@@ -688,7 +733,11 @@ describe('restore_records', () => {
       const response = await callTool({
         token: targetToken,
         name: Tool.RestoreRecords,
-        args: { records: batch, isLastBatch: index === batches.length - 1 },
+        args: {
+          records: batch,
+          format: CURRENT_EXPORT_FORMAT,
+          isLastBatch: index === batches.length - 1,
+        },
       });
       return toolError(response);
     }, Promise.resolve(null));
@@ -711,16 +760,30 @@ describe('restore_records', () => {
       archivedAt: null,
     };
     expect(
-      toolError(await callTool({ token, name: Tool.RestoreRecords, args: { records: [{ ...box, surprise: 1 }], isLastBatch: true } })),
+      toolError(
+        await callTool({
+          token,
+          name: Tool.RestoreRecords,
+          args: { records: [{ ...box, surprise: 1 }], format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
+        }),
+      ),
     ).toContain('surprise');
     expect(
       toolError(
-        await callTool({ token, name: Tool.RestoreRecords, args: { records: [{ ...box, domain: 'nowhere' }], isLastBatch: true } }),
+        await callTool({
+          token,
+          name: Tool.RestoreRecords,
+          args: { records: [{ ...box, domain: 'nowhere' }], format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
+        }),
       ),
     ).not.toBeNull();
     expect(
       toolError(
-        await callTool({ token, name: Tool.RestoreRecords, args: { records: Array.from({ length: 201 }, () => box), isLastBatch: true } }),
+        await callTool({
+          token,
+          name: Tool.RestoreRecords,
+          args: { records: Array.from({ length: 201 }, () => box), format: CURRENT_EXPORT_FORMAT, isLastBatch: true },
+        }),
       ),
     ).not.toBeNull();
     expect(await rowsOf({ owner, sql: "SELECT COUNT(*) AS total FROM boxes WHERE slug = 'extra'" })).toEqual([{ total: 0 }]);

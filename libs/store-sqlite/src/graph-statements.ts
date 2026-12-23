@@ -1,3 +1,4 @@
+import { nameReferencedSql } from './unified-name-sql';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -317,6 +318,7 @@ export function staleChunksStatement({ sourceId }: { sourceId: string }): SqlSta
 export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlStatement[] {
   return [
     { sql: 'DELETE FROM search_index WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM restore_buffer WHERE source_id = ?', params: [sourceId] },
     staleChunksStatement({ sourceId }),
     { sql: 'DELETE FROM edge_chunk_judgments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM media_split_progress WHERE source_id = ?', params: [sourceId] },
@@ -332,6 +334,24 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM commitments WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM evidence WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM enrichment_queue WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM merged_edge_archive WHERE source_id = ?', params: [sourceId] },
+    {
+      sql: 'DELETE FROM edge_origins_unified WHERE source_id = ? OR edge_id IN (SELECT id FROM edges_unified WHERE source_id = ?)',
+      params: [sourceId, sourceId],
+    },
+    { sql: 'DELETE FROM edges_unified WHERE source_id = ?', params: [sourceId] },
+    {
+      sql: 'UPDATE facts_unified SET superseded_by = NULL WHERE superseded_by IN (SELECT id FROM facts_unified WHERE source_id = ?)',
+      params: [sourceId],
+    },
+    { sql: 'DELETE FROM facts_unified WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM commitments_unified WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM evidence_unified WHERE source_id = ?', params: [sourceId] },
+    { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
+    {
+      sql: `DELETE FROM entity_names WHERE NOT ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      params: [],
+    },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },
     {
       sql: `UPDATE OR IGNORE entities
@@ -357,6 +377,23 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
       sql: `DELETE FROM entities
         WHERE NOT EXISTS (SELECT 1 FROM sources WHERE sources.id = entities.origin_source_id)
           AND ${unreferencedEntityCondition({ entityColumn: 'entities.id' })}`,
+      params: [],
+    },
+    {
+      sql: 'DELETE FROM entities_unified WHERE NOT EXISTS (SELECT 1 FROM entity_names WHERE entity_names.entity_id = entities_unified.id)',
+      params: [],
+    },
+    {
+      sql: 'DELETE FROM entity_merge_candidates WHERE entity_a_id NOT IN (SELECT id FROM entities_unified) OR entity_b_id NOT IN (SELECT id FROM entities_unified)',
+      params: [],
+    },
+    {
+      sql: 'DELETE FROM entity_merge_moves WHERE from_entity_id IN (SELECT from_entity_id FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified))',
+      params: [],
+    },
+    { sql: 'DELETE FROM entity_redirects WHERE to_entity_id NOT IN (SELECT id FROM entities_unified)', params: [] },
+    {
+      sql: 'DELETE FROM identity_links WHERE entity_a_id NOT IN (SELECT id FROM entities) OR entity_b_id NOT IN (SELECT id FROM entities)',
       params: [],
     },
   ];
