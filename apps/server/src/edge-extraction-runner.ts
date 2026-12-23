@@ -9,17 +9,18 @@ import {
   EdgeJobState,
   EdgeRunStatus,
   Sensitivity,
-  type VerificationLanguage,
-  dayOf,
+  VerificationLanguage,
   edgeRetryDelayMillisecondsOf,
+  localDayOf,
   extractEdgesOf,
   isEligibleForEdges,
   nextEdgeJobStateOf,
-  nextUtcMidnightMilliseconds,
+  nextLocalMidnightMilliseconds,
   type Clock,
   type DueEdgeJob,
   type EdgeExtractor,
   type EdgeJobRepository,
+  type OwnerTimeZone,
   type Pause,
   type ProposedEdge,
   type Random,
@@ -49,6 +50,7 @@ type EdgeRunEnvironment = {
   clock: Clock;
   random: Random;
   pause: Pause;
+  ownerTimeZone: OwnerTimeZone;
 };
 
 function isoOf({ milliseconds }: { milliseconds: number }): string {
@@ -56,7 +58,7 @@ function isoOf({ milliseconds }: { milliseconds: number }): string {
 }
 
 async function runJob({ environment, job }: { environment: EdgeRunEnvironment; job: DueEdgeJob }): Promise<JobStep> {
-  const { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } = environment;
+  const { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone } = environment;
   const at = isoOf({ milliseconds: clock.now() });
   const running = nextEdgeJobStateOf({ state: EdgeJobState.Pending, event: EdgeJobEvent.Claim });
   await edgeJobs.claim({ id: job.id, at });
@@ -87,7 +89,7 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
   if (outcome.status === EdgeRunStatus.Extracted) {
     await spendLedger.record({
       provider: EDGE_SPEND_PROVIDER,
-      day: dayOf({ milliseconds: clock.now() }),
+      day: localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }),
       costUsd: outcome.costUsd,
     });
     await writer.write({ sourceId: job.sourceId, edges: outcome.edges });
@@ -123,10 +125,12 @@ async function runJob({ environment, job }: { environment: EdgeRunEnvironment; j
 }
 
 async function drainWaves({ environment }: { environment: EdgeRunEnvironment }): Promise<string | null> {
-  const { edgeJobs, spendLedger, clock } = environment;
-  const day = dayOf({ milliseconds: clock.now() });
+  const { edgeJobs, spendLedger, clock, ownerTimeZone } = environment;
+  const timeZone = await ownerTimeZone.current();
+  const day = localDayOf({ milliseconds: clock.now(), timeZone });
   const spentUsd = await spendLedger.spentOn({ provider: EDGE_SPEND_PROVIDER, day });
-  if (spentUsd >= EDGE_DAILY_SPEND_LIMIT_USD) return isoOf({ milliseconds: nextUtcMidnightMilliseconds({ milliseconds: clock.now() }) });
+  if (spentUsd >= EDGE_DAILY_SPEND_LIMIT_USD)
+    return isoOf({ milliseconds: nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone }) });
   const dueJobs = await edgeJobs.dueJobs({ limit: EDGE_CONCURRENCY });
   if (dueJobs.length === 0) return null;
   const steps = await Promise.all(dueJobs.map((job) => runJob({ environment, job })));
@@ -144,9 +148,10 @@ export async function runEdgeSlice({
   clock,
   random,
   pause,
+  ownerTimeZone,
 }: EdgeRunEnvironment): Promise<string | null> {
   const at = isoOf({ milliseconds: clock.now() });
   const staleBefore = isoOf({ milliseconds: clock.now() - EDGE_JOB_STALE_MILLISECONDS });
   await edgeJobs.resetStaleRunning({ staleBefore, at });
-  return drainWaves({ environment: { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause } });
+  return drainWaves({ environment: { language, edgeJobs, spendLedger, extractor, sources, writer, clock, random, pause, ownerTimeZone } });
 }

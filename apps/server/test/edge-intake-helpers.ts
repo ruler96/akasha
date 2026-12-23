@@ -1,5 +1,6 @@
 import {
   ownerLanguageOf,
+  constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
   EMBEDDING_SPEND_PROVIDER,
@@ -91,13 +92,20 @@ function roleContextOf({ database }: { database: SqlDatabase }): RoleContext {
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
     pause: () => Promise.reject(new Error('pause is not used in this test')),
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
     random: { uuid: () => crypto.randomUUID(), fraction: () => 0 },
     clock: systemClock,
     userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }
 

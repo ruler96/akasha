@@ -1,4 +1,5 @@
 import type {
+  OwnerTimeZone,
   AuditLog,
   BoxRepository,
   BrainInventory,
@@ -78,4 +79,5 @@ export type BrainDependencies = {
   preparesMedia: boolean;
   edgeExtractor: EdgeExtractor | null;
   spendLedger: SpendLedger;
+  ownerTimeZone: OwnerTimeZone;
 };

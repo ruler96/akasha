@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   VerificationLanguage,
+  constantOwnerTimeZoneOf,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -130,6 +131,7 @@ async function runWith({
 }): Promise<string | null> {
   return runEdgeSlice({
     language,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     spendLedger: sqlSpendLedger({ database }),
     extractor,

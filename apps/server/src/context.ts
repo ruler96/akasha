@@ -1,6 +1,7 @@
 import type { ConnectionCapability } from './connection-capability';
 import type {
   Clock,
+  OwnerTimeZone,
   SourceVectorCache,
   Embedder,
   ExportRepository,
@@ -88,4 +89,5 @@ export type RoleContext = {
   random: Random;
   clock: Clock;
   userLocale: UserLocale;
+  ownerTimeZone: OwnerTimeZone;
 };
