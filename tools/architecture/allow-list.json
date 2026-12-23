@@ -413,13 +413,6 @@
     "adr": "0030"
   },
   {
-    "file": "libs/client/src/retry-fetcher.ts",
-    "rule": "port-shadow",
-    "detail": "Pause",
-    "area": "adapters",
-    "adr": "0030"
-  },
-  {
     "file": "libs/core/src/boxes-schema.ts",
     "rule": "sql-now",
     "detail": "'now'",
