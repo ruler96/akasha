@@ -48,10 +48,11 @@ async function openInviteOf({ env, token, clock }: { env: Cloudflare.Env; token:
   });
 }
 
-function invalidInvitePage({ locale }: { locale: string }): Response {
+function invalidInvitePage({ locale, random }: { locale: string; random: Random }): Response {
   const title = outputTextOf({ key: OutputTextKey.InvalidInviteTitle, locale });
   const message = outputTextOf({ key: OutputTextKey.InvalidInviteBody, locale });
   return pageResponse({
+    random,
     title,
     body: `<h1>${title.text}</h1><p>${message.text}</p>`,
     script: NO_SCRIPT,
@@ -59,10 +60,21 @@ function invalidInvitePage({ locale }: { locale: string }): Response {
   });
 }
 
-function registrationPage({ token, publicOrigin, locale }: { token: string; publicOrigin: string; locale: string }): Response {
+function registrationPage({
+  token,
+  publicOrigin,
+  locale,
+  random,
+}: {
+  token: string;
+  publicOrigin: string;
+  locale: string;
+  random: Random;
+}): Response {
   const base = `${INVITE_ROUTE_PREFIX}${token}`;
   const mcpUrl = escapeHtml({ text: `${publicOrigin}${RESOURCE_ROUTE}` });
   return pageResponse({
+    random,
     title: outputTextOf({ key: OutputTextKey.InviteTitle, locale }),
     body: `<section id="registration">
 <h1>Create your passkey</h1>
@@ -195,8 +207,8 @@ async function servePage({
   if (request.method !== HttpMethod.Get) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const invite = await openInviteOf({ env, token, clock });
   const locale = requestLocaleOf({ request });
-  if (invite === null) return invalidInvitePage({ locale });
-  return registrationPage({ token, publicOrigin: publicOriginOf({ env }), locale });
+  if (invite === null) return invalidInvitePage({ locale, random });
+  return registrationPage({ token, publicOrigin: publicOriginOf({ env }), locale, random });
 }
 
 export function handleInvite({

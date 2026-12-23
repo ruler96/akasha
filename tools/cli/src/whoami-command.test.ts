@@ -1,10 +1,11 @@
-import { systemClock, systemRandom } from '@akasha/core';
+import { systemClock } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { CLIENT_IDENTIFIER, createFakeAuthServer, ORIGIN } from './fake-auth-server';
 import { createFakeKeychain } from './fake-keychain';
 import { createTemporaryLock } from './fake-session-lock';
 import { openSession } from './session';
 import { fetchWhoami, parseWhoamiCommandLine, whoamiLines } from './whoami-command';
+import { fakeRandom } from './fake-random';
 
 describe('whoami', () => {
   it('calls the status tool through the session and summarises role, scope and counts', async () => {
@@ -17,7 +18,7 @@ describe('whoami', () => {
       environment: {},
       origin: ORIGIN,
       keychain,
-      lock: await createTemporaryLock({ clock: systemClock.now, random: systemRandom }),
+      lock: await createTemporaryLock({ clock: systemClock.now, random: fakeRandom }),
       fetcher: server.fetcher,
     });
     expect(whoamiLines({ whoami: await fetchWhoami({ session, fetcher }) })).toEqual([

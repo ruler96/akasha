@@ -1,4 +1,4 @@
-import { AgentRole, outputTextOf, OutputTextKey, roleDescription, userLocaleOf, type Clock } from '@akasha/core';
+import { AgentRole, outputTextOf, OutputTextKey, roleDescription, userLocaleOf, type Clock, type Random } from '@akasha/core';
 import {
   AuthorizationError,
   getOAuthApi,
@@ -56,6 +56,7 @@ type AuthorizationContext = {
   helpers: OAuthHelpers;
   authRequest: AuthRequest;
   clock: Clock;
+  random: Random;
 };
 
 function isValidRequest({ request, resource }: { request: AuthRequest; resource: string }): boolean {
@@ -113,7 +114,8 @@ async function signInPage({
   helpers,
   authRequest,
   resource,
-}: Pick<AuthorizationContext, 'request' | 'env' | 'helpers' | 'authRequest'> & { resource: string }): Promise<Response> {
+  random,
+}: Pick<AuthorizationContext, 'request' | 'env' | 'helpers' | 'authRequest' | 'random'> & { resource: string }): Promise<Response> {
   const locale = requestLocaleOf({ request });
   const title = outputTextOf({ key: OutputTextKey.SignInTitle, locale });
   const textOf = (key: OutputTextKey): string => outputTextOf({ key, locale }).text;
@@ -125,6 +127,7 @@ async function signInPage({
   const submitState = isTrustedHost ? '' : ' disabled';
   const loopbackNotice = consent.redirectIsLoopback ? `<p class="warning">${LOOPBACK_WARNING}</p>` : '';
   return pageResponse({
+    random,
     title,
     body: `<h1>${textOf(OutputTextKey.SignInHeading)}</h1>
 <p class="warning" role="note">${UNVERIFIED_APP_WARNING}</p>
@@ -258,19 +261,21 @@ export async function handleAuthorization({
   options,
   resource,
   clock,
+  random,
 }: {
   request: Request;
   env: Cloudflare.Env;
   options: OAuthProviderOptions<Cloudflare.Env>;
   resource: string;
   clock: Clock;
+  random: Random;
 }): Promise<Response> {
   const rejection = await admitRequest({ request, env });
   if (rejection !== null) return rejection;
   const helpers = getOAuthApi(options, env);
   try {
     const authRequest = await helpers.parseAuthRequest(parsableRequestOf({ request }));
-    return await respondToRequest({ request, env, helpers, authRequest, resource, clock });
+    return await respondToRequest({ request, env, helpers, authRequest, resource, clock, random });
   } catch (error) {
     if (!(error instanceof AuthorizationError)) throw error;
     if (error.redirectTo !== undefined) return Response.redirect(error.redirectTo, HttpStatus.Redirect);

@@ -99,6 +99,7 @@ export * from './source-chunks';
 export * from './clock';
 export * from './output-text';
 export * from './random';
+export * from './timing-safe-comparer';
 export * from './source-vectors';
 export * from './source-page';
 export * from './source-passages';
