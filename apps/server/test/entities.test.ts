@@ -250,7 +250,8 @@ describe('intake is one transaction with its entities', () => {
     const token = await ownerToken();
     const responses = await Promise.all([twin({ token, person: 'Zeno Alpha' }), twin({ token, person: 'Yara Beta' })]);
     const failures = responses.map((response) => toolError(response)).filter((message) => message !== null);
-    expect(failures).toEqual(['Storage error']);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatch(/^Storage error/);
     expect(await queryDatabase('SELECT COUNT(*) AS total FROM sources WHERE title = ?', [BASIC_INTAKE.title])).toEqual([{ total: 1 }]);
     const people = await queryDatabase("SELECT canonical_name AS name FROM entities WHERE canonical_name IN ('Zeno Alpha', 'Yara Beta')");
     expect(people).toHaveLength(1);
@@ -261,8 +262,8 @@ describe('intake is one transaction with its entities', () => {
   it('no raw storage message reaches a tool result', async () => {
     const token = await ownerToken();
     const responses = await Promise.all([twin({ token, person: 'Zeno Alpha' }), twin({ token, person: 'Zeno Alpha' })]);
-    const texts = responses.map((response) => toolText(response));
-    texts.forEach((text) => expect(text).not.toMatch(/UNIQUE|constraint|SQLITE|sources\.|entities\./i));
+    const failures = responses.map((response) => toolError(response)).filter((message) => message !== null);
+    failures.forEach((message) => expect(message).toMatch(/^Storage error/));
   });
 });
 

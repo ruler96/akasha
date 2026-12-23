@@ -16,6 +16,7 @@ import index, { brainDependenciesOf, preparationPortOf } from '../src/index';
 import { HASHING_EMBEDDER } from '../test/hashing-embedder';
 import { BrainStore as CoreBrainStore } from '../src/brain-store';
 import { createDurableDatabase } from '../src/adapters/durable-sql-database';
+import { SQL_ERROR_CAUSE_ENABLED_VALUE } from '../src/constants';
 
 export * from '../src/index';
 
@@ -50,7 +51,10 @@ export class BrainStore extends CoreBrainStore {
   }
 
   rows({ sql, params }: { sql: string; params: SqlParameter[] }): Promise<Record<string, unknown>[]> {
-    return createDurableDatabase({ storage: this.ctx.storage }).all<Record<string, unknown>>({ sql, params });
+    return createDurableDatabase({
+      storage: this.ctx.storage,
+      exposeCause: this.env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE,
+    }).all<Record<string, unknown>>({ sql, params });
   }
 }
 

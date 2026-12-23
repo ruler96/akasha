@@ -1,4 +1,5 @@
 import { env, runInDurableObject } from 'cloudflare:test';
+import { SQL_ERROR_CAUSE_ENABLED_VALUE } from '../src/constants';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import {
   sqlBoxRepository,
@@ -58,7 +59,10 @@ export function withBrain<Result>({
   work: (database: SqlDatabase, storage: DurableObjectStorage, repositories: TestRepositories) => Promise<Result>;
 }): Promise<Result> {
   return runInDurableObject(brainOf({ owner }), (_instance, state) => {
-    const database = createDurableDatabase({ storage: state.storage });
+    const database = createDurableDatabase({
+      storage: state.storage,
+      exposeCause: env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE,
+    });
     return work(database, state.storage, repositoriesOf({ database }));
   });
 }

@@ -92,7 +92,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
 
   constructor(state: DurableObjectState, env: Cloudflare.Env, dependencies: BrainDependencies) {
     super(state, env);
-    this.database = createDurableDatabase({ storage: state.storage });
+    this.database = createDurableDatabase({ storage: state.storage, exposeCause: dependencies.sqlErrorCauseExposed });
     this.dependencies = dependencies;
     state.blockConcurrencyWhile(async () => applyBrainSchema({ storage: state.storage, migrations: BRAIN_MIGRATIONS }));
   }

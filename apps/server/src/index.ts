@@ -86,6 +86,7 @@ import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
 import { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
 import { workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
+import { SQL_ERROR_CAUSE_ENABLED_VALUE } from './constants';
 
 export { classifyAiError, plainTextExtractor, workersAiExtractor } from './adapters/workers-ai-extractor-adapter';
 export { workersAiEmbedder } from './adapters/workers-ai-embedder-adapter';
@@ -99,7 +100,7 @@ export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPrepar
 }
 
 export function brainDependenciesOf({ storage, env }: { storage: DurableObjectStorage; env: Cloudflare.Env }): BrainDependencies {
-  const database = createDurableDatabase({ storage });
+  const database = createDurableDatabase({ storage, exposeCause: env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE });
   const ledger = sqlSpendLedger({ database });
   const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const ownerEdgeCeiling = storedOwnerEdgeCeilingOf({ storage });
@@ -134,6 +135,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
   };
   return {
     clock: systemClock,
+    sqlErrorCauseExposed: env.EXPOSE_SQL_ERROR_CAUSE === SQL_ERROR_CAUSE_ENABLED_VALUE,
     random: systemRandom(),
     pause: systemPause,
     sourceVerifier,

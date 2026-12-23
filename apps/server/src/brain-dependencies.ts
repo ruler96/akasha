@@ -58,6 +58,7 @@ export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: Medi
 
 export type BrainDependencies = {
   clock: Clock;
+  sqlErrorCauseExposed: boolean;
   random: Random;
   pause: Pause;
   sourceVerifier: Verifier;
