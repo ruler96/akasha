@@ -1,4 +1,4 @@
-import { NODE_RETRY_ADAPTERS } from './node-adapters';
+import { nodeRetryAdapters } from './node-adapters';
 import { HTTP_SERVER_ERROR, HTTP_TOO_MANY_REQUESTS, type Fetcher, type TimedRequestInit, withRateLimitRetry } from '@akasha/client';
 import { SILENT_PROGRESS } from './progress';
 import { createHash } from 'node:crypto';
@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { HTTP_OK, MEDIA_REQUEST_TIMEOUT_MILLISECONDS } from './auth-constants';
 import { MEDIA_DIRECTORY, MEDIA_DOWNLOAD_CONCURRENCY } from './constants';
 import { createFakeServer, SERVER_URL, TOKEN } from './fake-server';
-import { describeMemoryFile, downloadExportMedia, uploadMedia } from './media-client';
+import { describeMemoryFile } from './media-file';
+import { downloadExportMedia } from './media-download';
+import { uploadMedia } from './media-client';
 
 const ONE_MEGABYTE_BYTES = 1000 * 1000;
 const INJECTED_BASE_MILLISECONDS = 1000;
@@ -66,7 +68,7 @@ function limitedServer({ media }: { media: Record<string, string> }) {
     state.isPaused = false;
     state.served = 0;
   }
-  return { state, fetcher: withRateLimitRetry({ ...NODE_RETRY_ADAPTERS, fetcher, pause }) };
+  return { state, fetcher: withRateLimitRetry({ ...nodeRetryAdapters(), fetcher, pause }) };
 }
 
 describe('export media download', () => {

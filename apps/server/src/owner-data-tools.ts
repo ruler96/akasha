@@ -5,29 +5,21 @@ import {
   FactStatus,
   descendantSourcesStatement,
   invalidateChunkCache,
-  roleFactStatement,
-  roleSourceStatement,
   Tool,
-  type Domain,
-  type MediaType,
-  type Sensitivity,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { DESTRUCTIVE_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
-import type { FactRow } from './fact-row';
 import { identifierSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
-type SourceRow = { id: string; mediaType: MediaType; domain: Domain; sensitivity: Sensitivity; boxId: number };
-
-export function registerOwnerDataTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, vectorCache, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
+export function registerOwnerDataTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, vectorCache, roleReadModel, auditLog, edgeJobs, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -38,7 +30,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: DESTRUCTIVE_ANNOTATIONS,
     },
     async ({ sourceId }) => {
-      const source = await database.first<SourceRow>(roleSourceStatement({ scope, sourceId }));
+      const source = await roleReadModel.source({ scope, sourceId });
       if (source === null) throw new Error('Source not found in this scope');
       const descendants = await database.all<{ id: string }>(descendantSourcesStatement({ sourceId }));
       const forgottenIds = [...descendants.map(({ id }) => id).reverse(), sourceId];
@@ -56,7 +48,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
               domain: source.domain,
               sensitivity: source.sensitivity,
               boxId: source.boxId,
-              at: nowInstant(),
+              at: instantOf({ clock: context.clock }),
             },
           }),
         ],
@@ -78,7 +70,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, newObject, validFrom }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
+      const fact = await roleReadModel.fact({ scope, factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Accepted || fact.validTo !== null || fact.supersededBy !== null) {
         throw new Error('Only accepted, current facts can be corrected');
@@ -112,7 +104,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
               domain: fact.domain,
               sensitivity: fact.sensitivity,
               boxId: fact.boxId,
-              at: nowInstant(),
+              at: instantOf({ clock: context.clock }),
             },
           }),
         ],
@@ -132,7 +124,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ factId, verdict }) => {
-      const fact = await database.first<FactRow>(roleFactStatement({ scope, factId }));
+      const fact = await roleReadModel.fact({ scope, factId });
       if (fact === null) throw new Error('Fact not found in this scope');
       if (fact.status !== FactStatus.Proposed) throw new Error('Only proposed facts can be reviewed');
       await unitOfWork.commit({
@@ -148,7 +140,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
               domain: fact.domain,
               sensitivity: fact.sensitivity,
               boxId: fact.boxId,
-              at: nowInstant(),
+              at: instantOf({ clock: context.clock }),
             },
           }),
         ],

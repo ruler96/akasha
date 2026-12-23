@@ -1,5 +1,17 @@
 export * from './boxes';
-export { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, parseBrowserLocale, parseBrowserTimeZone, type UserLocale } from './locale';
+export {
+  canonicalLocaleOf,
+  canonicalTimeZoneOf,
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  localDayOf,
+  LocaleSource,
+  nextLocalMidnightMilliseconds,
+  parseBrowserLocale,
+  parseBrowserTimeZone,
+  userLocaleOf,
+  type UserLocale,
+} from './locale';
 export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
@@ -11,6 +23,7 @@ export * from './entity-pick';
 export * from './export-records';
 export * from './graph-enums';
 export * from './graph-queries';
+export * from './graph-read-model';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
@@ -19,20 +32,24 @@ export * from './graph-repository';
 export * from './memory-audit-log';
 export * from './memory-entity-repository';
 export * from './memory-handoff-repository';
+export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 export { NotImportedReason } from './not-imported-reason';
-export * from './not-imported-statements';
+export * from './not-imported-repository';
 export * from './intake-duplicates';
 export * from './graph-writes';
 export * from './harness-read-model';
+export * from './role-read-model';
 export * from './import-item-schema';
 export * from './import-items';
+export * from './import-repository';
 export * from './import-statements';
 export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, type IntakeAssessment } from './intake-floor';
 export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
+export * from './owner-time-zone';
 export * from './spend-ledger';
 export * from './unit-of-work';
 export * from './provider-failure';
@@ -41,6 +58,10 @@ export * from './media-extraction';
 export * from './whatsapp-chat';
 export * from './email';
 export * from './media-preparation-port';
+export * from './intake-repository';
+export * from './media-job-repository';
+export * from './media-preparation-repository';
+export * from './split-repository';
 export * from './media-job-statements';
 export { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 export { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';
@@ -49,17 +70,23 @@ export * from './media-preparation';
 export * from './media-preparation-statements';
 export * from './media-text-statements';
 export * from './media-tiling';
-export * from './memory-protocol';
+export * from './memory-protocol.prompt';
+export * from './connection-box.prompt';
 export * from './path-schemas';
 export * from './policy';
 export { PROVENANCE_SCHEMA_SQL } from './provenance-schema';
 export * from './relations';
 export * from './restore-records';
 export { RESTORE_SCHEMA_SQL } from './restore-schema';
-export * from './restore-statements';
+export * from './restore-references';
+export * from './restore-repository';
 export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS } from './rule-keywords';
 export * from './role-queries';
 export * from './hybrid-search';
+export * from './lexical-index-port';
+export * from './vector-index-port';
+export * from './embedding-backfill-port';
+export * from './stopwatch';
 export * from './deadline';
 export * from './embedder';
 export * from './provider-failure';
@@ -89,7 +116,8 @@ export * from './edge-retry';
 export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
-export * from './move-statements';
+export * from './source-move-repository';
+export * from './verification-repository';
 export * from './verification-statements';
 export type { SqlDatabase, SqlParameter, SqlStatement } from './sql-database';
 export * from './text';

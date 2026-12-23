@@ -1,17 +1,9 @@
-import {
-  archiveBoxStatement,
-  createBoxStatement,
-  createEntityStatements,
-  insertEdgeStatement,
-  insertFactStatements,
-  intakeStatements,
-  MediaType,
-  segmentsOf,
-} from '@akasha/core';
+import { createEntityStatements, insertEdgeStatement, insertFactStatements, intakeStatements, MediaType, segmentsOf } from '@akasha/core';
 import { describe } from 'vitest';
 import { runHarnessReadModelContract, type HarnessSeed } from '../../core/test/contract/harness-read-model-contract';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 import { NOW } from '../../core/test/graph-fixture';
+import { archiveBoxStatement, createBoxStatement } from '../src/boxes';
 import { sqlHarnessReadModel } from '../src';
 import { sourceIntakeStatements } from './contract-seeds';
 

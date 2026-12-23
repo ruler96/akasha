@@ -42,7 +42,7 @@ import {
   MediaType,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   sourceVerificationRequestedStatement,
-  nextUtcMidnightOf,
+  nextLocalMidnightMilliseconds,
   BudgetExhaustedError,
   QuotaExhaustedError,
   Sensitivity,
@@ -80,7 +80,7 @@ import { TransientPreparationError, type MediaPreparationPort } from '../src/med
 import { createOwner, primaryOwner, type TestOwner } from './owners';
 import { z } from 'zod';
 import { createDurableDatabase } from '../src/durable-sql-database';
-import { nowInstant } from '../src/time';
+import { instantOf } from '../src/time';
 import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -285,7 +285,10 @@ async function makeDueNow({ owner, sourceId }: { owner: TestOwner; sourceId: str
   await withBrain({
     owner,
     work: (database) =>
-      database.run({ sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE source_id = ?', params: [nowInstant(), sourceId] }),
+      database.run({
+        sql: 'UPDATE media_jobs SET next_attempt_at = ? WHERE source_id = ?',
+        params: [instantOf({ clock: systemClock }), sourceId],
+      }),
   });
 }
 
@@ -412,7 +415,7 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1 });
   });
 
-  it('reschedules a daily allocation error for the next UTC midnight without counting an attempt', async () => {
+  it('reschedules a daily allocation error for the owner local midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print diario') });
     const sourceId = await importWithMedia({ token, externalReference: 'daily', media: [sha] });
@@ -421,12 +424,12 @@ describe('media text extraction', () => {
     const waiting = await jobOf({ owner, sourceId });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
     const wakeAt = Date.parse(String(waiting.nextAttemptAt));
-    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    const midnight = nextLocalMidnightMilliseconds({ milliseconds: Date.now(), timeZone: 'America/Sao_Paulo' });
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   });
 
-  it('reschedules a spend cap hit for the next UTC midnight without counting an attempt', async () => {
+  it('reschedules a spend cap hit for the owner local midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print teto') });
     const sourceId = await importWithMedia({ token, externalReference: 'budget', media: [sha] });
@@ -435,7 +438,7 @@ describe('media text extraction', () => {
     const waiting = await jobOf({ owner, sourceId });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
     const wakeAt = Date.parse(String(waiting.nextAttemptAt));
-    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    const midnight = nextLocalMidnightMilliseconds({ milliseconds: Date.now(), timeZone: 'America/Sao_Paulo' });
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   });
@@ -617,7 +620,7 @@ describe('media text extraction', () => {
       const sha = await storeMedia({ owner, mime: 'text/plain', bytes: new TextEncoder().encode('stress body of 24 bytes') });
       const sourceIds = await runInDurableObject(brainOf({ owner }), async (_instance, state) => {
         const boxRow = await state.storage.sql.exec<{ id: number }>("SELECT id FROM boxes WHERE slug = 'career'").one();
-        const at = nowInstant();
+        const at = instantOf({ clock: systemClock });
         const ids = Array.from({ length: STRESS_SOURCE_COUNT }, (_, index) => `stress-${index}`);
         const statements = ids.flatMap((sourceId, index) => [
           ...intakeStatements({
@@ -713,7 +716,7 @@ describe('Jev on extracted text', () => {
   async function requestVerification({ owner, sourceId }: { owner: TestOwner; sourceId: string }): Promise<void> {
     await withBrain({
       owner,
-      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: nowInstant() })),
+      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: instantOf({ clock: systemClock }) })),
     });
   }
 
@@ -1261,7 +1264,7 @@ describe('held extracted text in an open box', () => {
     const sourceId = await importWithMedia({ token, externalReference: 'held-jev', media: [sha] });
     await withBrain({
       owner,
-      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: nowInstant() })),
+      work: (database) => database.run(sourceVerificationRequestedStatement({ sourceId, at: instantOf({ clock: systemClock }) })),
     });
     const calls: string[] = [];
     await runInDurableObject(brainOf({ owner }), (instance) =>

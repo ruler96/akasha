@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
   EmbedOutcomeKind,
@@ -27,20 +28,35 @@ import {
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
   sqlUnitOfWork,
+  sqlEmbeddingBackfill,
+  sqlGraphReadModel,
+  sqlLexicalIndex,
+  sqlRoleReadModel,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
-import { withBrain } from './brain';
-import { primaryOwner } from './owners';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { withBrain, type TestRepositories } from './brain';
+import { primaryOwner, TEST_USER_LOCALE } from './owners';
 
 const WORK_BOX = 'work-personal';
 const INTAKE_MODEL = 'test-model';
 const INTAKE_TEXT = 'Maria prefers the morning call on Tuesdays';
 const RANDOM_SOURCE_ID = 'random-source-id';
 
-function roleContextOf({ database, random }: { database: SqlDatabase; random: Random }): RoleContext {
+function roleContextOf({
+  database,
+  repositories,
+  random,
+}: {
+  database: SqlDatabase;
+  repositories: TestRepositories;
+  random: Random;
+}): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
+    ...repositories,
     jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
@@ -53,8 +69,18 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: systemPause,
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     edgeJobs: sqlEdgeJobRepository({ database }),
     edgeSources: sqlEdgeSourceCatalog({ database }),
@@ -62,13 +88,17 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),
     harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
+    roleReadModel: sqlRoleReadModel({ database }),
     scheduleSourceVectors: () => Promise.resolve(),
     isEdgeExtractorConfigured: false,
     spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }
 
@@ -76,8 +106,8 @@ describe('source intake reads source ids from the injected random source', () =>
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database) => {
-        const context = roleContextOf({ database, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
+      work: async (database, _storage, repositories) => {
+        const context = roleContextOf({ database, repositories, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
         const choice = await chooseBox({ context, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({

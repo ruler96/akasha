@@ -1,5 +1,6 @@
 import { describe } from 'vitest';
-import { createBoxStatement, Domain, Sensitivity } from '@akasha/core';
+import { Domain, Sensitivity } from '@akasha/core';
+import { createBoxStatement } from '../src/boxes';
 import { runAuditLogContract } from '../../core/test/contract/audit-log-contract';
 import { sqlAuditLog, sqlUnitOfWork, sqlWriteOperation } from '../src';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';

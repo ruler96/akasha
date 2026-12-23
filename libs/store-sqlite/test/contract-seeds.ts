@@ -1,13 +1,6 @@
-import {
-  createBoxStatement,
-  Domain,
-  intakeStatements,
-  MediaType,
-  segmentsOf,
-  Sensitivity,
-  type SqlDatabase,
-  type SqlStatement,
-} from '@akasha/core';
+import { Domain, intakeStatements, MediaType, segmentsOf, Sensitivity, type SqlDatabase, type SqlStatement } from '@akasha/core';
+
+import { createBoxStatement } from '../src/boxes';
 
 const CONTRACT_AT = '2026-12-20T09:00:00.000Z';
 

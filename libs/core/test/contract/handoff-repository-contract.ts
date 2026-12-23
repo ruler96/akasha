@@ -11,6 +11,7 @@ export type HandoffRepositoryFixture = {
   failingOperation: () => WriteOperation;
   openBox: ContractBox;
   restrictedBox: ContractBox;
+  archivedBox: ContractBox;
 };
 
 const SINCE = '2026-12-13T00:00:00.000Z';
@@ -104,6 +105,27 @@ export function runHandoffRepositoryContract({ createFixture }: { createFixture:
     expect((await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE }))?.boxSlug).toBe(restrictedBox.slug);
     expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
     expect(await repository.openHandoffCount({ scope: MENTOR_GRANT, since: SINCE })).toBe(0);
+  });
+
+  it('hides the handoffs of an archived box from a mentor, and shows them to the owner', async () => {
+    const { repository, archivedBox } = await createFixture();
+    const handoffId = await repository.insertHandoff({
+      handoff: handoffOf({ boxId: archivedBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
+    });
+
+    expect((await repository.visibleHandoff({ scope: OWNER_GRANT, handoffId, since: SINCE }))?.boxSlug).toBe(archivedBox.slug);
+    expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
+  });
+
+  it('shows a restricted box handoff only to a grant that names the box', async () => {
+    const { repository, restrictedBox } = await createFixture();
+    const handoffId = await repository.insertHandoff({
+      handoff: handoffOf({ boxId: restrictedBox.id, title: HANDOFF_TITLE, createdAt: FIRST_AT }),
+    });
+    const unlockedGrant: GrantScope = { role: AgentRole.Mentor, allowedBoxes: [restrictedBox.slug] };
+
+    expect(await repository.visibleHandoff({ scope: MENTOR_GRANT, handoffId, since: SINCE })).toBeNull();
+    expect((await repository.visibleHandoff({ scope: unlockedGrant, handoffId, since: SINCE }))?.boxSlug).toBe(restrictedBox.slug);
   });
 
   it('closes a visible handoff through a unit of work and hides it afterwards', async () => {

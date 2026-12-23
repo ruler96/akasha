@@ -5,13 +5,11 @@ import {
   Domain,
   EnrichmentStatus,
   MediaType,
-  rolePendingStatement,
-  roleQueueItemStatement,
   Sensitivity,
   targetOfEntity,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS, WRITE_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -22,15 +20,13 @@ import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 
-type QueueRow = { itemId: string; status: EnrichmentStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
-
-export function registerWriteTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, auditLog, graphRepository, unitOfWork } = context;
+export function registerWriteTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+  const { database, scope, roleReadModel, auditLog, graphRepository, unitOfWork } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -87,7 +83,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       annotations: READ_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const records = await database.all(rolePendingStatement({ scope, limit }));
+      const records = await roleReadModel.pending({ scope, limit });
       await recordRead({ context, tool: Tool.PendingEnrichment, count: records.length });
       return resultWithSource({ tool: Tool.PendingEnrichment, content: records });
     },
@@ -106,10 +102,12 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ itemId, classification, model }) => {
-      const item = await database.first<QueueRow>(roleQueueItemStatement({ scope, sourceId: itemId }));
+      const item = await roleReadModel.queueItem({ scope, sourceId: itemId });
       if (item === null || item.status !== EnrichmentStatus.Pending) throw new Error('Item not found or already enriched in this scope');
       const entities = await Promise.all(
-        classification.facts.map((fact) => resolveEntity({ database, grant: scope, name: fact.subject, scope: item })),
+        classification.facts.map((fact) =>
+          resolveEntity({ entities: context.entityRepository, grant: scope, name: fact.subject, scope: item }),
+        ),
       );
       const withoutEntity = classification.facts.filter((_, index) => entities[index] === null).map((fact) => fact.subject);
       if (withoutEntity.length > 0) throw new Error(`Subject without entity in this scope: ${withoutEntity.join(', ')}`);
@@ -117,8 +115,8 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
       const endpoints = await Promise.all(
         relationships.map(async (relationship) => ({
           relationship,
-          from: await resolveEntity({ database, grant: scope, name: relationship.from, scope: item }),
-          to: await resolveEntity({ database, grant: scope, name: relationship.to, scope: item }),
+          from: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.from, scope: item }),
+          to: await resolveEntity({ entities: context.entityRepository, grant: scope, name: relationship.to, scope: item }),
         })),
       );
       const unresolved = endpoints.filter(({ from, to }) => from === null || to === null || from.entityId === to.entityId);
@@ -164,7 +162,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
               domain: item.domain,
               sensitivity: item.sensitivity,
               boxId: item.boxId,
-              at: nowInstant(),
+              at: instantOf({ clock: context.clock }),
             },
           }),
         ],

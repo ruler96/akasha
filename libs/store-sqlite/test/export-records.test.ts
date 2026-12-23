@@ -5,7 +5,6 @@ import {
   exportPage,
   ExportRecordKind,
   insertEdgeStatement,
-  mediaRenditionStatement,
   registerMediaStatement,
   RelationKind,
   sourceMediaStatements,
@@ -13,6 +12,7 @@ import {
 } from '@akasha/core';
 import { linkIdentityStatement } from '../src/graph-statements';
 
+import { sqlExportRepository } from '../src/export-repository';
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, OLD_BOX, seedBoxEntity, seedBoxes } from '../../core/test/box-fixture';
 import { NOW, scopeOf } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
@@ -28,7 +28,7 @@ const RENDITION_SHA = 'c'.repeat(64);
 let database: NodeSqliteDatabase;
 
 async function pageOf({ cursor, limit, byteBudget = LARGE_BUDGET }: { cursor: string | null; limit: number; byteBudget?: number }) {
-  return exportPage({ database, scope: OWNER, cursor, limit, byteBudget });
+  return exportPage({ repository: sqlExportRepository({ database }), scope: OWNER, cursor, limit, byteBudget });
 }
 
 async function everyRecord({ limit, byteBudget }: { limit: number; byteBudget?: number }): Promise<ExportRecord[]> {
@@ -88,7 +88,7 @@ beforeEach(async () => {
     },
     registerMediaStatement({ sha256: RENDITION_SHA, mime: 'image/jpeg', size: 6, at: NOW }),
     ...sourceMediaStatements({ sourceId: 'source-career-Marta Dias', sha256s: [RENDITION_SHA] }),
-    mediaRenditionStatement({ originalSha256: MEDIA_SHA, renditionSha256: RENDITION_SHA }),
+    { sql: 'INSERT OR IGNORE INTO media_renditions (original_sha256, rendition_sha256) VALUES (?, ?)', params: [MEDIA_SHA, RENDITION_SHA] },
     {
       sql: "INSERT INTO media_preparations (original_sha256, status, attempts, uploaded_bytes, next_attempt_at, last_error, rendered_by, updated_at) VALUES (?, 'done', 0, 12, ?, NULL, 'server', ?)",
       params: [MEDIA_SHA, NOW, NOW],
@@ -237,7 +237,13 @@ describe('export pages', () => {
     const others = Object.values(AgentRole).filter((role) => role !== AgentRole.Owner);
     for (const role of others) {
       await expect(
-        exportPage({ database, scope: scopeOf({ role }), cursor: null, limit: SMALL_PAGE, byteBudget: LARGE_BUDGET }),
+        exportPage({
+          repository: sqlExportRepository({ database }),
+          scope: scopeOf({ role }),
+          cursor: null,
+          limit: SMALL_PAGE,
+          byteBudget: LARGE_BUDGET,
+        }),
       ).rejects.toThrow('Export is owner only');
     }
   });

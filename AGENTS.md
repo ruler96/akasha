@@ -75,7 +75,13 @@ Everything in the repo is in English: code, identifiers, docs, ADRs, learnings, 
 
 ## Tests are mandatory
 
-A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. Details in `.claude/HARNESS.md` → Prove.
+A change without tests is not done. Vitest for unit and request-level tests, red first, committed on their own before the implementation. No `sleep`; wait on a condition. A shell command that busy-waits (any `/dev/zero`, or a `while`/`until` loop without `--watch`, `gh run watch`, `wait`, `tail -f`, `inotifywait` or `fswatch`) is blocked by `guard-busy-wait.sh`; a `while read` loop whose input is a file redirect or a pipe ends with its input and is allowed; wait with `run_in_background` or a `--watch` command. Details in `.claude/HARNESS.md` → Prove. A red commit that the pre-commit hook refuses (the architecture suite is red by design) is never forced with `--no-verify`; its evidence is the failing test names and counts, written into the PR body's Test plan.
+
+## Prompts
+
+- Every model-facing text lives in a `*.prompt.ts` file next to its consumer: system and user prompts, instructions served to clients, and vision, extraction or classification prompts. Values inside a prompt come from constants with `${CONSTANT}` interpolation, never hard-coded.
+- A prompt file exports only text (strings, templates, objects or arrays of text, and functions that return text). It imports only constants, enums and types, and never the network.
+- The `prompt-file` rule of the `architecture` gate fails a prompt XML tag (`<role>`, `<task>`, `<rules>`, `<examples>`, `<output>`) outside a prompt file, a `system` message whose content is not from a prompt file, and a prompt file that breaks the limits above.
 
 ## Ports and adapters
 

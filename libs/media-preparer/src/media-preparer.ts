@@ -2,14 +2,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import {
-  MEDIA_AUDIO_MAX_BYTES,
-  SPEECH_CONVERTED_MIMES,
-  MEDIA_IMAGE_MAX_BYTES,
-  MEDIA_PDF_TEXT_CEILING_BYTES,
-  MEDIA_PDF_TEXT_OVER_CEILING_REASON,
-  MEDIA_VISION_TILE_OVERLAP_RATIO,
-} from '@akasha/core';
+import { MEDIA_AUDIO_MAX_BYTES, SPEECH_CONVERTED_MIMES, MEDIA_IMAGE_MAX_BYTES, MEDIA_VISION_TILE_OVERLAP_RATIO } from '@akasha/core';
 import { type CommandRunner, scopedRunOf } from './command-runner';
 import {
   AUDIO_MIME_PREFIX,
@@ -455,15 +448,31 @@ async function pdfTextPartOf({ directory, index, text }: { directory: string; in
   return [{ path: outputPath, mime: MediaMime.Text }];
 }
 
-async function pdfTextRenditionsOf({ input, path }: { input: PreparationInput; path: string }): Promise<PreparedRendition[]> {
+function pdfTextOverCeilingReasonOf({ ceilingBytes }: { ceilingBytes: number }): string {
+  return `text layer is over ${ceilingBytes} bytes`;
+}
+
+async function pdfTextRenditionsOf({
+  input,
+  path,
+  ceilingBytes,
+}: {
+  input: PreparationInput;
+  path: string;
+  ceilingBytes: number;
+}): Promise<PreparedRendition[]> {
   const renditions: PreparedRendition[] = [];
   let part = '';
   let partBytes = 0;
   for await (const pageText of pdfPageTextsOf({ path })) {
     const pageBytes = Buffer.byteLength(pageText);
-    if (pageBytes > MEDIA_PDF_TEXT_CEILING_BYTES)
-      throw new MediaToolFailedError({ tool: MediaTool.Pdftotext, label: input.label, reason: MEDIA_PDF_TEXT_OVER_CEILING_REASON });
-    if (partBytes + pageBytes > MEDIA_PDF_TEXT_CEILING_BYTES) {
+    if (pageBytes > ceilingBytes)
+      throw new MediaToolFailedError({
+        tool: MediaTool.Pdftotext,
+        label: input.label,
+        reason: pdfTextOverCeilingReasonOf({ ceilingBytes }),
+      });
+    if (partBytes + pageBytes > ceilingBytes) {
       renditions.push(...(await pdfTextPartOf({ directory: input.directory, index: renditions.length + 1, text: part })));
       part = '';
       partBytes = 0;
@@ -504,10 +513,18 @@ async function scannedPageRenditionOf({
   return { path: `${outputBase}.png`, mime: MediaMime.Png };
 }
 
-async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
+async function pdfTextLayerRenditions({
+  run,
+  input,
+  ceilingBytes,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  ceilingBytes: number;
+}): Promise<PreparedMedia> {
   const textPath = await pdfTextFileOf({ run, input });
   const scannedPageNumbers = await scannedPageNumbersOf({ path: textPath });
-  const textRenditions = input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionsOf({ input, path: textPath }) : [];
+  const textRenditions = input.fromPage === PDF_FIRST_PAGE ? await pdfTextRenditionsOf({ input, path: textPath, ceilingBytes }) : [];
   const batchPages = scannedPageNumbers.filter((pageNumber) => pageNumber >= input.fromPage);
   const renderedPages = batchPages.slice(0, PDF_BATCH_PAGES);
   const scannedRenditions = await renderedPages.reduce<Promise<PreparedRendition[]>>(
@@ -522,9 +539,17 @@ async function pdfTextLayerRenditions({ run, input }: { run: CommandRunner; inpu
   return { renditions, note: null, pageBatch: { nextPage, pageTotal: scannedPageNumbers.length } };
 }
 
-async function pdfRenditions({ run, input }: { run: CommandRunner; input: PreparationInput }): Promise<PreparedMedia> {
+async function pdfRenditions({
+  run,
+  input,
+  ceilingBytes,
+}: {
+  run: CommandRunner;
+  input: PreparationInput;
+  ceilingBytes: number;
+}): Promise<PreparedMedia> {
   if (!input.extractText) return pdfPages({ run, input });
-  return pdfTextLayerRenditions({ run, input });
+  return pdfTextLayerRenditions({ run, input, ceilingBytes });
 }
 
 function isConvertibleImage({ input }: { input: PreparationInput }): boolean {
@@ -680,14 +705,22 @@ async function writeEntryOf({
   return { path, mime };
 }
 
-export function createMediaPreparation({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparation {
+export function createMediaPreparation({
+  run,
+  imageConverter,
+  textCeilingBytes,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  textCeilingBytes: number;
+}): MediaPreparation {
   return async (input) => {
     await assertDeclaredMedia({ inputPath: input.inputPath, mime: input.mime, label: input.label });
     const scoped = scopedRunOf({ run, signal: input.signal });
     if (isVideo({ input })) return { renditions: await videoRenditions({ run: scoped, input }), note: null, pageBatch: null };
     if (input.mime === MediaMime.Gif) return gifPreparation({ run: scoped, input });
     if (isSpeechSource({ input })) return { renditions: await speechSourceRenditions({ run: scoped, input }), note: null, pageBatch: null };
-    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input });
+    if (input.mime === MediaMime.Pdf) return pdfRenditions({ run: scoped, input, ceilingBytes: textCeilingBytes });
     if (input.mime === MediaMime.Zip) return archiveRenditions({ input });
     if (isConvertibleImage({ input }) || isOversizedImage({ input }))
       return { renditions: await jpegOf({ imageConverter, input }), note: null, pageBatch: null };
@@ -695,7 +728,15 @@ export function createMediaPreparation({ run, imageConverter }: { run: CommandRu
   };
 }
 
-export function createMediaPreparer({ run, imageConverter }: { run: CommandRunner; imageConverter: ImageConverter }): MediaPreparer {
-  const preparation = createMediaPreparation({ run, imageConverter });
+export function createMediaPreparer({
+  run,
+  imageConverter,
+  textCeilingBytes,
+}: {
+  run: CommandRunner;
+  imageConverter: ImageConverter;
+  textCeilingBytes: number;
+}): MediaPreparer {
+  const preparation = createMediaPreparation({ run, imageConverter, textCeilingBytes });
   return async (input) => (await preparation(input)).renditions;
 }
