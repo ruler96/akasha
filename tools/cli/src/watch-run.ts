@@ -1,3 +1,4 @@
+import type { Random } from '@akasha/core';
 import type { VerifyCostEstimator } from './import-command';
 import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -112,12 +113,14 @@ function importFilesOf({
   clock,
   environment,
   platform,
+  random,
 }: {
   planDirectory: string;
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
   environment: NodeJS.ProcessEnv;
   platform: string;
+  random: Random;
 }): ImportFiles {
   return async ({ box, files }) => {
     const identifiedFiles = files.filter(isIdentifiedFile);
@@ -131,14 +134,15 @@ function importFilesOf({
       clock,
       environment,
       platform,
+      random,
     });
     process.stdout.write(`${importReportLines({ report }).join('\n')}\n`);
     return [...unknownItems, ...notImportedItemsOf({ box, files: identifiedFiles, outcome: report })];
   };
 }
 
-function recordItemsOf({ clock }: { clock: () => number }): RecordItems {
-  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock })), items });
+function recordItemsOf({ clock, random }: { clock: () => number; random: Random }): RecordItems {
+  return async ({ items }) => recordNotImportedOf({ ...(await openProcessSession({ clock, random })), items });
 }
 
 async function watchCycleCommandOf({
@@ -148,6 +152,7 @@ async function watchCycleCommandOf({
   clock,
   environment,
   platform,
+  random,
 }: {
   storePath: string;
   planDirectory: string;
@@ -155,12 +160,13 @@ async function watchCycleCommandOf({
   clock: () => number;
   environment: NodeJS.ProcessEnv;
   platform: string;
+  random: Random;
 }): Promise<WatchCycleOutcome> {
   const outcome = await watchCycleOfAll({
     store: await loadWatchStore({ path: storePath }),
     storePath,
-    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform }),
-    recordItems: recordItemsOf({ clock }),
+    importFiles: importFilesOf({ planDirectory, estimateCostUsd, clock, environment, platform, random }),
+    recordItems: recordItemsOf({ clock, random }),
   });
   process.stdout.write(`watch cycle done for ${outcome.store.folders.length} folders\n`);
   return outcome;
@@ -177,12 +183,14 @@ export async function watchCommand({
   clock,
   environment,
   platform,
+  random,
 }: {
   argv: string[];
   estimateCostUsd: VerifyCostEstimator;
   clock: () => number;
   environment: NodeJS.ProcessEnv;
   platform: string;
+  random: Random;
 }): Promise<void> {
   const parsed = parseWatchCommandLine({ argv });
   const { storePath, planDirectory } = watchPathsOf();
@@ -214,13 +222,13 @@ export async function watchCommand({
     return;
   }
   if (parsed.action === WatchAction.Run && parsed.once) {
-    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform });
+    const outcome = await watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, random });
     if (outcome.recordFailure !== null) throw new Error(outcome.recordFailure);
     return;
   }
   while (true) {
     await watchCycleLoopOf({
-      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform }),
+      runCycle: () => watchCycleCommandOf({ storePath, planDirectory, estimateCostUsd, clock, environment, platform, random }),
       reportFailure: (message) => process.stderr.write(`${message}\n`),
     });
     await pauseFor({ milliseconds: WATCH_INTERVAL_MILLISECONDS });
