@@ -1,3 +1,4 @@
+import type { startCallbackServer } from './callback-server';
 import { originOfAddress, type Fetcher } from '@akasha/client';
 import { parseArgs } from 'node:util';
 import { CLAUDE_PROGRAM, ClaudeCommand, DEFAULT_URL, MARKETPLACE_NAME, MARKETPLACE_SOURCE, PLUGIN_NAME } from './auth-constants';
@@ -84,6 +85,7 @@ export async function runSetup({
   isInteractive,
   openBrowser,
   announce,
+  startCallback,
 }: {
   arguments: SetupArguments;
   runner: CommandRunner;
@@ -95,11 +97,12 @@ export async function runSetup({
   isInteractive: boolean;
   openBrowser: (target: { address: string }) => Promise<void>;
   announce: (line: string) => void;
+  startCallback: typeof startCallbackServer;
 }): Promise<void> {
   await installPlugin({ runner, marketplace, isInteractive, announce });
   const origin = originOfAddress({ address: url });
   const isSignedIn = hasEnvironmentToken({ environment }) || (await keychain.read({ host: new URL(origin).host })) !== null;
-  if (!isSignedIn) await runLogin({ url, lock, keychain, fetcher, openBrowser, announce });
+  if (!isSignedIn) await runLogin({ url, lock, keychain, fetcher, openBrowser, announce, startCallback });
   const { session, fetcher: authorizedFetcher } = await openSession({ environment, origin, keychain, lock, fetcher, clock });
   whoamiLines({ whoami: await fetchWhoami({ session, fetcher: authorizedFetcher }) }).forEach(announce);
 }

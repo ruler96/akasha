@@ -17,7 +17,9 @@ describe('local token script guards', () => {
       publicKeyHex: 'abcd',
       createdAt: '2026-12-16T00:00:00.000Z',
     });
-    expect(sql).toContain("INSERT INTO owners (id, display_name, created_at) VALUES ('owner-1'");
+    expect(sql).toContain(
+      "INSERT INTO owners (id, display_name, created_at, locale, locale_source, time_zone, time_zone_source) VALUES ('owner-1'",
+    );
     expect(sql).toContain("X'abcd'");
   });
 });

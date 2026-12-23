@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   AgentRole,
   createSourceVectorCache,
   EmbedOutcomeKind,
@@ -11,6 +12,7 @@ import {
   Tool,
   EMBEDDING_SPEND_PROVIDER,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { describe, expect, it } from 'vitest';
 import type { RoleContext } from '../src/context';
 import { ConnectionCapability } from '../src/connection-capability';
@@ -18,20 +20,21 @@ import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import {
   sqlAuditLog,
-  sqlEmbeddingBackfill,
+  sqlEntityRepository,
+  sqlGraphRepository,
   sqlHandoffRepository,
-  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlUnitOfWork,
+  sqlEmbeddingBackfill,
+  sqlGraphReadModel,
   sqlLexicalIndex,
   sqlRoleReadModel,
-  sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
 import { withBrain, type TestRepositories } from './brain';
-import { primaryOwner } from './owners';
-import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
+import { primaryOwner, TEST_USER_LOCALE } from './owners';
 
 const WORK_BOX = 'work-personal';
 const INTAKE_MODEL = 'test-model';
@@ -69,9 +72,17 @@ function roleContextOf({
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: FAKE_STOPWATCH,
     pause: systemPause,
-    embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
+    embeddingSpend: {
+      ledger: memorySpendLedger(),
+      provider: EMBEDDING_SPEND_PROVIDER,
+      capUsd: 1,
+      clock: systemClock,
+      ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
+    },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
     harnessReadModel: sqlHarnessReadModel({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
@@ -82,6 +93,8 @@ function roleContextOf({
     spendLedger: memorySpendLedger(),
     random,
     clock: systemClock,
+    userLocale: TEST_USER_LOCALE,
+    ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
   };
 }
 

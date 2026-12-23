@@ -10,6 +10,8 @@ import type { Embedder } from './embedder';
 import { ProviderFailureKind } from './provider-failure';
 import { VerificationVerdictStatus, type VerificationVerdict, type Verifier } from './verifier-port';
 import type { Clock } from './clock';
+import { localDayOf } from './locale';
+import type { OwnerTimeZone } from './owner-time-zone';
 
 export type SpendProvider = string;
 
@@ -20,17 +22,9 @@ export type SpendLedger = {
   record: ({ provider, day, costUsd }: { provider: SpendProvider; day: string; costUsd: number }) => Promise<void>;
 };
 
-export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: number; clock: Clock };
+export type SpendCap = { ledger: SpendLedger; provider: SpendProvider; capUsd: number; clock: Clock; ownerTimeZone: OwnerTimeZone };
 
 export const SPEND_LEDGER_ROW_MISSING = 0;
-
-export function nextUtcMidnightMilliseconds({ milliseconds }: { milliseconds: number }): number {
-  return (Math.floor(milliseconds / MILLISECONDS_PER_DAY) + 1) * MILLISECONDS_PER_DAY;
-}
-
-export function dayOf({ milliseconds }: { milliseconds: number }): string {
-  return new Date(milliseconds).toISOString().slice(0, ISO_DAY_LENGTH);
-}
 
 const BUDGET_EXHAUSTED_VERDICT: VerificationVerdict = {
   status: VerificationVerdictStatus.Failed,
@@ -45,18 +39,21 @@ export function paidCallRecorderOf({
   ledger,
   provider,
   clock,
+  ownerTimeZone,
 }: {
   ledger: SpendLedger;
   provider: SpendProvider;
   clock: Clock;
+  ownerTimeZone: OwnerTimeZone;
 }): PaidCallRecorder {
-  return ({ costUsd }) => ledger.record({ provider, day: dayOf({ milliseconds: clock.now() }), costUsd });
+  return async ({ costUsd }) =>
+    ledger.record({ provider, day: localDayOf({ milliseconds: clock.now(), timeZone: await ownerTimeZone.current() }), costUsd });
 }
 
 export function withSpendCap({ verifier, spend }: { verifier: Verifier; spend: SpendCap }): Verifier {
   return {
     verify: async ({ text, language }) => {
-      const day = dayOf({ milliseconds: spend.clock.now() });
+      const day = localDayOf({ milliseconds: spend.clock.now(), timeZone: await spend.ownerTimeZone.current() });
       const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
       if (spentUsd >= spend.capUsd) return BUDGET_EXHAUSTED_VERDICT;
       return verifier.verify({ text, language });
@@ -76,7 +73,7 @@ export function withEmbeddingSpendCap({ embedder, spend }: { embedder: Embedder;
     model: embedder.model,
     dimension: embedder.dimension,
     embed: async ({ texts }) => {
-      const day = dayOf({ milliseconds: spend.clock.now() });
+      const day = localDayOf({ milliseconds: spend.clock.now(), timeZone: await spend.ownerTimeZone.current() });
       const spentUsd = await spend.ledger.spentOn({ provider: spend.provider, day });
       if (spentUsd >= spend.capUsd) throw new SpendCapReachedError(SPEND_CAP_REACHED_MESSAGE);
       try {

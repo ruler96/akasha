@@ -1,43 +1,31 @@
-import { EvidenceKind, SearchKind } from './graph-enums';
-import { registerMediaStatement, sourceMediaStatements } from './import-statements';
-import { FACT_INDEX_SEPARATOR, PREDICATE_SEPARATOR_CHARACTER } from './constants';
-import { ExportRecordKind } from './export-records';
-import type { RestoreRecord } from './restore-records';
-import type { SqlParameter, SqlStatement } from './sql-database';
+import {
+  EvidenceKind,
+  ExportRecordKind,
+  FACT_INDEX_SEPARATOR,
+  PREDICATE_SEPARATOR_CHARACTER,
+  registerMediaStatement,
+  restoreOrdered,
+  SearchKind,
+  sourceMediaStatements,
+  type RestoreRecord,
+  type RestoreReference,
+  type RestoreRepository,
+  type SqlDatabase,
+  type SqlParameter,
+  type SqlStatement,
+} from '@akasha/core';
 
-export type RestoreReference = { kind: ExportRecordKind; oldId: number };
+type Total = { total: number };
+
+const MISSING_TOTAL_MESSAGE = 'Restore count missing';
 
 type ColumnValue = SqlParameter | RestoreReference | null;
 
-const RESTORE_ORDER = [
-  ExportRecordKind.Box,
-  ExportRecordKind.Source,
-  ExportRecordKind.Entity,
-  ExportRecordKind.Evidence,
-  ExportRecordKind.Alias,
-  ExportRecordKind.IdentityLink,
-  ExportRecordKind.Fact,
-  ExportRecordKind.Edge,
-  ExportRecordKind.Commitment,
-  ExportRecordKind.SourceMedia,
-  ExportRecordKind.MediaJob,
-  ExportRecordKind.MediaPreparation,
-  ExportRecordKind.MediaRendition,
-  ExportRecordKind.Handoff,
-  ExportRecordKind.HandoffPickup,
-];
 const MAPPED_ID_SQL = '(SELECT new_id FROM restore_map WHERE kind = ? AND old_id = ?)';
+
 const MAP_ID_FROM_LAST_INSERT_SQL = 'INSERT INTO restore_map (kind, old_id, new_id) VALUES (?, ?, last_insert_rowid())';
+
 const SESSION_ROW_ID = 1;
-const MAPPED_KINDS = [
-  ExportRecordKind.Box,
-  ExportRecordKind.Entity,
-  ExportRecordKind.Evidence,
-  ExportRecordKind.Fact,
-  ExportRecordKind.Edge,
-  ExportRecordKind.Commitment,
-  ExportRecordKind.Handoff,
-];
 
 function isReference(value: ColumnValue): value is RestoreReference {
   return typeof value === 'object' && value !== null;
@@ -413,91 +401,26 @@ function statementsOf({ record, at }: { record: RestoreRecord; at: string }): Sq
   return restoredMediaStatements({ record, at });
 }
 
-function boxReferenceOf({ record }: { record: Extract<RestoreRecord, { boxId: number }> }): RestoreReference {
-  return { kind: ExportRecordKind.Box, oldId: record.boxId };
-}
-
-function entityReferences({ ids }: { ids: (number | null)[] }): RestoreReference[] {
-  return ids.flatMap((oldId) => (oldId === null ? [] : [{ kind: ExportRecordKind.Entity, oldId }]));
-}
-
-function evidenceReferences({ ids }: { ids: (number | null)[] }): RestoreReference[] {
-  return ids.flatMap((oldId) => (oldId === null ? [] : [{ kind: ExportRecordKind.Evidence, oldId }]));
-}
-
-function referencesOf({ record }: { record: RestoreRecord }): RestoreReference[] {
-  if (
-    record.record === ExportRecordKind.Box ||
-    record.record === ExportRecordKind.SourceMedia ||
-    record.record === ExportRecordKind.MediaJob ||
-    record.record === ExportRecordKind.MediaPreparation ||
-    record.record === ExportRecordKind.MediaRendition
-  )
-    return [];
-  if (record.record === ExportRecordKind.IdentityLink) return entityReferences({ ids: [record.entityAId, record.entityBId] });
-  if (record.record === ExportRecordKind.HandoffPickup) return [{ kind: ExportRecordKind.Handoff, oldId: record.handoffId }];
-  const box = boxReferenceOf({ record });
-  if (record.record === ExportRecordKind.Evidence) return [box, ...entityReferences({ ids: [record.entityId] })];
-  if (record.record === ExportRecordKind.Alias) return [box, ...entityReferences({ ids: [record.entityId] })];
-  if (record.record === ExportRecordKind.Fact) {
-    return [
-      box,
-      ...entityReferences({ ids: [record.subjectEntityId, record.objectEntityId] }),
-      ...evidenceReferences({ ids: [record.evidenceId] }),
-    ];
-  }
-  if (record.record === ExportRecordKind.Edge) return [box, ...entityReferences({ ids: [record.fromEntityId, record.toEntityId] })];
-  if (record.record === ExportRecordKind.Commitment) {
-    return [box, ...entityReferences({ ids: [record.ownerEntityId] }), ...evidenceReferences({ ids: [record.evidenceId] })];
-  }
-  return [box];
-}
-
-function definitionOf({ record }: { record: RestoreRecord }): RestoreReference[] {
-  const isMapped = MAPPED_KINDS.includes(record.record);
-  if (!isMapped || !('id' in record) || typeof record.id !== 'number') return [];
-  return [{ kind: record.record, oldId: record.id }];
-}
-
-function keyOf({ kind, oldId }: RestoreReference): string {
-  return `${kind}:${oldId}`;
-}
-
-export function restoreOrdered({ records }: { records: RestoreRecord[] }): RestoreRecord[] {
-  return RESTORE_ORDER.flatMap((kind) => records.filter((record) => record.record === kind));
-}
-
-export function restoreExternalReferences({ records }: { records: RestoreRecord[] }): RestoreReference[] {
-  const defined = new Set(records.flatMap((record) => definitionOf({ record })).map((entry) => keyOf(entry)));
-  const needed = new Map(
-    records
-      .flatMap((record) => referencesOf({ record }))
-      .filter((entry) => !defined.has(keyOf(entry)))
-      .map((entry) => [keyOf(entry), entry]),
-  );
-  return [...needed.values()];
-}
-
-export function mappedReferencesStatement({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): SqlStatement {
+function mappedReferencesStatement({ kind, oldIds }: { kind: ExportRecordKind; oldIds: number[] }): SqlStatement {
   return {
     sql: `SELECT old_id AS oldId FROM restore_map WHERE kind = ? AND old_id IN (${oldIds.map(() => '?').join(', ')})`,
     params: [kind, ...oldIds],
   };
 }
 
-export function restoreSessionStatement(): SqlStatement {
+function restoreSessionStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS total FROM restore_session', params: [] };
 }
 
-export function brainHasSourcesStatement(): SqlStatement {
+function brainHasSourcesStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS total FROM sources', params: [] };
 }
 
-export function openRestoreSessionStatement({ at }: { at: string }): SqlStatement {
+function openRestoreSessionStatement({ at }: { at: string }): SqlStatement {
   return { sql: 'INSERT INTO restore_session (id, started_at) VALUES (?, ?)', params: [SESSION_ROW_ID, at] };
 }
 
-export function pendingSupersessionStatement(): SqlStatement {
+function pendingSupersessionStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS total FROM restore_pending', params: [] };
 }
 
@@ -526,6 +449,31 @@ export function restoreBatchStatements({ records, at }: { records: RestoreRecord
   return [...restoreOrdered({ records }).flatMap((record) => statementsOf({ record, at })), ...resolveSupersessionStatements()];
 }
 
-export function closeRestoreStatements(): SqlStatement[] {
+function closeRestoreStatements(): SqlStatement[] {
   return ['restore_pending', 'restore_map', 'restore_session'].map((table) => ({ sql: `DELETE FROM ${table}`, params: [] }));
+}
+
+export function sqlRestoreRepository({ database }: { database: SqlDatabase }): RestoreRepository {
+  async function totalOf({ statement }: { statement: SqlStatement }): Promise<number> {
+    const row = await database.first<Total>(statement);
+    if (row === null) throw new Error(MISSING_TOTAL_MESSAGE);
+    return row.total;
+  }
+
+  return {
+    isSessionOpen: async () => (await totalOf({ statement: restoreSessionStatement() })) > 0,
+    hasSources: async () => (await totalOf({ statement: brainHasSourcesStatement() })) > 0,
+    hasPendingSupersessions: async () => (await totalOf({ statement: pendingSupersessionStatement() })) > 0,
+    mappedOldIds: async ({ kind, oldIds }) => {
+      const rows = await database.all<{ oldId: number }>(mappedReferencesStatement({ kind, oldIds }));
+      return rows.map((row) => row.oldId);
+    },
+    restoreBatch: async ({ records, at, isSessionOpen }) => {
+      const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at })];
+      await database.transaction([...openStatements, ...restoreBatchStatements({ records, at })]);
+    },
+    close: async () => {
+      await database.transaction(closeRestoreStatements());
+    },
+  };
 }

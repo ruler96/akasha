@@ -1,11 +1,21 @@
-import { defaultBoxSlug, Domain, EDGE_SPEND_PROVIDER, EdgeJobState, Sensitivity, systemClock, dayOf, type SqlDatabase } from '@akasha/core';
+import {
+  constantOwnerTimeZoneOf,
+  defaultBoxSlug,
+  Domain,
+  EDGE_SPEND_PROVIDER,
+  EdgeJobState,
+  Sensitivity,
+  systemClock,
+  localDayOf,
+  type SqlDatabase,
+} from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
+import { enqueueEdgeJobStatement, sqlEdgeJobRepository } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
-import { enqueueEdgeJobStatement } from '../src/edge-job-statements';
 import { edgeExtractionStatusOf } from '../src/edge-status';
 import { EdgeExtractorState } from '../src/enums';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
-import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 
 const SOURCE_ID = 'source-status';
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
@@ -30,10 +40,11 @@ describe('edge extraction status', () => {
       work: async (database) => {
         await seedPendingJob({ database });
         const status = await edgeExtractionStatusOf({
-          database,
+          edgeJobs: sqlEdgeJobRepository({ database }),
           isConfigured: false,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
+          ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
@@ -49,7 +60,13 @@ describe('edge extraction status', () => {
     await withBrain({
       owner,
       work: async (database) => {
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger: memorySpendLedger() });
+        const status = await edgeExtractionStatusOf({
+          edgeJobs: sqlEdgeJobRepository({ database }),
+          isConfigured: true,
+          clock: systemClock,
+          spendLedger: memorySpendLedger(),
+          ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+        });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
       },
     });
@@ -68,10 +85,16 @@ describe('edge extraction status', () => {
         const spendLedger = memorySpendLedger();
         await spendLedger.record({
           provider: EDGE_SPEND_PROVIDER,
-          day: dayOf({ milliseconds: systemClock.now() }),
+          day: localDayOf({ milliseconds: systemClock.now(), timeZone: 'UTC' }),
           costUsd: 0.25,
         });
-        const status = await edgeExtractionStatusOf({ database, isConfigured: true, clock: systemClock, spendLedger });
+        const status = await edgeExtractionStatusOf({
+          edgeJobs: sqlEdgeJobRepository({ database }),
+          isConfigured: true,
+          clock: systemClock,
+          spendLedger,
+          ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+        });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,
           countByState: { [EdgeJobState.Failed]: 1 },
