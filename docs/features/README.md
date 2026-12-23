@@ -50,3 +50,4 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Per-user language and timezone](user-locale/spec.md) | Each user's language and timezone, captured from the browser at invite acceptance, followed by prompts, day math, caps and output | Approved (plan), code pending |
 | [Random bytes port](random-bytes-port/spec.md) | The Random port gives bytes; the system implementation is a server adapter with a contract test; random reaches the handlers through the bundle and serveRequest | In review |
 | [Text-ceiling split test is deterministic](media-text-split-deterministic/spec.md) | The PDF text split test uses an injected small ceiling instead of 30 MB of text, so it cannot time out under load | In review |
+| [Output text and page language (L7, part 1)](user-locale-output-text/spec.md) | The catalogue keyed by output text, the Accept-Language locale on the sign-in page, and the recorded English fallback | In review |
