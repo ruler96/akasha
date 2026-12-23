@@ -1,4 +1,5 @@
 import {
+  constantOwnerTimeZoneOf,
   defaultBoxSlug,
   Domain,
   EDGE_SPEND_PROVIDER,
@@ -6,7 +7,7 @@ import {
   memorySpendLedger,
   Sensitivity,
   systemClock,
-  dayOf,
+  localDayOf,
   type SqlDatabase,
 } from '@akasha/core';
 import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
@@ -51,6 +52,7 @@ describe('edge extraction status', () => {
           isConfigured: false,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
+          ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         });
         expect(status).toMatchObject({
           edgeExtractor: EdgeExtractorState.NotConfigured,
@@ -71,6 +73,7 @@ describe('edge extraction status', () => {
           isConfigured: true,
           clock: systemClock,
           spendLedger: memorySpendLedger(),
+          ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         });
         expect(status.edgeExtractor).toBe(EdgeExtractorState.Configured);
       },
@@ -90,7 +93,7 @@ describe('edge extraction status', () => {
         const spendLedger = memorySpendLedger();
         await spendLedger.record({
           provider: EDGE_SPEND_PROVIDER,
-          day: dayOf({ milliseconds: systemClock.now() }),
+          day: localDayOf({ milliseconds: systemClock.now(), timeZone: 'UTC' }),
           costUsd: 0.25,
         });
         const status = await edgeExtractionStatusOf({
@@ -98,6 +101,7 @@ describe('edge extraction status', () => {
           isConfigured: true,
           clock: systemClock,
           spendLedger,
+          ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         });
         expect(status).toMatchObject({
           spendTodayUsd: 0.25,

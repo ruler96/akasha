@@ -6,6 +6,7 @@ export {
   DEFAULT_TIME_ZONE,
   localDayOf,
   LocaleSource,
+  nextLocalMidnightMilliseconds,
   parseBrowserLocale,
   parseBrowserTimeZone,
   userLocaleOf,
@@ -48,6 +49,7 @@ export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, typ
 export * from './verification-language';
 export * from './verifier-port';
 export * from './pause';
+export * from './owner-time-zone';
 export * from './spend-ledger';
 export * from './unit-of-work';
 export * from './provider-failure';

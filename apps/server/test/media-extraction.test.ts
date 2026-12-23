@@ -40,7 +40,7 @@ import {
   MediaType,
   MEDIA_QUOTA_JITTER_MAX_MILLISECONDS,
   sourceVerificationRequestedStatement,
-  nextUtcMidnightOf,
+  nextLocalMidnightMilliseconds,
   BudgetExhaustedError,
   QuotaExhaustedError,
   Sensitivity,
@@ -414,7 +414,7 @@ describe('media text extraction', () => {
     expect(await jobOf({ owner, sourceId })).toMatchObject({ status: MediaJobStatus.Pending, attempts: 1 });
   });
 
-  it('reschedules a daily allocation error for the next UTC midnight without counting an attempt', async () => {
+  it('reschedules a daily allocation error for the owner local midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print diario') });
     const sourceId = await importWithMedia({ token, externalReference: 'daily', media: [sha] });
@@ -423,12 +423,12 @@ describe('media text extraction', () => {
     const waiting = await jobOf({ owner, sourceId });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
     const wakeAt = Date.parse(String(waiting.nextAttemptAt));
-    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    const midnight = nextLocalMidnightMilliseconds({ milliseconds: Date.now(), timeZone: 'America/Sao_Paulo' });
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   });
 
-  it('reschedules a spend cap hit for the next UTC midnight without counting an attempt', async () => {
+  it('reschedules a spend cap hit for the owner local midnight without counting an attempt', async () => {
     const { owner, token } = await setupOwner();
     const sha = await storeMedia({ owner, mime: 'image/png', bytes: new TextEncoder().encode('print teto') });
     const sourceId = await importWithMedia({ token, externalReference: 'budget', media: [sha] });
@@ -437,7 +437,7 @@ describe('media text extraction', () => {
     const waiting = await jobOf({ owner, sourceId });
     expect(waiting).toMatchObject({ status: MediaJobStatus.Pending, attempts: 0, lastError: reason });
     const wakeAt = Date.parse(String(waiting.nextAttemptAt));
-    const midnight = nextUtcMidnightOf({ at: new Date() }).getTime();
+    const midnight = nextLocalMidnightMilliseconds({ milliseconds: Date.now(), timeZone: 'America/Sao_Paulo' });
     expect(wakeAt).toBeGreaterThanOrEqual(midnight);
     expect(wakeAt).toBeLessThan(midnight + MEDIA_QUOTA_JITTER_MAX_MILLISECONDS);
   });

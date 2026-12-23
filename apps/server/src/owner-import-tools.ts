@@ -16,7 +16,7 @@ import {
   importItemSchema,
   type ImportItem,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import { ACCEPT_SOURCE_IDS_MAX_COUNT, STORAGE_ERROR_MESSAGE } from './constants';
@@ -66,7 +66,7 @@ function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-export function registerOwnerImportTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerOwnerImportTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope } = context;
 
   async function importItem({ item }: { item: ImportItem }): Promise<ItemVerdict> {

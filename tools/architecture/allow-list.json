@@ -133,20 +133,6 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/limited-owner.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/limited-owner.ts",
-    "rule": "patch",
-    "detail": "registerTool",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/media-blob-store.ts",
     "rule": "forbidden-api",
     "detail": "env binding",
@@ -171,20 +157,6 @@
     "file": "apps/server/src/responses.ts",
     "rule": "forbidden-api",
     "detail": "getRandomValues",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/setup-hint.ts",
-    "rule": "cast",
-    "detail": "as unknown as",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/setup-hint.ts",
-    "rule": "patch",
-    "detail": "registerTool",
     "area": "server",
     "adr": "0030"
   },

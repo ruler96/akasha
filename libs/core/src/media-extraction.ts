@@ -11,7 +11,6 @@ import {
   MEDIA_FONT_NO_TEXT_REASON,
   MEDIA_NOT_SUPPORTED_YET_REASON,
   TEXT_MAX_LENGTH,
-  UTC_DAY_STEP,
 } from './constants';
 
 export enum MediaJobStatus {
@@ -60,10 +59,6 @@ export type MediaTiler = (input: ExtractionInput) => Promise<TileBand[]>;
 export class QuotaExhaustedError extends Error {}
 
 export class BudgetExhaustedError extends Error {}
-
-export function nextUtcMidnightOf({ at }: { at: Date }): Date {
-  return new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + UTC_DAY_STEP));
-}
 
 export const PDF_MIME = 'application/pdf';
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
