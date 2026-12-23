@@ -117,7 +117,7 @@ async function linkRenditions({
   renditionOf,
   renditions,
 }: {
-  context: RoleContext;
+  context: OwnerMediaToolsContext;
   source: LiveSourceReference;
   externalReference: string;
   renditionOf: string;
@@ -160,7 +160,13 @@ async function linkRenditions({
   return { externalReference, outcome: AttachmentOutcome.Attached, sourceId: source.sourceId, reason: null, refusedMedia: [] };
 }
 
-async function attachOne({ context, attachment }: { context: RoleContext; attachment: AttachmentInput }): Promise<AttachmentResult> {
+async function attachOne({
+  context,
+  attachment,
+}: {
+  context: OwnerMediaToolsContext;
+  attachment: AttachmentInput;
+}): Promise<AttachmentResult> {
   const { scope, mediaJobRepository, auditLog, unitOfWork } = context;
   const { externalReference, renditionOf } = attachment;
   const sources = await mediaJobRepository.liveSourcesByReference({ externalReference });
@@ -219,7 +225,29 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   };
 }
 
-export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type OwnerMediaToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'boxRepository'
+  | 'clock'
+  | 'database'
+  | 'edgeJobs'
+  | 'edgeSources'
+  | 'intakeRepository'
+  | 'isEdgeExtractorConfigured'
+  | 'mediaJobRepository'
+  | 'mediaPreparationRepository'
+  | 'notImportedRepository'
+  | 'ownerTimeZone'
+  | 'preparesMedia'
+  | 'scheduleMediaExtraction'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'spendLedger'
+  | 'unitOfWork'
+>;
+
+export function registerOwnerMediaTools({ server, context }: { server: ToolServer; context: OwnerMediaToolsContext }): void {
   const { database, scope, mediaJobRepository, mediaPreparationRepository, unitOfWork } = context;
 
   server.registerTool(

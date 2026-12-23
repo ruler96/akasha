@@ -22,13 +22,18 @@ const PASSKEY_REVOCATION_MESSAGES: Record<Exclude<PasskeyRevocation, PasskeyRevo
   [PasskeyRevocation.LastPasskey]: LAST_PASSKEY_MESSAGE,
 };
 
+type OwnerToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphRepository' | 'scope' | 'unitOfWork'
+>;
+
 export function registerOwnerTools({
   server,
   context,
   account,
 }: {
   server: ToolServer;
-  context: RoleContext;
+  context: OwnerToolsContext;
   account: AccountCapability;
 }): void {
   const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;

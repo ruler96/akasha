@@ -38,7 +38,12 @@ const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
 const handoffIdSchema = z.number().int().positive();
 const textItemsSchema = z.array(z.string().min(1).max(HANDOFF_ITEM_MAX_LENGTH)).max(HANDOFF_ITEMS_MAX_COUNT);
 
-export function registerHandoffTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type HandoffToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'boxRepository' | 'clientId' | 'clock' | 'handoffRepository' | 'roleReadModel' | 'scope' | 'unitOfWork'
+>;
+
+export function registerHandoffTools({ server, context }: { server: ToolServer; context: HandoffToolsContext }): void {
   const { scope, clock, handoffRepository, auditLog, unitOfWork, roleReadModel } = context;
   const { role } = scope;
 
