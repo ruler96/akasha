@@ -13,13 +13,22 @@ export type MediaBlobObject = { body: ReadableStream<Uint8Array>; size: number; 
 
 export type MediaUploadedPart = { partNumber: number; etag: string };
 
-export interface MediaBlobStore {
+export interface MediaBlobReader {
   open(input: { sha256: string }): Promise<MediaBlobObject | null>;
   read(input: { sha256: string }): Promise<ArrayBuffer | null>;
   readRange(input: { sha256: string; offset: number; length: number }): Promise<ArrayBuffer | null>;
+}
+
+export interface MediaBlobWriter {
   write(input: { sha256: string; mime: string; body: MediaBlobBody }): Promise<MediaBlobWriteOutcome>;
+}
+
+interface MediaBlobErasure {
   count(): Promise<number>;
   deleteAll(): Promise<number>;
+}
+
+interface MediaUploadSession {
   startUpload(input: { sha256: string; mime: string }): Promise<string>;
   uploadPart(input: {
     sha256: string;
@@ -32,3 +41,5 @@ export interface MediaBlobStore {
   deleteStaged(input: { sha256: string }): Promise<void>;
   abortUpload(input: { sha256: string; uploadId: string }): Promise<boolean>;
 }
+
+export type MediaBlobStore = MediaBlobReader & MediaBlobWriter & MediaBlobErasure & MediaUploadSession;
