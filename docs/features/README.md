@@ -48,6 +48,7 @@ One row per folder, in the order the features ship; a row that turns `Shipped <d
 | [Provider answers validated](provider-answers-validated/spec.md) | Workers AI and media container answers are parsed with schemas at the adapter; a mismatch is the typed malformed failure | In review |
 | [Adapter tests import their adapter](adapter-tests-import-adapter/spec.md) | An adapter is importable by its own `<name>-adapter.test.ts` and by any contract test; other imports stay flagged; stale ratchet entries removed | In review |
 | [Per-user language and timezone](user-locale/spec.md) | Each user's language and timezone, captured from the browser at invite acceptance, followed by prompts, day math, caps and output | Approved (plan), code pending |
+| [Benchmark fetcher injected](benchmark-fetcher-injected/spec.md) | The benchmark takes its fetcher from the entry point instead of defaulting to global fetch | In review |
 | [Command line reads the owner's language](user-locale-cli-output/spec.md) | `whoami` shows the owner's stored language and time zone; a missing value falls back to en-US and UTC | In review |
 | [Random bytes port](random-bytes-port/spec.md) | The Random port gives bytes; the system implementation is a server adapter with a contract test; random reaches the handlers through the bundle and serveRequest | In review |
 | [Text-ceiling split test is deterministic](media-text-split-deterministic/spec.md) | The PDF text split test uses an injected small ceiling instead of 30 MB of text, so it cannot time out under load | In review |
