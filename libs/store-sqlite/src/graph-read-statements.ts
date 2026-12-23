@@ -3,6 +3,7 @@ import { edgeVisibilitySql } from './edge-visibility-sql';
 import {
   ChunkKind,
   CommitmentStatus,
+  EDGE_MERGE_CANDIDATE_LABEL,
   EvidenceKind,
   FactStatus,
   placeholders,
@@ -228,8 +229,8 @@ export function edgeByIdStatement({ edgeId, boxScope }: { edgeId: number; boxSco
 export function proposedEdgeIdsStatement({ limit, boxScope }: { limit: number; boxScope: BoxScope }): SqlStatement {
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   return {
-    sql: `SELECT e.id AS id FROM edges e WHERE e.status = ?${scopeFilter.sql} ORDER BY e.id LIMIT ?`,
-    params: [FactStatus.Proposed, ...scopeFilter.params, limit],
+    sql: `SELECT e.id AS id FROM edges e WHERE e.status = ? AND e.label IS NOT ?${scopeFilter.sql} ORDER BY e.id LIMIT ?`,
+    params: [FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, ...scopeFilter.params, limit],
   };
 }
 

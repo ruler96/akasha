@@ -587,4 +587,73 @@ describe('relationships accepted automatically', () => {
       },
     });
   });
+
+  it('keeps merge candidates proposed to the owner in automatic mode, and accepts only the relationships', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writeWith = (vectorsByText: Record<string, number[]>) =>
+          committingWriterOf({
+            unitOfWork: sqlUnitOfWork({ database }),
+            writer: edgeWriterOf({
+              ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+              relationshipReview: constantOwnerRelationshipReviewOf({ mode: RelationshipReview.AcceptAutomatically }),
+              auditLog: sqlAuditLog({ database }),
+              graphRepository: sqlGraphRepository(),
+              edgeOriginRepository: sqlEdgeOriginRepository(),
+              sources: sqlEdgeSourceCatalog({ database }),
+              entities: sqlEntityRepository({ database }),
+              embedder: fakeEmbedderOf({ vectorsByText }),
+              clock,
+              originModel: MODEL,
+            }),
+          });
+        await writeWith({}).write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+            },
+          ],
+        });
+        const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD + 0.05;
+        await writeWith({ 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] }).write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+            },
+          ],
+        });
+        const proposedLabelsOf = () =>
+          database.all<{ label: string | null }>({
+            sql: 'SELECT label FROM edges WHERE status = ? ORDER BY id',
+            params: [FactStatus.Proposed],
+          });
+
+        expect(await proposedLabelsOf()).toEqual([{ label: EDGE_MERGE_CANDIDATE_LABEL }]);
+        expect(
+          await database.all({
+            sql: 'SELECT status, review_origin AS reviewOrigin FROM edges WHERE label = ?',
+            params: [EDGE_MERGE_CANDIDATE_LABEL],
+          }),
+        ).toEqual([{ status: FactStatus.Proposed, reviewOrigin: ReviewOrigin.Owner }]);
+
+        await acceptProposedRelationships({
+          graphReadModel: sqlGraphReadModel({ database }),
+          graphRepository: sqlGraphRepository(),
+          unitOfWork: sqlUnitOfWork({ database }),
+          boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+        });
+
+        expect(await proposedLabelsOf()).toEqual([{ label: EDGE_MERGE_CANDIDATE_LABEL }]);
+      },
+    });
+  });
 });

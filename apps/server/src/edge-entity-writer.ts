@@ -8,6 +8,7 @@ import {
   EmbedOutcomeKind,
   FactStatus,
   RelationKind,
+  ReviewOrigin,
   normalizeText,
   EntityDecisionKind,
   resolveEntityDecisionOf,
@@ -246,8 +247,8 @@ async function edgeOperationsOfEdge({
         domain: placement.domain,
         sensitivity: placement.sensitivity,
         boxId: placement.boxId,
-        status: review.status,
-        reviewOrigin: review.reviewOrigin,
+        status: FactStatus.Proposed,
+        reviewOrigin: ReviewOrigin.Owner,
       },
     }),
   );
