@@ -30,7 +30,7 @@ async function seedSource({
 }
 
 describe('edge source reader', () => {
-  it('reads the queued text, its sensitivity and its injection flag from the brain, not from the blob store', async () => {
+  it('reads the queued text and its sensitivity from the brain, not from the blob store', async () => {
     const owner = await createOwner();
     await withBrain({
       owner,
@@ -39,12 +39,12 @@ describe('edge source reader', () => {
         const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
           sourceId: SOURCE_ID,
         });
-        expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: true });
+        expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal });
       },
     });
   });
 
-  it('reads a source with no injection flag as not suspected', async () => {
+  it('reads a source with no injection flag', async () => {
     const owner = await createOwner();
     await withBrain({
       owner,
@@ -53,7 +53,7 @@ describe('edge source reader', () => {
         const source = await edgeSourceReaderOf({ intakeRepository: sqlIntakeRepository({ database }) }).readSource({
           sourceId: SOURCE_ID,
         });
-        expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal, injectionSuspected: false });
+        expect(source).toEqual({ text: TEXT, sensitivity: Sensitivity.Personal });
       },
     });
   });

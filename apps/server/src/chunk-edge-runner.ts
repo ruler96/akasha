@@ -1,5 +1,6 @@
 import {
   ChunkRunStatus,
+  type ProposedEdge,
   EDGE_CONCURRENCY,
   EDGE_DAILY_SPEND_LIMIT_USD,
   EDGE_JOB_STALE_MILLISECONDS,
@@ -32,7 +33,6 @@ import {
   type Random,
   type SpendLedger,
 } from '@akasha/core';
-import type { EdgeWriter } from './edge-extraction-runner';
 
 const EDGE_SOURCE_MISSING_ERROR = 'source not found';
 
@@ -40,6 +40,8 @@ enum JobStep {
   Continue = 'Continue',
   Stop = 'Stop',
 }
+
+export type EdgeWriter = { write: ({ sourceId, edges }: { sourceId: string; edges: ProposedEdge[] }) => Promise<void> };
 
 export type ChunkEdgeSource = { text: string; sensitivity: Sensitivity };
 

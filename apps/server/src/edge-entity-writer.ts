@@ -25,7 +25,7 @@ import {
   type EdgeSourceCatalog,
   type EdgeSourcePlacement,
 } from '@akasha/core';
-import type { EdgeWriter } from './edge-extraction-runner';
+import type { EdgeWriter } from './chunk-edge-runner';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };

@@ -24,8 +24,8 @@ import {
 import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
-import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader } from '../src/chunk-edge-runner';
-import type { EdgeWriter } from '../src/edge-extraction-runner';
+import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
+
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);

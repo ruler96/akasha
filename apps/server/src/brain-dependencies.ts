@@ -8,7 +8,9 @@ import type {
   BoxRepository,
   BrainInventory,
   Clock,
-  EdgeExtractor,
+  ChunkEdgeExtractor,
+  ChunkJudgmentRepository,
+  ChunkKindJudge,
   EmbeddingBackfill,
   ImportRepository,
   GraphReadModel,
@@ -41,8 +43,11 @@ import type {
   GraphRepository,
   IntakeRepository,
 } from '@akasha/core';
+import type { JudgmentPolicyMemory } from './chunk-edge-runner';
 import type { MediaPreparationPort } from './media-preparation-port';
 import type { ToolServerOf } from './tool-registrar';
+
+type ChunkEdgeModels = { extractor: ChunkEdgeExtractor; judge: ChunkKindJudge };
 
 export type MediaAlarmDependencies = { extractor: MediaTextExtractor; port: MediaPreparationPort | null };
 
@@ -83,7 +88,9 @@ export type BrainDependencies = {
   stopwatch: Stopwatch;
   mediaAlarm: MediaAlarmDependencies | null;
   preparesMedia: boolean;
-  edgeExtractor: EdgeExtractor | null;
+  chunkEdgeModels: ChunkEdgeModels | null;
+  chunkJudgmentRepository: ChunkJudgmentRepository;
+  judgmentPolicyMemory: JudgmentPolicyMemory;
   spendLedger: SpendLedger;
   ownerTimeZone: OwnerTimeZone;
   ownerEdgeCeiling: OwnerEdgeCeiling;

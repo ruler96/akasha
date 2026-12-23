@@ -25,6 +25,7 @@ import {
   sqlNotImportedRepository,
   sqlExportRepository,
   sqlRestoreRepository,
+  sqlChunkJudgmentRepository,
   sqlEdgeJobRepository,
   sqlEdgeSourceCatalog,
   sqlEntityRepository,
@@ -47,7 +48,7 @@ import {
   sqlUnitOfWork,
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
-import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
+import { openRouterChunkEdgeExtractorOf, openRouterChunkKindJudgeOf } from '@akasha/edge-extractor-openrouter';
 import { openRouterBaseUrlOf } from './config';
 import { systemStopwatch } from './stopwatch-adapter';
 import { mcpToolServerOf } from './tool-registrar-adapter';
@@ -55,6 +56,7 @@ import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
 import { storedOwnerLanguageOf } from './owner-language-adapter';
 import { storedOwnerEdgeCeilingOf, storeOwnerEdgeCeiling } from './owner-edge-ceiling-adapter';
+import { storedJudgmentPolicyMemoryOf } from './judgment-policy-memory-adapter';
 import { storedOwnerIgnoredChunkKindsOf, storeOwnerIgnoredChunkKinds } from './owner-ignored-chunk-kinds-adapter';
 import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
@@ -161,10 +163,15 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
       port: preparationPortOf({ env }),
     },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
-    edgeExtractor:
+    chunkEdgeModels:
       env.OPENROUTER_API_KEY === undefined
         ? null
-        : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
+        : {
+            extractor: openRouterChunkEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
+            judge: openRouterChunkKindJudgeOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
+          },
+    chunkJudgmentRepository: sqlChunkJudgmentRepository({ database }),
+    judgmentPolicyMemory: storedJudgmentPolicyMemoryOf({ storage }),
     spendLedger: ledger,
     ownerTimeZone,
     ownerEdgeCeiling,

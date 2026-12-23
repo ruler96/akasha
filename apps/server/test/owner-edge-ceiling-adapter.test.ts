@@ -10,11 +10,14 @@ import {
   systemClock,
   Tool,
   VerificationLanguage,
+  ChunkKind,
 } from '@akasha/core';
-import { sqlSpendLedger } from '@akasha/store-sqlite';
+import { sqlChunkJudgmentRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { OWNER_EDGE_CEILING_KEY, OWNER_EDGE_CEILING_UNKNOWN_MESSAGE } from '../src/constants';
-import { runEdgeSlice } from '../src/edge-extraction-runner';
+import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
+import { sha256Hex } from '../src/sha256-hex';
+import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 import { storedOwnerEdgeCeilingOf } from '../src/owner-edge-ceiling-adapter';
 import { describeOwnerEdgeCeilingContract } from '../../../libs/core/test/contract/owner-edge-ceiling-contract';
@@ -30,6 +33,8 @@ function storageOf({ values }: { values: Map<string, unknown> }): DurableObjectS
 describeOwnerEdgeCeilingContract({
   ceilingOf: ({ ceiling }) => storedOwnerEdgeCeilingOf({ storage: storageOf({ values: new Map([[OWNER_EDGE_CEILING_KEY, ceiling]]) }) }),
 });
+
+const JUDGE_IDENTITY = { model: FAKE_MODEL, promptVersion: FAKE_PROMPT_VERSION };
 
 describe('stored owner edge ceiling', () => {
   it('refuses to answer before the owner ceiling is stored', async () => {
@@ -69,16 +74,24 @@ describe('lowering the edge extraction ceiling', () => {
       owner: primaryOwner(),
       work: async (database, storage, repositories) => {
         const storedCeiling = await storage.get(OWNER_EDGE_CEILING_KEY);
-        await runEdgeSlice({
+        await runChunkEdgeSlice({
           language: VerificationLanguage.Portuguese,
+          judge: { judge: async () => ({ kind: ChunkKind.Other, costUsd: 1 }) },
+          judgeIdentity: JUDGE_IDENTITY,
+          extractionIdentity: JUDGE_IDENTITY,
+          unitOfWork: sqlUnitOfWork({ database }),
           ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
           ownerEdgeCeiling: storedOwnerEdgeCeilingOf({ storage }),
+          ownerIgnoredChunkKinds: storedIgnoredKindsOf({ storage }),
+          judgments: sqlChunkJudgmentRepository({ database }),
+          judgmentPolicy: storedJudgmentPolicyOf({ storage }),
+          windowSha256Of: ({ text }) => sha256Hex({ text }),
           edgeJobs: repositories.edgeJobs,
           spendLedger: sqlSpendLedger({ database }),
           extractor: {
             extract: async ({ text }) => {
               extractions.push(text);
-              return { edges: [], costUsd: 1 };
+              return { kind: ChunkKind.Other, edges: [], costUsd: 1 };
             },
           },
           sources: edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }),
