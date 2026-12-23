@@ -20,6 +20,8 @@ import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import {
   sqlAuditLog,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
   sqlEntityRepository,
   sqlGraphRepository,
   sqlHandoffRepository,
@@ -80,6 +82,8 @@ function roleContextOf({
       ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: TEST_USER_LOCALE.timeZone }),
     },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     entityRepository: sqlEntityRepository({ database }),
     graphRepository: sqlGraphRepository(),

@@ -7,15 +7,14 @@ import {
   forgetSourceStatements,
   insertEdgeStatement,
   isSymmetricRelation,
-  linkIdentityStatement,
-  mergeEntitiesStatements,
   RelationDirection,
   RelationKind,
-  reviewEdgeStatement,
   type GrantScope,
   type ProposedRelationship,
   boxScopeOf,
 } from '@akasha/core';
+import { linkIdentityStatement, mergeEntitiesStatements, reviewEdgeStatement } from '../src/graph-statements';
+
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from '../../core/test/box-fixture';
 import { NOW, scopeOf } from '../../core/test/graph-fixture';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';

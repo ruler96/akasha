@@ -5,12 +5,10 @@ import {
   informedCommitmentStatement,
   informedDateStatement,
   insertEdgeStatement,
-  linkIdentityStatement,
   proposedFactsStatements,
-  reviewEdgeStatement,
-  reviewFactStatement,
   type GraphRepository,
 } from '@akasha/core';
+import { linkIdentityStatement, reviewEdgeStatement, reviewFactStatement } from './graph-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlGraphRepository(): GraphRepository {
