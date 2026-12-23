@@ -185,8 +185,17 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
-    expect(grown).toEqual({ enqueued: 1, alreadyQueued: 0, ineligible: 0, ineligibleByReason: NO_INELIGIBLE, remaining: 0 });
+    expect(grown).toEqual({
+      enqueued: 1,
+      alreadyQueued: 0,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
     expect(enqueued).toEqual([sourceIdOf({ index: 0 })]);
 
     const queued = await enqueueEdgeBacklogOf({
@@ -195,8 +204,17 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
-    expect(queued).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, ineligibleByReason: NO_INELIGIBLE, remaining: 0 });
+    expect(queued).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
   });
 
   it('counts a source as queued when its job carries the raw intake hash', async () => {
@@ -209,9 +227,18 @@ describe('enqueueEdgeBacklogOf', () => {
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
+      chunkJudgments: judgmentsOf({ tallies: [] }),
+      ignoredChunkKinds: DEFAULT_IGNORED_CHUNK_KINDS,
     });
 
-    expect(backlog).toEqual({ enqueued: 0, alreadyQueued: 1, ineligible: 0, ineligibleByReason: NO_INELIGIBLE, remaining: 0 });
+    expect(backlog).toEqual({
+      enqueued: 0,
+      alreadyQueued: 1,
+      ineligible: 0,
+      ineligibleByReason: NO_INELIGIBLE,
+      remaining: 0,
+      byJudgedKind: NO_JUDGED_KINDS,
+    });
     expect(enqueued).toEqual([]);
   });
 
@@ -281,7 +308,7 @@ describe('enqueueEdgeBacklogOf', () => {
   it('counts the judged kinds of the winning judgments as visible or ignored under the owner ignored kinds', async () => {
     const backlog = await enqueueEdgeBacklogOf({
       edgeSources: pagedCatalogOf({ sources: [sourceOf({ index: 0, text: ELIGIBLE_TEXT })], requestedLimits: [], largestPage: [] }),
-      edgeJobs: jobRepositoryOf({ queuedIds: [], enqueued: [] }),
+      edgeJobs: jobRepositoryOf({ queuedKeys: [], enqueued: [] }),
       at: AT,
       ceiling: Sensitivity.Personal,
       limit: LIMIT,
