@@ -1,15 +1,20 @@
 import { env, runInDurableObject } from 'cloudflare:test';
 import type { SqlDatabase, SqlParameter } from '@akasha/core';
 import {
+  sqlBoxRepository,
   sqlExportRepository,
   sqlImportRepository,
   sqlMediaJobRepository,
+  sqlIntakeRepository,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
   sqlMediaPreparationRepository,
   sqlSplitRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlSourceMoveRepository,
-  sqlIntakeRepository,
   sqlVerificationRepository,
 } from '@akasha/store-sqlite';
 import { createDurableDatabase } from '../src/durable-sql-database';
@@ -23,12 +28,17 @@ function brainOf({ owner }: { owner: TestOwner }) {
 
 function repositoriesOf({ database }: { database: SqlDatabase }) {
   return {
+    boxRepository: sqlBoxRepository({ database }),
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
-    intakeRepository: sqlIntakeRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
     mediaJobRepository: sqlMediaJobRepository({ database }),
+    intakeRepository: sqlIntakeRepository({ database }),
+    edgeJobs: sqlEdgeJobRepository({ database }),
+    edgeSources: sqlEdgeSourceCatalog({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
     mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
     splitRepository: sqlSplitRepository({ database }),
     exportRepository: sqlExportRepository({ database }),

@@ -15,7 +15,7 @@ import { recordRead } from './audit';
 import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has sources';
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
@@ -78,7 +78,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
-        const at = nowInstant();
+        const at = instantOf({ clock: context.clock });
         await restoreRepository.restoreBatch({ records: parsed.data, at, isSessionOpen: isOpen });
         const isPending = await restoreRepository.hasPendingSupersessions();
         if (isLastBatch && isPending) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });

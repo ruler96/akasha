@@ -9,7 +9,7 @@ import {
   OPENROUTER_TIMEOUT_ERROR_NAMES,
   OPENROUTER_UNAUTHORIZED_STATUSES,
 } from './constants';
-import { edgePromptOf } from './edge-prompt';
+import { edgePromptOf } from './edge-extraction.prompt';
 import { EDGE_RESPONSE_JSON_SCHEMA, edgeResponseSchema } from './edge-response';
 import { OpenRouterDataCollection, OpenRouterReasoningEffort, OpenRouterResponseFormatType } from './openrouter-enums';
 

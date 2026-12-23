@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Domain, MediaType, Sensitivity, createBoxStatement, type IntakeInsert } from '@akasha/core';
+import { Domain, MediaType, Sensitivity, type IntakeInsert } from '@akasha/core';
+import { createBoxStatement } from '../src/boxes';
 import {
   sqlEntityRepository,
   sqlGraphRepository,

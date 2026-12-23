@@ -4,8 +4,6 @@ import {
   allBoxesOptionOf,
   connectionBoxStateOf,
   Tool,
-  visibleBoxBySlugStatement,
-  visibleBoxesStatement,
   type BoxRecord,
   type ConnectionBoxSelection,
 } from '@akasha/core';
@@ -37,7 +35,7 @@ function isBox(box: BoxRecord | null): box is BoxRecord {
 }
 
 export function registerConnectionTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection } = context;
+  const { database, scope, connection, boxRepository } = context;
   const { role } = scope;
 
   server.registerTool(
@@ -50,7 +48,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
     },
     async () => {
       const selection = await connection.selection();
-      const reachableBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope: { role, allowedBoxes: null } }));
+      const reachableBoxes = await boxRepository.visibleBoxes({ scope: { role, allowedBoxes: null } });
       const choices = isSelectedOwner({ role, selection })
         ? reachableBoxes.filter((box) => isDiscoverableBox({ box, selection }))
         : reachableBoxes;
@@ -86,7 +84,7 @@ export function registerConnectionTools({ server, context }: { server: McpServer
       const isSelectedWithoutBoxes = mode === ConnectionBoxMode.Selected && slugs.length === 0;
       if (isSelectedWithoutBoxes) return errorResult({ message: BOXES_REQUIRED_MESSAGE });
       const reachable = await Promise.all(
-        slugs.map((slug) => database.first<BoxRecord>(visibleBoxBySlugStatement({ scope: { role, allowedBoxes: [slug] }, slug }))),
+        slugs.map((slug) => boxRepository.visibleBoxBySlug({ scope: { role, allowedBoxes: [slug] }, slug })),
       );
       const foundBoxes = reachable.filter(isBox);
       const selection: ConnectionBoxSelection = { mode, boxes: slugs };
