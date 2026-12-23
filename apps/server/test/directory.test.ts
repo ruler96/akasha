@@ -1,7 +1,8 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { redeemInvite, type NewPasskey } from '../src/directory';
-import { nowInstant } from '../src/time';
+import { LocaleSource, systemClock, userLocaleOf } from '@akasha/core';
+import { findOwner, redeemInvite, refreshUserLocale, setOwnerLocale, type NewPasskey } from '../src/directory';
+import { instantOf } from '../src/time';
 import { countRows, seedInvite, seedOpenInvite } from './invite-client';
 
 const ALREADY_EXPIRED_SECONDS = -60;
@@ -25,7 +26,8 @@ async function redeem({
     ownerId,
     displayName: 'Maria',
     passkey: passkeyOf({ credentialId }),
-    at: nowInstant(),
+    userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+    at: instantOf({ clock: systemClock }),
   });
 }
 
@@ -59,5 +61,53 @@ describe('invite redemption in the directory', () => {
     expect(await countRows({ table: 'owners' })).toBe(owners);
     const row = await env.DIRECTORY.prepare('SELECT used_at FROM invites WHERE token_hash = ?').bind(other.tokenHash).first();
     expect(row).toEqual({ used_at: null });
+  });
+});
+
+describe('user locale in the directory', () => {
+  it('a new owner keeps the browser locale captured at invite acceptance', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'locale-capture-credential' });
+    const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+    expect(owner?.userLocale).toEqual({
+      locale: 'pt-BR',
+      timeZone: 'America/Sao_Paulo',
+      localeSource: LocaleSource.Browser,
+      timeZoneSource: LocaleSource.Browser,
+    });
+  });
+
+  it('a sign-in refresh replaces browser values', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'refresh-credential' });
+    await refreshUserLocale({
+      directory: env.DIRECTORY,
+      ownerId,
+      userLocale: userLocaleOf({ browserLanguage: 'en-GB', browserTimeZone: 'Europe/London' }),
+    });
+    const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+    expect(owner?.userLocale.locale).toBe('en-GB');
+    expect(owner?.userLocale.timeZone).toBe('Europe/London');
+  });
+
+  it('a sign-in refresh keeps values the owner set', async () => {
+    const { tokenHash } = await seedOpenInvite({ ownerId: null });
+    const ownerId = crypto.randomUUID();
+    await redeem({ tokenHash, ownerId, credentialId: 'owner-set-credential' });
+    await setOwnerLocale({ directory: env.DIRECTORY, ownerId, locale: 'en-US', timeZone: 'UTC' });
+    await refreshUserLocale({
+      directory: env.DIRECTORY,
+      ownerId,
+      userLocale: userLocaleOf({ browserLanguage: 'pt-BR', browserTimeZone: 'America/Sao_Paulo' }),
+    });
+    const owner = await findOwner({ directory: env.DIRECTORY, ownerId });
+    expect(owner?.userLocale).toEqual({
+      locale: 'en-US',
+      timeZone: 'UTC',
+      localeSource: LocaleSource.OwnerSet,
+      timeZoneSource: LocaleSource.OwnerSet,
+    });
   });
 });
