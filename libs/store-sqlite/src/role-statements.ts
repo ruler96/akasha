@@ -3,7 +3,6 @@ import {
   DATABASE_FALSE,
   EnrichmentStatus,
   FactStatus,
-  HIDDEN_OWNER_NAME,
   type BoxScope,
   type SqlParameter,
   type SqlStatement,
@@ -24,7 +23,7 @@ export function roleTimelineStatement({
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   return {
-    sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts f
+    sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts_unified f
       WHERE f.subject_entity_id = ? AND f.status <> ?${filter.sql}
       ORDER BY f.valid_from, f.id LIMIT ?`,
     params: [entityId, FactStatus.Rejected, ...filter.params, limit],
@@ -42,7 +41,7 @@ export function roleCurrentFactsStatement({
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   return {
-    sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts f
+    sql: `SELECT ${ROLE_FACT_COLUMNS} FROM facts_unified f
       WHERE f.subject_entity_id = ? AND f.status = ? AND f.valid_to IS NULL${filter.sql}
       ORDER BY f.valid_from, f.id LIMIT ?`,
     params: [entityId, FactStatus.Accepted, ...filter.params, limit],
@@ -63,16 +62,15 @@ export function roleOpenCommitmentsStatement({
   limit: number;
 }): SqlStatement {
   const filter = rowScopeClauseSql({ boxScope, prefix: 'c.' });
-  const ownerScope = boxScopeConditionSql({ boxScope, prefix: 'o.' });
   const ownerFilter: { sql: string; params: SqlParameter[] } =
     entityId === undefined ? { sql: '', params: [] } : { sql: ' AND c.owner_entity_id = ?', params: [entityId] };
   return {
-    sql: `SELECT c.id AS id, CASE WHEN ${ownerScope.sql} THEN o.canonical_name ELSE ? END AS owner, c.description AS description, c.due_date AS dueDate,
-        c.status AS status, c.source_id AS sourceId, c.domain AS domain, c.sensitivity AS sensitivity
-      FROM commitments c JOIN entities o ON o.id = c.owner_entity_id
+    sql: `SELECT c.id AS id, (SELECT n.name FROM entity_names n WHERE n.entity_id = c.owner_entity_id AND n.box_id = c.box_id ORDER BY n.id LIMIT 1) AS owner,
+        c.description AS description, c.due_date AS dueDate, c.status AS status, c.source_id AS sourceId, c.domain AS domain, c.sensitivity AS sensitivity
+      FROM commitments_unified c
       WHERE c.status = ? AND c.due_date >= ? AND c.due_date <= ?${ownerFilter.sql}${filter.sql}
       ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [...ownerScope.params, HIDDEN_OWNER_NAME, CommitmentStatus.Open, from, until, ...ownerFilter.params, ...filter.params, limit],
+    params: [CommitmentStatus.Open, from, until, ...ownerFilter.params, ...filter.params, limit],
   };
 }
 
@@ -162,27 +160,28 @@ export function roleFactStatement({ boxScope, factId }: { boxScope: BoxScope; fa
   const filter = rowScopeClauseSql({ boxScope, prefix: 'f.' });
   return {
     sql: `SELECT ${ROLE_FACT_COLUMNS}, f.subject_entity_id AS entityId, f.superseded_by AS supersededBy, f.box_id AS boxId
-      FROM facts f WHERE f.id = ?${filter.sql}`,
+      FROM facts_unified f WHERE f.id = ?${filter.sql}`,
     params: [factId, ...filter.params],
   };
 }
 
 export function entityByAliasStatement({ boxScope, normalizedAlias }: { boxScope: BoxScope; normalizedAlias: string }): SqlStatement {
   const aliasScope = rowScopeClauseSql({ boxScope, prefix: 'a.' });
-  const entityScope = rowScopeClauseSql({ boxScope, prefix: 'e.' });
+  const nameScope = rowScopeClauseSql({ boxScope, prefix: 'n.' });
   return {
-    sql: `SELECT DISTINCT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
-      FROM entity_aliases a JOIN entities e ON e.id = a.entity_id
-      WHERE a.normalized_alias = ?${aliasScope.sql}${entityScope.sql}`,
-    params: [normalizedAlias, ...aliasScope.params, ...entityScope.params],
+    sql: `SELECT a.entity_id AS entityId, MIN(n.name) AS name, MIN(n.kind) AS kind, n.domain AS domain, n.sensitivity AS sensitivity, n.box_id AS boxId
+      FROM entity_aliases_unified a JOIN entity_names n ON n.entity_id = a.entity_id AND n.box_id = a.box_id
+      WHERE a.normalized_alias = ?${aliasScope.sql}${nameScope.sql}
+      GROUP BY a.entity_id, n.box_id`,
+    params: [normalizedAlias, ...aliasScope.params, ...nameScope.params],
   };
 }
 
 export function entitiesInScopeStatement({ boxScope }: { boxScope: BoxScope }): SqlStatement {
-  const filter = boxScopeConditionSql({ boxScope, prefix: 'e.' });
+  const filter = boxScopeConditionSql({ boxScope, prefix: 'n.' });
   return {
-    sql: `SELECT e.id AS entityId, e.canonical_name AS name, e.kind AS kind, e.domain AS domain, e.sensitivity AS sensitivity, e.box_id AS boxId
-      FROM entities e WHERE ${filter.sql}`,
+    sql: `SELECT n.entity_id AS entityId, n.name AS name, n.kind AS kind, n.domain AS domain, n.sensitivity AS sensitivity, n.box_id AS boxId
+      FROM entity_names n WHERE ${filter.sql}`,
     params: filter.params,
   };
 }

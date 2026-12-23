@@ -31,7 +31,7 @@ type RelationshipToolsContext = Pick<
   | 'clientId'
   | 'clock'
   | 'database'
-  | 'entityRepository'
+  | 'unifiedEntityRepository'
   | 'graphReadModel'
   | 'ownerIgnoredChunkKinds'
   | 'scope'
@@ -52,7 +52,7 @@ export function registerRelationshipTools({ server, context }: { server: ToolSer
     if (box === null) return null;
     return {
       boxId: box.id,
-      entity: await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: { boxId: box.id } }),
+      entity: await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: { boxId: box.id } }),
     };
   }
 

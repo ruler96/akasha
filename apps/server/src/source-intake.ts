@@ -90,6 +90,7 @@ type IngestSourceContext = Pick<
   | 'edgeJobs'
   | 'edgeJobIdentity'
   | 'entityRepository'
+  | 'unifiedEntityRepository'
   | 'graphRepository'
   | 'edgeOriginRepository'
   | 'intakeRepository'
@@ -181,6 +182,7 @@ export async function ingestSource({
       ? NO_CLASSIFICATION
       : await classificationOperations({
           entities: context.entityRepository,
+          unifiedEntities: context.unifiedEntityRepository,
           auditLog,
           graphRepository: context.graphRepository,
           edgeOriginRepository: context.edgeOriginRepository,

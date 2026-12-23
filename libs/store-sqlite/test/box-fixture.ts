@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto';
-import { DATABASE_FALSE, DATABASE_TRUE, Domain, FactStatus, MediaType, segmentsOf, Sensitivity, type SqlDatabase } from '@akasha/core';
+import {
+  EntityKind,
+  DATABASE_FALSE,
+  DATABASE_TRUE,
+  Domain,
+  FactStatus,
+  MediaType,
+  segmentsOf,
+  Sensitivity,
+  type SqlDatabase,
+} from '@akasha/core';
 import { createEntityStatements, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { NOW } from './graph-fixture';
 
@@ -82,15 +92,17 @@ export async function seedBoxEntity({
       externalReference: null,
     }),
     ...createEntityStatements({
-      request: { name, aliases: [name] },
+      request: { name, aliases: [name], kind: EntityKind.Person },
       domain: box.domain,
       sensitivity: box.sensitivity,
       boxId,
       originSourceId: sourceId,
+      at: NOW,
+      aliasMatches: [],
     }),
   ]);
   const entity = await database.first<{ id: number }>({
-    sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+    sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
     params: [name, boxId],
   });
   if (entity === null) throw new Error(`Entity not seeded: ${name}`);

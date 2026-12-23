@@ -18,6 +18,7 @@ import type {
   EdgeJobRepository,
   EdgeSourceCatalog,
   EntityRepository,
+  UnifiedEntityNames,
   GraphRepository,
   EdgeOriginRepository,
   RoleReadModel,
@@ -81,6 +82,7 @@ export type RoleContext = {
   edgeJobIdentity: ChunkJudgmentIdentity;
   edgeSources: EdgeSourceCatalog;
   entityRepository: EntityRepository;
+  unifiedEntityRepository: UnifiedEntityNames;
   graphRepository: GraphRepository;
   edgeOriginRepository: EdgeOriginRepository;
   harnessReadModel: HarnessReadModel;

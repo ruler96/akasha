@@ -43,7 +43,7 @@ function relationship(overrides: Partial<ProposedRelationship>): ProposedRelatio
 
 async function originOf({ entityId }: { entityId: number }): Promise<string> {
   const row = await database.first<{ source: string }>({
-    sql: 'SELECT origin_source_id AS source FROM entities WHERE id = ?',
+    sql: 'SELECT origin_source_id AS source FROM entity_names WHERE entity_id = ? ORDER BY id LIMIT 1',
     params: [entityId],
   });
   if (row === null) throw new Error(`Entity not seeded: ${entityId}`);

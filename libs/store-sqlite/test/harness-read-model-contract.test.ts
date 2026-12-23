@@ -1,4 +1,4 @@
-import { MediaType, segmentsOf } from '@akasha/core';
+import { EntityKind, MediaType, segmentsOf } from '@akasha/core';
 import { createEntityStatements, insertEdgeStatement, insertFactStatements, intakeStatements } from '../src/graph-statements';
 import { describe } from 'vitest';
 import { runHarnessReadModelContract, type HarnessSeed } from '../../core/test/contract/harness-read-model-contract';
@@ -31,10 +31,18 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): HarnessSeed 
     },
     entity: async ({ name, boxId, domain, sensitivity }) => {
       await database.transaction(
-        createEntityStatements({ request: { name, aliases: [] }, domain, sensitivity, boxId, originSourceId: ORIGIN_SOURCE_ID }),
+        createEntityStatements({
+          request: { name, aliases: [], kind: EntityKind.Person },
+          domain,
+          sensitivity,
+          boxId,
+          originSourceId: ORIGIN_SOURCE_ID,
+          at: NOW,
+          aliasMatches: [],
+        }),
       );
       const row = await database.first<{ id: number }>({
-        sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+        sql: 'SELECT entity_id AS id FROM entity_names WHERE name = ? AND box_id = ?',
         params: [name, boxId],
       });
       if (row === null) throw new Error(`Entity not seeded: ${name}`);

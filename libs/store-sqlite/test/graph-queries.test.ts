@@ -222,7 +222,9 @@ describe('entities, evidence and sources', () => {
   });
 
   it('reads the canonical name of an entity', async () => {
-    expect(await database.first(entityNameStatement({ entityId: rafaelId }))).toEqual({ canonicalName: 'Rafael Lima' });
+    expect(await database.first(entityNameStatement({ entityId: rafaelId, boxId: boxIdOf({ source: WORK_SOURCE }) }))).toEqual({
+      canonicalName: 'Rafael Lima',
+    });
   });
 
   it('finds mentions and dates of evidence', async () => {

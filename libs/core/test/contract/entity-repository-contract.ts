@@ -1,9 +1,12 @@
 import { expect, it } from 'vitest';
 import { AgentRole, Domain, Sensitivity } from '../../src/contract';
+import { EntityKind } from '../../src/graph-enums';
 import type { GrantScope } from '../../src/boxes';
 import type { EntityRepository } from '../../src/entity-repository';
 import { normalizeText } from '../../src/text';
 import type { UnitOfWork, WriteOperation } from '../../src/unit-of-work';
+
+const NOW = '2026-12-01T00:00:00.000Z';
 
 export type ContractBox = { id: number; slug: string };
 
@@ -32,11 +35,13 @@ function createOperation({
   boxId: number;
 }): WriteOperation {
   return repository.createEntityOperation({
-    request: { name, aliases },
+    request: { name, aliases, kind: EntityKind.Person },
     domain: Domain.Work,
     sensitivity: Sensitivity.Public,
     boxId,
     originSourceId: ORIGIN_SOURCE_ID,
+    at: NOW,
+    aliasMatches: [],
   });
 }
 

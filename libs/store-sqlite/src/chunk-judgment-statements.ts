@@ -42,15 +42,15 @@ export function insertEdgeOriginStatements({ edgeKey, sourceId, windowIndex, win
   const edgeParams = [...endpoints.params, edgeKey.relation, edgeKey.validFrom];
   return [
     {
-      sql: `DELETE FROM edge_origins WHERE window_index IS NULL AND ? IS NOT NULL
-        AND edge_id IN (SELECT e.id FROM edges e WHERE ${edgeMatch})`,
+      sql: `DELETE FROM edge_origins_unified WHERE window_index IS NULL AND ? IS NOT NULL
+        AND edge_id IN (SELECT e.id FROM edges_unified e WHERE ${edgeMatch})`,
       params: [windowIndex, ...edgeParams],
     },
     {
-      sql: `INSERT INTO edge_origins (edge_id, source_id, window_index, window_sha256)
-        SELECT e.id, ?, ?, ? FROM edges e
+      sql: `INSERT INTO edge_origins_unified (edge_id, source_id, window_index, window_sha256)
+        SELECT e.id, ?, ?, ? FROM edges_unified e
         WHERE ${edgeMatch}
-          AND NOT EXISTS (SELECT 1 FROM edge_origins o WHERE o.edge_id = e.id AND o.source_id = ? AND o.window_index IS ?)`,
+          AND NOT EXISTS (SELECT 1 FROM edge_origins_unified o WHERE o.edge_id = e.id AND o.source_id = ? AND o.window_index IS ?)`,
       params: [sourceId, windowIndex, windowSha256, ...edgeParams, sourceId, windowIndex],
     },
   ];

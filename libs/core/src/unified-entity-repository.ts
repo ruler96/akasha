@@ -25,7 +25,10 @@ export type AttachEntityNameRequest = {
   domain: Domain;
   sensitivity: Sensitivity;
   originSourceId: string;
+  at: string;
 };
+
+export type EntityAliasMatch = { entityId: number; boxId: number };
 
 export type UnifiedMergeRequest = {
   survivorEntityId: number;
@@ -37,7 +40,19 @@ export type UnifiedMergeRequest = {
 export type UnifiedEntityRepository = {
   visibleNamesOf({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]>;
   visibleNamesByNormalizedName({ grant, normalizedName }: { grant: GrantScope; normalizedName: string }): Promise<UnifiedEntityName[]>;
+  visibleAliasMatchesByNormalizedAlias({
+    grant,
+    normalizedAlias,
+  }: {
+    grant: GrantScope;
+    normalizedAlias: string;
+  }): Promise<EntityAliasMatch[]>;
   attachNameOperation(request: AttachEntityNameRequest): WriteOperation;
   mergeOperation(request: UnifiedMergeRequest): WriteOperation;
   unmergeOperation({ legacyEntityId }: { legacyEntityId: number }): WriteOperation;
 };
+
+export type UnifiedEntityNames = Pick<
+  UnifiedEntityRepository,
+  'visibleNamesByNormalizedName' | 'visibleAliasMatchesByNormalizedAlias' | 'attachNameOperation'
+>;

@@ -48,7 +48,7 @@ type ReadToolsContext = Pick<
   | 'database'
   | 'embedder'
   | 'embeddingBackfill'
-  | 'entityRepository'
+  | 'unifiedEntityRepository'
   | 'graphReadModel'
   | 'lexicalIndex'
   | 'ownerIgnoredChunkKinds'
@@ -190,7 +190,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       annotations: READ_ANNOTATIONS,
     },
     async ({ entity, limit }) => {
-      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
+      const found = await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
       const records = found === null ? [] : await roleReadModel.timeline({ scope, entityId: found.entityId, limit });
       await recordRead({
         auditLog: context.auditLog,
@@ -215,7 +215,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       annotations: READ_ANNOTATIONS,
     },
     async ({ name, limit }) => {
-      const found = await resolveEntity({ entities: context.entityRepository, grant: scope, name, scope: null });
+      const found = await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name, scope: null });
       if (found === null) {
         await recordRead({
           auditLog: context.auditLog,
@@ -274,7 +274,7 @@ export function registerReadTools({ server, context }: { server: ToolServer; con
       const found =
         entity === undefined
           ? undefined
-          : await resolveEntity({ entities: context.entityRepository, grant: scope, name: entity, scope: null });
+          : await resolveEntity({ unifiedEntities: context.unifiedEntityRepository, grant: scope, name: entity, scope: null });
       const isEntityOutOfScope = entity !== undefined && found === null;
       const records = isEntityOutOfScope
         ? []

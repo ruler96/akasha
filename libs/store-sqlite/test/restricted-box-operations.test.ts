@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Domain, MediaType, Sensitivity, type IntakeInsert } from '@akasha/core';
+import { EntityKind, Domain, MediaType, Sensitivity, type IntakeInsert } from '@akasha/core';
 import { createBoxStatement } from '../src/boxes';
 import {
   sqlEntityRepository,
@@ -107,11 +107,13 @@ describe('restricted box operations', () => {
     await sqlUnitOfWork({ database }).commit({
       operations: [
         sqlEntityRepository({ database }).createEntityOperation({
-          request: { name: entityName, aliases: [] },
+          request: { name: entityName, aliases: [], kind: EntityKind.Person },
           domain: Domain.Work,
           sensitivity: Sensitivity.Public,
           boxId,
           originSourceId: SOURCE_ID,
+          at: NOW,
+          aliasMatches: [],
         }),
         sqlGraphRepository().proposedFactsOperation({
           facts: [{ predicate: 'works_at', object: 'Acme', validFrom: NOW, confidence: 0.9 }],

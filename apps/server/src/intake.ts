@@ -14,6 +14,8 @@ import {
   type ProposedRelationship,
   type Sensitivity,
   type WriteOperation,
+  EntityKind,
+  type UnifiedEntityNames,
 } from '@akasha/core';
 import { unjudgedEdgeOperationsOf } from './edge-origin-operations';
 import { ensureEntities, resolveEntity, targetOfName } from './entities';
@@ -41,13 +43,13 @@ export function proposedRelationshipOf({ relationship }: { relationship: Relatio
 }
 
 async function endpointOf({
-  entities,
+  unifiedEntities,
   grant,
   targets,
   name,
   boxId,
 }: {
-  entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   grant: GrantScope;
   targets: Map<string, EntityTarget>;
   name: string;
@@ -55,13 +57,14 @@ async function endpointOf({
 }): Promise<EntityTarget | null> {
   const listed = targets.get(normalizeText({ text: name }));
   if (listed !== undefined) return listed;
-  const existing = await resolveEntity({ entities, grant, name, scope: { boxId } });
+  const existing = await resolveEntity({ unifiedEntities, grant, name, scope: { boxId } });
   if (existing === null) return null;
   return targetOfEntity({ entity: existing });
 }
 
 export async function classificationOperations({
   entities,
+  unifiedEntities,
   auditLog,
   graphRepository,
   edgeOriginRepository,
@@ -75,6 +78,7 @@ export async function classificationOperations({
   at,
 }: {
   entities: EntityRepository;
+  unifiedEntities: UnifiedEntityNames;
   auditLog: AuditLog;
   graphRepository: GraphRepository;
   edgeOriginRepository: EdgeOriginRepository;
@@ -90,12 +94,13 @@ export async function classificationOperations({
   const relationships: Relationship[] = classification.relationships === undefined ? [] : classification.relationships;
   const { operations, targets } = await ensureEntities({
     entities,
+    unifiedEntities,
     auditLog,
     grant,
     requests: [
-      ...classification.people.map((person) => ({ name: person.canonical, aliases: [person.mention] })),
-      ...classification.facts.map((fact) => ({ name: fact.subject, aliases: [] })),
-      ...classification.commitments.map((commitment) => ({ name: commitment.who, aliases: [] })),
+      ...classification.people.map((person) => ({ name: person.canonical, aliases: [person.mention], kind: EntityKind.Person })),
+      ...classification.facts.map((fact) => ({ name: fact.subject, aliases: [], kind: EntityKind.Person })),
+      ...classification.commitments.map((commitment) => ({ name: commitment.who, aliases: [], kind: EntityKind.Person })),
     ],
     domain,
     sensitivity,
@@ -107,8 +112,8 @@ export async function classificationOperations({
   const endpoints = await Promise.all(
     relationships.map(async (relationship) => ({
       relationship,
-      from: await endpointOf({ entities, grant, targets, name: relationship.from, boxId }),
-      to: await endpointOf({ entities, grant, targets, name: relationship.to, boxId }),
+      from: await endpointOf({ unifiedEntities, grant, targets, name: relationship.from, boxId }),
+      to: await endpointOf({ unifiedEntities, grant, targets, name: relationship.to, boxId }),
     })),
   );
   const resolved = endpoints.flatMap(({ relationship, from, to }) => {
