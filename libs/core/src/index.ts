@@ -10,6 +10,7 @@ export {
   localeOfAcceptLanguage,
   parseBrowserLocale,
   parseBrowserTimeZone,
+  PORTUGUESE_LOCALE,
   userLocaleOf,
   type UserLocale,
 } from './locale';
