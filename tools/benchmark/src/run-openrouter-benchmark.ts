@@ -5,9 +5,9 @@ import { COST_DECIMALS, HAIKU_REFERENCE_NAME, JSON_INDENT, OPENROUTER_SAFETY_MAR
 import { readBenchmarkArguments } from './benchmark-arguments';
 import { loadGold } from './input';
 import { estimateAllModels, fetchOpenRouterModels } from './openrouter-cost';
-import { nodeFetcher } from './node-adapters';
 import { formatRanking, loadReference, QUALITY_NOTE, roundRow, runBenchmark, type BenchmarkRow } from './openrouter-benchmark';
 import { fetchAccountUsage, loadOpenRouterKey, type AccountUsage } from './openrouter';
+import { nodeFetcher } from './node-adapters';
 import { HAIKU_REFERENCE_PATH, OPENROUTER_BENCHMARK_PATH, OPENROUTER_SPEND_PATH, RULES_REFERENCE_PATH } from './paths';
 
 const rowsSchema = z.object({ rows: z.array(z.custom<BenchmarkRow>()) });
