@@ -28,11 +28,15 @@ const STAGED_KEYS: (keyof LegacyTableNames)[] = [
   'identityLinks',
 ];
 
+const ALIAS_ID_SELECT_SQL = `${LIVE_LEGACY_TABLE_NAMES.entityAliasId} AS ${LEGACY_STAGING_TABLE_NAMES.entityAliasId}, `;
+
+function stagingCopyStatement({ key }: { key: keyof LegacyTableNames }): SqlStatement {
+  const idSelectSql = key === 'entityAliases' ? ALIAS_ID_SELECT_SQL : '';
+  return { sql: `CREATE TABLE ${LEGACY_STAGING_TABLE_NAMES[key]} AS SELECT ${idSelectSql}* FROM ${LIVE_LEGACY_TABLE_NAMES[key]} WHERE 0`, params: [] };
+}
+
 function stagingCopyStatements(): SqlStatement[] {
-  return STAGED_KEYS.map((key) => ({
-    sql: `CREATE TABLE ${LEGACY_STAGING_TABLE_NAMES[key]} AS SELECT * FROM ${LIVE_LEGACY_TABLE_NAMES[key]} WHERE 0`,
-    params: [],
-  }));
+  return STAGED_KEYS.map((key) => stagingCopyStatement({ key }));
 }
 
 function plainInsertStatement({ table, columns }: { table: string; columns: Record<string, SqlParameter> }): SqlStatement {
@@ -77,20 +81,6 @@ function stagedRecordStatements({ record }: { record: LegacyRestoreRecord }): Sq
         scope: record,
       }),
       selfMappedStatement({ kind: ExportRecordKind.Entity, id: record.id }),
-    ];
-  }
-  if (record.record === ExportRecordKind.Alias) {
-    return [
-      scopedInsertStatement({
-        table: LEGACY_STAGING_TABLE_NAMES.entityAliases,
-        columns: {
-          normalized_alias: record.normalizedAlias,
-          alias: record.alias,
-          entity_id: record.entityId,
-          origin_source_id: record.originSourceId,
-        },
-        scope: record,
-      }),
     ];
   }
   if (record.record === ExportRecordKind.Evidence) {
@@ -217,10 +207,29 @@ function stagingDropStatements(): SqlStatement[] {
   return STAGED_KEYS.map((key) => ({ sql: `DROP TABLE ${LEGACY_STAGING_TABLE_NAMES[key]}`, params: [] }));
 }
 
+function aliasStatement({ record, aliasId }: { record: Extract<LegacyRestoreRecord, { record: ExportRecordKind.Alias }>; aliasId: number }): SqlStatement {
+  return scopedInsertStatement({
+    table: LEGACY_STAGING_TABLE_NAMES.entityAliases,
+    columns: {
+      [LEGACY_STAGING_TABLE_NAMES.entityAliasId]: aliasId,
+      normalized_alias: record.normalizedAlias,
+      alias: record.alias,
+      entity_id: record.entityId,
+      origin_source_id: record.originSourceId,
+    },
+    scope: record,
+  });
+}
+
 export function legacyCommitStatements({ records }: { records: LegacyRestoreRecord[] }): SqlStatement[] {
+  const aliases = records.filter((record) => record.record === ExportRecordKind.Alias);
   return [
     ...stagingCopyStatements(),
-    ...records.flatMap((record) => stagedRecordStatements({ record })),
+    ...records.flatMap((record) =>
+      record.record === ExportRecordKind.Alias
+        ? [aliasStatement({ record, aliasId: aliases.indexOf(record) + 1 })]
+        : stagedRecordStatements({ record }),
+    ),
     ...statementsOfScript(unifiedEntitiesMigrationSql({ legacy: LEGACY_STAGING_TABLE_NAMES })),
     ...searchIndexStatements(),
     ...stagingDropStatements(),

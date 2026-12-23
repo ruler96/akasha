@@ -10,4 +10,5 @@ export const LEGACY_STAGING_TABLE_NAMES: LegacyTableNames = {
   edgeOrigins: 'legacy_edge_origins',
   identityLinks: 'legacy_identity_links',
   sources: LIVE_LEGACY_TABLE_NAMES.sources,
+  entityAliasId: 'id',
 };
