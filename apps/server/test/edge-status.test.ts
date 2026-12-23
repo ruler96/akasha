@@ -4,12 +4,12 @@ import {
   Domain,
   EDGE_SPEND_PROVIDER,
   EdgeJobState,
-  memorySpendLedger,
   Sensitivity,
   systemClock,
   localDayOf,
   type SqlDatabase,
 } from '@akasha/core';
+import { memorySpendLedger } from '../../../libs/core/test/memory-spend-ledger';
 import { sqlEdgeJobRepository, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { edgeExtractionStatusOf } from '../src/edge-status';

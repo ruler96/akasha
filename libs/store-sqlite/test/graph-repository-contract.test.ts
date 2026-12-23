@@ -1,0 +1,136 @@
+import { normalizeText } from '@akasha/core';
+import { createEntityStatements, insertEdgeStatement, insertFactStatements } from '../src/graph-statements';
+import { describe } from 'vitest';
+import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from '../../core/test/contract/graph-repository-contract';
+import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { NOW } from './graph-fixture';
+import { sqlGraphRepository, sqlUnitOfWork } from '../src';
+import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
+
+async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts' | 'edges' }): Promise<number> {
+  const row = await database.first<{ id: number }>({ sql: `SELECT MAX(id) AS id FROM ${table}`, params: [] });
+  if (row === null) throw new Error(`No row in ${table}`);
+  return row.id;
+}
+
+function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
+  return {
+    source: async ({ id, boxId, domain, sensitivity }) => {
+      await database.transaction(sourceIntakeStatements({ id, boxId, domain, sensitivity, injectionSuspected: false }));
+    },
+    entity: async ({ name, boxId, domain, sensitivity, originSourceId }) => {
+      await database.transaction(createEntityStatements({ request: { name, aliases: [] }, domain, sensitivity, boxId, originSourceId }));
+      const row = await database.first<{ id: number }>({
+        sql: 'SELECT id FROM entities WHERE canonical_name = ? AND box_id = ?',
+        params: [name, boxId],
+      });
+      if (row === null) throw new Error(`Entity not seeded: ${name}`);
+      return row.id;
+    },
+    alias: async ({ entityId, alias, originSourceId }) => {
+      await database.run({
+        sql: `INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
+          SELECT ?, ?, id, domain, sensitivity, box_id, ? FROM entities WHERE id = ?`,
+        params: [normalizeText({ text: alias }), alias, originSourceId, entityId],
+      });
+    },
+    fact: async ({ subjectEntityId, predicate, objectText, validFrom, status, sourceId, boxId, domain, sensitivity }) => {
+      await database.transaction(
+        insertFactStatements({
+          entity: { entityId: subjectEntityId },
+          predicate,
+          object: objectText,
+          validFrom,
+          validTo: null,
+          confidence: 1,
+          originModel: 'test',
+          status,
+          sourceId,
+          domain,
+          sensitivity,
+          boxId,
+          indexText: objectText,
+        }),
+      );
+      return lastIdOf({ database, table: 'facts' });
+    },
+    edge: async ({ fromEntityId, toEntityId, relation, status, sourceId, boxId, domain, sensitivity }) => {
+      await database.transaction([
+        insertEdgeStatement({
+          from: { entityId: fromEntityId },
+          to: { entityId: toEntityId },
+          relationship: { relation, label: null, validFrom: NOW, validTo: null, confidence: 1, evidence: 'contract' },
+          originModel: 'test',
+          sourceId,
+          domain,
+          sensitivity,
+          boxId,
+          status,
+        }),
+      ]);
+      return lastIdOf({ database, table: 'edges' });
+    },
+  };
+}
+
+function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphInspector {
+  return {
+    sources: () => database.all({ sql: 'SELECT id FROM sources ORDER BY id', params: [] }),
+    queue: () => database.all({ sql: 'SELECT source_id AS sourceId, status FROM enrichment_queue ORDER BY source_id', params: [] }),
+    entities: () =>
+      database.all({
+        sql: 'SELECT id, canonical_name AS canonicalName, origin_source_id AS originSourceId FROM entities ORDER BY id',
+        params: [],
+      }),
+    aliases: () =>
+      database.all({
+        sql: 'SELECT entity_id AS entityId, alias, origin_source_id AS originSourceId FROM entity_aliases ORDER BY rowid',
+        params: [],
+      }),
+    facts: () =>
+      database.all({
+        sql: `SELECT id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_to AS validTo,
+          superseded_by AS supersededBy, status, source_id AS sourceId, box_id AS boxId FROM facts ORDER BY id`,
+        params: [],
+      }),
+    edges: () =>
+      database.all({
+        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, source_id AS sourceId FROM edges ORDER BY id',
+        params: [],
+      }),
+    evidence: () =>
+      database.all({
+        sql: 'SELECT id, source_id AS sourceId, kind, quote, iso_date AS isoDate, box_id AS boxId FROM evidence ORDER BY id',
+        params: [],
+      }),
+    commitments: () =>
+      database.all({
+        sql: `SELECT id, owner_entity_id AS ownerEntityId, description, due_date AS dueDate, status, source_id AS sourceId,
+          box_id AS boxId FROM commitments ORDER BY id`,
+        params: [],
+      }),
+    identityLinks: () =>
+      database.all({
+        sql: 'SELECT entity_a_id AS entityAId, entity_b_id AS entityBId FROM identity_links ORDER BY entity_a_id, entity_b_id',
+        params: [],
+      }),
+  };
+}
+
+describe('sqlGraphRepository contract', () => {
+  runGraphRepositoryContract({
+    createFixture: async () => {
+      const database = new NodeSqliteDatabase();
+      const boxId = await seedBoxWork({ database, slug: 'graph-open', restricted: false });
+      const restrictedBoxId = await seedBoxWork({ database, slug: 'graph-vault', restricted: true });
+      return {
+        repository: sqlGraphRepository(),
+        unitOfWork: sqlUnitOfWork({ database }),
+        seed: sqlSeedOf({ database }),
+        inspect: sqlInspectorOf({ database }),
+        boxId,
+        restrictedBoxId,
+      };
+    },
+  });
+});
