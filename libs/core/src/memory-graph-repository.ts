@@ -344,11 +344,12 @@ export function memoryGraphRepository({ state }: { state: MemoryGraphState }): G
             });
         },
       }),
-    acceptAutomaticallyOperation: ({ edgeIds }) =>
+    acceptAutomaticallyOperation: ({ limit }) =>
       operationOf({
         change: () => {
           state.edges
-            .filter((edge) => edgeIds.includes(edge.id) && edge.status === FactStatus.Proposed)
+            .filter((edge) => edge.status === FactStatus.Proposed)
+            .slice(0, limit)
             .forEach((edge) => {
               edge.status = FactStatus.Accepted;
               edge.reviewOrigin = ReviewOrigin.Automatic;

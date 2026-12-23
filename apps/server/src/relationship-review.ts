@@ -12,8 +12,8 @@ export async function acceptProposedRelationships({
   unitOfWork: UnitOfWork;
   boxScope: BoxScope;
 }): Promise<void> {
-  const edgeIds = await graphReadModel.proposedEdgeIds({ limit: RELATIONSHIP_ACCEPT_BATCH_SIZE, boxScope });
-  if (edgeIds.length === 0) return;
-  await unitOfWork.commit({ operations: [graphRepository.acceptAutomaticallyOperation({ edgeIds })] });
+  const proposedEdgeIds = await graphReadModel.proposedEdgeIds({ limit: 1, boxScope });
+  if (proposedEdgeIds.length === 0) return;
+  await unitOfWork.commit({ operations: [graphRepository.acceptAutomaticallyOperation({ limit: RELATIONSHIP_ACCEPT_BATCH_SIZE })] });
   return acceptProposedRelationships({ graphReadModel, graphRepository, unitOfWork, boxScope });
 }

@@ -2,6 +2,7 @@ import {
   CommitmentStatus,
   DATABASE_FALSE,
   DATABASE_TRUE,
+  EDGE_MERGE_CANDIDATE_LABEL,
   EnrichmentStatus,
   EntityKind,
   EvidenceKind,
@@ -9,7 +10,6 @@ import {
   FactStatus,
   isSymmetricRelation,
   normalizeText,
-  placeholders,
   SearchKind,
   STORAGE_PREFIX,
   type Domain,
@@ -66,10 +66,10 @@ export function reviewEdgeStatement({ edgeId, status }: { edgeId: number; status
   return { sql: 'UPDATE edges SET status = ?, review_origin = ? WHERE id = ?', params: [status, ReviewOrigin.Owner, edgeId] };
 }
 
-export function acceptAutomaticallyStatement({ edgeIds }: { edgeIds: number[] }): SqlStatement {
+export function acceptAutomaticallyStatement({ limit }: { limit: number }): SqlStatement {
   return {
-    sql: `UPDATE edges SET status = ?, review_origin = ? WHERE status = ? AND id IN (${placeholders({ values: edgeIds })})`,
-    params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, ...edgeIds],
+    sql: `UPDATE edges SET status = ?, review_origin = ? WHERE id IN (SELECT id FROM edges WHERE status = ? AND label IS NOT ? ORDER BY id LIMIT ?)`,
+    params: [FactStatus.Accepted, ReviewOrigin.Automatic, FactStatus.Proposed, EDGE_MERGE_CANDIDATE_LABEL, limit],
   };
 }
 
