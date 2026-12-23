@@ -1,12 +1,10 @@
 import {
   type MediaBlobStore,
   backoffMillisecondsOf,
-  dueMediaJobStatement,
   isEmailOf,
   isGenericMimeOf,
   MEDIA_SNIFF_HEAD_BYTES,
   parseEmailOf,
-  heldMediaJobsStatement,
   holdMediaJobStatement,
   holdReasonOf,
   indexExtractedTextStatements,
@@ -38,7 +36,6 @@ import {
   unrecognizedMediaReasonOf,
   mediaKindOf,
   MediaJobStatus,
-  nextMediaJobAttemptStatement,
   requeueMediaJobStatement,
   retryMediaJobStatement,
   sourceTextStatement,
@@ -50,6 +47,8 @@ import {
   extractWithTilesOf,
   type DueMediaJob,
   type ExtractedText,
+  type HeldMediaJob,
+  type MediaJobRepository,
   type MediaPreparationRow,
   type MediaTextExtractor,
   type SourceTextRow,
@@ -73,8 +72,6 @@ type MediaRange = { offset: number; length: number };
 export type ReadMedia = ({ sha256, range }: { sha256: string; range: MediaRange | null }) => Promise<ArrayBuffer | null>;
 
 export type MediaVerifier = ({ text }: { text: string }) => Promise<VerificationDecision | null>;
-
-type HeldMediaJob = { sourceId: string; sha256: string; attempts: number; heldText: string | null; heldDecision: string | null };
 
 export function readMediaOf({ blobs }: { blobs: MediaBlobStore }): ReadMedia {
   return async ({ sha256, range }) => {
@@ -276,14 +273,16 @@ async function reapplyHeldJob({ database, job, clock }: { database: SqlDatabase;
 // NB ADR 0020: a move re-applies the held jobs of the moved sources to their new box, with the text and Jev decision already kept.
 export async function reapplyHeldJobs({
   database,
+  mediaJobRepository,
   sourceIds,
   clock,
 }: {
   database: SqlDatabase;
+  mediaJobRepository: MediaJobRepository;
   sourceIds: string[];
   clock: Clock;
 }): Promise<void> {
-  const held = await database.all<HeldMediaJob>(heldMediaJobsStatement({ sourceIds }));
+  const held = await mediaJobRepository.heldMediaJobs({ sourceIds });
   await held.reduce(async (previous, job) => {
     await previous;
     await reapplyHeldJob({ clock, database, job });
@@ -561,6 +560,7 @@ async function runJob({
 // NB ADR 0015: a slice stops starting jobs after its time box, so one alarm never holds the owner's object for long.
 export async function runExtractionSlice({
   database,
+  mediaJobRepository,
   extractor,
   readMedia,
   verify,
@@ -570,6 +570,7 @@ export async function runExtractionSlice({
   random,
 }: {
   database: SqlDatabase;
+  mediaJobRepository: MediaJobRepository;
   extractor: MediaTextExtractor;
   readMedia: ReadMedia;
   verify: MediaVerifier;
@@ -582,7 +583,7 @@ export async function runExtractionSlice({
   const deadline = startedAt + MEDIA_EXTRACTION_SLICE_MILLISECONDS;
   async function drain(): Promise<void> {
     if (clock.now() >= deadline) return;
-    const [declaredJob] = await database.all<DueMediaJob>(dueMediaJobStatement({ at: instantOf({ clock }), limit: 1 }));
+    const [declaredJob] = await mediaJobRepository.dueMediaJobs({ at: instantOf({ clock }), limit: 1 });
     if (declaredJob === undefined) return;
     const job = isGenericMimeOf({ mime: declaredJob.mime })
       ? await sniffedJobOf({ random, clock, database, job: declaredJob, readMedia })
@@ -591,8 +592,8 @@ export async function runExtractionSlice({
     return drain();
   }
   await drain();
-  const next = await database.first<{ nextAttemptAt: string | null }>(nextMediaJobAttemptStatement());
-  if (next === null || next.nextAttemptAt === null) return null;
-  const wakeAt = Math.max(Date.parse(next.nextAttemptAt), clock.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
+  const nextAttemptAt = await mediaJobRepository.nextMediaJobAttemptAt();
+  if (nextAttemptAt === null) return null;
+  const wakeAt = Math.max(Date.parse(nextAttemptAt), clock.now() + MEDIA_EXTRACTION_NEXT_WAKE_FLOOR_MILLISECONDS);
   return new Date(wakeAt).toISOString();
 }

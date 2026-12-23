@@ -13,6 +13,7 @@ import type {
   IntakeDuplicates,
   ImportRepository,
   NotImportedRepository,
+  MediaJobRepository,
   SourceMoveRepository,
   VerificationRepository,
   VerificationLanguage,
@@ -51,6 +52,7 @@ export type RoleContext = {
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
   sourceMoveRepository: SourceMoveRepository;
+  mediaJobRepository: MediaJobRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   handoffRepository: HandoffRepository;

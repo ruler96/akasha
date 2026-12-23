@@ -28,6 +28,7 @@ import type {
   ExportRepository,
   RestoreRepository,
   SourceMoveRepository,
+  MediaJobRepository,
 } from '@akasha/core';
 import type { MediaPreparationPort } from './media-preparation-port';
 
@@ -45,6 +46,7 @@ export type BrainDependencies = {
   importRepository: ImportRepository;
   verificationRepository: VerificationRepository;
   sourceMoveRepository: SourceMoveRepository;
+  mediaJobRepository: MediaJobRepository;
   exportRepository: ExportRepository;
   restoreRepository: RestoreRepository;
   sourceEmbedder: Embedder;

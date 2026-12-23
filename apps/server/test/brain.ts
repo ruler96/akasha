@@ -4,6 +4,7 @@ import {
   sqlBoxRepository,
   sqlExportRepository,
   sqlImportRepository,
+  sqlMediaJobRepository,
   sqlNotImportedRepository,
   sqlRestoreRepository,
   sqlSourceMoveRepository,
@@ -25,6 +26,7 @@ function repositoriesOf({ database }: { database: SqlDatabase }) {
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
     sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
     exportRepository: sqlExportRepository({ database }),
     restoreRepository: sqlRestoreRepository({ database }),
   };

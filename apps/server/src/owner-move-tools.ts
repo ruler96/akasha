@@ -142,7 +142,12 @@ export function registerOwnerMoveTools({ server, context }: { server: McpServer;
           target: { boxId: target.id, domain: target.domain, sensitivity: target.sensitivity },
           audits,
         });
-        await reapplyHeldJobs({ clock: context.clock, database, sourceIds: uniqueChain.map((member) => member.sourceId) });
+        await reapplyHeldJobs({
+          clock: context.clock,
+          database,
+          mediaJobRepository: context.mediaJobRepository,
+          sourceIds: uniqueChain.map((member) => member.sourceId),
+        });
         await context.scheduleSourceVectors();
       }
       const moved = plans.map((plan) => {

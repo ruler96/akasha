@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   AgentRole,
-  dueMediaJobStatement,
   Domain,
   ExportRecordKind,
   roleTimelineStatement,
@@ -12,6 +11,7 @@ import {
 } from '@akasha/core';
 import { sqlSpendLedger } from '../src';
 import { exportRowsStatement } from '../src/export-repository';
+import { dueMediaJobStatement } from '../src/media-job-repository';
 import { createBoxStatement, visibleBoxBySlugStatement, visibleBoxesStatement } from '../src/boxes';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
 
