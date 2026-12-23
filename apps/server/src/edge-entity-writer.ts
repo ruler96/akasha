@@ -34,7 +34,7 @@ import {
 } from '@akasha/core';
 import type { EdgeWriter, EdgeChunk } from './chunk-edge-runner';
 import { chunkEdgeOperationsOf } from './edge-origin-operations';
-import { ensureEntities, resolveEntity, targetOfName } from './entities';
+import { attachEntityNameOperation, ensureEntities, resolveEntity, targetOfName } from './entities';
 import { todayIsoDate } from './time';
 
 const OWNER_GRANT: GrantScope = { role: AgentRole.Owner, allowedBoxes: null };
@@ -119,7 +119,27 @@ async function resolveEndpoint({
   at: string;
 }): Promise<EndpointResolution> {
   const exact = await resolveEntity({ unifiedEntities, grant: OWNER_GRANT, name, scope: { boxId: placement.boxId } });
-  if (exact !== null) return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
+  if (exact !== null && exact.boxId === placement.boxId)
+    return { reference: { entityId: exact.entityId }, operations: [], mergeCandidates: [] };
+  if (exact !== null) {
+    return {
+      reference: { entityId: exact.entityId },
+      operations: [
+        attachEntityNameOperation({
+          unifiedEntities,
+          entityId: exact.entityId,
+          name,
+          kind: EntityKind.Person,
+          boxId: placement.boxId,
+          domain: placement.domain,
+          sensitivity: placement.sensitivity,
+          originSourceId: sourceId,
+          at,
+        }),
+      ],
+      mergeCandidates: [],
+    };
+  }
   const visible = await entities.visibleEntities({ grant: OWNER_GRANT });
   const nearby = visible.filter((candidate) => candidate.boxId === placement.boxId && sharesTokenWith({ name, candidate }));
   const scores = await similarityScoresOf({ name, candidates: nearby, embedder });

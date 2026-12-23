@@ -1,4 +1,4 @@
-import { nameReferencedSql } from './unified-name-sql';
+import { nameReferencedSql, recordReferencedSql } from './unified-name-sql';
 import {
   CommitmentStatus,
   DATABASE_FALSE,
@@ -93,6 +93,10 @@ function unreferencedEntityCondition({ entityColumn }: { entityColumn: string })
           AND NOT EXISTS (SELECT 1 FROM evidence WHERE entity_id = ${entityColumn})
           AND NOT EXISTS (SELECT 1 FROM edges WHERE from_entity_id = ${entityColumn} OR to_entity_id = ${entityColumn})
           AND NOT EXISTS (SELECT 1 FROM identity_links WHERE entity_a_id = ${entityColumn} OR entity_b_id = ${entityColumn})`;
+}
+
+function oldestOtherAliasSql({ column }: { column: string }): string {
+  return `(SELECT a.${column} FROM entity_aliases_unified a WHERE a.entity_id = entity_names.entity_id AND a.box_id = entity_names.box_id AND a.origin_source_id <> ? ORDER BY a.rowid LIMIT 1)`;
 }
 
 function entityOperand({ reference }: { reference: EntityReference }): { sql: string; params: SqlParameter[] } {
@@ -349,7 +353,20 @@ export function forgetSourceStatements({ sourceId }: { sourceId: string }): SqlS
     { sql: 'DELETE FROM evidence_unified WHERE source_id = ?', params: [sourceId] },
     { sql: 'DELETE FROM entity_aliases_unified WHERE origin_source_id = ?', params: [sourceId] },
     {
-      sql: `DELETE FROM entity_names WHERE NOT ${nameReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      sql: `UPDATE OR IGNORE entity_names
+        SET name = ${oldestOtherAliasSql({ column: 'alias' })},
+          normalized_name = ${oldestOtherAliasSql({ column: 'normalized_alias' })},
+          origin_source_id = ${oldestOtherAliasSql({ column: 'origin_source_id' })}
+        WHERE origin_source_id = ?
+          AND EXISTS (SELECT 1 FROM entity_aliases_unified a WHERE a.entity_id = entity_names.entity_id AND a.box_id = entity_names.box_id AND a.origin_source_id <> ?)`,
+      params: [sourceId, sourceId, sourceId, sourceId, sourceId],
+    },
+    {
+      sql: `DELETE FROM entity_names WHERE NOT ${recordReferencedSql({ entityColumn: 'entity_names.entity_id', boxColumn: 'entity_names.box_id' })}`,
+      params: [],
+    },
+    {
+      sql: 'DELETE FROM entity_aliases_unified WHERE NOT EXISTS (SELECT 1 FROM entity_names n WHERE n.entity_id = entity_aliases_unified.entity_id AND n.box_id = entity_aliases_unified.box_id)',
       params: [],
     },
     { sql: 'DELETE FROM sources WHERE id = ?', params: [sourceId] },

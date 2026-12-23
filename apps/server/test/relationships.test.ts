@@ -15,7 +15,7 @@ type Neighbor = {
   validTo: string | null;
   status: string;
 };
-type Neighbors = { entity: { name: string } | null; neighbors: Neighbor[] };
+type Neighbors = { entity: { name: string; boxId: number } | null; neighbors: Neighbor[] };
 type Path = { found: boolean; hops: { relation: string; other: string; direction: string }[] };
 type Timeline = { relationships: Neighbor[] };
 type Identity = { entity: { name: string } | null; sameAs: { name: string; box: string }[] };
@@ -335,7 +335,7 @@ describe('relationships respect boxes', () => {
     expect((toolContent(named) as Neighbors).neighbors).toHaveLength(1);
   });
 
-  it('an entity of another box is not found by name inside this box and edges never join two boxes', async () => {
+  it('a person is named and linked only inside the box where the mention was written', async () => {
     const token = await ownerToken();
     await seedCareer({ token });
     await call({ token, name: Tool.CreateBox, args: CLIENT });
@@ -347,11 +347,18 @@ describe('relationships respect boxes', () => {
       people: [],
       relationships: [relationship({ from: 'Marta Dias', relation: RelationKind.Knows, to: 'Lais Prado' })],
     });
-    const response = await callTool({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } });
-    expect(toolError(response)).toBe('Entity not found');
-    expect(await queryBrain({ owner: primaryOwner(), sql: "SELECT id FROM edges_unified WHERE relation = 'knows'", params: [] })).toEqual(
-      [],
-    );
+    await acceptAll({ token });
+    const neighbors = (await call({ token, name: Tool.Neighbors, args: { box: CAREER.slug, entity: 'Lais Prado' } })) as Neighbors;
+    const careerBoxRows = await queryBrain({ owner: primaryOwner(), sql: 'SELECT id FROM boxes WHERE slug = ?', params: [CAREER.slug] });
+    expect(neighbors.entity).toMatchObject({ name: 'Lais Prado', boxId: careerBoxRows[0]?.id });
+    expect(neighbors.neighbors).toEqual([expect.objectContaining({ relation: RelationKind.Knows, other: 'Marta Dias' })]);
+    expect(
+      await queryBrain({
+        owner: primaryOwner(),
+        sql: "SELECT b.slug AS slug FROM edges_unified e JOIN boxes b ON b.id = e.box_id WHERE e.relation = 'knows'",
+        params: [],
+      }),
+    ).toEqual([{ slug: CAREER.slug }]);
   });
 });
 

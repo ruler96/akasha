@@ -94,7 +94,7 @@ describe('scope per role at query time', () => {
     }[];
     expect(asMentor.find((commitment) => commitment.description === 'Water the plants')?.owner).toBe(HIDDEN_OWNER_NAME);
     expect(asMentor.find((commitment) => commitment.description === 'Send the Vento Sul report')?.owner).toBe('Rafael Lima');
-    expect(asOwner.find((commitment) => commitment.description === 'Water the plants')?.owner).toBe('Carla Mendes');
+    expect(asOwner.find((commitment) => commitment.description === 'Water the plants')?.owner).toBe(HIDDEN_OWNER_NAME);
     expect(JSON.stringify(asMentor)).not.toContain('Carla');
   });
 
