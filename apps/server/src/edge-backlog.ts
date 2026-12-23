@@ -26,11 +26,13 @@ export type EdgeBacklog = {
   byJudgedKind: Record<ChunkKind, KindVisibilityCounts>;
 };
 
+type PendingBacklogSource = { sourceId: string; contentSha256: string };
+
 type BacklogTally = {
   ineligibleByReason: Record<EdgeIneligibility, number>;
   alreadyQueued: number;
   pendingCount: number;
-  pending: EdgeBacklogSource[];
+  pending: PendingBacklogSource[];
 };
 
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
@@ -73,14 +75,16 @@ function tallyOf({
         ineligibleByReason: { ...accumulated.ineligibleByReason, [eligibility]: accumulated.ineligibleByReason[eligibility] + 1 },
       };
     }
+    const contentSha256 = contentHashOf({ text: source.text });
     const isQueued =
-      queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: contentHashOf({ text: source.text }) })) ||
+      queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256 })) ||
       queuedKeys.has(edgeKeyOf({ sourceId: source.sourceId, contentSha256: source.contentHash }));
     if (isQueued) return { ...accumulated, alreadyQueued: accumulated.alreadyQueued + 1 };
     return {
       ...accumulated,
       pendingCount: accumulated.pendingCount + 1,
-      pending: accumulated.pending.length < limit ? [...accumulated.pending, source] : accumulated.pending,
+      pending:
+        accumulated.pending.length < limit ? [...accumulated.pending, { sourceId: source.sourceId, contentSha256 }] : accumulated.pending,
     };
   }, tally);
 }
@@ -138,7 +142,7 @@ export async function enqueueEdgeBacklogOf({
   await edgeJobs.enqueueAll({
     jobs: tally.pending.map((source) => ({
       sourceId: source.sourceId,
-      contentSha256: contentHashOf({ text: source.text }),
+      contentSha256: source.contentSha256,
       promptVersion: EDGE_EXTRACTION_PROMPT_VERSION,
       model: OPENROUTER_EDGE_MODEL,
       at,
