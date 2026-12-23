@@ -12,7 +12,7 @@ import {
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
-import { nameReferencedSql, sourceEntityIdsStatement } from './unified-name-sql';
+import { nameReferencedSql, sourceReferencedSql } from './unified-name-sql';
 
 const MOVED_ROW_TABLES = ['facts', 'edges', 'commitments', 'evidence', 'enrichment_queue', 'source_chunks'];
 const UNIFIED_MOVED_ROW_TABLES = ['facts_unified', 'edges_unified', 'commitments_unified', 'evidence_unified'];
@@ -183,13 +183,13 @@ function orphanEntitiesStatements({ fromBoxId, toBoxId }: { fromBoxId: number; t
 
 function unifiedRowsStatements({ source, target }: { source: MoveSource; target: MoveTarget }): SqlStatement[] {
   const columns = targetColumns({ target });
-  const entityIds = sourceEntityIdsStatement({ sourceId: source.sourceId });
+  const referencedBySource = sourceReferencedSql({ entityColumn: 'entity_names.entity_id', sourceId: source.sourceId });
   return [
     {
       sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
         SELECT entity_id, name, normalized_name, kind, origin_source_id, created_at, ?, ?, ? FROM entity_names
-        WHERE box_id = ? AND entity_id IN ${entityIds.sql}`,
-      params: [...columns, source.fromBoxId, ...entityIds.params],
+        WHERE box_id = ? AND ${referencedBySource.sql}`,
+      params: [...columns, source.fromBoxId, ...referencedBySource.params],
     },
     ...UNIFIED_MOVED_ROW_TABLES.map((table) => ({
       sql: `UPDATE ${table} SET domain = ?, sensitivity = ?, box_id = ? WHERE source_id = ?`,

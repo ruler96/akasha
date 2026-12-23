@@ -28,6 +28,9 @@ async function anaCareerSourceOf({ database }: { database: NodeSqliteDatabase })
   return row.sourceId;
 }
 
+const MANY_PEOPLE_COUNT = 600;
+const MANY_PEOPLE_FIRST_ID = 100000;
+
 describe('moving a source on migrated data', () => {
   it('moves the source rows and its name rows to the target box', async () => {
     const database = await migratedDatabase();
@@ -85,5 +88,48 @@ describe('moving a source on migrated data', () => {
       params: [],
     });
     expect(entityIdsAfter).toEqual(entityIdsBefore);
+  });
+
+  it('moves a source that references 600 people in one move', async () => {
+    const database = await migratedDatabase();
+    const careerBoxId = await boxIdBySlug({ database, slug: 'career' });
+    const clientBoxId = await boxIdBySlug({ database, slug: 'client-alpha' });
+    const sourceId = await anaCareerSourceOf({ database });
+    const people = Array.from({ length: MANY_PEOPLE_COUNT }, (_, index) => ({ id: MANY_PEOPLE_FIRST_ID + index, name: `Person ${index}` }));
+    await Promise.all(
+      people.map((person) =>
+        database.run({ sql: 'INSERT INTO entities_unified (id, created_at) VALUES (?, ?)', params: [person.id, '2026-01-01'] }),
+      ),
+    );
+    await Promise.all(
+      people.map((person) =>
+        database.run({
+          sql: `INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+            VALUES (?, ?, ?, 'person', ?, '2026-01-01', 'work', 'personal', ?)`,
+          params: [person.id, person.name, person.name.toLowerCase(), sourceId, careerBoxId],
+        }),
+      ),
+    );
+    await Promise.all(
+      people.map((person) =>
+        database.run({
+          sql: `INSERT INTO facts_unified (subject_entity_id, predicate, object_text, object_entity_id, valid_from, valid_to, confidence, origin_model, status, source_id, evidence_id, domain, sensitivity, box_id)
+            VALUES (?, 'role', 'works here', NULL, '2026-01-01', NULL, 0.9, 'test', 'accepted', ?, NULL, 'work', 'personal', ?)`,
+          params: [person.id, sourceId, careerBoxId],
+        }),
+      ),
+    );
+
+    await sqlSourceMoveRepository({ database }).moveSources({
+      sources: [{ sourceId, fromBoxId: careerBoxId }],
+      target: { boxId: clientBoxId, domain: Domain.Work, sensitivity: Sensitivity.Secret },
+      audits: [],
+    });
+
+    const movedNames = await database.first<{ total: number }>({
+      sql: 'SELECT COUNT(*) AS total FROM entity_names WHERE box_id = ? AND entity_id >= ? AND entity_id < ?',
+      params: [clientBoxId, MANY_PEOPLE_FIRST_ID, MANY_PEOPLE_FIRST_ID + MANY_PEOPLE_COUNT],
+    });
+    expect(movedNames).toEqual({ total: MANY_PEOPLE_COUNT });
   });
 });
