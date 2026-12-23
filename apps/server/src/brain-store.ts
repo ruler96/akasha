@@ -16,6 +16,9 @@ import {
   type GraphReadModel,
   type HarnessReadModel,
   type IntakeDuplicates,
+  type ImportRepository,
+  type NotImportedRepository,
+  type VerificationRepository,
   type UnitOfWork,
   type SpendCap,
   type SpendLedger,
@@ -231,6 +234,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   protected abstract boxRepository(): BoxRepository;
   protected abstract intakeDuplicates(): IntakeDuplicates;
 
+  protected abstract notImportedRepository(): NotImportedRepository;
+
+  protected abstract importRepository(): ImportRepository;
+
+  protected abstract verificationRepository(): VerificationRepository;
   protected abstract lexicalIndex(): LexicalIndex;
 
   protected abstract vectorIndex(): VectorIndex;
@@ -323,6 +331,9 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             embedder: this.sourceEmbedder(),
             embeddingSpend: this.embeddingSpend(),
             intakeDuplicates: this.intakeDuplicates(),
+            notImportedRepository: this.notImportedRepository(),
+            importRepository: this.importRepository(),
+            verificationRepository: this.verificationRepository(),
             handoffRepository: this.handoffRepository(),
             harnessReadModel: this.harnessReadModel(),
             graphReadModel: this.graphReadModel(),
