@@ -1,30 +1,17 @@
-import {
-  Command,
-  EXPORT_USAGE,
-  EXTRACTION_USAGE,
-  HELP_FLAG,
-  IMPORT_USAGE,
-  LOGIN_USAGE,
-  LOGOUT_USAGE,
-  MOVE_USAGE,
-  SETUP_USAGE,
-  USAGE,
-  VERIFY_USAGE,
-  WATCH_USAGE,
-  WHOAMI_USAGE,
-} from './constants';
+import { OutputTextKey, outputTextOf } from '@akasha/core';
+import { Command, HELP_FLAG } from './constants';
 
-const USAGE_BY_COMMAND: Record<Command, string> = {
-  [Command.Export]: EXPORT_USAGE,
-  [Command.Import]: IMPORT_USAGE,
-  [Command.Login]: LOGIN_USAGE,
-  [Command.Logout]: LOGOUT_USAGE,
-  [Command.Whoami]: WHOAMI_USAGE,
-  [Command.Setup]: SETUP_USAGE,
-  [Command.Verify]: VERIFY_USAGE,
-  [Command.Extraction]: EXTRACTION_USAGE,
-  [Command.Move]: MOVE_USAGE,
-  [Command.Watch]: WATCH_USAGE,
+const USAGE_KEY_BY_COMMAND: Record<Command, OutputTextKey> = {
+  [Command.Export]: OutputTextKey.UsageExport,
+  [Command.Import]: OutputTextKey.UsageImport,
+  [Command.Login]: OutputTextKey.UsageLogin,
+  [Command.Logout]: OutputTextKey.UsageLogout,
+  [Command.Whoami]: OutputTextKey.UsageWhoami,
+  [Command.Setup]: OutputTextKey.UsageSetup,
+  [Command.Verify]: OutputTextKey.UsageVerify,
+  [Command.Extraction]: OutputTextKey.UsageExtraction,
+  [Command.Move]: OutputTextKey.UsageMove,
+  [Command.Watch]: OutputTextKey.UsageWatch,
 };
 
 function isCommand(value: string | undefined): value is Command {
@@ -35,6 +22,7 @@ export function isHelpRequest({ argv }: { argv: string[] }): boolean {
   return argv.includes(HELP_FLAG);
 }
 
-export function usageOfCommand({ command }: { command: string | undefined }): string {
-  return isCommand(command) ? USAGE_BY_COMMAND[command] : USAGE;
+export function usageOfCommand({ command, locale }: { command: string | undefined; locale: string }): string {
+  const key = isCommand(command) ? USAGE_KEY_BY_COMMAND[command] : OutputTextKey.UsageOverview;
+  return outputTextOf({ key, locale }).text;
 }

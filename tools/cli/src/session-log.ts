@@ -2,6 +2,8 @@ import { appendFile, chmod, mkdir, readFile, rename, stat } from 'node:fs/promis
 import { dirname, join } from 'node:path';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
 import { SESSION_LOCK_DIRECTORY, SESSION_LOG_FILE, SESSION_LOG_MAX_BYTES } from './auth-constants';
+import { outputTemplateOf, OutputTextKey } from '@akasha/core';
+import { errorTextOf } from './command-failure';
 import { isMissingFile } from './file-errors';
 import { homeDirectoryOf } from './session-lock';
 
@@ -75,11 +77,21 @@ export function createSessionLog({
   };
 }
 
-export function reportingFailures({ log, report }: { log: SessionLog; report: (message: string) => void }): SessionLog {
+export function reportingFailures({
+  log,
+  report,
+  locale,
+}: {
+  log: SessionLog;
+  report: (message: string) => void;
+  locale: string;
+}): SessionLog {
   return {
     append: (facts) =>
       log.append(facts).catch((error: unknown) => {
-        report(`session log not written: ${error instanceof Error ? error.message : String(error)}`);
+        report(
+          outputTemplateOf({ key: OutputTextKey.SessionLogNotWritten, locale, values: { reason: errorTextOf({ error, locale }) } }).text,
+        );
       }),
     tail: (target) => log.tail(target),
   };
@@ -94,13 +106,14 @@ function processSessionLogOf({ clock }: { clock: () => number }): SessionLog {
   });
 }
 
-export function createProcessSessionLog({ clock }: { clock: () => number }): SessionLog {
+export function createProcessSessionLog({ clock, locale }: { clock: () => number; locale: string }): SessionLog {
   return reportingFailures({
     log: {
       append: async (facts) => processSessionLogOf({ clock }).append(facts),
       tail: async (target) => processSessionLogOf({ clock }).tail(target),
     },
     report: (message) => process.stderr.write(`${message}\n`),
+    locale,
   });
 }
 

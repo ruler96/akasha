@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,10 +11,19 @@ const NOT_LOADED_STDERR = 'Boot-out failed: 3: No such process';
 const BOOTSTRAP_FAILED_STDERR = 'Bootstrap failed: 5: Input/output error';
 const SUCCESS: LaunchctlResult = { succeeded: true, stderr: '' };
 
-async function installWith({ bootout, bootstrap }: { bootout: LaunchctlResult; bootstrap: LaunchctlResult }) {
+async function installWith({
+  bootout,
+  bootstrap,
+  locale = DEFAULT_LOCALE,
+}: {
+  bootout: LaunchctlResult;
+  bootstrap: LaunchctlResult;
+  locale?: string;
+}) {
   const home = await mkdtemp(join(tmpdir(), 'akasha-install-'));
   const calls: string[][] = [];
   const outcome = await installLaunchAgentOf({
+    locale,
     home,
     userId: USER_ID,
     programArguments: PROGRAM_ARGUMENTS,
@@ -50,5 +60,10 @@ describe('installLaunchAgentOf', () => {
 
     await expect(failure).rejects.toThrow(BOOTSTRAP_FAILED_STDERR);
     await expect(failure).rejects.toThrow(`launchctl bootstrap gui/${USER_ID} `);
+  });
+
+  it('reports the steps in Portuguese', async () => {
+    const { outcome } = await installWith({ bootout: SUCCESS, bootstrap: SUCCESS, locale: PORTUGUESE_LOCALE });
+    expect(outcome.steps).toEqual(['agente de observação em execução descarregado', `dev.akasha.watch carregado de ${outcome.path}`]);
   });
 });

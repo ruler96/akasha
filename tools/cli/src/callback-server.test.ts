@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startCallbackServer, type CallbackServer } from './callback-server';
 
@@ -9,8 +10,11 @@ const STATUS_NOT_FOUND = 404;
 
 let server: CallbackServer | null = null;
 
-async function start({ timeoutMilliseconds = LONG_TIMEOUT_MILLISECONDS }: { timeoutMilliseconds?: number } = {}): Promise<CallbackServer> {
-  server = await startCallbackServer({ state: STATE, timeoutMilliseconds });
+async function start({
+  timeoutMilliseconds = LONG_TIMEOUT_MILLISECONDS,
+  locale = DEFAULT_LOCALE,
+}: { timeoutMilliseconds?: number; locale?: string } = {}): Promise<CallbackServer> {
+  server = await startCallbackServer({ locale, state: STATE, timeoutMilliseconds });
   return server;
 }
 
@@ -54,5 +58,19 @@ describe('callback server', () => {
   it('times out when nobody comes back', async () => {
     const callback = await start({ timeoutMilliseconds: SHORT_TIMEOUT_MILLISECONDS });
     await expect(callback.code).rejects.toThrow('Sign-in timed out');
+  });
+
+  it('serves the pages in English and in Portuguese', async () => {
+    const english = await start();
+    const englishPage = await fetch(`${english.redirectUri}?state=${STATE}&code=abc`);
+    expect(await englishPage.text()).toBe('<!doctype html><title>akasha</title><p>Signed in. You can close this tab.');
+    const refused = await fetch(`${english.redirectUri}?state=other`);
+    expect(await refused.text()).toBe('Invalid state');
+    english.close();
+    const portuguese = await start({ locale: PORTUGUESE_LOCALE });
+    const portuguesePage = await fetch(`${portuguese.redirectUri}?state=${STATE}&code=abc`);
+    expect(await portuguesePage.text()).toBe('<!doctype html><title>akasha</title><p>Conectado. Você pode fechar esta aba.');
+    expect(await (await fetch(`${portuguese.redirectUri}?state=other`)).text()).toBe('Estado inválido');
+    expect(await (await fetch(portuguese.redirectUri.replace('/callback', '/elsewhere'))).text()).toBe('Não encontrado');
   });
 });

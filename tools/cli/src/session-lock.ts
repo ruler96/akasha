@@ -1,21 +1,20 @@
 import type { Random } from '@akasha/core';
 import { DIRECTORY_MODE, FILE_MODE } from '@akasha/client';
+import { OutputTextKey } from '@akasha/core';
 import { mkdir, open, readFile, rm, stat, utimes } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
-  NO_HOME_DIRECTORY_MESSAGE,
   SESSION_LOCK_DIRECTORY,
   SESSION_LOCK_FILE,
   SESSION_LOCK_HEARTBEATS_PER_STALE_WINDOW,
   SESSION_LOCK_RETRY_MILLISECONDS,
   SESSION_LOCK_STALE_MILLISECONDS,
-  SESSION_LOCK_HEARTBEAT_MESSAGE,
-  SESSION_LOCK_TIMEOUT_MESSAGE,
   SESSION_LOCK_TIMEOUT_MILLISECONDS,
 } from './auth-constants';
 import { isMissingFile } from './file-errors';
 import { pauseFor, repeatEvery } from './node-adapters';
+import { CommandFailure } from './command-failure';
 
 export type LockAcquisition = { waitedMilliseconds: number; isTakenOver: boolean };
 
@@ -141,7 +140,7 @@ async function acquire({
   const { path, staleMilliseconds, retryMilliseconds, timeoutMilliseconds, clock } = options;
   if (await tryCreate({ path, token })) return { isTakenOver: false };
   const isTimedOut = clock() - startedAt > timeoutMilliseconds;
-  if (isTimedOut) throw new Error(SESSION_LOCK_TIMEOUT_MESSAGE);
+  if (isTimedOut) throw new CommandFailure({ key: OutputTextKey.SessionLockBusy, values: {} });
   const staleHolder = await staleHolderOf({ path, staleMilliseconds, clock });
   if (staleHolder === null) {
     await pauseFor({ milliseconds: retryMilliseconds });
@@ -191,7 +190,8 @@ export function createFileLock({
       });
       try {
         const result = await work({ waitedMilliseconds: clock() - startedAt, isTakenOver });
-        if (heartbeatFailure !== null) throw new Error(SESSION_LOCK_HEARTBEAT_MESSAGE, { cause: heartbeatFailure });
+        if (heartbeatFailure !== null)
+          throw new CommandFailure({ key: OutputTextKey.SessionLockLost, values: {}, cause: heartbeatFailure });
         return result;
       } finally {
         heartbeat.cancel();
@@ -209,7 +209,7 @@ export function homeDirectoryOf(): string {
   try {
     return homedir();
   } catch {
-    throw new Error(NO_HOME_DIRECTORY_MESSAGE);
+    throw new CommandFailure({ key: OutputTextKey.NoHomeDirectory, values: {} });
   }
 }
 

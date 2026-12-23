@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { NotImportedReason } from '@akasha/core';
+import { NotImportedReason, DEFAULT_LOCALE, PORTUGUESE_LOCALE } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_WATCH_STORE, loadWatchStore, saveWatchStore } from './watch-store';
 import { watchCycleLoopOf, watchCycleOfAll } from './watch-run';
@@ -32,6 +32,7 @@ describe('watchCycleOfAll', () => {
     const store = { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] };
 
     const outcome = await watchCycleOfAll({
+      locale: DEFAULT_LOCALE,
       store,
       storePath,
       importFiles: async () => [FONT_ITEM],
@@ -47,9 +48,32 @@ describe('watchCycleOfAll', () => {
     expect(saved.pending).toEqual([FONT_ITEM]);
   });
 
+  it('says the record failure in the locale of the person', async () => {
+    const { folder, storePath } = await folderWithReceipt();
+    const store = { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] };
+    const recordItems = async (): Promise<void> => {
+      throw new Error(RECORD_OFFLINE);
+    };
+    const english = await watchCycleOfAll({ locale: DEFAULT_LOCALE, store, storePath, importFiles: async () => [FONT_ITEM], recordItems });
+    expect(english.recordFailure).toBe(
+      '1 not-imported pending report could not be sent to akasha: record offline. It is kept in watch state and retried on the next cycle.',
+    );
+    const portuguese = await watchCycleOfAll({
+      locale: PORTUGUESE_LOCALE,
+      store: await loadWatchStore({ path: storePath }),
+      storePath,
+      importFiles: async () => [],
+      recordItems,
+    });
+    expect(portuguese.recordFailure).toBe(
+      'O relatório pendente de não importados (1) não pôde ser enviado ao akasha: record offline. Ele fica guardado no estado da observação e é tentado de novo no próximo ciclo.',
+    );
+  });
+
   it('retries the pending items on the next cycle and clears them once recorded', async () => {
     const { folder, storePath } = await folderWithReceipt();
     await watchCycleOfAll({
+      locale: DEFAULT_LOCALE,
       store: { ...EMPTY_WATCH_STORE, folders: [{ folder, box: 'home' }] },
       storePath,
       importFiles: async () => [FONT_ITEM],
@@ -60,6 +84,7 @@ describe('watchCycleOfAll', () => {
     const recorded: NotImportedItem[][] = [];
 
     const outcome = await watchCycleOfAll({
+      locale: DEFAULT_LOCALE,
       store: await loadWatchStore({ path: storePath }),
       storePath,
       importFiles: async () => [],
@@ -84,6 +109,7 @@ describe('watchCycleLoopOf', () => {
     let importCalls = 0;
     const runCycle = async () =>
       watchCycleOfAll({
+        locale: DEFAULT_LOCALE,
         store: await loadWatchStore({ path: storePath }),
         storePath,
         importFiles: async ({ files }) => {
@@ -98,9 +124,9 @@ describe('watchCycleLoopOf', () => {
       failures.push(message);
     };
 
-    await watchCycleLoopOf({ runCycle, reportFailure });
-    await watchCycleLoopOf({ runCycle, reportFailure });
-    await watchCycleLoopOf({ runCycle, reportFailure });
+    await watchCycleLoopOf({ locale: DEFAULT_LOCALE, runCycle, reportFailure });
+    await watchCycleLoopOf({ locale: DEFAULT_LOCALE, runCycle, reportFailure });
+    await watchCycleLoopOf({ locale: DEFAULT_LOCALE, runCycle, reportFailure });
 
     expect(failures).toHaveLength(UNREACHABLE_CYCLES);
     expect(failures.every((message) => message.includes(SERVER_UNREACHABLE))).toBe(true);

@@ -1,8 +1,8 @@
 import { type Fetcher } from '@akasha/client';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ExportRecordKind } from '@akasha/core';
-import { Command, EXPORT_FETCH_PHASE, EXPORT_USAGE, EXPORT_WRITE_PHASE, USAGE } from './constants';
+import { ExportRecordKind, OutputTextKey } from '@akasha/core';
+import { Command, EXPORT_FETCH_PHASE, EXPORT_WRITE_PHASE } from './constants';
 import { assertWithinAnnounced, brainOf, fetchRemainingPages, progressStateOf, receivedOf, tallyAfter, tallyOf } from './export-client';
 import { appendPartialPage, partialExportPathOf, readPartialPages, removePartialExport } from './export-partial';
 import { assertWritable, writeExportDirectory, type Manifest } from './export-directory';
@@ -10,18 +10,19 @@ import { buildExportFiles } from './export-files';
 import { downloadExportMedia } from './media-download';
 import type { ProgressReporter } from './progress';
 import type { Session } from './session';
+import { CommandFailure } from './command-failure';
 
 export type ExportArguments = { directory: string; force: boolean; withMedia: boolean; resume: boolean };
 
 export function parseCommandLine({ argv }: { argv: string[] }): { command: Command; arguments: ExportArguments } {
   const [command, ...rest] = argv;
-  if (command !== Command.Export) throw new Error(USAGE);
+  if (command !== Command.Export) throw new CommandFailure({ key: OutputTextKey.UsageOverview, values: {} });
   const { values } = parseArgs({
     args: rest,
     options: { out: { type: 'string' }, force: { type: 'boolean' }, 'with-media': { type: 'boolean' }, resume: { type: 'boolean' } },
     strict: true,
   });
-  if (values.out === undefined) throw new Error(EXPORT_USAGE);
+  if (values.out === undefined) throw new CommandFailure({ key: OutputTextKey.UsageExport, values: {} });
   return {
     command,
     arguments: {
@@ -34,7 +35,7 @@ export function parseCommandLine({ argv }: { argv: string[] }): { command: Comma
 }
 
 function assertCountsMatch({ received, announced }: { received: number; announced: number }): void {
-  if (received !== announced) throw new Error(`Export is incomplete: received ${received} records, the server announced ${announced}`);
+  if (received !== announced) throw new CommandFailure({ key: OutputTextKey.ExportIncomplete, values: { received, announced } });
 }
 
 export async function runExport({

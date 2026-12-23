@@ -11,6 +11,8 @@ import {
   ExportRecordKind,
   IMPORT_BATCH_MAX_ITEMS,
   OVERSIZED_TEXT_POINTER_PREFIX,
+  OutputTextKey,
+  PORTUGUESE_LOCALE,
   Tool,
   TEXT_MAX_LENGTH,
 } from '@akasha/core';
@@ -307,7 +309,17 @@ describe('akasha import --plan', () => {
     await writePlan({ lines: [lineOf({ reference: 'a' })] });
     const first = createFakeImportServer({ existingBoxes: [existing] });
     const report = await executeImport({ server: first, boxes: [family, vault] as BoxDefinition[] });
-    expect(report).toMatchObject({ boxesCreated: ['family'], boxesDiffering: ['vault: restricted false instead of true'], created: 1 });
+    const vaultDifference = {
+      slug: 'vault',
+      differences: [{ key: OutputTextKey.BoxDifferenceRestricted, existing: 'false', expected: 'true' }],
+    };
+    expect(report).toMatchObject({ boxesCreated: ['family'], boxesDiffering: [vaultDifference], created: 1 });
+    expect(importReportLines({ report, locale: DEFAULT_LOCALE })).toContain(
+      'box differs, left unchanged: vault: restricted false instead of true',
+    );
+    expect(importReportLines({ report, locale: PORTUGUESE_LOCALE })).toContain(
+      'caixa diferente, mantida sem mudança: vault: restrita false em vez de true',
+    );
     expect(first.boxes.get('family')).toEqual(family);
     expect(first.boxes.get('vault')).toEqual(existing);
     expect(first.calls.map((call) => call.name)).toEqual([Tool.ListBoxes, Tool.CreateBox, Tool.ImportSources]);

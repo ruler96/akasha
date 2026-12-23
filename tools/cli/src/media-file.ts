@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
-import { MEDIA_MULTIPART_MAX_BYTES } from '@akasha/core';
+import { MEDIA_MULTIPART_MAX_BYTES, OutputTextKey } from '@akasha/core';
+import { CommandFailure } from './command-failure';
 
 export const HASH_ALGORITHM = 'sha256';
 export const DIGEST_ENCODING = 'hex';
@@ -24,13 +25,15 @@ export async function hashFile({ path }: { path: string }): Promise<string> {
 
 export async function describeMediaFile({ path, mime }: { path: string; mime: string }): Promise<MediaFile> {
   const { size } = await stat(path);
-  if (size > MEDIA_MULTIPART_MAX_BYTES) throw new Error(`${path} is larger than ${MEDIA_MULTIPART_MAX_BYTES} bytes`);
+  if (size > MEDIA_MULTIPART_MAX_BYTES)
+    throw new CommandFailure({ key: OutputTextKey.FileTooLarge, values: { path, bytes: MEDIA_MULTIPART_MAX_BYTES } });
   return { sha256: await hashFile({ path }), mime, size, location: { kind: MediaLocationKind.File, path } };
 }
 
 export function filePathOf({ file }: { file: MediaFile }): string {
   const { location } = file;
-  if (location.kind === MediaLocationKind.Memory) throw new Error(`media ${file.sha256} is not on disk`);
+  if (location.kind === MediaLocationKind.Memory)
+    throw new CommandFailure({ key: OutputTextKey.MediaNotOnDisk, values: { sha256: file.sha256 } });
   return location.path;
 }
 
