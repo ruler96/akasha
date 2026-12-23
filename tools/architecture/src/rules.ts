@@ -163,7 +163,7 @@ function isForbiddenApiScope({ file, adapterDirectories }: { file: string; adapt
 }
 
 function isSystemDefaultScope({ file, adapterDirectories }: { file: string; adapterDirectories: string[] }): boolean {
-  return isProductionSource({ file }) && !isCompositionOrAdapter({ file, adapterDirectories });
+  return isProductionSource({ file }) && !ADAPTER_IMPORT_ROOTS.includes(file) && !isAdapterFile({ file, adapterDirectories });
 }
 
 function isSqlNowScope({ file }: { file: string }): boolean {

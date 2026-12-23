@@ -23,6 +23,10 @@ import {
   type VerificationAttempt,
 } from '@akasha/core';
 
+export function systemFetchOf(): typeof fetch {
+  return fetch;
+}
+
 export function typeSafeJevVerifier({
   key,
   transportOf,

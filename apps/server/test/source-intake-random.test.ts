@@ -19,13 +19,18 @@ import { systemPause } from '../src/pause-adapter';
 import { chooseBox, ingestSource, IntakeStatus } from '../src/source-intake';
 import {
   sqlAuditLog,
+  sqlEmbeddingBackfill,
   sqlHandoffRepository,
+  sqlGraphReadModel,
   sqlHarnessReadModel,
   sqlIntakeDuplicates,
+  sqlLexicalIndex,
   sqlRoleReadModel,
   sqlUnitOfWork,
+  sqlVectorIndex,
 } from '@akasha/store-sqlite';
-import { withBrain } from './brain';
+import { FAKE_STOPWATCH } from './stopwatch-fake';
+import { withBrain, type TestRepositories } from './brain';
 import { primaryOwner } from './owners';
 
 const WORK_BOX = 'work-personal';
@@ -33,11 +38,20 @@ const INTAKE_MODEL = 'test-model';
 const INTAKE_TEXT = 'Maria prefers the morning call on Tuesdays';
 const RANDOM_SOURCE_ID = 'random-source-id';
 
-function roleContextOf({ database, random }: { database: SqlDatabase; random: Random }): RoleContext {
+function roleContextOf({
+  database,
+  repositories,
+  random,
+}: {
+  database: SqlDatabase;
+  repositories: TestRepositories;
+  random: Random;
+}): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
+    ...repositories,
     jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
@@ -50,11 +64,16 @@ function roleContextOf({ database, random }: { database: SqlDatabase; random: Ra
       embed: ({ texts }) => Promise.resolve({ outcome: EmbedOutcomeKind.Vectors, vectors: texts.map(() => [1]) }),
     },
     vectorCache: createSourceVectorCache(),
+    lexicalIndex: sqlLexicalIndex({ database }),
+    vectorIndex: sqlVectorIndex({ database }),
+    embeddingBackfill: sqlEmbeddingBackfill({ database }),
+    stopwatch: FAKE_STOPWATCH,
     pause: systemPause,
     embeddingSpend: { ledger: memorySpendLedger(), provider: EMBEDDING_SPEND_PROVIDER, capUsd: 1, clock: systemClock },
     intakeDuplicates: sqlIntakeDuplicates({ database }),
     handoffRepository: sqlHandoffRepository({ database }),
     harnessReadModel: sqlHarnessReadModel({ database }),
+    graphReadModel: sqlGraphReadModel({ database }),
     auditLog: sqlAuditLog({ database }),
     unitOfWork: sqlUnitOfWork({ database }),
     roleReadModel: sqlRoleReadModel({ database }),
@@ -70,9 +89,10 @@ describe('source intake reads source ids from the injected random source', () =>
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database) => {
+      work: async (database, _storage, repositories) => {
         const context = roleContextOf({
           database,
+          repositories,
           random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0, bytes: ({ length }: { length: number }) => new Uint8Array(length) },
         });
         const choice = await chooseBox({ context, slug: WORK_BOX });

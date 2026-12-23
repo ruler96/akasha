@@ -1,5 +1,15 @@
 export * from './boxes';
-export { DEFAULT_LOCALE, DEFAULT_TIME_ZONE, LocaleSource, parseBrowserLocale, parseBrowserTimeZone, type UserLocale } from './locale';
+export {
+  canonicalLocaleOf,
+  canonicalTimeZoneOf,
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  LocaleSource,
+  parseBrowserLocale,
+  parseBrowserTimeZone,
+  userLocaleOf,
+  type UserLocale,
+} from './locale';
 export { BOXES_SCHEMA_SQL } from './boxes-schema';
 export { ENRICHMENT_BACKFILL_SCHEMA_SQL } from './enrichment-backfill-schema';
 export { SOURCES_INDEX_SCHEMA_SQL } from './sources-index-schema';
@@ -11,19 +21,22 @@ export * from './entity-pick';
 export * from './export-records';
 export * from './graph-enums';
 export * from './graph-queries';
+export * from './graph-read-model';
 export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
+export * from './brain-inventory';
 export * from './handoff-repository';
 export { NOT_IMPORTED_SCHEMA_SQL } from './not-imported-schema';
 export { NotImportedReason } from './not-imported-reason';
-export * from './not-imported-statements';
+export * from './not-imported-repository';
 export * from './intake-duplicates';
 export * from './graph-writes';
 export * from './harness-read-model';
 export * from './role-read-model';
 export * from './import-item-schema';
 export * from './import-items';
+export * from './import-repository';
 export * from './import-statements';
 export { assessIntake, openBoxFloorHoldReason, restrictedBoxFloorDivergence, type IntakeAssessment } from './intake-floor';
 export * from './verification-language';
@@ -57,6 +70,10 @@ export * from './restore-statements';
 export { DOMAIN_KEYWORDS, INJECTION_PATTERNS, INTIMATE_DOMAINS, SECRET_KEYWORDS } from './rule-keywords';
 export * from './role-queries';
 export * from './hybrid-search';
+export * from './lexical-index-port';
+export * from './vector-index-port';
+export * from './embedding-backfill-port';
+export * from './stopwatch';
 export * from './deadline';
 export * from './embedder';
 export * from './provider-failure';
@@ -86,6 +103,7 @@ export { SERVER_SCHEMA_SQL } from './server-schema';
 export { TITLE_INDEX_SCHEMA_SQL } from './title-index-schema';
 export { VERIFICATION_SCHEMA_SQL } from './verification-schema';
 export * from './move-statements';
+export * from './verification-repository';
 export * from './verification-statements';
 export type { SqlDatabase, SqlParameter, SqlStatement } from './sql-database';
 export * from './text';

@@ -19,6 +19,8 @@ import type { AuthenticatorFlaws } from './software-authenticator';
 import { testRandom } from './system-random';
 import { testTimingSafeComparer } from './timing-safe-comparer';
 
+const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
+
 export const ORIGIN_ADDRESS = 'http://localhost:8787';
 export const RESOURCE_ADDRESS = `${ORIGIN_ADDRESS}${RESOURCE_ROUTE}`;
 export const CALLBACK_ADDRESS = 'http://127.0.0.1:53682/callback';
@@ -200,7 +202,7 @@ export async function submitSignIn({
   return SELF.fetch(routeOf({ url, route: AUTHORIZE_ROUTE }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
-    body: JSON.stringify({ role, confirmedHost, response }),
+    body: JSON.stringify({ role, confirmedHost, browser: BROWSER_LOCALE, response }),
   });
 }
 

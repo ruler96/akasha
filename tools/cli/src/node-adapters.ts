@@ -32,6 +32,10 @@ export function postJson({ url, body }: { url: string; body: unknown }): Promise
 
 const nodeTimeoutSignal: TimeoutSignal = ({ milliseconds }) => AbortSignal.timeout(milliseconds);
 
-export const NODE_FETCHER: Fetcher = withTimeoutSignal({ fetcher: fetch, timeoutSignal: nodeTimeoutSignal });
+export function nodeFetcher(): Fetcher {
+  return withTimeoutSignal({ fetcher: fetch, timeoutSignal: nodeTimeoutSignal });
+}
 
-export const NODE_RETRY_ADAPTERS: RetryAdapters = { pause: pauseFor, jitter: Math.random, clock: systemClock.now };
+export function nodeRetryAdapters(): RetryAdapters {
+  return { pause: pauseFor, jitter: Math.random, clock: systemClock.now };
+}

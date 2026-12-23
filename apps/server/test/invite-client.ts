@@ -9,6 +9,8 @@ import { SoftwareAuthenticator } from './software-authenticator';
 import type { TestOwner } from './owners';
 import { testRandom } from './system-random';
 
+const BROWSER_LOCALE = { language: 'pt-BR', timeZone: 'America/Sao_Paulo' };
+
 export const TEST_DISPLAY_NAME = 'Maria Souza';
 
 export type SeededInvite = { token: string; tokenHash: string };
@@ -97,7 +99,7 @@ export async function submitRegistration({
   return SELF.fetch(inviteUrl({ token, step: '/verify' }), {
     method: 'POST',
     headers: browserHeaders({ origin }),
-    body: JSON.stringify({ response }),
+    body: JSON.stringify({ browser: BROWSER_LOCALE, response }),
   });
 }
 
