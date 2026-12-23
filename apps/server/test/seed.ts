@@ -13,6 +13,7 @@ import {
   segmentsOf,
   Sensitivity,
   subtractDays,
+  DEFAULT_TIME_ZONE,
   systemClock,
   type SqlDatabase,
   type SqlStatement,
@@ -247,7 +248,7 @@ function factStatements(): SqlStatement[] {
 }
 
 function commitmentStatements(): SqlStatement[] {
-  const today = todayIsoDate();
+  const today = todayIsoDate({ clock: systemClock, timeZone: DEFAULT_TIME_ZONE });
   const inDays = (days: number): string => subtractDays({ iso: today, days: -days });
   const commitments = [
     { id: 1, owner: 1, description: 'Send the Vento Sul report', dueDate: inDays(4), source: SOURCES.rafaelWork },

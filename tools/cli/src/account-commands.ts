@@ -3,6 +3,7 @@ import { providerFetcherOf } from '@akasha/client';
 import { runCommand } from '@akasha/media-preparer';
 import { SESSION_LOG_TAIL_LINES } from './auth-constants';
 import type { Keychain } from './keychain';
+import type { startCallbackServer } from './callback-server';
 import { parseLoginCommandLine, runLogin, runLogout } from './login-command';
 import { openBrowser } from './open-browser';
 import { openProgramOfEnvironment, originOfEnvironment, openSession, type OpenedSession, type SessionEnvironment } from './session';
@@ -44,14 +45,17 @@ export function loginCommand({
   clock,
   environment,
   keychain,
+  startCallback,
 }: {
   argv: string[];
   clock: () => number;
   environment: SessionEnvironment;
   keychain: Keychain;
+  startCallback: typeof startCallbackServer;
 }): Promise<void> {
   const { url } = parseLoginCommandLine({ argv });
   return runLogin({
+    startCallback,
     url,
     lock: createProcessLock({ clock }),
     keychain,
@@ -88,11 +92,13 @@ export function setupCommand({
   clock,
   environment,
   keychain,
+  startCallback,
 }: {
   argv: string[];
   clock: () => number;
   environment: SessionEnvironment;
   keychain: Keychain;
+  startCallback: typeof startCallbackServer;
 }): Promise<void> {
   return runSetup({
     arguments: parseSetupCommandLine({ argv }),
@@ -105,5 +111,6 @@ export function setupCommand({
     isInteractive: process.stdin.isTTY,
     openBrowser: browserOpenerOf({ environment }),
     announce,
+    startCallback,
   });
 }

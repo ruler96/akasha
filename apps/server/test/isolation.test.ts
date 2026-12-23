@@ -1,4 +1,4 @@
-import { AgentRole, Domain, FactStatus, Sensitivity, Tool } from '@akasha/core';
+import { AgentRole, Domain, FactStatus, Sensitivity, systemClock, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { openBrain } from '../src/brain-routing';
 import { env } from 'cloudflare:test';
@@ -217,7 +217,8 @@ describe('routing refuses owners that are suspended or gone', () => {
   it('openBrain refuses props without a valid owner id and props of an unknown owner', async () => {
     const role = AgentRole.Owner;
     const token = `${primaryOwner().ownerId}:grant-one:secret`;
-    const open = (props: unknown, presented: string | null = token) => openBrain({ env, helpers: oauthHelpers(), props, token: presented });
+    const open = (props: unknown, presented: string | null = token) =>
+      openBrain({ env, helpers: oauthHelpers(), props, token: presented, clock: systemClock });
     expect(await open({ role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: 'not-a-uuid', role, clientId: 'client' })).toBeNull();
     expect(await open({ ownerId: crypto.randomUUID(), role, clientId: 'client' })).toBeNull();
