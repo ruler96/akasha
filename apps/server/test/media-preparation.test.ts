@@ -29,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
   sqlMediaJobRepository,
   sqlMediaPreparationRepository,
   sqlNotImportedRepository,
@@ -1132,6 +1133,7 @@ describe('extraction_status preparesMedia', () => {
         mediaJobRepository: sqlMediaJobRepository({ database }),
         mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
         edgeJobs: sqlEdgeJobRepository({ database }),
+        edgeSources: sqlEdgeSourceCatalog({ database }),
         preparesMedia,
         clock: systemClock,
         spendLedger: memorySpendLedger(),

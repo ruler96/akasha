@@ -1,6 +1,6 @@
 import { Domain, intakeStatements, MediaType, Sensitivity } from '@akasha/core';
-import { createBoxStatement } from '../src/boxes';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
+import { createBoxStatement } from '../src/boxes';
 
 const NOW = '2026-12-20T10:00:00.000Z';
 const BOX_SLUG = 'work-open';
