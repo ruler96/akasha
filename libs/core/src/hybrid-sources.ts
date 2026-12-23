@@ -1,4 +1,4 @@
-import type { GrantScope } from './boxes';
+import type { BoxScope } from './boxes';
 import { RECIPROCAL_RANK_FUSION_CONSTANT, VECTOR_LEG_FAILURE_LOG, VECTOR_LEG_TIME_BUDGET_MS } from './constants';
 import { withProviderBudget } from './deadline';
 import { reciprocalRankFusion } from './hybrid-search';
@@ -46,7 +46,7 @@ function measuredEmbedder({
 
 async function vectorLegOf({
   vectorIndex,
-  scope,
+  boxScope,
   embedder,
   vectorQuery,
   limit,
@@ -56,7 +56,7 @@ async function vectorLegOf({
   pause,
 }: {
   vectorIndex: VectorIndex;
-  scope: GrantScope;
+  boxScope: BoxScope;
   embedder: Embedder;
   vectorQuery: string;
   limit: number;
@@ -67,7 +67,7 @@ async function vectorLegOf({
 }): Promise<VectorLegOutcome> {
   try {
     const sourceIds = await withProviderBudget({
-      work: vectorSourceIds({ vectorIndex, scope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
+      work: vectorSourceIds({ vectorIndex, boxScope, embedder, query: vectorQuery, limit, cache, budgetMilliseconds, clock }),
       budgetMilliseconds,
       pause,
     });
@@ -84,7 +84,7 @@ export async function hybridSearchSources({
   terms,
   vectorQuery,
   kind,
-  scope,
+  boxScope,
   limit,
   embedder,
   cache,
@@ -98,7 +98,7 @@ export async function hybridSearchSources({
   terms: string[];
   vectorQuery: string;
   kind?: SearchKind;
-  scope: GrantScope;
+  boxScope: BoxScope;
   limit: number;
   embedder: Embedder;
   cache: SourceVectorCache;
@@ -108,14 +108,14 @@ export async function hybridSearchSources({
   stopwatch: Stopwatch;
 }): Promise<HybridSearchOutcome> {
   const lexicalStarted = stopwatch.monotonicMilliseconds();
-  const outcome = await searchSources({ lexicalIndex, terms, kind, scope, limit });
+  const outcome = await searchSources({ lexicalIndex, terms, kind, boxScope, limit });
   const lexicalMilliseconds = stopwatch.monotonicMilliseconds() - lexicalStarted;
   const lexicalIds = outcome.sources.map(({ sourceId }) => sourceId);
   const embedding = { milliseconds: 0 };
   const vectorStarted = stopwatch.monotonicMilliseconds();
   const vectorOutcome = await vectorLegOf({
     vectorIndex,
-    scope,
+    boxScope,
     embedder: measuredEmbedder({ embedder, embedding, stopwatch }),
     vectorQuery,
     limit,
@@ -129,7 +129,7 @@ export async function hybridSearchSources({
     .slice(0, limit);
   const lexicalById = new Map(outcome.sources.map((source) => [source.sourceId, source]));
   const missingIds = fusedIds.filter((sourceId) => !lexicalById.has(sourceId));
-  const summaries = missingIds.length === 0 ? [] : await lexicalIndex.sourceSummaries({ sourceIds: missingIds, scope });
+  const summaries = missingIds.length === 0 ? [] : await lexicalIndex.sourceSummaries({ sourceIds: missingIds, boxScope });
   const summaryById = new Map(summaries.map((summary) => [summary.sourceId, summary]));
   const sources = fusedIds.flatMap((sourceId): SearchSource[] => {
     const lexical = lexicalById.get(sourceId);
