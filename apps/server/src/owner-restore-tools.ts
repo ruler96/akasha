@@ -7,8 +7,10 @@ import {
   restoreRecordSchema,
   RESTORE_BATCH_MAX_RECORDS,
   Tool,
+  type AnyRestoreRecord,
   ExportRecordKind,
-  type RestoreRecord,
+  LEGACY_EXPORT_FORMAT_VERSION,
+  restoreLegacyRecordSchema,
   type RestoreReference,
 } from '@akasha/core';
 import type { ToolServer } from './tool-registrar';
@@ -24,14 +26,16 @@ const NOT_EMPTY_MESSAGE = 'Restore needs an empty brain: this one already has so
 const BATCH_TOO_LARGE_MESSAGE = `The records exceed ${IMPORT_BATCH_MAX_BYTES} bytes; send fewer records per call`;
 const UNRESOLVED_SUPERSESSION_MESSAGE = 'Some facts point to a superseding fact that was not sent; the restore stays open';
 const RESTORE_FAILED_LOG = 'Restore batch failed';
+const SUPPORTED_FORMAT_VERSIONS = [LEGACY_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION];
+const FORMAT_CHANGED_MESSAGE = 'This restore was started with another export format; send the rest of it in that format';
 const unsupportedFormatMessage = ({ version }: { version: number }): string =>
-  `Export format ${version} is not supported; this server restores format ${EXPORT_FORMAT_VERSION}`;
+  `Export format ${version} is not supported; this server restores formats ${SUPPORTED_FORMAT_VERSIONS.join(', ')}`;
 
 function issuesOf({ error }: { error: z.ZodError }): string {
   return error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
 }
 
-function unresolvedSupersessionsOf({ records }: { records: RestoreRecord[] }): boolean {
+function unresolvedSupersessionsOf({ records }: { records: AnyRestoreRecord[] }): boolean {
   const factIds = new Set(records.flatMap((record) => (record.record === ExportRecordKind.Fact ? [record.id] : [])));
   return records.some(
     (record) => record.record === ExportRecordKind.Fact && record.supersededBy !== null && !factIds.has(record.supersededBy),
@@ -79,28 +83,31 @@ export function registerOwnerRestoreTools({ server, context }: { server: ToolSer
           .min(1)
           .max(RESTORE_BATCH_MAX_RECORDS)
           .refine((records) => importBatchBytes({ items: records }) <= IMPORT_BATCH_MAX_BYTES, { message: BATCH_TOO_LARGE_MESSAGE }),
-        format: exportFormatSchema,
+        format: exportFormatSchema.optional(),
         isLastBatch: z.boolean(),
       }),
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ records, format, isLastBatch }) => {
-      const parsed = z.array(restoreRecordSchema).safeParse(records);
+      const formatVersion = format === undefined ? LEGACY_EXPORT_FORMAT_VERSION : format.version;
+      if (!SUPPORTED_FORMAT_VERSIONS.includes(formatVersion)) return errorResult({ message: unsupportedFormatMessage({ version: formatVersion }) });
+      const parsed =
+        formatVersion === EXPORT_FORMAT_VERSION ? z.array(restoreRecordSchema).safeParse(records) : z.array(restoreLegacyRecordSchema).safeParse(records);
       if (!parsed.success) return errorResult({ message: issuesOf({ error: parsed.error }) });
-      if (format.version !== EXPORT_FORMAT_VERSION) return errorResult({ message: unsupportedFormatMessage({ version: format.version }) });
       try {
         const at = instantOf({ clock: context.clock });
         await restoreRepository.abandonExpiredSession({ at });
         const isOpen = await restoreRepository.isSessionOpen();
         const hasSources = await restoreRepository.hasSources();
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
+        if (isOpen && (await restoreRepository.sessionFormatVersion()) !== formatVersion) return errorResult({ message: FORMAT_CHANGED_MESSAGE });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
-        await restoreRepository.stageBatch({ records: parsed.data, at, isSessionOpen: isOpen });
+        await restoreRepository.stageBatch({ records: parsed.data, at, isSessionOpen: isOpen, formatVersion });
         if (isLastBatch) {
-          const staged = await restoreRepository.stagedRecords();
-          if (unresolvedSupersessionsOf({ records: staged })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
-          await restoreRepository.commit({ records: staged, at });
+          const staged = await restoreRepository.stagedRestore();
+          if (unresolvedSupersessionsOf({ records: staged.records })) return errorResult({ message: UNRESOLVED_SUPERSESSION_MESSAGE });
+          await restoreRepository.commit({ at });
         }
         await recordRead({
           auditLog: context.auditLog,

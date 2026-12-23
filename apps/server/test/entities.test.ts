@@ -283,6 +283,34 @@ describe('intake is one transaction with its entities', () => {
     expect(aliases).toEqual([{ total: 1 }]);
   });
 
+  it('two concurrent intakes of one new name in one box create one entity and one name row', async () => {
+    const token = await ownerToken();
+    const intakeOf = (text: string): ReturnType<typeof callTool> =>
+      callTool({
+        token,
+        name: Tool.Remember,
+        args: {
+          ...BASIC_INTAKE,
+          text: `${text} ${RENDEZVOUS_MARKER}`,
+          ...HOME_SCOPE,
+          classification: {
+            people: [{ canonical: 'Lia Prado', mention: 'Lia' }],
+            dates: [],
+            commitments: [],
+            facts: [{ subject: 'Lia Prado', predicate: 'likes', object: 'tea', validFrom: '2026-01-01', confidence: 0.9 }],
+          },
+        },
+      });
+    const responses = await Promise.all([intakeOf('Lia Prado met the team'), intakeOf('Lia Prado sent the report')]);
+    expect(responses.map((response) => toolError(response))).toEqual([null, null]);
+    expect(await queryDatabase("SELECT COUNT(*) AS total FROM entity_names WHERE name = 'Lia Prado'")).toEqual([{ total: 1 }]);
+    expect(
+      await queryDatabase(
+        "SELECT COUNT(*) AS total FROM entities_unified WHERE id IN (SELECT entity_id FROM entity_names WHERE name = 'Lia Prado')",
+      ),
+    ).toEqual([{ total: 1 }]);
+  });
+
   it('a storage failure through the real tool path shows only the generic message when the cause is hidden', async () => {
     armSqlErrorCause({ exposed: false });
     const token = await ownerToken();

@@ -35,6 +35,7 @@ export type UnifiedMergeRequest = {
   mergedEntityId: number;
   mergeOrigin: MergeOrigin;
   reviewState: ReviewState;
+  at: string;
 };
 
 export type UnifiedEntityRepository = {
@@ -49,10 +50,10 @@ export type UnifiedEntityRepository = {
   }): Promise<EntityAliasMatch[]>;
   attachNameOperation(request: AttachEntityNameRequest): WriteOperation;
   mergeOperation(request: UnifiedMergeRequest): WriteOperation;
-  unmergeOperation({ legacyEntityId }: { legacyEntityId: number }): WriteOperation;
+  unmergeOperation({ mergedEntityId }: { mergedEntityId: number }): WriteOperation;
 };
 
 export type UnifiedEntityNames = Pick<
   UnifiedEntityRepository,
-  'visibleNamesByNormalizedName' | 'visibleAliasMatchesByNormalizedAlias' | 'attachNameOperation'
+  'visibleNamesByNormalizedName' | 'visibleAliasMatchesByNormalizedAlias' | 'attachNameOperation' | 'mergeOperation' | 'unmergeOperation'
 >;

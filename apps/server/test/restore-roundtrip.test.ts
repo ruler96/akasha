@@ -677,7 +677,7 @@ describe('restore_records', () => {
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM facts_unified' })).toEqual([{ total: 0 }]);
   });
 
-  it('refuses a restore whose format is missing, malformed or of another version, and writes nothing', async () => {
+  it('refuses a restore whose format is malformed or of another version, and writes nothing', async () => {
     const source = await createOwner();
     const sourceToken = await tokenOf({ owner: source });
     await seedBrain({ owner: source, token: sourceToken });
@@ -685,8 +685,6 @@ describe('restore_records', () => {
     const boxes = records.filter((record) => record.record === ExportRecordKind.Box);
     const target = await createOwner();
     const targetToken = await tokenOf({ owner: target });
-    const missing = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, isLastBatch: false } });
-    expect(toolError(missing)).not.toBeNull();
     const malformed = await callTool({
       token: targetToken,
       name: Tool.RestoreRecords,
@@ -701,6 +699,19 @@ describe('restore_records', () => {
     expect(toolError(otherVersion)).toContain(`Export format ${UNSUPPORTED_EXPORT_VERSION} is not supported`);
     expect(await rowsOf({ owner: target, sql: 'SELECT COUNT(*) AS total FROM sources' })).toEqual([{ total: 0 }]);
   });
+
+  it('refuses a batch whose format differs from the open restore session', async () => {
+    const source = await createOwner();
+    const sourceToken = await tokenOf({ owner: source });
+    await seedBrain({ owner: source, token: sourceToken });
+    const records = restoreRecordsOf({ exported: await exportEverything({ token: sourceToken, limit: EXPORT_PAGE_LIMIT }) });
+    const boxes = records.filter((record) => record.record === ExportRecordKind.Box);
+    const target = await createOwner();
+    const targetToken = await tokenOf({ owner: target });
+    await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, format: CURRENT_EXPORT_FORMAT, isLastBatch: false } });
+    const legacyBatch = await callTool({ token: targetToken, name: Tool.RestoreRecords, args: { records: boxes, isLastBatch: false } });
+    expect(toolError(legacyBatch)).toContain('another export format');
+});
 
   it('refuses to close a restore whose superseding fact never arrived', async () => {
     const source = await createOwner();

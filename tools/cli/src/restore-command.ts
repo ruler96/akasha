@@ -2,13 +2,14 @@ import { callTool, type Fetcher } from '@akasha/client';
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  type AnyRestoreRecord,
   exportFormatSchema,
   ExportRecordKind,
   restoreBatchesOf,
+  restoreLegacyRecordSchema,
   restoreRecordSchema,
   Tool,
   type ExportFormat,
-  type RestoreRecord,
 } from '@akasha/core';
 import { z } from 'zod';
 import { ExportFileName, JSON_LINES_SEPARATOR, MEDIA_DIRECTORY, RESTORE_BATCH_KEY_PREFIX, RESTORE_PHASE } from './constants';
@@ -22,9 +23,9 @@ import type { Session } from './session';
 import type { SessionLock } from './session-lock';
 
 export type RestorePreparation = {
-  format: ExportFormat;
+  format: ExportFormat | undefined;
   records: number;
-  batches: RestoreRecord[][];
+  batches: AnyRestoreRecord[][];
   files: MediaFile[];
   missingMedia: string[];
 };
@@ -56,11 +57,15 @@ function batchKeyOf({ index }: { index: number }): string {
 }
 
 export async function readRestorePreparation({ directory }: { directory: string }): Promise<RestorePreparation> {
-  const [formatLine, ...recordLines] = (await readFile(join(directory, ExportFileName.Records), 'utf8'))
-    .split(JSON_LINES_SEPARATOR)
-    .filter((line) => line !== '');
-  const format = exportFormatSchema.parse(JSON.parse(z.string().parse(formatLine)));
-  const records = z.array(restoreRecordSchema).parse(recordLines.map((line) => JSON.parse(line)));
+  const lines = (await readFile(join(directory, ExportFileName.Records), 'utf8')).split(JSON_LINES_SEPARATOR).filter((line) => line !== '');
+  const [firstLine, ...restLines] = lines;
+  const header = exportFormatSchema.safeParse(JSON.parse(z.string().parse(firstLine)));
+  const format = header.success ? header.data : undefined;
+  const recordLines = header.success ? restLines : lines;
+  const records: AnyRestoreRecord[] =
+    format === undefined
+      ? z.array(restoreLegacyRecordSchema).parse(recordLines.map((line) => JSON.parse(line)))
+      : z.array(restoreRecordSchema).parse(recordLines.map((line) => JSON.parse(line)));
   const media = new Map(
     records.flatMap((record) => (record.record === ExportRecordKind.SourceMedia ? [[record.sha256, record] as const] : [])),
   );

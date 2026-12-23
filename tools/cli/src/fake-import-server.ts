@@ -20,7 +20,7 @@ export type FakeImportServer = {
   boxes: Map<string, Record<string, unknown>>;
   itemBoxes: Map<string, string>;
   references: Map<string, string>;
-  restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean }[];
+  restoreBatches: { records: Record<string, unknown>[]; isLastBatch: boolean; format: unknown }[];
   media: Map<string, { mime: string; size: number; authorization: string | null }>;
   partUploads: number[];
   linked: Map<string, Set<string>>;
@@ -246,7 +246,7 @@ export function createFakeImportServer({
     if (name === Tool.RestoreRecords) {
       const restoreCalls = calls.filter((call) => call.name === Tool.RestoreRecords).length;
       if (expireAfterBatches !== null && restoreCalls > expireAfterBatches) return new Response('expired', { status: UNAUTHORIZED });
-      restoreBatches.push({ records, isLastBatch: toolArguments.isLastBatch === true });
+      restoreBatches.push({ records, isLastBatch: toolArguments.isLastBatch === true, format: toolArguments.format });
       return answer({ payload: { restored: records.length, finished: toolArguments.isLastBatch === true } });
     }
     return answer({ payload: `Unknown tool ${name}`, isError: true });

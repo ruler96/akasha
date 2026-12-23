@@ -1,23 +1,30 @@
 import {
+  type AnyRestoreRecord,
   EvidenceKind,
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
+  EXPORT_FORMAT_VERSION,
   jsonInSql,
+  LEGACY_EXPORT_FORMAT_VERSION,
+  type LegacyRestoreRecord,
   MILLISECONDS_PER_DAY,
   PREDICATE_SEPARATOR_CHARACTER,
   registerMediaStatement,
   RESTORE_SESSION_LIFETIME_DAYS,
   restoreOrdered,
+  restoreLegacyRecordSchema,
   restoreRecordSchema,
   SearchKind,
   sourceMediaStatements,
   type RestoreRecord,
   type RestoreReference,
   type RestoreRepository,
+  type StagedRestore,
   type SqlDatabase,
   type SqlParameter,
   type SqlStatement,
 } from '@akasha/core';
+import { legacyCommitStatements } from './legacy-restore-statements';
 
 type Total = { total: number };
 
@@ -421,23 +428,26 @@ function brainHasSourcesStatement(): SqlStatement {
   return { sql: 'SELECT COUNT(*) AS total FROM sources', params: [] };
 }
 
-function openRestoreSessionStatement({ at }: { at: string }): SqlStatement {
-  return { sql: 'INSERT INTO restore_session (id, started_at) VALUES (?, ?)', params: [SESSION_ROW_ID, at] };
+function openRestoreSessionStatement({ at, formatVersion }: { at: string; formatVersion: number }): SqlStatement {
+  return {
+    sql: 'INSERT INTO restore_session (id, started_at, format_version) VALUES (?, ?, ?)',
+    params: [SESSION_ROW_ID, at, formatVersion],
+  };
 }
 
-function oldIdOf({ record }: { record: RestoreRecord }): number | null {
+function oldIdOf({ record }: { record: AnyRestoreRecord }): number | null {
   if (!('id' in record)) return null;
   if (typeof record.id !== 'number') return null;
   return record.id;
 }
 
-function sourceIdOf({ record }: { record: RestoreRecord }): string | null {
+function sourceIdOf({ record }: { record: AnyRestoreRecord }): string | null {
   if (record.record === ExportRecordKind.Source) return record.id;
   if (!('sourceId' in record)) return null;
   return record.sourceId;
 }
 
-function bufferedRecordStatements({ records }: { records: RestoreRecord[] }): SqlStatement[] {
+function bufferedRecordStatements({ records }: { records: AnyRestoreRecord[] }): SqlStatement[] {
   return records.map((record) => ({
     sql: 'INSERT INTO restore_buffer (record_json, kind, old_id, source_id) VALUES (?, ?, ?, ?)',
     params: [JSON.stringify(record), record.record, oldIdOf({ record }), sourceIdOf({ record })],
@@ -465,8 +475,12 @@ function resolveSupersessionStatements(): SqlStatement[] {
   ];
 }
 
+function recordStatements({ records, at }: { records: RestoreRecord[]; at: string }): SqlStatement[] {
+  return restoreOrdered({ records }).flatMap((record) => statementsOf({ record, at }));
+}
+
 export function restoreBatchStatements({ records, at }: { records: RestoreRecord[]; at: string }): SqlStatement[] {
-  return [...restoreOrdered({ records }).flatMap((record) => statementsOf({ record, at })), ...resolveSupersessionStatements()];
+  return [...recordStatements({ records, at }), ...resolveSupersessionStatements()];
 }
 
 function closeRestoreStatements(): SqlStatement[] {
@@ -476,11 +490,47 @@ function closeRestoreStatements(): SqlStatement[] {
   }));
 }
 
+const SHARED_LEGACY_KINDS: AnyRestoreRecord['record'][] = [
+  ExportRecordKind.Box,
+  ExportRecordKind.Source,
+  ExportRecordKind.SourceMedia,
+  ExportRecordKind.MediaJob,
+  ExportRecordKind.MediaPreparation,
+  ExportRecordKind.MediaRendition,
+  ExportRecordKind.Handoff,
+  ExportRecordKind.HandoffPickup,
+];
+
+function sharedRecordsOf({ records }: { records: LegacyRestoreRecord[] }): RestoreRecord[] {
+  return records.flatMap((record) => (SHARED_LEGACY_KINDS.includes(record.record) ? [restoreRecordSchema.parse(record)] : []));
+}
+
 export function sqlRestoreRepository({ database }: { database: SqlDatabase }): RestoreRepository {
   async function totalOf({ statement }: { statement: SqlStatement }): Promise<number> {
     const row = await database.first<Total>(statement);
     if (row === null) throw new Error(MISSING_TOTAL_MESSAGE);
     return row.total;
+  }
+
+  async function stagedRestoreOf(): Promise<StagedRestore> {
+    const rows = await database.all<{ recordJson: string }>({
+      sql: 'SELECT record_json AS recordJson FROM restore_buffer ORDER BY position',
+      params: [],
+    });
+    const session = await database.first<{ formatVersion: number | null }>({
+      sql: 'SELECT format_version AS formatVersion FROM restore_session',
+      params: [],
+    });
+    if (session !== null && session.formatVersion === LEGACY_EXPORT_FORMAT_VERSION) {
+      return {
+        formatVersion: LEGACY_EXPORT_FORMAT_VERSION,
+        records: rows.map((row) => restoreLegacyRecordSchema.parse(JSON.parse(row.recordJson))),
+      };
+    }
+    return {
+      formatVersion: EXPORT_FORMAT_VERSION,
+      records: rows.map((row) => restoreRecordSchema.parse(JSON.parse(row.recordJson))),
+    };
   }
 
   return {
@@ -495,24 +545,34 @@ export function sqlRestoreRepository({ database }: { database: SqlDatabase }): R
       await database.transaction(closeRestoreStatements());
     },
     isSessionOpen: async () => (await totalOf({ statement: restoreSessionStatement() })) > 0,
+    sessionFormatVersion: async () => {
+      const session = await database.first<{ formatVersion: number | null }>({
+        sql: 'SELECT format_version AS formatVersion FROM restore_session',
+        params: [],
+      });
+      return session === null ? null : session.formatVersion;
+    },
     hasSources: async () => (await totalOf({ statement: brainHasSourcesStatement() })) > 0,
     mappedOldIds: async ({ kind, oldIds }) => {
       const rows = await database.all<{ oldId: number }>(mappedReferencesStatement({ kind, oldIds }));
       return rows.map((row) => row.oldId);
     },
-    stageBatch: async ({ records, at, isSessionOpen }) => {
-      const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at })];
+    stageBatch: async ({ records, at, isSessionOpen, formatVersion }) => {
+      const openStatements = isSessionOpen ? [] : [openRestoreSessionStatement({ at, formatVersion })];
       await database.transaction([...openStatements, ...bufferedRecordStatements({ records })]);
     },
-    stagedRecords: async () => {
-      const rows = await database.all<{ recordJson: string }>({
-        sql: 'SELECT record_json AS recordJson FROM restore_buffer ORDER BY position',
-        params: [],
-      });
-      return rows.map((row) => restoreRecordSchema.parse(JSON.parse(row.recordJson)));
-    },
-    commit: async ({ records, at }) => {
-      await database.transaction([...restoreBatchStatements({ records, at }), ...closeRestoreStatements()]);
+    stagedRestore: stagedRestoreOf,
+    commit: async ({ at }) => {
+      const staged = await stagedRestoreOf();
+      const statements =
+        staged.formatVersion === LEGACY_EXPORT_FORMAT_VERSION
+          ? [
+              ...recordStatements({ records: sharedRecordsOf({ records: staged.records }), at }),
+              ...legacyCommitStatements({ records: staged.records }),
+              ...resolveSupersessionStatements(),
+            ]
+          : restoreBatchStatements({ records: staged.records, at });
+      await database.transaction([...statements, ...closeRestoreStatements()]);
     },
   };
 }

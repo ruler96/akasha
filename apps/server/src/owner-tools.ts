@@ -78,7 +78,7 @@ export function registerOwnerTools({
       if (!isSameBox) return errorResult({ message: DIFFERENT_BOX_MESSAGE });
       await unitOfWork.commit({
         operations: [
-          entityRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId }),
+          entityRepository.mergeEntitiesOperation({ fromEntityId, intoEntityId, at: instantOf({ clock: context.clock }) }),
           auditLog.auditOperation({
             entry: {
               role,

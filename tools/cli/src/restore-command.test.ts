@@ -200,6 +200,15 @@ describe('akasha import --from-export', () => {
     expect(server.restoreBatches.flatMap((batch) => batch.records)).toContainEqual(MEDIA);
   });
 
+  it('restores a format 1 file, which has no format line, by sending no format', async () => {
+    await writeFile(join(directory, 'records.jsonl'), `${[BOX, SOURCE].map((record) => JSON.stringify(record)).join('\n')}\n`);
+    const server = createFakeImportServer({});
+    const report = await executeRestore({ server });
+    expect(report).toMatchObject({ records: 2, restored: 2 });
+    expect(server.restoreBatches.map((batch) => batch.format)).toEqual([undefined]);
+    expect(server.restoreBatches.flatMap((batch) => batch.records)).toEqual([BOX, SOURCE]);
+  });
+
   it('refuses a records file with an unknown field before sending anything', async () => {
     await writeExport({ records: [BOX, { ...SOURCE, surprise: 1 }], withMedia: false });
     const server = createFakeImportServer({});

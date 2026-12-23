@@ -8,7 +8,8 @@ import {
   insertEdgeStatement,
   proposedFactsStatements,
 } from './graph-statements';
-import { acceptAutomaticallyStatement, linkIdentityStatement, reviewEdgeStatement, reviewFactStatement } from './graph-statements';
+import { linkIdentityStatements } from './entity-merge-statements';
+import { acceptAutomaticallyStatement, reviewEdgeStatement, reviewFactStatement } from './graph-statements';
 import { sqlWriteOperation } from './unit-of-work';
 
 export function sqlGraphRepository(): GraphRepository {
@@ -18,7 +19,7 @@ export function sqlGraphRepository(): GraphRepository {
     reviewFactOperation: (request) => sqlWriteOperation({ statements: [reviewFactStatement(request)] }),
     reviewEdgeOperation: (request) => sqlWriteOperation({ statements: [reviewEdgeStatement(request)] }),
     acceptAutomaticallyOperation: (request) => sqlWriteOperation({ statements: [acceptAutomaticallyStatement(request)] }),
-    linkIdentityOperation: (request) => sqlWriteOperation({ statements: [linkIdentityStatement(request)] }),
+    linkIdentityOperation: (request) => sqlWriteOperation({ statements: linkIdentityStatements(request) }),
     submitClassificationOperation: ({ sourceId, facts, entities, model, domain, sensitivity, boxId, edges }) =>
       sqlWriteOperation({
         statements: [

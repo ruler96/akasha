@@ -13,7 +13,8 @@ import {
   normalizeText,
 } from '@akasha/core';
 import { forgetSourceStatements, insertEdgeStatement } from '../src/graph-statements';
-import { mergeEntitiesStatements, reviewEdgeStatement } from '../src/graph-statements';
+import { reviewEdgeStatement } from '../src/graph-statements';
+import { ownerMergeStatements } from '../src/entity-merge-statements';
 
 import { boxIdBySlug, CAREER_BOX, CLIENT_BOX, seedBoxEntity, seedBoxes, type BoxSeed } from './box-fixture';
 import { NOW, scopeOf } from './graph-fixture';
@@ -296,7 +297,7 @@ describe('identity across boxes', () => {
 
   it('merging two entities of one box keeps the names of the removed one', async () => {
     await attachNameInBox({ entityId: paulo, name: 'Paulo R.', box: CLIENT_BOX });
-    await database.transaction(mergeEntitiesStatements({ fromEntityId: paulo, intoEntityId: marta }));
+    await database.transaction(ownerMergeStatements({ fromEntityId: paulo, intoEntityId: marta, at: AS_OF }));
     expect(await identity({ entityId: marta, scope: OWNER })).toEqual([
       { entityId: marta, name: 'Marta Dias', box: CAREER_BOX.slug },
       { entityId: marta, name: 'Paulo R.', box: CLIENT_BOX.slug },
