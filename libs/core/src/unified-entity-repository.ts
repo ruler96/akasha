@@ -1,0 +1,43 @@
+import type { GrantScope } from './boxes';
+import type { Domain, Sensitivity } from './contract';
+import type { EntityKind, MergeOrigin, ReviewState } from './graph-enums';
+import type { WriteOperation } from './unit-of-work';
+
+export type UnifiedEntityName = {
+  entityId: number;
+  boxId: number;
+  boxSlug: string;
+  name: string;
+  normalizedName: string;
+  kind: EntityKind;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  mentionCount: number;
+  createdAt: string;
+};
+
+export type AttachEntityNameRequest = {
+  entityId: number;
+  boxId: number;
+  name: string;
+  normalizedName: string;
+  kind: EntityKind;
+  domain: Domain;
+  sensitivity: Sensitivity;
+  originSourceId: string;
+};
+
+export type UnifiedMergeRequest = {
+  survivorEntityId: number;
+  mergedEntityId: number;
+  mergeOrigin: MergeOrigin;
+  reviewState: ReviewState;
+};
+
+export type UnifiedEntityRepository = {
+  visibleNamesOf({ grant, entityId }: { grant: GrantScope; entityId: number }): Promise<UnifiedEntityName[]>;
+  visibleNamesByNormalizedName({ grant, normalizedName }: { grant: GrantScope; normalizedName: string }): Promise<UnifiedEntityName[]>;
+  attachNameOperation(request: AttachEntityNameRequest): WriteOperation;
+  mergeOperation(request: UnifiedMergeRequest): WriteOperation;
+  unmergeOperation({ legacyEntityId }: { legacyEntityId: number }): WriteOperation;
+};

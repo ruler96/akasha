@@ -41,6 +41,7 @@ export { GRAPH_SCHEMA_SQL } from './graph-schema';
 export { HANDOFFS_SCHEMA_SQL } from './handoff-schema';
 export * from './audit-log';
 export * from './entity-repository';
+export * from './unified-entity-repository';
 export * from './graph-repository';
 export * from './memory-audit-log';
 export * from './memory-entity-repository';
