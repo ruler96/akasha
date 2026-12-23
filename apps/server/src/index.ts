@@ -7,6 +7,7 @@ import {
   type EmbeddingBackfill,
   type AuditLog,
   type GraphRepository,
+  type BrainInventory,
   type HandoffRepository,
   type GraphReadModel,
   type HarnessReadModel,
@@ -25,6 +26,7 @@ import {
   sqlGraphRepository,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
+  sqlBrainInventory,
   sqlHandoffRepository,
   sqlGraphReadModel,
   sqlHarnessReadModel,
@@ -90,6 +92,10 @@ export class BrainStore extends CoreBrainStore {
 
   protected graphRepository(): GraphRepository {
     return sqlGraphRepository();
+  }
+
+  protected brainInventory(): BrainInventory {
+    return sqlBrainInventory({ database: createDurableDatabase({ storage: this.ctx.storage }) });
   }
 
   protected roleReadModel(): RoleReadModel {
