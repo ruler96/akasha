@@ -20,7 +20,6 @@ import {
   SplitPhase,
   type SplitProgress,
   sanitizeTextOf,
-  sourceByHashStatement,
   sourceByParentHashStatement,
   sourceVerifiedStatement,
   splitParentStatement,
@@ -34,6 +33,7 @@ import {
   type SqlDatabase,
   type Clock,
   type Random,
+  type IntakeRepository,
   type VerificationDecision,
 } from '@akasha/core';
 import { VERIFIER_UNAVAILABLE_MESSAGE } from '@akasha/processors';
@@ -120,6 +120,7 @@ function nextAttemptAtOf({ clock }: { clock: Clock }): string {
 
 export async function runTextSplitStep({
   database,
+  intakeRepository,
   job,
   original,
   readMedia,
@@ -128,6 +129,7 @@ export async function runTextSplitStep({
   random,
 }: {
   database: SqlDatabase;
+  intakeRepository: IntakeRepository;
   job: DueMediaJob;
   original: SourceTextRow;
   readMedia: ReadMedia;
@@ -186,8 +188,7 @@ export async function runTextSplitStep({
       const isWrittenHere =
         (await database.first<{ id: string }>(sourceByParentHashStatement({ parentId: job.sourceId, contentHash }))) !== null;
       if (isWrittenHere) return previous;
-      const isStoredDuplicate =
-        (await database.first<{ id: string }>(sourceByHashStatement({ contentHash, boxId: original.boxId }))) !== null;
+      const isStoredDuplicate = (await intakeRepository.sourceIdByHash({ contentHash, boxId: original.boxId })) !== null;
       if (isStoredDuplicate) return { duplicates: previous.duplicates + 1 };
       const { decision } = await partVerificationOf({ verify, text: part });
       const partIndex = progress.partsDone + index + 1;

@@ -1,3 +1,4 @@
+import type { Clock } from '@akasha/core';
 import { z } from 'zod';
 import { operatorTokenOf } from './config';
 import { bearerTokenOf } from './issued-token';
@@ -37,7 +38,15 @@ async function isAuthorized({ request, expected }: { request: Request; expected:
 }
 
 // NB ADR 0023: the route exists only when the operator token is configured, and answers as not found otherwise, so a deployment without it exposes nothing.
-export async function handleOwnerDeletionOperator({ request, env }: { request: Request; env: Cloudflare.Env }): Promise<Response> {
+export async function handleOwnerDeletionOperator({
+  request,
+  env,
+  clock,
+}: {
+  request: Request;
+  env: Cloudflare.Env;
+  clock: Clock;
+}): Promise<Response> {
   const expected = operatorTokenOf({ env });
   const isTokenUnconfigured = expected === undefined || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
@@ -48,7 +57,7 @@ export async function handleOwnerDeletionOperator({ request, env }: { request: R
   const result =
     body.mode === OwnerDeletionMode.Plan
       ? await planOwnerDeletion({ env, ownerId: body.ownerId, confirmation: body.confirmation })
-      : await deleteOwner({ env, ownerId: body.ownerId, confirmation: body.confirmation });
+      : await deleteOwner({ env, ownerId: body.ownerId, confirmation: body.confirmation, clock });
   if (result.refusal !== null) return jsonResponse({ body: { error: result.refusal }, status: REFUSAL_STATUS[result.refusal] });
   return jsonResponse({ body: { ownerId: body.ownerId, mode: body.mode, counts: result.counts }, status: HttpStatus.Ok });
 }

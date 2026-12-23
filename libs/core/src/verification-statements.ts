@@ -15,6 +15,21 @@ export function verificationRateLimitMessage({ retryAfterSeconds }: { retryAfter
   return `Verification rate limit reached; try again in ${retryAfterSeconds} seconds`;
 }
 
+export function divergencesStatement({
+  sourceId,
+  divergences,
+  injectionSuspected,
+}: {
+  sourceId: string;
+  divergences: string[];
+  injectionSuspected: boolean;
+}): SqlStatement {
+  return {
+    sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
+    params: [JSON.stringify(divergences), injectionSuspected ? 1 : 0, sourceId],
+  };
+}
+
 export function verifiedSourceStatements({
   sourceId,
   divergences,
@@ -26,11 +41,5 @@ export function verifiedSourceStatements({
   injectionSuspected: boolean;
   at: string;
 }): SqlStatement[] {
-  return [
-    {
-      sql: 'UPDATE sources SET divergences = ?, injection_suspected = ? WHERE id = ?',
-      params: [JSON.stringify(divergences), injectionSuspected ? 1 : 0, sourceId],
-    },
-    sourceVerifiedStatement({ sourceId, at }),
-  ];
+  return [divergencesStatement({ sourceId, divergences, injectionSuspected }), sourceVerifiedStatement({ sourceId, at })];
 }
