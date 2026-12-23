@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ChunkKind,
-  DEFAULT_IGNORED_CHUNK_KINDS,
-  allSampleKindsIgnored,
-  injectionSignalOf,
-  isChunkKindIgnored,
-  judgmentSampleIndexesOf,
-} from '../src/chunk-kind';
+import { ChunkKind, DEFAULT_IGNORED_CHUNK_KINDS, allKindsIgnored, injectionSignalOf, isChunkKindIgnored } from '../src/chunk-kind';
 
 describe('chunk kinds', () => {
   it('ignores code, templates and technical specs by default, and never an unjudged chunk', () => {
@@ -20,20 +13,10 @@ describe('chunk kinds', () => {
     expect(isChunkKindIgnored({ kind: ChunkKind.Code, ignoredKinds: [] })).toBe(false);
   });
 
-  it('skips a source only when every sample kind is ignored', () => {
-    expect(allSampleKindsIgnored({ kinds: [ChunkKind.Code, ChunkKind.Template], ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS })).toBe(true);
-    expect(allSampleKindsIgnored({ kinds: [ChunkKind.Code, ChunkKind.Legal], ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS })).toBe(false);
-    expect(allSampleKindsIgnored({ kinds: [], ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS })).toBe(false);
-  });
-
-  it.each([
-    { windowCount: 0, indexes: [] },
-    { windowCount: 1, indexes: [0] },
-    { windowCount: 2, indexes: [0, 1] },
-    { windowCount: 5, indexes: [0, 2, 4] },
-    { windowCount: 6, indexes: [0, 2, 5] },
-  ])('samples the first, middle and last chunk of $windowCount windows', ({ windowCount, indexes }) => {
-    expect(judgmentSampleIndexesOf({ windowCount })).toEqual(indexes);
+  it('skips a source only when every effective kind is ignored', () => {
+    expect(allKindsIgnored({ kinds: [ChunkKind.Code, ChunkKind.Template], ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS })).toBe(true);
+    expect(allKindsIgnored({ kinds: [ChunkKind.Code, ChunkKind.Legal], ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS })).toBe(false);
+    expect(allKindsIgnored({ kinds: [], ignoredKinds: DEFAULT_IGNORED_CHUNK_KINDS })).toBe(false);
   });
 
   it('flags a chunk whose normalized text matches a literal manipulation phrase', () => {

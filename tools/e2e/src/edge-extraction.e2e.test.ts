@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   AgentRole,
+  ChunkKind,
   ConnectionBoxMode,
   Domain,
   EdgeEligibility,
@@ -19,7 +20,7 @@ import { DIRECTORY_PREFIX } from './constants';
 import { createInvite } from './invite';
 import { contentOfCall } from './mcp-client';
 import { connect, type Connection } from './oauth';
-import { startOpenRouterStub, type OpenRouterStub } from './openrouter-stub';
+import { OpenRouterSchemaName, requestsNamedOf, startOpenRouterStub, type OpenRouterStub } from './openrouter-stub';
 import { AiMode, migrateDatabase, startServer, type RunningServer } from './server';
 
 const FAKE_OPENROUTER_KEY = 'e2e-openrouter-key';
@@ -51,10 +52,6 @@ const BACKLOG_LIMIT = 10;
 const NO_INELIGIBLE: Record<EdgeIneligibility, number> = {
   [EdgeEligibility.EmptyText]: 0,
   [EdgeEligibility.AboveCeiling]: 0,
-  [EdgeEligibility.InjectionSuspected]: 0,
-  [EdgeEligibility.CodeShaped]: 0,
-  [EdgeEligibility.TemplatePlaceholder]: 0,
-  [EdgeEligibility.TechnicalSpec]: 0,
 };
 
 type BacklogOutcome = {
@@ -95,7 +92,7 @@ async function proposedRelationshipsOf(): Promise<number> {
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), DIRECTORY_PREFIX));
   migrateDatabase({ directory });
-  stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE] });
+  stub = await startOpenRouterStub({ edges: [COLLEAGUES_EDGE], kind: ChunkKind.Conversation });
   server = await startServer({
     directory,
     variables: { OPENROUTER_API_KEY: FAKE_OPENROUTER_KEY, OPENROUTER_BASE_URL: stub.baseUrl },
@@ -125,9 +122,10 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       },
       { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
     );
-    expect(stub.requests).toHaveLength(1);
-    expect(stub.requests[0]?.authorization).toBe(`Bearer ${FAKE_OPENROUTER_KEY}`);
-    expect(stub.requests[0]?.body).toContain('Marta trabalha com João');
+    const extractions = requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk });
+    expect(extractions).toHaveLength(1);
+    expect(extractions[0]?.authorization).toBe(`Bearer ${FAKE_OPENROUTER_KEY}`);
+    expect(extractions[0]?.body).toContain('Marta trabalha com João');
     const extraction = await contentOfCall<ExtractionOutcome>({
       token: owner.accessToken,
       name: Tool.ExtractionStatus,
@@ -153,11 +151,11 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       remaining: 0,
     });
     expect(await proposedRelationshipsOf()).toBe(1);
-    expect(stub.requests).toHaveLength(1);
+    expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(1);
   });
 
   it('extracts a different text once more', async () => {
-    stub.answer({ edges: [OTHER_EDGE] });
+    stub.answer({ edges: [OTHER_EDGE], kind: ChunkKind.Conversation });
     const remembered = await rememberOf({ text: OTHER_TEXT });
     expect(remembered.alreadyRegistered).toBe(false);
     await vi.waitFor(
@@ -166,6 +164,6 @@ describe('edge extraction with a stubbed OpenRouter', () => {
       },
       { timeout: EXTRACTION_TIMEOUT_MILLISECONDS, interval: EXTRACTION_POLL_INTERVAL_MILLISECONDS },
     );
-    expect(stub.requests).toHaveLength(2);
+    expect(requestsNamedOf({ stub, schemaName: OpenRouterSchemaName.Chunk })).toHaveLength(2);
   });
 });

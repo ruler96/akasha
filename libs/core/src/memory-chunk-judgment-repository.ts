@@ -1,4 +1,5 @@
 import type { ChunkJudgment, ChunkJudgmentKey, ChunkJudgmentRepository } from './chunk-judgment';
+import { memoryWriteOperationOf } from './unit-of-work';
 
 function keyTextOf({ key }: { key: ChunkJudgmentKey }): string {
   return [key.sourceId, key.windowIndex, key.windowSha256, key.promptVersion, key.stage].join('|');
@@ -11,8 +12,14 @@ export function memoryChunkJudgmentRepository(): ChunkJudgmentRepository {
       const judgment = stored.get(keyTextOf({ key }));
       return judgment === undefined ? null : judgment;
     },
-    save: async (judgment) => {
-      stored.set(keyTextOf({ key: judgment }), judgment);
-    },
+    saveOperation: (judgment) =>
+      memoryWriteOperationOf({
+        apply: () => {
+          if (!stored.has(keyTextOf({ key: judgment }))) stored.set(keyTextOf({ key: judgment }), judgment);
+        },
+        revert: () => {
+          stored.delete(keyTextOf({ key: judgment }));
+        },
+      }),
   };
 }

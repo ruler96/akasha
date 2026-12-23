@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ChunkKind, isEdgeHidden, needsSampleStageOf, SAMPLE_STAGE_MIN_WINDOW_COUNT, DEFAULT_IGNORED_CHUNK_KINDS } from '../src/chunk-kind';
+import { ChunkKind, isEdgeHidden, DEFAULT_IGNORED_CHUNK_KINDS } from '../src/chunk-kind';
 import { ChunkJudgmentStage, effectiveKindsOf, winningJudgmentOf, type ChunkJudgment } from '../src/chunk-judgment';
 
 const JUDGMENT: Omit<ChunkJudgment, 'kind' | 'injectionSignal' | 'stage'> = {
@@ -32,14 +32,6 @@ describe('the winning judgment of a chunk', () => {
     expect(winningJudgmentOf({ judgments: [sample, full] })).toEqual(full);
     expect(winningJudgmentOf({ judgments: [sample] })).toEqual(sample);
     expect(winningJudgmentOf({ judgments: [] })).toBeNull();
-  });
-});
-
-describe('short sources', () => {
-  it('skips the sample stage when the source has no more chunks than the minimum', () => {
-    expect(SAMPLE_STAGE_MIN_WINDOW_COUNT).toBe(4);
-    expect(needsSampleStageOf({ windowCount: 3 })).toBe(false);
-    expect(needsSampleStageOf({ windowCount: 4 })).toBe(true);
   });
 });
 

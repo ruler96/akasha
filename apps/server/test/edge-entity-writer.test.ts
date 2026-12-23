@@ -23,9 +23,21 @@ import {
 import { withBrain } from './brain';
 import { createOwner } from './owners';
 import { edgeWriterOf } from '../src/edge-entity-writer';
+import type { EdgeWriter } from '../src/chunk-edge-runner';
+import { constantOwnerTimeZoneOf, type UnitOfWork } from '@akasha/core';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
 const NOW = new Date(NOW_MILLISECONDS).toISOString();
+type EdgeWriterRequest = Parameters<EdgeWriter['operationsOf']>[0];
+
+function committingWriterOf({ unitOfWork, writer }: { unitOfWork: UnitOfWork; writer: EdgeWriter }): {
+  write: (request: EdgeWriterRequest) => Promise<void>;
+} {
+  return { write: async (request) => unitOfWork.commit({ operations: await writer.operationsOf(request) }) };
+}
+
+const WINDOW_INDEX = 0;
+const WINDOW_SHA256 = 'a'.repeat(64);
 const SOURCE_ID = 'source-writer';
 const MODEL = 'test-model';
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
@@ -92,6 +104,66 @@ const HELENA_EDGE = {
 };
 
 describe('edge entity writer', () => {
+  it('writes the same chunk twice without duplicating its edges or origins', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = committingWriterOf({
+          unitOfWork: sqlUnitOfWork({ database }),
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock,
+            originModel: MODEL,
+          }),
+        });
+        const request = { sourceId: SOURCE_ID, chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }] };
+        await writer.write(request);
+        await writer.write(request);
+        expect(await edgeRows({ database })).toHaveLength(1);
+        const origins = await database.all<{ count: number }>({ sql: 'SELECT COUNT(*) AS count FROM edge_origins', params: [] });
+        expect(origins).toEqual([{ count: 1 }]);
+      },
+    });
+  });
+
+  it('stores valid-from as the owner local day, so a relationship written late in UTC is active on the owner day', async () => {
+    const owner = await createOwner();
+    const lateUtcClock = { now: () => Date.UTC(2026, 11, 23, 2, 30) };
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await committingWriterOf({
+          unitOfWork: sqlUnitOfWork({ database }),
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'America/Sao_Paulo' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock: lateUtcClock,
+            originModel: MODEL,
+          }),
+        }).write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        const rows = await database.all<{ validFrom: string }>({ sql: 'SELECT valid_from AS validFrom FROM edges', params: [] });
+        expect(rows).toEqual([{ validFrom: '2026-12-22' }]);
+      },
+    });
+  });
+
   it('creates the entities and a proposed edge grounded in its evidence, without asking the embedder when no name is near', async () => {
     const owner = await createOwner();
     await withBrain({
@@ -99,19 +171,22 @@ describe('edge entity writer', () => {
       work: async (database) => {
         await seedSource({ database });
         const embedder = fakeEmbedderOf({ vectorsByText: {} });
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder,
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder,
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [HELENA_EDGE],
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
         });
         expect(await edgeRows({ database })).toEqual([
           {
@@ -135,19 +210,28 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        const writer = edgeWriterOf({
+        const writer = committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText: {} }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock,
+            originModel: MODEL,
+          }),
         });
-        await writer.write({ sourceId: SOURCE_ID, edges: [HELENA_EDGE] });
-        await writer.write({ sourceId: SOURCE_ID, edges: [{ ...HELENA_EDGE, to: 'brisa tecnologia' }] });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [HELENA_EDGE] }],
+        });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, to: 'brisa tecnologia' }] }],
+        });
         expect(await entityNames({ database })).toEqual(['Helena', 'Brisa Tecnologia']);
       },
     });
@@ -159,35 +243,53 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText: {} }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+            },
+          ],
         });
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD + 0.05;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText }),
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+            },
+          ],
         });
         const merges = (await edgeRows({ database })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL);
         expect(merges).toEqual([
@@ -209,35 +311,53 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText: {} }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [{ ...HELENA_EDGE, from: 'Helena Prado', to: 'Brisa Tecnologia' }],
+            },
+          ],
         });
         const cosine = EDGE_ENTITY_SIMILARITY_THRESHOLD - 0.3;
         const vectorsByText = { 'Helena Prado Lemos': unitVectorWithCosineOf({ cosine }), 'Helena Prado': [1, 0] };
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText }),
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos', to: 'Brisa Tecnologia' }],
+            },
+          ],
         });
         expect((await edgeRows({ database })).filter(({ label }) => label === EDGE_MERGE_CANDIDATE_LABEL)).toEqual([]);
       },
@@ -250,19 +370,22 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText: {} }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [{ ...HELENA_EDGE, from: 'dono' }],
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, from: 'dono' }] }],
         });
         expect(await edgeRows({ database })).toEqual([]);
         expect(await entityNames({ database })).not.toContain('dono');
@@ -276,32 +399,43 @@ describe('edge entity writer', () => {
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await edgeWriterOf({
+        await committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText: {} }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {} }),
+            clock,
+            originModel: MODEL,
+          }),
         }).write({
           sourceId: SOURCE_ID,
-          edges: [{ ...HELENA_EDGE, from: 'Helena Prado' }],
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, from: 'Helena Prado' }] }],
         });
-        const failing = edgeWriterOf({
+        const failing = committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
-          auditLog: sqlAuditLog({ database }),
-          graphRepository: sqlGraphRepository(),
-          edgeOriginRepository: sqlEdgeOriginRepository(),
-          sources: sqlEdgeSourceCatalog({ database }),
-          entities: sqlEntityRepository({ database }),
-          embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }),
-          clock,
-          originModel: MODEL,
+          writer: edgeWriterOf({
+            ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
+            auditLog: sqlAuditLog({ database }),
+            graphRepository: sqlGraphRepository(),
+            edgeOriginRepository: sqlEdgeOriginRepository(),
+            sources: sqlEdgeSourceCatalog({ database }),
+            entities: sqlEntityRepository({ database }),
+            embedder: fakeEmbedderOf({ vectorsByText: {}, fails: true }),
+            clock,
+            originModel: MODEL,
+          }),
         });
-        await expect(failing.write({ sourceId: SOURCE_ID, edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos' }] })).rejects.toThrow();
+        await expect(
+          failing.write({
+            sourceId: SOURCE_ID,
+            chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, from: 'Helena Prado Lemos' }] }],
+          }),
+        ).rejects.toThrow();
       },
     });
   });

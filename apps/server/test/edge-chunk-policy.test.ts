@@ -14,7 +14,9 @@ import {
 import { sqlChunkJudgmentRepository, sqlEdgeOriginRepository, sqlSpendLedger, sqlUnitOfWork } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import { OWNER_IGNORED_CHUNK_KINDS_KEY } from '../src/constants';
-import { runEdgeSlice } from '../src/edge-extraction-runner';
+import { runChunkEdgeSlice } from '../src/chunk-edge-runner';
+import { sha256Hex } from '../src/sha256-hex';
+import { FAKE_MODEL, FAKE_PROMPT_VERSION, storedIgnoredKindsOf, storedJudgmentPolicyOf } from './chunk-judgment-fakes';
 import { edgeSourceReaderOf } from '../src/edge-source-reader';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
@@ -113,16 +115,20 @@ async function recordOrigins({ origins }: { origins: Origin[] }): Promise<void> 
             params: [origin.edgeId],
           });
           if (edge === null) throw new Error(`Edge not found: ${origin.edgeId}`);
-          await judgments.save({
-            sourceId: edge.sourceId,
-            windowIndex: 0,
-            windowSha256: WINDOW_SHA256,
-            kind: origin.kind,
-            injectionSignal: origin.injectionSignal,
-            stage: ChunkJudgmentStage.Full,
-            model: 'e2e',
-            promptVersion: PROMPT_VERSION,
-            judgedAt: JUDGED_AT,
+          await sqlUnitOfWork({ database }).commit({
+            operations: [
+              judgments.saveOperation({
+                sourceId: edge.sourceId,
+                windowIndex: 0,
+                windowSha256: WINDOW_SHA256,
+                kind: origin.kind,
+                injectionSignal: origin.injectionSignal,
+                stage: ChunkJudgmentStage.Full,
+                model: 'e2e',
+                promptVersion: PROMPT_VERSION,
+                judgedAt: JUDGED_AT,
+              }),
+            ],
           });
           return originRepository.originOperation({
             edgeKey: {
@@ -174,21 +180,29 @@ async function runExtractionSlice(): Promise<number> {
   const extractions: string[] = [];
   await withBrain({
     owner: primaryOwner(),
-    work: async (database, _storage, repositories) => {
-      await runEdgeSlice({
+    work: async (database, storage, repositories) => {
+      await runChunkEdgeSlice({
         language: VerificationLanguage.Portuguese,
+        judge: { judge: async () => ({ kind: ChunkKind.Code, costUsd: 0 }) },
+        judgeIdentity: JUDGE_IDENTITY,
+        extractionIdentity: JUDGE_IDENTITY,
         ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
         ownerEdgeCeiling: { current: async () => Sensitivity.Personal },
+        ownerIgnoredChunkKinds: storedIgnoredKindsOf({ storage }),
+        judgments: sqlChunkJudgmentRepository({ database }),
+        unitOfWork: sqlUnitOfWork({ database }),
+        judgmentPolicy: storedJudgmentPolicyOf({ storage }),
+        windowSha256Of: ({ text }) => sha256Hex({ text }),
         edgeJobs: repositories.edgeJobs,
         spendLedger: sqlSpendLedger({ database }),
         extractor: {
           extract: async ({ text }) => {
             extractions.push(text);
-            return { edges: [], costUsd: 0 };
+            return { kind: ChunkKind.Code, edges: [], costUsd: 0 };
           },
         },
         sources: edgeSourceReaderOf({ intakeRepository: repositories.intakeRepository }),
-        writer: { write: async () => undefined },
+        writer: { operationsOf: async () => [] },
         clock: systemClock,
         random: testRandom,
         pause: async () => undefined,
@@ -197,6 +211,8 @@ async function runExtractionSlice(): Promise<number> {
   });
   return extractions.length;
 }
+
+const JUDGE_IDENTITY = { model: FAKE_MODEL, promptVersion: FAKE_PROMPT_VERSION };
 
 describe('hiding edges of ignored chunk kinds', () => {
   it('hides an edge whose origin is an ignored kind from every edge read, and shows it again when un-ignored', async () => {
@@ -289,7 +305,7 @@ describe('hiding edges of ignored chunk kinds', () => {
     expect(toolError(response)).not.toBeNull();
   });
 
-  it('extracts nothing new when the owner un-ignores a kind', async () => {
+  it('extracts only the newly visible chunk when the owner un-ignores a kind', async () => {
     const token = await ownerToken();
     await seedAcceptedRelationships({ token });
     const friendEdgeId = await edgeIdOf({ relation: RelationKind.Friend });
@@ -298,7 +314,7 @@ describe('hiding edges of ignored chunk kinds', () => {
 
     await call({ token, name: Tool.SetIgnoredChunkKinds, args: { kinds: [] } });
 
-    expect(await runExtractionSlice()).toBe(0);
+    expect(await runExtractionSlice()).toBe(1);
     expect(await neighborsOf({ token, entity: 'Marta Dias' })).toEqual([FRIEND]);
   });
 });

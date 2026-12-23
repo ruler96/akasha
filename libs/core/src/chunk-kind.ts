@@ -19,30 +19,17 @@ export const DEFAULT_IGNORED_CHUNK_KINDS: ChunkKind[] = [ChunkKind.Code, ChunkKi
 
 export const JUDGED_CHUNK_KINDS: ChunkKind[] = Object.values(ChunkKind).filter((kind) => kind !== ChunkKind.Unjudged);
 
-const MIDDLE_DIVISOR = 2;
-
-export const SAMPLE_STAGE_MIN_WINDOW_COUNT = 4;
-
 export function isChunkKindIgnored({ kind, ignoredKinds }: { kind: ChunkKind; ignoredKinds: ChunkKind[] }): boolean {
   return ignoredKinds.includes(kind);
 }
 
-export function allSampleKindsIgnored({ kinds, ignoredKinds }: { kinds: ChunkKind[]; ignoredKinds: ChunkKind[] }): boolean {
+export function allKindsIgnored({ kinds, ignoredKinds }: { kinds: ChunkKind[]; ignoredKinds: ChunkKind[] }): boolean {
   return kinds.length > 0 && kinds.every((kind) => isChunkKindIgnored({ kind, ignoredKinds }));
-}
-
-export function judgmentSampleIndexesOf({ windowCount }: { windowCount: number }): number[] {
-  const candidates = [0, Math.floor((windowCount - 1) / MIDDLE_DIVISOR), windowCount - 1];
-  return [...new Set(candidates)].filter((index) => index >= 0 && index < windowCount);
 }
 
 export function injectionSignalOf({ text }: { text: string }): boolean {
   const normalizedText = normalizeText({ text });
   return INJECTION_PATTERNS.some((pattern) => pattern.test(normalizedText));
-}
-
-export function needsSampleStageOf({ windowCount }: { windowCount: number }): boolean {
-  return windowCount >= SAMPLE_STAGE_MIN_WINDOW_COUNT;
 }
 
 export function isEdgeHidden({

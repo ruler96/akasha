@@ -19,3 +19,27 @@ export function unjudgedEdgeOperationsOf({
     }),
   ];
 }
+
+export function chunkEdgeOperationsOf({
+  graphRepository,
+  edgeOriginRepository,
+  request,
+  windowIndex,
+  windowSha256,
+}: {
+  graphRepository: GraphRepository;
+  edgeOriginRepository: EdgeOriginRepository;
+  request: NewEdgeRequest;
+  windowIndex: number;
+  windowSha256: string;
+}): WriteOperation[] {
+  return [
+    graphRepository.insertEdgeOperation(request),
+    edgeOriginRepository.originOperation({
+      edgeKey: { from: request.from, to: request.to, relation: request.relationship.relation, validFrom: request.relationship.validFrom },
+      sourceId: request.sourceId,
+      windowIndex,
+      windowSha256,
+    }),
+  ];
+}

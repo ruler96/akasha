@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ChunkJudgmentStage,
   ChunkKind,
   DEFAULT_IGNORED_CHUNK_KINDS,
   DEFAULT_OWNER_EDGE_CEILING,
@@ -12,8 +13,11 @@ import {
   constantOwnerEdgeCeilingOf,
   constantOwnerTimeZoneOf,
   memoryChunkJudgmentRepository,
+  memoryUnitOfWork,
+  memoryWriteOperationOf,
   memoryEdgeJobRepository,
   type ChunkEdgeExtractor,
+  type ChunkKindJudge,
   type ChunkJudgmentRepository,
   type EdgeJobRepository,
   type NewEdgeJob,
@@ -22,8 +26,8 @@ import {
 import { sqlSpendLedger } from '@akasha/store-sqlite';
 import { withBrain } from './brain';
 import { createOwner } from './owners';
-import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader } from '../src/chunk-edge-runner';
-import type { EdgeWriter } from '../src/edge-extraction-runner';
+import { runChunkEdgeSlice, type ChunkEdgeSource, type ChunkEdgeSourceReader, type EdgeWriter } from '../src/chunk-edge-runner';
+
 import { FAKE_MODEL, FAKE_PROMPT_VERSION, ignoredKindsOf, memoryJudgmentPolicyOf, windowSha256Of } from './chunk-judgment-fakes';
 
 const NOW_MILLISECONDS = Date.UTC(2026, 11, 22, 10, 0, 0);
@@ -32,6 +36,9 @@ const COST_USD = 0.01;
 const SOURCE_ID = 'source-work';
 const CONTENT_HASH = 'a'.repeat(64);
 const STEP_CHARACTERS = EDGE_WINDOW_MAX_CHARACTERS - EDGE_WINDOW_OVERLAP_CHARACTERS;
+const EDGE_WRITE_FAILURE_MESSAGE = 'edge write failed';
+const JUDGE_IDENTITY = { model: FAKE_MODEL, promptVersion: FAKE_PROMPT_VERSION };
+const EXTRACTION_IDENTITY = { model: FAKE_MODEL, promptVersion: FAKE_PROMPT_VERSION };
 
 const clock = { now: () => NOW_MILLISECONDS };
 const random = { uuid: () => 'unused', fraction: () => 1, bytes: ({ length }: { length: number }) => new Uint8Array(length) };
@@ -40,27 +47,34 @@ function textOfWindowCount({ windowCount }: { windowCount: number }): string {
   return 'a'.repeat(EDGE_WINDOW_OVERLAP_CHARACTERS + (windowCount - 1) * STEP_CHARACTERS + 1);
 }
 
-function chunkExtractorOf({ kind }: { kind: ChunkKind }): ChunkEdgeExtractor & { calls: number } {
+function chunkExtractorOf({ kind }: { kind: ChunkKind }): ChunkEdgeExtractor & ChunkKindJudge & { calls: number; judged: number } {
   const extractor = {
     calls: 0,
+    judged: 0,
     extract: async () => {
       extractor.calls += 1;
       return { kind, edges: [], costUsd: COST_USD };
+    },
+    judge: async () => {
+      extractor.judged += 1;
+      return { kind, costUsd: COST_USD };
     },
   };
   return extractor;
 }
 
-function failingExtractor(): ChunkEdgeExtractor {
-  return { extract: async () => ({ reason: EdgeExtractionFailureReason.RateLimited }) };
+function failingExtractor(): ChunkEdgeExtractor & ChunkKindJudge {
+  const failure = async () => ({ reason: EdgeExtractionFailureReason.RateLimited });
+  return { extract: failure, judge: failure };
 }
 
 function recordingWriter(): EdgeWriter & { writes: { sourceId: string; edges: unknown[] }[] } {
   const writes: { sourceId: string; edges: unknown[] }[] = [];
   return {
     writes,
-    write: async ({ sourceId, edges }) => {
-      writes.push({ sourceId, edges });
+    operationsOf: async ({ sourceId, chunks }) => {
+      writes.push({ sourceId, edges: chunks.flatMap((chunk) => chunk.edges) });
+      return [];
     },
   };
 }
@@ -91,7 +105,7 @@ async function runWith({
 }: {
   database: SqlDatabase;
   edgeJobs: EdgeJobRepository;
-  extractor: ChunkEdgeExtractor;
+  extractor: ChunkEdgeExtractor & ChunkKindJudge;
   source: ChunkEdgeSource;
   writer?: EdgeWriter;
   judgments?: ChunkJudgmentRepository;
@@ -100,12 +114,14 @@ async function runWith({
 }): Promise<string | null> {
   return runChunkEdgeSlice({
     language: VerificationLanguage.Portuguese,
-    promptVersion: FAKE_PROMPT_VERSION,
-    model: FAKE_MODEL,
+    judge: extractor,
+    judgeIdentity: JUDGE_IDENTITY,
+    extractionIdentity: EXTRACTION_IDENTITY,
     ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
     ownerEdgeCeiling: constantOwnerEdgeCeilingOf({ ceiling: DEFAULT_OWNER_EDGE_CEILING }),
     ownerIgnoredChunkKinds: ignoredKindsOf({ ignoredKinds }),
     judgments,
+    unitOfWork: memoryUnitOfWork(),
     judgmentPolicy,
     windowSha256Of,
     edgeJobs,
@@ -139,7 +155,7 @@ describe('chunk edge runner', () => {
     });
   });
 
-  it('judges a six-chunk source with three sample calls and no full call when every sample is ignored', async () => {
+  it('judges every chunk of a six-chunk source and makes no full call when every chunk is ignored', async () => {
     await withOwnerBrain(async (database) => {
       const extractor = chunkExtractorOf({ kind: ChunkKind.Code });
       const edgeJobs = await seededJobsOf();
@@ -151,7 +167,8 @@ describe('chunk edge runner', () => {
         writer,
         source: { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal },
       });
-      expect(extractor.calls).toBe(3);
+      expect(extractor.judged).toBe(6);
+      expect(extractor.calls).toBe(0);
       expect(writer.writes).toEqual([]);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.JudgedSkipped, count: 1 }]);
     });
@@ -166,7 +183,7 @@ describe('chunk edge runner', () => {
       const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal };
       await runWith({ database, edgeJobs, extractor, source, judgments, judgmentPolicy });
       await runWith({ database, edgeJobs, extractor, source, judgments, judgmentPolicy, ignoredKinds: [] });
-      expect(extractor.calls).toBe(3 + 6);
+      expect(extractor.calls).toBe(6);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
     });
   });
@@ -179,9 +196,56 @@ describe('chunk edge runner', () => {
       const source = { text: textOfWindowCount({ windowCount: 6 }), sensitivity: Sensitivity.Personal };
       await runWith({ database, edgeJobs, extractor, source, judgmentPolicy });
       await runWith({ database, edgeJobs, extractor, source, judgmentPolicy });
-      expect(extractor.calls).toBe(3);
+      expect(extractor.calls).toBe(0);
       expect(judgmentPolicy.remembered).toHaveLength(1);
       expect(await edgeJobs.countByState()).toEqual([{ state: EdgeJobState.JudgedSkipped, count: 1 }]);
+    });
+  });
+
+  it('saves no judgment when writing the edges fails, so the chunk is judged again on the next slice', async () => {
+    await withOwnerBrain(async (database) => {
+      const extractor = chunkExtractorOf({ kind: ChunkKind.Conversation });
+      const edgeJobs = await seededJobsOf();
+      const judgments = memoryChunkJudgmentRepository();
+      const failingWriter: EdgeWriter = {
+        operationsOf: async () => [
+          memoryWriteOperationOf({
+            apply: () => {
+              throw new Error(EDGE_WRITE_FAILURE_MESSAGE);
+            },
+            revert: () => undefined,
+          }),
+        ],
+      };
+      await expect(
+        runWith({
+          database,
+          edgeJobs,
+          extractor,
+          writer: failingWriter,
+          judgments,
+          source: { text: PERSONAL_TEXT, sensitivity: Sensitivity.Personal },
+        }),
+      ).rejects.toThrow(EDGE_WRITE_FAILURE_MESSAGE);
+      const windowSha256 = await windowSha256Of({ text: PERSONAL_TEXT });
+      expect(
+        await judgments.find({
+          sourceId: SOURCE_ID,
+          windowIndex: 0,
+          windowSha256,
+          promptVersion: FAKE_PROMPT_VERSION,
+          stage: ChunkJudgmentStage.Sample,
+        }),
+      ).toBeNull();
+      expect(
+        await judgments.find({
+          sourceId: SOURCE_ID,
+          windowIndex: 0,
+          windowSha256,
+          promptVersion: FAKE_PROMPT_VERSION,
+          stage: ChunkJudgmentStage.Full,
+        }),
+      ).toBeNull();
     });
   });
 
