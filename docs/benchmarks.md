@@ -2,6 +2,8 @@
 
 This page summarises the classifier benchmark carried over from the pt-BR PoC. It compares a rules baseline, hosted LLMs through OpenRouter, the Jev (TypeSafe) hybrid, and a Claude CLI run, on the same 26 labelled items. Read the caveats at the end before relying on any number.
 
+For the chunk-kind judge (whether a cheap judge matches the full extractor on which chunks to extract), see the [chunk-kind benchmark](chunk-kind-benchmark.md).
+
 For recall over a real migrated archive (an AI using akasha against an AI reading the raw files), see the [recall benchmark](recall-benchmark.md).
 
 ## Metrics
