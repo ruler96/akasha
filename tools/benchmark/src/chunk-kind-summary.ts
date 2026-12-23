@@ -127,3 +127,19 @@ function countBaselineOutcomesOf({ outcomes }: { outcomes: BaselineOutcome[] }):
     Object.values(BaselineOutcome).map((outcome) => [outcome, outcomes.filter((value) => value === outcome).length]),
   ) as Record<BaselineOutcome, number>;
 }
+
+export function judgeAgreementOf({
+  judgePredictions,
+  extractorPredictions,
+}: {
+  judgePredictions: ChunkPrediction[];
+  extractorPredictions: ChunkPrediction[];
+}): { compared: number; agreeing: number } {
+  const judgedKindById = new Map(
+    judgePredictions.filter((prediction) => prediction.kind !== null).map((prediction) => [prediction.id, prediction.kind]),
+  );
+  const comparisons = extractorPredictions
+    .filter((prediction) => prediction.kind !== null && judgedKindById.has(prediction.id))
+    .map((prediction) => judgedKindById.get(prediction.id) === prediction.kind);
+  return { compared: comparisons.length, agreeing: comparisons.filter((isAgreeing) => isAgreeing).length };
+}

@@ -17,3 +17,4 @@ coverage/
 dist/
 tools/cli/docker/.build/
 tools/benchmark/results/chunk-kind-predictions.json
+tools/benchmark/results/chunk-kind-extractor-predictions.json

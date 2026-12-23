@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ChunkKind } from '@akasha/core';
-import { chunkKindSummaryOf, type ChunkKindCorpusRow, type ChunkPrediction } from './chunk-kind-summary';
+import { chunkKindSummaryOf, judgeAgreementOf, type ChunkKindCorpusRow, type ChunkPrediction } from './chunk-kind-summary';
 
 const SAMPLE_CHUNK_COUNT = 5;
 
@@ -60,5 +60,23 @@ describe('chunk kind summary', () => {
     const summary = chunkKindSummaryOf({ corpus: rows, predictions });
     expect(summary.chunkCount).toBe(SAMPLE_CHUNK_COUNT);
     expect(summary.sampleStage.sources).toBe(1);
+  });
+});
+
+describe('judgeAgreementOf', () => {
+  it('compares only chunks where both the judge and the extractor produced a kind', () => {
+    const judgePredictions = [
+      predictionOf({ id: 'a', kind: ChunkKind.Code }),
+      predictionOf({ id: 'b', kind: ChunkKind.Conversation }),
+      predictionOf({ id: 'c', kind: null }),
+    ];
+    const extractorPredictions = [
+      predictionOf({ id: 'a', kind: ChunkKind.Code }),
+      predictionOf({ id: 'b', kind: ChunkKind.Legal }),
+      predictionOf({ id: 'c', kind: ChunkKind.Legal }),
+      predictionOf({ id: 'd', kind: null }),
+    ];
+
+    expect(judgeAgreementOf({ judgePredictions, extractorPredictions })).toEqual({ compared: 2, agreeing: 1 });
   });
 });
