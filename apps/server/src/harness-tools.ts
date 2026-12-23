@@ -1,7 +1,8 @@
 import {
   addDays,
   AgentRole,
-  dayOf,
+  localDayOf,
+  nextLocalMidnightMilliseconds,
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
@@ -41,9 +42,11 @@ function shortened({ text }: { text: string }): string {
 async function vectorBackfillOf({ context }: { context: RoleContext }) {
   const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
-  const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
+  const timeZone = await context.ownerTimeZone.current();
+  const spentTodayUsd = await ledger.spentOn({ provider, day: localDayOf({ milliseconds: clock.now(), timeZone }) });
   const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
-  return { pendingSources, spentTodayUsd, capUsd, reason };
+  const resetsAt = new Date(nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone })).toISOString();
+  return { pendingSources, spentTodayUsd, capUsd, reason, resetsAt };
 }
 
 export function registerHarnessTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
