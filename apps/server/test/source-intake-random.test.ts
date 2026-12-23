@@ -30,7 +30,7 @@ import {
   sqlVectorIndex,
 } from '@akasha/store-sqlite';
 import { FAKE_STOPWATCH } from './stopwatch-fake';
-import { withBrain } from './brain';
+import { withBrain, type TestRepositories } from './brain';
 import { primaryOwner, TEST_USER_LOCALE } from './owners';
 
 const WORK_BOX = 'work-personal';
@@ -38,11 +38,20 @@ const INTAKE_MODEL = 'test-model';
 const INTAKE_TEXT = 'Maria prefers the morning call on Tuesdays';
 const RANDOM_SOURCE_ID = 'random-source-id';
 
-function roleContextOf({ database, random }: { database: SqlDatabase; random: Random }): RoleContext {
+function roleContextOf({
+  database,
+  repositories,
+  random,
+}: {
+  database: SqlDatabase;
+  repositories: TestRepositories;
+  random: Random;
+}): RoleContext {
   return {
     scope: { role: AgentRole.Owner, allowedBoxes: null },
     clientId: 'random-test-client',
     database,
+    ...repositories,
     jevVerifier: { verify: () => Promise.reject(new Error('not verified in this test')), estimateCostUsd: () => 0 },
     jevLanguage: VerificationLanguage.Portuguese,
     connection: {} as ConnectionCapability,
@@ -81,8 +90,8 @@ describe('source intake reads source ids from the injected random source', () =>
   it('stores a remembered source under the id the context random returns', async () => {
     const outcome = await withBrain({
       owner: primaryOwner(),
-      work: async (database) => {
-        const context = roleContextOf({ database, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
+      work: async (database, _storage, repositories) => {
+        const context = roleContextOf({ database, repositories, random: { uuid: () => RANDOM_SOURCE_ID, fraction: () => 0 } });
         const choice = await chooseBox({ context, slug: WORK_BOX });
         if (choice.box === null) throw new Error(choice.message);
         return ingestSource({
