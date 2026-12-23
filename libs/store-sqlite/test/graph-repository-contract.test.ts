@@ -125,11 +125,13 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
           box_id AS boxId FROM commitments_unified ORDER BY id`,
         params: [],
       }),
-    identityLinks: () =>
+    entityRedirects: () =>
       database.all({
-        sql: 'SELECT entity_a_id AS entityAId, entity_b_id AS entityBId FROM identity_links ORDER BY entity_a_id, entity_b_id',
+        sql: 'SELECT from_entity_id AS fromEntityId, to_entity_id AS toEntityId, merge_origin AS mergeOrigin FROM entity_redirects ORDER BY from_entity_id',
         params: [],
       }),
+    entityNames: () =>
+      database.all({ sql: 'SELECT entity_id AS entityId, name, box_id AS boxId FROM entity_names ORDER BY id', params: [] }),
   };
 }
 

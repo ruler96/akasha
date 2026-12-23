@@ -2,7 +2,7 @@ import { describe } from 'vitest';
 import { runGraphRepositoryContract, type GraphInspector, type GraphSeed } from './contract/graph-repository-contract';
 import { emptyMemoryGraphState, memoryGraphRepository, type MemoryGraphState } from '../src/memory-graph-repository';
 import { memoryUnitOfWork } from '../src/unit-of-work';
-import { EnrichmentStatus, ReviewOrigin } from '../src/graph-enums';
+import { EnrichmentStatus, MergeOrigin, ReviewOrigin } from '../src/graph-enums';
 
 const MEMORY_BOX_ID = 1;
 const MEMORY_RESTRICTED_BOX_ID = 2;
@@ -72,7 +72,13 @@ function memoryInspectorOf({ state }: { state: MemoryGraphState }): GraphInspect
     aliases: async () => state.aliases.map(({ entityId, alias, originSourceId }) => ({ entityId, alias, originSourceId })),
     facts: async () => state.facts.map((fact) => ({ ...fact })),
     edges: async () => state.edges.map((edge) => ({ ...edge })),
-    identityLinks: async () => state.identityLinks.map(({ entityAId, entityBId }) => ({ entityAId, entityBId })),
+    entityRedirects: async () =>
+      state.identityLinks.map(({ entityAId, entityBId }) => ({
+        fromEntityId: entityBId,
+        toEntityId: entityAId,
+        mergeOrigin: MergeOrigin.OwnerApproved,
+      })),
+    entityNames: async () => state.entities.map(({ id, canonicalName, boxId }) => ({ entityId: id, name: canonicalName, boxId })),
     evidence: async () => state.evidence.map((evidence) => ({ ...evidence })),
     commitments: async () => state.commitments.map((commitment) => ({ ...commitment })),
   };
