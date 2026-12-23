@@ -1,6 +1,6 @@
 import { ExtractionOutcome, MediaKind, TEXT_LAYER_MIME } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { plainTextExtractor } from '../src/media-extractors';
+import { plainTextExtractor } from '../src/index';
 
 const CHAT = '01/12/2026, 10:00 - Maria: Oi\nisso é um teste\n01/12/2026, 10:01 - João: Certo\n';
 

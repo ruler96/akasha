@@ -15,7 +15,7 @@ import { createFakeImportServer, type FakeImportServer } from './fake-import-ser
 import { createFakeMediaPreparer } from './fake-media-preparer';
 import { ImportSourceKind, planImport, prepareImport, runImport, statePathOf, type ImportReport } from './import-command';
 import { FloorPolicy } from './import-floor';
-import { hashFile } from './media-client';
+import { hashFile } from './media-file';
 import type { MediaPreparer } from '@akasha/media-preparer';
 import { SERVER_URL, TOKEN } from './fake-server';
 import { SILENT_PROGRESS } from './progress';

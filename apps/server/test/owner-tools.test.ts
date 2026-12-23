@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { AgentRole, FactStatus, Tool } from '@akasha/core';
+import { AgentRole, FactStatus, Tool, systemClock } from '@akasha/core';
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { describe, expect, it } from 'vitest';
 import { AccountCapability, PasskeyRevocation } from '../src/account-capability';
@@ -304,10 +304,10 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     const directory = env.DIRECTORY;
-    const broken = new AccountCapability({ ownerId: existing.ownerId, directory, helpers: failingHelpers });
+    const broken = new AccountCapability({ ownerId: existing.ownerId, directory, helpers: failingHelpers, clock: systemClock });
     await expect(broken.revokePasskey({ credentialIdPrefix: prefix })).rejects.toThrow(REVOKE_FAILURE);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(2);
-    const working = new AccountCapability({ ownerId: existing.ownerId, directory, helpers });
+    const working = new AccountCapability({ ownerId: existing.ownerId, directory, helpers, clock: systemClock });
     expect(await working.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(await passkeyCount({ ownerId: existing.ownerId })).toBe(1);
   });
@@ -334,7 +334,12 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
         return result;
       },
     });
-    const account = new AccountCapability({ ownerId: existing.ownerId, directory: env.DIRECTORY, helpers: racingHelpers });
+    const account = new AccountCapability({
+      ownerId: existing.ownerId,
+      directory: env.DIRECTORY,
+      helpers: racingHelpers,
+      clock: systemClock,
+    });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect(lateSessions).toHaveLength(1);
@@ -362,7 +367,12 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
     const laggingHelpers: OAuthHelpers = Object.assign(Object.create(helpers) as OAuthHelpers, {
       listUserGrants: async () => ({ items: [], cursor: undefined }),
     });
-    const account = new AccountCapability({ ownerId: existing.ownerId, directory: env.DIRECTORY, helpers: laggingHelpers });
+    const account = new AccountCapability({
+      ownerId: existing.ownerId,
+      directory: env.DIRECTORY,
+      helpers: laggingHelpers,
+      clock: systemClock,
+    });
     const prefix = added.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.Revoked);
     expect((await callProtocol({ token: before.access_token, method: 'tools/list', params: {} })).status).toBe(401);
@@ -376,7 +386,12 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
   it('leaves sessions alone when the last passkey is refused', async () => {
     const owner = await createOwner();
     const session = await obtainToken({ owner, role: AgentRole.Mentor });
-    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers: oauthHelpers() });
+    const account = new AccountCapability({
+      ownerId: owner.ownerId,
+      directory: env.DIRECTORY,
+      helpers: oauthHelpers(),
+      clock: systemClock,
+    });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     const row = await env.DIRECTORY.prepare('SELECT sessions_valid_after FROM owners WHERE id = ?')
@@ -399,7 +414,7 @@ describe('revoke_passkey when the grants cannot be revoked', () => {
       }),
       env,
     );
-    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers });
+    const account = new AccountCapability({ ownerId: owner.ownerId, directory: env.DIRECTORY, helpers, clock: systemClock });
     const prefix = owner.authenticator.credentialIdText.slice(0, CREDENTIAL_ID_PREFIX_LENGTH);
     expect(await account.revokePasskey({ credentialIdPrefix: prefix })).toBe(PasskeyRevocation.LastPasskey);
     expect((await callProtocol({ token: session.access_token, method: 'tools/list', params: {} })).status).toBe(200);

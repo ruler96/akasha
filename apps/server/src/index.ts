@@ -6,18 +6,36 @@ import {
   withSpendCap,
   type SpendCap,
   type BoxRepository,
+  type EmbeddingBackfill,
+  type AuditLog,
+  type EntityRepository,
+  type GraphRepository,
   type BrainInventory,
   type ImportRepository,
   type NotImportedRepository,
+  type SourceMoveRepository,
+  type ExportRepository,
+  type RestoreRepository,
   type VerificationRepository,
 } from '@akasha/core';
 import {
+  sqlAuditLog,
   sqlImportRepository,
   sqlIntakeDuplicates,
   sqlNotImportedRepository,
+  sqlExportRepository,
+  sqlRestoreRepository,
+  sqlEdgeJobRepository,
+  sqlEdgeSourceCatalog,
+  sqlEntityRepository,
+  sqlGraphRepository,
+  sqlIntakeRepository,
+  sqlMediaJobRepository,
+  sqlMediaPreparationRepository,
+  sqlSplitRepository,
+  sqlSourceMoveRepository,
   sqlSpendLedger,
   sqlVerificationRepository,
-  sqlAuditLog,
   sqlBoxRepository,
   sqlEmbeddingBackfill,
   sqlBrainInventory,
@@ -32,8 +50,10 @@ import {
 import { openRouterEdgeExtractorOf } from '@akasha/edge-extractor-openrouter';
 import { openRouterBaseUrlOf } from './config';
 import { systemStopwatch } from './stopwatch-adapter';
+import { mcpToolServerOf } from './tool-registrar-adapter';
 import type { MediaPreparationPort } from './media-preparation-port';
 import { systemFetchOf, typeSafeJevVerifier } from './typesafe-jev-verifier-adapter';
+import { storedOwnerTimeZoneOf } from './owner-time-zone-adapter';
 import { containerPreparationPort } from './media-preparation-adapter';
 import { systemPause } from './pause-adapter';
 import { verifierKeyOf } from './verifier-key';
@@ -52,8 +72,11 @@ import { systemRandom } from './random-adapter';
 import { systemTimingSafeComparer } from './timing-safe-comparer-adapter';
 import { RateLimiterUnavailableError } from './rate-limiter';
 import { textResponse, withHardenedHeaders } from './responses';
-import { workersAiEmbedder } from './source-embedder';
-import { workersAiExtractor } from './media-extractors';
+import { workersAiEmbedder } from './workers-ai-embedder-adapter';
+import { workersAiExtractor } from './workers-ai-extractor-adapter';
+
+export { classifyAiError, plainTextExtractor, workersAiExtractor } from './workers-ai-extractor-adapter';
+export { workersAiEmbedder } from './workers-ai-embedder-adapter';
 
 const DIRECTORY_UNAVAILABLE_TEXT = 'Service is temporarily unavailable';
 
@@ -66,6 +89,7 @@ export function preparationPortOf({ env }: { env: Cloudflare.Env }): MediaPrepar
 export function brainDependenciesOf({ storage, env }: { storage: DurableObjectStorage; env: Cloudflare.Env }): BrainDependencies {
   const database = createDurableDatabase({ storage });
   const ledger = sqlSpendLedger({ database });
+  const ownerTimeZone = storedOwnerTimeZoneOf({ storage });
   const jevVerifier = withSpendCap({
     verifier: typeSafeJevVerifier({
       key: verifierKeyOf({ value: env.TYPESAFE_API_KEY }),
@@ -75,13 +99,14 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
           url: requiredConfigOf({ key: ConfigKey.JevSystemOneUrl, value: env.JEV_SYSTEM_ONE_URL }),
         }),
       pause: systemPause,
-      recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock }),
+      recordPaidCall: paidCallRecorderOf({ ledger, provider: JEV_SPEND_PROVIDER, clock: systemClock, ownerTimeZone }),
     }),
     spend: {
       ledger,
       provider: JEV_SPEND_PROVIDER,
       capUsd: spendCapUsdOf({ key: ConfigKey.JevDailySpendCapUsd, value: env.JEV_DAILY_SPEND_CAP_USD }),
       clock: systemClock,
+      ownerTimeZone,
     },
   });
   const embeddingSpend: SpendCap = {
@@ -89,6 +114,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     provider: EMBEDDING_SPEND_PROVIDER,
     capUsd: spendCapUsdOf({ key: ConfigKey.EmbeddingDailySpendCapUsd, value: env.EMBEDDING_DAILY_SPEND_CAP_USD }),
     clock: systemClock,
+    ownerTimeZone,
   };
   return {
     clock: systemClock,
@@ -109,11 +135,23 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
     notImportedRepository: sqlNotImportedRepository({ database }),
     importRepository: sqlImportRepository({ database }),
     verificationRepository: sqlVerificationRepository({ database }),
+    sourceMoveRepository: sqlSourceMoveRepository({ database }),
+    mediaJobRepository: sqlMediaJobRepository({ database }),
+    mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
+    splitRepository: sqlSplitRepository({ database }),
+    intakeRepository: sqlIntakeRepository({ database }),
+    edgeJobRepository: sqlEdgeJobRepository({ database }),
+    edgeSourceCatalog: sqlEdgeSourceCatalog({ database }),
+    entityRepository: sqlEntityRepository({ database }),
+    graphRepository: sqlGraphRepository(),
+    exportRepository: sqlExportRepository({ database }),
+    restoreRepository: sqlRestoreRepository({ database }),
     graphReadModel: sqlGraphReadModel({ database }),
     lexicalIndex: sqlLexicalIndex({ database }),
     vectorIndex: sqlVectorIndex({ database }),
     embeddingBackfill: sqlEmbeddingBackfill({ database }),
     stopwatch: systemStopwatch(),
+    toolServerOf: mcpToolServerOf,
     mediaAlarm: { extractor: workersAiExtractor({ ai: env.AI, pause: systemPause }), port: preparationPortOf({ env }) },
     preparesMedia: env.MEDIA_PREPARER !== undefined,
     edgeExtractor:
@@ -121,6 +159,7 @@ export function brainDependenciesOf({ storage, env }: { storage: DurableObjectSt
         ? null
         : openRouterEdgeExtractorOf({ apiKey: env.OPENROUTER_API_KEY, baseUrl: openRouterBaseUrlOf({ env }) }),
     spendLedger: ledger,
+    ownerTimeZone,
   };
 }
 

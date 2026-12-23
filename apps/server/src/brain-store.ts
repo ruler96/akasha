@@ -12,8 +12,13 @@ import {
   BackfillStatus,
   type BackfillOutcome,
   type BoxRecord,
+  type Embedder,
+  type EdgeExtractor,
+  EMBEDDING_SPEND_PROVIDER,
+  type Pause,
   type SourceVectorCache,
   type SqlDatabase,
+  type UserLocale,
 } from '@akasha/core';
 import { OPENROUTER_EDGE_MODEL } from '@akasha/edge-extractor-openrouter';
 import { createMcpHandler } from 'agents/mcp/server';
@@ -26,7 +31,13 @@ import { BRAIN_MIGRATIONS, applyBrainSchema } from './brain-schema';
 import { edgeWriterOf } from './edge-entity-writer';
 import { runEdgeSlice } from './edge-extraction-runner';
 import { edgeSourceReaderOf } from './edge-source-reader';
-import { EXTENSION_ORIGIN_REFUSED_TEXT, MEDIA_OWNER_ID_KEY, RESOURCE_ROUTE, SOURCE_BACKFILL_RETRY_MILLISECONDS } from './constants';
+import {
+  EXTENSION_ORIGIN_REFUSED_TEXT,
+  MEDIA_OWNER_ID_KEY,
+  OWNER_TIME_ZONE_KEY,
+  RESOURCE_ROUTE,
+  SOURCE_BACKFILL_RETRY_MILLISECONDS,
+} from './constants';
 import { HttpHeader, HttpStatus } from './enums';
 import { textResponse } from './responses';
 import { createDurableDatabase } from './durable-sql-database';
@@ -123,7 +134,16 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     return runExtractionSlice({
       clock,
       random,
-      database: this.database,
+      ownerTimeZone: this.dependencies.ownerTimeZone,
+      repositories: {
+        auditLog: this.dependencies.auditLog,
+        intakeRepository: this.dependencies.intakeRepository,
+        mediaJobRepository: this.dependencies.mediaJobRepository,
+        mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
+        splitRepository: this.dependencies.splitRepository,
+        unitOfWork: this.dependencies.unitOfWork,
+        verificationRepository: this.dependencies.verificationRepository,
+      },
       extractor,
       readMedia: readMediaOf({ blobs }),
       verify,
@@ -141,13 +161,23 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
   }
 
   async runEdgeExtractionSlice(): Promise<string | null> {
-    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause } = this.dependencies;
+    const { edgeExtractor, sourceEmbedder, spendLedger, clock, random, pause, ownerTimeZone } = this.dependencies;
     if (edgeExtractor === null) return null;
     return runEdgeSlice({
-      database: this.database,
+      edgeJobs: this.dependencies.edgeJobRepository,
+      ownerTimeZone,
       extractor: edgeExtractor,
-      sources: edgeSourceReaderOf({ database: this.database }),
-      writer: edgeWriterOf({ database: this.database, embedder: sourceEmbedder, clock, originModel: OPENROUTER_EDGE_MODEL }),
+      sources: edgeSourceReaderOf({ intakeRepository: this.dependencies.intakeRepository }),
+      writer: edgeWriterOf({
+        unitOfWork: this.dependencies.unitOfWork,
+        auditLog: this.dependencies.auditLog,
+        graphRepository: this.dependencies.graphRepository,
+        sources: this.dependencies.edgeSourceCatalog,
+        entities: this.dependencies.entityRepository,
+        embedder: sourceEmbedder,
+        clock,
+        originModel: OPENROUTER_EDGE_MODEL,
+      }),
       spendLedger,
       clock,
       random,
@@ -165,6 +195,7 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
       embedder: this.dependencies.sourceEmbedder,
       clock: this.dependencies.clock,
       pause: this.dependencies.pause,
+      ownerTimeZone: this.dependencies.ownerTimeZone,
     }).then(
       (outcome) => outcome,
       () => null,
@@ -209,24 +240,33 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
     account,
     connection,
     ownerId,
+    userLocale,
   }: {
     request: Request;
     grant: BrainGrant;
     account: AccountCapability | null;
     connection: ConnectionCapability;
     ownerId: string;
+    userLocale: UserLocale;
   }): Promise<Response> {
     if (isExtensionOriginOf({ origin: request.headers.get(HttpHeader.Origin) })) {
       return textResponse({ text: EXTENSION_ORIGIN_REFUSED_TEXT, status: HttpStatus.Forbidden });
     }
+    await this.ctx.storage.put(OWNER_TIME_ZONE_KEY, userLocale.timeZone);
     const handler = createMcpHandler(
       () =>
         createToolsServer({
           context: {
             scope: { role: grant.role, allowedBoxes: grant.allowedBoxes },
+            ownerTimeZone: this.dependencies.ownerTimeZone,
             clientId: grant.clientId,
             database: this.database,
             boxRepository: this.dependencies.boxRepository,
+            intakeRepository: this.dependencies.intakeRepository,
+            edgeJobs: this.dependencies.edgeJobRepository,
+            edgeSources: this.dependencies.edgeSourceCatalog,
+            entityRepository: this.dependencies.entityRepository,
+            graphRepository: this.dependencies.graphRepository,
             jevVerifier: this.dependencies.jevVerifier,
             jevLanguage: this.dependencies.jevLanguage,
             connection,
@@ -249,6 +289,12 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             notImportedRepository: this.dependencies.notImportedRepository,
             importRepository: this.dependencies.importRepository,
             verificationRepository: this.dependencies.verificationRepository,
+            sourceMoveRepository: this.dependencies.sourceMoveRepository,
+            mediaJobRepository: this.dependencies.mediaJobRepository,
+            mediaPreparationRepository: this.dependencies.mediaPreparationRepository,
+            splitRepository: this.dependencies.splitRepository,
+            exportRepository: this.dependencies.exportRepository,
+            restoreRepository: this.dependencies.restoreRepository,
             vectorCache: this.sourceVectorCache,
             pause: this.dependencies.pause,
             scheduleSourceVectors: () => this.scheduleSourceVectors(),
@@ -256,9 +302,11 @@ export abstract class BrainStore extends DurableObject<Cloudflare.Env> {
             spendLedger: this.dependencies.spendLedger,
             random: this.dependencies.random,
             clock: this.dependencies.clock,
+            userLocale,
           },
           account,
           isSetupNeeded: grant.isSetupNeeded,
+          toolServerOf: this.dependencies.toolServerOf,
         }),
       { route: RESOURCE_ROUTE },
     );

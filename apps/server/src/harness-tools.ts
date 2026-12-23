@@ -1,7 +1,8 @@
 import {
   addDays,
   AgentRole,
-  dayOf,
+  localDayOf,
+  nextLocalMidnightMilliseconds,
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
@@ -12,7 +13,7 @@ import {
   DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
-import type { McpServer } from '@modelcontextprotocol/server';
+import type { ToolServer } from './tool-registrar';
 import { z } from 'zod';
 import { READ_ANNOTATIONS } from './annotations';
 import { recordRead } from './audit';
@@ -41,12 +42,14 @@ function shortened({ text }: { text: string }): string {
 async function vectorBackfillOf({ context }: { context: RoleContext }) {
   const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
-  const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
+  const timeZone = await context.ownerTimeZone.current();
+  const spentTodayUsd = await ledger.spentOn({ provider, day: localDayOf({ milliseconds: clock.now(), timeZone }) });
   const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
-  return { pendingSources, spentTodayUsd, capUsd, reason };
+  const resetsAt = new Date(nextLocalMidnightMilliseconds({ milliseconds: clock.now(), timeZone })).toISOString();
+  return { pendingSources, spentTodayUsd, capUsd, reason, resetsAt };
 }
 
-export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
+export function registerHarnessTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
   const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(
@@ -58,7 +61,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const today = todayIsoDate({ clock: context.clock });
+      const today = todayIsoDate({ clock: context.clock, timeZone: context.userLocale.timeZone });
       const commitmentRows = await roleReadModel.openCommitments({
         scope,
         entityId: undefined,
