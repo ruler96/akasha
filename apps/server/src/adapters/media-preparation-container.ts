@@ -11,8 +11,8 @@ import {
   MEDIA_PREPARATION_PORT_DELAY_MILLISECONDS,
   MEDIA_PREPARATION_PORT_UNREACHABLE_MESSAGE,
   MEDIA_PREPARATION_STATUS_PATH,
-} from './constants';
-import { HttpMethod, HttpStatus } from './enums';
+} from '../constants';
+import { HttpMethod, HttpStatus } from '../enums';
 
 export function startPreparationContainer({ container }: { container: Container }): void {
   const image = container.images[MEDIA_PREPARATION_CONTAINER_IMAGE_NAME];

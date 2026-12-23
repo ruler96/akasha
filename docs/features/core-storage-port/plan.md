@@ -2,7 +2,7 @@
 
 **Spec:** [spec.md](spec.md)
 **Tier:** 🔴
-**Seam:** `libs/core/src` (42 SQL-bearing modules on main, 43 with `edge_jobs`), `apps/server/src/brain-schema.ts`, `apps/server/src/brain-store.ts`, `apps/server/src/durable-sql-database.ts`, `apps/server/src/d1-sql-database.ts`, `tools/architecture`.
+**Seam:** `libs/core/src` (42 SQL-bearing modules on main, 43 with `edge_jobs`), `apps/server/src/adapters/brain-schema.ts`, `apps/server/src/brain-store.ts`, `apps/server/src/adapters/durable-sql-database.ts`, `apps/server/src/adapters/d1-sql-database.ts`, `tools/architecture`.
 **Phase:** 1 of 2. This document is the plan only; no code is changed by it.
 
 ## Inventory
@@ -15,7 +15,7 @@ Only DDL moves. `import-item-schema.ts` and `path-schemas.ts` are zod validators
 
 | File | Kind | Exports | Callers |
 | ---- | ---- | ------- | ------- |
-| `schema-migrations.ts` | migration list | `SCHEMA_MIGRATIONS` (19 ordered entries on main, 20 with `edge_jobs`; defines the spend-ledger table inline) | 1 (`apps/server/src/brain-schema.ts`) |
+| `schema-migrations.ts` | migration list | `SCHEMA_MIGRATIONS` (19 ordered entries on main, 20 with `edge_jobs`; defines the spend-ledger table inline) | 1 (`apps/server/src/adapters/brain-schema.ts`) |
 | `boxes-schema.ts` | schema | `BOXES_SCHEMA_SQL`, `sqlList` | 0 direct |
 | `embedding-failure-schema.ts` | schema | `SOURCE_EMBEDDING_FAILURE_SCHEMA_SQL` | 0 direct |
 | `enrichment-backfill-schema.ts` | schema | `ENRICHMENT_BACKFILL_SCHEMA_SQL` | 0 direct |

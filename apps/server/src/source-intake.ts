@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { contentHashOf } from './adapters/content-hash';
 import {
   assessIntake,
   decisionOf,
@@ -41,10 +41,6 @@ export type BoxChoice = { box: BoxRecord; message: null } | { box: null; message
 
 const ARCHIVED_BOX_MESSAGE = 'Box is archived';
 const NO_CLASSIFICATION: ClassificationOutcome = { operations: [], divergences: [] };
-
-export function contentHashOf({ text }: { text: string }): string {
-  return createHash('sha256').update(text).digest('hex');
-}
 
 export async function chooseBox({
   boxRepository,

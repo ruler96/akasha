@@ -2,7 +2,7 @@ import { MEDIA_PDF_TEXT_CEILING_BYTES } from '@akasha/core';
 import { createServer } from 'node:http';
 import { createMediaPreparation, createMediaTiler, magickImageConverter, runCommand } from '@akasha/media-preparer';
 import { CONTAINER_PORT, WORK_DIRECTORY } from './constants';
-import { createMediaService } from './media-service';
+import { createMediaService } from './adapters/media-service';
 
 const preparer = createMediaPreparation({
   run: runCommand,

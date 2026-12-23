@@ -42,30 +42,9 @@
     "adr": "0030"
   },
   {
-    "file": "apps/server/src/connection-capability.ts",
-    "rule": "system-default",
-    "detail": "systemClock",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
     "file": "apps/server/src/constants.ts",
     "rule": "host",
     "detail": "container",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/media-blob-store.ts",
-    "rule": "forbidden-api",
-    "detail": "env binding",
-    "area": "server",
-    "adr": "0030"
-  },
-  {
-    "file": "apps/server/src/media-preparation-container.ts",
-    "rule": "forbidden-api",
-    "detail": "setTimeout",
     "area": "server",
     "adr": "0030"
   },

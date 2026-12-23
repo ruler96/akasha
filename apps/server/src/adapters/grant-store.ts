@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TOKEN_PART_SEPARATOR } from './issued-token';
+import { TOKEN_PART_SEPARATOR } from '../issued-token';
 
 const GRANT_KEY_PREFIX = 'grant';
 

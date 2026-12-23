@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { AgentRole, FactStatus, Tool, systemClock } from '@akasha/core';
 import { getOAuthApi, type OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { describe, expect, it } from 'vitest';
-import { AccountCapability, PasskeyRevocation } from '../src/account-capability';
+import { AccountCapability, PasskeyRevocation } from '../src/adapters/account-capability';
 import { CREDENTIAL_ID_PREFIX_LENGTH, RESOURCE_ROUTE } from '../src/constants';
 import { createAuthorizationOptions } from '../src/adapters/oauth-adapter';
 import {

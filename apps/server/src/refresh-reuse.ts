@@ -4,13 +4,14 @@ import { MILLISECONDS_PER_SECOND, REFRESH_TOKEN_IDLE_SECONDS, TOKEN_ROUTE } from
 
 import { HttpMethod, HttpStatus } from './enums';
 import { revokeGrantWithBoxes } from './grants';
-import { GrantStoreError, type GrantStore } from './grant-store';
+import { GrantStoreError, type GrantStore } from './adapters/grant-store';
 import { issuedTokenPartsOf } from './issued-token';
 import { jsonResponse } from './responses';
 import { sha256Hex } from './sha256-hex';
 import { instantBefore, instantOf } from './time';
 import { directoryOf } from './config';
-import { d1DirectoryStoreOf } from './d1-directory-store';
+import { d1ConnectionSelectionStoreOf } from './adapters/d1-connection-selection-store';
+import { d1DirectoryStoreOf } from './adapters/d1-directory-store';
 
 const REFRESH_GRANT_TYPE = 'refresh_token';
 const GRANT_TYPE_FIELD = 'grant_type';
@@ -62,7 +63,12 @@ async function replyToReuse({
   try {
     const isIssued = await isIssuedToken({ grants, presented });
     if (isIssued)
-      await revokeGrantWithBoxes({ helpers, directory: directoryOf({ env }), grantId: presented.grantId, ownerId: presented.ownerId });
+      await revokeGrantWithBoxes({
+        helpers,
+        selections: d1ConnectionSelectionStoreOf({ directory: directoryOf({ env }) }),
+        grantId: presented.grantId,
+        ownerId: presented.ownerId,
+      });
     return jsonResponse({ body: REUSE_BODY, status: HttpStatus.BadRequest });
   } catch (error) {
     if (!(error instanceof GrantStoreError)) throw error;

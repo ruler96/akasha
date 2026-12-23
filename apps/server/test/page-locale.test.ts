@@ -1,7 +1,7 @@
 import { env, SELF } from 'cloudflare:test';
 import { AgentRole, Tool } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
-import { d1DirectoryStoreOf } from '../src/d1-directory-store';
+import { d1DirectoryStoreOf } from '../src/adapters/d1-directory-store';
 import { approvalRoute } from './approval-client';
 import { callTool, fetchFromNewAddress, obtainToken, toolContent, ORIGIN_ADDRESS } from './client';
 import { inviteUrl, seedOpenInvite } from './invite-client';

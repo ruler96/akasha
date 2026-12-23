@@ -9,7 +9,7 @@ import { z } from 'zod';
 import type { OpenBrain } from './brain-routing';
 import { MEDIA_MIME_MAX_LENGTH, MEDIA_MIME_PATTERN, MEDIA_UPLOAD_ID_MAX_LENGTH, MEDIA_UPLOADS_SEGMENT } from './constants';
 import { HttpHeader, HttpMethod, HttpStatus } from './enums';
-import { r2MediaBlobStoreOf } from './media-blob-store';
+import { r2MediaBlobStoreOf } from './adapters/media-blob-store';
 import { readJsonBody } from './request-body';
 import { jsonResponse, textResponse } from './responses';
 

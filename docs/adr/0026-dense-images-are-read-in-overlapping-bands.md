@@ -40,7 +40,7 @@ A cut answer splits the image, it is not retried. When the vision call of an ima
 
 ## Evidence
 
-- Tests: `libs/core/src/media-tiling.test.ts` (joining, tiling, no second tiling, no tiler), `libs/media-preparer/src/media-tiler.test.ts` (band geometry and the crop commands), `apps/media-container/src/media-service.test.ts` (the `/tiles` route, 409 before upload, 422 with the reason), `apps/server/test/media-extraction.test.ts` (dense image end to end with a fake port).
+- Tests: `libs/core/src/media-tiling.test.ts` (joining, tiling, no second tiling, no tiler), `libs/media-preparer/src/media-tiler.test.ts` (band geometry and the crop commands), `apps/media-container/src/adapters/media-service.test.ts` (the `/tiles` route, 409 before upload, 422 with the reason), `apps/server/test/media-extraction.test.ts` (dense image end to end with a fake port).
 - Real model, synthetic data, personal account, through `wrangler dev` with the remote AI binding. A 1600x2600 PNG with 120 lines finished with `stop` on one call, 114 lines transcribed: no cut at this density. A 1600x4200 PNG with 200 lines was cut at the completion limit (`VisionTruncatedError`), was cut into three bands, and each band was read with `stop` (65, 69 and 66 lines). The joined text had 192 lines and 4 model calls. The probe and its fixtures were kept outside the repo.
 
 ## Revisit when

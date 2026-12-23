@@ -10,13 +10,13 @@ import {
 } from '@akasha/core';
 import type { GrantSummary, OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 import { RpcTarget } from 'cloudflare:workers';
-import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from './constants';
-import type { GrantSelection } from './connection-selection';
+import { CONNECTIONS_LIMIT, CREDENTIAL_ID_PREFIX_LENGTH, MILLISECONDS_PER_SECOND } from '../constants';
+import type { GrantSelection } from '../connection-selection';
 import { d1ConnectionSelectionStoreOf } from './d1-connection-selection-store';
 
-import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from './grants';
+import { clientNameOf, revokeGrantWithBoxes, roleOfGrant } from '../grants';
 import { d1DirectoryStoreOf } from './d1-directory-store';
-import { instantOf } from './time';
+import { instantOf } from '../time';
 
 export enum PasskeyRevocation {
   Revoked = 'revoked',
@@ -73,7 +73,11 @@ export class AccountCapability extends RpcTarget {
   async #revokeGrantsFrom({ cursor }: { cursor: string | undefined }): Promise<void> {
     const { helpers, ownerId, directory } = this.#context;
     const { items, cursor: nextCursor } = await helpers.listUserGrants(ownerId, { limit: CONNECTIONS_LIMIT, cursor });
-    await Promise.all(items.map((grant) => revokeGrantWithBoxes({ helpers, directory, grantId: grant.id, ownerId })));
+    await Promise.all(
+      items.map((grant) =>
+        revokeGrantWithBoxes({ helpers, selections: d1ConnectionSelectionStoreOf({ directory }), grantId: grant.id, ownerId }),
+      ),
+    );
     if (nextCursor === undefined) return;
     await this.#revokeGrantsFrom({ cursor: nextCursor });
   }
@@ -102,7 +106,7 @@ export class AccountCapability extends RpcTarget {
     const { helpers, directory, ownerId } = this.#context;
     const grants = await this.#grants();
     if (!grants.some((grant) => grant.id === grantId)) return false;
-    await revokeGrantWithBoxes({ helpers, directory, grantId, ownerId });
+    await revokeGrantWithBoxes({ helpers, selections: d1ConnectionSelectionStoreOf({ directory }), grantId, ownerId });
     return true;
   }
 
