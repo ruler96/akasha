@@ -1,4 +1,4 @@
-import type { ConnectionBoxSelection } from '@akasha/core';
+import type { ConnectionBoxSelection, Random } from '@akasha/core';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import { APPROVAL_ID_BYTES } from './constants';
 
@@ -30,6 +30,6 @@ export type ConnectionSelectionStore = {
   consumeApproval(input: { approval: ApprovalRecord; at: string }): Promise<boolean>;
 };
 
-export function generateApprovalId(): string {
-  return isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(APPROVAL_ID_BYTES)));
+export function generateApprovalId({ random }: { random: Random }): string {
+  return isoBase64URL.fromBuffer(random.bytes({ length: APPROVAL_ID_BYTES }));
 }

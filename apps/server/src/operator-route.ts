@@ -1,4 +1,4 @@
-import type { Clock } from '@akasha/core';
+import type { Clock, TimingSafeComparer } from '@akasha/core';
 import { z } from 'zod';
 import { operatorTokenOf } from './config';
 import { BindingName, requiredBindingOf } from './configuration';
@@ -25,18 +25,19 @@ const REFUSAL_STATUS: Record<OwnerDeletionRefusal, HttpStatus> = {
   [OwnerDeletionRefusal.ConfirmationMismatch]: HttpStatus.BadRequest,
 };
 
-type TimingSafeSubtleCrypto = SubtleCrypto & { timingSafeEqual(left: BufferSource, right: BufferSource): boolean };
-
-async function tokensMatch({ presented, expected }: { presented: string; expected: string }): Promise<boolean> {
-  const [presentedDigest, expectedDigest] = await Promise.all([sha256Hex({ text: presented }), sha256Hex({ text: expected })]);
-  const subtle = crypto.subtle as TimingSafeSubtleCrypto;
-  return subtle.timingSafeEqual(new TextEncoder().encode(presentedDigest), new TextEncoder().encode(expectedDigest));
-}
-
-async function isAuthorized({ request, expected }: { request: Request; expected: string }): Promise<boolean> {
+async function isAuthorized({
+  request,
+  expected,
+  timingSafeComparer,
+}: {
+  request: Request;
+  expected: string;
+  timingSafeComparer: TimingSafeComparer;
+}): Promise<boolean> {
   const presented = bearerTokenOf({ request });
   if (presented === null) return false;
-  return tokensMatch({ presented, expected });
+  const [presentedDigest, expectedDigest] = await Promise.all([sha256Hex({ text: presented }), sha256Hex({ text: expected })]);
+  return timingSafeComparer.equal({ left: presentedDigest, right: expectedDigest });
 }
 
 function ownerDeletionStoresOf({ env }: { env: Cloudflare.Env }): OwnerDeletionStores {
@@ -51,15 +52,18 @@ export async function handleOwnerDeletionOperator({
   request,
   env,
   clock,
+  timingSafeComparer,
 }: {
   request: Request;
   env: Cloudflare.Env;
   clock: Clock;
+  timingSafeComparer: TimingSafeComparer;
 }): Promise<Response> {
   const expected = operatorTokenOf({ env });
   const isTokenUnconfigured = expected === undefined || expected === '';
   if (isTokenUnconfigured) return textResponse({ text: NOT_FOUND_TEXT, status: HttpStatus.NotFound });
-  if (!(await isAuthorized({ request, expected }))) return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
+  if (!(await isAuthorized({ request, expected, timingSafeComparer })))
+    return textResponse({ text: UNAUTHORIZED_TEXT, status: HttpStatus.Unauthorized });
   if (request.method !== HttpMethod.Post) return textResponse({ text: METHOD_NOT_ALLOWED_TEXT, status: HttpStatus.MethodNotAllowed });
   const body = await readJsonBody({ request, schema: OPERATOR_BODY_SCHEMA });
   if (body === null) return jsonResponse({ body: INVALID_REQUEST_BODY, status: HttpStatus.BadRequest });
