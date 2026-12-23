@@ -30,7 +30,7 @@ export function memoryGraphStore(): GraphStore {
   const boxes: MemoryBox[] = [];
   const entities: MemoryEntity[] = [];
   const edges: MemoryEdge[] = [];
-  const links: { entityAId: number; entityBId: number }[] = [];
+  const namesInBoxes: { entityId: number; name: string; boxId: number }[] = [];
   let nextId = 1;
 
   function boxOf({ boxId }: { boxId: number }): MemoryBox {
@@ -187,14 +187,10 @@ export function memoryGraphStore(): GraphStore {
         .map((edge) => edge.id),
     identityLinksOf: async ({ entityId, boxScope }) => {
       const self = entityOf({ entityId });
-      if (!visible({ boxScope, boxId: self.boxId })) return [];
-      return links
-        .filter((link) => link.entityAId === entityId || link.entityBId === entityId)
-        .map((link) => (link.entityAId === entityId ? link.entityBId : link.entityAId))
-        .map((otherId) => entityOf({ entityId: otherId }))
-        .filter((other) => visible({ boxScope, boxId: other.boxId }))
-        .sort((left, right) => left.id - right.id)
-        .map((other): IdentityLinkRow => ({ entityId: other.id, name: other.name, box: boxOf({ boxId: other.boxId }).slug }));
+      return [{ entityId, name: self.name, boxId: self.boxId }, ...namesInBoxes.filter((named) => named.entityId === entityId)]
+        .filter((named) => visible({ boxScope, boxId: named.boxId }))
+        .sort((left, right) => left.boxId - right.boxId)
+        .map((named): IdentityLinkRow => ({ entityId, name: named.name, box: boxOf({ boxId: named.boxId }).slug }));
     },
   };
 
@@ -215,8 +211,8 @@ export function memoryGraphStore(): GraphStore {
       edges.push({ id, reviewOrigin: ReviewOrigin.Owner, ...edge, domain: box.domain, sensitivity: box.sensitivity });
       return id;
     },
-    seedIdentityLink: async ({ entityAId, entityBId }) => {
-      links.push({ entityAId: Math.min(entityAId, entityBId), entityBId: Math.max(entityAId, entityBId) });
+    seedNameInBox: async ({ entityId, name, boxId }) => {
+      namesInBoxes.push({ entityId, name, boxId });
     },
     graphReadModel,
   };
