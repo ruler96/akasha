@@ -40,7 +40,28 @@ const VECTOR_LEG_UNAVAILABLE_LOG = 'Search answered with the lexical sources onl
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 
-export function registerReadTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type ReadToolsContext = Pick<
+  RoleContext,
+  | 'auditLog'
+  | 'clientId'
+  | 'clock'
+  | 'database'
+  | 'embedder'
+  | 'embeddingBackfill'
+  | 'entityRepository'
+  | 'graphReadModel'
+  | 'lexicalIndex'
+  | 'pause'
+  | 'roleReadModel'
+  | 'scheduleSourceVectors'
+  | 'scope'
+  | 'stopwatch'
+  | 'userLocale'
+  | 'vectorCache'
+  | 'vectorIndex'
+>;
+
+export function registerReadTools({ server, context }: { server: ToolServer; context: ReadToolsContext }): void {
   const { database, scope, roleReadModel } = context;
 
   server.registerTool(

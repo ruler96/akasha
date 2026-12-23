@@ -13,7 +13,12 @@ const SAME_BOX_MESSAGE = 'Entities in the same box cannot be linked; merge them 
 const RELATIONSHIP_NOT_FOUND_MESSAGE = 'Relationship not found in this scope';
 const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 
-export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: RoleContext }): void {
+type OwnerRelationshipToolsContext = Pick<
+  RoleContext,
+  'auditLog' | 'clock' | 'database' | 'entityRepository' | 'graphReadModel' | 'graphRepository' | 'scope' | 'unitOfWork'
+>;
+
+export function registerOwnerRelationshipTools({ server, context }: { server: ToolServer; context: OwnerRelationshipToolsContext }): void {
   const { database, scope, auditLog, entityRepository, graphRepository, unitOfWork } = context;
   const { role } = scope;
 

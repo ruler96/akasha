@@ -12,7 +12,9 @@ import type { RoleContext } from './context';
 import { JSON_MIME_TYPE, MARKDOWN_MIME_TYPE } from './harness-constants';
 import { ResourceName } from './harness-enums';
 
-export function registerResources({ server, context }: { server: McpServer; context: RoleContext }): void {
+export type ResourcesContext = Pick<RoleContext, 'boxRepository' | 'connection' | 'scope'>;
+
+export function registerResources({ server, context }: { server: McpServer; context: ResourcesContext }): void {
   const { boxRepository, scope, connection } = context;
 
   server.registerResource(
