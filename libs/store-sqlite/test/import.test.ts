@@ -71,10 +71,13 @@ beforeEach(async () => {
   database = new NodeSqliteDatabase();
   await seedBoxes({ database, boxes: [CAREER_BOX] });
   boxId = await boxIdBySlug({ database, slug: CAREER_BOX.slug });
-  await database.run({
-    sql: "INSERT INTO entities (id, canonical_name, kind, domain, sensitivity, box_id, origin_source_id) VALUES (0, 'Anyone', 'person', 'work', 'personal', ?, 'none')",
-    params: [boxId],
-  });
+  await database.transaction([
+    { sql: 'INSERT INTO entities_unified (id, created_at) VALUES (0, ?)', params: [NOW] },
+    {
+      sql: "INSERT INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id) VALUES (0, 'Anyone', 'anyone', 'person', 'none', ?, 'work', 'personal', ?)",
+      params: [NOW, boxId],
+    },
+  ]);
 });
 
 describe('provenance in the sources table', () => {
@@ -91,9 +94,9 @@ describe('provenance in the sources table', () => {
   it('supersedes by rejecting only the proposals of the old version', async () => {
     await addSource({ id: 'old', reference: 'notion:1', text: 'first version' });
     await addSource({ id: 'other', reference: 'notion:2', text: 'another note' });
-    await database.run({ sql: "UPDATE facts SET status = 'accepted' WHERE source_id = 'other'", params: [] });
+    await database.run({ sql: "UPDATE facts_unified SET status = 'accepted' WHERE source_id = 'other'", params: [] });
     await database.transaction(supersedeSourceStatements({ previousSourceId: 'old', sourceId: 'new' }));
-    expect(await database.all({ sql: 'SELECT source_id AS sourceId, status FROM facts ORDER BY id', params: [] })).toEqual([
+    expect(await database.all({ sql: 'SELECT source_id AS sourceId, status FROM facts_unified ORDER BY id', params: [] })).toEqual([
       { sourceId: 'old', status: 'rejected' },
       { sourceId: 'other', status: 'accepted' },
     ]);
@@ -125,7 +128,7 @@ describe('bulk acceptance', () => {
     ).toEqual(['a']);
     const both = { sourceIds: ['c'], externalReferencePrefix: 'drive:' };
     await database.transaction(acceptProposedStatements({ scope: OWNER, selection: both }));
-    expect(await database.all({ sql: 'SELECT source_id AS sourceId, status FROM facts ORDER BY id', params: [] })).toEqual([
+    expect(await database.all({ sql: 'SELECT source_id AS sourceId, status FROM facts_unified ORDER BY id', params: [] })).toEqual([
       { sourceId: 'a', status: 'proposed' },
       { sourceId: 'b', status: 'accepted' },
       { sourceId: 'c', status: 'accepted' },
@@ -138,7 +141,7 @@ describe('bulk acceptance', () => {
     const everything = { sourceIds: ['a', 'b', 'c'], externalReferencePrefix: null };
     expect(await database.all(proposedBySourceStatement({ scope: OUTSIDER, selection: everything }))).toEqual([]);
     await database.transaction(acceptProposedStatements({ scope: OUTSIDER, selection: everything }));
-    expect(await database.all({ sql: "SELECT COUNT(*) AS total FROM facts WHERE status = 'proposed'", params: [] })).toEqual([
+    expect(await database.all({ sql: "SELECT COUNT(*) AS total FROM facts_unified WHERE status = 'proposed'", params: [] })).toEqual([
       { total: 3 },
     ]);
   });

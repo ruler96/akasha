@@ -54,7 +54,10 @@ describe('sqlEntityRepository', () => {
     });
 
     expect(
-      await database.all({ sql: 'SELECT normalized_alias AS alias FROM entity_aliases WHERE box_id = ? ORDER BY alias', params: [boxId] }),
+      await database.all({
+        sql: 'SELECT normalized_alias AS alias FROM entity_aliases_unified WHERE box_id = ? ORDER BY alias',
+        params: [boxId],
+      }),
     ).toEqual(expect.arrayContaining([{ alias: 'carla' }, { alias: 'carlinha' }]));
   });
 
@@ -68,6 +71,6 @@ describe('sqlEntityRepository', () => {
       operations: [sqlEntityRepository({ database }).mergeEntitiesOperation({ fromEntityId, intoEntityId })],
     });
 
-    expect(await database.first({ sql: 'SELECT id FROM entities WHERE id = ?', params: [fromEntityId] })).toBeNull();
+    expect(await database.first({ sql: 'SELECT id FROM entities_unified WHERE id = ?', params: [fromEntityId] })).toBeNull();
   });
 });

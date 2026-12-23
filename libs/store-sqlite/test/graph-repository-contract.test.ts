@@ -7,7 +7,7 @@ import { NOW } from './graph-fixture';
 import { sqlGraphRepository, sqlUnitOfWork } from '../src';
 import { seedBoxWork, sourceIntakeStatements } from './contract-seeds';
 
-async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts' | 'edges' }): Promise<number> {
+async function lastIdOf({ database, table }: { database: NodeSqliteDatabase; table: 'facts_unified' | 'edges' }): Promise<number> {
   const row = await database.first<{ id: number }>({ sql: `SELECT MAX(id) AS id FROM ${table}`, params: [] });
   if (row === null) throw new Error(`No row in ${table}`);
   return row.id;
@@ -39,8 +39,8 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
     },
     alias: async ({ entityId, alias, originSourceId }) => {
       await database.run({
-        sql: `INSERT INTO entity_aliases (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
-          SELECT ?, ?, id, domain, sensitivity, box_id, ? FROM entities WHERE id = ?`,
+        sql: `INSERT INTO entity_aliases_unified (normalized_alias, alias, entity_id, domain, sensitivity, box_id, origin_source_id)
+          SELECT ?, ?, entity_id, domain, sensitivity, box_id, ? FROM entity_names WHERE entity_id = ? ORDER BY id LIMIT 1`,
         params: [normalizeText({ text: alias }), alias, originSourceId, entityId],
       });
     },
@@ -62,7 +62,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
           indexText: objectText,
         }),
       );
-      return lastIdOf({ database, table: 'facts' });
+      return lastIdOf({ database, table: 'facts_unified' });
     },
     edge: async ({ fromEntityId, toEntityId, relation, status, sourceId, boxId, domain, sensitivity }) => {
       await database.transaction([
@@ -78,7 +78,7 @@ function sqlSeedOf({ database }: { database: NodeSqliteDatabase }): GraphSeed {
           status,
         }),
       ]);
-      return lastIdOf({ database, table: 'edges' });
+      return lastIdOf({ database, table: 'edges_unified' });
     },
   };
 }
@@ -89,34 +89,34 @@ function sqlInspectorOf({ database }: { database: NodeSqliteDatabase }): GraphIn
     queue: () => database.all({ sql: 'SELECT source_id AS sourceId, status FROM enrichment_queue ORDER BY source_id', params: [] }),
     entities: () =>
       database.all({
-        sql: 'SELECT id, canonical_name AS canonicalName, origin_source_id AS originSourceId FROM entities ORDER BY id',
+        sql: 'SELECT entity_id AS id, name AS canonicalName, origin_source_id AS originSourceId FROM entity_names ORDER BY entity_id',
         params: [],
       }),
     aliases: () =>
       database.all({
-        sql: 'SELECT entity_id AS entityId, alias, origin_source_id AS originSourceId FROM entity_aliases ORDER BY rowid',
+        sql: 'SELECT entity_id AS entityId, alias, origin_source_id AS originSourceId FROM entity_aliases_unified ORDER BY rowid',
         params: [],
       }),
     facts: () =>
       database.all({
         sql: `SELECT id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_to AS validTo,
-          superseded_by AS supersededBy, status, source_id AS sourceId, box_id AS boxId FROM facts ORDER BY id`,
+          superseded_by AS supersededBy, status, source_id AS sourceId, box_id AS boxId FROM facts_unified ORDER BY id`,
         params: [],
       }),
     edges: () =>
       database.all({
-        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, review_origin AS reviewOrigin, source_id AS sourceId FROM edges ORDER BY id',
+        sql: 'SELECT id, from_entity_id AS fromEntityId, to_entity_id AS toEntityId, relation, status, review_origin AS reviewOrigin, source_id AS sourceId FROM edges_unified ORDER BY id',
         params: [],
       }),
     evidence: () =>
       database.all({
-        sql: 'SELECT id, source_id AS sourceId, kind, quote, iso_date AS isoDate, box_id AS boxId FROM evidence ORDER BY id',
+        sql: 'SELECT id, source_id AS sourceId, kind, quote, iso_date AS isoDate, box_id AS boxId FROM evidence_unified ORDER BY id',
         params: [],
       }),
     commitments: () =>
       database.all({
         sql: `SELECT id, owner_entity_id AS ownerEntityId, description, due_date AS dueDate, status, source_id AS sourceId,
-          box_id AS boxId FROM commitments ORDER BY id`,
+          box_id AS boxId FROM commitments_unified ORDER BY id`,
         params: [],
       }),
     identityLinks: () =>
