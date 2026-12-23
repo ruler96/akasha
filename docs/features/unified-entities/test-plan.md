@@ -22,6 +22,7 @@ Migration on a seeded two-box database:
 - two companies with one name in two boxes are on the review list as `organization`, not merged;
 - an alias that names another entity in the other box is on the review list as `alias_only`;
 - two entities with one name in one box stay two rows and are not merged;
+- a case variant in one box ("Carlos Lima" and "carlos lima") is one normalized group on the review list, never two people, and never merged;
 - a same-name group where one box holds two entities is on the review list as `ambiguous`;
 - accents and case do not stop an exact match (`João Silva` and `joao silva`);
 - every fact, edge, commitment and evidence row keeps its box id after the migration;
@@ -41,6 +42,14 @@ Review and display:
 - approve one candidate, approve by person, and approve all of one kind change only the chosen candidates;
 - a non-owner cannot list or approve candidates, and `brief` shows no merged-automatically count to a non-owner;
 - the owner's `brief` and `status` count equals the number of automatic merges not yet reviewed.
+
+Kind (red first, PR 4b):
+
+- a `works_at` write to a new organization stores the target with kind `company`;
+- a `client_of` write to a new organization stores the target with kind `company`;
+- a proposal that says person for a `works_at` target keeps person and records a divergence;
+- a request without a kind is rejected;
+- a company and a person with one name in two boxes are two rows with their own kinds.
 
 Edges and aliases:
 

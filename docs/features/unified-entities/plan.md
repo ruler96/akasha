@@ -16,6 +16,7 @@ Each PR keeps the app working on its own. The schema change lands with its migra
 2. **Schema and migration.** New tables `entity_names`, `entity_redirects`, `entity_merge_candidates`, `merged_edge_archive`; `entity_aliases` key; `edges` key; `AUTOINCREMENT` on `entities`. The migration (spec, Migration steps 1 to 8) runs in the storage migration list, including identity merges, exact full name merges and the review list. Store tests on a seeded two-box database, run twice, and an unmerge round trip. Nothing reads the new tables yet, so behaviour is unchanged.
 3. **Reads.** Candidate lookup, visible entities, display name, edge and commitment names, `path`, `identity_of`, redirect resolution switch to name rows. Each read keeps the box predicate. Store tests and an end-to-end test with two connections.
 4. **Writes.** Attach-through-visible-names rule for `remember` and the entity scope check. Store and server tests for a write whose only match is in a hidden box.
+4b. **Kind from the relation.** `EntityRequest` gets a required `kind`; the target of `works_at`, `client_of`, `founded` and `member_of` is an organization, and a disagreement becomes a divergence (spec, Kind). Red store test first: a `works_at` write to a new organization stores `company`. Own PR, after PR 2, because it touches the write path that PR 2 changes.
 5. **Merge, move and forget.** `merge_entities` across boxes (owner only), `move_sources` moving name rows, `forget` removing name rows and orphan persons. Replaces `identity_links` in `link_identity`. Store and server tests for each.
 6. **Owner review, unmerge and counts.** Owner tools to list and approve `entity_merge_candidates` (one by one, by person, by kind), the merged-automatically list, `unmerge`, the count in `brief` and `status` (owner only), removal of `identity_links` reads, and the two-connection end-to-end suite (test plan, end-to-end section).
 
@@ -40,6 +41,10 @@ File names are from the current tree and are checked again in each PR.
 4. Candidate list.
 5. Repoint, then self-loop cleanup logged to audit.
 6. Drop the old tables, rebuild the search index.
+
+## Uniqueness check
+
+PR 2's migration groups and checks by normalized name, not by the stored `canonical_name`. Its red test is listed in the test plan: a case variant in one box is one group on the review list.
 
 ## Rollback
 
