@@ -1,4 +1,4 @@
-import { AgentRole, Domain, EntityKind, normalizeText, Sensitivity } from '@akasha/core';
+import { AgentRole, Domain, EntityKind, EntityRole, normalizeText, Sensitivity } from '@akasha/core';
 import { describe, expect, it } from 'vitest';
 import { sqlEntityRepository, sqlUnifiedEntityRepository, sqlUnitOfWork } from '../src';
 import { NodeSqliteDatabase } from '../../core/test/node-sqlite-database';
@@ -28,6 +28,7 @@ async function createAna({ database, boxId }: { database: NodeSqliteDatabase; bo
     originSourceId: SOURCE_ID,
     at: AT,
     aliasMatches: [],
+    role: EntityRole.None,
   });
   await sqlUnitOfWork({ database }).commit({ operations: [operation] });
   const created = await database.first<{ id: number }>({

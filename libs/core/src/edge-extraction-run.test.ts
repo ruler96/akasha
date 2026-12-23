@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RelationKind } from './contract';
+import { EdgeConfidence } from './graph-enums';
 import { EDGE_REDACTED_MARK, EDGE_WINDOW_MAX_CHARACTERS } from './constants';
 import { EdgeExtractionFailureReason } from './edge-extractor-port';
 import type { EdgeExtraction, EdgeExtractionFailure, EdgeExtractor } from './edge-extractor-port';
@@ -13,6 +14,8 @@ const EDGE = {
   label: 'sócia',
   to: 'Brisa Tecnologia',
   evidence: 'sócia da Brisa Tecnologia',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
 const COST_PER_CALL = 0.01;
 

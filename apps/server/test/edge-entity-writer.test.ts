@@ -10,8 +10,12 @@ import {
 } from '@akasha/store-sqlite';
 import { describe, expect, it } from 'vitest';
 import {
+  EDGE_CONFIDENCE_BY_KIND,
   EDGE_ENTITY_SIMILARITY_THRESHOLD,
   EDGE_MERGE_CANDIDATE_LABEL,
+  EdgeConfidence,
+  EntityRole,
+  ValidFromOrigin,
   EmbedOutcomeKind,
   ProviderFailureKind,
   Domain,
@@ -53,6 +57,8 @@ const WINDOW_SHA256 = 'a'.repeat(64);
 const SOURCE_ID = 'source-writer';
 const MODEL = 'test-model';
 const BOX_SLUG = defaultBoxSlug({ domain: Domain.Work, sensitivity: Sensitivity.Personal });
+const OTHER_SOURCE_ID = 'source-writer-other-box';
+const OTHER_CONTENT_HASH = 'e'.repeat(64);
 const clock = { now: () => NOW_MILLISECONDS };
 
 function fakeEmbedderOf({
@@ -79,11 +85,23 @@ function unitVectorWithCosineOf({ cosine }: { cosine: number }): number[] {
   return [cosine, Math.sqrt(1 - cosine * cosine)];
 }
 
-async function seedSource({ database }: { database: SqlDatabase }): Promise<void> {
+async function seedSource({
+  database,
+  sourceId = SOURCE_ID,
+  domain = Domain.Work,
+  sensitivity = Sensitivity.Personal,
+  contentHash = 'd'.repeat(64),
+}: {
+  database: SqlDatabase;
+  sourceId?: string;
+  domain?: Domain;
+  sensitivity?: Sensitivity;
+  contentHash?: string;
+}): Promise<void> {
   await database.run({
     sql: `INSERT INTO sources (id, media_type, content_hash, r2_key, ingested_at, domain, sensitivity, injection_suspected, title, occurred_at, url, intake_model, divergences, box_id)
-      VALUES (?, 'note', ?, ?, ?, 'work', 'personal', 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
-    params: [SOURCE_ID, 'd'.repeat(64), `r2-${SOURCE_ID}`, NOW, BOX_SLUG],
+      VALUES (?, 'note', ?, ?, ?, ?, ?, 0, 'Nota', NULL, NULL, 'test', '[]', (SELECT id FROM boxes WHERE slug = ?))`,
+    params: [sourceId, contentHash, `r2-${sourceId}`, NOW, domain, sensitivity, defaultBoxSlug({ domain, sensitivity })],
   });
 }
 
@@ -113,7 +131,13 @@ const HELENA_EDGE = {
   label: 'member_of',
   to: 'Brisa Tecnologia',
   evidence: 'sócia da Brisa Tecnologia',
+  validFrom: null,
+  confidence: EdgeConfidence.Implied,
 };
+
+async function validFromRowsOf({ database }: { database: SqlDatabase }): Promise<{ validFrom: string; origin: string }[]> {
+  return database.all({ sql: 'SELECT valid_from AS validFrom, valid_from_origin AS origin FROM edges_unified ORDER BY id', params: [] });
+}
 
 describe('edge entity writer', () => {
   it('writes the same chunk twice without duplicating its edges or origins', async () => {
@@ -392,13 +416,13 @@ describe('edge entity writer', () => {
     });
   });
 
-  it('skips an edge whose endpoint is the owner alias, until the owner entity is known', async () => {
+  it('writes an edge from the owner once, on one owner entity marked as the owner', async () => {
     const owner = await createOwner();
     await withBrain({
       owner,
       work: async (database) => {
         await seedSource({ database });
-        await committingWriterOf({
+        const writer = committingWriterOf({
           unitOfWork: sqlUnitOfWork({ database }),
           writer: edgeWriterOf({
             ownerTimeZone: constantOwnerTimeZoneOf({ timeZone: 'UTC' }),
@@ -413,12 +437,193 @@ describe('edge entity writer', () => {
             clock,
             originModel: MODEL,
           }),
-        }).write({
-          sourceId: SOURCE_ID,
-          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, from: 'dono' }] }],
         });
-        expect(await edgeRows({ database })).toEqual([]);
-        expect(await entityNames({ database })).not.toContain('dono');
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Spouse,
+                  label: 'spouse',
+                  to: 'Helena',
+                  evidence: 'Helena é a esposa do dono',
+                },
+              ],
+            },
+          ],
+        });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Friend,
+                  label: 'friend',
+                  to: 'Tomás',
+                  evidence: 'Tomás é amigo do dono',
+                },
+              ],
+            },
+          ],
+        });
+        expect(await database.all({ sql: 'SELECT name, role FROM entity_names WHERE role = ?', params: [EntityRole.Owner] })).toEqual([
+          { name: 'dono', role: EntityRole.Owner },
+        ]);
+        expect((await edgeRows({ database })).map(({ fromName, relation }) => ({ fromName, relation }))).toEqual([
+          { fromName: 'dono', relation: RelationKind.Spouse },
+          { fromName: 'dono', relation: RelationKind.Friend },
+        ]);
+      },
+    });
+  });
+
+  it('writes one owner entity per box, and each owner edge on the owner entity of its own box', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await seedSource({
+          database,
+          sourceId: OTHER_SOURCE_ID,
+          domain: Domain.Home,
+          sensitivity: Sensitivity.Personal,
+          contentHash: OTHER_CONTENT_HASH,
+        });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Spouse,
+                  label: 'spouse',
+                  to: 'Helena',
+                  evidence: 'Helena é a esposa do dono',
+                },
+              ],
+            },
+          ],
+        });
+        await writer.write({
+          sourceId: OTHER_SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Friend,
+                  label: 'friend',
+                  to: 'Tomás',
+                  evidence: 'Tomás é amigo do dono',
+                },
+              ],
+            },
+          ],
+        });
+        const owners = await database.all<{ boxId: number }>({
+          sql: 'SELECT box_id AS boxId FROM entity_names WHERE role = ? ORDER BY box_id',
+          params: [EntityRole.Owner],
+        });
+        const [workOwner, homeOwner] = owners;
+        if (workOwner === undefined || homeOwner === undefined) throw new Error('one owner entity per box expected');
+        expect(new Set(owners.map(({ boxId }) => boxId)).size).toEqual(2);
+        expect(
+          await database.all<{ relation: string; fromBoxId: number; edgeBoxId: number }>({
+            sql: `SELECT e.relation AS relation, f.box_id AS fromBoxId, e.box_id AS edgeBoxId
+              FROM edges_unified e JOIN entity_names f ON f.entity_id = e.from_entity_id AND f.box_id = e.box_id WHERE f.role = ? ORDER BY e.id`,
+            params: [EntityRole.Owner],
+          }),
+        ).toEqual([
+          { relation: RelationKind.Spouse, fromBoxId: workOwner.boxId, edgeBoxId: workOwner.boxId },
+          { relation: RelationKind.Friend, fromBoxId: homeOwner.boxId, edgeBoxId: homeOwner.boxId },
+        ]);
+      },
+    });
+  });
+
+  it('stores the date the text states as valid from, with origin stated', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, validFrom: '2019-03-01' }] }],
+        });
+        expect(await validFromRowsOf({ database })).toEqual([{ validFrom: '2019-03-01', origin: ValidFromOrigin.Stated }]);
+      },
+    });
+  });
+
+  it('uses the source date as valid from when the text states none, with origin source_date', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await database.run({
+          sql: "INSERT INTO evidence (source_id, kind, quote, span_start, span_end, entity_id, iso_date, domain, sensitivity, box_id) VALUES (?, 'date', 'data da nota', NULL, NULL, NULL, '2020-05-10', 'work', 'personal', (SELECT id FROM boxes WHERE slug = ?))",
+          params: [SOURCE_ID, BOX_SLUG],
+        });
+        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, validFrom: null }] }],
+        });
+        expect(await validFromRowsOf({ database })).toEqual([{ validFrom: '2020-05-10', origin: ValidFromOrigin.SourceDate }]);
+      },
+    });
+  });
+
+  it('uses the ingestion day with origin ingestion when neither the text nor the source gives a date', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+          sourceId: SOURCE_ID,
+          chunks: [{ windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, validFrom: null }] }],
+        });
+        expect(await validFromRowsOf({ database })).toEqual([{ validFrom: '2026-12-22', origin: ValidFromOrigin.Ingestion }]);
+      },
+    });
+  });
+
+  it('stores the confidence the model gives, as its numeric value', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        await writerWithReviewOf({ database, mode: RelationshipReview.OwnerReviews }).write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            { windowIndex: WINDOW_INDEX, windowSha256: WINDOW_SHA256, edges: [{ ...HELENA_EDGE, confidence: EdgeConfidence.Explicit }] },
+          ],
+        });
+        expect((await edgeRows({ database })).map(({ confidence }) => confidence)).toEqual([
+          EDGE_CONFIDENCE_BY_KIND[EdgeConfidence.Explicit],
+        ]);
       },
     });
   });
@@ -703,6 +908,72 @@ describe('relationships accepted automatically', () => {
             params: [ReviewOrigin.Automatic],
           }),
         ).toEqual([{ count: edges.length }]);
+      },
+    });
+  });
+
+  it('the owner reaches a partner of a partner through the chain of written edges', async () => {
+    const owner = await createOwner();
+    await withBrain({
+      owner,
+      work: async (database) => {
+        await seedSource({ database });
+        const writer = writerWithReviewOf({ database, mode: RelationshipReview.AcceptAutomatically });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'dono',
+                  relation: RelationKind.Spouse,
+                  label: 'spouse',
+                  to: 'Helena',
+                  evidence: 'Helena é a esposa do dono',
+                },
+              ],
+            },
+          ],
+        });
+        await writer.write({
+          sourceId: SOURCE_ID,
+          chunks: [
+            {
+              windowIndex: WINDOW_INDEX,
+              windowSha256: WINDOW_SHA256,
+              edges: [
+                {
+                  ...HELENA_EDGE,
+                  from: 'Helena',
+                  relation: RelationKind.Spouse,
+                  label: 'spouse',
+                  to: 'Marcos',
+                  evidence: 'Marcos é o marido da Helena',
+                },
+              ],
+            },
+          ],
+        });
+        const ownerEntity = await database.first<{ entityId: number; boxId: number }>({
+          sql: 'SELECT entity_id AS entityId, box_id AS boxId FROM entity_names WHERE role = ?',
+          params: [EntityRole.Owner],
+        });
+        const marcos = await entityIdOf({ database, name: 'Marcos' });
+        if (ownerEntity === null) throw new Error('owner entity not written');
+        const path = await sqlGraphReadModel({ database }).reachedPath({
+          entityId: ownerEntity.entityId,
+          depth: 2,
+          limit: 10,
+          boxId: ownerEntity.boxId,
+          asOf: '2026-12-31',
+          targetEntityId: marcos.entityId,
+          boxScope: boxScopeOf({ scope: OWNER_SCOPE }),
+          ignoredChunkKinds: [],
+        });
+        expect(path).not.toBeNull();
       },
     });
   });

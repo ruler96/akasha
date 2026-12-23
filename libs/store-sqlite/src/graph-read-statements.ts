@@ -1,4 +1,4 @@
-import { rowScopeClauseSql } from './box-scope-sql';
+import { boxScopeConditionSql, rowScopeClauseSql } from './box-scope-sql';
 import { edgeVisibilitySql } from './edge-visibility-sql';
 import {
   ChunkKind,
@@ -6,6 +6,7 @@ import {
   EDGE_MERGE_CANDIDATE_LABEL,
   EvidenceKind,
   FactStatus,
+  HIDDEN_OWNER_NAME,
   jsonInSql,
   type BoxScope,
   type RelationKind,
@@ -16,18 +17,30 @@ import {
 const FACT_COLUMNS = `id, subject_entity_id AS subjectEntityId, predicate, object_text AS objectText, valid_from AS validFrom,
   valid_to AS validTo, status, source_id AS sourceId, domain, sensitivity`;
 
-function nameInBoxSql({ entityColumn, boxColumn }: { entityColumn: string; boxColumn: string }): string {
-  return `(SELECT n.name FROM entity_names n WHERE n.entity_id = ${entityColumn} AND n.box_id = ${boxColumn} ORDER BY n.id LIMIT 1)`;
+function visibleEndpointNameSql({ entityColumn, boxScope }: { entityColumn: string; boxScope: BoxScope }): {
+  sql: string;
+  params: SqlParameter[];
+} {
+  const visible = boxScopeConditionSql({ boxScope, prefix: 'n.' });
+  return {
+    sql: `COALESCE((SELECT n.name FROM entity_names n WHERE n.entity_id = ${entityColumn} AND ${visible.sql} ORDER BY n.id LIMIT 1), ?)`,
+    params: [...visible.params, HIDDEN_OWNER_NAME],
+  };
 }
 
-const EDGE_COLUMNS = `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId,
-  ${nameInBoxSql({ entityColumn: 'e.from_entity_id', boxColumn: 'e.box_id' })} AS fromName,
-  ${nameInBoxSql({ entityColumn: 'e.to_entity_id', boxColumn: 'e.box_id' })} AS toName, e.relation AS relation, e.label AS label,
-  e.valid_from AS validFrom, e.valid_to AS validTo, e.status AS status, e.review_origin AS reviewOrigin, e.confidence AS confidence,
-  e.evidence AS evidence, e.source_id AS sourceId`;
+function edgeColumnsOf({ boxScope }: { boxScope: BoxScope }): { sql: string; params: SqlParameter[] } {
+  const fromName = visibleEndpointNameSql({ entityColumn: 'e.from_entity_id', boxScope });
+  const toName = visibleEndpointNameSql({ entityColumn: 'e.to_entity_id', boxScope });
+  return {
+    sql: `e.id AS id, e.from_entity_id AS fromEntityId, e.to_entity_id AS toEntityId,
+  ${fromName.sql} AS fromName, ${toName.sql} AS toName, e.relation AS relation, e.label AS label,
+  e.valid_from AS validFrom, e.valid_to AS validTo, e.status AS status, e.review_origin AS reviewOrigin,
+  e.confidence AS confidence, e.evidence AS evidence, e.source_id AS sourceId`,
+    params: [...fromName.params, ...toName.params],
+  };
+}
 
 const EDGE_JOINS = 'edges_unified e';
-const OWNER_NAME_SQL = nameInBoxSql({ entityColumn: 'c.owner_entity_id', boxColumn: 'c.box_id' });
 
 const NEXT_ENTITY_SQL = 'CASE WHEN a.from_entity_id = p.entity_id THEN a.to_entity_id ELSE a.from_entity_id END';
 
@@ -68,38 +81,6 @@ export function truthAtStatement({ entityId, predicate, date }: { entityId: numb
         AND valid_from <= ? AND (valid_to IS NULL OR valid_to > ?)
       ORDER BY valid_from DESC, id DESC LIMIT 1`,
     params: [entityId, predicate, date, date],
-  };
-}
-
-export function openCommitmentsStatement({ dueFrom, dueUntil, limit }: { dueFrom: string; dueUntil: string; limit: number }): SqlStatement {
-  return {
-    sql: `SELECT c.id, ${OWNER_NAME_SQL} AS owner, c.description, c.due_date AS dueDate, c.status,
-        c.source_id AS sourceId, c.domain, c.sensitivity
-      FROM commitments_unified c
-      WHERE c.status = '${CommitmentStatus.Open}' AND c.due_date >= ? AND c.due_date <= ?
-      ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [dueFrom, dueUntil, limit],
-  };
-}
-
-export function ownerCommitmentsStatement({
-  entityId,
-  dueFrom,
-  dueUntil,
-  limit,
-}: {
-  entityId: number;
-  dueFrom: string;
-  dueUntil: string;
-  limit: number;
-}): SqlStatement {
-  return {
-    sql: `SELECT c.id, ${OWNER_NAME_SQL} AS owner, c.description, c.due_date AS dueDate, c.status,
-        c.source_id AS sourceId, c.domain, c.sensitivity
-      FROM commitments_unified c
-      WHERE c.owner_entity_id = ? AND c.status = '${CommitmentStatus.Open}' AND c.due_date >= ? AND c.due_date <= ?
-      ORDER BY c.due_date, c.id LIMIT ?`,
-    params: [entityId, dueFrom, dueUntil, limit],
   };
 }
 
@@ -174,11 +155,13 @@ export function neighborEdgesStatement({
   const relationFilter: { sql: string; params: SqlParameter[] } =
     relation === undefined ? { sql: '', params: [] } : { sql: ' AND e.relation = ?', params: [relation] };
   const boxFilter = boxFilterOf({ boxId });
+  const columns = edgeColumnsOf({ boxScope });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
+    sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS}
       WHERE (e.from_entity_id = ? OR e.to_entity_id = ?)${boxFilter.sql} AND ${activeEdgeCondition({ prefix: 'e.' })}${relationFilter.sql}${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
     params: [
+      ...columns.params,
       entityId,
       entityId,
       ...boxFilter.params,
@@ -214,12 +197,14 @@ export function edgesBetweenStatement({
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const boxFilter = boxFilterOf({ boxId });
+  const columns = edgeColumnsOf({ boxScope });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS}
+    sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS}
       WHERE ((e.from_entity_id = ? AND e.to_entity_id = ?) OR (e.from_entity_id = ? AND e.to_entity_id = ?))${boxFilter.sql}
         AND e.status <> '${FactStatus.Rejected}'${scopeFilter.sql}${visibilityFilter.sql}
       ORDER BY e.valid_from, e.id LIMIT ?`,
     params: [
+      ...columns.params,
       entityId,
       otherEntityId,
       otherEntityId,
@@ -244,9 +229,10 @@ export function edgesByIdsStatement({
   const scopeFilter = rowScopeClauseSql({ boxScope, prefix: 'e.' });
   const visibilityFilter = edgeVisibilitySql({ prefix: 'e.', ignoredChunkKinds });
   const edgeIdCondition = jsonInSql({ column: 'e.id', values: edgeIds });
+  const columns = edgeColumnsOf({ boxScope });
   return {
-    sql: `SELECT ${EDGE_COLUMNS} FROM ${EDGE_JOINS} WHERE ${edgeIdCondition.sql}${scopeFilter.sql}${visibilityFilter.sql}`,
-    params: [...edgeIdCondition.params, ...scopeFilter.params, ...visibilityFilter.params],
+    sql: `SELECT ${columns.sql} FROM ${EDGE_JOINS} WHERE ${edgeIdCondition.sql}${scopeFilter.sql}${visibilityFilter.sql}`,
+    params: [...columns.params, ...edgeIdCondition.params, ...scopeFilter.params, ...visibilityFilter.params],
   };
 }
 
@@ -276,15 +262,6 @@ export function identityLinksOfStatement({ entityId, boxScope }: { entityId: num
       GROUP BY o.box_id
       ORDER BY o.box_id`,
     params: [entityId, ...visibleScope.params],
-  };
-}
-
-export function commitmentByIdStatement({ commitmentId }: { commitmentId: number }): SqlStatement {
-  return {
-    sql: `SELECT c.id, ${OWNER_NAME_SQL} AS owner, c.description, c.due_date AS dueDate, c.status,
-        c.source_id AS sourceId, c.domain, c.sensitivity
-      FROM commitments_unified c WHERE c.id = ?`,
-    params: [commitmentId],
   };
 }
 

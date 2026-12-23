@@ -14,6 +14,7 @@ import {
   AuditedTable,
   factIndexText,
   EntityKind,
+  EntityRole,
 } from '@akasha/core';
 import {
   completeQueueStatement,
@@ -154,6 +155,7 @@ describe('entities created inside the intake transaction', () => {
         originSourceId: WORK_SOURCE.id,
         at: NOW,
         aliasMatches: [],
+        role: EntityRole.None,
       }),
       ...proposedFactsStatements({
         facts: [{ predicate: 'lives_in', object: 'Campinas', validFrom: '2026-12-16', confidence: 0.9 }],
@@ -191,6 +193,7 @@ describe('entities created inside the intake transaction', () => {
         originSourceId: WORK_SOURCE.id,
         at: NOW,
         aliasMatches: [],
+        role: EntityRole.None,
       }),
       informedCommitmentStatement({
         sourceId: WORK_SOURCE.id,

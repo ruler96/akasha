@@ -6,6 +6,7 @@ import {
   CandidateStatus,
   CommitmentStatus,
   EntityKind,
+  EntityRole,
   EvidenceKind,
   FactStatus,
   MergeOrigin,
@@ -13,6 +14,7 @@ import {
   MovedTable,
   ReviewOrigin,
   ReviewState,
+  ValidFromOrigin,
 } from './graph-enums';
 import { foldedNameSql } from './name-fold-sql';
 
@@ -138,9 +140,11 @@ CREATE TABLE entity_names (
   kind TEXT NOT NULL CHECK (kind IN (${sqlList({ values: Object.values(EntityKind) })})),
   origin_source_id TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT '${EntityRole.None}' CHECK (role IN (${sqlList({ values: Object.values(EntityRole) })})),
   ${BOX_COLUMNS},
   UNIQUE (entity_id, box_id, normalized_name)
 );
+CREATE UNIQUE INDEX entity_names_one_owner_per_box ON entity_names (box_id) WHERE role = '${EntityRole.Owner}';
 
 CREATE TABLE entity_redirects (
   from_entity_id INTEGER PRIMARY KEY,
@@ -327,7 +331,7 @@ JOIN unified_open_entities n ON n.folded = al.normalized_alias AND n.id <> o.id 
 WHERE o.folded <> n.folded;`;
   const nameRanking = `WITH ranked_names AS (
   SELECT e.id, m.entity_id, e.box_id, e.canonical_name, ${folded('e.canonical_name')} AS normalized_name, e.kind, e.origin_source_id,
-    e.domain, e.sensitivity, src.ingested_at AS created_at,
+    e.domain, e.sensitivity, e.role, src.ingested_at AS created_at,
     ROW_NUMBER() OVER (PARTITION BY m.entity_id, e.box_id, ${folded('e.canonical_name')} ORDER BY (e.id = m.entity_id) DESC, e.id) AS rank_in_key
   FROM ${legacy.entities} e
   JOIN legacy_entity_map m ON m.legacy_entity_id = e.id
@@ -368,9 +372,9 @@ FROM legacy_entity_map m JOIN ${legacy.entities} e ON e.id = m.legacy_entity_id 
 GROUP BY m.entity_id;
 ${ledgerRows(`SELECT r.from_entity_id, '${MovedTable.Entities}', e.id, 'id', '${MoveAction.Removed}', ${jsonOf({ alias: 'e', columns: ['id', 'canonical_name', 'kind', 'origin_source_id', 'domain', 'sensitivity', 'box_id'] })}, e.box_id
 FROM ${legacy.entities} e JOIN entity_redirects r ON r.from_entity_id = e.id`)}
-INSERT OR IGNORE INTO entity_names (id, entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
+INSERT OR IGNORE INTO entity_names (id, entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id, role)
 ${nameRanking}
-SELECT id, entity_id, canonical_name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id
+SELECT id, entity_id, canonical_name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id, role
 FROM ranked_names WHERE rank_in_key = 1;
 ${ledgerRows(`${nameRanking}
 SELECT rn.id, '${MovedTable.EntityNames}', rn.id, 'entity_id', CASE WHEN rn.rank_in_key = 1 THEN '${MoveAction.Repointed}' ELSE '${MoveAction.Removed}' END,
@@ -437,3 +441,8 @@ export function unifiedEntitiesMigrationSql({ legacy = LIVE_LEGACY_TABLE_NAMES }
 }
 
 export const UNIFIED_ENTITIES_MIGRATION_SQL = unifiedEntitiesMigrationSql();
+
+export const UNIFIED_EDGE_VALID_FROM_ORIGIN_SQL = `ALTER TABLE edges_unified ADD COLUMN valid_from_origin TEXT NOT NULL DEFAULT '${ValidFromOrigin.Ingestion}'
+  CHECK (valid_from_origin IN (${sqlList({ values: Object.values(ValidFromOrigin) })}));
+UPDATE edges_unified SET valid_from_origin = (SELECT e.valid_from_origin FROM edges e WHERE e.id = edges_unified.id)
+WHERE EXISTS (SELECT 1 FROM edges e WHERE e.id = edges_unified.id);`;

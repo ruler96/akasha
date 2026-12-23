@@ -42,11 +42,12 @@ async function seededFixture(createFixture: () => Promise<EdgeJobRepositoryFixtu
 }
 
 export function runEdgeJobRepositoryContract({ createFixture }: { createFixture: () => Promise<EdgeJobRepositoryFixture> }): void {
-  it('stores the jobs and lists the queued keys of the same prompt version and model only', async () => {
+  it('stores the jobs and lists the queued keys of the model, whatever prompt version queued them', async () => {
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE, promptVersion: 'other' })] });
-    expect(await repository.queuedKeys({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([
+    expect(await repository.queuedKeys({ model: MODEL })).toEqual([
       { sourceId: FIRST_SOURCE, contentSha256: CONTENT },
+      { sourceId: SECOND_SOURCE, contentSha256: CONTENT },
     ]);
   });
 
@@ -62,7 +63,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE, contentSha256: GROWN_CONTENT })] });
     expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Pending, count: 2 }]);
-    expect(await repository.queuedKeys({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([
+    expect(await repository.queuedKeys({ model: MODEL })).toEqual([
       { sourceId: FIRST_SOURCE, contentSha256: CONTENT },
       { sourceId: FIRST_SOURCE, contentSha256: GROWN_CONTENT },
     ]);
@@ -73,7 +74,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
     const dueJobs = await repository.dueJobs({ limit: 2 });
     expect(dueJobs.map(({ sourceId }) => sourceId)).toEqual([FIRST_SOURCE, SECOND_SOURCE]);
-    await repository.claim({ id: onlyJobOf(dueJobs).id, at: AT });
+    await repository.claim({ id: onlyJobOf(dueJobs).id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     expect((await repository.dueJobs({ limit: 2 })).map(({ sourceId }) => sourceId)).toEqual([SECOND_SOURCE]);
   });
 
@@ -81,12 +82,12 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: job.id, at: AT });
+    await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.defer({ id: job.id, attempts: 1, lastError: 'busy', at: LATER });
     expect(await repository.dueJobs({ limit: 1 })).toEqual([
       { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 1 },
     ]);
-    await repository.claim({ id: job.id, at: LATER });
+    await repository.claim({ id: job.id, at: LATER, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.finish({ id: job.id, state: EdgeJobState.Done, attempts: 1, lastError: null, costUsd: 0.25, at: LATER });
     expect(await repository.countByState()).toEqual([{ state: EdgeJobState.Done, count: 1 }]);
   });
@@ -95,10 +96,10 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE }), jobOf({ sourceId: SECOND_SOURCE })] });
     const skippedJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: skippedJob.id, at: AT });
+    await repository.claim({ id: skippedJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.finish({ id: skippedJob.id, state: EdgeJobState.JudgedSkipped, attempts: 0, lastError: null, costUsd: 0, at: LATER });
     const doneJob = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: doneJob.id, at: AT });
+    await repository.claim({ id: doneJob.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.finish({ id: doneJob.id, state: EdgeJobState.Done, attempts: 0, lastError: null, costUsd: 0, at: LATER });
     expect(await repository.dueJobs({ limit: 2 })).toEqual([]);
     await repository.requeueJudgedSkipped({ at: LATER });
@@ -109,7 +110,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: job.id, at: AT });
+    await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.resetStaleRunning({ staleBefore: LATER, at: LATER });
     expect(await repository.dueJobs({ limit: 1 })).toEqual([
       { id: job.id, sourceId: FIRST_SOURCE, contentSha256: CONTENT, promptVersion: PROMPT_VERSION, model: MODEL, attempts: 0 },
@@ -120,7 +121,7 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
     const { repository } = await seededFixture(createFixture);
     await repository.enqueueAll({ jobs: [jobOf({ sourceId: FIRST_SOURCE })] });
     const job = onlyJobOf(await repository.dueJobs({ limit: 1 }));
-    await repository.claim({ id: job.id, at: AT });
+    await repository.claim({ id: job.id, at: AT, promptVersion: PROMPT_VERSION, model: MODEL });
     await repository.finish({ id: job.id, state: EdgeJobState.Failed, attempts: 3, lastError: 'provider refused', costUsd: 0, at: LATER });
     expect(await repository.failures({ limit: 5 })).toEqual([{ sourceId: FIRST_SOURCE, lastError: 'provider refused' }]);
   });
@@ -128,10 +129,8 @@ export function runEdgeJobRepositoryContract({ createFixture }: { createFixture:
   it('commits the enqueue operation with other writes and removes the jobs of a source with its delete operation', async () => {
     const { repository, unitOfWork } = await seededFixture(createFixture);
     await unitOfWork.commit({ operations: [repository.enqueueOperation(jobOf({ sourceId: FIRST_SOURCE }))] });
-    expect(await repository.queuedKeys({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([
-      { sourceId: FIRST_SOURCE, contentSha256: CONTENT },
-    ]);
+    expect(await repository.queuedKeys({ model: MODEL })).toEqual([{ sourceId: FIRST_SOURCE, contentSha256: CONTENT }]);
     await unitOfWork.commit({ operations: [repository.deleteForSourceOperation({ sourceId: FIRST_SOURCE })] });
-    expect(await repository.queuedKeys({ promptVersion: PROMPT_VERSION, model: MODEL })).toEqual([]);
+    expect(await repository.queuedKeys({ model: MODEL })).toEqual([]);
   });
 }

@@ -5,6 +5,8 @@ import {
   DATABASE_TRUE,
   EDGE_MERGE_CANDIDATE_LABEL,
   EnrichmentStatus,
+  EntityKind,
+  EntityRole,
   EvidenceKind,
   factIndexText,
   CandidateReason,
@@ -20,6 +22,7 @@ import {
   type EntityRequest,
   type RelationKind,
   ReviewOrigin,
+  ValidFromOrigin,
   type EntityTarget,
   queuedTextOf,
   type Excerpt,
@@ -490,6 +493,7 @@ export function createEntityStatements({
   originSourceId,
   at,
   aliasMatches,
+  role,
 }: {
   request: EntityRequest;
   domain: Domain;
@@ -498,6 +502,7 @@ export function createEntityStatements({
   originSourceId: string;
   at: string;
   aliasMatches: EntityAliasMatch[];
+  role: EntityRole;
 }): SqlStatement[] {
   const normalizedName = normalizeText({ text: request.name });
   const person: SqlStatement = {
@@ -505,9 +510,9 @@ export function createEntityStatements({
     params: [at, normalizedName, boxId],
   };
   const name: SqlStatement = {
-    sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id)
-      VALUES (COALESCE((SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ? ORDER BY entity_id LIMIT 1), last_insert_rowid()), ?, ?, ?, ?, ?, ?, ?, ?)`,
-    params: [normalizedName, boxId, request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId],
+    sql: `INSERT OR IGNORE INTO entity_names (entity_id, name, normalized_name, kind, origin_source_id, created_at, domain, sensitivity, box_id, role)
+      VALUES (COALESCE((SELECT entity_id FROM entity_names WHERE normalized_name = ? AND box_id = ? ORDER BY entity_id LIMIT 1), last_insert_rowid()), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    params: [normalizedName, boxId, request.name, normalizedName, request.kind, originSourceId, at, domain, sensitivity, boxId, role],
   };
   const aliases = [request.name, ...request.aliases].map((alias): SqlStatement => ({
     sql: `INSERT OR IGNORE INTO entity_aliases_unified (normalized_alias, alias, entity_id, origin_source_id, domain, sensitivity, box_id)
@@ -547,12 +552,14 @@ export function insertEdgeStatement({
   boxId,
   status = FactStatus.Proposed,
   reviewOrigin = ReviewOrigin.Owner,
+  validFromOrigin = ValidFromOrigin.Stated,
 }: {
   from: EntityReference;
   to: EntityReference;
   relationship: ProposedRelationship;
   status?: FactStatus;
   reviewOrigin?: ReviewOrigin;
+  validFromOrigin?: ValidFromOrigin;
   originModel: string;
   sourceId: string;
   domain: Domain;
@@ -561,13 +568,14 @@ export function insertEdgeStatement({
 }): SqlStatement {
   const endpoints = edgeEndpointsOperand({ from, to, relation: relationship.relation });
   return {
-    sql: `INSERT OR IGNORE INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
-      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT OR IGNORE INTO edges_unified (from_entity_id, to_entity_id, relation, label, valid_from, valid_from_origin, valid_to, confidence, origin_model, status, review_origin, evidence, source_id, domain, sensitivity, box_id)
+      VALUES (${endpoints.sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     params: [
       ...endpoints.params,
       relationship.relation,
       relationship.label,
       relationship.validFrom,
+      validFromOrigin,
       relationship.validTo,
       relationship.confidence,
       originModel,

@@ -1,5 +1,6 @@
 import {
   EvidenceKind,
+  EntityRole,
   ExportRecordKind,
   FACT_INDEX_SEPARATOR,
   LEGACY_STAGING_TABLE_NAMES,
@@ -88,7 +89,13 @@ function stagedRecordStatements({ record }: { record: LegacyRestoreRecord }): Sq
     return [
       scopedInsertStatement({
         table: LEGACY_STAGING_TABLE_NAMES.entities,
-        columns: { id: record.id, canonical_name: record.canonicalName, kind: record.entityKind, origin_source_id: record.originSourceId },
+        columns: {
+          id: record.id,
+          canonical_name: record.canonicalName,
+          kind: record.entityKind,
+          origin_source_id: record.originSourceId,
+          role: EntityRole.None,
+        },
         scope: record,
       }),
       selfMappedStatement({ kind: ExportRecordKind.Entity, id: record.id }),
