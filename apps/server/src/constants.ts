@@ -127,7 +127,6 @@ export const MEDIA_UNRECOGNIZED_CONTENT_PREFIX = 'unrecognized content: ';
 export const MEDIA_ATTENTION_COUNT_FAILED_MESSAGE = 'Counting the media items that need attention returned no row';
 export const MEDIA_PENDING_COUNT_FAILED_MESSAGE = 'Counting the pending media jobs returned no row';
 export const MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE = 'Counting the unsupported media jobs returned no row';
-export const MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE = 'Counting the files not imported returned no row';
 export const NOT_IMPORTED_TEXT_MAX_LENGTH = 200;
 export const NOT_IMPORTED_RECORD_MAX_ITEMS = 100;
 export const NOT_IMPORTED_SINGULAR_NOUN = 'arquivo não importado';

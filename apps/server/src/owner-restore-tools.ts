@@ -22,7 +22,7 @@ import { recordRead } from './audit';
 import { SQL_PARAMETER_CHUNK_SIZE, STORAGE_ERROR_MESSAGE } from './constants';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 type Total = { total: number };
 
@@ -95,7 +95,7 @@ export function registerOwnerRestoreTools({ server, context }: { server: McpServ
         if (!isOpen && hasSources) return errorResult({ message: NOT_EMPTY_MESSAGE });
         const missing = await missingReferences({ references: restoreExternalReferences({ records: parsed.data }) });
         if (missing.length > 0) return errorResult({ message: missingMessage({ missing }) });
-        const at = nowInstant();
+        const at = instantOf({ clock: context.clock });
         await database.transaction([
           ...(isOpen ? [] : [openRestoreSessionStatement({ at })]),
           ...restoreBatchStatements({ records: parsed.data, at }),

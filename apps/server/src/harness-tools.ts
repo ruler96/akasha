@@ -5,15 +5,11 @@ import {
   EMBEDDING_SPEND_CAP_REASON,
   unembeddedSourceCount,
   type SqlDatabase,
-  type BoxRecord,
   connectionBoxStateOf,
   OVERDUE_WINDOW_DAYS,
   roleDescription,
-  visibleBoxesStatement,
   subtractDays,
-  notImportedCountStatement,
-  notImportedPageStatement,
-  type NotImportedRow,
+  DEFAULT_LOCALE,
   Tool,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -42,8 +38,8 @@ function shortened({ text }: { text: string }): string {
   return text.slice(0, BRIEF_TEXT_MAX_CHARACTERS);
 }
 
-async function vectorBackfillOf({ context, database }: { context: RoleContext; database: SqlDatabase }) {
-  const pendingSources = await unembeddedSourceCount({ database });
+async function vectorBackfillOf({ context }: { context: RoleContext }) {
+  const pendingSources = await unembeddedSourceCount({ embeddings: context.embeddingBackfill });
   const { ledger, provider, capUsd, clock } = context.embeddingSpend;
   const spentTodayUsd = await ledger.spentOn({ provider, day: dayOf({ milliseconds: clock.now() }) });
   const reason = pendingSources > 0 && spentTodayUsd >= capUsd ? EMBEDDING_SPEND_CAP_REASON : null;
@@ -51,7 +47,7 @@ async function vectorBackfillOf({ context, database }: { context: RoleContext; d
 }
 
 export function registerHarnessTools({ server, context }: { server: McpServer; context: RoleContext }): void {
-  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel } = context;
+  const { database, scope, connection, handoffRepository, harnessReadModel, roleReadModel, notImportedRepository, boxRepository } = context;
 
   server.registerTool(
     Tool.Brief,
@@ -62,7 +58,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       annotations: READ_ANNOTATIONS,
     },
     async () => {
-      const today = todayIsoDate();
+      const today = todayIsoDate({ clock: context.clock });
       const commitmentRows = await roleReadModel.openCommitments({
         scope,
         entityId: undefined,
@@ -72,7 +68,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       });
       const factRows = await harnessReadModel.recentFacts({ scope, limit: BRIEF_FACT_LIMIT });
       const boxRows = await harnessReadModel.boxCounts({ scope });
-      const visibleBoxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+      const visibleBoxes = await boxRepository.visibleBoxes({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
       const proposed = await harnessReadModel.proposedCounts({ scope });
       const handoffSince = handoffLiveSinceOf({ clock: context.clock });
@@ -81,11 +77,10 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
         0,
       );
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
-      const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
+      const notImportedTotal = await notImportedRepository.notImportedCount({ scope, since: notImportedSince });
       const newestNotImportedRow = (
-        await database.all<NotImportedRow>(notImportedPageStatement({ scope, since: notImportedSince, limit: 1, offset: 0 }))
+        await notImportedRepository.notImportedPage({ scope, since: notImportedSince, limit: 1, offset: 0 })
       ).at(0);
-      if (notImportedCounted === null) throw new Error('Count query returned no row');
       const newestNotImported =
         newestNotImportedRow === undefined ? null : { box: newestNotImportedRow.box, reason: newestNotImportedRow.reason };
       const newestHandoff =
@@ -115,7 +110,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
           ),
         )
       ).flat();
-      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt));
+      const newestSourceRows = [...sourceRows].sort((first, second) => second.ingestedAt.localeCompare(first.ingestedAt, DEFAULT_LOCALE));
       const sources = withinBudget({
         items: newestSourceRows
           .slice(0, BRIEF_RECENT_SOURCES_LIMIT)
@@ -146,8 +141,8 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
             newest: newestHandoff,
             line: handoffBriefLineOf({ newest: newestHandoff, now: instantOf({ clock: context.clock }) }),
           },
-          notImported: notImportedCounted.count,
-          notImportedLine: notImportedBriefLineOf({ count: notImportedCounted.count, newest: newestNotImported }),
+          notImported: notImportedTotal,
+          notImportedLine: notImportedBriefLineOf({ count: notImportedTotal, newest: newestNotImported }),
           enrichment: enrichmentBriefLineOf({ pending: pendingEnrichment }),
           truncated: isTruncated,
         },
@@ -167,7 +162,7 @@ export function registerHarnessTools({ server, context }: { server: McpServer; c
       const selection = await connection.selection();
       const boxes = await harnessReadModel.boxCounts({ scope });
       const pendingEnrichment = await harnessReadModel.pendingEnrichmentCount({ scope });
-      const vectorBackfill = await vectorBackfillOf({ context, database });
+      const vectorBackfill = await vectorBackfillOf({ context });
       await recordRead({ context, tool: Tool.Status, count: boxes.length });
       return resultWithSource({
         tool: Tool.Status,

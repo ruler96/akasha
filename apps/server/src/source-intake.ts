@@ -17,7 +17,6 @@ import {
   sourceVerifiedStatement,
   supersedeSourceStatements,
   verifierDivergences,
-  visibleBoxesStatement,
   type BoxRecord,
   type Domain,
   type LinkableMedia,
@@ -30,7 +29,7 @@ import { BOX_NOT_FOUND_MESSAGE, findVisibleBox } from './boxes';
 import { enqueueEdgeJobStatement } from './edge-job-statements';
 import type { RoleContext } from './context';
 import { classificationStatements, type ClassificationOutcome, type ReviewedClassification } from './intake';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 export enum IntakeStatus {
   Rejected = 'rejected',
@@ -114,14 +113,14 @@ export async function ingestSource({
   provenance: Provenance | null;
   shouldVerify: boolean;
 }): Promise<IntakeOutcome> {
-  const { database, scope } = context;
+  const { database, scope, boxRepository } = context;
   const domain: Domain = box.domain;
   const assessment = assessIntake({ text, title, domain, proposedSensitivity });
   const isRaisedAboveBox = SENSITIVITY_ORDER.indexOf(assessment.sensitivity) > SENSITIVITY_ORDER.indexOf(box.sensitivity);
   const isOpenBox = box.restricted === DATABASE_FALSE;
   const isRejectedByFloor = isRaisedAboveBox && isOpenBox;
   if (isRejectedByFloor) {
-    const boxes = await database.all<BoxRecord>(visibleBoxesStatement({ scope }));
+    const boxes = await boxRepository.visibleBoxes({ scope });
     const fitting = fittingBoxOf({ domain, sensitivity: assessment.sensitivity, boxes });
     return {
       status: IntakeStatus.Rejected,
@@ -139,7 +138,7 @@ export async function ingestSource({
   const injectionSuspected = assessment.injectionSuspected || injectionByVerifier;
   const verifierFlags = shouldVerify ? verifierDivergences({ decision, domain, sensitivity }) : [];
   const sourceId = context.random.uuid();
-  const at = nowInstant();
+  const at = instantOf({ clock: context.clock });
   const media = provenance === null ? [] : await database.all<LinkableMedia>(registeredMediaRowsStatement({ sha256s: provenance.media }));
   const classified =
     classification === null

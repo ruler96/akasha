@@ -3,7 +3,11 @@ import type { Fetcher } from '@akasha/client';
 import { createGateway, type Gateway } from './gateway';
 import { fileTokenSource, staticTokenSource } from './token-source';
 
-function requiredVariable({ environment, variable }: { environment: NodeJS.ProcessEnv; variable: EnvironmentVariable }): string {
+type GatewayVariable = EnvironmentVariable.Url | EnvironmentVariable.Token;
+
+type GatewayEnvironment = Partial<Record<GatewayVariable, string>>;
+
+function requiredVariable({ environment, variable }: { environment: GatewayEnvironment; variable: GatewayVariable }): string {
   const value = environment[variable];
   if (value === undefined || value.length === 0) throw new Error(`${variable} is not set`);
   return value;
@@ -15,7 +19,7 @@ export function openGateway({
   fetcher,
   clock,
 }: {
-  environment: NodeJS.ProcessEnv;
+  environment: GatewayEnvironment;
   sessionPath: string | null;
   fetcher: Fetcher;
   clock: () => number;

@@ -49,13 +49,8 @@ import {
   type MediaJobCount,
   MEDIA_RETRY_FAILED_MAX_JOBS,
   boxSlugSchema,
-  notImportedCountStatement,
-  notImportedPageStatement,
   NotImportedReason,
-  type NotImportedRow,
-  purgeExpiredNotImportedStatement,
   NOT_IMPORTED_LIST_LIMIT,
-  recordNotImportedStatement,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -70,7 +65,6 @@ import {
   MEDIA_ATTENTION_COUNT_FAILED_MESSAGE,
   MEDIA_AWAITING_COUNT_FAILED_MESSAGE,
   MEDIA_PENDING_COUNT_FAILED_MESSAGE,
-  MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE,
   NOT_IMPORTED_RECORD_MAX_ITEMS,
   NOT_IMPORTED_TEXT_MAX_LENGTH,
   MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE,
@@ -87,7 +81,7 @@ import { edgeExtractionStatusOf } from './edge-status';
 import { enqueueEdgeBacklogOf } from './edge-backlog';
 import { mediaHoldOf } from './media-hold-view';
 import { renditionPlanOf } from './media-renditions';
-import { instantOf, nowInstant } from './time';
+import { instantOf } from './time';
 
 type AttachmentResult = {
   externalReference: string;
@@ -168,7 +162,7 @@ async function linkRenditions({
     return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_ORIGINAL_NEEDS_NO_PREPARATION_REASON });
   const isRenditionTypeUnknown = renditions.some((rendition) => !RENDITION_MIMES.includes(rendition.mime));
   if (isRenditionTypeUnknown) return failureOf({ externalReference, sourceId: source.sourceId, reason: MEDIA_RENDITION_TYPE_REASON });
-  const at = nowInstant();
+  const at = instantOf({ clock: context.clock });
   const plan = await renditionPlanOf({ database, sourceId: source.sourceId, original, renditions, at, note: null });
   if (!plan.isChanged)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia: [] };
@@ -224,7 +218,7 @@ async function attachOne({ context, attachment }: { context: RoleContext; attach
   const unlinked = supported.filter((media) => !alreadyLinked.includes(media.sha256));
   if (unlinked.length === 0)
     return { externalReference, outcome: AttachmentOutcome.Unchanged, sourceId: source.sourceId, reason: null, refusedMedia };
-  const at = nowInstant();
+  const at = instantOf({ clock: context.clock });
   await database.transaction([
     ...linkMediaStatements({ sourceId: source.sourceId, media: unlinked, at }),
     auditStatement({
@@ -264,38 +258,40 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const refusals = choices.flatMap(({ choice }) => (choice.box === null ? [choice.message] : []));
       if (refusals.length > 0) return errorResult({ message: refusals.join(' ') });
       const at = instantOf({ clock: context.clock });
-      const statements = choices.flatMap(({ item, choice }) => {
+      const entries = choices.flatMap(({ item, choice }) => {
         if (choice.box === null) return [];
         return [
-          recordNotImportedStatement({
-            boxId: choice.box.id,
-            domain: choice.box.domain,
-            sensitivity: choice.box.sensitivity,
-            sha256: item.sha256,
-            name: item.name,
-            mime: item.mime,
-            size: item.size,
-            reason: item.reason,
-            detail: item.detail,
-            at,
-          }),
-          auditStatement({
-            role: scope.role,
-            action: Tool.RecordNotImported,
-            table: AuditedTable.NotImported,
-            target: item.sha256,
-            detail: item.reason,
-            domain: choice.box.domain,
-            sensitivity: choice.box.sensitivity,
-            boxId: choice.box.id,
-            at,
-          }),
+          {
+            record: {
+              boxId: choice.box.id,
+              domain: choice.box.domain,
+              sensitivity: choice.box.sensitivity,
+              sha256: item.sha256,
+              name: item.name,
+              mime: item.mime,
+              size: item.size,
+              reason: item.reason,
+              detail: item.detail,
+              at,
+            },
+            audit: {
+              role: scope.role,
+              action: Tool.RecordNotImported,
+              table: AuditedTable.NotImported,
+              target: item.sha256,
+              detail: item.reason,
+              domain: choice.box.domain,
+              sensitivity: choice.box.sensitivity,
+              boxId: choice.box.id,
+              at,
+            },
+          },
         ];
       });
-      await database.transaction([
-        purgeExpiredNotImportedStatement({ since: notImportedLiveSinceOf({ clock: context.clock }) }),
-        ...statements,
-      ]);
+      await context.notImportedRepository.recordNotImported({
+        entries,
+        purgeSince: notImportedLiveSinceOf({ clock: context.clock }),
+      });
       return simpleResult({ content: { recorded: items.length } });
     },
   );
@@ -346,7 +342,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
         attention.map(async (item) => ({
           ...item,
           reason: attentionReasonOf({ item }),
-          hold: await mediaHoldOf({ database, scope, item }),
+          hold: await mediaHoldOf({ database, scope, item, boxRepository: context.boxRepository }),
         })),
       );
       const attentionCounted = await database.first<{ count: number }>(attentionMediaJobCountStatement({ statuses: attentionStatuses }));
@@ -372,11 +368,13 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       const unsupportedCounted = await database.first<{ count: number }>(unsupportedMediaJobCountStatement());
       if (unsupportedCounted === null) throw new Error(MEDIA_UNSUPPORTED_COUNT_FAILED_MESSAGE);
       const notImportedSince = notImportedLiveSinceOf({ clock: context.clock });
-      const notImported = await database.all<NotImportedRow>(
-        notImportedPageStatement({ scope, since: notImportedSince, limit: NOT_IMPORTED_LIST_LIMIT, offset: notImportedOffset }),
-      );
-      const notImportedCounted = await database.first<{ count: number }>(notImportedCountStatement({ scope, since: notImportedSince }));
-      if (notImportedCounted === null) throw new Error(MEDIA_NOT_IMPORTED_COUNT_FAILED_MESSAGE);
+      const notImported = await context.notImportedRepository.notImportedPage({
+        scope,
+        since: notImportedSince,
+        limit: NOT_IMPORTED_LIST_LIMIT,
+        offset: notImportedOffset,
+      });
+      const notImportedTotal = await context.notImportedRepository.notImportedCount({ scope, since: notImportedSince });
       const edgeExtraction = await edgeExtractionStatusOf({
         database,
         isConfigured: context.isEdgeExtractorConfigured,
@@ -399,7 +397,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
           unsupported,
           unsupportedTotal: unsupportedCounted.count,
           notImported,
-          notImportedTotal: notImportedCounted.count,
+          notImportedTotal,
           preparesMedia: context.preparesMedia,
           edgeExtraction,
         },
@@ -417,7 +415,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
     async () => {
       const counted = await database.first<{ count: number }>(retryableFailedMediaJobCountStatement());
       if (counted === null) throw new Error(MEDIA_RETRY_COUNT_FAILED_MESSAGE);
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       const tooLarge = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.TooLarge }));
       const restorable = tooLarge.filter(({ mime, size }) => mediaJobStatusOf({ mime, size }) === MediaJobStatus.Pending);
       const unsupported = await database.all<MediaJobWithMedia>(mediaJobsWithStatusStatement({ status: MediaJobStatus.Unsupported }));
@@ -443,7 +441,7 @@ export function registerOwnerMediaTools({ server, context }: { server: McpServer
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ limit }) => {
-      const backlog = await enqueueEdgeBacklogOf({ database, at: nowInstant(), limit });
+      const backlog = await enqueueEdgeBacklogOf({ database, at: instantOf({ clock: context.clock }), limit });
       if (backlog.enqueued > 0) await context.scheduleSourceVectors();
       return simpleResult({ content: backlog });
     },

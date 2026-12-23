@@ -1,7 +1,6 @@
 import {
   auditStatement,
   AuditedTable,
-  edgeByIdStatement,
   entityScopeStatement,
   FactStatus,
   linkIdentityStatement,
@@ -9,13 +8,14 @@ import {
   Tool,
   type Domain,
   type Sensitivity,
+  boxScopeOf,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { WRITE_ANNOTATIONS } from './annotations';
 import type { RoleContext } from './context';
 import { errorResult, simpleResult } from './envelope';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const IDENTITY_LINKED_DETAIL = 'identity linked';
 const SAME_ENTITY_MESSAGE = 'Choose two different entities';
@@ -24,7 +24,6 @@ const SAME_BOX_MESSAGE = 'Entities in the same box cannot be linked; merge them 
 const RELATIONSHIP_NOT_FOUND_MESSAGE = 'Relationship not found in this scope';
 const ONLY_PROPOSED_MESSAGE = 'Only proposed relationships can be reviewed';
 
-type EdgeStatusRow = { id: number; status: FactStatus; domain: Domain; sensitivity: Sensitivity; boxId: number };
 type EntityBoxRow = { canonicalName: string; domain: Domain; sensitivity: Sensitivity; boxId: number };
 
 export function registerOwnerRelationshipTools({ server, context }: { server: McpServer; context: RoleContext }): void {
@@ -42,7 +41,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       annotations: WRITE_ANNOTATIONS,
     },
     async ({ edgeId, verdict }) => {
-      const edge = await database.first<EdgeStatusRow>(edgeByIdStatement({ edgeId, scope }));
+      const edge = await context.graphReadModel.edgeAccess({ edgeId, boxScope: boxScopeOf({ scope }) });
       if (edge === null) return errorResult({ message: RELATIONSHIP_NOT_FOUND_MESSAGE });
       if (edge.status !== FactStatus.Proposed) return errorResult({ message: ONLY_PROPOSED_MESSAGE });
       await database.transaction([
@@ -56,7 +55,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
           domain: edge.domain,
           sensitivity: edge.sensitivity,
           boxId: edge.boxId,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { edgeId, status: verdict } });
@@ -77,7 +76,7 @@ export function registerOwnerRelationshipTools({ server, context }: { server: Mc
       const second = await database.first<EntityBoxRow>(entityScopeStatement({ entityId: entityBId }));
       if (first === null || second === null) return errorResult({ message: ENTITY_NOT_FOUND_MESSAGE });
       if (first.boxId === second.boxId) return errorResult({ message: SAME_BOX_MESSAGE });
-      const at = nowInstant();
+      const at = instantOf({ clock: context.clock });
       await database.transaction([
         linkIdentityStatement({ entityAId, entityBId, at }),
         auditStatement({

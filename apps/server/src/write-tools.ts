@@ -24,7 +24,7 @@ import { errorResult, resultWithSource, simpleResult } from './envelope';
 import { proposedRelationshipOf } from './intake';
 import { chooseBox, ingestSource, IntakeStatus } from './source-intake';
 import { classificationSchema, identifierSchema, intakeClassificationSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const limitSchema = z.number().int().min(1).max(MAX_RESULTS_LIMIT).default(DEFAULT_LIMIT);
 const modelSchema = z.string().min(1).max(MODEL_MAX_LENGTH);
@@ -164,7 +164,7 @@ export function registerWriteTools({ server, context }: { server: McpServer; con
           domain: item.domain,
           sensitivity: item.sensitivity,
           boxId: item.boxId,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { itemId, proposedFacts: classification.facts.length } });

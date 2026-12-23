@@ -18,7 +18,7 @@ import { OWNER_CORRECTION_ORIGIN, STATEMENT_MAX_LENGTH } from './constants';
 import type { RoleContext } from './context';
 import { simpleResult } from './envelope';
 import { identifierSchema } from './schemas';
-import { nowInstant } from './time';
+import { instantOf } from './time';
 
 const FACT_CORRECTED_DETAIL = 'fact corrected';
 
@@ -50,7 +50,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           domain: source.domain,
           sensitivity: source.sensitivity,
           boxId: source.boxId,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       invalidateChunkCache({ cache: vectorCache });
@@ -102,7 +102,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           domain: fact.domain,
           sensitivity: fact.sensitivity,
           boxId: fact.boxId,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { oldFactId: factId, effectiveFrom: validFrom } });
@@ -134,7 +134,7 @@ export function registerOwnerDataTools({ server, context }: { server: McpServer;
           domain: fact.domain,
           sensitivity: fact.sensitivity,
           boxId: fact.boxId,
-          at: nowInstant(),
+          at: instantOf({ clock: context.clock }),
         }),
       ]);
       return simpleResult({ content: { factId, status: verdict } });
