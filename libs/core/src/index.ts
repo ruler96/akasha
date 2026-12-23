@@ -54,6 +54,8 @@ export * from './email';
 export * from './media-preparation-port';
 export * from './intake-repository';
 export * from './media-job-repository';
+export * from './media-preparation-repository';
+export * from './split-repository';
 export * from './media-job-statements';
 export { MEDIA_HELD_SCHEMA_SQL } from './media-held-schema';
 export { MEDIA_JOBS_SCHEMA_SQL } from './media-jobs-schema';

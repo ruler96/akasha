@@ -19,13 +19,20 @@ import {
   textPartTitleOf,
   type LinkableMedia,
   type MediaTextExtractor,
+  type WriteOperation,
   systemRandom,
 } from '@akasha/core';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { sqlEdgeJobRepository, sqlMediaJobRepository, sqlNotImportedRepository } from '@akasha/store-sqlite';
+import {
+  sqlEdgeJobRepository,
+  sqlMediaJobRepository,
+  sqlMediaPreparationRepository,
+  sqlNotImportedRepository,
+  sqlUnitOfWork,
+} from '@akasha/store-sqlite';
 import { queryBrain, withBrain } from './brain';
 import { callTool, obtainToken, toolContent, toolError } from './client';
 import { createOwner, primaryOwner, type TestOwner } from './owners';
@@ -57,6 +64,7 @@ import { mediaKeyOf } from '../src/media-key';
 import { registerOwnerMediaTools } from '../src/owner-media-tools';
 import { workersAiExtractor } from '../src/media-extractors';
 import { instantOf } from '../src/time';
+import { runPreparation } from '../src/media-preparation-runner';
 import { systemPause } from '../src/pause-adapter';
 
 const CAREER = { slug: 'career', name: 'Career', domain: Domain.Work, sensitivity: Sensitivity.Personal };
@@ -944,6 +952,45 @@ describe('server media preparation', () => {
   });
 });
 
+describe('media preparation batches', () => {
+  it('renders the sources of a finished preparation in one unit of work commit', async () => {
+    const { owner, token } = await setupOwner();
+    const bytes = new TextEncoder().encode('one document');
+    const sha256 = await storeMedia({ owner, mime: 'application/pdf', bytes });
+    const sourceId = await importLinked({ owner, token, externalReference: 'batch-once', media: [sha256] });
+    const batches: WriteOperation[][] = [];
+    await withBrain({
+      owner,
+      work: async (database, _storage, repositories) => {
+        const unitOfWork = sqlUnitOfWork({ database });
+        await unitOfWork.commit({
+          operations: [
+            repositories.mediaPreparationRepository.queueOperation({ sha256, at: instantOf({ clock: systemClock }) }),
+            repositories.mediaPreparationRepository.doneOperation({ sha256, at: instantOf({ clock: systemClock }) }),
+          ],
+        });
+        const recordingUnitOfWork = {
+          commit: ({ operations }: { operations: WriteOperation[] }) => {
+            batches.push(operations);
+            return unitOfWork.commit({ operations });
+          },
+        };
+        await runPreparation({
+          repositories: { ...repositories, unitOfWork: recordingUnitOfWork },
+          environment: null,
+          original: { sourceId, sha256, mime: 'application/pdf', size: bytes.byteLength, attempts: 0 },
+          deadline: Number.MAX_SAFE_INTEGER,
+          clock: systemClock,
+          random: systemRandom,
+        });
+      },
+    });
+    expect(batches.map((operations) => operations.length)).toEqual([3]);
+    expect(await jobOf({ owner, sourceId, sha256 })).toMatchObject({ status: MediaJobStatus.Rendered });
+    expect(await preparationOf({ owner, sha256 })).toMatchObject({ status: MediaPreparationStatus.Done });
+  });
+});
+
 describe('attach_media with renditionOf', () => {
   it('links the original and its renditions, renders the original once and is idempotent', async () => {
     const { owner, token } = await setupOwner();
@@ -1082,6 +1129,7 @@ describe('extraction_status preparesMedia', () => {
         database,
         notImportedRepository: sqlNotImportedRepository({ database }),
         mediaJobRepository: sqlMediaJobRepository({ database }),
+        mediaPreparationRepository: sqlMediaPreparationRepository({ database }),
         edgeJobs: sqlEdgeJobRepository({ database }),
         preparesMedia,
         clock: systemClock,
